@@ -12,12 +12,14 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\UrlGenerator;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Route;
 use Throwable;
 
 /**
  * Keeps the links in account emails (password reset, email verification, invitation, sign-in link)
  * on an address this installation is set up for: APP_URL, the address the application itself forces
- * on its links, the admin domain, a panel's own domain or an active site domain. A link on any other address moves to APP_URL and is signed for it.
+ * on its links, the admin domain, a panel's own domain, the domain of the application's own account
+ * pages or an active site domain. A link on any other address moves to APP_URL and is signed for it.
  *
  * It works from the link and not from the current request, so an email sent by a queue worker is
  * treated the same. Packages that send account emails pass their links through it as well.
@@ -28,32 +30,34 @@ final readonly class AccountLinkAddress
 
     private const int NOTICE_DAYS = 7;
 
+    /** A link that PHP and every browser read the same way: only a host and a port before the path. */
+    private const string PLAIN_LINK = '~^(?<scheme>[Hh][Tt][Tt][Pp][Ss]?)://(?<host>\[[0-9A-Fa-f:.]+\]|[\p{L}\p{M}\p{N}._-]+)(?::(?<port>[0-9]{1,5}))?(?<path>(?:/[^\x00-\x1f\x7f\\\\?#]*)?)(?:\?(?<query>[^\x00-\x1f\x7f#]*))?(?:#[^\x00-\x1f\x7f]*)?$~uD';
+
     /** The same link when its address is known, otherwise the link moved to a known address. */
     public function trusted(string $url): string
     {
-        $parts = parse_url($url);
-
-        if (! is_array($parts) || ! isset($parts['scheme'], $parts['host'])) {
-            return $url;
-        }
-
-        $scheme = strtolower($parts['scheme']);
-        $ports = $this->knownPorts($parts['host']);
-
-        if ($ports !== null && $this->portIsKnown($scheme, $parts['host'], $parts['port'] ?? null, $ports)) {
-            return $url;
-        }
-
-        $path = $parts['path'] ?? '';
-
-        if ($ports !== null) {
-            $moved = $scheme . '://' . $parts['host'] . (isset($ports[0]) ? ':' . $ports[0] : '') . $path;
-        } else {
-            $moved = $this->onApplicationUrl($path);
+        if (preg_match(self::PLAIN_LINK, $url, $parts, PREG_UNMATCHED_AS_NULL) !== 1 || (int) $parts['port'] > 65535) {
             $this->notice();
+
+            return $this->rebuilt($url);
         }
 
-        return $this->withQuery($url, $moved, $parts['query'] ?? '');
+        $scheme = strtolower((string) $parts['scheme']);
+        $host = $parts['host'];
+        $path = $parts['path'];
+        $ports = $this->knownPorts($host);
+
+        if ($ports !== null && $this->portIsKnown($scheme, $host, $parts['port'] === null ? null : (int) $parts['port'], $ports)) {
+            return $url;
+        }
+
+        $this->notice();
+
+        $moved = $ports === null
+            ? $this->onApplicationUrl($path)
+            : $scheme . '://' . $host . (isset($ports[0]) ? ':' . $ports[0] : '') . $path;
+
+        return $this->withQuery($url, $moved, (string) $parts['query']);
     }
 
     /** Whether a link was recently moved to the APP_URL that is still set, for Site Health to mention. */
@@ -96,7 +100,7 @@ final readonly class AccountLinkAddress
             $ports[] = $port;
         }
 
-        if (! $known && ! $this->isPanelDomain($host)) {
+        if (! $known && ! $this->isPageDomain($host)) {
             return null;
         }
 
@@ -124,13 +128,19 @@ final readonly class AccountLinkAddress
             || (str_starts_with($host, '127.') && filter_var($host, FILTER_VALIDATE_IP) !== false);
     }
 
-    /** A panel's domain may hold a placeholder, such as {tenant}.example.com. One that is only a placeholder names no host. */
-    private function isPanelDomain(string $host): bool
+    /** The domains of panels and account pages. A panel's domain may hold a placeholder, such as {tenant}.example.com. One that is only a placeholder names no host. */
+    private function isPageDomain(string $host): bool
     {
         $domains = [config('capell-admin.domain')];
 
         foreach (Filament::getPanels() as $panel) {
             $domains = [...$domains, ...array_values($panel->getDomains()), $panel->getTenantDomain()];
+        }
+
+        // An application can serve its own account pages on a domain it writes in its routes.
+        foreach (['password.reset', 'verification.verify'] as $page) {
+            $domain = Route::getRoutes()->getByName($page)?->getDomain();
+            $domains[] = is_string($domain) && ! str_contains($domain, '{') ? $domain : null;
         }
 
         foreach ($domains as $domain) {
@@ -182,6 +192,21 @@ final readonly class AccountLinkAddress
         }
     }
 
+    /** Everything behind the host, on APP_URL. A signature stays as it is, so it is not good for the new address. */
+    private function rebuilt(string $url): string
+    {
+        $url = trim((string) preg_replace('/[\x00-\x1f\x7f]+/', '', $url));
+        $behindHost = (string) preg_replace('~^(?:[a-z][a-z0-9+.-]*:[/\\\\]*|[/\\\\]{2,})[^/?#]*~i', '', $url);
+        [$address] = explode('#', $behindHost, 2);
+        [$path, $query] = [...explode('?', $address, 2), ''];
+
+        if ($path !== '' && $path[0] !== '/') {
+            $path = '/' . $path;
+        }
+
+        return $this->onApplicationUrl($path) . ($query === '' ? '' : '?' . $query);
+    }
+
     private function onApplicationUrl(string $path): string
     {
         $base = $this->applicationUrl();
@@ -221,7 +246,8 @@ final readonly class AccountLinkAddress
         $scheme = strtolower($parts['scheme']);
         $port = $parts['port'] ?? null;
 
-        return $scheme . '://' . $parts['host']
+        // A browser sends the host in lower case, and a signature covers the host.
+        return $scheme . '://' . strtolower($parts['host'])
             . ($port === null || $port === SiteDomainAddressing::defaultPort($scheme) ? '' : ':' . $port)
             . rtrim($parts['path'] ?? '', '/');
     }
@@ -264,7 +290,7 @@ final readonly class AccountLinkAddress
         }
     }
 
-    /** Says once a day which setting to correct. It leaves the unknown address out, so nobody copies it into a setting. */
+    /** Says once a day which setting to correct. It names only APP_URL. */
     private function notice(): void
     {
         try {
@@ -272,7 +298,7 @@ final readonly class AccountLinkAddress
             Cache::put(self::NOTICE_KEY, $url, now()->addDays(self::NOTICE_DAYS));
 
             if (Cache::add(self::NOTICE_KEY . ':logged:' . hash('sha256', $url), true, now()->addDay())) {
-                Log::warning('An account email was asked for at an address this installation is not set up for, so its link uses APP_URL. If people cannot open the link, set APP_URL to the address they use, or add that address to a site.', ['app_url' => $url]);
+                Log::warning('An account email was asked for at an address this installation is not set up for, so its link leads to another one. If people cannot open the link, set APP_URL to the address they use, with its port, or add that address to a site.', ['app_url' => $url]);
             }
         } catch (Throwable $throwable) {
             report($throwable);

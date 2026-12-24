@@ -20,6 +20,7 @@ use Capell\Core\Models\SiteDomain;
 use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Auth\Notifications\NoticeOfEmailChangeRequest;
+use Filament\Auth\Notifications\ResetPassword;
 use Filament\Auth\Notifications\VerifyEmail;
 use Filament\Auth\Notifications\VerifyEmailChange;
 use Filament\Panel;
@@ -293,12 +294,99 @@ it('uses APP_URL for an address no active site has', function (Closure $arrange)
     'a site that is turned off' => [static fn () => siteAt('unlisted.test')->site->forceFill(['status' => false])->saveQuietly()],
 ]);
 
-it('drops a port that nothing names, and keeps the known host', function (): void {
+it('drops a port that nothing names, keeps the known host and says so', function (string $url, string $expected): void {
     siteAt('first.test');
     $links = resolve(AccountLinkAddress::class);
 
-    expect($links->trusted('https://first.test:4444/admin/login'))->toBe('https://first.test/admin/login')
-        ->and($links->trusted('https://install.test:4444/admin/login'))->toBe('https://install.test/admin/login');
+    expect($links->recentlyMoved())->toBeFalse()
+        ->and($links->trusted($url))->toBe($expected)
+        ->and($links->recentlyMoved())->toBeTrue();
+})->with([
+    'a site' => ['https://first.test:4444/admin/login', 'https://first.test/admin/login'],
+    'APP_URL' => ['https://install.test:4444/admin/login', 'https://install.test/admin/login'],
+]);
+
+it('uses APP_URL for a link it cannot read', function (string $url, string $expected): void {
+    $links = resolve(AccountLinkAddress::class);
+
+    expect($links->trusted($url))->toBe($expected)
+        ->and($links->recentlyMoved())->toBeTrue()
+        // Reading the result again changes nothing.
+        ->and($links->trusted($expected))->toBe($expected);
+})->with([
+    'a user part and a long port' => ['https://install.test@unlisted.test:000000443/admin/login?token=x', 'https://install.test/admin/login?token=x'],
+    'a user part twice' => ['https://install.test@unlisted.test\\@install.test/x', 'https://install.test/x'],
+    'a port out of range' => ['https://unlisted.test:99999/admin/login', 'https://install.test/admin/login'],
+    'a known host with a port out of range' => ['https://install.test:99999/admin/login', 'https://install.test/admin/login'],
+    'a user part before the known host' => ['https://person@install.test/admin/login', 'https://install.test/admin/login'],
+    'no port after the colon' => ['https://install.test:/admin/login', 'https://install.test/admin/login'],
+    'a tab in the host' => ["https://install.test\t.unlisted.test/admin/login", 'https://install.test/admin/login'],
+    'a new line in the path' => ["https://install.test/admin\n/login", 'https://install.test/admin/login'],
+    'a space before the address' => [' https://unlisted.test/admin/login', 'https://install.test/admin/login'],
+    'backslashes for slashes' => ['https:\\\\unlisted.test/admin/login', 'https://install.test/admin/login'],
+    'one slash' => ['https:/unlisted.test/admin/login', 'https://install.test/admin/login'],
+    'three slashes' => ['https:///unlisted.test/admin/login', 'https://install.test/admin/login'],
+    'no scheme' => ['//unlisted.test/admin/login', 'https://install.test/admin/login'],
+    'another scheme' => ['ftp://install.test/admin/login', 'https://install.test/admin/login'],
+    'a full-width full stop' => ['https://unlisted。test/admin/login', 'https://install.test/admin/login'],
+    'a full-width at sign' => ['https://install.test＠unlisted.test/admin/login', 'https://install.test/admin/login'],
+    'an escaped character in the host' => ['https://install.test%2Eunlisted.test/admin/login', 'https://install.test/admin/login'],
+    'a query without a path' => ['https://person@unlisted.test?next=/admin', 'https://install.test?next=/admin'],
+    'a fragment without a path' => ['https://person@unlisted.test#/admin', 'https://install.test'],
+]);
+
+it('reads an unusual but plain link as a browser does', function (string $url, string $expected): void {
+    expect(resolve(AccountLinkAddress::class)->trusted($url))->toBe($expected);
+})->with([
+    'two slashes before the path' => ['https://install.test//unlisted.test/x', 'https://install.test//unlisted.test/x'],
+    'a query without a path' => ['https://install.test?next=@unlisted.test/x', 'https://install.test?next=@unlisted.test/x'],
+    'a fragment without a path' => ['https://install.test#@unlisted.test/x', 'https://install.test#@unlisted.test/x'],
+    'two slashes on an unknown host' => ['https://unlisted.test//install.test/x', 'https://install.test//install.test/x'],
+    'full-width letters' => ['https://ｕｎｌｉｓｔｅｄ.test/x', 'https://install.test/x'],
+    'capitals' => ['HTTPS://INSTALL.test/x', 'HTTPS://INSTALL.test/x'],
+]);
+
+it('sends the emails with a link on APP_URL when their own cannot be read', function (): void {
+    $owner = accountOwner();
+    $reset = new ResetPassword('token');
+    $reset->url = 'https://install.test@unlisted.test:000000443/admin/password-reset/reset?token=x&signature=y';
+
+    $change = new VerifyEmailChange;
+    $change->url = $reset->url;
+
+    $owner->notify($change);
+    expect(accountEmails())->toHaveCount(0);
+
+    $owner->notify($reset);
+    expect(emailedLink())->toBe('https://install.test/admin/password-reset/reset?token=x&signature=y')
+        ->and(URL::hasValidSignature(Request::create(emailedLink())))->toBeFalse();
+});
+
+it('signs a moved link for the address as a browser sends it', function (string $applicationUrl): void {
+    config(['app.url' => $applicationUrl]);
+    accountOwner();
+
+    pressAt('https://unlisted.test', '/admin/password-reset/request', 'owner@example.test');
+
+    expect(emailedLink())->toStartWith('https://install.test/admin/');
+    test()->get(emailedLink())->assertSuccessful();
+})->with(['capitals' => ['https://Install.TEST'], 'the usual port' => ['https://install.test:443/']]);
+
+it("knows the domain of the application's own account pages", function (string $name): void {
+    Route::domain('account.test')->get('/own/{token?}', static fn (): string => 'own')->name($name);
+    Route::domain('{team}.open.test')->get('/other', static fn (): string => 'other')->name('other');
+    Route::getRoutes()->refreshNameLookups();
+    $links = resolve(AccountLinkAddress::class);
+
+    expect($links->trusted('https://account.test/own/x'))->toBe('https://account.test/own/x')
+        ->and($links->trusted('https://red.open.test/other'))->toBe('https://install.test/other');
+})->with(['password.reset', 'verification.verify']);
+
+it('does not know a host because an account page has a placeholder for its domain', function (): void {
+    Route::domain('{team}.open.test')->get('/own', static fn (): string => 'own')->name('password.reset');
+    Route::getRoutes()->refreshNameLookups();
+
+    expect(resolve(AccountLinkAddress::class)->trusted('https://red.open.test/own'))->toBe('https://install.test/own');
 });
 
 it('knows the admin domain and the domains of every panel', function (): void {
@@ -325,7 +413,7 @@ it('keeps the address the application forces on its links in code', function ():
     test()->get(emailedLink())->assertSuccessful();
 });
 
-it('does not take the address of the request for one the application forces', function (): void {
+it('uses APP_URL when a page has set the current address for its own links', function (): void {
     askedAt('https://unlisted.test');
     URL::useOrigin('https://unlisted.test');
 
@@ -366,7 +454,7 @@ it('signs the link when the installation serves public pages with a link generat
     test()->get(emailedLink())->assertSuccessful();
 });
 
-it('does not give a good signature to a link that had none', function (): void {
+it('signs a moved link only when its first signature was valid', function (): void {
     $url = resolve(AccountLinkAddress::class)->trusted('https://unlisted.test/admin/password-reset/reset?token=x&signature=wrong');
 
     expect(URL::hasValidSignature(Request::create($url)))->toBeFalse();
