@@ -7,6 +7,15 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- A first install asks only for your email. The sign-in link then opens **Set up your site**, which asks for the site's name once and writes it on the home page, in the browser tab and in search results. `--site-name` and `--site-type` still work, and so does an install without questions.
+- **Publish site** in setup puts only the home page live and opens it in the editor. Its text is finished and claims nothing you have not said. The other pages stay private drafts with advice in them, and each joins the menu when you publish it.
+- Setup has one optional field for an email address or phone number. Your home page shows it when you fill it in, and says nothing about it when you do not.
+- **Publish site** always needs the right to publish the home page. When you have taken the home page offline, it changes nothing and says how to put it back, where it used to say your site was live.
+- If you began setup on 1.0.99 and update before you press **Publish site**, your home page gets the new finished text, unless you changed it yourself. The pages setup made can now be found by search engines once you publish them; `capell:upgrade` does the same for sites where you publish each page by hand.
+- "I am building this site in code" asks for the site's name.
+- Navigation 1.0.64 and earlier would replace a menu you saved, so Composer asks you to update Navigation together with this release.
+- The colour and fonts chosen in setup are the ones visitors see on buttons, links and headings, and choosing a theme there changes the site's theme. A colour too pale to read is refused. Fonts and buttons on a Foundation site need the matching Foundation release.
+- Setup leaves a page your site already has as it is, says the same number of new pages before and after making them, and no longer ticks "Make the homepage yours" for text it wrote itself.
 - When Capell runs inside an existing Filament panel:
     - The page editor's buttons save again. Every save answered "not found", because the update lost the site the page is on. The same fix covers ordinary installs that keep roles per site.
     - People with a role on every site see the pages of all sites until they pick one, and people with roles on certain sites start on one of theirs. The site switcher also works on a phone, and offers only the sites a person works on.
@@ -19,6 +28,9 @@ the `Update Changelog` workflow.
 - Where roles are kept per site, the header and the Tools menu on small screens offer every site a person has a role on.
 - Admin pages recover within five minutes, not an hour, when the notifications table is removed by hand.
 - "Set up your site" makes its pages on a site where a package has two pages with the same address, such as Blog's archive and author pages. It stopped with an error and made nothing.
+- On MySQL the areas of a layout keep the order you give them. MySQL sorts named entries when it stores them, so a new order was lost on save. Each area now stores its position, and code that reads or writes `containers` sees the same array as before. Reverting a layout from the activity log brings the order back too. Layouts stored earlier keep the order they have now until they are saved.
+- On MySQL an unsaved page draft brings back its blocks and rows in the order they had.
+- On MySQL saving a blueprint without changing its settings no longer records a schema snapshot.
 - **Save changes** and **Cancel** stay at the foot of the window on long forms, such as a person, a site and Settings. On screens with a **More** menu, a red action such as **Delete** is always in that menu, even on its own.
 - A form with a colour picker opens whatever colour is stored. A name such as `light`, an `hsl()` colour or a hex colour with transparency ended in a server error.
 - The admin menu is shorter. Website keeps what an editor uses in a normal week, at most six links, and Settings keeps five: Settings, Sites, Users, Extensions and Site health. Translations, Redirects, Languages, the activity log and other screens are on the Settings screen, under plain headings, each with a line saying what it is for. Somebody who may not open Settings gets the same list with only their own screens. No address or permission changes, and the search finds every screen. A site's own screens and menu stay as they are.
@@ -171,6 +183,8 @@ the `Update Changelog` workflow.
 - Renamed Core's `backup` and `redirects` config files to `capell-backup` and `capell-redirects`, so publishing Core no longer writes a `config/backup.php` that clashes with spatie/laravel-backup or a redirects package. An app that still sets the old `backup.*` or `redirects.*` Capell keys keeps its values for this minor version and receives a deprecation naming the new file; move them to `config/capell-backup.php` and `config/capell-redirects.php`.
 - Added named constructors to the Core exceptions that were empty classes. The component, theme and layout not-found messages now say where to register what is missing; every earlier message text is kept as the start of the new one.
 - Capell writes dates one way, "13 Jul 2027" and "13 Jul 2027, 19:30", in the reader's language: in admin lists, detail views, panels and reports, in emails and on public pages. Set `capell.date_formats` once to change them all; your own code can use `Capell\Core\Support\Dates\DisplayDate`. An application that set its own format for Filament's tables or detail views keeps it.
+    - Inside your own Filament panel, the detail views of Capell's screens and extensions use the same format as their lists. Your own screens keep theirs.
+    - Public pages follow `capell.date_formats` too when your application sets it in a service provider instead of the config file.
 - **Public pages look different:** a date on a card reads "13 Jul 2027" instead of "Jul 13th, 2027", because `capell-frontend.date_format` now follows `capell.date_formats.date`. To keep the old look, set `capell-frontend.date_format` to `M jS, Y`. A published `config/capell-frontend.php` that already holds a format keeps it.
 - Grouped Admin navigation with local menus for secondary Design tools; removed the separate marketing dashboard page and composed its widgets into Dashboard.
 

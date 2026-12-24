@@ -10,6 +10,7 @@ use Capell\Core\Actions\ValidateStoredViewSelectorsAction;
 use Capell\Core\Enums\CacheEnum;
 use Capell\Core\Models\Blueprint;
 use Capell\Core\Support\CapellCoreHelper;
+use Capell\Core\Support\Json\JsonEquivalence;
 use Illuminate\Support\Arr;
 
 class BlueprintObserver
@@ -91,11 +92,14 @@ class BlueprintObserver
             return true;
         }
 
-        if ($this->schemaMetadata($blueprint->getOriginal('admin')) !== $this->schemaMetadata($blueprint->admin)) {
-            return true;
-        }
-
-        return $this->schemaMetadata($blueprint->getOriginal('meta')) !== $this->schemaMetadata($blueprint->meta);
+        // MySQL sorts the keys of stored JSON, so a form that sends the same settings back sends them in another order.
+        return array_any(
+            ['admin', 'meta'],
+            fn (string $column): bool => ! JsonEquivalence::equivalent(
+                json_encode($this->schemaMetadata($blueprint->getOriginal($column)), JSON_THROW_ON_ERROR),
+                json_encode($this->schemaMetadata($blueprint->getAttribute($column)), JSON_THROW_ON_ERROR),
+            ),
+        );
     }
 
     /**

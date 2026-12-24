@@ -1268,7 +1268,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         }
 
         // One Preview in the header: a package's live preview ("Preview changes")
-        // when it is shown, else Core's "Preview saved draft". Any other goes
+        // when it is shown, else Core's "Preview". Any other goes
         // under More with the page's own actions.
         $previews = $slots[self::SLOT_PREVIEW] ?? [];
         $headerPreview = collect($previews)

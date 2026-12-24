@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace Capell\Core\Support\Install;
 
-/** The name the first site is created with: asked during install, defaulting to the application name. */
+/** The name the first site is created with: --site-name, or the application name until guided setup asks for it. */
 final class InstallSiteName
 {
     public const int MAX_LENGTH = 255;
+
+    /** The stand-in used when the application has no name of its own. Nobody chose it. */
+    public const string STAND_IN = 'Capell';
 
     /** The application name, unless it is empty or still Laravel's stock "Laravel". */
     public static function fallback(): string
@@ -15,13 +18,13 @@ final class InstallSiteName
         $appName = config('app.name');
 
         if (! is_string($appName)) {
-            return 'Capell';
+            return self::STAND_IN;
         }
 
         $appName = trim($appName);
 
         if ($appName === '' || $appName === 'Laravel') {
-            return 'Capell';
+            return self::STAND_IN;
         }
 
         return $appName;

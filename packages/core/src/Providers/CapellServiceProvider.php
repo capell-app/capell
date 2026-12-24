@@ -339,6 +339,7 @@ use Capell\Core\Support\Themes\LayoutViewRegistry;
 use Capell\Core\Support\Themes\ThemeChromeRegistry;
 use Capell\Core\Support\Themes\ThemeInstallDefaultsRegistry;
 use Capell\Core\Support\Upgrade\IndexPropertyValueReferencesUpgradeStep;
+use Capell\Core\Support\Upgrade\LiftGuidedSetupHiddenMarksUpgradeStep;
 use Capell\Core\Support\Upgrade\RecordPublishedSitesUpgradeStep;
 use Capell\Core\Support\Url\PageUrlRewriteContext;
 use Capell\Core\ThemeStudio\Assets\ThemeTokenStore;
@@ -642,7 +643,7 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
         Event::listen(Login::class, RecordFirstSignIn::class);
         Event::listen(Login::class, RecordLastSignIn::class);
         // Sites that were live before go-live dates were recorded.
-        $this->app->tag([RecordPublishedSitesUpgradeStep::class], 'capell.upgrade-steps');
+        $this->app->tag([RecordPublishedSitesUpgradeStep::class, LiftGuidedSetupHiddenMarksUpgradeStep::class], 'capell.upgrade-steps');
         $this->app->tag([AiProvenancePageStateContributor::class], PageStateContributor::TAG);
 
         return $this;

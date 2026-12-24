@@ -150,8 +150,6 @@ return [
         'check_composer' => 'Keep selected and check Composer download access',
     ],
     'site' => [
-        'name_label' => 'What is the site called?',
-        'name_hint' => 'Shown in the admin and used as the site title. You can change it later.',
         'name_required' => 'Enter a name for the site.',
         'name_too_long' => 'Use :max characters or fewer for the site name.',
         'url_label' => "What is the site's address?",
@@ -179,7 +177,6 @@ return [
     ],
     'suites' => [
         'goal_label' => 'What are you building?',
-        'goal_hint_compact' => 'Pick the closest match. Nothing installs until you confirm. To choose individual extensions, rerun with --packages.',
         'goal_hint' => 'Pick the closest match. You can adjust your choices next; nothing installs until you confirm.',
         'custom_option' => "I'll choose my own packages",
         'recommended_label' => 'Recommended for :suite',

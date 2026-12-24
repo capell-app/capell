@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Support\Pages;
 
 use Capell\Core\Actions\EditorScratchDrafts\SaveEditorScratchDraftAction;
+use Capell\Core\Casts\OrderedJson;
 use Capell\Core\Models\EditorScratchDraft;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
@@ -37,7 +38,7 @@ final class PageCreationRecovery
             $encoded = json_encode($data, JSON_THROW_ON_ERROR);
             $now = CarbonImmutable::now('UTC');
             $revision = (string) Str::uuid();
-            $values = ['payload' => $encoded, 'content_hash' => hash('sha256', $encoded), 'revision' => $revision, 'previous_revision' => $expectedRevision,
+            $values = ['payload' => OrderedJson::encode($data), 'content_hash' => hash('sha256', $encoded), 'revision' => $revision, 'previous_revision' => $expectedRevision,
                 'saved_at' => $now, 'expires_at' => $now->addMinutes(SaveEditorScratchDraftAction::DEFAULT_TTL_MINUTES), 'updated_at' => $now];
             $affected = $expectedRevision === null
                 ? $access->query(EditorScratchDraft::class)->insertOrIgnore([...$identity, ...$values, 'created_at' => $now])

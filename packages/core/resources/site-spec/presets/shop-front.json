@@ -24,23 +24,20 @@
             {
                 "name": "Home",
                 "slug": "home",
-                "title": "Welcome",
-                "description": "What you sell, what makes it worth buying here and where to start.",
+                "title": ":site",
+                "description": "The website of :site.",
                 "pageType": "home",
                 "order": 0,
                 "url": "/",
+                "meta": {
+                    "hero": "<p>Hello, and welcome to our shop.</p>"
+                },
                 "sections": [
                     {
                         "type": "content",
-                        "title": "Welcome",
-                        "content": "<p>Tell visitors what you sell and why they should buy it from you, in their words rather than yours. Then send them to your products.</p>",
+                        "title": "Thank you for visiting",
+                        "content": "<p>This is the website of :site. Whether you are a regular or have only just found us, it is good to have you here.</p>",
                         "order": 0
-                    },
-                    {
-                        "type": "content",
-                        "title": "Start here",
-                        "content": "<p>Point to your best sellers, your newest arrivals or a gift guide so first-time visitors know where to look.</p>",
-                        "order": 1
                     }
                 ]
             },
@@ -48,7 +45,7 @@
                 "name": "Products",
                 "slug": "products",
                 "title": "Products",
-                "description": "Browse what is for sale, with the details a customer needs to choose.",
+                "description": "What we sell.",
                 "pageType": "default",
                 "order": 1,
                 "url": "/products",
@@ -71,7 +68,7 @@
                 "name": "About",
                 "slug": "about",
                 "title": "About us",
-                "description": "Who makes or chooses what you sell, and why.",
+                "description": "Who we are and where our products come from.",
                 "pageType": "default",
                 "order": 2,
                 "url": "/about",
@@ -88,7 +85,7 @@
                 "name": "Visit us",
                 "slug": "visit-us",
                 "title": "Visit us",
-                "description": "Where the shop is, when it is open and how to get there.",
+                "description": "Where to find us and when we are open.",
                 "pageType": "default",
                 "order": 3,
                 "url": "/visit-us",
@@ -111,7 +108,7 @@
                 "name": "Contact",
                 "slug": "contact",
                 "title": "Contact us",
-                "description": "How to reach the shop with a question about an order or a product.",
+                "description": "How to get in touch with us.",
                 "pageType": "default",
                 "order": 4,
                 "url": "/contact",

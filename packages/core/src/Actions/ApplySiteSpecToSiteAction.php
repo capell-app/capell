@@ -16,6 +16,7 @@ use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Translation;
 use Capell\Core\Support\Creator\PageCreator;
+use Capell\Core\Support\Publishing\PublishSentinel;
 use Capell\Core\Support\SiteSpec\SiteSpecApplierRegistry;
 use Capell\Core\Support\SiteSpec\SiteSpecAttachedMedia;
 use Capell\Core\Support\SiteSpec\SiteSpecHasher;
@@ -42,7 +43,11 @@ final class ApplySiteSpecToSiteAction
     use AsFake;
     use AsObject;
 
-    public function handle(CapellSiteSpecData $spec, Site $site): SiteSpecPlanData
+    /**
+     * @param  bool  $hideDrafts  Marks the pages a private spec creates as hidden from search engines, until the whole
+     *                            spec is published. Without it each page is findable as soon as somebody publishes it.
+     */
+    public function handle(CapellSiteSpecData $spec, Site $site, bool $hideDrafts = true): SiteSpecPlanData
     {
         // Planning runs the same checks as applying, before anything is written.
         PlanSiteSpecAction::run($spec, $site);
@@ -56,7 +61,7 @@ final class ApplySiteSpecToSiteAction
             return resolve(PageVersionContext::class)->run(
                 PageVersionSource::Import,
                 null,
-                fn (): SiteSpecPlanData => DB::transaction(fn (): SiteSpecPlanData => $this->apply($spec, $site, $language, $hash, $downloads)),
+                fn (): SiteSpecPlanData => DB::transaction(fn (): SiteSpecPlanData => $this->apply($spec, $site, $language, $hash, $downloads, $hideDrafts)),
             );
         } finally {
             foreach ($downloads as $download) {
@@ -68,7 +73,7 @@ final class ApplySiteSpecToSiteAction
     }
 
     /** @param list<SiteSpecMediaDownload> $downloads */
-    private function apply(CapellSiteSpecData $spec, Site $site, Language $language, string $hash, array $downloads): SiteSpecPlanData
+    private function apply(CapellSiteSpecData $spec, Site $site, Language $language, string $hash, array $downloads, bool $hideDrafts): SiteSpecPlanData
     {
         $planner = PlanSiteSpecAction::make();
         $plan = $planner->handle($spec, $site);
@@ -87,7 +92,7 @@ final class ApplySiteSpecToSiteAction
             $item = $actions['page:' . $pageSpec->slug];
 
             if ($item->action === SiteSpecPlanAction::Create) {
-                $pagesBySlug[$pageSpec->slug] = $this->createPage($creator, $pageSpec, $spec, $site, $language);
+                $pagesBySlug[$pageSpec->slug] = $this->createPage($creator, $pageSpec, $spec, $site, $language, $hideDrafts);
                 $writable[] = $pageSpec->slug;
 
                 continue;
@@ -161,13 +166,16 @@ final class ApplySiteSpecToSiteAction
         }));
     }
 
-    private function createPage(PageCreator $creator, CapellSiteSpecPageData $pageSpec, CapellSiteSpecData $spec, Site $site, Language $language): Page
+    private function createPage(PageCreator $creator, CapellSiteSpecPageData $pageSpec, CapellSiteSpecData $spec, Site $site, Language $language, bool $hideDrafts): Page
     {
-        $page = $creator->createPage(
-            SiteSpecPageDataFactory::make($pageSpec, $language, false, $spec->initialVisibility === 'public'),
-            $site,
-            collect([$language]),
-        );
+        $public = $spec->initialVisibility === 'public';
+        $data = SiteSpecPageDataFactory::make($pageSpec, $language, false, $public || ! $hideDrafts);
+
+        if (! $public) {
+            $data['visible_from'] = PublishSentinel::draftValue()->toDateString();
+        }
+
+        $page = $creator->createPage($data, $site, collect([$language]));
 
         throw_unless($page instanceof Page, RuntimeException::class, sprintf('Site spec page [%s] did not resolve to a Capell page model.', $pageSpec->slug));
         SetupPageUrlsAction::run($page);
