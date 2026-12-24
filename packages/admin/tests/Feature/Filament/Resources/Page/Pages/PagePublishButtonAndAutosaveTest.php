@@ -35,6 +35,16 @@ beforeEach(function (): void {
     test()->actingAsAdmin();
 });
 
+/** Saves as another person, as when a colleague works on the page too. */
+function publishButtonColleagueSaves(Closure $save): void
+{
+    $me = auth()->user();
+    assert($me instanceof User);
+    test()->actingAs(User::factory()->createOne());
+    $save();
+    test()->actingAs($me);
+}
+
 function publishButtonLivePage(): Page
 {
     return Page::factory()->withTranslations()->createOne([
@@ -422,7 +432,7 @@ it('asks before reopening on an autosave older than the page, and keeps both cha
         ->call('autosave');
 
     $this->travel(5)->minutes();
-    $page->update(['name' => 'Published since']);
+    publishButtonColleagueSaves(fn (): bool => $page->update(['name' => 'Published since']));
 
     $reopened = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
         ->assertSet('data.name', 'Published since')
@@ -469,8 +479,10 @@ it('asks before reopening on an autosave when a colleague changed only the page 
     $this->travel(5)->minutes();
     $updatedAt = $page->refresh()->updated_at;
     // A content-only save changes the translation, not the page row, and records a version.
-    $page->translations()->firstOrFail()->update(['title' => 'Colleague title']);
-    PageSavedAction::run($page->refresh());
+    publishButtonColleagueSaves(function () use ($page): void {
+        $page->translations()->firstOrFail()->update(['title' => 'Colleague title']);
+        PageSavedAction::run($page->refresh());
+    });
 
     expect($page->refresh()->updated_at?->toIso8601String())->toBe($updatedAt?->toIso8601String());
 
@@ -487,7 +499,7 @@ it('drops an older autosave when the editor uses the published version', functio
         ->call('autosave');
 
     $this->travel(5)->minutes();
-    $page->update(['name' => 'Published since']);
+    publishButtonColleagueSaves(fn (): bool => $page->update(['name' => 'Published since']));
 
     Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
         ->callAction(['resolveStaleAutosave', 'useSavedPage'])
@@ -518,7 +530,7 @@ it('keeps the older autosave untouched and the question open when Keep mine cann
     $stored = EditorScratchDraft::query()->where('record_id', $page->getKey())->sole()->payload;
 
     $this->travel(5)->minutes();
-    $page->update(['name' => 'Published since']);
+    publishButtonColleagueSaves(fn (): bool => $page->update(['name' => 'Published since']));
 
     $reopened = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
         ->callAction('resolveStaleAutosave')
@@ -544,7 +556,7 @@ it('leaves the older autosave untouched when any other save path runs while the 
         ->call('autosave');
 
     $this->travel(5)->minutes();
-    $page->update(['name' => 'Published since']);
+    publishButtonColleagueSaves(fn (): bool => $page->update(['name' => 'Published since']));
 
     // A package's draft handler and header button, as Publishing Studio adds them.
     $handler = new class
@@ -609,7 +621,7 @@ it('asks before restoring an autosave made against an older copy of the page, ev
     $mine = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
 
     $this->travel(1)->minutes();
-    $page->update(['name' => 'Published by a colleague']);
+    publishButtonColleagueSaves(fn (): bool => $page->update(['name' => 'Published by a colleague']));
     $this->travel(1)->minutes();
 
     $mine->set('data.name', 'Typed on the older copy')->call('autosave');

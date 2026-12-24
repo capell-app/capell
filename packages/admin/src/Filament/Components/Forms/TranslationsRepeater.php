@@ -13,6 +13,7 @@ use Capell\Admin\Enums\TranslationTabsOrientation;
 use Capell\Admin\Filament\Components\Forms\Editor\ContentBuilder;
 use Capell\Admin\Support\Filament\RawState;
 use Capell\Admin\Support\Filament\RecoverableSchemaComponents;
+use Capell\Admin\Support\Filament\RestoredUploads;
 use Capell\Admin\Support\Loader\LanguageLoader;
 use Capell\Core\Actions\Translations\ResolveChangedSourceFieldsAction;
 use Capell\Core\Enums\ContentStructure;
@@ -297,7 +298,7 @@ class TranslationsRepeater extends RepeaterTabs
 
         $this->rawState($state);
 
-        $paths = [];
+        $editors = [];
 
         foreach ($this->getItems() as $key => $item) {
             $row = $state[$key] ?? null;
@@ -321,15 +322,19 @@ class TranslationsRepeater extends RepeaterTabs
                 $editor instanceof ContentBuilder ? ContentStructure::Blocks : ContentStructure::Html,
             );
             $state[$key] = $row;
-            $paths[] = $path;
+            $editors[$path] = [$editor, $row['content']];
         }
 
-        if ($paths === []) {
+        if ($editors === []) {
             return true;
         }
 
         $this->rawState($state);
-        $this->getRootContainer()->hydrateStatePartially($paths);
+        $this->getRootContainer()->hydrateStatePartially(array_keys($editors));
+
+        foreach ($editors as [$editor, $content]) {
+            RestoredUploads::putBack($editor, $content);
+        }
 
         return true;
     }

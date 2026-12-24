@@ -18,7 +18,11 @@ const copy = (title, more = {}) =>
     })
 
 /** The page editor's component on a stand-in page, with a real-enough browser storage. */
-async function open(t, factory, { stored = {}, form = null, clipboard } = {}) {
+async function open(
+    t,
+    factory,
+    { stored = {}, form = null, clipboard, otherVersion } = {},
+) {
     const map = new Map(Object.entries(stored))
     const previous = Object.getOwnPropertyDescriptors(globalThis)
     let status = 200
@@ -53,6 +57,7 @@ async function open(t, factory, { stored = {}, form = null, clipboard } = {}) {
     const $wire = {
         data: { title: 'Page' },
         pageVersionOpen: 3,
+        otherVersionOpen: otherVersion,
         autosavedAt: null,
         notSavedBecauseOf: null,
         autosaves: 0,
@@ -72,6 +77,7 @@ async function open(t, factory, { stored = {}, form = null, clipboard } = {}) {
             offersOwnCopy: true,
             localDraftAvailableMessage: 'Unsaved changes',
             localDraftOlderMessage: 'Unsaved changes, page saved since',
+            localDraftOwnOlderMessage: 'Unsaved changes, saved by you since',
             notSavedMessage: 'Not saved: :name is editing now',
             newerSaveMessage: 'Not saved: :name saved',
             textCopiedMessage: 'Copied',
@@ -214,6 +220,23 @@ for (const [label, factory] of [
         })
         assert.equal(
             page.component.localDraftAvailableMessage,
+            'Unsaved changes, page saved since',
+        )
+    })
+
+    test(`${label}: does not take one's own Publish for somebody else's save`, async (t) => {
+        const stored = {
+            [OWN_KEY]: copy('Older', { autosaved: false, pageVersion: 2 }),
+        }
+        const mine = await open(t, factory, { stored, otherVersion: 2 })
+        assert.equal(
+            mine.component.localDraftAvailableMessage,
+            'Unsaved changes, saved by you since',
+        )
+
+        const theirs = await open(t, factory, { stored, otherVersion: 3 })
+        assert.equal(
+            theirs.component.localDraftAvailableMessage,
             'Unsaved changes, page saved since',
         )
     })

@@ -38,6 +38,7 @@ export default function capellContentLockHeartbeat(config) {
         offersOwnCopy: Boolean(config.offersOwnCopy),
         pageVersion: config.pageVersion ?? null,
         localDraftOlderMessage: config.localDraftOlderMessage ?? '',
+        localDraftOwnOlderMessage: config.localDraftOwnOlderMessage ?? '',
         autosavedHash: null,
         restoredDraft: false,
         notSavedTemplate: config.notSavedMessage ?? '',
@@ -929,17 +930,25 @@ export default function capellContentLockHeartbeat(config) {
                 const { pageVersion } = candidates[0].draft
                 if (
                     typeof pageVersion === 'number' &&
-                    pageVersion !== this.pageVersionNow() &&
-                    this.localDraftOlderMessage !== ''
+                    pageVersion !== this.pageVersionNow()
                 )
                     this.localDraftAvailableMessage =
-                        this.localDraftOlderMessage
+                        this.olderCopyMessage(pageVersion) ||
+                        this.localDraftAvailableMessage
                 this.recoveredDraftKey = candidates[0].key
                 this.recoveredDraftRaw = candidates[0].raw
                 return candidates[0].draft.data
             } catch {
                 return null
             }
+        },
+
+        // Publishing the page oneself is not somebody else's save.
+        olderCopyMessage(pageVersion) {
+            return pageVersion >=
+                (this.$wire?.otherVersionOpen ?? Number.POSITIVE_INFINITY)
+                ? this.localDraftOwnOlderMessage
+                : this.localDraftOlderMessage
         },
 
         async restoreLocalDraft() {

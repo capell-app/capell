@@ -1,0 +1,226 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Capell\Admin\Filament\Concerns;
+
+use Capell\Admin\Support\Filament\RestoredUploads;
+use Capell\Core\Support\EditorScratchDrafts\EditorDraftUploads;
+use Filament\Notifications\Notification;
+use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Support\Str;
+use Livewire\Attributes\Locked;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
+
+/**
+ * Keeps a copy of each file added to one of the form's upload boxes with the draft, and
+ * gives it back as an upload when the draft is reopened, so its box shows it, checks it
+ * and stores it as it would have done the first time.
+ */
+trait KeepsUploadsInDrafts
+{
+    /** Stored with a draft that has such files: where its copy of each is, and the file's own name. */
+    private const string DRAFT_UPLOADS_KEY = '_capell_draft_uploads';
+
+    /** @var array<string, array{path: string, name: string}> The draft's copy of each file, by the name of its upload. */
+    #[Locked]
+    public array $draftUploads = [];
+
+    /**
+     * The form as a draft can hold it: each upload is named, and its copy listed.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    protected function withKeptUploads(array $data): array
+    {
+        $used = [];
+
+        array_walk_recursive($data, function (mixed &$value) use (&$used): void {
+            if (! $value instanceof TemporaryUploadedFile) {
+                return;
+            }
+
+            $upload = $value->getFilename();
+            $value = [];
+
+            if ($this->keepUpload($upload)) {
+                $used[$upload] = $this->draftUploads[$upload];
+                $value = $upload;
+            }
+        });
+
+        return $used === [] ? $data : [...$data, self::DRAFT_UPLOADS_KEY => $used];
+    }
+
+    /**
+     * A draft's form with its files back in their boxes. A file that has gone is named to
+     * the person, and its box shows what the form held before; nothing else is left out.
+     *
+     * @param  array<string, mixed>  $payload
+     * @param  array<string, mixed>|null  $before
+     * @return array<string, mixed>
+     */
+    protected function withUploadsBack(array $payload, ?array $before = null): array
+    {
+        $kept = $payload[self::DRAFT_UPLOADS_KEY] ?? null;
+        unset($payload[self::DRAFT_UPLOADS_KEY]);
+
+        $known = $this->draftUploads;
+
+        foreach (is_array($kept) ? $kept : [] as $upload => $copy) {
+            if (is_string($upload) && is_array($copy) && is_string($copy['path'] ?? null) && is_string($copy['name'] ?? null)) {
+                $known[$upload] = ['path' => $copy['path'], 'name' => $copy['name']];
+            }
+        }
+
+        $lost = [];
+        $state = $this->bringUploadsBack($payload, $before, $known, $lost, isRecovered: true) ?? [];
+        $this->notifyLostUploads($lost);
+
+        return $state;
+    }
+
+    /**
+     * Whether every file in the open form is still there, brought back from the draft's copy where
+     * needed. One that has gone for good is named, so that saving never leaves it out without a word,
+     * and its box shows the files of the record again.
+     *
+     * @param  bool  $isRecovered  whether the browser just put back a form of an earlier visit
+     */
+    protected function hasEveryUpload(bool $isRecovered = false): bool
+    {
+        if (! is_array($this->data)) {
+            return true;
+        }
+
+        $lost = [];
+        $this->data = $this->bringUploadsBack($this->data, null, $this->draftUploads, $lost, $isRecovered) ?? [];
+
+        if ($lost === []) {
+            return true;
+        }
+
+        foreach (RestoredUploads::uploadsIn($this->getSchema('form')) as $upload) {
+            if ($upload->getRawState() === null) {
+                $upload->loadStateFromRelationships();
+                $upload->rawState($upload->getRawState() ?? []);
+            }
+        }
+
+        $this->notifyLostUploads($lost);
+
+        return false;
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $state
+     * @param  mixed  $before  what the form held at the same place
+     * @param  array<string, array{path: string, name: string}>  $known
+     * @param  list<string>  $lost
+     * @param  bool  $isRecovered  an earlier visit's upload may be about to go, so its copy is used at once
+     * @return array<array-key, mixed>|null null for a box that lost its only file, when what it held before is not known
+     */
+    private function bringUploadsBack(array $state, mixed $before, array $known, array &$lost, bool $isRecovered): ?array
+    {
+        $lostHere = false;
+        // An earlier version stored an upload as an empty list, and lost the file.
+        $isUploadBox = ! array_any($state, static fn (mixed $value): bool => is_array($value) && $value !== []);
+
+        foreach ($state as $key => $value) {
+            if (is_array($value) && $value !== []) {
+                $state[$key] = $this->bringUploadsBack($value, is_array($before) ? ($before[$key] ?? null) : null, $known, $lost, $isRecovered);
+
+                if ($state[$key] === null) {
+                    unset($state[$key]);
+                }
+
+                continue;
+            }
+
+            $upload = match (true) {
+                $value instanceof TemporaryUploadedFile => $value->getFilename(),
+                is_string($value) && isset($known[$value]) => $value,
+                default => null,
+            };
+
+            if ($upload === null && ! ($value === [] && $isUploadBox && Str::isUuid($key))) {
+                continue;
+            }
+
+            $copy = $known[$upload ?? ''] ?? null;
+
+            if ($value instanceof TemporaryUploadedFile
+                && ($copy === null || ! $isRecovered)
+                && rescue(static fn (): bool => $value->exists(), false)) {
+                continue;
+            }
+
+            $file = $upload === null || $copy === null ? null : $this->bringUploadBack($upload, $copy);
+
+            if ($file instanceof TemporaryUploadedFile) {
+                $state[$key] = $file;
+
+                continue;
+            }
+
+            $lostHere = true;
+            $lost[] = $copy['name'] ?? (string) __('capell-admin::scratch_drafts.upload_without_name');
+            unset($state[$key]);
+        }
+
+        // An empty box deletes the photo on the page with the next save, so it is only left empty when a person emptied it.
+        return $lostHere && $state === [] ? (is_array($before) ? $before : null) : $state;
+    }
+
+    /** @param  array{path: string, name: string}  $copy */
+    private function bringUploadBack(string $upload, array $copy): ?TemporaryUploadedFile
+    {
+        $file = rescue(static fn (): ?TemporaryUploadedFile => resolve(EditorDraftUploads::class)->bringBack($copy['path'], $copy['name'], auth()->user()));
+
+        if ($file instanceof TemporaryUploadedFile) {
+            // Known by its new name, so the draft makes no second copy, and by the old one, which the
+            // browser's own recovery still uses.
+            $this->draftUploads[$file->getFilename()] = $copy;
+            $this->draftUploads[$upload] = $copy;
+        }
+
+        return $file;
+    }
+
+    /** One copy for each upload, however often the draft is saved. */
+    private function keepUpload(string $upload): bool
+    {
+        $user = auth()->user();
+
+        if (isset($this->draftUploads[$upload]) || ! $user instanceof Authenticatable) {
+            return isset($this->draftUploads[$upload]);
+        }
+
+        $file = TemporaryUploadedFile::createFromLivewire($upload);
+        // The words still have to be saved when the file cannot be.
+        $path = rescue(static fn (): ?string => resolve(EditorDraftUploads::class)->keep($file, $user));
+
+        if (! is_string($path)) {
+            return false;
+        }
+
+        $this->draftUploads[$upload] = ['path' => $path, 'name' => mb_scrub($file->getClientOriginalName())];
+
+        return true;
+    }
+
+    /** @param  list<string>  $lost */
+    private function notifyLostUploads(array $lost): void
+    {
+        if ($lost === []) {
+            return;
+        }
+
+        Notification::make('draft-uploads-lost')
+            ->warning()
+            ->title(trans_choice('capell-admin::scratch_drafts.uploads_lost', count($lost), ['files' => implode(', ', $lost)]))
+            ->persistent()
+            ->send();
+    }
+}

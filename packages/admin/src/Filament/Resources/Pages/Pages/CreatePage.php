@@ -14,6 +14,7 @@ use Capell\Admin\Enums\ConfiguratorTypeEnum;
 use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Filament\Concerns\HasConfigurableFormActionPosition;
 use Capell\Admin\Filament\Concerns\KeepsImagesInDrafts;
+use Capell\Admin\Filament\Concerns\KeepsUploadsInDrafts;
 use Capell\Admin\Filament\Concerns\RestoresRecoveredFormState;
 use Capell\Admin\Filament\Contracts\HasPageResource;
 use Capell\Admin\Filament\Resources\Languages\LanguageResource;
@@ -52,6 +53,7 @@ class CreatePage extends CreateRecord implements HasPageResource
 {
     use HasConfigurableFormActionPosition;
     use KeepsImagesInDrafts;
+    use KeepsUploadsInDrafts;
     use RestoresRecoveredFormState;
 
     #[Url]
@@ -162,7 +164,7 @@ class CreatePage extends CreateRecord implements HasPageResource
             $this->creationRecoverySite = $site;
         }
 
-        $data = $this->withKeptImages($this->data);
+        $data = $this->withKeptUploads($this->withKeptImages($this->data));
         $revision = resolve(PageCreationRecovery::class)->save(
             $this->recoveryUser(),
             $site,
@@ -221,7 +223,7 @@ class CreatePage extends CreateRecord implements HasPageResource
             $this->creationRecoveryConflict = false;
         }
 
-        $this->restoreRecoveredFormState($draft->payload);
+        $this->restoreRecoveredFormState($this->withUploadsBack($draft->payload, $this->data));
     }
 
     public function discardCreationRecovery(int $id, ?string $revision, string $hash): void
@@ -328,6 +330,13 @@ class CreatePage extends CreateRecord implements HasPageResource
     }
 
     // Ideally wanted to do this beforeSave but the record instance is updated before then.
+    protected function beforeValidate(): void
+    {
+        if (! $this->hasEveryUpload()) {
+            $this->halt();
+        }
+    }
+
     protected function afterValidate(): void
     {
         ValidatePageAuthoringAction::run(
