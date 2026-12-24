@@ -17,6 +17,9 @@ the `Update Changelog` workflow.
 - Navigation 1.0.64 and earlier would replace a menu you saved, so Composer asks you to update Navigation together with this release.
 - The colour and fonts chosen in setup are the ones visitors see on buttons, links and headings, and choosing a theme there changes the site's theme. A colour too pale to read is refused. Fonts and buttons on a Foundation site need the matching Foundation release.
 - Setup leaves a page your site already has as it is, says the same number of new pages before and after making them, and no longer ticks "Make the homepage yours" for text it wrote itself.
+- **Apply theme** opens on the sites you choose, so visitors see the new design. A site that is the only one is already chosen. The first choice used to set the theme for sites added later and changed nothing on the site you have. The card says "Active" only when a site uses the theme, and "For new sites" when it is the default.
+- A theme card whose styles are not built yet says so. It used to say that the theme declares no assets.
+- **Customise** on a theme opens a second time. On a new Laravel 13 site it ended in a server error, because the list of affected pages was cached in a form the site does not read back.
 - When Capell runs inside an existing Filament panel:
     - The page editor's buttons save again. Every save answered "not found", because the update lost the site the page is on. The same fix covers ordinary installs that keep roles per site.
     - People with a role on every site see the pages of all sites until they pick one, and people with roles on certain sites start on one of theirs. The site switcher also works on a phone, and offers only the sites a person works on.

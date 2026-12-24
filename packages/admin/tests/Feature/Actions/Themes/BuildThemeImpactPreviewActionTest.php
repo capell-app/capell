@@ -73,3 +73,23 @@ it('does not rebuild the list on a repeat render such as a live field update', f
 
     expect($pageQueries)->toBe(0);
 });
+
+it('reads the list back on a site whose cache store refuses objects', function (): void {
+    // Bug caught: a new Laravel site keeps objects out of its cache, so the second look at Customise ended in a server error.
+    config()->set('cache.stores.objectless', ['driver' => 'array', 'serialize' => true]);
+    config()->set('cache.serializable_classes', false);
+    config()->set('cache.default', 'objectless');
+
+    test()->actingAsAdmin();
+
+    $theme = Theme::factory()->createOne();
+    Page::factory()->site(Site::factory()->withTranslations()->createOne(['theme_id' => $theme->getKey()]))->createOne(['name' => 'Opening hours']);
+
+    $first = BuildThemeImpactPreviewAction::run($theme);
+    $second = BuildThemeImpactPreviewAction::run($theme);
+
+    expect($second?->toArray())->toBe($first?->toArray())
+        ->and($second?->fingerprint)->toBe($first?->fingerprint)
+        ->and($second?->pages[0]?->name)->toBe('Opening hours')
+        ->and($second?->pages[0]?->languageLabels())->toBe($first?->pages[0]?->languageLabels());
+});
