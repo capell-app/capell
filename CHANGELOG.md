@@ -16,6 +16,7 @@ the `Update Changelog` workflow.
 - Navigation 1.0.64 and earlier would replace a menu you saved, so Composer asks you to update Navigation together with this release.
 - The colour and fonts chosen in setup are the ones visitors see on buttons, links and headings, and choosing a theme there changes the site's theme. A colour too pale to read is refused. Fonts and buttons on a Foundation site need the matching Foundation release.
 - Setup leaves a page your site already has as it is, says the same number of new pages before and after making them, and no longer ticks "Make the homepage yours" for text it wrote itself.
+- The page editor no longer offers **Unavailable widget** as a block to add. It stands in for a block whose extension is gone, and those keep their place and their words. Block templates leave out blocks that a site does not offer.
 - When Capell runs inside an existing Filament panel:
     - The page editor's buttons save again. Every save answered "not found", because the update lost the site the page is on. The same fix covers ordinary installs that keep roles per site.
     - People with a role on every site see the pages of all sites until they pick one, and people with roles on certain sites start on one of theirs. The site switcher also works on a phone, and offers only the sites a person works on.
