@@ -57,6 +57,7 @@ use Capell\Core\Data\PackageData;
 use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Support\Packages\InstalledRuntimeLifecycle;
+use Capell\Core\Support\Permissions\PermissionTeamContext;
 use Closure;
 use Filament\Actions\Action;
 use Filament\Clusters\Cluster;
@@ -67,6 +68,7 @@ use Filament\GlobalSearch\Providers\DefaultGlobalSearchProvider;
 use Filament\Navigation\NavigationItem;
 use Filament\Navigation\NavigationManager;
 use Filament\Notifications\Notification;
+use Filament\Pages\BasePage;
 use Filament\Pages\Enums\SubNavigationPosition;
 use Filament\Pages\Page as FilamentPage;
 use Filament\Pages\SettingsPage as FilamentSettingsPage;
@@ -203,6 +205,7 @@ class CapellAdminPlugin implements Plugin
 
         $this->configureCreateActions();
         $this->configureFormSections();
+        $this->keepSaveInView();
     }
 
     public function discoverConfigurators(string $in, string $for): static
@@ -327,18 +330,7 @@ class CapellAdminPlugin implements Plugin
             hook: EditRecordAfterHeading::render(...),
         );
 
-        // The page editor's quiet "Saved", and the timer that autosaves a few seconds after typing stops.
-        $panel->renderHook(
-            name: PanelsRenderHook::PAGE_HEADER_ACTIONS_BEFORE,
-            hook: function (): View {
-                $editor = Livewire::current();
-
-                return view('capell-admin::filament.pages.page-editor-autosave', [
-                    'savedStatus' => $editor instanceof EditPage ? $editor->savedStatus() : null,
-                ]);
-            },
-            scopes: EditPage::class,
-        );
+        $this->autosavePageEditor($panel);
 
         $panel->renderHook(
             name: PanelsRenderHook::BODY_END,
@@ -360,7 +352,7 @@ class CapellAdminPlugin implements Plugin
             ->renderHook(
                 name: PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
                 hook: fn (): ?View => CapellAdmin::settings()->showsHeaderItem(AdminHeaderItemEnum::SitePreview->value)
-                    ? view($sitesView, ['sites' => SiteLoader::getSites()])
+                    ? view($sitesView, ['sites' => SiteLoader::getSites(toChooseFrom: true)])
                     : null,
             )
             ->renderHook(
@@ -600,7 +592,13 @@ class CapellAdminPlugin implements Plugin
             ->renderHook(
                 name: PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
                 hook: fn (): ?View => CapellScreen::isCurrent()
-                    ? view($sitesView, ['sites' => SiteLoader::getSites()])
+                    ? view($sitesView, [
+                        'sites' => SiteLoader::getSites(toChooseFrom: true),
+                        // The site whose roles apply here, which on a record's screen is the record's own.
+                        'activeSiteId' => (int) PermissionTeamContext::activeTeamId(),
+                        // The host's header has no Tools menu to hold the switcher on a small screen.
+                        'onSmallScreens' => true,
+                    ])
                     : null,
             )
             ->renderHook(
@@ -611,6 +609,36 @@ class CapellAdminPlugin implements Plugin
                 name: PanelsRenderHook::PAGE_HEADER_HEADING_AFTER,
                 hook: fn (): mixed => CapellScreen::isCurrent() ? EditRecordAfterHeading::render() : null,
             );
+        $this->autosavePageEditor($panel);
+    }
+
+    /** The page editor's quiet "Saved", and the timer that autosaves a few seconds after typing stops. */
+    private function autosavePageEditor(Panel $panel): void
+    {
+        $panel->renderHook(
+            name: PanelsRenderHook::PAGE_HEADER_ACTIONS_BEFORE,
+            hook: function (): View {
+                $editor = Livewire::current();
+
+                return view('capell-admin::filament.pages.page-editor-autosave', [
+                    'savedStatus' => $editor instanceof EditPage ? $editor->savedStatus() : null,
+                ]);
+            },
+            scopes: EditPage::class,
+        );
+    }
+
+    /**
+     * Save and Cancel stay at the foot of the window until the end of a long form is in view. The
+     * page editor opts out, as its Save is in the header. Filament keeps this setting for every
+     * panel in the process, so it goes back after the request for an application's other panels.
+     */
+    private function keepSaveInView(): void
+    {
+        $before = BasePage::$formActionsAreSticky;
+
+        BasePage::stickyFormActions();
+        app()->terminating(static fn () => BasePage::stickyFormActions($before));
     }
 
     private function bootEmbedded(): void
@@ -863,8 +891,8 @@ class CapellAdminPlugin implements Plugin
             $this->discoverInstalledPackageFilamentResources(),
         )));
 
-        if ($this->embedded) {
-            // The host's users and roles stay the host's to manage.
+        if (InstallMode::isEmbedded()) {
+            // The host's users and roles stay the host's to manage, on every panel that adds Capell.
             $resources = array_values(array_diff($resources, [UserResource::class, RoleResource::class]));
         }
 

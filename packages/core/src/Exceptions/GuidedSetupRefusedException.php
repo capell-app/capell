@@ -16,6 +16,8 @@ final class GuidedSetupRefusedException extends RuntimeException
 
     public const string HAS_EXISTING_WORK = 'has_existing_work';
 
+    public const string HOME_OFFLINE = 'home_offline';
+
     private function __construct(public readonly string $reason, string $message)
     {
         parent::__construct($message);
@@ -31,5 +33,11 @@ final class GuidedSetupRefusedException extends RuntimeException
     public static function hasExistingWork(int $siteId): self
     {
         return new self(self::HAS_EXISTING_WORK, sprintf('Site %d already has pages or edits, so guided setup will not write to it.', $siteId));
+    }
+
+    /** A person took the home page offline, so publishing the site would leave visitors with nothing. */
+    public static function homeOffline(int $siteId): self
+    {
+        return new self(self::HOME_OFFLINE, sprintf('The home page of site %d is offline, so guided setup did not publish the site.', $siteId));
     }
 }

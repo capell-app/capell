@@ -1070,3 +1070,66 @@ it('names the fonts and logo in the summary, and says when the theme decides', f
         ->and($page->instance()->reviewSummary())->toHaveKey((string) __('capell-admin::setup.fonts'));
     $page->assertDontSee(__('capell-admin::setup.preview_theme_decides'));
 });
+
+it('says the home page is offline, and how to put it back, instead of saying the site is live', function (): void {
+    $this->actingAsAdmin();
+    $site = guidedSetupSite();
+    createGuidedSetupPages();
+    $home = $site->pages()->homePage()->firstOrFail();
+    $home->forceFill(['visible_from' => null, 'visible_until' => now()->subMinute()])->save();
+    guidedSetupHistoryRow($home, (int) $this->authenticatedUser()->getKey());
+
+    Livewire::test(GuidedSetup::class)->call('publishSite')->assertSet('sitePublished', false)->assertNoRedirect();
+
+    resolve(NotificationMailbox::class)->flush();
+    $inbox = new Notifications;
+    $inbox->mount();
+    $inbox->pullNotifications();
+
+    $sent = $inbox->notifications->first();
+
+    expect($inbox->notifications->values()->map(fn (Notification $notification): string => (string) $notification->getTitle())->all())->toBe([__('capell-admin::setup.home_offline')])
+        ->and($sent?->getBody())->toBe(__('capell-admin::setup.home_offline_body'))
+        ->and(collect($sent?->getActions())->map(fn (Action $action): ?string => $action->getUrl())->all())->toBe([GetEditPageResourceUrlAction::run($home)]);
+});
+
+it('asks a developer for the name of the site too, and writes it on the home page', function (): void {
+    $this->actingAsAdmin();
+    $site = guidedSetupSite();
+    $site->update(['name' => InstallSiteName::STAND_IN]);
+
+    Livewire::test(GuidedSetup::class)
+        ->set('track', 'developer')
+        ->assertSee(__('capell-admin::setup.site_name'))
+        ->call('createSamplePage')
+        ->assertHasFormErrors(['siteName' => 'required'], 'developerForm')
+        ->assertSet('created', false)
+        ->fillForm(['siteName' => 'Hartley Bookings'], 'developerForm')
+        ->call('createSamplePage')
+        ->assertSet('created', true)
+        ->call('publishSite')
+        ->assertSet('sitePublished', true);
+
+    expect($site->refresh()->name)->toBe('Hartley Bookings')
+        ->and($site->pages()->homePage()->firstOrFail()->translations()->firstOrFail()->title)->toBe('Hartley Bookings');
+});
+
+it('takes one email address or phone number for visitors, and repeats it before anything is created', function (): void {
+    $this->actingAsAdmin();
+    $site = guidedSetupSite();
+    $page = Livewire::test(GuidedSetup::class);
+
+    expect($page->instance()->reviewSummary()[(string) __('capell-admin::setup.public_contact')])->toBe(__('capell-admin::setup.review_not_set'));
+
+    $page->fillForm(['presetKey' => 'service-business', 'siteName' => 'Hartley Bookings', 'pageSlugs' => [], 'publicContact' => 'ask for Sam'])
+        ->call('createPages')
+        ->assertHasFormErrors(['publicContact'])
+        ->assertSee(__('capell-admin::setup.public_contact_invalid'))
+        ->fillForm(['publicContact' => '020 7946 0018']);
+
+    expect($page->instance()->reviewSummary()[(string) __('capell-admin::setup.public_contact')])->toBe('020 7946 0018');
+
+    $page->call('createPages')->assertHasNoFormErrors()->call('publishSite')->assertSet('sitePublished', true);
+
+    expect((string) $site->pages()->homePage()->firstOrFail()->translations()->firstOrFail()->content)->toContain('Call us on <a href="tel:02079460018">020 7946 0018</a>');
+});

@@ -6,13 +6,13 @@ namespace Capell\Admin\Actions\Transfers;
 
 use Capell\Admin\Enums\TransferDownloadEnum;
 use Capell\Admin\Support\InstalledPanelRuntime;
+use Capell\Admin\Support\PanelAdmission;
 use Capell\Admin\Support\Transfers\TransferOrigin;
 use Capell\Admin\Support\Transfers\TransferOrigins;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Permissions\PermissionTeamContext;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Filament\Actions\Imports\Models\Import;
-use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
@@ -44,7 +44,7 @@ final class EnsureImportOwnerAdmittedAction
             $this->refuse('capell-admin::message.import_origin_unknown');
         }
 
-        if (! $actor instanceof FilamentUser || ! $actor->canAccessPanel($panel)) {
+        if (! $actor instanceof Authenticatable || ! PanelAdmission::admits($actor, $panel)) {
             $this->refuse('capell-admin::message.import_owner_not_admitted');
         }
 

@@ -8,6 +8,7 @@ use Capell\Admin\Actions\Dashboard\ResolveFirstRunStateAction;
 use Capell\Admin\Data\Dashboard\FirstRunTaskData;
 use Capell\Admin\Filament\Pages\GuidedSetup;
 use Capell\Admin\Support\AdminPanelEntrypoint;
+use Capell\Core\Enums\Install\InstallMode;
 use Filament\Facades\Filament;
 use Filament\Panel;
 use Illuminate\Auth\Events\Login;
@@ -30,7 +31,9 @@ final class OpenHomepageEditorOnSignIn
         // Only a sign-in to the admin panel, on its own guard; a public or portal sign-in keeps its
         // own destination. A remembered session being restored is not a sign-in.
         $guard = Auth::guard($event->guard);
-        if (! $panel instanceof Panel
+        // In a host's panel the sign-in, and where it leads, are the host's.
+        if (InstallMode::isEmbedded()
+            || ! $panel instanceof Panel
             || $panel->getId() !== AdminPanelEntrypoint::PANEL
             || $event->guard !== $panel->getAuthGuard()
             || ($guard instanceof SessionGuard && $guard->viaRemember())

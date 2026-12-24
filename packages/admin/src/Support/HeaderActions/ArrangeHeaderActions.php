@@ -15,7 +15,7 @@ use Livewire\Component;
  * Lays out a page's header actions as one visible primary button plus a More menu,
  * so a header never shows a row of competing buttons. On an edit page Save is the
  * only primary action; when Save sits below the form the header shows just the menu.
- * Red actions such as Delete go last in the menu.
+ * Red actions such as Delete go last in the menu, even when nothing else is in it.
  */
 final class ArrangeHeaderActions
 {
@@ -36,7 +36,7 @@ final class ArrangeHeaderActions
             static fn (Action|ActionGroup $action): bool => $action->isVisible(),
         ));
 
-        if (count($visible) <= 1) {
+        if ($visible === [] || (count($visible) === 1 && ! self::isDanger($visible[0]))) {
             return $visible;
         }
 

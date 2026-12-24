@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Core\Actions\Install;
 
+use Capell\Core\Enums\Install\InstallMode;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 
@@ -24,6 +25,11 @@ final class DescribeInstallFirstPageStatusAction
 
     public function handle(string $status, bool $hasAdmin = true): string
     {
+        // Core and Admin alone show no pages: the host keeps its own home page until Frontend is added.
+        if (InstallMode::isEmbedded() && in_array($status, ['editable', 'present_unverified'], true)) {
+            return __('capell-core::install.handoff.summary.first_page.not_served');
+        }
+
         return match ($status) {
             'editable' => __('capell-core::install.handoff.summary.first_page.editable'),
             'present_unverified' => $hasAdmin

@@ -14,6 +14,7 @@ use Capell\Core\Support\FirstRun\GuidedSetupStateMemo;
 use Capell\Core\Support\FirstRun\SitePublicationMilestones;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Capell\Core\Support\Publishing\PublishSentinel;
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
 use Lorisleiva\Actions\Concerns\AsFake;
@@ -107,6 +108,40 @@ final class ResolveGuidedSetupStateAction
                 && is_array($copy)
                 && $copy === self::homeCopyStamp($home)
                 && ! self::personRevisions(Page::query()->whereKey($home->getKey())->select('uuid'))->exists();
+        } catch (Throwable $throwable) {
+            report($throwable);
+
+            return false;
+        }
+    }
+
+    /**
+     * Whether the home page still holds the install's own words, also after a person took it offline or
+     * published it by hand: no translation saved since the install, and no property value, term or editing
+     * mode chosen for it. Save times are whole seconds, so words as new as the person's first action count
+     * as theirs, and so does a failure to read.
+     */
+    public static function holdsInstallWords(Site $site, Page $home): bool
+    {
+        if (self::isPlaceholderHome($site, $home)) {
+            return true;
+        }
+
+        try {
+            $install = data_get($site->meta, self::FRESH_INSTALL_META_KEY);
+            $written = data_get($install, 'home_copy.updated_at');
+            $firstAction = self::personRevisions(Page::query()->whereKey($home->getKey())->select('uuid'))->oldest('occurred_at')->first()?->occurred_at;
+
+            return is_array($install)
+                && is_string($written)
+                && $firstAction !== null
+                && $firstAction->greaterThan(CarbonImmutable::parse($written))
+                && ($install['home_uuid'] ?? null) === (string) $home->uuid
+                && ! $home->trashed()
+                && ($install['home_copy'] ?? null) === self::homeCopyStamp($home)
+                && $home->getAttributeFromArray('content_structure_override') === null
+                && ! $home->propertyValues()->exists()
+                && ! $home->terms()->exists();
         } catch (Throwable $throwable) {
             report($throwable);
 

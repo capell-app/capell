@@ -189,6 +189,9 @@ PHP;
         $this->assertStringContainsString('use Capell\Admin\Filament\Plugin\CapellAdminPlugin;', $provider);
         $this->assertSame(1, substr_count($provider, '->plugin(CapellAdminPlugin::make()->embedded())'));
         $this->assertStringContainsString('CAPELL_PANEL_MODE=embedded', File::get(base_path('.env')));
+        // A new install follows the host's own rules for people and roles, and says what that means without any.
+        $this->assertStringContainsString("\nCAPELL_REFUSE_ACCOUNTS_WITHOUT_POLICY=false\n", File::get(base_path('.env')));
+        $this->assertStringContainsString((string) __('capell-core::install.embedded.accounts_open'), $output);
 
         // Capell is registered on the host's panel by the line the installer wrote.
         require_once app_path('Providers/Filament/EmbeddedInstallBackofficePanelProvider.php');
@@ -211,8 +214,11 @@ PHP;
         $this->actingAs($member)->get(PageResource::getUrl('index', panel: 'backoffice'))->assertForbidden();
         $this->actingAs($admin->refresh())->get(PageResource::getUrl('index', panel: 'backoffice'))->assertOk();
 
-        // A second run changes nothing.
+        // A second run changes nothing. An install from an earlier release has no such line, and is not given one.
+        File::put(base_path('.env'), "APP_NAME=Acme\nCAPELL_PANEL_MODE=embedded\n");
         [$secondExit, $secondOutput] = $this->install();
+
+        $this->assertStringNotContainsString('CAPELL_REFUSE_ACCOUNTS_WITHOUT_POLICY', File::get(base_path('.env')));
 
         $this->assertSame(0, $secondExit, $secondOutput);
         $this->assertStringContainsString((string) __('capell-core::install.embedded.already_installed', ['panel' => 'backoffice']), $secondOutput);
@@ -255,6 +261,18 @@ PHP;
         $this->assertSame([], DB::table('migrations')->whereIn('migration', $names)->pluck('migration')->all());
         // Capell adds no copy, and never deletes one that is in the host's folder.
         $this->assertSame($copies, array_values(array_filter($names, static fn (string $name): bool => File::exists(database_path('migrations/' . $name . '.php')))));
+    }
+
+    public function test_a_host_that_already_chose_to_keep_its_account_screens_closed_keeps_that_choice(): void
+    {
+        User::factory()->createOne(['email' => 'owner@acme.test']);
+        File::put(base_path('.env'), "APP_NAME=Acme\nCAPELL_REFUSE_ACCOUNTS_WITHOUT_POLICY=true\n");
+
+        [$exit, $output] = $this->install();
+
+        $this->assertSame(0, $exit, $output);
+        $this->assertStringContainsString("\nCAPELL_REFUSE_ACCOUNTS_WITHOUT_POLICY=true\n", File::get(base_path('.env')));
+        $this->assertStringContainsString((string) __('capell-core::install.embedded.accounts_closed'), $output);
     }
 
     public function test_an_install_that_stopped_before_its_site_existed_can_be_run_again(): void

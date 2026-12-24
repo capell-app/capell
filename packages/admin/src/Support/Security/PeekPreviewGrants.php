@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Capell\Admin\Support\Security;
 
 use Capell\Admin\Support\Filament\FilamentPanels;
+use Capell\Admin\Support\PanelAdmission;
 use Filament\Facades\Filament;
-use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\Cache;
@@ -78,7 +78,7 @@ final class PeekPreviewGrants
             return false;
         }
 
-        return $user instanceof FilamentUser && $user->canAccessPanel($panel);
+        return PanelAdmission::admits($user, $panel);
     }
 
     private function key(string $token): string

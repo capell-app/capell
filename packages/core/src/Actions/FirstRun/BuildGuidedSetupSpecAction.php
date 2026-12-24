@@ -7,6 +7,7 @@ namespace Capell\Core\Actions\FirstRun;
 use Capell\Core\Actions\ValidateSiteSpecAction;
 use Capell\Core\Data\FirstRun\GuidedSetupInputData;
 use Capell\Core\Data\SiteSpec\CapellSiteSpecData;
+use Capell\Core\Data\SiteSpec\CapellSiteSpecPageData;
 use Capell\Core\Data\SiteSpec\SiteSpecPresetData;
 use Capell\Core\Enums\FirstRun\GuidedSetupTrack;
 use Capell\Core\Models\Language;
@@ -15,6 +16,7 @@ use Capell\Core\Models\Site;
 use Capell\Core\Models\Translation;
 use Capell\Core\Support\SiteSpec\SiteSpecApplierRegistry;
 use Capell\Core\Support\SiteSpec\SiteSpecPresetRegistry;
+use Closure;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
@@ -83,6 +85,41 @@ final class BuildGuidedSetupSpecAction
             ->all());
     }
 
+    /** @return string|null where a link to this email address or phone number leads, or null when the text is neither */
+    public static function contactLink(string $contact): ?string
+    {
+        if (filter_var($contact, FILTER_VALIDATE_EMAIL) !== false) {
+            return 'mailto:' . $contact;
+        }
+
+        // "+44 (0)20 …" is dialled without the zero in brackets.
+        $number = (string) preg_replace(['/^(\+\d+\s*)\(0\)/', '/[\s().\/-]/'], ['$1', ''], $contact);
+
+        return preg_match('/^\+?\d{6,15}$/', $number) === 1 ? 'tel:' . $number : null;
+    }
+
+    /**
+     * The home page setup would write today from the answers kept on the site, so a site set up before an update
+     * gets today's text. Null when its page set is no longer installed.
+     */
+    public function homePageFromAnswers(Site $site): ?CapellSiteSpecPageData
+    {
+        $answers = (array) data_get($site->meta, 'guided_setup', []);
+        $contact = $answers['public_contact'] ?? null;
+
+        try {
+            return $this->handle(new GuidedSetupInputData(
+                presetKey: (string) ($answers['preset_key'] ?? ''),
+                siteName: (string) $site->name,
+                tagline: (string) ($answers['tagline'] ?? ''),
+                track: GuidedSetupTrack::tryFrom((string) ($answers['track'] ?? '')) ?? GuidedSetupTrack::Business,
+                publicContact: is_string($contact) ? $contact : null,
+            ), $site)->pages[0] ?? null;
+        } catch (InvalidArgumentException) {
+            return null;
+        }
+    }
+
     /**
      * @throws InvalidArgumentException when the preset is not registered
      * @throws ValidationException when the result is not a valid SiteSpec
@@ -92,8 +129,15 @@ final class BuildGuidedSetupSpecAction
         $contactEmail = $input->contactEmail !== null && trim($input->contactEmail) !== '' ? trim($input->contactEmail) : null;
 
         Validator::make(
-            ['contactEmail' => $contactEmail],
-            ['contactEmail' => ['nullable', 'string', 'email', 'max:255']],
+            ['contactEmail' => $contactEmail, 'publicContact' => trim((string) $input->publicContact)],
+            [
+                'contactEmail' => ['nullable', 'string', 'email', 'max:255'],
+                'publicContact' => ['nullable', 'max:255', function (string $attribute, string $value, Closure $fail): void {
+                    if (self::contactLink($value) === null) {
+                        $fail('validation.email')->translate();
+                    }
+                }],
+            ],
         )->validate();
 
         $preset = $input->track === GuidedSetupTrack::Developer ? self::developerSample() : $this->presets->get($input->presetKey);
@@ -187,7 +231,8 @@ final class BuildGuidedSetupSpecAction
 
     /**
      * The home page visitors see once the site is published: the page set's finished text with the site's name in
-     * it, and the person's own line, when they gave one, under the name and in search results.
+     * it, the person's own line, when they gave one, under the name and in search results, and last how to reach
+     * the business, when they said how.
      *
      * @param  array<array-key, mixed>  $page
      * @return array<array-key, mixed>
@@ -196,6 +241,7 @@ final class BuildGuidedSetupSpecAction
     {
         $name = trim($input->siteName);
         $line = trim($input->tagline);
+        $contact = trim((string) $input->publicContact);
         $meta = (array) ($page['meta'] ?? []);
 
         foreach (['title', 'description'] as $field) {
@@ -208,6 +254,18 @@ final class BuildGuidedSetupSpecAction
             if (is_array($section) && is_string($section['content'] ?? null)) {
                 $page['sections'][$index]['content'] = str_replace(self::SITE_NAME_TOKEN, e($name), $section['content']);
             }
+        }
+
+        $link = self::contactLink($contact);
+        $last = array_key_last((array) ($page['sections'] ?? []));
+
+        if ($link !== null && is_string($page['sections'][$last]['content'] ?? null)) {
+            $page['sections'][$last]['content'] .= sprintf(
+                '<p>%s <a href="%s">%s</a></p>',
+                str_starts_with($link, 'mailto:') ? 'Email us at' : 'Call us on',
+                e($link),
+                e($contact),
+            );
         }
 
         if ($line !== '') {

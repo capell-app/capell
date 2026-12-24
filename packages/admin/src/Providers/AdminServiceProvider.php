@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Providers;
 
-use BezhanSalleh\FilamentShield\Support\Utils as ShieldUtils;
 use Capell\Admin\Actions\CreateDefaultPagesAction;
 use Capell\Admin\Actions\Media\StoreAdminUploadedFilesAction;
 use Capell\Admin\Actions\Media\ValidateAdminUploadStateAction;
@@ -183,11 +182,9 @@ use Capell\Admin\Policies\LayoutPolicy;
 use Capell\Admin\Policies\MediaPolicy;
 use Capell\Admin\Policies\PagePolicy;
 use Capell\Admin\Policies\RedirectPolicy;
-use Capell\Admin\Policies\RolePolicy;
 use Capell\Admin\Policies\SiteDomainPolicy;
 use Capell\Admin\Policies\SitePolicy;
 use Capell\Admin\Policies\ThemePolicy;
-use Capell\Admin\Policies\UserPolicy;
 use Capell\Admin\Settings\AdminSettings;
 use Capell\Admin\Support\Activity\ActivityResourceLinkRegistry;
 use Capell\Admin\Support\Activity\AdminActivitySettingsReader;
@@ -232,6 +229,7 @@ use Capell\Admin\Support\DashboardReports\NullActivityTrailQueryProvider;
 use Capell\Admin\Support\Diagnostics\Checks\AdminPanelUserRoleCheck;
 use Capell\Admin\Support\Diagnostics\Checks\AdminRouteOwnershipCheck;
 use Capell\Admin\Support\Diagnostics\Checks\AdminUserAccessCheck;
+use Capell\Admin\Support\Diagnostics\Checks\HostAccountPolicyCheck;
 use Capell\Admin\Support\Diagnostics\ExtensionHealthSiteHealthWidget;
 use Capell\Admin\Support\Diagnostics\HostLoadSiteHealthReportExtender;
 use Capell\Admin\Support\Diagnostics\RegisteredChecksSiteHealthReportExtender;
@@ -261,6 +259,7 @@ use Capell\Admin\Support\Interceptors\Blueprints\Pages\NotFoundPageBlueprintInte
 use Capell\Admin\Support\Interceptors\Blueprints\Pages\SystemPageBlueprintInterceptor;
 use Capell\Admin\Support\Livewire\ContainedHandleComponents;
 use Capell\Admin\Support\Livewire\ContainWidgetRenderFailure;
+use Capell\Admin\Support\Livewire\LivewireSiteScope;
 use Capell\Admin\Support\Livewire\ReplaceResourcePageView;
 use Capell\Admin\Support\Livewire\ShortCircuitingPersistentMiddleware;
 use Capell\Admin\Support\Makers\AdminBladeComponentMaker;
@@ -281,6 +280,7 @@ use Capell\Admin\Support\Pages\PageUrlRewritePromptState;
 use Capell\Admin\Support\Pages\ResourcePageViewRegistry;
 use Capell\Admin\Support\PaletteRequestState;
 use Capell\Admin\Support\Permissions\AdminRoleTemplatePermissions;
+use Capell\Admin\Support\Permissions\HostAccountPolicies;
 use Capell\Admin\Support\Properties\PropertyConstraintPageAuthoringValidator;
 use Capell\Admin\Support\ProvenanceRouteCollection;
 use Capell\Admin\Support\Publish\WorkflowPublishPanelExtender;
@@ -388,6 +388,7 @@ use Illuminate\Database\Events\TransactionRolledBack;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Exceptions\Handler;
+use Illuminate\Foundation\Http\Events\RequestHandled;
 use Illuminate\Http\Request;
 use Illuminate\Queue\Events\JobProcessing;
 use Illuminate\Routing\Events\RouteMatched;
@@ -560,8 +561,10 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
 
         $this->registerAdminEventSystem();
         $this->registerShortCircuitingPersistentMiddleware();
+        $this->registerLivewireSiteScope();
 
         $this->app->scoped(PaletteRequestState::class);
+        $this->app->scoped(LivewireSiteScope::class);
         $this->app->scoped(ListAdminTranslationLocalesAction::class);
         $this->app->scoped(ImpersonationCeiling::class);
         $this->app->scoped(AdminUploadGrantRepository::class);
@@ -588,7 +591,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
             'Capell\\Admin\\Support\\Media\\LegacyAdminMediaFieldFactoryAdapter',
         );
         $this->app->bind(AdminPanelUrlResolver::class, FilamentAdminPanelUrlResolver::class);
-        $this->app->tag([AdminUserAccessCheck::class, AdminRouteOwnershipCheck::class, AdminPanelUserRoleCheck::class], DoctorCheck::TAG);
+        $this->app->tag([AdminUserAccessCheck::class, AdminRouteOwnershipCheck::class, AdminPanelUserRoleCheck::class, HostAccountPolicyCheck::class], DoctorCheck::TAG);
         $this->app->singleton(InstalledPanelRuntime::class);
         $this->securePeekPreviews();
         // Each route records who serves it as it is registered, before any route is cached.
@@ -1112,6 +1115,21 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
             static fn (PersistentMiddleware $mechanism): PersistentMiddleware => $mechanism instanceof ShortCircuitingPersistentMiddleware
                 ? $mechanism
                 : new ShortCircuitingPersistentMiddleware,
+        );
+    }
+
+    /** Each component of an update works in its own screen's site, and nothing of it outlives the request. */
+    private function registerLivewireSiteScope(): void
+    {
+        $this->app->booted(static function (): void {
+            before('snapshot-verified', static function (array $snapshot): void {
+                resolve(LivewireSiteScope::class)->enter($snapshot['memo']['path'] ?? null);
+            });
+        });
+
+        $this->app->make(Dispatcher::class)->listen(
+            RequestHandled::class,
+            static fn (RequestHandled $event) => resolve(LivewireSiteScope::class)->release($event->request),
         );
     }
 
@@ -1670,7 +1688,6 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         $policies = [
             Activity::class => ActivityPolicy::class,
             BlockTemplate::class => BlockTemplatePolicy::class,
-            ShieldUtils::getRoleModel() => RolePolicy::class,
             Page::class => PagePolicy::class,
             PageUrl::class => RedirectPolicy::class,
             Layout::class => LayoutPolicy::class,
@@ -1683,10 +1700,11 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
             SiteDomain::class => SiteDomainPolicy::class,
         ];
 
-        $userModel = config('auth.providers.users.model');
-
-        if (is_string($userModel) && is_a($userModel, Model::class, true)) {
-            $policies[$userModel] = UserPolicy::class;
+        // Inside a host's panel, who may manage the host's people and roles is for the host to say.
+        if (InstallMode::isEmbedded()) {
+            $this->app->booted(static fn () => HostAccountPolicies::register());
+        } else {
+            $policies = [...$policies, ...HostAccountPolicies::models()];
         }
 
         foreach ($policies as $model => $policy) {

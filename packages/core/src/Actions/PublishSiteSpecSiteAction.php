@@ -107,8 +107,8 @@ final class PublishSiteSpecSiteAction
 
             foreach ($targets as $target) {
                 // A first install's untouched placeholder home page was kept public while the spec was private;
-                // publishing writes the spec's home page over it. A home page anyone has changed is left as it is.
-                if ($target['home'] && ResolveGuidedSetupStateAction::isPlaceholderHome($site, $target['page'])) {
+                // publishing writes the spec's home page over it. A home page whose words anyone has changed is left as it is.
+                if ($target['home'] && ResolveGuidedSetupStateAction::holdsInstallWords($site, $target['page'])) {
                     $target['page']->update(['name' => $target['spec']->name]);
                     SiteSpecPageContent::matchContentStructure($target['page'], $target['spec']);
                     // The install's own hero line and search description go with its text.

@@ -263,6 +263,7 @@ class GuidedSetup extends FilamentPage
             // Nobody chose the installer's stand-in, so the person is asked rather than offered it.
             'siteName' => $site->name === InstallSiteName::STAND_IN ? '' : $site->name,
             'tagline' => '',
+            'publicContact' => '',
             'themeKey' => null,
             'primaryColour' => null,
             'typePairing' => null,
@@ -293,16 +294,21 @@ class GuidedSetup extends FilamentPage
                                 ->live()
                                 ->afterStateUpdated(fn () => $this->selectAllPages())
                                 ->required(),
-                            TextInput::make('siteName')
-                                ->label(__('capell-admin::setup.site_name'))
-                                ->helperText(__('capell-admin::setup.site_name_help'))
-                                ->required()
-                                ->maxLength(255)
-                                ->live(onBlur: true),
+                            $this->siteNameField(),
                             TextInput::make('tagline')
                                 ->label(__('capell-admin::setup.one_liner'))
                                 ->helperText(__('capell-admin::setup.one_liner_help'))
                                 ->maxLength(500)
+                                ->live(onBlur: true),
+                            TextInput::make('publicContact')
+                                ->label(__('capell-admin::setup.public_contact'))
+                                ->helperText(__('capell-admin::setup.public_contact_help'))
+                                ->maxLength(255)
+                                ->rule(static fn (): Closure => static function (string $attribute, mixed $value, Closure $fail): void {
+                                    if (is_string($value) && BuildGuidedSetupSpecAction::contactLink(trim($value)) === null) {
+                                        $fail((string) __('capell-admin::setup.public_contact_invalid'));
+                                    }
+                                })
                                 ->live(onBlur: true),
                         ]),
                     Step::make('look')
@@ -387,6 +393,12 @@ class GuidedSetup extends FilamentPage
             ]);
     }
 
+    /** The developer track asks for the name too: its home page and the browser tab carry it. */
+    public function developerForm(Schema $schema): Schema
+    {
+        return $schema->statePath('data')->components([$this->siteNameField()]);
+    }
+
     public function createPages(): void
     {
         $this->runSetup($this->input(), $this->storedLogo());
@@ -395,12 +407,11 @@ class GuidedSetup extends FilamentPage
     /** The developer track's only action: one private sample page, then the last step. */
     public function createSamplePage(): void
     {
-        $site = $this->site();
-        $name = trim((string) $site->name);
+        $state = $this->formSchema('developerForm')->getState();
 
         $this->runSetup(new GuidedSetupInputData(
             presetKey: '',
-            siteName: $name !== '' ? $name : (string) config('app.name', 'Capell'),
+            siteName: (string) ($state['siteName'] ?? ''),
             track: GuidedSetupTrack::Developer,
         ), null);
     }
@@ -548,9 +559,20 @@ class GuidedSetup extends FilamentPage
 
         try {
             PublishGuidedSetupSiteAction::run($site, $actor);
-        } catch (GuidedSetupRefusedException) {
+        } catch (GuidedSetupRefusedException $refused) {
             // Already published, by this request's twin or another person.
-            abort(403);
+            abort_unless($refused->reason === GuidedSetupRefusedException::HOME_OFFLINE, 403);
+            Notification::make()
+                ->warning()
+                ->title((string) __('capell-admin::setup.home_offline'))
+                ->body((string) __('capell-admin::setup.home_offline_body'))
+                ->actions($this->homeUrl === null ? [] : [
+                    Action::make('openHome')->label((string) __('capell-admin::setup.home_offline_action'))->url($this->homeUrl),
+                ])
+                ->persistent()
+                ->send();
+
+            return;
         } catch (GuidedSetupLogoNotAttachedException) {
             $this->sitePublished = true;
             $this->logoPending = true;
@@ -720,6 +742,7 @@ class GuidedSetup extends FilamentPage
     public function reviewSummary(): array
     {
         $tagline = trim((string) ($this->data['tagline'] ?? ''));
+        $contact = trim((string) ($this->data['publicContact'] ?? ''));
         $themeKey = (string) ($this->data['themeKey'] ?? '');
         $theme = $themeKey !== '' ? Theme::query()->where('key', $themeKey)->first() : $this->site()->theme;
         $colour = (string) ($this->data['primaryColour'] ?? '');
@@ -729,6 +752,7 @@ class GuidedSetup extends FilamentPage
         return array_filter([
             (string) __('capell-admin::setup.site_name') => trim((string) ($this->data['siteName'] ?? '')),
             (string) __('capell-admin::setup.one_liner') => $tagline !== '' ? $tagline : (string) __('capell-admin::setup.review_not_set'),
+            (string) __('capell-admin::setup.public_contact') => $contact !== '' ? $contact : (string) __('capell-admin::setup.review_not_set'),
             (string) __('capell-admin::setup.theme') => (string) ($theme->name ?? ''),
             (string) __('capell-admin::setup.colour') => preg_match('/^#[0-9a-fA-F]{6}$/', $colour) === 1 ? $colour : '',
             (string) __('capell-admin::setup.fonts') => $this->typePairingOptions()[(string) ($this->data['typePairing'] ?? '')] ?? '',
@@ -904,7 +928,7 @@ class GuidedSetup extends FilamentPage
 
         $this->created = true;
         $this->draftPageCount = count(ResolveGuidedSetupStateAction::untouchedSetupPages($site));
-        $this->homeIsPlaceholder = ResolveGuidedSetupStateAction::placeholderHome($site) instanceof Page;
+        $this->homeIsPlaceholder = $home instanceof Page && ResolveGuidedSetupStateAction::holdsInstallWords($site, $home);
         $this->siteUrl = $this->publicUrl();
         $this->homeUrl = $home instanceof Page ? ResolvePageEditorProviderAction::run($home)['url'] : null;
     }
@@ -966,6 +990,7 @@ class GuidedSetup extends FilamentPage
             contactEmail: $this->createsContactForm() && filled($state['contactEmail'] ?? null) ? (string) $state['contactEmail'] : null,
             typePairing: filled($state['typePairing'] ?? null) ? (string) $state['typePairing'] : null,
             lookPreset: filled($state['lookPreset'] ?? null) ? (string) $state['lookPreset'] : null,
+            publicContact: filled($state['publicContact'] ?? null) ? trim((string) $state['publicContact']) : null,
         );
     }
 
@@ -986,9 +1011,19 @@ class GuidedSetup extends FilamentPage
         return is_string($logo) && GuidedSetupLogo::path($logo) !== null ? $logo : null;
     }
 
-    private function formSchema(): Schema
+    private function siteNameField(): TextInput
     {
-        $schema = $this->getSchema('form');
+        return TextInput::make('siteName')
+            ->label(__('capell-admin::setup.site_name'))
+            ->helperText(__('capell-admin::setup.site_name_help'))
+            ->required()
+            ->maxLength(255)
+            ->live(onBlur: true);
+    }
+
+    private function formSchema(string $name = 'form'): Schema
+    {
+        $schema = $this->getSchema($name);
         throw_unless($schema instanceof Schema, RuntimeException::class, 'The guided setup form is unavailable.');
 
         return $schema;
