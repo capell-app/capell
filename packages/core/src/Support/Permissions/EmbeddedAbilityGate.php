@@ -7,15 +7,18 @@ namespace Capell\Core\Support\Permissions;
 use Capell\Core\Contracts\Permissions\RoleTemplatePermissions;
 use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Enums\Install\InstallMode;
+use Closure;
 use Illuminate\Auth\Access\Gate as AccessGate;
 use Illuminate\Contracts\Auth\Access\Gate;
 use Illuminate\Contracts\Auth\Authenticatable;
+use ReflectionFunction;
 
 /**
  * The Gate hooks an embedded install adds. One decides only the permission names
  * Capell declares, from Capell's own role assignments. The other runs first and
  * lets Capell's own policies decide abilities on Capell's records (not the host's
- * users or roles, which Capell may lend a policy to), so a host hook
+ * users or roles, which Capell may lend a policy to), and the abilities Capell and
+ * its extensions define themselves, so a host hook
  * that grants everything (Shield's super-admin intercept, say) cannot open Capell
  * to a host account that holds no Capell role. Every other ability returns null,
  * so the host's gates and policies answer as before.
@@ -79,6 +82,27 @@ final class EmbeddedAbilityGate
     }
 
     /**
+     * Asks the rule behind an ability that Capell or one of its extensions defined on the Gate, such as who may use an
+     * AI feature. Null leaves every ability the host defined to the rest of the Gate.
+     *
+     * @param  array<int, mixed>  $arguments
+     */
+    public function answerFromCapellAbility(AccessGate $gate, mixed $user, string $ability, array $arguments): mixed
+    {
+        if (! InstallMode::isEmbedded() || ! $user instanceof Authenticatable) {
+            return null;
+        }
+
+        $rule = $gate->abilities()[$ability] ?? null;
+
+        if (! $rule instanceof Closure || ! str_starts_with(new ReflectionFunction($rule)->getClosureScopeClass()->name ?? '', 'Capell\\')) {
+            return null;
+        }
+
+        return $rule($user, ...$arguments) ?? false;
+    }
+
+    /**
      * Puts the policy hook ahead of every Gate hook registered so far. Packages that boot
      * before Capell (Shield among them) have already added theirs; hooks added later are
      * appended after this one anyway.
@@ -89,7 +113,8 @@ final class EmbeddedAbilityGate
             return;
         }
 
-        $hook = static fn (mixed $user, string $ability, array $arguments = []): mixed => resolve(self::class)->answerFromCapellPolicy($gate, $user, $ability, $arguments);
+        $hook = static fn (mixed $user, string $ability, array $arguments = []): mixed => resolve(self::class)->answerFromCapellPolicy($gate, $user, $ability, $arguments)
+            ?? resolve(self::class)->answerFromCapellAbility($gate, $user, $ability, $arguments);
 
         (function () use ($hook): void {
             array_unshift($this->beforeCallbacks, $hook);

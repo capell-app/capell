@@ -2714,18 +2714,18 @@ function registerInstalledAdminSignInLinkCommand(): void
     $artisan->add(new ClosureCommand('capell:user {email}', static fn (): int => 0));
 }
 
-it('asks only the site name, site type and email on the default path, then ends with the site and a sign-in link', function (): void {
+it('asks only for the email on the default path, then ends with the site and a sign-in link', function (): void {
     setupInstallTest(['capell-app/core', 'capell-app/admin', 'capell-app/frontend', 'capell-app/marketplace'], foundationThemeAvailable: true);
     CapellCore::getPackage('capell-app/marketplace')->requirements = ['capell-app/admin', 'capell-app/core'];
     configureInstallSuiteForTest(demo: true);
+    useInstallSiteTypes(['marketing' => resolve(InstallSiteTypes::class)->siteTypes()['site']]);
     config()->set('app.url', 'https://hartley.test');
     $fake = bindFakeRunInstallAction();
     $build = bindInstallCommandFrontendBuild();
     $signIn = bindInstallCommandSignInLink();
 
+    // A question this list does not name fails the run, so the email is the only one asked.
     artisanCommand('capell:install')
-        ->expectsQuestion('What is the site called?', 'Hartley Dental')
-        ->expectsQuestion('What are you building?', 'site')
         ->expectsQuestion('Email', 'ben.hartley@example.test')
         ->doesntExpectOutputToContain("What is the site's address?")
         ->doesntExpectOutputToContain('Start with sample content')
@@ -2735,7 +2735,9 @@ it('asks only the site name, site type and email on the default path, then ends 
     expect($fake->callCount)->toBe(1)
         ->and($build->calls)->toBe(1)
         ->and($signIn->emails)->toBe(['ben.hartley@example.test'])
-        ->and($fake->capturedInput->siteName)->toBe('Hartley Dental')
+        // Guided setup asks for the name once, so the install leaves it to the application's own.
+        ->and($fake->capturedInput->siteName)->toBeNull()
+        ->and($fake->capturedInput->suiteKey)->toBe('marketing')
         ->and($fake->capturedInput->siteUrl)->toBe('https://hartley.test')
         // Sample content is only added with --demo, even when the chosen site type starts with it.
         ->and($fake->capturedInput->demoContent)->toBeFalse()
@@ -2750,7 +2752,7 @@ it('asks only the site name, site type and email on the default path, then ends 
         ->and($fake->capturedInput->installWelcomeRoute)->toBeTrue();
 });
 
-it('asks only the site name, the site type and the email, and installs the theme the site type starts from', function (): void {
+it('takes the site name and site type from their options and still asks only for the email', function (): void {
     setupInstallTest(['capell-app/core', 'capell-app/admin', 'capell-app/frontend', 'capell-app/theme-business', 'capell-app/theme-knowledge'], foundationThemeAvailable: true);
     foreach (['business', 'knowledge'] as $theme) {
         CapellCore::getPackage('capell-app/theme-' . $theme)->type = PackageTypeEnum::Theme;
@@ -2766,9 +2768,7 @@ it('asks only the site name, the site type and the email, and installs the theme
     bindInstallCommandFrontendBuild();
     bindInstallCommandSignInLink();
 
-    artisanCommand('capell:install')
-        ->expectsQuestion('What is the site called?', 'Hartley Help')
-        ->expectsQuestion('What are you building?', 'docs')
+    artisanCommand('capell:install', ['--site-name' => 'Hartley Help', '--site-type' => 'docs'])
         ->expectsQuestion('Email', 'ben@example.test')
         ->assertSuccessful();
 
@@ -2824,8 +2824,7 @@ it("installs the theme named with --theme instead of the site type's theme", fun
     bindInstallCommandFrontendBuild();
     bindInstallCommandSignInLink();
 
-    artisanCommand('capell:install', ['--theme' => 'business', '--site-name' => 'Hartley Help'])
-        ->expectsQuestion('What are you building?', 'docs')
+    artisanCommand('capell:install', ['--theme' => 'business', '--site-type' => 'docs'])
         ->expectsQuestion('Email', 'ben@example.test')
         ->assertSuccessful();
 
@@ -2843,8 +2842,7 @@ it('asks only for the email on a fresh application where this run adds Admin, an
 
     expect(Artisan::all())->not->toHaveKey('capell:user');
 
-    artisanCommand('capell:install', ['--site-name' => 'Hartley Dental'])
-        ->expectsQuestion('What are you building?', 'site')
+    artisanCommand('capell:install', ['--site-type' => 'site'])
         ->expectsQuestion('Email', 'ben@example.test')
         ->expectsOutputToContain('https://hartley.test/admin/sign-in-link?user=1&signature=one-time')
         ->assertSuccessful();
@@ -2982,7 +2980,6 @@ it('asks for the site address only when APP_URL is not a usable address', functi
 
     artisanCommand('capell:install', ['--admin-email' => $existing->email, '--site-name' => 'Hartley Dental'])
         ->expectsQuestion("What is the site's address?", 'https://hartley.test')
-        ->expectsQuestion('What are you building?', 'site')
         ->assertSuccessful();
 
     expect($fake->capturedInput->siteUrl)->toBe('https://hartley.test');
@@ -2999,8 +2996,7 @@ it('asks only for an email and generates the password even when this install add
     $fake = bindFakeRunInstallAction();
     bindInstallCommandFrontendBuild();
 
-    artisanCommand('capell:install', ['--site-name' => 'Hartley Dental'])
-        ->expectsQuestion('What are you building?', 'site')
+    artisanCommand('capell:install', ['--site-type' => 'site'])
         ->expectsQuestion('Email', 'ben@example.test')
         ->assertSuccessful();
 

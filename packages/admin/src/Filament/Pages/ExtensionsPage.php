@@ -6,10 +6,12 @@ namespace Capell\Admin\Filament\Pages;
 
 use BackedEnum;
 use Capell\Admin\Actions\BuildSettingsSchemaComponentsAction;
+use Capell\Admin\Actions\Extensions\DescribeExtensionAccessAction;
 use Capell\Admin\Actions\Extensions\InstallExtensionBundleAction;
+use Capell\Admin\Actions\Extensions\PutExtensionFilesInPlaceForOwnerAction;
 use Capell\Admin\Actions\Extensions\ResolveExtensionBundlesAction;
 use Capell\Admin\Actions\ListExtensionManagementEntriesAction;
-use Capell\Admin\Actions\PersistMissingSettingsDefaultsAction;
+use Capell\Admin\Actions\SaveSettingsAction;
 use Capell\Admin\Actions\SyncDashboardFilamentWidgetSettingsAction;
 use Capell\Admin\Contracts\Extenders\ExtensionsPageExtender;
 use Capell\Admin\Contracts\Extensions\ExtensionTableDataSource;
@@ -27,6 +29,7 @@ use Capell\Admin\Filament\Widgets\Extensions\ExtensionStatsOverviewFilamentWidge
 use Capell\Admin\Settings\AdminSettings;
 use Capell\Admin\Support\AdminZoneRegistry;
 use Capell\Admin\Support\Extensions\ExtensionsPageActionRegistry;
+use Capell\Admin\Support\Permissions\CapellAbility;
 use Capell\Core\Contracts\SettingsContract;
 use Capell\Core\Support\Settings\SettingsSchemaRegistry;
 use Filament\Actions\Action;
@@ -112,7 +115,7 @@ class ExtensionsPage extends Dashboard implements ExtensionTableDataSource, HasA
 
     public static function canManageExtensions(): bool
     {
-        return auth()->user()?->can(self::MANAGE_PERMISSION) ?? false;
+        return CapellAbility::allows(self::MANAGE_PERMISSION);
     }
 
     public function mount(): void
@@ -263,17 +266,30 @@ class ExtensionsPage extends Dashboard implements ExtensionTableDataSource, HasA
                 $installed = InstallExtensionBundleAction::run($bundle);
 
                 $notification = Notification::make('extension-bundle-installed')
-                    ->title(trans_choice('capell-admin::generic.extension_bundles_installed', $installed, ['bundle' => $bundle->label, 'count' => $installed]))
+                    ->title(trans_choice('capell-admin::generic.extension_bundles_installed', $installed->count, ['bundle' => $bundle->label, 'count' => $installed->count]))
                     ->success();
 
-                // Packages Composer still has to add keep the notification open with the command to run.
+                $body = [];
+                $access = DescribeExtensionAccessAction::run($installed->access);
+
+                if ($access !== null) {
+                    $body[] = e($access);
+                }
+
                 if ($bundle->downloadCommand() !== null) {
-                    $notification
-                        ->body(__('capell-admin::generic.extension_bundles_download_body', ['command' => $bundle->downloadCommand()]))
-                        ->persistent();
+                    $body[] = __('capell-admin::extension_bundles.not_downloaded');
+                    $notification->persistent();
+                }
+
+                if ($body !== []) {
+                    $notification->body(implode(' ', $body));
                 }
 
                 $notification->send();
+
+                if ($installed->count > 0) {
+                    PutExtensionFilesInPlaceForOwnerAction::run();
+                }
 
                 $this->redirect(self::getUrl(), navigate: false);
             });
@@ -490,11 +506,7 @@ class ExtensionsPage extends Dashboard implements ExtensionTableDataSource, HasA
             return;
         }
 
-        PersistMissingSettingsDefaultsAction::run($settingsClass);
-
-        $settings = resolve($settingsClass);
-        $settings->fill($data);
-        $settings->save();
+        SaveSettingsAction::run($settingsClass, $data);
 
         Notification::make('extension-management-saved')
             ->title(__('capell-admin::message.settings_saved'))

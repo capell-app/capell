@@ -126,7 +126,7 @@ it('names the record a media item is attached to without calling it unused', fun
     Livewire::test(ListMedia::class)
         ->assertTableColumnStateSet('owner_label', 'Page: Showcase', $attached)
         ->assertTableColumnStateSet('owner_label', __('capell-admin::media.not_attached'), $orphan)
-        ->assertTableColumnFormattedStateSet('usage_count', __('capell-admin::media.not_used_elsewhere'), $attached)
+        ->assertTableColumnFormattedStateSet('usage_count', 'Used on 1 page', $attached)
         ->assertTableColumnFormattedStateSet('usage_count', __('capell-admin::media.not_used'), $orphan)
         ->assertSee(__('capell-admin::media.attached_to'))
         ->assertDontSee('Page — Showcase');

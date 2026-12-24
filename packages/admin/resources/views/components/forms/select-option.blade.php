@@ -7,6 +7,7 @@
     'prefix' => '',
     'states' => [],
     'relationships' => [],
+    'detailsInListOnly' => false,
     'inline' => false,
     'size' => '',
 ])
@@ -61,7 +62,12 @@
         @endif
 
         @if ($states !== [] || $relationships !== [])
-            <div class="mt-1 flex flex-wrap gap-1">
+            <div
+                @class([
+                    'mt-1 flex flex-wrap gap-1',
+                    '[.fi-select-input-value-label_&]:hidden' => $detailsInListOnly,
+                ])
+            >
                 @include('capell-admin::components.record-state-summary', [
                     'states' => $states,
                     'relationships' => $relationships,

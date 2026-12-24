@@ -43,6 +43,7 @@ final class ArticleResource extends SiteScopedResource implements DeclaresListKi
 - `query()` receives a clone of `listKitQuery()` and returns it narrowed; the tile shows its count. A tile without a query counts the whole list.
 - `filters()` is the table filter state the tile applies when clicked, keyed by filter name. The tile links to the list page with `?filters[...]`, so the filtered view can be bookmarked or shared. A tile without filters shows the whole list.
 - An empty tile is shown in grey whatever its colour.
+- A tile is one line high: its label and its number. Its `description()` shows when somebody points at the tile.
 
 `listKitQuery()` must return exactly the records the table lists, or a tile's count will not match the rows its click shows. Watch for scopes the resource changes: Redirects removes the soft-delete scope from `getEloquentQuery()` so trashed rows can be restored, and its table hides them by default, so its `listKitQuery()` adds `whereNull('deleted_at')`.
 
@@ -61,7 +62,7 @@ return ListKitChart::make()
     ]);
 ```
 
-The chart is a bar chart across the full width of the page. The data closure receives a clone of `listKitQuery()` and must return plain arrays, because the result is cached for 60 seconds per site scope and locale, so translated labels never leak between languages. A rolling window that moves at midnight can show the previous day's labels for up to 60 seconds after it.
+The chart waits closed behind **Figures**, so the list starts near the top of the screen, and it is left out while every value is zero. It is a bar chart across the full width of the page. The data closure receives a clone of `listKitQuery()` and must return plain arrays, because the result is cached for 60 seconds per site scope and locale, so translated labels never leak between languages. A rolling window that moves at midnight can show the previous day's labels for up to 60 seconds after it.
 
 ## Show them on the list page
 
@@ -80,7 +81,9 @@ public function getHeaderWidgetsColumns(): int|array
 }
 ```
 
-On a phone the tiles become one row of compact tiles that scrolls sideways, so the list stays near the top of the screen.
+On a phone the row of tiles scrolls sideways, so the list stays near the top of the screen.
+
+On the Pages list, and on lists that extend it, setup alerts and the list's own tiles stay in view. Charts and the panels that packages add through `PageResourceWidgetExtender` go into one closed **Figures** section.
 
 The admin service provider registers both widgets once, so the resource does not list them in `getWidgets()`. The widgets load lazily, check the actor can view the resource, and keep the resource class locked, so a request cannot point them at another list.
 
@@ -90,7 +93,9 @@ The admin service provider registers both widgets once, so the resource does not
 return ListKit::collapsibleFilters($table)->filters([...]);
 ```
 
-Filters sit in a full-width panel above the list, closed until the toggle is used, laid out in four columns. The toggle shows how many filters are active, and active filters are listed above the table as usual.
+Filters sit in a full-width panel above the list, closed until the toggle is used, laid out in four columns. While they are closed, Capell's own panel shows the toggle at the end of the search row. The toggle shows how many filters are active, and active filters are listed above the table as usual.
+
+A list with more than five filters also passes `ListKit::fewFilters(...)` to `filtersFormSchema()`. The first four stay in sight and the rest sit in a closed "More filters" section, which opens by itself while one of them is in use. Put the four people reach for most first.
 
 ## One primary header action
 

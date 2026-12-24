@@ -12,6 +12,7 @@ use Capell\Admin\Support\Users\AccountEmail;
 use Capell\Admin\Support\Users\InvitationPasswordBroker;
 use Capell\Admin\Support\Users\RoleGrantGuard;
 use Capell\Core\Contracts\Permissions\UserAccess;
+use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -39,6 +40,7 @@ final class InviteUserAction
     /**
      * Inviting hands out a role, so it needs the same reach as assigning roles
      * on the user form: permission to create users and global (all-site) access.
+     * In a host's panel accounts are the host's to make; Capell's roles are given on PeoplePage.
      *
      * @param  class-string<Authenticatable>  $userModel
      */
@@ -46,7 +48,7 @@ final class InviteUserAction
     {
         $userModel ??= config('auth.providers.users.model');
 
-        if (! is_string($userModel) || ! Gate::forUser($actor)->allows('create', $userModel)) {
+        if (InstallMode::isEmbedded() || ! is_string($userModel) || ! Gate::forUser($actor)->allows('create', $userModel)) {
             return false;
         }
 

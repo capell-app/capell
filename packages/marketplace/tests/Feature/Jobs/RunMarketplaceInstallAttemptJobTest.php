@@ -3,11 +3,14 @@
 declare(strict_types=1);
 
 use Capell\Core\Actions\BuildPackageCacheAction;
+use Capell\Core\Actions\Extensions\PutExtensionFilesInPlaceAction;
 use Capell\Core\Actions\Extensions\VerifyInstalledExtensionAction;
 use Capell\Core\Actions\Permissions\SyncAdminPermissionsAfterExtensionInstallAction;
 use Capell\Core\Data\Extensions\ExtensionVerificationIssueData;
 use Capell\Core\Data\Extensions\ExtensionVerificationReportData;
 use Capell\Core\Data\Extensions\ReleaseDigestMapData;
+use Capell\Core\Data\Permissions\AddedExtensionsData;
+use Capell\Core\Data\Permissions\ExtensionPermissionSyncData;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\ExtensionQuarantine;
 use Capell\Core\Models\Site;
@@ -84,7 +87,8 @@ beforeEach(function (): void {
     preserveTestbenchPackageManifestFilesDuringPackageRemoval();
 
     // The admin permission sync runs in a fresh process; these tests record that it was asked for.
-    SyncAdminPermissionsAfterExtensionInstallAction::shouldRun()->byDefault()->andReturnTrue();
+    SyncAdminPermissionsAfterExtensionInstallAction::shouldRun()->byDefault()->andReturn(new ExtensionPermissionSyncData(synced: true));
+    PutExtensionFilesInPlaceAction::shouldRun()->byDefault()->andReturn(true);
 
     // Worker tests reload Composer; retain the web readers from this checkout.
     class_exists(QueryMarketplaceInstallProgressAction::class);
@@ -1854,12 +1858,17 @@ it('quarantines every package whose installed state changed when the lock cannot
         ->and(ExtensionQuarantine::query()->orderBy('composer_name')->pluck('composer_name')->all())->toBe(['vendor/added-dependency', $name]);
 });
 
-it('keeps a succeeded install succeeded and tells the operator when its admin permissions could not be created', function (): void {
+it('keeps a succeeded install succeeded and tells the operator when its admin permissions or files could not be created', function (): void {
     // Bug caught: a failed permission sync after a good install either rolled the install back or went unreported,
     // leaving the extension's screens refused with nothing telling the operator how to recover.
     Notification::fake();
     LifecycleRecorderAction::reset();
-    SyncAdminPermissionsAfterExtensionInstallAction::shouldRun()->once()->andReturnFalse();
+    $this->freezeSecond();
+    $added = new AddedExtensionsData(['capell-app/marketplace-permissions-package' => now()->getTimestamp()]);
+    SyncAdminPermissionsAfterExtensionInstallAction::shouldRun()->once()
+        ->withArgs(static fn (AddedExtensionsData $given): bool => $given->startedAt === $added->startedAt)
+        ->andReturn(new ExtensionPermissionSyncData(synced: false));
+    PutExtensionFilesInPlaceAction::shouldRun()->once()->andReturn(false);
     $admin = test()->createUserWithRole('super_admin');
     $packagePath = sys_get_temp_dir() . '/capell-marketplace-permissions-package-' . uniqid();
 
@@ -1906,6 +1915,7 @@ it('keeps a succeeded install succeeded and tells the operator when its admin pe
 
     expect($attempt->status)->toBe(MarketplaceInstallIntentStatus::Succeeded)
         ->and($attempt->failure_reason)->toBeNull()
-        ->and($attempt->events()->where('message', __('capell-marketplace::marketplace.operations.timeline_permissions_sync_failed'))->exists())->toBeTrue()
+        ->and($attempt->events()->where('message', __('capell-marketplace::marketplace.operations.timeline_permissions_sync_failed', ['command' => 'php artisan capell:admin-sync-permissions --mode=extension ' . $added->toOptions()[0]]))->exists())->toBeTrue()
+        ->and($attempt->events()->where('message', __('capell-marketplace::marketplace.operations.timeline_extension_files_failed', ['command' => PutExtensionFilesInPlaceAction::COMMAND]))->exists())->toBeTrue()
         ->and($attempt->events()->where('message', __('capell-marketplace::marketplace.operations.timeline_notification_sent'))->exists())->toBeTrue();
 });

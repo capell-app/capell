@@ -61,7 +61,8 @@ final class PlanSiteSpecAction
     }
 
     /**
-     * The site's pages that carry a slug in the spec's language, keyed by that slug.
+     * The site's pages the spec names, found by slug in the spec's language and keyed by that slug.
+     * Other pages may share a slug, as a package's archive and author pages do, without being in the way.
      *
      * @return array<string, array{page: Page, translation: Translation}>
      */
@@ -73,13 +74,14 @@ final class PlanSiteSpecAction
             return [];
         }
 
+        $wanted = array_map(SiteSpecPageSlug::for(...), $spec->pages);
         $pages = [];
 
         foreach ($site->pages()->with('translations')->get() as $page) {
             $translation = $page->translations->firstWhere('language_id', $language->getKey());
             $slug = $translation instanceof Translation ? ($translation->meta['slug'] ?? null) : null;
 
-            if ($translation instanceof Translation && is_string($slug) && $slug !== '') {
+            if ($translation instanceof Translation && in_array($slug, $wanted, true)) {
                 throw_if(isset($pages[$slug]), RuntimeException::class, sprintf('More than one page on this site uses the slug [%s], so the spec cannot tell which to update.', $slug));
                 $pages[$slug] = ['page' => $page, 'translation' => $translation];
             }

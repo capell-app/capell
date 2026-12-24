@@ -222,7 +222,7 @@
                                     <span
                                         class="text-xs text-gray-500 dark:text-gray-400"
                                     >
-                                        {{ $event->occurred_at?->translatedFormat('M j, Y H:i') }}
+                                        {{ \Capell\Core\Support\Dates\DisplayDate::dateTime($event->occurred_at) }}
                                     </span>
                                 </div>
                                 <div

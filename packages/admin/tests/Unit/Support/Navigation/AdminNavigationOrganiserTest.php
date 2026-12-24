@@ -2,11 +2,12 @@
 
 declare(strict_types=1);
 
+use Acme\HostPanel\HostNavigationGroup;
 use Capell\Admin\Enums\NavigationGroupEnum;
 use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Filament\Pages\CapellDashboard;
+use Capell\Admin\Filament\Resources\Media\MediaResource;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
-use Capell\Admin\Filament\Resources\Redirects\RedirectResource;
 use Capell\Admin\Support\CapellAdminManager;
 use Capell\Admin\Support\Filament\PlainLabel;
 use Capell\Admin\Support\Navigation\AdminNavigationOrganiser;
@@ -48,40 +49,88 @@ it('puts the dashboard first and every other item in its fixed group, in group o
         '' => ['Dashboard'],
         'Website' => ['Pages', 'Menus'],
         'Grow' => ['Forms'],
-        'Settings' => ['Bookings', 'Settings tool'],
+        'Settings' => ['Settings tool'],
+        'Bookings' => ['Bookings'],
     ])->and($groups[1]->isCollapsed())->toBeFalse()
         ->and($groups[2]->isCollapsed())->toBeTrue();
 });
+
+it("shows the site's own groups by their names, after Capell's and closed, in the order the site gave them", function (): void {
+    test()->actingAsAdmin();
+    $groups = resolve(AdminNavigationOrganiser::class)->organise([
+        NavigationGroup::make()->items([
+            NavigationItem::make('Rota')->group('Staff')->sort(20)->url('/admin/rota'),
+            NavigationItem::make('Boats')->group('Hire')->sort(12)->url('/admin/boats'),
+            NavigationItem::make('Bookings')->group('Hire')->sort(11)->url('/admin/bookings'),
+            NavigationItem::make('Skippers')->group('Hire')->sort(12)->parentItem('Boats')->url('/admin/skippers'),
+            NavigationItem::make('Year')->group('2027')->sort(30)->url('/admin/year'),
+            NavigationItem::make('Mail log')->group(NavigationGroupEnum::Developer)->url('/admin/mail-log'),
+            NavigationItem::make('Menus')->group(NavigationGroupEnum::Website)->url('/admin/menus'),
+        ]),
+    ]);
+
+    expect(organisedLabels($groups))->toBe([
+        'Website' => ['Menus'],
+        'Developer' => ['Mail log'],
+        'Hire' => ['Bookings', 'Boats'],
+        'Staff' => ['Rota'],
+        2027 => ['Year'],
+    ])->and(array_map(fn (NavigationGroup $group): bool => $group->isCollapsed(), $groups))->toBe([false, true, true, true, true])
+        ->and(collect(collect($groups[2]->getItems())->last()?->getChildItems())->map(fn (NavigationItem $item): string => $item->getKey())->all())->toBe(['Skippers']);
+});
+
+it('shows a group registered under a short key by its label', function (): void {
+    $groups = resolve(AdminNavigationOrganiser::class)->organise([
+        NavigationGroup::make('Boat hire')->items([NavigationItem::make('Boats')->group('hire')->url('/admin/boats')]),
+        NavigationGroup::make(HostNavigationGroup::Website->getLabel())->items([NavigationItem::make('Tides')->group('tides')->url('/admin/tides')]),
+    ]);
+
+    expect(organisedLabels($groups))->toBe(['Boat hire' => ['Boats'], 'Website (enum)' => ['Tides']]);
+});
+
+it('keeps an item reachable when its group has no name to show, or is one a Capell package used before', function (string $group, string $key, bool $onSettingsScreen): void {
+    [$groups, $listed] = resolve(AdminNavigationOrganiser::class)->arrange([
+        NavigationGroup::make()->items([NavigationItem::make('Lost item')->key($key)->group($group)->url('/admin/lost')]),
+    ]);
+
+    // Capell's own screens beyond the five in the Settings group are listed on the Settings screen.
+    expect(organisedLabels($groups))->toBe(['Settings' => [$onSettingsScreen ? 'Settings' : 'Lost item']])
+        ->and(array_map(fn (array $entry): string => $entry[1]->getKey(), $listed))->toBe($onSettingsScreen ? [$key] : []);
+})->with([
+    'blank' => ['  ', 'site.lost', false],
+    'a key without its text' => ['capell-admin::navigation.group_monitoring', 'site.lost', false],
+    'an earlier name' => ['Customers', 'Capell\\Example\\Lost', true],
+]);
 
 it('keeps core items in their fixed order and sorts package items by label, ignoring their sort numbers', function (): void {
     $groups = resolve(AdminNavigationOrganiser::class)->organise([
         NavigationGroup::make('Website')->items([
             NavigationItem::make('Tags')->group(NavigationGroupEnum::Website)->sort(-500)->url('/admin/tags'),
-            NavigationItem::make('Redirects')->key(RedirectResource::class)->group(NavigationGroupEnum::Website)->sort(9)->url('/admin/redirects'),
+            NavigationItem::make('Media')->key(MediaResource::class)->group(NavigationGroupEnum::Website)->sort(9)->url('/admin/media'),
             NavigationItem::make('Articles')->group(NavigationGroupEnum::Website)->sort(2)->url('/admin/articles'),
             NavigationItem::make('Pages')->key(PageResource::class)->group(NavigationGroupEnum::Website)->sort(50)->url('/admin/pages'),
         ]),
     ]);
 
-    expect(organisedLabels($groups)['Website'])->toBe(['Pages', 'Redirects', 'Articles', 'Tags']);
+    expect(organisedLabels($groups)['Website'])->toBe(['Pages', 'Media', 'Articles', 'Tags']);
 });
 
 it('shows a replacement in the replaced item place and hides the replaced item only when the replacement is present', function (): void {
-    CapellAdmin::replaceNavigationItem(RedirectResource::class, 'package.redirects');
-    $redirects = NavigationItem::make('Redirects')->key(RedirectResource::class)->group(NavigationGroupEnum::Website)->url('/admin/redirects');
+    CapellAdmin::replaceNavigationItem(MediaResource::class, 'package.media');
+    $media = NavigationItem::make('Media')->key(MediaResource::class)->group(NavigationGroupEnum::Website)->url('/admin/media');
     $pages = NavigationItem::make('Pages')->key(PageResource::class)->group(NavigationGroupEnum::Website)->url('/admin/pages');
     $articles = NavigationItem::make('Articles')->group(NavigationGroupEnum::Website)->url('/admin/articles');
 
     $withReplacement = resolve(AdminNavigationOrganiser::class)->organise([NavigationGroup::make()->items([
         $articles,
-        NavigationItem::make('URL manager')->key('package.redirects')->group(NavigationGroupEnum::Website)->url('/admin/url-manager'),
-        $redirects,
+        NavigationItem::make('Media manager')->key('package.media')->group(NavigationGroupEnum::Website)->url('/admin/media-manager'),
+        $media,
         $pages,
     ])]);
-    $withoutReplacement = resolve(AdminNavigationOrganiser::class)->organise([NavigationGroup::make()->items([$redirects, $pages])]);
+    $withoutReplacement = resolve(AdminNavigationOrganiser::class)->organise([NavigationGroup::make()->items([$media, $pages])]);
 
-    expect(organisedLabels($withReplacement)['Website'])->toBe(['Pages', 'URL manager', 'Articles'])
-        ->and(organisedLabels($withoutReplacement)['Website'])->toBe(['Pages', 'Redirects']);
+    expect(organisedLabels($withReplacement)['Website'])->toBe(['Pages', 'Media manager', 'Articles'])
+        ->and(organisedLabels($withoutReplacement)['Website'])->toBe(['Pages', 'Media']);
 });
 
 it('lists every item in a group beyond the core item limit', function (): void {

@@ -9,9 +9,11 @@ use Capell\Admin\Support\Notifications\NotificationBell;
 use Capell\Admin\Support\Publishing\PagesWaitingForReview;
 use Capell\Core\Actions\GetEditPageResourceUrlAction;
 use Capell\Core\Actions\Publishing\Review\SubmitPageForReviewAction;
-use Capell\Core\Models\Page;
+use Capell\Core\Contracts\Pageable;
+use Capell\Core\Support\Publishing\ReviewableRecords;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Auth\User;
 use Illuminate\Support\Facades\DB;
 use Lorisleiva\Actions\Concerns\AsFake;
@@ -22,14 +24,15 @@ use Throwable;
  * Hands a page to the people who may publish it: it waits on their dashboard, and each is told once in the
  * admin's notifications, if they can be. Sending a page that is waiting already changes nothing.
  *
- * @method static PageSentForReviewData run(Page $page, User $sender)
+ * @method static PageSentForReviewData run(Model&Pageable<covariant Model> $page, User $sender)
  */
 final class SendPageForReviewAction
 {
     use AsFake;
     use AsObject;
 
-    public function handle(Page $page, User $sender): PageSentForReviewData
+    /** @param  Model&Pageable<covariant Model>  $page  a page, or another record from {@see ReviewableRecords} */
+    public function handle(Model&Pageable $page, User $sender): PageSentForReviewData
     {
         if (PagesWaitingForReview::includes($page)) {
             return new PageSentForReviewData(wasAlreadyWaiting: true, peopleTold: 0);
@@ -49,7 +52,8 @@ final class SendPageForReviewAction
         return new PageSentForReviewData(wasAlreadyWaiting: false, peopleTold: $peopleTold);
     }
 
-    private function tellPublishers(Page $page, User $sender): int
+    /** @param  Model&Pageable<covariant Model>  $page */
+    private function tellPublishers(Model&Pageable $page, User $sender): int
     {
         $people = FindPagePublishersAction::run($page)
             ->filter(fn (User $person): bool => ! $person->is($sender) && method_exists($person, 'notify') && NotificationBell::worksFor($person));

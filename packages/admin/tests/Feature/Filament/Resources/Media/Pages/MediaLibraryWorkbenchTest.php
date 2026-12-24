@@ -14,11 +14,16 @@ use Capell\Core\Models\Media as CapellMedia;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Translation;
+use Capell\Core\Tests\Support\StandInPackageContent;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Capell\Tests\Support\FilamentNotificationSnapshots;
 use Filament\Tables\Columns\Layout\Stack;
 use Filament\Tables\Enums\FiltersLayout;
+use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
@@ -47,7 +52,7 @@ it('opens the media library as cards and remembers each person’s layout', func
         ->and(collect($component->instance()->getTable()->getColumnsLayout())->first())->toBeInstanceOf(Stack::class);
 
     // Cards show the file name as the title and the readable owner line.
-    $component->assertSee('campaign-hero.png')->assertSee(__('capell-admin::media.attached_to'));
+    $component->assertSee('Campaign hero')->assertSee(__('capell-admin::media.attached_to'));
 
     $component->callTableAction('switch-layout')
         ->assertTableColumnExists('usage_count');
@@ -93,11 +98,32 @@ it('keeps Edit and the other record actions on each card', function (): void {
         ->assertTableActionVisible('replace-file', $media);
 });
 
+it('says how large a replacement can be, and refuses one that is too large or not a photo', function (): void {
+    config()->set('files.max_upload_mb', 1);
+    $site = Site::factory()->createOne();
+    $media = CapellMedia::factory()->model($site)->fileType('png')->createOne(['collection_name' => 'uploads']);
+    $refused = [
+        '"notes.jpg" was not uploaded: it is damaged or is not a photo. Open it on your computer, save it again as a JPG or PNG and upload that.' => UploadedFile::fake()->createWithContent('notes.jpg', 'only words'),
+        '"large.pdf" was not uploaded: it is over 1 MB. Make it smaller and upload it again.' => UploadedFile::fake()->create('large.pdf', 1500, 'application/pdf'),
+    ];
+
+    foreach ($refused as $message => $file) {
+        $component = Livewire::test(ListMedia::class)
+            ->mountTableAction('replace-file', $media)
+            ->assertMountedActionModalSee('Up to 1 MB.')
+            ->setTableActionData(['replacement' => [$file]])
+            ->callMountedTableAction()
+            ->assertNotNotified(__('capell-admin::media.replace_file_success'));
+
+        expect($component->errors()->all())->toBe([$message]);
+    }
+});
+
 it("shows a person limited to one site only that site's cards", function (): void {
     $own = Site::factory()->createOne();
     $other = Site::factory()->createOne();
-    $ownMedia = CapellMedia::factory()->model($own)->fileType('png')->createOne(['collection_name' => 'uploads', 'file_name' => 'own-site-card.png']);
-    $otherMedia = CapellMedia::factory()->model($other)->fileType('png')->createOne(['collection_name' => 'uploads', 'file_name' => 'other-site-card.png']);
+    $ownMedia = CapellMedia::factory()->model($own)->fileType('png')->createOne(['collection_name' => 'uploads', 'name' => 'Own site card', 'file_name' => 'own-site-card.png']);
+    $otherMedia = CapellMedia::factory()->model($other)->fileType('png')->createOne(['collection_name' => 'uploads', 'name' => 'Other site card', 'file_name' => 'other-site-card.png']);
 
     test()->actingAs(ScopedAdminUser::make(collect([$own->getKey()])));
 
@@ -108,8 +134,8 @@ it("shows a person limited to one site only that site's cards", function (): voi
     $component
         ->assertCanSeeTableRecords([$ownMedia])
         ->assertCanNotSeeTableRecords([$otherMedia])
-        ->assertSee('own-site-card.png')
-        ->assertDontSee('other-site-card.png');
+        ->assertSee('Own site card')
+        ->assertDontSee('Other site card');
 });
 
 it('counts each tile in SQL and opening the tile shows exactly the files it counted', function (): void {
@@ -265,4 +291,21 @@ it('opens a side panel with the details of a file from its row', function (): vo
     expect(view('capell-admin::filament.resources.media.preview', ['previewUrl' => null, 'name' => 'Side panel hero', 'details' => ['Size' => '1 KB']])->render())
         ->toContain('Size')
         ->toContain('1 KB');
+});
+
+it('names a table that cannot be read, and moves nothing', function (): void {
+    Exceptions::fake();
+    $spare = CapellMedia::factory()->model(Site::factory()->create())->createOne(['collection_name' => 'uploads']);
+    config()->set('database.connections.stand_in', ['driver' => 'sqlite', 'database' => '/nowhere/at/all.sqlite', 'prefix' => '']);
+    $morphMap = Relation::morphMap();
+    Relation::morphMap(['noticeboard' => StandInPackageContent::class]);
+
+    try {
+        Livewire::test(ListMedia::class)->callTableBulkAction('delete-unused-media', [$spare]);
+    } finally {
+        Relation::morphMap($morphMap, merge: false);
+    }
+
+    $body = (string) FilamentNotificationSnapshots::pull()->last()?->getBody();
+    expect($body)->toContain('noticeboards')->and($spare->refresh()->trashed())->toBeFalse();
 });

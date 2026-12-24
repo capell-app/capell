@@ -10,10 +10,10 @@ use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
+use Capell\Core\Support\PageTree\PageTreeLock;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 
@@ -31,7 +31,8 @@ final class DeleteSiteAction
             return true;
         }
 
-        return DB::transaction(function () use ($site): bool {
+        // Taken before anything is written, as every page change takes it first too.
+        return PageTreeLock::run($site->getConnection(), function () use ($site): bool {
             $batch = DeletionBatch::query()->create([
                 'root_type' => Site::class,
                 'root_id' => $site->getKey(),

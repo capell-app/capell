@@ -6,6 +6,7 @@ use BezhanSalleh\FilamentShield\Facades\FilamentShield;
 use BezhanSalleh\FilamentShield\Support\Utils;
 use Capell\Admin\Actions\Activity\BuildActivityChangeSetAction;
 use Capell\Admin\Actions\EnsureCapellPermissionsAction;
+use Capell\Admin\Actions\Shield\ResetRoleToDefaultPermissionsAction;
 use Capell\Admin\Enums\CapellPermission;
 use Capell\Admin\Filament\Resources\Roles\Pages\EditRole;
 use Capell\Core\Support\Activity\ActivityLogCompat;
@@ -190,6 +191,8 @@ it('previews permissions removed by the select all toggle', function (): void {
 
 it('shows the reset action for built-in roles only', function (): void {
     $builtInRole = Role::findOrCreate('administrator', 'web');
+    $builtInRole->givePermissionTo(Permission::findOrCreate('custom.permission', 'web'));
+
     $customRole = Role::findOrCreate('content_manager', 'web');
 
     Livewire::test(EditRole::class, ['record' => $builtInRole->getKey()])
@@ -197,6 +200,28 @@ it('shows the reset action for built-in roles only', function (): void {
 
     Livewire::test(EditRole::class, ['record' => $customRole->getKey()])
         ->assertActionHidden('resetRolePermissions');
+});
+
+it('offers nothing to save on a default role, and no reset while it holds what it should', function (): void {
+    EnsureCapellPermissionsAction::run();
+
+    $role = Role::findOrCreate('editor', 'web');
+    ResetRoleToDefaultPermissionsAction::run($role);
+
+    Livewire::test(EditRole::class, ['record' => $role->getKey()])
+        ->assertSee(__('capell-admin::role_presets.custom_hint'))
+        ->assertDontSee(__('filament-panels::resources/pages/edit-record.form.actions.save.label'))
+        ->assertDontSee(__('capell-admin::generic.role_permissions_no_changes'))
+        ->assertActionHidden('resetRolePermissions');
+
+    $role->givePermissionTo(Permission::findOrCreate('custom.permission', 'web'));
+
+    Livewire::test(EditRole::class, ['record' => $role->getKey()])
+        ->callAction('resetRolePermissions')
+        ->assertActionHidden('resetRolePermissions');
+
+    Livewire::test(EditRole::class, ['record' => Role::findOrCreate('content_manager', 'web')->getKey()])
+        ->assertSee(__('filament-panels::resources/pages/edit-record.form.actions.save.label'));
 });
 
 it('resets built-in role permissions from the edit page', function (): void {

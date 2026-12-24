@@ -16,10 +16,12 @@ use Capell\Admin\Tests\Support\ScopedAdminUser;
 use Capell\Core\Data\Media\ExternalVideoData;
 use Capell\Core\Enums\MediaCollectionEnum;
 use Capell\Core\Models\AssetAttachment;
+use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Layout;
 use Capell\Core\Models\Media as CapellMedia;
 use Capell\Core\Models\Page;
+use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Theme;
 use Capell\Core\Models\Translation;
@@ -285,6 +287,44 @@ it('edits modal-only media owners from the grouped owner actions', function (): 
         ->assertTableActionVisible('edit-owner-theme', $media)
         ->mountTableAction('edit-owner-theme', $media)
         ->assertMountedActionModalSee('Media owner theme');
+});
+
+it('keeps the colour changed in the theme opened from a picture row', function (): void {
+    Blueprint::factory()->theme()->default()->create();
+    $theme = Theme::factory()->createOne(['meta' => ['editor' => ['brand' => ['primaryColor' => '#0f766e', 'accentColor' => '#b91c1c']]]]);
+    $media = CapellMedia::factory()->model($theme)->createOne();
+
+    Livewire::test(ListMedia::class)
+        ->mountTableAction('edit-owner-theme', $media)
+        ->assertSchemaStateSet(['meta.editor.brand.primaryColor' => '#0f766e', 'meta.editor.brand.accentColor' => '#b91c1c'])
+        ->fillForm(['meta' => ['editor' => ['brand' => ['primaryColor' => '#123456']]]])
+        ->callMountedAction()
+        ->assertHasNoFormErrors();
+
+    expect(data_get($theme->refresh()->meta, 'editor.brand.primaryColor'))->toBe('#123456')
+        ->and(data_get($theme->meta, 'editor.brand.accentColor'))->toBe('#b91c1c');
+});
+
+it('saves the page type a picture belongs to', function (): void {
+    $blueprint = Blueprint::factory()->page()->createOne(['name' => 'News']);
+    $media = CapellMedia::factory()->model($blueprint)->createOne();
+
+    Livewire::test(ListMedia::class)
+        ->callTableAction('edit-owner-blueprint', $media, ['name' => 'Renamed type'])
+        ->assertHasNoTableActionErrors();
+
+    expect($blueprint->refresh()->name)->toBe('Renamed type')
+        ->and($blueprint->getRawOriginal('type'))->toBe('page');
+});
+
+it('names what a picture belongs to when that has no name of its own', function (): void {
+    $address = PageUrl::factory()->site(Site::factory()->createOne())->createOne();
+    $media = CapellMedia::factory()->model($address)->createOne();
+
+    Livewire::test(ListMedia::class)
+        ->toggleAllTableColumns()
+        ->assertSee('Page Url: #' . $address->getKey());
+    expect(BuildMediaUsageItemsAction::run($media)[0]['title'])->toBe('Page Url #' . $address->getKey());
 });
 
 it('creates YouTube video media from a pasted link in the upload modal', function (): void {
@@ -835,7 +875,8 @@ it('filters media by tracked attachment use and links positive usage counts', fu
         'name' => 'Used image',
         'file_name' => 'used.jpg',
     ]);
-    $unusedMedia = CapellMedia::factory()->model($owner)->createOne([
+    $unusedMedia = CapellMedia::factory()->model(Site::factory()->createOne())->createOne([
+        'collection_name' => 'uploads',
         'name' => 'No tracked uses image',
         'file_name' => 'no-tracked-uses.jpg',
     ]);
@@ -975,7 +1016,8 @@ it('limits tracked media usage to accessible related records', function (): void
     $livewire = Livewire::test(ListMedia::class)
         ->assertSuccessful()
         ->assertCanSeeTableRecords([$media])
-        ->assertTableColumnStateSet('usage_count', 1, $media)
+        // The shared layout it belongs to and the page on the person's own site, never the hidden page.
+        ->assertTableColumnStateSet('usage_count', 2, $media)
         ->filterTable('tracked_use', 'used')
         ->assertCanSeeTableRecords([$media]);
 
@@ -992,7 +1034,7 @@ it('limits tracked media usage to accessible related records', function (): void
     expect($usageColumn->getUrl($usageColumn->getState()))
         ->toBe(MediaResource::getUrl('edit', ['record' => $media]))
         ->and($usageColumn->getTooltip($usageColumn->getState()))
-        ->toBe(trans_choice('capell-admin::table.asset_usage_count_tooltip', 1, ['count' => 1]));
+        ->toBe(trans_choice('capell-admin::table.asset_usage_count_tooltip', 2, ['count' => 2]));
 
     $usageItems = BuildMediaUsageItemsAction::run($media);
 

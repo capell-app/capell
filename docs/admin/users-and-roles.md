@@ -175,5 +175,10 @@ On a page type's configurator tab you can choose which roles may see and edit pa
 
 ## Approval workflows and the RBAC model
 
-- An Author can send a page for review; it then waits on the dashboard of people who can publish it. Longer approval workflows (submit → review → approve, with staged copies of live pages) are provided by the optional `capell-app/publishing-studio` package.
+- An Author can send a page for review; it then waits on the dashboard of people who can publish it.
+- A page that is on the site, or due to go live, opens for an Author to read. It names people who can change it. To let Authors change live pages, open **Roles**, edit Author and tick **Publish** for pages.
+- Pictures on live pages follow the same review. An Author can upload pictures and change those that only drafts use. A picture on a live page, or used by the site itself, opens for reading and names people who can change it.
+- When an editor publishes a page while its Author is still typing, the Author finds the words that are not on the page at the top of it, with a button to copy each. They are kept for seven days.
+- Only an Administrator can add, change or import redirects, because a redirect sends visitors on at once.
+- Longer approval workflows (submit → review → approve, with staged copies of live pages) are provided by the optional `capell-app/publishing-studio` package.
 - For the underlying RBAC model (Spatie teams, policies, page-type restrictions) see the developer guide: [permissions and approval](../../packages/admin/docs/permissions-and-approval.md).

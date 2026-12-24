@@ -89,11 +89,13 @@ A package that stores HTML should also listen for `FrontendSurrogateKeysInvalida
 
 Contributors receive the resolved `FrontendContextReader` and mutable `FrontendRuntimeManifestData`, letting add-ons contribute runtime flags while frontend remains safe to install on its own.
 
+A package that knows a page will hold a Livewire component should still say so here, so the theme can load the runtime where it wants it. When nobody did, `CompleteLivewireRuntimeAction` looks at the finished HTML and adds Livewire's styles and script to a page that holds a component without them. It runs before the response leaves the renderer, so a stored copy is as complete as the first visitor's page. Livewire's own automatic injection is too late for that: it runs after the middleware that stores the page.
+
 ## Pipeline steps (summary)
 
 - `SiteResolveStep`: resolves the site, language, domain, and canonical page-relative path from the full URL. It assigns that path to both `FrontendState::effectiveUrl()` and `FrontendState::relativePath()` and may redirect to the default site when enabled.
 - `SetUrlGeneratorStep`: applies the frontend URL generator state for the resolved request, then restores Laravel's previous forced root and scheme when the step finishes or throws.
-- `PageResolveStep`: resolves the target page, supports wildcard routes, error page fallback, and returns 404 for bot user agents when no page is found.
+- `PageResolveStep`: resolves the target page, supports wildcard routes, error page fallback, and returns a plain 404 to crawlers when no page is found. That applies only to Capell's own page route: an address another route answers, such as `llms.txt` or a feed, is served whoever asks.
 - `LayoutResolverStep`: chooses the layout for the resolved page.
 - `ThemeResolverStep`: chooses the theme for rendering.
 - `RegisterThemeViewsStep`: registers theme view paths for Blade.
@@ -102,7 +104,7 @@ Contributors receive the resolved `FrontendContextReader` and mutable `FrontendR
 ## Error and redirect handling
 
 - Redirects short-circuit the pipeline and return immediately from the Kernel.
-- Errors also short-circuit; bots receive an immediate 404 when the page cannot be resolved.
+- Errors also short-circuit; on Capell's page route crawlers receive an immediate plain 404 when the page cannot be resolved. It is never stored, so the next person still gets the site's own not-found page.
 
 ## Config toggles
 

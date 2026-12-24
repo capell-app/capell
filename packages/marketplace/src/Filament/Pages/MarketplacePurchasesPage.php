@@ -53,6 +53,12 @@ final class MarketplacePurchasesPage extends Page
         return NavigationGroupEnum::Settings;
     }
 
+    /** @return array{section: string, about: string} how the Settings screen lists this screen */
+    public static function settingsScreen(): array
+    {
+        return ['section' => 'extensions', 'about' => (string) __('capell-marketplace::navigation.purchases_about')];
+    }
+
     #[Override]
     public function getTitle(): string
     {

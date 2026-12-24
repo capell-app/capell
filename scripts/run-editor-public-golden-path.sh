@@ -286,11 +286,25 @@ if [[ "${server_ready}" != true ]]; then
     exit 1
 fi
 
-CAPELL_GOLDEN_PATH_URL="${base_url}" \
-CAPELL_GOLDEN_PATH_ARTIFACT_DIR="${artifact_dir}" \
-    "${repository_root}/node_modules/.bin/playwright" test \
-    "${repository_root}/tests/Browser/editor-public-golden-path.spec.js" \
-    --config="${repository_root}/playwright.config.js" \
-    --project=chromium \
-    --output="${consumer_root}/playwright-output" \
-    --reporter=line
+# One after the other: the server answers one request at a time. Every journey runs, so one that
+# fails does not hide what the next would have found.
+failed_journeys=()
+for journey in editor-public-golden-path admin-phone-width; do
+    if CAPELL_GOLDEN_PATH_URL="${base_url}" \
+        CAPELL_GOLDEN_PATH_ARTIFACT_DIR="${artifact_dir}" \
+        "${repository_root}/node_modules/.bin/playwright" test \
+        "${repository_root}/tests/Browser/${journey}.spec.js" \
+        --config="${repository_root}/playwright.config.js" \
+        --project=chromium \
+        --output="${consumer_root}/playwright-output/${journey}" \
+        --reporter=line; then
+        echo "Journey passed: ${journey}"
+    else
+        echo "Journey failed: ${journey}" >&2
+        failed_journeys+=("${journey}")
+    fi
+done
+
+if [[ "${#failed_journeys[@]}" -gt 0 ]]; then
+    exit 1
+fi

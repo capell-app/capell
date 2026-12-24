@@ -6,7 +6,7 @@ namespace Capell\Admin\Filament\Pages\Extensions\Tables;
 
 use Capell\Admin\Actions\BuildSettingsSchemaComponentsAction;
 use Capell\Admin\Actions\Extensions\ResolveExtensionAdminLinksAction;
-use Capell\Admin\Actions\PersistMissingSettingsDefaultsAction;
+use Capell\Admin\Actions\SaveSettingsAction;
 use Capell\Admin\Contracts\Extensions\ExtensionTableDataSource;
 use Capell\Admin\Data\AdminZoneContextData;
 use Capell\Admin\Enums\AdminZone;
@@ -77,10 +77,12 @@ class ExtensionsTable implements TableConfigurator
             ])
             ->filtersFormWidth(Width::FourExtraLarge)
             ->deferFilters(false)
-            // An empty Update available list is good news, not a missing extension.
-            ->emptyStateHeading(fn (ExtensionTableDataSource $livewire): string => self::activeTab($livewire) === 'updates'
-                ? __('capell-admin::generic.extensions_up_to_date_heading')
-                : __('capell-admin::generic.no_extensions_available_heading'))
+            // An empty Update available or Available list is good news, not a missing extension.
+            ->emptyStateHeading(fn (ExtensionTableDataSource $livewire): string => match (self::activeTab($livewire)) {
+                'updates' => __('capell-admin::generic.extensions_up_to_date_heading'),
+                'uninstalled' => __('capell-admin::extension_bundles.nothing_to_add'),
+                default => __('capell-admin::generic.no_extensions_available_heading'),
+            })
             ->emptyStateActions(resolve(ExtensionsPageActionRegistry::class)->tableActions(resolve(ExtensionsPage::class)))
             ->selectable(false)
             ->columnManager(false)
@@ -447,11 +449,7 @@ class ExtensionsTable implements TableConfigurator
             return;
         }
 
-        PersistMissingSettingsDefaultsAction::run($settingsClass);
-
-        $settings = resolve($settingsClass);
-        $settings->fill($data);
-        $settings->save();
+        SaveSettingsAction::run($settingsClass, $data);
 
         Notification::make('extension-management-saved')
             ->title(__('capell-admin::message.settings_saved'))

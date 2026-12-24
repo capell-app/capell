@@ -3,9 +3,12 @@
 declare(strict_types=1);
 
 use Capell\Admin\Filament\Pages\ExtensionsPage;
+use Capell\Core\Actions\Extensions\PutExtensionFilesInPlaceAction;
 use Capell\Core\Actions\InstallPackageAction;
 use Capell\Core\Actions\Permissions\SyncAdminPermissionsAfterExtensionInstallAction;
 use Capell\Core\Data\PackageData;
+use Capell\Core\Data\Permissions\AddedExtensionsData;
+use Capell\Core\Data\Permissions\ExtensionPermissionSyncData;
 use Capell\Core\Facades\CapellCore;
 use Capell\Marketplace\Contracts\MarketplaceInstalledPackageVersionResolver;
 use Capell\Marketplace\Enums\MarketplaceConnectionMode;
@@ -18,6 +21,7 @@ use Capell\Marketplace\Jobs\RunMarketplaceUpdateAttemptJob;
 use Capell\Marketplace\Models\MarketplaceInstallAttempt;
 use Capell\Marketplace\Models\MarketplaceInstance;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Filament\Notifications\Notification;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
@@ -519,13 +523,22 @@ it('finishes in the browser the install of an extension whose code Composer alre
     InstallPackageAction::mock()->shouldReceive('handle')->once()
         ->withArgs(fn (PackageData $package): bool => $package->name === 'capell-app/seo-suite');
     // The installed extension's admin screens get their permission records straight away.
-    SyncAdminPermissionsAfterExtensionInstallAction::mock()->shouldReceive('handle')->once()->andReturnTrue();
+    SyncAdminPermissionsAfterExtensionInstallAction::mock()->shouldReceive('handle')->once()
+        ->withArgs(fn (AddedExtensionsData $added): bool => array_keys($added->startedAt) === ['capell-app/seo-suite'])
+        ->andReturn(new ExtensionPermissionSyncData(synced: true, access: ['capell-app/seo-suite' => ['editor']]));
+    PutExtensionFilesInPlaceAction::mock()->shouldReceive('handle')->once()->andReturn(true);
 
     Livewire::test(MarketplaceExtensionDetailPage::class, ['slug' => 'seo-suite'])
         ->assertSuccessful()
         ->assertSeeHtml('data-capell-marketplace-finish-install')
         ->call('finishInstall')
-        ->assertRedirect(MarketplaceExtensionDetailPage::getUrl(['slug' => 'seo-suite']));
+        ->assertRedirect(MarketplaceExtensionDetailPage::getUrl(['slug' => 'seo-suite']))
+        ->assertNotified(
+            Notification::make()
+                ->success()
+                ->title((string) __('capell-marketplace::marketplace.detail.finish_install_done', ['name' => 'Advanced SEO Suite']))
+                ->body('Editors can now use Seo Suite.'),
+        );
 
     CapellCore::forcePackageInstalled('capell-app/seo-suite');
 

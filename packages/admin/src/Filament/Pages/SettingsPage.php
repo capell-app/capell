@@ -7,10 +7,12 @@ namespace Capell\Admin\Filament\Pages;
 use BackedEnum;
 use Capell\Admin\Actions\BuildSettingsSchemaComponentsAction;
 use Capell\Admin\Actions\Navigation\BuildSettingsHubAction;
+use Capell\Admin\Actions\Navigation\BuildSettingsScreensAction;
 use Capell\Admin\Actions\NormalizeDashboardFilamentWidgetSettingsAction;
 use Capell\Admin\Actions\PersistMissingSettingsDefaultsAction;
 use Capell\Admin\Actions\Reports\BuildReportVisibilityFormStateAction;
 use Capell\Admin\Actions\Reports\NormalizeReportVisibilitySettingsAction;
+use Capell\Admin\Actions\SaveSettingsAction;
 use Capell\Admin\Actions\Settings\SearchSettingsAction;
 use Capell\Admin\Data\Settings\SettingsSearchResultData;
 use Capell\Admin\Enums\DashboardEnum;
@@ -122,6 +124,9 @@ class SettingsPage extends AbstractAdminSettingsPage
                 View::make('capell-admin::filament.pages.partials.settings-search')
                     ->viewData(fn (): array => ['results' => $this->settingsSearchResults()])
                     ->columnSpanFull(),
+                View::make('capell-admin::filament.pages.partials.settings-screens')
+                    ->viewData(fn (): array => ['groups' => BuildSettingsScreensAction::run()])
+                    ->columnSpanFull(),
                 View::make('capell-admin::filament.pages.partials.settings-hub')
                     ->viewData(fn (): array => ['groups' => BuildSettingsHubAction::run()])
                     ->columnSpanFull(),
@@ -154,7 +159,7 @@ class SettingsPage extends AbstractAdminSettingsPage
             $this->form,
             $this->settingsSearch,
             fn (string $tab): string => static::getUrl(['tab' => $tab]),
-            BuildSettingsHubAction::run(),
+            [...BuildSettingsScreensAction::run(), ...BuildSettingsHubAction::run()],
         );
     }
 
@@ -194,18 +199,15 @@ class SettingsPage extends AbstractAdminSettingsPage
                     $this->dispatch('refresh-sidebar');
                 }
 
-                PersistMissingSettingsDefaultsAction::run($settingsClass);
+                if (is_a($settingsClass, ThemeStudioSettings::class, true) && is_array($values['brandProfile'] ?? null)) {
+                    PersistMissingSettingsDefaultsAction::run($settingsClass);
 
-                $settings = resolve($settingsClass);
-
-                if ($settings instanceof ThemeStudioSettings && is_array($values['brandProfile'] ?? null)) {
-                    $values['brandProfile'] = BrandProfileData::from($settings->brandProfile)
+                    $values['brandProfile'] = BrandProfileData::from(resolve($settingsClass)->brandProfile)
                         ->merge($values['brandProfile'])
                         ->toArray();
                 }
 
-                $settings->fill($values);
-                $settings->save();
+                $settings = SaveSettingsAction::run($settingsClass, $values);
 
                 if ($settings instanceof ThemeStudioSettings) {
                     $themeStudioSettingsSaved = true;

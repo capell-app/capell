@@ -7,12 +7,12 @@ namespace Capell\Admin\Actions\Pages;
 use Capell\Admin\Actions\CreatePageAction;
 use Capell\Admin\Data\Pages\QuickCreatePageData;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
+use Capell\Admin\Support\Pages\AutomaticPageAddress;
 use Capell\Admin\Support\Pages\PagePublishSentinel;
 use Capell\Core\Actions\PageSavedAction;
 use Capell\Core\Contracts\Actionable;
 use Capell\Core\Exceptions\PageUrlCollisionException;
 use Capell\Core\Models\Page;
-use Capell\Core\Support\Slug\SlugGenerator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Lorisleiva\Actions\Concerns\AsFake;
@@ -34,7 +34,7 @@ final class QuickCreatePageAction implements Actionable
      */
     public function handle(QuickCreatePageData $data, string $resource = PageResource::class): Page
     {
-        $slug = filled($data->slug) ? SlugGenerator::slug($data->slug) : SlugGenerator::slug($data->title);
+        $slug = AutomaticPageAddress::make([$data->slug, $data->title], $data->languageId);
 
         $translations = [[
             'language_id' => $data->languageId,

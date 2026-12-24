@@ -41,6 +41,20 @@ beforeEach(function (): void {
     Permission::findOrCreate(SharedStatusRecordPolicy::UPDATE_PERMISSION);
 });
 
+/** A page that is already on the site, put there by nobody the test signs in. */
+function livePanelPage(Site $site): Page
+{
+    $actor = auth()->user();
+    auth()->logout();
+    $page = Page::factory()->create(['site_id' => $site->getKey()]);
+
+    if ($actor !== null) {
+        test()->actingAs($actor);
+    }
+
+    return $page;
+}
+
 function sharedPanelActor(?Site $site, bool $canUpdate = true): User
 {
     $user = test()->createUserWithPermission(SharedStatusRecordPolicy::VIEW_PERMISSION);
@@ -209,8 +223,8 @@ it('keeps foreign pages denied by PagePolicy while an assigned-site page is allo
     $actor = sharedPanelActor($site);
     Permission::findOrCreate('View:Page');
     $actor->givePermissionTo('View:Page');
-    $ownPage = Page::factory()->create(['site_id' => $site->getKey()]);
-    $foreignPage = Page::factory()->create(['site_id' => Site::factory()->create()->getKey()]);
+    $ownPage = livePanelPage($site);
+    $foreignPage = livePanelPage(Site::factory()->create());
 
     Livewire::test(PublishStatusPanel::class, ['recordClass' => Page::class, 'recordId' => $ownPage->getKey()])
         ->assertSuccessful();
@@ -225,7 +239,7 @@ it('does not suggest creating a page URL to an editor without URL permissions', 
     Permission::findOrCreate('View:Page');
     Permission::findOrCreate('Update:Page');
     $actor->givePermissionTo(['View:Page', 'Update:Page']);
-    $page = Page::factory()->create(['site_id' => $site->getKey()]);
+    $page = livePanelPage($site);
     $page->pageUrls()->delete();
 
     Livewire::test(PublishStatusPanel::class, ['recordClass' => Page::class, 'recordId' => $page->getKey()])
@@ -237,12 +251,12 @@ it('does not suggest creating a page URL to an editor without URL permissions', 
 it('guides an update-only URL editor to enable an existing disabled URL', function (): void {
     $site = Site::factory()->create();
     $actor = sharedPanelActor($site);
-    foreach (['View:Page', 'Update:Page', 'ViewAny:PageUrl', 'Update:PageUrl'] as $permission) {
+    foreach (['View:Page', 'Update:Page', 'Publish:Page', 'ViewAny:PageUrl', 'Update:PageUrl'] as $permission) {
         Permission::findOrCreate($permission);
         $actor->givePermissionTo($permission);
     }
 
-    $page = Page::factory()->create(['site_id' => $site->getKey()]);
+    $page = livePanelPage($site);
     $page->pageUrls()->delete();
     PageUrl::factory()->site($site)->page($page)->create(['status' => false]);
 
@@ -255,12 +269,12 @@ it('guides an update-only URL editor to enable an existing disabled URL', functi
 it('checks each disabled URL until it finds one the editor may update', function (): void {
     $site = Site::factory()->create();
     $actor = sharedPanelActor($site);
-    foreach (['View:Page', 'Update:Page', 'ViewAny:PageUrl', 'Update:PageUrl'] as $permission) {
+    foreach (['View:Page', 'Update:Page', 'Publish:Page', 'ViewAny:PageUrl', 'Update:PageUrl'] as $permission) {
         Permission::findOrCreate($permission);
         $actor->givePermissionTo($permission);
     }
 
-    $page = Page::factory()->create(['site_id' => $site->getKey()]);
+    $page = livePanelPage($site);
     $page->pageUrls()->delete();
     $first = PageUrl::factory()->site($site)->page($page)->create(['status' => false, 'url' => '/first']);
     PageUrl::factory()->site($site)->page($page)->create(['status' => false, 'url' => '/second']);
@@ -277,12 +291,12 @@ it('checks each disabled URL until it finds one the editor may update', function
 it('does not recommend enabling redirects or URLs belonging to another site', function (): void {
     $site = Site::factory()->create();
     $actor = sharedPanelActor($site);
-    foreach (['View:Page', 'Update:Page', 'ViewAny:PageUrl', 'Update:PageUrl'] as $permission) {
+    foreach (['View:Page', 'Update:Page', 'Publish:Page', 'ViewAny:PageUrl', 'Update:PageUrl'] as $permission) {
         Permission::findOrCreate($permission);
         $actor->givePermissionTo($permission);
     }
 
-    $page = Page::factory()->create(['site_id' => $site->getKey()]);
+    $page = livePanelPage($site);
     $page->pageUrls()->delete();
     PageUrl::factory()->site($site)->page($page)->create(['status' => false, 'type' => UrlTypeEnum::Redirect]);
     // Rows written before the site invariant existed can still point across sites; the observer now
@@ -297,12 +311,12 @@ it('does not recommend enabling redirects or URLs belonging to another site', fu
 it('does not recommend enabling a URL hidden by a deleted language', function (): void {
     $site = Site::factory()->create();
     $actor = sharedPanelActor($site);
-    foreach (['View:Page', 'Update:Page', 'ViewAny:PageUrl', 'Update:PageUrl'] as $permission) {
+    foreach (['View:Page', 'Update:Page', 'Publish:Page', 'ViewAny:PageUrl', 'Update:PageUrl'] as $permission) {
         Permission::findOrCreate($permission);
         $actor->givePermissionTo($permission);
     }
 
-    $page = Page::factory()->create(['site_id' => $site->getKey()]);
+    $page = livePanelPage($site);
     $page->pageUrls()->delete();
     $url = PageUrl::factory()->site($site)->page($page)->create(['status' => false]);
     $url->language->delete();

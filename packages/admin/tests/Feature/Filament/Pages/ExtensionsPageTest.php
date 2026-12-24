@@ -40,8 +40,10 @@ use Capell\Admin\Tests\Fixtures\Autoload\TestDashboardFilamentWidgetForRegistrar
 use Capell\Admin\Tests\Fixtures\ClusterPackage\src\Filament\Pages\FixtureClusteredPage;
 use Capell\Admin\Tests\Fixtures\ClusterPackage\src\Filament\Pages\FixtureInheritingClusteredPage;
 use Capell\Admin\Tests\Fixtures\Extensions\FakeExtensionCatalogueMetadataProvider;
+use Capell\Admin\Tests\Fixtures\Metrics\SiteAdminMetricsTestCollector;
 use Capell\Core\Actions\DisablePackageAction;
 use Capell\Core\Actions\EnablePackageAction;
+use Capell\Core\Actions\Extensions\PutExtensionFilesInPlaceAction;
 use Capell\Core\Actions\Scaffolding\ScaffoldPackageAction;
 use Capell\Core\Contracts\SettingsContract;
 use Capell\Core\Data\Scaffolding\PackageScaffoldInputData;
@@ -58,6 +60,7 @@ use Capell\Core\Support\Extensions\ExtensionPosition;
 use Capell\Core\Support\Extensions\InstalledExtensionRepository;
 use Capell\Core\Support\Manifest\CapellManifestData;
 use Capell\Core\Support\Marketplace\MarketplaceAssetUrl;
+use Capell\Core\Support\Metrics\MetricCollectorRegistry;
 use Capell\Core\Support\PackageRegistry\CapellPackageRegistry;
 use Capell\Core\Support\Packages\InstalledRuntimeLifecycle;
 use Capell\Core\Support\Packages\PackageSurfaceRegistrar;
@@ -448,6 +451,7 @@ it('says everything is up to date when the Update available list is empty', func
     )->textContent);
 
     expect($emptyHeading('updates'))->toBe(__('capell-admin::generic.extensions_up_to_date_heading'))
+        ->and($emptyHeading('uninstalled'))->toBe('Nothing else to add here')
         ->and($emptyHeading('installed'))->toBe(__('capell-admin::generic.no_extensions_available_heading'));
 });
 
@@ -1137,10 +1141,14 @@ it('can re-enable a disabled extension from the extensions page', function (): v
     DisablePackageAction::run(CapellCore::getPackage('vendor/local-extension'));
     CapellAdmin::registerExtensionPage('vendor/local-extension', UpgradePage::class);
 
+    // Bug caught: turning an extension on left the scripts and styles of its pages answering 404.
+    PutExtensionFilesInPlaceAction::shouldRun()->once()->andReturn(false);
+
     Livewire::test(InstalledExtensionsFilamentWidget::class)
         ->assertSuccessful()
         ->assertTableActionVisible('enableExtension', record: 'vendor/local-extension')
         ->callTableAction('enableExtension', record: 'vendor/local-extension')
+        ->assertNotified(__('capell-admin::message.extension_files_failed'))
         ->assertDispatched('refresh-sidebar')
         ->assertTableActionHidden('enableExtension', record: 'vendor/local-extension')
         ->assertTableActionDoesNotExist('disableExtension');
@@ -1216,6 +1224,8 @@ it('can install an uninstalled local extension from the extensions page', functi
         version: '1.2.3',
     );
     CapellAdmin::registerExtensionPage('vendor/local-extension', UpgradePage::class);
+
+    PutExtensionFilesInPlaceAction::shouldRun()->once()->andReturn(true);
 
     Livewire::test(InstalledExtensionsFilamentWidget::class)
         ->assertSuccessful()
@@ -2030,6 +2040,7 @@ it('keeps the extensions hub free of sub navigation and moves sibling extension 
 
 it('does not suppress core page navigation when registering extension pages', function (): void {
     test()->actingAsAdmin();
+    resolve(MetricCollectorRegistry::class)->register(SiteAdminMetricsTestCollector::class);
 
     CapellAdmin::registerExtensionPage('vendor/local-extension', PlainRegisteredExtensionPage::class);
 

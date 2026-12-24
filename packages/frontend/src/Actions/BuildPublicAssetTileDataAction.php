@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Frontend\Actions;
 
 use Capell\Core\Contracts\Media\MediaContract;
+use Capell\Core\Support\Dates\DisplayDate;
 use Capell\Frontend\Contracts\FrontendContextReader;
 use Capell\Frontend\Data\PublicAssetTileData;
 use Capell\Frontend\Enums\RenderHookLocation;
@@ -76,7 +77,7 @@ final class BuildPublicAssetTileDataAction
             hasParent: $parent !== null,
             parentUrl: $parentLabel ? PublicPageRelations::fullUrl($parent) : null,
             parentLabel: $parentLabel,
-            date: $dated ? $publishDate->format(config('capell-frontend.date_format')) : null,
+            date: $dated ? DisplayDate::write($publishDate, config()->string('capell-frontend.date_format')) : null,
             dateTime: $dated ? $publishDate->toW3cString() : null,
             datePosition: $publishDatePosition,
             authorName: $dated && $author !== null ? (string) ($author->name ?? '') : null,

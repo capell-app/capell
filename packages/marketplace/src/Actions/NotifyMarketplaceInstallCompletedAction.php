@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Marketplace\Actions;
 
+use Capell\Admin\Actions\Extensions\DescribeExtensionAccessAction;
 use Capell\Admin\Filament\Pages\ExtensionsPage;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Support\Manifest\CapellManifestData;
@@ -33,8 +34,9 @@ final class NotifyMarketplaceInstallCompletedAction
      *                                      operator's behalf. Carried in the body rather than left to the
      *                                      timeline, because an install they believe is live everywhere is
      *                                      exactly the belief this corrects.
+     * @param  array<string, list<string>>  $access  package name => default roles that gained a permission of it
      */
-    public function handle(MarketplaceInstallAttempt $attempt, ?string $runtimeNotice = null): void
+    public function handle(MarketplaceInstallAttempt $attempt, ?string $runtimeNotice = null, array $access = []): void
     {
         $user = ResolveMarketplaceInstallAttemptUserAction::run($attempt);
 
@@ -45,6 +47,12 @@ final class NotifyMarketplaceInstallCompletedAction
         $body = (string) __('capell-marketplace::marketplace.install.installed_body', [
             'name' => e($attempt->extension_name),
         ]);
+
+        $accessGained = DescribeExtensionAccessAction::run($access);
+
+        if ($accessGained !== null) {
+            $body .= ' ' . e($accessGained);
+        }
 
         if (is_string($runtimeNotice) && $runtimeNotice !== '') {
             $body .= ' ' . $runtimeNotice;

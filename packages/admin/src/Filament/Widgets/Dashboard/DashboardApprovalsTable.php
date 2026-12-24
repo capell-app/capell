@@ -52,7 +52,7 @@ final class DashboardApprovalsTable extends TableWidget implements CapellFilamen
             ]);
     }
 
-    /** @return array<int, array{title: string, site: string, submitter: string, submitted: ?string, url: string}> */
+    /** @return array<string, array{title: string, site: string, submitter: string, submitted: ?string, url: string}> */
     private function records(): array
     {
         $actor = auth()->user();
@@ -64,7 +64,8 @@ final class DashboardApprovalsTable extends TableWidget implements CapellFilamen
         $records = [];
         if ($data->available && $data->canReview) {
             foreach ($data->items as $item) {
-                $records[$item->pageId] = ['title' => $item->title, 'site' => $item->siteName, 'submitter' => $item->submitter, 'submitted' => $item->submittedAt, 'url' => $item->reviewUrl];
+                // A page and another record can share an id; their addresses differ.
+                $records[$item->pageId . '-' . hash('xxh32', $item->reviewUrl)] = ['title' => $item->title, 'site' => $item->siteName, 'submitter' => $item->submitter, 'submitted' => $item->submittedAt, 'url' => $item->reviewUrl];
             }
         }
 

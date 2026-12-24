@@ -1,0 +1,148 @@
+/* Rules for Filament's own elements in Capell's panel. An application that adds Capell to its own
+   panel does not load this file, so its panel keeps its own look. */
+.fi-page-sub-navigation-sidebar {
+    position: sticky;
+    top: calc(var(--spacing) * 18);
+}
+
+@supports (container-type: inline-size) {
+    .fi-grid-ctn {
+        contain: layout;
+    }
+}
+
+/* A section without a frame is a grid whose one column grows to its longest sentence, past the edge of
+   a phone, and the panel hides what sticks out. The column keeps to the screen and the text wraps. */
+.fi-section.fi-section-not-contained:not(.fi-aside),
+.fi-section.fi-section-not-contained:not(.fi-aside) > .fi-section-content-ctn {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+/* While a list's filters are closed, their button had a row of its own. It sits at the end of the
+   search row below, and the filters open above the list as before. */
+.fi-ta-filters-above-content-ctn:not(.fi-open):has(
+        + .fi-ta-header-toolbar:not([x-cloak], [style*='display: none'])
+    ) {
+    position: relative;
+    height: 0;
+    padding-block: 0;
+    border-bottom-width: 0;
+}
+
+.fi-ta-filters-above-content-ctn:not(.fi-open):has(
+        + .fi-ta-header-toolbar:not([x-cloak], [style*='display: none'])
+    )
+    > .fi-ta-filters-trigger-action-ctn {
+    position: absolute;
+    top: 0.75rem;
+    inset-inline-end: 1rem;
+    display: flex;
+    align-items: center;
+    height: 2.25rem;
+}
+
+.fi-ta-filters-above-content-ctn:not(.fi-open) + .fi-ta-header-toolbar {
+    padding-inline-end: 4rem;
+}
+
+/* While Save is held at the foot of the window, its place at the end of the form stays open, so the
+   page does not jump when it returns there. */
+.fi-sc-actions.fi-sticky {
+    min-height: 2.25rem;
+}
+
+.fi-sc-actions.fi-sticky .fi-ac {
+    margin-inline: 0;
+}
+
+.choices__inner .select-selected-hidden {
+    display: none;
+}
+
+/* Somebody who works with the keyboard sees where they are. Filament draws a ring on icon buttons
+   and fields, but none on menu links, tabs and links in a row, and on a coloured button only one in
+   the button's own pale colour. */
+.fi-sidebar-item-btn:focus-visible,
+.fi-tabs-item:focus-visible,
+.fi-ta-cell a:focus-visible,
+.fi-btn:focus-visible {
+    outline: 2px solid var(--primary-600);
+    outline-offset: 2px;
+}
+
+.fi-sidebar-item-btn:focus-visible,
+.fi-tabs-item:focus-visible {
+    outline-offset: -2px;
+}
+
+.dark
+    :is(
+        .fi-sidebar-item-btn,
+        .fi-tabs-item,
+        .fi-ta-cell a,
+        .fi-btn
+    ):focus-visible {
+    outline-color: var(--primary-400);
+}
+
+/* The header search on a phone is one icon; tapping it opens the field across the header, so the
+   phone header holds the menu, a search icon and the account. */
+@media (max-width: 39.99rem) {
+    .fi-topbar-end .fi-global-search-field {
+        position: relative;
+        width: 2.25rem;
+        height: 2.25rem;
+    }
+
+    .fi-topbar-end .fi-global-search-field .fi-input-wrp {
+        width: 2.25rem;
+        height: 2.25rem;
+        justify-content: center;
+        border-radius: 9999px;
+        background-color: transparent;
+        box-shadow: none;
+    }
+
+    .fi-topbar-end .fi-global-search-field .fi-input {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        opacity: 0;
+    }
+
+    /* The open field sits between the menu button and the account, so both stay in view. */
+    .fi-topbar-end .fi-global-search-field:focus-within {
+        position: fixed;
+        inset-inline: 3.5rem 4.25rem;
+        top: 0.5rem;
+        z-index: 60;
+        width: auto;
+        height: 2.75rem;
+    }
+
+    .fi-topbar-end .fi-global-search-field:focus-within .fi-input-wrp {
+        width: 100%;
+        height: 100%;
+        justify-content: flex-start;
+        background-color: var(--color-white);
+        box-shadow: 0 0 0 1px var(--color-gray-950);
+    }
+
+    .dark .fi-topbar-end .fi-global-search-field:focus-within .fi-input-wrp {
+        background-color: var(--color-gray-900);
+        box-shadow: 0 0 0 1px rgb(255 255 255 / 0.2);
+    }
+
+    .fi-topbar-end .fi-global-search-field:focus-within .fi-input {
+        position: static;
+        opacity: 1;
+    }
+
+    .fi-topbar-end .fi-global-search-results-ctn {
+        position: fixed;
+        inset-inline: 0.75rem;
+        top: 3.75rem;
+        width: auto;
+        max-height: calc(100dvh - 4.5rem);
+    }
+}

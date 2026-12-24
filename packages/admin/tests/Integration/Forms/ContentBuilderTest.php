@@ -380,6 +380,46 @@ it('keeps every registered block reachable in the picker when no metadata provid
         ->and($html)->toContain('fi-icon');
 });
 
+it('offers no block that a person cannot use, in the picker or in a template', function (): void {
+    $builder = Schema::make(Livewire::make())
+        ->statePath('data')
+        ->components([
+            ContentBuilder::make('content')->blockTemplates([
+                'usable' => ['label' => 'Usable', 'blocks' => [['type' => 'content', 'data' => []]]],
+                'withheld' => ['label' => 'Withheld', 'blocks' => [['type' => 'content', 'data' => []], ['type' => 'cards', 'data' => []]]],
+            ]),
+        ])
+        ->getComponents()[0];
+
+    throw_unless($builder instanceof ContentBuilder, RuntimeException::class, 'Expected content builder.');
+
+    $offered = static fn (): array => array_values(array_map(static fn (Block $block): string => $block->getName(), $builder->getBlockPickerBlocks()));
+
+    // It stands in for a block that is no longer installed, so there is nothing to add.
+    expect($builder->hasBlock(UnavailableContentWidgetState::PLACEHOLDER_TYPE))->toBeTrue()
+        ->and($offered())->toContain('content', 'cards')->not->toContain(UnavailableContentWidgetState::PLACEHOLDER_TYPE)
+        ->and($builder->getBlockTemplates())->toHaveKeys(['usable', 'withheld']);
+
+    // A package withholds a block that visitors cannot see.
+    $builder->getBlock('cards')?->maxItems(0);
+
+    expect($offered())->toContain('content')->not->toContain('cards')
+        ->and($builder->getBlockTemplates())->toHaveKey('usable')->not->toHaveKey('withheld');
+});
+
+it('opens the list of blocks on empty and damaged content', function (mixed $content): void {
+    $builder = buildContentBuilder();
+    $builder->rawState($content);
+
+    expect(array_map(static fn (Block $block): string => $block->getName(), $builder->getBlockPickerBlocks()))
+        ->toContain('content')
+        ->not->toContain(UnavailableContentWidgetState::PLACEHOLDER_TYPE);
+})->with([
+    'nothing' => [null],
+    'words that are not blocks' => ['<p>Words</p>'],
+    'a damaged block' => [[['data' => ['title' => 'No type']], 'not a block', ['type' => 'content', 'data' => []]]],
+]);
+
 it('preserves the exact add-block action for every item regardless of contributed metadata', function (): void {
     $html = renderBlockPicker(buildContentBuilder());
 

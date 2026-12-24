@@ -136,7 +136,7 @@ it('lists media with the number of places that use it', function (): void {
     config()->set('capell-admin.media_library.default_layout', 'list');
     $page = Page::factory()->createOne();
     $used = Media::factory()->model($page)->createOne(['name' => 'Harbour']);
-    $unused = Media::factory()->model($page)->createOne(['name' => 'Lighthouse']);
+    $unused = Media::factory()->model($page->site)->createOne(['name' => 'Lighthouse', 'collection_name' => 'uploads']);
     AssetAttachment::query()->create([
         'related_type' => $page->getMorphClass(), 'related_id' => $page->getKey(),
         'asset_type' => $used->getMorphClass(), 'asset_id' => $used->getKey(),

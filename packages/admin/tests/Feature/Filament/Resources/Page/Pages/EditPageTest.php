@@ -28,6 +28,7 @@ use Capell\Admin\Support\Widgets\WidgetDiscovery;
 use Capell\Admin\Tests\Fixtures\Widgets\FormattedFieldFilamentWidget;
 use Capell\Core\Actions\Redirects\CreateAutomaticRedirectAction;
 use Capell\Core\Contracts\Pageable;
+use Capell\Core\Contracts\Themes\ThemePreviewRendererInterface;
 use Capell\Core\Enums\ContentStructure;
 use Capell\Core\Enums\PageTypeEnum;
 use Capell\Core\Enums\PublishVisibilityStateEnum;
@@ -285,7 +286,7 @@ it('edit page hides authoring surface markup', function (string $editingMode): v
     'title and layout' => ['layout_first'],
 ]);
 
-it('shows page state and the page url as a link in the edit page subheading', function (): void {
+it('shows page state and a switched-off page url as plain text in the edit page subheading', function (): void {
     $site = Site::factory()
         ->withTranslations(siteDomainData: [
             'scheme' => 'https',
@@ -317,12 +318,12 @@ it('shows page state and the page url as a link in the edit page subheading', fu
     assert($subheading instanceof Htmlable);
 
     // Site, Page type, and Layout remain in the form; the header surfaces state
-    // and the URL — rendered as a clickable link when one is resolvable.
+    // and the URL, which is a link only while visitors can open the page.
     expect($subheading->toHtml())
         ->toContain(__('capell-admin::table.page_availability_no_active_url'))
         ->toContain(__('capell-admin::table.url'))
         ->toContain('https://example.test/context-page')
-        ->toContain('<a href="https://example.test/context-page"')
+        ->not->toContain('<a href="https://example.test/context-page"')
         ->not->toContain(__('capell-admin::table.site'))
         ->not->toContain(__('capell-admin::generic.page_type'))
         ->not->toContain(__('capell-admin::table.layout'))
@@ -391,7 +392,14 @@ it('renders the edit page without a canonical page url', function (): void {
         ->toBeNull();
 });
 
+it('offers no Preview when nothing installed can draw the page', function (): void {
+    Livewire::test(EditPage::class, ['record' => Page::factory()->pending()->createOne()->getRouteKey()])
+        ->assertSuccessful()
+        ->assertActionHidden('previewDraftPage');
+});
+
 it('offers Preview on draft and live pages', function (): void {
+    app()->instance(ThemePreviewRendererInterface::class, Mockery::mock(ThemePreviewRendererInterface::class));
     Route::get('/admin/preview/page/{page}', fn (): string => 'Preview')
         ->name('capell.admin.preview-page');
 
@@ -1309,9 +1317,11 @@ it('requires confirmation before adding redirects from the url change notificati
 });
 
 it('warns when the page URL changes and clears the warning on the next save', function (): void {
+    // The editor offers a redirect only where none is added automatically.
+    config(['capell-redirects.auto_redirects.enabled' => false]);
+
     $language = Language::factory()->createOne();
     $page = Page::factory()->recycle($language)->withTranslations(slug: 'old-slug')->create();
-    $originalUrl = $page->pageUrl()->where('language_id', $language->getKey())->value('url');
 
     $component = Livewire::test(EditPage::class, [
         'record' => $page->getRouteKey(),
@@ -1335,16 +1345,7 @@ it('warns when the page URL changes and clears the warning on the next save', fu
         'type' => null,
     ]);
 
-    assertDatabaseHas(PageUrl::class, [
-        'pageable_id' => $page->getKey(),
-        'pageable_type' => $page->getMorphClass(),
-        'language_id' => $language->getKey(),
-        'url' => $originalUrl,
-        'type' => 'redirect',
-        'is_manual' => false,
-    ]);
-
-    assertDatabaseCount(PageUrl::class, 2);
+    assertDatabaseCount(PageUrl::class, 1);
 
     $component
         ->call('save')
@@ -1379,6 +1380,9 @@ it('does not show warning when url does not change', function (): void {
 });
 
 it('adds url redirect when url changes and user confirms', function (): void {
+    // The editor offers a redirect only where none is added automatically.
+    config(['capell-redirects.auto_redirects.enabled' => false]);
+
     $language = Language::factory()->createOne();
     $page = Page::factory()->recycle($language)->withTranslations(slug: 'old-slug')->create();
 
@@ -1420,6 +1424,9 @@ it('adds url redirect when url changes and user confirms', function (): void {
 });
 
 it('records redirects for child and grandchild urls after reparenting a page through the editor', function (): void {
+    // The editor offers a redirect only where none is added automatically.
+    config(['capell-redirects.auto_redirects.enabled' => false]);
+
     $language = Language::factory()->createOne();
     $site = Site::factory()->recycle($language)->withTranslations()->createOne();
     $oldParent = Page::factory()->recycle($site)->recycle($language)->withTranslations(slug: 'old-parent')->createOne();
@@ -1522,13 +1529,16 @@ it('records redirects for child and grandchild urls after reparenting a page thr
 });
 
 it('requires page url create permission before adding url redirects from page edits', function (): void {
-    foreach (['View:Page', 'Update:Page', 'Create:PageUrl'] as $permission) {
+    // The editor offers a redirect only where none is added automatically.
+    config(['capell-redirects.auto_redirects.enabled' => false]);
+
+    foreach (['View:Page', 'Update:Page', 'Publish:Page', 'Create:PageUrl'] as $permission) {
         Permission::findOrCreate($permission);
     }
 
     $language = Language::factory()->createOne();
     $page = Page::factory()->recycle($language)->withTranslations(slug: 'old-slug')->create();
-    $user = test()->createUserWithPermission(['View:Page', 'Update:Page']);
+    $user = test()->createUserWithPermission(['View:Page', 'Update:Page', 'Publish:Page']);
     $user->assignedSiteIds = collect([$page->site_id]);
 
     test()->actingAs($user);
@@ -1551,10 +1561,13 @@ it('requires page url create permission before adding url redirects from page ed
         ->dispatch('add-url-redirects', [$language->id => $originalUrl])
         ->assertForbidden();
 
-    assertDatabaseCount(PageUrl::class, 2);
+    assertDatabaseCount(PageUrl::class, 1);
 });
 
 it('ignores tampered redirect event payloads that were not recorded url changes', function (): void {
+    // The editor offers a redirect only where none is added automatically.
+    config(['capell-redirects.auto_redirects.enabled' => false]);
+
     $language = Language::factory()->createOne();
     $otherLanguage = Language::factory()->createOne();
     $page = Page::factory()->recycle($language)->withTranslations(slug: 'old-slug')->create();

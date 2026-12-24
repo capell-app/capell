@@ -423,13 +423,13 @@ one of the four groups when the sidebar is built. Packages choose a case; they
 cannot add a group. If a package needs an area that none of the cases fits,
 propose a new case in a pull request to Core.
 
-| Case you choose                       | Shown in | What belongs there                                                             |
-| ------------------------------------- | -------- | ------------------------------------------------------------------------------ |
-| `Website`                             | Website  | Pages, articles, media, menus, events and publishing tools; Redirects for people who may delete them |
-| `Design`                              | Design   | Sections, layouts, themes, block templates and blueprints                      |
-| `Marketing`, `Business`, `Reports`    | Grow     | Forms, contacts, newsletters, campaigns, SEO, bookings, payments, shops, reports |
-| `Users`, `Settings`                   | Settings | Users, roles, settings, sites, languages, site health, security, extensions    |
-| `Developer`                           | Developer | Webhook and mail logs, deployments, demo content and developer reference tools |
+| Case you choose                    | Shown in  | What belongs there                                                                                                      |
+| ---------------------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `Website`                          | Website   | What an editor uses in a normal week: pages, media, menus and lists of things people write, such as articles and events |
+| `Design`                           | Design    | Sections, layouts, themes, block templates and blueprints                                                               |
+| `Marketing`, `Business`, `Reports` | Grow      | Forms, contacts, newsletters, campaigns, SEO, bookings, payments, shops, reports                                        |
+| `Users`, `Settings`                | Settings  | Settings, Sites, Users, Extensions and Site health; every other screen is listed on the Settings screen                 |
+| `Developer`                        | Developer | Webhook and mail logs, deployments, demo content and developer reference tools                                          |
 
 The Settings group's case is `NavigationGroupEnum::Settings` (key `settings`),
 and the Grow group's is `NavigationGroupEnum::Marketing` (key `marketing`), so
@@ -440,9 +440,28 @@ able to run their site from Settings: settings, sites, languages, health and
 extensions. Items in the `Developer` case show only to the super admin or someone
 with "Show developer tools" switched on, in their own group, so they never crowd
 Settings; they hold logs and integration plumbing that only someone debugging
-needs. Any other label does not hide anything: every item still
-checks its own permission, so a role without a screen's permission never sees
-it.
+needs. Every item still checks its own permission, so a role without a screen's
+permission never sees it.
+
+### A site's own groups
+
+A site, or a package from outside Capell, can name a group of its own. Return the name people should
+read, or an enum case whose `getLabel()` gives it:
+
+```php
+#[Override]
+public static function getNavigationGroup(): string|UnitEnum|null
+{
+    return __('Boat hire');
+}
+```
+
+The group is shown under that name after Capell's groups, and is closed until somebody opens it or
+one of its screens. Inside it, `$navigationSort` sets the order, as in any Filament panel, and the
+group with the lowest number comes first. The role editor lists the group's resources under the same name. Its links never
+count towards the limits of Website and Settings.
+
+A blank name, or a translation key without its text, makes no group: the item is shown under Settings.
 
 Return the case from a resource or page's `getNavigationGroup()`:
 
@@ -467,6 +486,49 @@ alphabetical order of their labels, so `$navigationSort` does not move a package
 item between core items. Groups with no item the person can open are hidden.
 Group assignment does not grant access: keep resource policies and page
 permissions in place.
+
+### The Settings screen lists the rest
+
+Website and Settings stay short, so that people find their everyday work. One class,
+`Capell\Admin\Support\Navigation\SettingsScreens`, holds the rule:
+
+- Website shows at most six links (`capell-admin.navigation.max_website_items`). Capell's own
+  screens come first, then those of other packages, in the order of the sidebar.
+- Settings shows five: Settings, Sites, Users, Extensions and Site health.
+- Every other screen of those two groups is listed on the Settings screen, under one of six
+  headings: Content, Web addresses, Languages, Extensions, People and Running the site.
+
+Nothing is lost when a screen moves there. Its address and permission stay the same, the admin
+search finds it, and Settings is the marked link in the sidebar while it is open. A person
+who may not open Settings gets a Settings link to the same list, holding only the screens they
+may open. It needs no permission, and is not shown to somebody with nothing on it.
+
+A package screen needs no change. If it chooses `Website` and six links are already there, it is listed
+under Content. To choose the heading and say what the screen is for, add a static method to the resource,
+page or cluster:
+
+```php
+/** @return array{section: string, about: string, words: string} */
+public static function settingsScreen(): array
+{
+    return [
+        // content, web_addresses, languages, extensions, people or running_the_site
+        'section' => 'web_addresses',
+        // One line, shown under the name on the Settings screen and in the search.
+        'about' => __('example::admin.short_links_about'),
+        // Optional: other words to find it by, such as an earlier name. Not shown.
+        'words' => 'vanity urls',
+    ];
+}
+```
+
+A screen with this method is always listed on the Settings screen and never takes one of the six places, so
+leave it out of a screen that editors use every week. It is a plain method, not an interface: earlier
+releases of Capell ignore it and show the screen in its group as before.
+
+A site's own screens stay where its developer put them and do not count towards the six: a resource or
+page whose class is in the application, or a link added with `navigationItems()`. A panel with its own
+`navigation()` menu, and a panel that embeds Capell, are not changed.
 
 ### Limits
 
@@ -493,7 +555,8 @@ CapellAdmin::replaceNavigationItem(
 );
 ```
 
-The replacement takes the replaced item's place in the group.
+The replacement takes the replaced item's place in the sidebar or on the Settings screen, also when the
+package registered it with `registerExtensionPage()`.
 
 ### Labels
 
@@ -504,7 +567,7 @@ navigation tests reject these labels.
 
 ### Admin search
 
-The admin search lists every screen in the sidebar that the person may open, by
+The admin search lists every screen in the sidebar and on the Settings screen that the person may open, by
 its navigation label. A package screen needs nothing extra. It is left out for
 anyone who fails its `canAccess()` check, and whenever the package keeps it out
 of the menu. Search never calls `getNavigationBadge()`, so a badge that runs a
@@ -514,9 +577,9 @@ cluster's own item.
 ### Moving from the old groups
 
 Earlier releases let packages return any translated group label and register
-their own groups. The old group keys and labels are no longer recognised: an
-item that returns one is shown under System and logged. Return a
-`NavigationGroupEnum` case instead. `CapellAdmin::registerNavigationGroup()` no
+their own groups. Capell's packages choose a `NavigationGroupEnum` case instead:
+one that still returns an old key or label is shown under Settings and logged.
+A package from outside Capell can return a case, or [name its own group](#a-sites-own-groups). `CapellAdmin::registerNavigationGroup()` no
 longer adds a group.
 
 ## Permissions

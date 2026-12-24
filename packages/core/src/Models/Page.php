@@ -9,7 +9,6 @@ use Aimeos\Nestedset\NodeTrait;
 use Bkwld\Cloner\Cloneable;
 use Capell\Core\Actions\GetPageUrlPathAction;
 use Capell\Core\Actions\Properties\ResolveAgentPropertyValuesAction;
-use Capell\Core\Actions\RecordPageDeletionCascadeAction;
 use Capell\Core\Actions\ResolveFirstPageByTypeAction;
 use Capell\Core\Actions\RestorePageCascadeRecordsAction;
 use Capell\Core\Actions\Translations\ConstrainToServedTranslationAction;
@@ -53,6 +52,7 @@ use Capell\Core\Observers\PageObserver;
 use Capell\Core\Support\Activity\ActivityLogCompat;
 use Capell\Core\Support\Activity\LogOptions;
 use Capell\Core\Support\Activity\LogsActivity;
+use Capell\Core\Support\PageTree\PageTreeLock;
 use Capell\Core\Support\TableName;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Database\Eloquent\Builder as BuilderContract;
@@ -259,11 +259,21 @@ class Page extends Model implements Blueprintable, DraftableContract, EventSourc
     use LogsActivity;
 
     // NodeTrait must remain directly used: NestedSet::isNode() checks non-recursive class_uses().
-    use NodeTrait {
-        NodeTrait::deleteDescendants as private deleteNestedSetDescendants;
-    }
+    use NodeTrait;
     use PageNestedSet {
+        PageNestedSet::actionAppendToParentId insteadof NodeTrait;
+        PageNestedSet::actionBeforeOrAfter insteadof NodeTrait;
+        PageNestedSet::ancestors insteadof NodeTrait;
         PageNestedSet::bootNodeTrait insteadof NodeTrait;
+        PageNestedSet::deleteDescendants insteadof NodeTrait;
+        PageNestedSet::descendants insteadof NodeTrait;
+        PageNestedSet::getLowerBound insteadof NodeTrait;
+        PageNestedSet::isDescendantOf insteadof NodeTrait;
+        PageNestedSet::isSelfOrDescendantOf insteadof NodeTrait;
+        PageNestedSet::newEloquentBuilder insteadof NodeTrait;
+        PageNestedSet::newNestedSetQuery insteadof NodeTrait;
+        PageNestedSet::refreshNode insteadof NodeTrait;
+        PageNestedSet::setParentIdAttribute insteadof NodeTrait;
     }
     use SoftDeletes {
         restore as private restoreSoftDeletedPage;
@@ -442,7 +452,7 @@ class Page extends Model implements Blueprintable, DraftableContract, EventSourc
     #[Override]
     public function delete(): ?bool
     {
-        return $this->getConnection()->transaction(function (): ?bool {
+        return PageTreeLock::run($this->getConnection(), function (): ?bool {
             $current = $this->newQuery()->withTrashed()->whereKey($this->getKey())->lockForUpdate()->first();
             if (! $current instanceof self || (! $this->isForceDeleting() && $current->trashed())) {
                 return false;
@@ -736,15 +746,6 @@ class Page extends Model implements Blueprintable, DraftableContract, EventSourc
     {
         return $this->hasMany(PageRevision::class, 'page_uuid', 'uuid')
             ->orderByDesc('version');
-    }
-
-    protected function deleteDescendants(): void
-    {
-        if (! $this->isForceDeleting() && ! $this->trashed()) {
-            RecordPageDeletionCascadeAction::run($this);
-        }
-
-        $this->deleteNestedSetDescendants();
     }
 
     /**

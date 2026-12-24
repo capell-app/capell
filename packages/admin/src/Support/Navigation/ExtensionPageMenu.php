@@ -5,9 +5,12 @@ declare(strict_types=1);
 namespace Capell\Admin\Support\Navigation;
 
 use Capell\Admin\Contracts\Diagnostics\SiteHealthSubpage;
+use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Filament\Pages\AbstractExtensionPage;
 use Capell\Admin\Filament\Pages\ExtensionsPage;
+use Capell\Admin\Support\Embedded\CapellScreen;
 use Capell\Admin\Support\Extensions\ExtensionPageRegistry;
+use Closure;
 use Filament\Clusters\Cluster;
 use Filament\Pages\Page;
 use Filament\Panel;
@@ -26,6 +29,11 @@ final readonly class ExtensionPageMenu
     public function hides(string $page): bool
     {
         if (! is_subclass_of($page, Page::class) || $this->registry->packageNameForPage($page) === null) {
+            return false;
+        }
+
+        // A page that takes a Core screen's place in the menu has to be in it, or the Core screen would show instead.
+        if (in_array($page, CapellAdmin::getNavigationReplacements(), true)) {
             return false;
         }
 
@@ -48,18 +56,33 @@ final readonly class ExtensionPageMenu
      */
     public function panelForMenu(Panel $panel): Panel
     {
-        $copy = clone $panel;
-        new ReflectionProperty(Panel::class, 'pages')->setValue($copy, array_values(array_filter(
-            $panel->getPages(),
-            fn (string $page): bool => ! $this->hides($page),
-        )));
+        return $this->copyWithout($panel, $this->hides(...), ['page']);
+    }
 
-        $configurations = new ReflectionProperty(Panel::class, 'pageConfigurations');
-        $configurations->setValue($copy, array_filter(
-            $configurations->getValue($panel),
-            fn (string $page): bool => ! $this->hides($page),
-            ARRAY_FILTER_USE_KEY,
-        ));
+    /**
+     * A copy of a host's panel for building the host's own menu, without Capell's screens. They are listed in one
+     * group of their own (see EmbeddedMenu), so none is asked here whether it opens, for the host's people least of all.
+     */
+    public function panelForHostMenu(Panel $panel): Panel
+    {
+        return $this->copyWithout($panel, fn (string $screen): bool => CapellScreen::isCapellClass($screen) || $this->hides($screen), ['page', 'resource']);
+    }
+
+    /**
+     * @param  Closure(string): bool  $leavesOut
+     * @param  list<'page'|'resource'>  $kinds
+     */
+    private function copyWithout(Panel $panel, Closure $leavesOut, array $kinds): Panel
+    {
+        $copy = clone $panel;
+
+        foreach ($kinds as $kind) {
+            $screens = new ReflectionProperty(Panel::class, $kind . 's');
+            $screens->setValue($copy, array_values(array_filter($screens->getValue($panel), static fn (string $screen): bool => ! $leavesOut($screen))));
+
+            $configurations = new ReflectionProperty(Panel::class, $kind . 'Configurations');
+            $configurations->setValue($copy, array_filter($configurations->getValue($panel), static fn (string $screen): bool => ! $leavesOut($screen), ARRAY_FILTER_USE_KEY));
+        }
 
         return $copy;
     }

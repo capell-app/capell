@@ -18,6 +18,9 @@ const FAILED_CHECKS_BEFORE_LOCK = 2
 
 export default function capellContentLockHeartbeat(config) {
     return {
+        // Raise this, and the number content-lock-heartbeat.blade.php asks for, when the notices there
+        // read something new from this script. A page with an older script then asks for a reload.
+        noticeVersion: 2,
         heartbeatUrl: config.heartbeatUrl ?? '',
         releaseUrl: config.releaseUrl ?? '',
         logoutUrl: config.logoutUrl ?? '',
@@ -35,11 +38,13 @@ export default function capellContentLockHeartbeat(config) {
         offersOwnCopy: Boolean(config.offersOwnCopy),
         pageVersion: config.pageVersion ?? null,
         localDraftOlderMessage: config.localDraftOlderMessage ?? '',
+        localDraftOwnOlderMessage: config.localDraftOwnOlderMessage ?? '',
         autosavedHash: null,
         restoredDraft: false,
         notSavedTemplate: config.notSavedMessage ?? '',
         notSavedHelp: config.notSavedHelp ?? '',
         newerSaveTemplate: config.newerSaveMessage ?? '',
+        newerOwnSaveTemplate: config.newerOwnSaveMessage ?? '',
         newerSaveHelp: config.newerSaveHelp ?? '',
         reloadLabel: config.reloadLabel ?? '',
         copyTextLabel: config.copyTextLabel ?? '',
@@ -80,6 +85,7 @@ export default function capellContentLockHeartbeat(config) {
         permissionBlocked: false,
         heartbeatUnavailable: false,
         failedChecks: 0,
+        pageGone: false,
         signedOut: false,
         readOnly: Boolean(config.initialConflict),
         canRequestTakeover: Boolean(config.initialConflict),
@@ -281,6 +287,7 @@ export default function capellContentLockHeartbeat(config) {
 
                     if (response.ok) {
                         this.clearHeartbeatState()
+                        this.startHeartbeat()
 
                         return
                     }
@@ -305,6 +312,9 @@ export default function capellContentLockHeartbeat(config) {
                     }
 
                     this.countFailedCheck()
+
+                    if (response.status === 404 && this.heartbeatUnavailable)
+                        this.handlePageGone()
                 })
                 .catch(() => {
                     if (requestId === this.heartbeatRequestId) {
@@ -330,6 +340,13 @@ export default function capellContentLockHeartbeat(config) {
             this.clearLocalDrafts('user')
             this.signedOut = true
             this.setUnavailable()
+        },
+
+        // The page was deleted. Asking again would get the same answer for ever.
+        handlePageGone() {
+            this.pageGone = true
+            window.clearInterval(this.timer)
+            this.timer = null
         },
 
         // The user may no longer edit this page: drop what was kept for it.
@@ -467,6 +484,7 @@ export default function capellContentLockHeartbeat(config) {
             const wasReadOnly = this.readOnly
             if (this.draftsCleared === 'page') this.draftsCleared = false
             this.failedChecks = 0
+            this.pageGone = false
             this.signedOut = false
             this.conflict = false
             this.permissionBlocked = false
@@ -619,6 +637,9 @@ export default function capellContentLockHeartbeat(config) {
         },
 
         newerSaveMessage() {
+            const ownSaveAt = this.$wire?.newerOwnSaveAt
+            if (ownSaveAt)
+                return this.newerOwnSaveTemplate.replace(':time', ownSaveAt)
             const name = this.$wire?.newerSaveBy
             return name ? this.newerSaveTemplate.replace(':name', name) : ''
         },
@@ -926,17 +947,25 @@ export default function capellContentLockHeartbeat(config) {
                 const { pageVersion } = candidates[0].draft
                 if (
                     typeof pageVersion === 'number' &&
-                    pageVersion !== this.pageVersionNow() &&
-                    this.localDraftOlderMessage !== ''
+                    pageVersion !== this.pageVersionNow()
                 )
                     this.localDraftAvailableMessage =
-                        this.localDraftOlderMessage
+                        this.olderCopyMessage(pageVersion) ||
+                        this.localDraftAvailableMessage
                 this.recoveredDraftKey = candidates[0].key
                 this.recoveredDraftRaw = candidates[0].raw
                 return candidates[0].draft.data
             } catch {
                 return null
             }
+        },
+
+        // Publishing the page oneself is not somebody else's save.
+        olderCopyMessage(pageVersion) {
+            return pageVersion >=
+                (this.$wire?.otherVersionOpen ?? Number.POSITIVE_INFINITY)
+                ? this.localDraftOwnOlderMessage
+                : this.localDraftOlderMessage
         },
 
         async restoreLocalDraft() {
@@ -966,7 +995,11 @@ export default function capellContentLockHeartbeat(config) {
                 }
                 return
             }
-            this.$wire.$set('data', data)
+            // The page editor's server puts the copy back, so the blocks it replaces leave the screen first.
+            if (this.offersOwnCopy) {
+                // Refused, the copy is the only place these words are, so it stays and is offered again.
+                if ((await this.$wire.restoreBrowserCopy(data)) !== true) return
+            } else this.$wire.$set('data', data)
             this.restoredDraft = true
             this.$nextTick(() => {
                 this.queueLocalDraft()

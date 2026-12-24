@@ -24,14 +24,12 @@ use Capell\Admin\Filament\Pages\Auth\ChangeTemporaryPassword;
 use Capell\Admin\Filament\Pages\Auth\RequestLoginLink;
 use Capell\Admin\Filament\Pages\Auth\SignInWithLink;
 use Capell\Admin\Filament\Pages\CapellDashboard;
-use Capell\Admin\Filament\Pages\ExtensionsPage;
+use Capell\Admin\Filament\Pages\PeoplePage;
 use Capell\Admin\Filament\Pages\RecentlyDeletedPage;
 use Capell\Admin\Filament\Pages\SiteHealthPage;
-use Capell\Admin\Filament\Resources\Media\MediaResource;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Filament\Resources\Roles\RoleResource;
-use Capell\Admin\Filament\Resources\Sites\SiteResource;
 use Capell\Admin\Filament\Resources\Users\UserResource;
 use Capell\Admin\Http\Middleware\ApplyAdminHeaderSettings;
 use Capell\Admin\Http\Middleware\EnforceLockdownAdminAccess;
@@ -44,7 +42,6 @@ use Capell\Admin\Providers\AdminServiceProvider;
 use Capell\Admin\Support\AdminPanelEntrypoint;
 use Capell\Admin\Support\AdminRuntimeActivator;
 use Capell\Admin\Support\Embedded\CapellScreen;
-use Capell\Admin\Support\Embedded\EmbeddedSiteScope;
 use Capell\Admin\Support\Install\AdminInstallState;
 use Capell\Admin\Support\InstalledPanelRuntime;
 use Capell\Admin\Support\Loader\SiteLoader;
@@ -53,10 +50,13 @@ use Capell\Admin\Support\Navigation\WorkspaceNavigationManager;
 use Capell\Admin\Support\Notifications\NotificationBell;
 use Capell\Admin\Support\Pages\EditRecordAfterHeading;
 use Capell\Admin\Support\Schemas\SectionNesting;
+use Capell\Admin\Support\SitePermissionScopeResolver;
 use Capell\Core\Data\PackageData;
 use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Facades\CapellCore;
+use Capell\Core\Support\Dates\DisplayDate;
 use Capell\Core\Support\Packages\InstalledRuntimeLifecycle;
+use Capell\Core\Support\Permissions\PermissionTeamContext;
 use Closure;
 use Filament\Actions\Action;
 use Filament\Clusters\Cluster;
@@ -64,9 +64,9 @@ use Filament\Contracts\Plugin;
 use Filament\Facades\Filament as FilamentFacade;
 use Filament\FilamentManager;
 use Filament\GlobalSearch\Providers\DefaultGlobalSearchProvider;
-use Filament\Navigation\NavigationItem;
 use Filament\Navigation\NavigationManager;
 use Filament\Notifications\Notification;
+use Filament\Pages\BasePage;
 use Filament\Pages\Enums\SubNavigationPosition;
 use Filament\Pages\Page as FilamentPage;
 use Filament\Pages\SettingsPage as FilamentSettingsPage;
@@ -74,12 +74,10 @@ use Filament\Panel;
 use Filament\Resources\Pages\ListRecords;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
 use Filament\Support\Assets\Css;
 use Filament\Support\Facades\FilamentAsset;
 use Filament\Support\Icons\Heroicon;
-
-use function Filament\Support\original_request;
-
 use Filament\Tables\Columns\Column;
 use Filament\Tables\Table;
 use Filament\View\PanelsRenderHook;
@@ -87,7 +85,6 @@ use Filament\Widgets\Widget;
 use Filament\Widgets\WidgetConfiguration;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Database\Eloquent\Builder as BuilderContract;
-use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\ServiceProvider;
@@ -99,6 +96,7 @@ use Override;
 use ReflectionClass;
 use ReflectionProperty;
 use Throwable;
+use TypeError;
 use UnitEnum;
 
 class CapellAdminPlugin implements Plugin
@@ -107,6 +105,9 @@ class CapellAdminPlugin implements Plugin
 
     /** Container marker: the host's navigation manager is wrapped once per application. */
     private const string EMBEDDED_NAVIGATION_MARKER = 'capell-admin.embedded-navigation';
+
+    /** Container key: takes back the date format given to detail views in a host's panel, so that it is there once. */
+    private const string FORGET_EMBEDDED_SCHEMA_DATES = 'capell-admin.forget-embedded-schema-dates';
 
     protected bool $embedded = false;
 
@@ -199,10 +200,15 @@ class CapellAdminPlugin implements Plugin
 
         Table::configureUsing(function (Table $table): void {
             $this->applyDefaultSort($table);
+            $this->applyDateFormats($table);
+        });
+        Schema::configureUsing(function (Schema $schema): void {
+            $this->applyDateFormats($schema);
         });
 
         $this->configureCreateActions();
         $this->configureFormSections();
+        $this->keepSaveInView();
     }
 
     public function discoverConfigurators(string $in, string $for): static
@@ -242,6 +248,8 @@ class CapellAdminPlugin implements Plugin
         $paletteToolsView = 'capell-admin::components.palette-tools';
         /** @var view-string $hiddenNavigationInitialStateView */
         $hiddenNavigationInitialStateView = 'capell-admin::components.hidden-navigation-initial-state';
+        /** @var view-string $ownGroupsInitialStateView */
+        $ownGroupsInitialStateView = 'capell-admin::components.own-groups-initial-state';
 
         // A panel made by filament:install signs people in but offers no way back in after a forgotten password.
         if ($panel->hasLogin() && ! $panel->hasPasswordReset()) {
@@ -249,11 +257,7 @@ class CapellAdminPlugin implements Plugin
         }
 
         // Nor does it show the bell, where a page sent for review, Notes mentions and package alerts arrive.
-        // An application whose notifications the bell cannot read keeps a working panel without it.
-        // The configured value is read as set, so nothing asks the database while the panel is being built.
-        if ((fn (): bool|Closure => $this->hasDatabaseNotifications)->call($panel) === false) {
-            $panel->databaseNotifications(static fn (): bool => NotificationBell::worksFor($panel->auth()->user()))->databaseNotificationsPolling('60s');
-        }
+        $this->addNotificationBell($panel, static fn (): bool => true);
 
         $panel->authMiddleware(self::authMiddleware());
         // Persistent, so Livewire update requests from a page rendered earlier are held back too.
@@ -287,21 +291,7 @@ class CapellAdminPlugin implements Plugin
 
         $panel->renderHook(
             name: PanelsRenderHook::STYLES_BEFORE,
-            hook: function (): string {
-                foreach (FilamentAsset::getStyles([AdminServiceProvider::$packageName]) as $style) {
-                    if (! $style instanceof Css) {
-                        continue;
-                    }
-
-                    if ($style->getId() !== AdminServiceProvider::CSS_LAYER_ORDER_ASSET_ID) {
-                        continue;
-                    }
-
-                    return $style->getHtml()->toHtml();
-                }
-
-                return '';
-            },
+            hook: fn (): string => $this->stylesheets(AdminServiceProvider::CSS_LAYER_ORDER_ASSET_ID, AdminServiceProvider::CSS_ADMIN_ASSET_ID, AdminServiceProvider::CSS_PANEL_ASSET_ID),
         );
 
         if (! CapellCore::getPackage(AdminServiceProvider::$packageName)->isInstalled()) {
@@ -341,18 +331,8 @@ class CapellAdminPlugin implements Plugin
             hook: EditRecordAfterHeading::render(...),
         );
 
-        // The page editor's quiet "Saved", and the timer that autosaves a few seconds after typing stops.
-        $panel->renderHook(
-            name: PanelsRenderHook::PAGE_HEADER_ACTIONS_BEFORE,
-            hook: function (): View {
-                $editor = Livewire::current();
-
-                return view('capell-admin::filament.pages.page-editor-autosave', [
-                    'savedStatus' => $editor instanceof EditPage ? $editor->savedStatus() : null,
-                ]);
-            },
-            scopes: EditPage::class,
-        );
+        $this->autosavePageEditor($panel);
+        $this->loadFormScript($panel);
 
         $panel->renderHook(
             name: PanelsRenderHook::BODY_END,
@@ -374,7 +354,7 @@ class CapellAdminPlugin implements Plugin
             ->renderHook(
                 name: PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
                 hook: fn (): ?View => CapellAdmin::settings()->showsHeaderItem(AdminHeaderItemEnum::SitePreview->value)
-                    ? view($sitesView, ['sites' => SiteLoader::getSites()])
+                    ? view($sitesView, ['sites' => SiteLoader::getSites(toChooseFrom: true)])
                     : null,
             )
             ->renderHook(
@@ -390,6 +370,10 @@ class CapellAdminPlugin implements Plugin
                 hook: fn (): ?View => CapellAdmin::settings()->sidebar_collapsible->hidesNavigationUntilOpened()
                     ? view($hiddenNavigationInitialStateView)
                     : null,
+            )
+            ->renderHook(
+                name: PanelsRenderHook::SIDEBAR_NAV_END,
+                hook: fn (): View => view($ownGroupsInitialStateView),
             )
             ->renderHook(
                 name: PanelsRenderHook::BODY_START,
@@ -466,6 +450,8 @@ class CapellAdminPlugin implements Plugin
                 $pages,
                 static fn (string $page): bool => ! is_a($page, CapellDashboard::class, true),
             ));
+            // Capell's Users and Roles screens stay out too, so its own roles are given here.
+            $pages[] = PeoplePage::class;
         }
 
         $panel->pages(array_values(array_diff($pages, $panel->getPages())));
@@ -552,6 +538,44 @@ class CapellAdminPlugin implements Plugin
         return $this;
     }
 
+    /** The screen a detail view is on, or null while it has none. Filament has no way to ask whether it has one. */
+    private static function screenOf(Schema $schema): ?object
+    {
+        try {
+            return $schema->getLivewire();
+        } catch (TypeError) {
+            return null;
+        }
+    }
+
+    /** Links to Admin's published stylesheets. They load before the panel's theme, whose rules outside a CSS layer can override them. */
+    private function stylesheets(string ...$ids): string
+    {
+        $links = [];
+
+        foreach (FilamentAsset::getStyles([AdminServiceProvider::$packageName]) as $style) {
+            if ($style instanceof Css && in_array($style->getId(), $ids, true)) {
+                $links[] = $style->getHtml()->toHtml();
+            }
+        }
+
+        return implode("\n", $links);
+    }
+
+    /**
+     * An application whose notifications the bell cannot read keeps a working panel without it.
+     * The configured value is read as set, so nothing asks the database while the panel is being built.
+     *
+     * @param  Closure(): bool  $isWanted
+     */
+    private function addNotificationBell(Panel $panel, Closure $isWanted): void
+    {
+        if ((fn (): bool|Closure => $this->hasDatabaseNotifications)->call($panel) === false) {
+            $panel->databaseNotifications(static fn (): bool => $isWanted() && NotificationBell::worksFor($panel->auth()->user()))
+                ->databaseNotificationsPolling('60s');
+        }
+    }
+
     private function registerEmbedded(Panel $panel): void
     {
         throw_unless(InstallMode::isEmbedded(), LogicException::class, sprintf(
@@ -574,8 +598,11 @@ class CapellAdminPlugin implements Plugin
         $this->registerInstalledPackageAdminProviders()
             ->registerConfigurators()
             ->registerPlugins($panel)
-            ->synchronizeAdminSurface($panel)
-            ->registerEmbeddedNavigationItems($panel);
+            ->synchronizeAdminSurface($panel);
+
+        // Pages sent for review, Notes mentions and package alerts arrive in the bell. A panel that has one keeps it;
+        // otherwise the people who use Capell get it, and nobody else in the application sees anything new.
+        $this->addNotificationBell($panel, static fn (): bool => CapellScreen::isFor($panel->auth()->user()));
 
         app()->booted(function () use ($panel): void {
             try {
@@ -591,12 +618,23 @@ class CapellAdminPlugin implements Plugin
         /** @var view-string $lockdownBannerView */
         $lockdownBannerView = 'capell-admin::components.header.lockdown-banner';
 
-        // Capell's site switcher, lockdown banner and record heading extensions, on Capell's screens only.
+        // Capell's styles, site switcher, lockdown banner and record heading extensions, on Capell's screens only.
         $panel
+            ->renderHook(
+                name: PanelsRenderHook::STYLES_BEFORE,
+                hook: fn (): string => CapellScreen::isCurrent() ? $this->stylesheets(AdminServiceProvider::CSS_ADMIN_ASSET_ID) : '',
+            )
             ->renderHook(
                 name: PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
                 hook: fn (): ?View => CapellScreen::isCurrent()
-                    ? view($sitesView, ['sites' => SiteLoader::getSites()])
+                    ? view($sitesView, [
+                        'sites' => SiteLoader::getSites(toChooseFrom: true),
+                        // The site whose roles apply here, which on a record's screen is the record's own.
+                        'activeSiteId' => (int) (PermissionTeamContext::activeTeamId() ?? session('capell.current_site_id', 0)),
+                        'offersEverySite' => resolve(SitePermissionScopeResolver::class)->maySeeEverySite(auth()->user()),
+                        // The host's header has no Tools menu to hold the switcher on a small screen.
+                        'onSmallScreens' => true,
+                    ])
                     : null,
             )
             ->renderHook(
@@ -607,6 +645,61 @@ class CapellAdminPlugin implements Plugin
                 name: PanelsRenderHook::PAGE_HEADER_HEADING_AFTER,
                 hook: fn (): mixed => CapellScreen::isCurrent() ? EditRecordAfterHeading::render() : null,
             );
+        $this->autosavePageEditor($panel);
+        $this->loadFormScript($panel);
+    }
+
+    /**
+     * The script that keeps an upload box from undoing newer changes, on every screen that can hold a Capell form.
+     * In the head, so it is there before Livewire starts, and moving on without a reload waits for it.
+     */
+    private function loadFormScript(Panel $panel): void
+    {
+        $panel->renderHook(
+            name: PanelsRenderHook::HEAD_END,
+            hook: function (): string {
+                if (! FilamentFacade::auth()->check() || ($this->embedded && ! CapellScreen::isCurrent())) {
+                    return '';
+                }
+
+                foreach (FilamentAsset::getScripts(['capell-admin']) as $script) {
+                    if ($script->getId() === 'keep-newer-state') {
+                        return $script->getHtml()->toHtml();
+                    }
+                }
+
+                return '';
+            },
+        );
+    }
+
+    /** The page editor's quiet "Saved", and the timer that autosaves a few seconds after typing stops. */
+    private function autosavePageEditor(Panel $panel): void
+    {
+        $panel->renderHook(
+            name: PanelsRenderHook::PAGE_HEADER_ACTIONS_BEFORE,
+            hook: function (): View {
+                $editor = Livewire::current();
+
+                return view('capell-admin::filament.pages.page-editor-autosave', [
+                    'savedStatus' => $editor instanceof EditPage ? $editor->savedStatus() : null,
+                ]);
+            },
+            scopes: EditPage::class,
+        );
+    }
+
+    /**
+     * Save and Cancel stay at the foot of the window until the end of a long form is in view. The
+     * page editor opts out, as its Save is in the header. Filament keeps this setting for every
+     * panel in the process, so it goes back after the request for an application's other panels.
+     */
+    private function keepSaveInView(): void
+    {
+        $before = BasePage::$formActionsAreSticky;
+
+        BasePage::stickyFormActions();
+        app()->terminating(static fn () => BasePage::stickyFormActions($before));
     }
 
     private function bootEmbedded(): void
@@ -615,12 +708,21 @@ class CapellAdminPlugin implements Plugin
 
         $this->wrapHostNavigationManager();
 
-        // Capell's table defaults apply to Capell's own tables, never to the host's.
+        // Capell's defaults apply to Capell's own tables and detail views, never to the host's.
         Table::configureUsing(function (Table $table): void {
             if (CapellScreen::isCapellObject($table->getLivewire())) {
                 $this->applyDefaultSort($table);
+                $this->applyDateFormats($table);
             }
         });
+        // An application may start a panel again, or a second one, in the same request.
+        if (app()->bound(self::FORGET_EMBEDDED_SCHEMA_DATES)) {
+            resolve(self::FORGET_EMBEDDED_SCHEMA_DATES)();
+        }
+
+        app()->instance(self::FORGET_EMBEDDED_SCHEMA_DATES, Schema::configureUsing(function (Schema $schema): void {
+            $this->applyDateFormats($schema, onlyOnCapellScreens: true);
+        }));
 
         $this->configureCreateActions();
     }
@@ -648,77 +750,6 @@ class CapellAdminPlugin implements Plugin
         });
     }
 
-    /** Capell's screens as ordinary items under one group: Pages, Media, Navigation, Sites, Extensions. */
-    private function registerEmbeddedNavigationItems(Panel $panel): self
-    {
-        $group = $this->getEmbeddedNavigationGroup();
-        $items = [];
-        $sort = 0;
-
-        foreach (['pages', 'media', 'navigation', 'sites', 'extensions'] as $key) {
-            $target = fn (): ?string => $this->embeddedNavigationTarget($panel, $key);
-            $items[] = $this->embeddedNavigationItem($key, $target, ++$sort, $group);
-        }
-
-        $panel->navigationItems($items);
-
-        return $this;
-    }
-
-    /**
-     * The screen an embedded navigation item opens, when it is on the panel. Navigation comes from
-     * the optional Navigation package, so it is found among the panel's Capell resources.
-     *
-     * @return class-string<resource>|class-string<FilamentPage>|null
-     */
-    private function embeddedNavigationTarget(Panel $panel, string $key): ?string
-    {
-        $resources = $panel->getResources();
-
-        return match ($key) {
-            'pages' => in_array(PageResource::class, $resources, true) ? PageResource::class : null,
-            'media' => in_array(MediaResource::class, $resources, true) ? MediaResource::class : null,
-            'navigation' => $this->navigationPackageResource($resources),
-            'sites' => in_array(SiteResource::class, $resources, true) ? SiteResource::class : null,
-            'extensions' => in_array(ExtensionsPage::class, $panel->getPages(), true) ? ExtensionsPage::class : null,
-            default => null,
-        };
-    }
-
-    /**
-     * @param  array<class-string>  $resources
-     * @return class-string<resource>|null
-     */
-    private function navigationPackageResource(array $resources): ?string
-    {
-        foreach ($resources as $resource) {
-            if (is_subclass_of($resource, Resource::class)
-                && CapellScreen::isCapellClass($resource)
-                && class_basename($resource) === 'NavigationResource') {
-                return $resource;
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * @param  Closure(): (class-string<resource>|class-string<FilamentPage>|null)  $target
-     */
-    private function embeddedNavigationItem(string $key, Closure $target, int $sort, string|UnitEnum $group): NavigationItem
-    {
-        return NavigationItem::make(static fn (): string|Htmlable => ($class = $target()) === null ? '' : $class::getNavigationLabel())
-            ->key(EmbeddedNavigationManager::ITEM_KEY_PREFIX . $key)
-            ->group($group)
-            ->sort($sort)
-            ->icon(static fn (): mixed => ($class = $target()) === null ? null : $class::getNavigationIcon())
-            ->activeIcon(static fn (): mixed => ($class = $target()) === null ? null : $class::getActiveNavigationIcon())
-            ->isActiveWhen(static fn (): bool => ($class = $target()) !== null && original_request()->routeIs($class::getNavigationItemActiveRoutePattern()))
-            ->url(static fn (): ?string => ($class = $target()) === null ? null : $class::getNavigationUrl())
-            // Host screens set no site scope, so a person given a template on one site is checked in that site.
-            ->visible(static fn (): bool => ($class = $target()) !== null && EmbeddedSiteScope::run(static fn (): bool => $class::canAccess()));
-    }
-
     private function registeredOn(Panel $panel): self
     {
         if (! $panel->hasPlugin(self::ID)) {
@@ -728,6 +759,27 @@ class CapellAdminPlugin implements Plugin
         $plugin = $panel->getPlugin(self::ID);
 
         return $plugin instanceof self ? $plugin : $this;
+    }
+
+    /**
+     * Tables and detail views write dates as the rest of Capell does. Filament's own formats
+     * are replaced; an application that set a format of its own keeps it.
+     */
+    private function applyDateFormats(Table|Schema $container, bool $onlyOnCapellScreens = false): void
+    {
+        // A detail view may be made before it is given its screen, so whose screen it is on is asked
+        // when a date is written.
+        $format = static fn (string $capell, string $filament): string|Closure => $onlyOnCapellScreens
+            ? static fn (Schema $schema): string => CapellScreen::isCapellObject(self::screenOf($schema)) ? $capell : $filament
+            : $capell;
+
+        if ($container->getDefaultDateDisplayFormat() === 'M j, Y') {
+            $container->defaultDateDisplayFormat($format(DisplayDate::dateFormat(), 'M j, Y'));
+        }
+
+        if ($container->getDefaultDateTimeDisplayFormat() === 'M j, Y H:i:s') {
+            $container->defaultDateTimeDisplayFormat($format(DisplayDate::dateTimeFormat(), 'M j, Y H:i:s'));
+        }
     }
 
     private function applyDefaultSort(Table $table): void
@@ -859,8 +911,8 @@ class CapellAdminPlugin implements Plugin
             $this->discoverInstalledPackageFilamentResources(),
         )));
 
-        if ($this->embedded) {
-            // The host's users and roles stay the host's to manage.
+        if (InstallMode::isEmbedded()) {
+            // The host's users and roles stay the host's to manage, on every panel that adds Capell.
             $resources = array_values(array_diff($resources, [UserResource::class, RoleResource::class]));
         }
 

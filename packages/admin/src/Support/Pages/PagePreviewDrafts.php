@@ -7,9 +7,9 @@ namespace Capell\Admin\Support\Pages;
 use Capell\Core\Actions\EditorScratchDrafts\DiscardEditorScratchDraftAction;
 use Capell\Core\Actions\EditorScratchDrafts\SaveEditorScratchDraftAction;
 use Capell\Core\Models\EditorScratchDraft;
-use Capell\Core\Models\Page;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Database\Eloquent\Model;
 
 /**
  * What a save would write, kept for one person while they preview a page. It is theirs alone, lasts as long as
@@ -28,7 +28,7 @@ final class PagePreviewDrafts
      * @param  array<array-key, mixed>  $attributes  The page's own fields
      * @param  array<int, array<array-key, mixed>>  $translations  Each language's fields, by language id
      */
-    public static function keep(Page $page, Authenticatable $user, array $attributes, array $translations): void
+    public static function keep(Model $page, Authenticatable $user, array $attributes, array $translations): void
     {
         SaveEditorScratchDraftAction::run(
             record: $page,
@@ -41,7 +41,7 @@ final class PagePreviewDrafts
     }
 
     /** @return array{page: array<array-key, mixed>, translations: array<array-key, mixed>}|null */
-    public static function of(Page $page, Authenticatable $user): ?array
+    public static function of(Model $page, Authenticatable $user): ?array
     {
         $payload = SiteAccess::forActor($user, acrossAssignedSites: true)->query(EditorScratchDraft::class)
             ->forEditor($user, $page, self::LOCALE, self::CONTEXT)
@@ -54,7 +54,7 @@ final class PagePreviewDrafts
             : null;
     }
 
-    public static function forget(Page $page, Authenticatable $user): void
+    public static function forget(Model $page, Authenticatable $user): void
     {
         DiscardEditorScratchDraftAction::run($page, $user, self::LOCALE, self::CONTEXT);
     }

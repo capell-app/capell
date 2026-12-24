@@ -33,25 +33,7 @@ final class ImpersonationCeiling
             return false;
         }
 
-        // Only the super admin role held account-wide is above every ceiling: it
-        // passes every permission check, so no target can exceed it. This asks
-        // for that role itself, not for unrestricted site access, so a later
-        // change to what site access calls global cannot open the ceiling.
-        if ($this->isSuperAdmin($actor)) {
-            return true;
-        }
-
-        if (! method_exists($target, 'getAllAssignedSiteIds')) {
-            return false;
-        }
-
-        $siteIds = array_map(intval(...), resolve(UserAccess::class)->assignedSiteIds($target, acrossAllSites: true)->all());
-
-        if (! SiteUserVisibility::worksOnEverySite($actor, $siteIds)) {
-            return false;
-        }
-
-        return $this->coversPermissionsOf($actor, $target, $siteIds);
+        return AccountQuestionMemo::remember('permits', [$actor, $target], [], fn (): bool => $this->sitsAbove($actor, $target));
     }
 
     /**
@@ -95,6 +77,29 @@ final class ImpersonationCeiling
         $held = $this->permissionNames($actor, $teamId);
 
         return $held === null ? null : $held + $global;
+    }
+
+    private function sitsAbove(Model&Authenticatable $actor, Model&Authenticatable $target): bool
+    {
+        // Only the super admin role held account-wide is above every ceiling: it
+        // passes every permission check, so no target can exceed it. This asks
+        // for that role itself, not for unrestricted site access, so a later
+        // change to what site access calls global cannot open the ceiling.
+        if ($this->isSuperAdmin($actor)) {
+            return true;
+        }
+
+        if (! method_exists($target, 'getAllAssignedSiteIds')) {
+            return false;
+        }
+
+        $siteIds = array_map(intval(...), resolve(UserAccess::class)->assignedSiteIds($target, acrossAllSites: true)->all());
+
+        if (! SiteUserVisibility::worksOnEverySite($actor, $siteIds)) {
+            return false;
+        }
+
+        return $this->coversPermissionsOf($actor, $target, $siteIds);
     }
 
     /** @param  list<int>  $siteIds */

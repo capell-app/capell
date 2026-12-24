@@ -101,6 +101,14 @@ final class ComposerStateSnapshot
             && $this->contentsOnDisk($this->installedManifestPath) === $this->installedManifestContents;
     }
 
+    /** @return list<string> the packages the lock file had at the start and has no longer */
+    public function packagesGoneFromLock(): array
+    {
+        $before = $this->lockContents === null ? null : ComposerLockPackages::parse($this->lockContents);
+
+        return array_values(array_diff_key($before ?? [], ComposerLockPackages::read($this->lockPath) ?? []));
+    }
+
     /**
      * Put the two manifests back exactly as they were.
      *

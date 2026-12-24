@@ -6,14 +6,27 @@ use Capell\Admin\Actions\Media\BuildMediaHealthIndexAction;
 use Capell\Admin\Actions\Media\BuildMediaHealthStateAction;
 use Capell\Admin\Actions\Media\RepairMediaHealthAction;
 use Capell\Admin\Enums\MediaHealthRepairEnum;
+use Capell\Core\Data\PageVariationData;
+use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\AssetAttachment;
 use Capell\Core\Models\Language;
+use Capell\Core\Models\Layout;
 use Capell\Core\Models\Media;
 use Capell\Core\Models\Page;
+use Capell\Core\Models\PagePropertyValue;
+use Capell\Core\Models\PropertyDefinition;
 use Capell\Core\Models\Site;
+use Capell\Core\Models\TermPropertyValue;
+use Capell\Core\Models\Theme;
 use Capell\Core\Models\Translation;
+use Capell\Core\Support\Media\MediaLinkedInText;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Factories\Factory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 uses(CreatesAdminUser::class)->group('media');
@@ -65,8 +78,10 @@ it('builds combined alt rights duplicate and usage health state', function (): v
     $duplicateState = BuildMediaHealthStateAction::run($duplicateA);
 
     expect($missingState->issues())
-        ->toContain('missing_alt', 'missing_rights', 'unused')
-        ->and($missingState->usageCount)->toBe(0)
+        ->toContain('missing_alt', 'missing_rights')
+        // The page the file was added to uses it.
+        ->not->toContain('unused')
+        ->and($missingState->usageCount)->toBe(1)
         ->and($usedState->issues())->toBe(['healthy'])
         ->and($usedState->usageCount)->toBe(1)
         ->and($duplicateState->issues())->toContain('duplicate')
@@ -130,6 +145,118 @@ it('does not trash an image attached directly to a page', function (): void {
     expect($result->repaired)->toBe(0)
         ->and($result->skipped)->toContain(['id' => $media->getKey(), 'reason' => 'in_use'])
         ->and($media->refresh()->trashed())->toBeFalse();
+});
+
+it('never trashes a file that something still uses', function (Closure $use): void {
+    $page = Page::factory()->withTranslations()->createOne();
+    $media = Media::factory()->model($page->site)->createOne([
+        'collection_name' => 'uploads', 'name' => 'Harbour', 'file_name' => 'harbour.jpg',
+    ]);
+    $use($media, $page);
+
+    $result = RepairMediaHealthAction::run(
+        selectedMedia: new Collection([$media]),
+        actor: test()->authenticatedUser(),
+        repair: MediaHealthRepairEnum::DeleteUnused,
+    );
+
+    expect($result->repaired)->toBe(0)
+        ->and($result->skipped)->toBe([['id' => $media->getKey(), 'reason' => 'in_use']])
+        ->and($media->refresh()->trashed())->toBeFalse();
+})->with([
+    'a page property' => [function (Media $media, Page $page): void {
+        PagePropertyValue::factory()->create([
+            'site_id' => $page->site_id, 'page_id' => $page->id, 'property_definition_id' => PropertyDefinition::factory()->create()->id,
+            'translation_id' => null, 'value_text' => null, 'media_id' => $media->id,
+        ]);
+    }],
+    'a term property' => [fn (Media $media): TermPropertyValue => TermPropertyValue::factory()->create(['value_text' => null, 'media_id' => $media->id])],
+    'a page in the bin' => [function (Media $media, Page $page): void {
+        $media->forceFill(['model_type' => $page->getMorphClass(), 'model_id' => $page->id, 'collection_name' => 'image'])->save();
+        $page->delete();
+    }],
+    'the words of a page in the bin' => [function (Media $media, Page $page): void {
+        $translation = $page->translations()->firstOrFail();
+        $media->forceFill(['model_type' => $translation->getMorphClass(), 'model_id' => $translation->id, 'collection_name' => 'image'])->save();
+        $page->delete();
+    }],
+    'a layout in the bin' => [function (Media $media): void {
+        $layout = Layout::factory()->createOne();
+        $media->forceFill(['model_type' => $layout->getMorphClass(), 'model_id' => $layout->id, 'collection_name' => 'image'])->save();
+        $layout->delete();
+    }],
+    'its address in a page' => [fn (Media $media, Page $page): int => $page->translations()->update(['content' => '<p><img src="' . $media->getUrl() . '" alt=""></p>'])],
+    'a smaller copy of it in a page' => [fn (Media $media, Page $page): int => $page->translations()->update(['content' => sprintf('<img src="/storage/%d/conversions/harbour-thumb.webp?v=2">', $media->id)])],
+    'its address in a setting of a theme' => [fn (Media $media): Theme => Theme::factory()->createOne(['meta_extra' => ['footer' => ['links' => [['url' => $media->getUrl()]]]]])],
+    'its address in the blocks of a layout' => [fn (Media $media): Layout => Layout::factory()->createOne(['containers' => ['main' => ['widgets' => [['image' => $media->getUrl()]]]]])],
+]);
+
+it('leaves alone a file whose record cannot be loaded, and still moves the others', function (Closure $lose): void {
+    $site = Site::factory()->createOne();
+    [$unknown, $spare] = Media::factory()->model($site)->count(2)->create(['collection_name' => 'uploads'])->all();
+    $morphMap = Relation::morphMap();
+    $lose();
+    Media::query()->whereKey($unknown->id)->toBase()->update(['model_type' => 'removed_package_record']);
+
+    try {
+        $result = RepairMediaHealthAction::run(new Collection([$unknown, $spare]), test()->authenticatedUser(), MediaHealthRepairEnum::DeleteUnused);
+    } finally {
+        Relation::morphMap($morphMap, merge: false);
+    }
+
+    expect($result->repaired)->toBe(1)
+        ->and($result->skipped)->toHaveCount(1)
+        ->and(Media::query()->whereKey($unknown->id)->exists())->toBeTrue()
+        ->and($spare->refresh()->trashed())->toBeTrue();
+})->with([
+    'its package is no longer installed' => [fn (): null => null],
+    'its table does not exist' => [function (): void {
+        $record = new class extends Model
+        {
+            /** @use HasFactory<Factory<Model>> */
+            use HasFactory;
+
+            protected $table = 'table_of_a_removed_package';
+        };
+        Relation::morphMap(['removed_package_record' => $record::class]);
+    }],
+    'it is a kind of page whose table does not exist' => [function (): void {
+        $record = new class extends Page
+        {
+            protected $table = 'table_of_a_removed_package';
+        };
+        CapellCore::registerPageVariation(new PageVariationData(name: 'removed_package_record', model: $record::class));
+        Relation::morphMap(['removed_package_record' => $record::class]);
+    }],
+]);
+
+it('is not fooled by another file with a similar address', function (): void {
+    $page = Page::factory()->withTranslations()->createOne();
+    $media = Media::factory()->model($page->site)->createOne(['collection_name' => 'uploads', 'file_name' => 'harbour.jpg']);
+    $page->translations()->update(['content' => sprintf(
+        '<img src="/storage/9%d/harbour.jpg"><a href="/news/%d/opening-times">News</a>',
+        $media->id,
+        $media->id,
+    )]);
+
+    RepairMediaHealthAction::run(new Collection([$media]), test()->authenticatedUser(), MediaHealthRepairEnum::DeleteUnused);
+
+    expect($media->refresh()->trashed())->toBeTrue();
+});
+
+it('reads stored text once however many files are moved', function (): void {
+    $site = Site::factory()->createOne();
+    Media::factory()->model($site)->count(12)->create(['collection_name' => 'uploads']);
+    $queries = function (int $files): int {
+        DB::flushQueryLog();
+        MediaLinkedInText::keysAmong(Media::query()->limit($files)->get());
+
+        return count(DB::getQueryLog());
+    };
+    $queries(1);
+    DB::enableQueryLog();
+
+    expect($queries(1))->toBeGreaterThan(1)->toBe($queries(12));
 });
 
 it('can trash an unreferenced shared site upload', function (): void {

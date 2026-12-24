@@ -6,8 +6,8 @@ namespace Capell\Core\Actions;
 
 use Capell\Core\Models\DeletionBatchRecord;
 use Capell\Core\Models\Page;
+use Capell\Core\Support\PageTree\PageFamily;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Model;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 
@@ -25,49 +25,29 @@ final class CollectPageRestoreCascadeIdsAction
     /** @return list<int> */
     public function handle(Page $page, bool $lockForUpdate = false): array
     {
-        $ancestorsQuery = $page->ancestors()->getQuery();
-        if ($lockForUpdate) {
-            $ancestorsQuery->withTrashed()->lockForUpdate();
-        } else {
-            $ancestorsQuery->onlyTrashed();
-        }
-
-        $ancestors = $ancestorsQuery->get()->filter(fn (Model $ancestor): bool => $ancestor instanceof Page && $ancestor->trashed());
-        if ($lockForUpdate) {
-            // Live ancestors and descendants can enter the cascade through a concurrent deletion.
-            $root = $ancestors->sortBy($page->getLftName())->first() ?? $page;
-            if (! $root instanceof Page) {
-                return [];
-            }
-
-            // Eloquent pluck hydrates cast primary keys; base queries keep this read scalar-only.
-            $root->descendants()->getQuery()->withTrashed()->lockForUpdate()->toBase()->pluck($page->getKeyName());
-        }
-
-        $roots = [$page, ...$ancestors->all()];
+        // The parents decide who belongs together, so a page of another site is never restored with this one.
+        $aboveIds = $lockForUpdate ? PageFamily::ancestorIds($page, lock: true) : null;
+        $ancestors = $this->trashedAncestors($page, $aboveIds);
+        $restoreRoots = [];
         $restoredIds = [];
-        $restoreRanges = [];
 
         // Ancestor restoration can also restore siblings of the selected page.
-        foreach ($roots as $root) {
-            if (! $root instanceof Page) {
-                return [];
-            }
-
+        foreach ([$page, ...$ancestors] as $root) {
             if (! $root->trashed()) {
                 return [];
             }
 
             $restoredIds[(int) $root->getKey()] = true;
-            $restoreRanges[] = $root;
+            $restoreRoots[] = $root;
         }
 
-        // One query over the ranges avoids repeatedly reading overlapping subtrees.
-        $descendantsQuery = $page->newQuery()->onlyTrashed()->where(function (Builder $query) use ($restoreRanges): void {
-            foreach ($restoreRanges as $root) {
-                $query->orWhere(function (Builder $range) use ($root): void {
-                    $range->whereDescendantOf($root)
-                        ->whereIn($root->getQualifiedKeyName(), $this->batchMemberIdsQuery($root));
+        // Live ancestors and descendants can enter the cascade through a concurrent deletion, so all are locked.
+        $lockedBeneath = $lockForUpdate ? $this->lockBeneath($restoreRoots) : [];
+        $descendantsQuery = $page->newQuery()->onlyTrashed()->where(function (Builder $query) use ($restoreRoots, $lockedBeneath, $lockForUpdate): void {
+            foreach ($restoreRoots as $root) {
+                $query->orWhere(function (Builder $range) use ($root, $lockedBeneath, $lockForUpdate): void {
+                    $lockForUpdate ? $range->whereKey($lockedBeneath[(int) $root->getKey()]) : $range->whereDescendantOf($root);
+                    $range->whereIn($root->getQualifiedKeyName(), $this->batchMemberIdsQuery($root));
                 });
             }
         });
@@ -93,10 +73,54 @@ final class CollectPageRestoreCascadeIdsAction
     public function collectExcludedDescendantIds(Page $root, array $restoredIds): array
     {
         $ids = $root->newQuery()->onlyTrashed()
-            ->whereDescendantOf($root)->whereNotIn($root->getQualifiedKeyName(), $restoredIds)
+            ->whereKey(PageFamily::descendantIds($root, lock: true))->whereNotIn($root->getQualifiedKeyName(), $restoredIds)
             ->lockForUpdate()->toBase()->pluck($root->getKeyName())->all();
 
         return array_values(array_map(intval(...), $ids));
+    }
+
+    /**
+     * @param  list<int>|null  $lockedIds  the pages above when they are already locked, nearest first
+     * @return list<Page> nearest first when locked
+     */
+    private function trashedAncestors(Page $page, ?array $lockedIds): array
+    {
+        if ($lockedIds === []) {
+            return [];
+        }
+
+        if ($lockedIds === null) {
+            return array_values($page->newQuery()->onlyTrashed()->whereAncestorOf($page)->get()->whereInstanceOf(Page::class)->all());
+        }
+
+        $order = array_flip($lockedIds);
+
+        return array_values($page->newQuery()->withTrashed()->whereKey($lockedIds)->lockForUpdate()->get()
+            ->whereInstanceOf(Page::class)
+            ->filter(static fn (Page $ancestor): bool => $ancestor->trashed())
+            ->sortBy(static fn (Page $ancestor): int => $order[(int) $ancestor->getKey()])
+            ->all());
+    }
+
+    /**
+     * Lock and list the pages beneath each root. Each root is above the one before it, so what was found
+     * beneath the last one is reused.
+     *
+     * @param  list<Page>  $roots
+     * @return array<int, list<int>>
+     */
+    private function lockBeneath(array $roots): array
+    {
+        $beneath = [];
+        $known = [];
+
+        foreach ($roots as $root) {
+            $known = [...$known, ...PageFamily::descendantIds($root, lock: true, known: $known)];
+            $beneath[(int) $root->getKey()] = $known;
+            $known[] = (int) $root->getKey();
+        }
+
+        return $beneath;
     }
 
     /** @return Builder<DeletionBatchRecord> */

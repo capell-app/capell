@@ -11,19 +11,30 @@ use Capell\Frontend\Actions\ResolvePublicPageRequestAction;
 use Capell\Frontend\Data\FrontendWork;
 use Capell\Frontend\Data\PageResolutionData;
 use Capell\Frontend\Data\PublicPageResolutionInputData;
+use Capell\Frontend\Support\Cache\PrivateFrontendResponse;
 use Capell\Frontend\Support\Http\CrawlerDetector;
 use Capell\Frontend\Support\Logging\FrontendLogger;
 use Capell\Frontend\Support\Routing\PageResolutionRouteMetadataApplier;
+use Capell\Frontend\Support\Routing\PageRoute;
 use Closure;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 
 final class PageResolveStep
 {
+    private const string GONE_ATTRIBUTE = '_frontend_gone';
+
     public function __construct(
         private readonly FrontendLogger $logger,
         private readonly PageResolutionRouteMetadataApplier $routeMetadataApplier,
         private readonly CrawlerDetector $crawlers,
     ) {}
+
+    /** Whether this request asked for the address of a deleted page, so its error page answers 410. */
+    public static function answersGone(Request $request): bool
+    {
+        return $request->attributes->get(self::GONE_ATTRIBUTE) === true;
+    }
 
     public function handle(FrontendWork $work, Closure $next): mixed
     {
@@ -47,14 +58,18 @@ final class PageResolveStep
             ]);
         }
 
+        $abortMissingForBot = $this->shouldAbortForBot($work);
+
         $resolution = ResolvePublicPageRequestAction::run(new PublicPageResolutionInputData(
             site: $site,
             language: $language,
             url: $url,
             revisionPageId: $revisionPageId,
             wildcardAlreadyAttempted: $work->request->attributes->get('_frontend_wildcard_attempted') === true,
-            abortMissingForBot: $this->shouldAbortForBot($work),
+            abortMissingForBot: $abortMissingForBot,
             request: $work->request,
+            // A route of its own is found by its own path, so its page is shown there.
+            redirectToOwnAddress: PageRoute::answers($work->request),
         ));
 
         if ($resolution->redirect instanceof RedirectResponse) {
@@ -67,13 +82,21 @@ final class PageResolveStep
             $work->request->attributes->set('_frontend_wildcard_attempted', true);
         }
 
-        if ($resolution->gone) {
+        $work->request->attributes->set(self::GONE_ATTRIBUTE, $resolution->gone);
+
+        if ($resolution->gone && ! $resolution->page instanceof Pageable) {
             $work->setError(['status' => 410, 'message' => 'Page removed']);
 
             return $work;
         }
 
         if ($resolution->shouldAbort404 || ! $resolution->page instanceof Pageable) {
+            // The plain answer is for this crawler alone. Stored by address, it would
+            // replace the site's own not-found page for the next person who asks.
+            if ($abortMissingForBot) {
+                PrivateFrontendResponse::mark($work->request);
+            }
+
             $this->set404($work);
 
             return $work;
@@ -84,8 +107,17 @@ final class PageResolveStep
         return $next($work);
     }
 
+    /**
+     * The plain 404 keeps a flood of guessed addresses cheap on Core's own page route.
+     * An address another route answers, such as llms.txt, robots.txt or a feed, exists
+     * without a page behind it, so who asks never decides whether it is served.
+     */
     private function shouldAbortForBot(FrontendWork $work): bool
     {
+        if (! PageRoute::answers($work->request)) {
+            return false;
+        }
+
         $userAgent = $work->request->headers->get('User-Agent') ?? '';
 
         // An absent User-Agent used to fall through here as "not a bot"; keep

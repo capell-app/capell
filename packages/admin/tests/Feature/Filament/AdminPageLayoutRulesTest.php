@@ -4,17 +4,25 @@ declare(strict_types=1);
 
 use Capell\Admin\Enums\AdminFormActionPositionEnum;
 use Capell\Admin\Filament\Components\Forms\ThemeSelect;
+use Capell\Admin\Filament\Plugin\CapellAdminPlugin;
+use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Filament\Resources\Roles\Pages\EditRole;
 use Capell\Admin\Filament\Resources\Sites\Pages\EditSite;
+use Capell\Admin\Filament\Resources\Sites\Pages\ListSites;
 use Capell\Admin\Filament\Resources\Sites\SiteResource;
+use Capell\Admin\Filament\Resources\Users\Pages\EditUser;
 use Capell\Admin\Settings\AdminSettings;
+use Capell\Admin\Support\HeaderActions\ArrangeHeaderActions;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Theme;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
+use Filament\Pages\BasePage;
 use Filament\Pages\Page;
+use Filament\Panel;
 use Livewire\Livewire;
+use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 
 uses(CreatesAdminUser::class);
@@ -79,6 +87,7 @@ it('offers no other primary button on Site edit when Save sits below the form, a
 
 it('shows Reset to default on its own on a built-in role, which has no delete action', function (): void {
     $role = Role::findOrCreate('editor', 'web');
+    $role->givePermissionTo(Permission::findOrCreate('custom.permission', 'web'));
 
     $page = Livewire::test(EditRole::class, ['record' => $role->getKey()])
         ->assertSuccessful()
@@ -161,4 +170,28 @@ it('shows each theme preview as a small icon beside its name in the theme select
     expect((string) $select->getOptionLabel())
         ->toContain('themes/harbour.png', 'width="20" height="20"', 'Harbour')
         ->and($select->isHtmlAllowed())->toBeTrue();
+});
+
+it('keeps Save in view on a long form, but not on the page editor, and only while Capell serves the request', function (): void {
+    BasePage::stickyFormActions(false);
+    CapellAdminPlugin::make()->boot(Panel::make()->id('save-in-view'));
+
+    expect(EditUser::$formActionsAreSticky)->toBeTrue()
+        ->and(EditPage::$formActionsAreSticky)->toBeFalse();
+
+    $html = Livewire::test(EditSite::class, ['record' => Site::factory()->createOne()->getRouteKey()])->assertSuccessful()->html();
+
+    expect($html)->toMatch('/x-data="filamentActionsSchemaComponent\\(\\)".*?wire:target="save"/s')
+        // The test request has ended, so another panel in this process has its own setting back.
+        ->and(BasePage::$formActionsAreSticky)->toBeFalse();
+});
+
+it('puts a lone red action in the More menu instead of at the top', function (): void {
+    $page = new ListSites;
+
+    $header = ArrangeHeaderActions::run([Action::make('delete')->color('danger')->livewire($page)], $page);
+
+    expect($header)->toHaveCount(1)
+        ->and($header[0])->toBeInstanceOf(ActionGroup::class)
+        ->and(ArrangeHeaderActions::run([Action::make('import')->livewire($page)], $page)[0])->toBeInstanceOf(Action::class);
 });

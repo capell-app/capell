@@ -55,10 +55,10 @@ it('renders signed previews for assigned sites without a team while denying fore
         }
     };
     app()->instance(ThemePreviewRendererInterface::class, $renderer);
+    $pages = [Page::factory()->site($this->site)->withTranslations()->create(), Page::factory()->site($this->foreign)->withTranslations()->create()];
     test()->actingAs($this->actor);
     expect(SiteAccess::forActor($this->actor)->allowedSiteIds())->toBe([]);
-    foreach ([[$this->site, 200], [$this->foreign, 403]] as [$site, $status]) {
-        $page = Page::factory()->site($site)->withTranslations()->create();
+    foreach ([[$this->site, $pages[0], 200], [$this->foreign, $pages[1], 403]] as [$site, $page, $status]) {
         $url = $preview === 'page'
             ? IssuePagePreviewTokenAction::run($page)
             : CreateThemePreviewUrlAction::run($site->theme, $site, $page);
@@ -97,7 +97,7 @@ function queuedRedirectRowForTeamlessTest(Import $import, array $options, string
 function grantRedirectImportOnSiteForTeamlessTest(TeamScopedPanelUser $owner, Site $site): Role
 {
     $role = Role::query()->firstOrCreate(['name' => 'redirect-importer', 'guard_name' => 'web']);
-    $role->givePermissionTo(Permission::findOrCreate('Import:PageUrl', 'web'));
+    $role->givePermissionTo([Permission::findOrCreate('Import:PageUrl', 'web'), Permission::findOrCreate('Delete:PageUrl', 'web')]);
 
     $owner->assignRoleForSite($site, $role);
     setPermissionsTeamId(null);

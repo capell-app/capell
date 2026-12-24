@@ -3,18 +3,24 @@
 declare(strict_types=1);
 
 use Capell\Admin\Filament\Components\Forms\Page\LayoutSelect;
+use Capell\Admin\Filament\Resources\Layouts\LayoutResource;
 use Capell\Admin\Filament\Resources\Pages\Pages\CreatePage;
+use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Tests\Fixtures\Livewire as FormLivewire;
 use Capell\Admin\Tests\Support\ScopedAdminUser;
 use Capell\Core\Models\Layout;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Filament\Actions\Testing\TestAction;
 use Filament\Forms\Components\Select;
+use Filament\Schemas\Components\Text;
 use Filament\Schemas\Schema;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Livewire\Livewire;
+use Spatie\Permission\Models\Permission;
 
 uses(CreatesAdminUser::class);
 
@@ -57,8 +63,10 @@ it('shows a layout option as its name and page count, without a preview image', 
         ->toContain('Landing layout')
         ->not->toContain('layout-preview.png')
         ->not->toContain('<img')
+        // Under the field is only the line that says who uses the layout.
         ->and(layoutSelectChildComponents($component))
-        ->toBe([]);
+        ->toHaveCount(1)
+        ->each->toBeInstanceOf(Text::class);
 });
 
 it('marks disabled and unused layouts in select options', function (): void {
@@ -217,4 +225,98 @@ it('keeps shared layout choices when a configurator supplies no site context', f
     expect($component->getDefaultState())->toBeNull();
     $shared->update(['default' => true]);
     expect($component->getDefaultState())->toBe($shared->id);
+});
+
+it('says under the select how many pages use the chosen layout, leaving out pages in the bin', function (int $pages, string $text): void {
+    test()->actingAsAdmin();
+    $layout = Layout::factory()->createOne(['site_id' => null]);
+    Page::factory()->count(max($pages - 1, 0))->layout($layout)->create();
+    Page::factory()->layout($layout)->createOne()->delete();
+    $page = Page::factory()->withTranslations()->layout($layout)->createOne();
+
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->assertSeeText($text);
+})->with([
+    'one page' => [1, 'Used by 1 page'],
+    'twelve pages' => [12, 'Used by 12 pages. Changes to the layout show on all of them.'],
+]);
+
+it('warns about other pages only when there are any', function (): void {
+    test()->actingAsAdmin();
+    $layout = Layout::factory()->createOne(['site_id' => null]);
+    $page = Page::factory()->withTranslations()->layout($layout)->createOne();
+
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->assertDontSeeText('Changes to the layout show on all of them.');
+});
+
+it('counts only the sites a person works on, and says so', function (): void {
+    $layout = Layout::factory()->createOne(['site_id' => null]);
+    $assignedSite = Site::factory()->createOne();
+    Page::factory()->count(2)->site($assignedSite)->layout($layout)->create();
+    Page::factory()->count(3)->site(Site::factory()->createOne())->layout($layout)->create();
+    test()->actingAs(ScopedAdminUser::make(collect([$assignedSite->getKey()])));
+
+    $component = LayoutSelect::make('layout_id');
+    mountLayoutSelectForSiteTest($component, ['site_id' => $assignedSite->getKey(), 'layout_id' => $layout->getKey()]);
+
+    expect($component->usageText())
+        ->toBe('Used by 2 pages on your sites. Changes to the layout show on all of them.');
+});
+
+it('links to the chosen layout in a new tab, also before the choice is saved', function (): void {
+    test()->actingAsAdmin();
+    $page = Page::factory()->withTranslations()->layout(Layout::factory()->createOne(['site_id' => null]))->createOne();
+    $other = Layout::factory()->createOne(['site_id' => null]);
+    $link = TestAction::make('editLayout')->schemaComponent('layout_id', schema: 'form');
+
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->assertActionHasUrl($link, LayoutResource::getUrl('edit', ['record' => $page->layout_id]))
+        ->assertActionShouldOpenUrlInNewTab($link)
+        ->set('data.layout_id', $other->getKey())
+        ->assertActionHasUrl($link, LayoutResource::getUrl('edit', ['record' => $other]));
+});
+
+it('links to a layout the page uses although the list leaves it out', function (): void {
+    test()->actingAsAdmin();
+    $hidden = Layout::factory()->createOne(['site_id' => null, 'admin' => ['hidden_from_selection' => true]]);
+    $page = Page::factory()->withTranslations()->layout($hidden)->createOne();
+
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->assertActionHasUrl(
+            TestAction::make('editLayout')->schemaComponent('layout_id', schema: 'form'),
+            LayoutResource::getUrl('edit', ['record' => $hidden]),
+        )
+        ->assertSeeText('Used by 1 page');
+});
+
+it('shows the link only to people who may edit the layout', function (bool $mayEdit): void {
+    $layout = Layout::factory()->createOne(['site_id' => null]);
+    $actor = test()->createUserWithPermission(Permission::findOrCreate('Update:Page', 'web')->name);
+
+    if ($mayEdit) {
+        $actor->givePermissionTo(Permission::findOrCreate('Update:Layout', 'web'));
+    }
+
+    test()->actingAs($actor);
+    $component = LayoutSelect::make('layout_id');
+    mountLayoutSelectForSiteTest($component, ['layout_id' => $layout->getKey()]);
+
+    expect($component->chosenLayout()?->is($layout))->toBeTrue()
+        ->and($component->getHintActions()[0]->schemaComponent($component)->isVisible())->toBe($mayEdit);
+})->with(['may edit' => true, 'may not edit' => false]);
+
+it('offers the same link and count on a new page', function (): void {
+    test()->actingAsAdmin();
+    $site = Site::factory()->withTranslations()->createOne();
+    $layout = Layout::factory()->site($site)->createOne();
+    Page::factory()->count(2)->site($site)->layout($layout)->create();
+
+    Livewire::test(CreatePage::class)
+        ->set('data.site_id', $site->getKey())
+        ->set('data.layout_id', $layout->getKey())
+        ->assertSeeText('Used by 2 pages. Changes to the layout show on all of them.')
+        ->assertActionHasUrl(
+            TestAction::make('editLayout')->schemaComponent('layout_id', schema: 'form'),
+            LayoutResource::getUrl('edit', ['record' => $layout]),
+        );
 });

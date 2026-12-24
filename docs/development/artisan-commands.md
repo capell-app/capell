@@ -27,17 +27,17 @@ php artisan capell:install \
 
 `--admin-email` uses an existing account with that address as it is, or creates one with a generated password. The install then ends with a one-time sign-in link; run `php artisan capell:user <email>` for a fresh one.
 
-| Option           | Use it for                                                                              |
-| ---------------- | --------------------------------------------------------------------------------------- |
-| `--site-type=`      | Site type to start from: its packages and theme; add `--demo` for sample content        |
-| `--packages=`    | Comma-separated package names, or `all` for every catalogue-visible Capell package      |
-| `--theme=`       | Theme key to activate, or `none`                                                        |
-| `--site-name=`   | Name of the site (defaults to `APP_NAME`)                                               |
-| `--url=`         | Site address, defaulting to `APP_URL`; `APP_URL` is updated when it differs             |
-| `--admin-email=` | Administrator account: an existing account is used as it is, a new one gets a link      |
-| `--demo`         | Add sample content: one site in the application language                                |
-| `--force`        | Delete all tables and data, then install, without asking; refused in production         |
-| `--plan`         | Print the install plan and exit without changing anything                               |
+| Option           | Use it for                                                                         |
+| ---------------- | ---------------------------------------------------------------------------------- |
+| `--site-type=`   | Site type to start from: its packages and theme; add `--demo` for sample content   |
+| `--packages=`    | Comma-separated package names, or `all` for every catalogue-visible Capell package |
+| `--theme=`       | Theme key to activate, or `none`                                                   |
+| `--site-name=`   | Name of the site (defaults to `APP_NAME`)                                          |
+| `--url=`         | Site address, defaulting to `APP_URL`; `APP_URL` is updated when it differs        |
+| `--admin-email=` | Administrator account: an existing account is used as it is, a new one gets a link |
+| `--demo`         | Add sample content: one site in the application language                           |
+| `--force`        | Delete all tables and data, then install, without asking; refused in production    |
+| `--plan`         | Print the install plan and exit without changing anything                          |
 
 A licensed package installs only with a receipt the Marketplace signed for this installation and domain. A new database has none stored yet, so set `CAPELL_MARKETPLACE_RECEIPTS` to the path of the receipt bundle the Marketplace wrote for this installation, for example `CAPELL_MARKETPLACE_RECEIPTS=/path/to/bundle.json php artisan capell:install`. `capell:extension-install` reads it too. Each receipt is checked when its package installs; receipts for packages you are not installing are ignored, and a bundle for another installation stops the install before anything changes.
 
@@ -154,14 +154,14 @@ php artisan capell:make:theme equidynamics \
   --local
 ```
 
-| Option       | Use it for                                                         |
-| ------------ | ------------------------------------------------------------------ |
-| `theme`      | Stable theme key                                                   |
-| `--package=` | Composer package name                                              |
-| `--name=`    | Human-readable theme name                                          |
-| `--path=`    | Parent directory for the package, defaulting to `packages`         |
-| `--extends=` | Parent theme key, defaulting to `default`                          |
-| `--local`    | Generate local runtime registration without installed-state gating |
+| Option            | Use it for                                                         |
+| ----------------- | ------------------------------------------------------------------ |
+| `theme`           | Stable theme key                                                   |
+| `--package=`      | Composer package name                                              |
+| `--name=`         | Human-readable theme name                                          |
+| `--path=`         | Parent directory for the package, defaulting to `packages`         |
+| `--extends=`      | Parent theme key, defaulting to `default`                          |
+| `--local`         | Generate local runtime registration without installed-state gating |
 | `--scaffold-only` | Create the files and print the setup commands without running them |
 
 ### `capell:theme:doctor`
@@ -270,6 +270,16 @@ php artisan marketplace:qa:extensions-lifecycle --skip-delete --stop-on-failure
 | `--dry-run`         | Resolve catalogue records and print the plan without changing state  |
 
 The report includes extension name, Composer package, install result, optional update result, uninstall result, delete result, and failure reason. Non-dry runs queue and execute the Marketplace install attempt locally, then uninstall the installed package and delete extension-owned data unless `--skip-delete` is set. Passing `--update-from` installs that exact earlier version and runs the normal queued update before uninstalling it.
+
+### `capell:extension-files`
+
+Puts the public files of every active extension, and the files of the admin, in place. Capell runs it by itself after an extension is installed, turned on or updated, so you need it only when Capell or Site Health tells you to, or when a deployment builds `public` afresh.
+
+```bash
+php artisan capell:extension-files
+```
+
+It copies only files that are missing or differ from the package's own, and reports a failure with the name of the extension. `--list` copies nothing; Site Health uses it to learn which files are needed.
 
 ### `capell:extension-audit`
 
@@ -491,17 +501,19 @@ Upgrade summary email recipients come from `CAPELL_UPDATE_NOTIFICATION_EMAILS`. 
 
 ### `capell:admin-sync-permissions`
 
-Re-synchronises Capell's admin permissions with the roles defined in configuration. Run it when an upgrade reports missing permissions. Installing an extension with `capell:extension-install`, the Extensions page or the Marketplace already runs the `extension` mode, so its screens open for the super admin straight away.
+Re-synchronises Capell's admin permissions with the roles defined in configuration. Run it when an upgrade reports missing permissions. Installing an extension with `capell:extension-install`, the Extensions page or the Marketplace already runs the `extension` mode, so its screens open straight away for the super admin, and for the Authors, Editors and Administrators the extension declares them for. Only the extensions just added give anything, and only permissions the site did not hold before, so adding one again gives nothing back. Your own roles never change, and an extension cannot give a default role one of Capell's own permissions. The output and the notification say who can now use the extension.
 
 ```bash
 php artisan capell:admin-sync-permissions
 php artisan capell:admin-sync-permissions --mode=upgrade
-php artisan capell:admin-sync-permissions --mode=extension
+php artisan capell:admin-sync-permissions --mode=extension --added=vendor/package:1766534400
 ```
 
-| Option    | Use it for                                                                                                                                                                    |
-| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--mode=` | `install` (default) for a first sync, `upgrade` when reconciling an existing install, `extension` to create missing permission records and grant them to the super admin only |
+| Option     | Use it for                                                                                                                                                                                                                                  |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--mode=`  | `install` (default) for a first sync, `upgrade` when reconciling an existing install, `extension` to create missing permission records, grant them to the super admin and give the default roles what the added extensions declare for them |
+| `--added=` | With `--mode=extension`: an extension just added and the Unix time its install began, as `package:time`. Repeatable. Without it no default role changes                                                                                     |
+| `--json`   | With `--mode=extension`: also print who gained access as one line of JSON                                                                                                                                                                   |
 
 ## Deployment And Maintenance
 
@@ -531,7 +543,7 @@ Failures exit non-zero. Warnings alone exit `0`, so a warning never blocks a dep
 
 Every option except `--repair-page-url-domains` is read-only. That one repairs records before reporting, so run the command without it first and read the result before letting it change anything.
 
-Checks cover required tables, the morph map, storage writability, seed data, config files, manifest contracts, installed packages, Vite inputs, generated Tailwind CSS, admin access, the homepage route, the default theme and layout, page URL site domains, runtime tooling, database backup binaries, whether the cache store can be shared between nodes, the hosting platform, and the queue worker.
+Checks cover required tables, the morph map, storage writability, seed data, config files, manifest contracts, installed packages, Vite inputs, generated Tailwind CSS, admin access, the homepage route, the default theme and layout, page URL site domains, whether every page is under its own parent, runtime tooling, database backup binaries, whether the cache store can be shared between nodes, the hosting platform, and the queue worker.
 
 Five of those relate directly to hosting:
 
@@ -544,6 +556,17 @@ Five of those relate directly to hosting:
 | `core.queue.worker`             | In production, no worker has taken Capell's heartbeat job from a monitored queue in the last 15 minutes while the scheduler is running, or, on the `database` driver, a job has waited more than 15 minutes    |
 
 `core.cache.shared-store` is a warning by design: single-node installs on the file driver are fully supported. See [web server configuration](../operations/web-server.md#multiple-nodes). `core.hosting.platform` and `core.queue.worker` are also warnings, because each hazard stops background work rather than page rendering. The scheduler sends the queue heartbeat jobs every five minutes to each queue in `CAPELL_HEALTH_QUEUES` (comma-separated, `queue` or `connection:queue`; empty means the default connection's queue), so a stopped scheduler is reported by `core.hosting.platform` alone. See [Deploy on Laravel Cloud](../operations/deploy-on-laravel-cloud.md).
+
+### `capell:repair-page-tree`
+
+Puts every page back under its own parent when the page tree is wrong. `capell:doctor` reports that as `core.pages.tree`.
+
+```bash
+php artisan capell:repair-page-tree --check
+php artisan capell:repair-page-tree
+```
+
+`--check` changes nothing and exits non-zero when there is something to repair. Without it, the command **writes data**: it works out each page's place again from its parent, in one transaction. No address, status, date or parent changes. Pages whose parent is missing, or on another site, are listed for you to correct.
 
 ### `capell:agent:doctor`
 
@@ -640,7 +663,9 @@ Without `--apply` it only lists what it would change. With `--apply` it writes o
 
 ### `capell:purge-soft-deleted-media`
 
-Force-deletes media that has been soft-deleted for longer than the retention window, reclaiming disk space.
+Force-deletes media that has been soft-deleted for longer than the retention window, reclaiming disk space. A file stays while something still needs it: content or a property points at it, its address is in stored text, or the page or layout it belongs to was already in the bin when the file was moved to the trash.
+
+The command reads every text and JSON column of every content table that Capell or a package registers, or that a package lists under `database.requiredTables` in its `capell.json`. Your package's content is covered once it does either. Tokens, and Capell's own logs, event stores and visitor counts, are left out. If a table cannot be read, the error is reported, the command names the table and no file is deleted that night. A value that cannot be decrypted is read as it is stored, so a link inside it is not seen.
 
 ```bash
 php artisan capell:purge-soft-deleted-media --pretend

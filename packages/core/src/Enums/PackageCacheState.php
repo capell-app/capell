@@ -18,8 +18,11 @@ enum PackageCacheState: string
     /** The automatic rebuild after Composer's package:discover failed, so the cache may describe the old set. */
     case RebuildFailed = 'rebuild_failed';
 
+    /** Files of a package that composer.lock asks for are missing or cannot be read. */
+    case Incomplete = 'incomplete';
+
     public function isOutOfDate(): bool
     {
-        return $this === self::Stale || $this === self::RebuildFailed;
+        return in_array($this, [self::Stale, self::RebuildFailed, self::Incomplete], true);
     }
 }

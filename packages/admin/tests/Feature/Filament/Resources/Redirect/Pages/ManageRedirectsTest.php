@@ -49,10 +49,12 @@ it('hides redirect import and export actions from users without those permission
 });
 
 it('shows redirect import and export actions to users with the matching permissions', function (): void {
+    Permission::findOrCreate('Delete:PageUrl', 'web');
     test()->actingAs(test()->createUserWithPermission([
         'ViewAny:PageUrl',
         'Import:PageUrl',
         'Export:PageUrl',
+        'Delete:PageUrl',
     ]));
 
     Livewire::test(ManageRedirects::class)
@@ -406,4 +408,16 @@ it('charts the last 30 days of redirect hits with empty days as zero, counting o
         ->assertSeeLivewire(ListKitChartWidget::class)
         ->assertSeeText(__('capell-admin::redirects.hits_chart_heading'))
         ->assertSeeHtml(json_encode($hits, JSON_THROW_ON_ERROR));
+});
+
+it('saves the language opened from a redirect row', function (): void {
+    test()->actingAsAdmin();
+    $site = Site::factory()->withTranslations()->createOne();
+    $redirect = PageUrl::factory()->site($site)->manualRedirect()->createOne(['language_id' => $site->language_id]);
+
+    Livewire::test(ManageRedirects::class)
+        ->callTableAction('edit-language', $redirect, ['name' => 'Renamed language'])
+        ->assertHasNoTableActionErrors();
+
+    expect($site->language->refresh()->name)->toBe('Renamed language');
 });

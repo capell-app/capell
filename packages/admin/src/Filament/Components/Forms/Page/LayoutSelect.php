@@ -7,10 +7,12 @@ namespace Capell\Admin\Filament\Components\Forms\Page;
 use Capell\Admin\Actions\Pages\BuildPageLayoutOptionsQueryAction;
 use Capell\Admin\Data\RecordRelationshipCountData;
 use Capell\Admin\Data\RecordStateData;
+use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Filament\Components\Forms\CapellSelect;
 use Capell\Admin\Filament\Concerns\HasCustomSelectOption;
 use Capell\Admin\Filament\Resources\Layouts\LayoutResource;
 use Capell\Admin\Filament\Resources\Layouts\Tables\LayoutsTable;
+use Capell\Admin\Support\AdminSurfaceLookup;
 use Capell\Core\Contracts\Pageable;
 use Capell\Core\Data\Database\SqlFragment;
 use Capell\Core\Facades\CapellDatabase;
@@ -31,6 +33,9 @@ class LayoutSelect extends CapellSelect
 
     protected ?Closure $modifyQueryUsing = null;
 
+    /** @var array<int, Layout|null> */
+    private array $layoutsLeftOutOfTheList = [];
+
     #[Override]
     protected function setUp(): void
     {
@@ -46,7 +51,7 @@ class LayoutSelect extends CapellSelect
                 modifyQueryUsing: fn (Builder $query, ?string $search = null) => $this->applyAccessibleLayoutQuery($query)
                     ->select([
                         TableName::resolve('layouts') . '.*',
-                        LayoutsTable::getUsesCountSelect($query, 'pages_count'),
+                        LayoutsTable::getUsesCountSelect($query, 'pages_count', withTrashed: false),
                     ])
                     ->when(
                         $search,
@@ -117,23 +122,53 @@ class LayoutSelect extends CapellSelect
                             authoritative: $hasAuthoritativePagesCount,
                         ),
                     ],
+                    // Once chosen, the field shows the layout's name alone; the helper text says who uses it.
+                    'detailsInListOnly' => true,
                 ];
 
                 return static::getSelectOption($record, $data);
-            });
+            })
+            ->helperText(static fn (LayoutSelect $component): string => $component->usageText())
+            ->hintAction($this->editLayoutAction());
     }
 
+    /** The link is always there for people who may edit the layout; kept for forms that ask for it. */
     public function withEditLink(): static
     {
-        return $this->hintAction(
-            fn (): Action => Action::make('editLayout')
-                ->label(__('capell-admin::button.edit'))
-                ->tooltip(__('capell-admin::button.edit_layout'))
-                ->icon(Heroicon::OutlinedArrowTopRightOnSquare)
-                ->visible(fn (?int $state): bool => (bool) $state)
-                ->color('gray')
-                ->url(fn (?int $state): string => LayoutResource::getUrl('edit', ['record' => $state]), shouldOpenInNewTab: true),
-        );
+        return $this;
+    }
+
+    public function chosenLayout(): ?Layout
+    {
+        $selected = $this->getSelectedRecord();
+
+        if ($selected instanceof Layout) {
+            return $selected;
+        }
+
+        $layoutId = $this->getState();
+
+        if (! is_numeric($layoutId)) {
+            return null;
+        }
+
+        // A page can use a layout the list leaves out, such as one a package made for its own pages.
+        return $this->layoutsLeftOutOfTheList[(int) $layoutId] ??= $this->layoutLeftOutOfTheList((int) $layoutId);
+    }
+
+    /** How many pages use the chosen layout, counting only sites this person works on. */
+    public function usageText(): string
+    {
+        $layout = $this->chosenLayout();
+        $pagesCount = $layout?->getAttributes()['pages_count'] ?? null;
+
+        if (! is_numeric($pagesCount)) {
+            return (string) __('capell-admin::generic.page_layout_select_info');
+        }
+
+        return $this->isUsageCountAuthoritative()
+            ? trans_choice('capell-admin::generic.layout_used_by_pages', (int) $pagesCount)
+            : trans_choice('capell-admin::generic.layout_used_by_pages_on_your_sites', (int) $pagesCount);
     }
 
     public function modifyQueryUsing(Closure $callback): static
@@ -160,6 +195,39 @@ class LayoutSelect extends CapellSelect
             $this->modifyQueryUsing instanceof Closure,
             fn (Builder $query): mixed => $this->evaluate($this->modifyQueryUsing, ['query' => $query]),
         );
+    }
+
+    /** Opens the chosen layout in a new tab, so words not yet saved in this form stay where they are. */
+    private function editLayoutAction(): Action
+    {
+        return Action::make('editLayout')
+            ->label(__('capell-admin::button.edit_layout'))
+            ->icon(Heroicon::OutlinedArrowTopRightOnSquare)
+            ->visible(static fn (LayoutSelect $component): bool => ($layout = $component->chosenLayout()) instanceof Layout
+                && auth()->user()?->can('update', $layout) === true)
+            ->url(
+                static fn (LayoutSelect $component): ?string => ($layout = $component->chosenLayout()) instanceof Layout
+                    ? AdminSurfaceLookup::resource(ResourceEnum::Layout)::getUrl('edit', ['record' => $layout])
+                    : null,
+                shouldOpenInNewTab: true,
+            );
+    }
+
+    private function layoutLeftOutOfTheList(int $layoutId): ?Layout
+    {
+        /** @var Builder<Layout> $query */
+        $query = LayoutResource::getEloquentQuery();
+        $siteId = $this->selectedSiteId();
+
+        return $query->withoutTrashed()
+            ->select([
+                TableName::resolve('layouts') . '.*',
+                LayoutsTable::getUsesCountSelect($query, 'pages_count', withTrashed: false),
+            ])
+            ->where(static fn (Builder $query): Builder => $query->whereNull('site_id')
+                ->when($siteId !== null, static fn (Builder $query): Builder => $query->orWhere('site_id', $siteId)))
+            ->whereKey($layoutId)
+            ->first();
     }
 
     private function selectedSiteId(): ?int

@@ -248,6 +248,13 @@ If your load balancer uses non-standard forwarding headers — AWS ELB, or the R
 [trusted proxies documentation](https://laravel.com/docs/13.x/requests#configuring-trusted-proxies)
 lists the constants.
 
+### Slashes at the end of addresses
+
+Each page has one address, without a slash at its end. Capell moves `/about/` to `/about`
+permanently. A web server, proxy or CDN that adds a slash to the end of addresses does the
+opposite, and visitors go in circles. Remove that rule before you go live. If you cannot, set
+`CAPELL_FRONTEND_REDIRECT_EXTRA_SLASHES=false`: pages then answer at both forms.
+
 ### Caching rules at the edge
 
 Putting a CDN in front of Capell has its own contract: which responses may be cached, how

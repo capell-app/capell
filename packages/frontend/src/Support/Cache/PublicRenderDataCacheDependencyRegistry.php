@@ -81,14 +81,35 @@ final class PublicRenderDataCacheDependencyRegistry
     /** Keep registration, invalidation, and index cleanup atomic. */
     public function invalidate(Model $model, Closure $callback): void
     {
-        $dependency = PublicRenderDataCacheDependencyData::forModel($model);
+        $this->invalidateMany([$model], $callback);
+    }
 
-        $this->withLock($dependency, function () use ($dependency, $callback): void {
-            $callback($this->rulesForUnlocked($dependency));
-            $this->cache->removeCacheKey($this->indexKey($dependency));
-            $this->cache->removeCacheKey($this->staticIndexKey($dependency));
-            $this->cache->removeCacheKey($this->surrogateIndexKey($dependency));
-        });
+    /**
+     * @param  list<Model>  $models
+     * @param  Closure(list<CacheInvalidationRule>): void  $callback
+     */
+    public function invalidateMany(array $models, Closure $callback): void
+    {
+        $dependencies = [];
+
+        foreach ($models as $model) {
+            $dependency = PublicRenderDataCacheDependencyData::forModel($model);
+            $dependencies[$dependency->identity()] = $dependency;
+        }
+
+        // In the order a render takes the same locks, so neither waits for the other for ever.
+        ksort($dependencies);
+        $dependencies = array_values($dependencies);
+
+        $this->withDependencyLocks($dependencies, 0, fn () => $this->cache->clearingAtOnce(function () use ($dependencies, $callback): void {
+            $callback(array_merge(...array_map($this->rulesForUnlocked(...), $dependencies)));
+
+            foreach ($dependencies as $dependency) {
+                $this->cache->removeCacheKey($this->indexKey($dependency));
+                $this->cache->removeCacheKey($this->staticIndexKey($dependency));
+                $this->cache->removeCacheKey($this->surrogateIndexKey($dependency));
+            }
+        }));
     }
 
     /** @param list<PublicRenderDataCacheDependencyData> $dependencies */

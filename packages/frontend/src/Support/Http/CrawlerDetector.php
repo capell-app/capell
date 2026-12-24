@@ -46,7 +46,7 @@ final class CrawlerDetector
         'embedly', 'quora link preview', 'nuzzel', 'outbrain', 'flipboard',
 
         // AI and LLM fetchers.
-        'gptbot', 'oai-searchbot', 'chatgpt-user', 'ccbot', 'claudebot', 'claude-web',
+        'gptbot', 'oai-searchbot', 'chatgpt-user', 'ccbot', 'claudebot', 'claude-user', 'claude-web',
         'anthropic-ai', 'perplexitybot', 'perplexity-user', 'youbot', 'applebot',
         'bytespider', 'amazonbot', 'diffbot', 'cohere-ai', 'timpibot', 'omgili',
 

@@ -14,6 +14,7 @@ use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Theme;
+use Capell\Core\Support\Publishing\PublishSentinel;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Auth\User;
 use Illuminate\Support\Facades\Gate;
@@ -193,7 +194,7 @@ it('exposes blueprint site theme translation and userstamp behavior through pers
     ])->save();
 
     test()->actingAs($admin);
-    $stampedPage = Page::factory()->site($site)->type($blueprint)->createOne(['created_by' => null, 'updated_by' => null]);
+    $stampedPage = Page::factory()->site($site)->type($blueprint)->createOne(['visible_from' => PublishSentinel::draftValue(), 'created_by' => null, 'updated_by' => null]);
     $stampedPage->update(['name' => 'Updated by admin']);
     $stampedPage->delete();
 

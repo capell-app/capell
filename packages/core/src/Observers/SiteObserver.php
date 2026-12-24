@@ -17,6 +17,7 @@ use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
 use Capell\Core\Models\Translation;
+use Capell\Core\Support\Cache\AfterSave;
 use Capell\Core\Support\CapellCoreHelper;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Cache;
@@ -56,7 +57,7 @@ class SiteObserver
 
     public function created(Site $site): void
     {
-        Cache::forget(CacheEnum::TotalSites->value);
+        $this->forgetTotal();
     }
 
     public function deleting(Site $site): void
@@ -125,12 +126,17 @@ class SiteObserver
 
     public function deleted(Site $site): void
     {
-        Cache::forget(CacheEnum::TotalSites->value);
+        $this->forgetTotal();
         $this->saved($site);
     }
 
     public function restored(Site $site): void
     {
         $this->saved($site);
+    }
+
+    private function forgetTotal(): void
+    {
+        resolve(AfterSave::class)->once('sites.total', static fn () => Cache::forget(CacheEnum::TotalSites->value));
     }
 }

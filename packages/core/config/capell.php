@@ -536,6 +536,13 @@ return [
         'system_health_enabled' => env('CAPELL_SYSTEM_HEALTH_PAGE', true),
     ],
 
+    // How Capell writes dates for people to read, in the admin, on public pages and in emails.
+    // PHP date characters: 'M j, Y, g:i A' gives "Jul 13, 2027, 7:30 PM".
+    'date_formats' => [
+        'date' => 'j M Y',
+        'date_time' => 'j M Y, H:i',
+    ],
+
     'diagnostics' => [
         'php_writes' => env('CAPELL_DEVELOPER_TOOLS_PHP_WRITES', 'local_only'),
         'database_writes' => env('CAPELL_DEVELOPER_TOOLS_DATABASE_WRITES', 'local_only'),

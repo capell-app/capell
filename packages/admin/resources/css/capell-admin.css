@@ -1,20 +1,5 @@
-@reference "tailwindcss";
-
-.fi-page-sub-navigation-sidebar {
-    position: sticky;
-    @apply top-18;
-}
-
-@supports (container-type: inline-size) {
-    .fi-grid-ctn {
-        contain: layout;
-    }
-}
-
-.choices__inner .select-selected-hidden {
-    display: none;
-}
-
+/* Rules for Capell's own elements, plain CSS because it is served as it is. Every selector starts
+   with a capell- class: an application's own panel loads this file on Capell's screens too. */
 /* Two Extensions stat tiles share a row on a phone: tighter tiles, and labels wrap instead of clipping. */
 @media (max-width: 47.99rem) {
     .capell-extension-stat {
@@ -43,8 +28,40 @@
     }
 }
 
-/* List kit tiles on a phone: one row of compact tiles that scrolls sideways, each snapping into
-   place, instead of a stack that pushes the list below the fold. */
+/* List kit tiles: one low row, each tile its label and its number on one line, so the list below
+   starts near the top of the screen. */
+.capell-list-kit-tile {
+    padding: 0.5rem 0.875rem;
+}
+
+.capell-list-kit-tile .fi-wi-stats-overview-stat-content {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.capell-list-kit-tile .fi-wi-stats-overview-stat-value {
+    font-size: 1rem;
+    line-height: 1.5rem;
+}
+
+.capell-list-kit-tile.fi-color .fi-wi-stats-overview-stat-value {
+    color: var(--color-700);
+}
+
+.dark .capell-list-kit-tile.fi-color .fi-wi-stats-overview-stat-value {
+    color: var(--color-400);
+}
+
+/* The chart keeps its own heading inside "Figures", but not a second frame. */
+.capell-list-kit-figures .fi-wi-chart .fi-section {
+    background: transparent;
+    box-shadow: none;
+}
+
+/* On a phone the row scrolls sideways, each tile snapping into place, instead of a stack that
+   pushes the list below the fold. */
 @media (max-width: 39.99rem) {
     .capell-list-kit-tiles .fi-section-content {
         display: flex;
@@ -57,23 +74,14 @@
 
     .capell-list-kit-tiles .fi-section-content > * {
         flex: 0 0 auto;
-        width: 9.5rem;
+        width: auto;
         scroll-snap-align: start;
-    }
-
-    .capell-list-kit-tile {
-        padding: 0.75rem;
     }
 
     .capell-list-kit-tile .fi-wi-stats-overview-stat-label {
         font-size: 0.75rem;
         line-height: 1rem;
-        white-space: normal;
-    }
-
-    .capell-list-kit-tile .fi-wi-stats-overview-stat-value {
-        font-size: 1.25rem;
-        line-height: 1.75rem;
+        white-space: nowrap;
     }
 }
 
@@ -102,67 +110,5 @@
 
     .capell-page-editor {
         padding-bottom: calc(5.75rem + env(safe-area-inset-bottom));
-    }
-}
-
-/* The header search on a phone is one icon; tapping it opens the field across the header, so the
-   phone header holds the menu, a search icon and the account. */
-@media (max-width: 39.99rem) {
-    .fi-topbar-end .fi-global-search-field {
-        position: relative;
-        width: 2.25rem;
-        height: 2.25rem;
-    }
-
-    .fi-topbar-end .fi-global-search-field .fi-input-wrp {
-        width: 2.25rem;
-        height: 2.25rem;
-        justify-content: center;
-        border-radius: 9999px;
-        background-color: transparent;
-        box-shadow: none;
-    }
-
-    .fi-topbar-end .fi-global-search-field .fi-input {
-        position: absolute;
-        inset: 0;
-        width: 100%;
-        opacity: 0;
-    }
-
-    /* The open field sits between the menu button and the account, so both stay in view. */
-    .fi-topbar-end .fi-global-search-field:focus-within {
-        position: fixed;
-        inset-inline: 3.5rem 4.25rem;
-        top: 0.5rem;
-        z-index: 60;
-        width: auto;
-        height: 2.75rem;
-    }
-
-    .fi-topbar-end .fi-global-search-field:focus-within .fi-input-wrp {
-        width: 100%;
-        height: 100%;
-        justify-content: flex-start;
-        background-color: var(--color-white);
-        box-shadow: 0 0 0 1px var(--color-gray-950);
-    }
-
-    .dark .fi-topbar-end .fi-global-search-field:focus-within .fi-input-wrp {
-        background-color: var(--color-gray-900);
-        box-shadow: 0 0 0 1px rgb(255 255 255 / 0.2);
-    }
-
-    .fi-topbar-end .fi-global-search-field:focus-within .fi-input {
-        position: static;
-        opacity: 1;
-    }
-
-    .fi-topbar-end .fi-global-search-results-ctn {
-        position: fixed;
-        inset-inline: 0.75rem;
-        top: 3.75rem;
-        width: auto;
-        max-height: calc(100dvh - 4.5rem);
     }
 }

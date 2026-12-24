@@ -2,7 +2,10 @@
 
 declare(strict_types=1);
 
+use Capell\Admin\Actions\Navigation\BuildSettingsScreensAction;
 use Capell\Admin\Actions\Search\BuildScreenSearchEntriesAction;
+use Capell\Admin\Data\Navigation\SettingsHubEntryData;
+use Capell\Admin\Data\Navigation\SettingsHubGroupData;
 use Capell\Admin\Data\Search\AdminSearchEntryData;
 use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Filament\Pages\RecentlyDeletedPage;
@@ -17,6 +20,7 @@ use Capell\Admin\Filament\Resources\Themes\ThemeResource;
 use Capell\Admin\Filament\Resources\Users\UserResource;
 use Capell\Admin\Support\Filament\PlainLabel;
 use Capell\Admin\Support\Navigation\MenuScreens;
+use Capell\Admin\Tests\Fixtures\Metrics\SiteAdminMetricsTestCollector;
 use Capell\Admin\Tests\Fixtures\Models\RealSiteScopedAdminResourceUser;
 use Capell\Admin\Tests\Fixtures\Search\BarnStoriesResource;
 use Capell\Admin\Tests\Fixtures\Search\DeveloperLedgerScreen;
@@ -28,10 +32,12 @@ use Capell\Admin\Tests\Fixtures\Search\PackagePagesResource;
 use Capell\Admin\Tests\Fixtures\Search\PackageScreen;
 use Capell\Admin\Tests\Fixtures\Search\UnlistedLedgerScreen;
 use Capell\Admin\Tests\Support\SiteScopedUserFactory;
+use Capell\Admin\Tests\Support\StoredWebhookEvent;
 use Capell\Core\Contracts\Permissions\RoleTemplatePermissions;
 use Capell\Core\Enums\Permissions\RoleTemplate;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
+use Capell\Core\Support\Metrics\MetricCollectorRegistry;
 use Capell\Core\Support\Permissions\PermissionTeamContext;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Facades\Filament;
@@ -43,6 +49,9 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Lang;
 use Livewire\Livewire;
+
+use function Pest\Laravel\get;
+
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
@@ -51,6 +60,10 @@ uses(CreatesAdminUser::class)
     ->group('global-search');
 
 beforeEach(function (): void {
+    // Both screens are in the menu only once they have something to show.
+    StoredWebhookEvent::create();
+    resolve(MetricCollectorRegistry::class)->register(SiteAdminMetricsTestCollector::class);
+
     test()->actingAsAdmin();
 
     Filament::setCurrentPanel(Filament::getPanel('admin'));
@@ -81,6 +94,15 @@ function sidebarScreens(): array
         ->flatMap(fn (NavigationGroup $group): Collection => collect($group->getItems()))
         ->flatMap(fn (NavigationItem $item): array => [$item, ...collect($item->getChildItems())->all()])
         ->mapWithKeys(fn (NavigationItem $item): array => [PlainLabel::from($item->getLabel()) => (string) $item->getUrl()])
+        ->all();
+}
+
+/** @return array<string, string> every link in the list on the Settings screen, by name */
+function listedScreens(): array
+{
+    return collect(BuildSettingsScreensAction::run())
+        ->flatMap(fn (SettingsHubGroupData $group): array => $group->entries)
+        ->mapWithKeys(fn (SettingsHubEntryData $entry): array => [$entry->label => $entry->url])
         ->all();
 }
 
@@ -146,7 +168,7 @@ it('has everyday words for every admin screen in the menu', function (): void {
     }
 });
 
-it('lists the same screens as the sidebar, plus Recently deleted from its footer', function (string $role): void {
+it('lists the same screens as the sidebar and the Settings screen, plus Recently deleted from the footer', function (string $role): void {
     // Catches: search and sidebar drifting apart, in either direction, for any kind of person.
     match ($role) {
         'super admin' => $this->actingAsAdmin(),
@@ -157,7 +179,8 @@ it('lists the same screens as the sidebar, plus Recently deleted from its footer
     };
     $footer = RecentlyDeletedPage::canAccess() ? [RecentlyDeletedPage::getNavigationLabel() => RecentlyDeletedPage::getUrl()] : [];
 
-    expect(searchableScreens())->toBe([...sidebarScreens(), ...$footer]);
+    expect(searchableScreens())->toEqualCanonicalizing([...sidebarScreens(), ...listedScreens(), ...$footer])
+        ->and(array_keys(searchableScreens()))->toEqualCanonicalizing(array_keys([...sidebarScreens(), ...listedScreens(), ...$footer]));
 })->with(['super admin', 'developer', 'site owner', 'editor', 'no permissions']);
 
 it('never names a screen, or gives its address, to someone with a limited role who may not open it', function (string $search, string $name, string $screen): void {
@@ -193,7 +216,7 @@ it('shows each default role only its own screens, whichever screen it searches f
 
     actAsPersonWith(resolve(RoleTemplatePermissions::class)->permissionsFor($role));
 
-    $allowed = [...array_values(sidebarScreens()), ...(RecentlyDeletedPage::canAccess() ? [RecentlyDeletedPage::getUrl()] : [])];
+    $allowed = [...array_values(sidebarScreens()), ...array_values(listedScreens()), ...(RecentlyDeletedPage::canAccess() ? [RecentlyDeletedPage::getUrl()] : [])];
     $refused = array_diff($everyScreen, $allowed);
 
     // Named here as well, so the test does not rest on the sidebar alone.
@@ -201,8 +224,12 @@ it('shows each default role only its own screens, whichever screen it searches f
 
     foreach ($refused as $name => $address) {
         $shown = searchBoxShows($name);
-        expect($shown['names'])->not->toContain($name)
-            ->and($shown['addresses'])->not->toContain($address);
+        expect($shown['addresses'])->not->toContain($address);
+
+        // An administrator has a Settings link too: the list of their own screens, at its own address.
+        if (! array_key_exists($name, searchableScreens())) {
+            expect($shown['names'])->not->toContain($name);
+        }
     }
 })->with([
     'Author' => [RoleTemplate::Author, ['Redirects', 'Users', 'Roles', 'Settings', 'Sites', 'Extensions', 'Webhook events']],
@@ -265,6 +292,32 @@ it('covers a package screen because it is in the menu, and never one that is hid
     expect(searchBoxShows('ledger'))->toBe(['names' => [], 'addresses' => []]);
 
     expect(implode(' ', [...array_keys(searchableScreens()), ...searchableScreens()]))->not->toContain('edger');
+});
+
+it("shows the site's own group in the menu and finds its screens by name", function (): void {
+    expectPresent(Filament::getCurrentPanel())->navigationItems([
+        NavigationItem::make('Boats')->group('Boat hire')->url('/admin/boats'),
+        NavigationItem::make('Skippers')->group('Boat hire')->url('/admin/skippers'),
+    ]);
+    $menu = collect(Filament::getNavigation())->mapWithKeys(fn (NavigationGroup $group): array => [
+        (string) PlainLabel::from($group->getLabel()) => collect($group->getItems())->map(fn (NavigationItem $item): string => PlainLabel::from($item->getLabel()))->values()->all(),
+    ]);
+
+    expect($menu->keys()->last())->toBe('Boat hire')
+        ->and($menu->last())->toBe(['Boats', 'Skippers'])
+        ->and($menu['Settings'])->toBe(['Settings', 'Sites', 'Users', 'Extensions', 'Site health'])
+        ->and(screensFoundFor('skippers'))->toBe(['Skippers' => '/admin/skippers']);
+});
+
+it("marks the site's own groups for the script that closes new ones in a browser with an older list", function (): void {
+    expectPresent(Filament::getCurrentPanel())->navigationItems([NavigationItem::make('Boats')->group('Boat hire')->url('/admin/boats')]);
+
+    $html = (string) get(UserResource::getUrl())->assertOk()->getContent();
+
+    expect(preg_match_all('/<li[^>]*data-group-label="([^"]*)"[^>]*data-capell-own-group/s', $html, $marked))->toBe(1)
+        ->and($marked[1])->toBe(['Boat hire'])
+        // After Filament's own script, which writes the list in a browser that has none.
+        ->and(strpos($html, 'capell:sidebar:seen_groups'))->toBeGreaterThan((int) strpos($html, "'filament:sidebar:collapsed_groups',"));
 });
 
 it("finds a package screen that takes a Core screen's place by the same everyday words", function (): void {

@@ -161,9 +161,11 @@ class SiteReplicatedAction
                 $pagesQuery,
             );
 
-        $pages = $pagesQuery->with(['translations.language', 'pageUrls'])->get();
+        $pages = new NestedsetCollection($pagesQuery->with(['translations.language', 'pageUrls'])->orderBy('_lft')->orderBy('id')->get()->all());
 
-        $tree = new NestedsetCollection($pages->all())->toTree();
+        // Every page whose parent is not copied starts a branch, so no page is left behind when the tree numbers are wrong.
+        $copied = array_flip($pages->modelKeys());
+        $tree = $pages->linkNodes()->reject(fn (Model $page): bool => $page instanceof Page && isset($copied[$page->parent_id ?? 0]));
 
         foreach ($tree as $page) {
             if (! $page instanceof Page) {

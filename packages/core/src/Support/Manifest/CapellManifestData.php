@@ -442,7 +442,7 @@ final class CapellManifestData
     {
         $provider = $this->providers->all()[0] ?? null;
 
-        if (! is_string($provider) || ! is_subclass_of($provider, ServiceProvider::class)) {
+        if (! is_string($provider) || ! @is_subclass_of($provider, ServiceProvider::class)) {
             return null;
         }
 
@@ -553,7 +553,7 @@ final class CapellManifestData
     {
         $class = self::stringValue($value);
 
-        if ($class === null || ! class_exists($class)) {
+        if ($class === null || ! @class_exists($class)) {
             return null;
         }
 

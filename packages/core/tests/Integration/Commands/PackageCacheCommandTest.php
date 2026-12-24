@@ -7,11 +7,13 @@ use Capell\Core\Enums\RuntimeRole;
 use Capell\Core\Models\Theme;
 use Capell\Core\Support\Bootstrap\PackageRegistryBootstrapper;
 use Capell\Core\Support\Manifest\CapellManifestData;
+use Capell\Core\Support\Manifest\Exceptions\InvalidManifestException;
 use Capell\Core\Support\PackageRegistry\CapellPackageRegistry;
 use Capell\Core\Support\Runtime\RuntimeRoleCachePaths;
 use Capell\Core\Support\Runtime\RuntimeRoleProviderPolicy;
 use Capell\Frontend\Support\View\ThemeChainResolver;
 use Composer\Autoload\ClassLoader;
+use Composer\InstalledVersions;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
 
@@ -210,6 +212,31 @@ it('capell:package-cache:clear without --only-clear rebuilds immediately, never 
         ->and(file_exists($localAppThemeCachePath))->toBeTrue();
 });
 
+it('capell:package-cache:clear keeps the old cache for visitors until the new one is there', function (): void {
+    $packageCachePath = $this->app->bootstrapPath('cache/capell-package-manifests.php');
+    file_put_contents($packageCachePath, '<?php return [];');
+    BuildPackageCacheAction::shouldRun()->once()->andReturnUsing(function () use ($packageCachePath): never {
+        expect($packageCachePath)->toBeFile();
+
+        throw new RuntimeException('Invalid package manifest.');
+    });
+
+    expect(fn (): int => Artisan::call('capell:package-cache:clear'))->toThrow(RuntimeException::class, 'Invalid package manifest.')
+        ->and($packageCachePath)->toBeFile();
+});
+
+it('capell:package-cache:clear builds a missing cache in production, where the site cannot answer without it', function (): void {
+    $environment = app()->environment();
+    app()->instance('env', 'production');
+
+    try {
+        expect(Artisan::call('capell:package-cache:clear'))->toBe(0)
+            ->and($this->app->bootstrapPath('cache/capell-package-manifests.php'))->toBeFile();
+    } finally {
+        app()->instance('env', $environment);
+    }
+});
+
 it('capell:package-cache:clear succeeds when cache files are already absent', function (): void {
     foreach ([
         $this->app->bootstrapPath('cache/capell-package-manifests.php'),
@@ -310,3 +337,28 @@ function packageCacheThemeManifest(string $name, string $installPath, ?string $e
         $installPath,
     );
 }
+
+it('keeps the list that works when a new package names a provider it does not have', function (): void {
+    // A listed package that cannot be loaded stops every request, so such a package must never get on the list.
+    $root = storage_path('framework/testing/package-cache-provider-' . bin2hex(random_bytes(6)));
+    File::ensureDirectoryExists($root);
+    File::put($root . '/composer.json', '{"name":"vendor/typo","autoload":{"psr-4":{"Vendor\\\\Typo\\\\":"src/"}}}');
+    File::put($root . '/capell.json', json_encode(capellManifestV3Array(name: 'vendor/typo', providers: ['metadata' => ['Vendor\\Typo\\Provider']]), JSON_THROW_ON_ERROR));
+    $list = $this->app->bootstrapPath('cache/capell-package-manifests.php');
+    expect(Artisan::call('capell:package-cache'))->toBe(0);
+    $before = File::get($list);
+
+    $installed = InstalledVersions::getAllRawData()[0];
+    $with = $installed;
+    $with['versions']['vendor/typo'] = ['version' => '1.0.0.0', 'pretty_version' => '1.0.0', 'reference' => null, 'install_path' => $root, 'type' => 'library', 'aliases' => [], 'dev_requirement' => false];
+    InstalledVersions::reload($with);
+
+    try {
+        expect(fn (): int => Artisan::call('capell:package-cache'))->toThrow(InvalidManifestException::class, 'Vendor\Typo\Provider cannot be resolved');
+    } finally {
+        InstalledVersions::reload($installed);
+        File::deleteDirectory($root);
+    }
+
+    expect(File::get($list))->toBe($before);
+});
