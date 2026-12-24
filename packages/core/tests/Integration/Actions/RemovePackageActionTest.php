@@ -17,6 +17,8 @@ use Symfony\Component\Process\Exception\ProcessTimedOutException;
 use Symfony\Component\Process\Process;
 
 beforeEach(function (): void {
+    // An earlier test in this process may have left a package list behind, and a removal would build it again.
+    new Filesystem()->delete(app()->bootstrapPath('cache/capell-package-manifests.php'));
     $this->processes = FakeProcessFactory::bind()->byDefault(output: 'Package vendor/package removed');
 });
 
