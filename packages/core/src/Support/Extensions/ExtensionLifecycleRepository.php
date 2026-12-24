@@ -14,6 +14,7 @@ use Capell\Core\Models\CapellExtension;
 use Capell\Core\Support\Database\RuntimeSchemaState;
 use Capell\Core\Support\Marketplace\ExtensionCommercialPolicy;
 use Capell\Core\Support\TableName;
+use DateTimeInterface;
 use Illuminate\Support\Collection;
 use Throwable;
 
@@ -248,6 +249,28 @@ final class ExtensionLifecycleRepository
 
         $extension->forceFill(['metadata' => $metadata])->save();
         unset($this->recordCache[$name]);
+    }
+
+    /**
+     * When an earlier try to install this extension began, if that try never finished. One that stopped before its
+     * last step counts from when the extension was recorded as installed; one that failed sooner counts from when its
+     * record was made. Removing the extension removes the record, so adding it again starts afresh.
+     */
+    public function stoppedInstallBegan(string $name): ?DateTimeInterface
+    {
+        if (! $this->tableExists()) {
+            return null;
+        }
+
+        $extension = CapellExtension::query()->where('composer_name', $name)->first();
+
+        if ($extension?->installed_at !== null) {
+            return $this->isActivationPending($name) ? $extension->installed_at : null;
+        }
+
+        return in_array($extension?->status, [ExtensionStatusEnum::Installing, ExtensionStatusEnum::Failed], true)
+            ? $extension->created_at
+            : null;
     }
 
     public function isActivationPending(string $name): bool

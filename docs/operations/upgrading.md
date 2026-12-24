@@ -498,11 +498,12 @@ the packaged copy is used by installed split packages.
 ## Standard flow
 
 ```bash
-composer update capell-app/core                    # core
-composer update 'capell-app/*'                     # core + every approved package
+composer update 'capell-app/*' -W                  # core + every approved package
 php artisan capell:upgrade --dry-run               # interactive CLI preview
 php artisan capell:upgrade                         # interactive CLI apply
 ```
+
+Core, Admin and Marketplace move together. Naming Core alone can leave every package at the version you have, without an error.
 
 The admin/manual fallback commands skip confirmations and match what the Upgrades page shows. For unattended runs and automatic requirement reconciliation, also pass `--no-interaction`:
 
