@@ -7,6 +7,7 @@ namespace Capell\Admin\Tests\Fixtures;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Translation;
+use Filament\Notifications\Notification;
 use Filament\Support\Exceptions\Halt;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -17,6 +18,9 @@ final class StagedCopies
     public const int WORKSPACE = 42;
 
     public static int $workspace = 0;
+
+    /** @param  bool  $noticesRefusal  a release from before the editor could refuse goes on as if the copy was saved */
+    public function __construct(private readonly bool $noticesRefusal = true) {}
 
     public static function of(Page $page): Page
     {
@@ -44,10 +48,24 @@ final class StagedCopies
         Translation::query()->withoutGlobalScopes()->whereMorphedTo('translatable', $editor->record)->forceDelete();
 
         try {
-            return $this->runInRecordContext($editor->record, fn (): bool => $editor->saveFormOnly());
+            $saved = $this->runInRecordContext($editor->record, fn (): bool => $editor->saveFormOnly());
         } finally {
             $editor->record = $page;
         }
+
+        if ($this->noticesRefusal) {
+            return $saved;
+        }
+
+        Notification::make('staged')->success()->title('Saved in the workspace')->send();
+        $editor->redirect('/admin/the-copy');
+
+        return true;
+    }
+
+    public function saveAsDraft(EditPage $editor): void
+    {
+        $editor->saveAsDraftWithLocation(['location' => 'new']);
     }
 
     public function saveAsDraftWithLocation(EditPage $editor): void

@@ -2,6 +2,10 @@
 
 declare(strict_types=1);
 
+use BezhanSalleh\FilamentShield\Facades\FilamentShield;
+use BezhanSalleh\FilamentShield\Support\Utils;
+use Capell\Admin\Contracts\Extenders\ResourceHeaderActionExtender;
+use Capell\Admin\Enums\CapellPermission;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Tests\Fixtures\StagedCopies;
 use Capell\Core\Enums\ContentStructure;
@@ -9,22 +13,30 @@ use Capell\Core\EventSourcing\Actions\RecordPageVersionAction;
 use Capell\Core\EventSourcing\Enums\PageVersionSource;
 use Capell\Core\EventSourcing\Models\StoredEvent;
 use Capell\Core\Models\Blueprint;
+use Capell\Core\Models\ContentLock;
 use Capell\Core\Models\EditorScratchDraft;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Translation;
+use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Filament\Actions\Action;
+use Filament\Notifications\Livewire\Notifications;
+use Filament\Notifications\Notification;
+use Filament\Notifications\NotificationMailbox;
 use Filament\Support\Exceptions\Halt;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Schema\Blueprint as TableBlueprint;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use Spatie\Permission\Models\Permission;
 
 uses(CreatesAdminUser::class)->group('page');
 
@@ -76,6 +88,53 @@ function storedName(Page $record): string
     return (string) Page::query()->withoutGlobalScopes()->whereKey($record->getKey())->sole()->name;
 }
 
+/** @return list<mixed> what the person is told, in order */
+function titlesShown(): array
+{
+    resolve(NotificationMailbox::class)->flush();
+    $shown = new Notifications;
+    $shown->mount();
+    $shown->pullNotifications();
+
+    return array_values($shown->notifications->map(fn (Notification $notification): mixed => $notification->getTitle())->all());
+}
+
+/** Somebody who may edit the page but not publish it, with the button that Publishing Studio adds for them. */
+function signInAuthorWhoSubmits(Page $page): void
+{
+    $names = Utils::getConfig()->permissions;
+    $permissions = array_map(static fn (string $affix): string => FilamentShield::defaultPermissionKeyBuilder(
+        affix: $affix,
+        separator: $names->separator,
+        subject: 'Page',
+        case: $names->case,
+    ), ['view_any', 'view', 'update']);
+
+    foreach ([CapellPermission::PublishPage->name(), ...$permissions] as $permission) {
+        Permission::findOrCreate($permission);
+    }
+
+    $author = test()->createUserWithPermission($permissions);
+    $author->assignedSiteIds = collect([(int) $page->site_id]);
+
+    test()->actingAs($author);
+
+    app()->instance('tests.submit-for-review', new class implements ResourceHeaderActionExtender
+    {
+        public function supports(string $pageClass): bool
+        {
+            return is_a($pageClass, EditPage::class, true);
+        }
+
+        /** @return list<Action> */
+        public function actions(): array
+        {
+            return [Action::make('submitPageForReview')->action(fn (): Notification => Notification::make('sent')->success()->title('Sent for review')->send())];
+        }
+    });
+    app()->tag(['tests.submit-for-review'], ResourceHeaderActionExtender::TAG);
+}
+
 it('stages the words of a page without versions, whose copy is newer than the form', function (): void {
     $this->travelTo(now()->subDay());
     $page = pageToStage();
@@ -105,6 +164,36 @@ it('keeps the words when a package cannot stage them over a newer copy', functio
     expect(storedName(StagedCopies::of($page)))->toBe('Saved in the copy')
         ->and(EditorScratchDraft::query()->where('record_id', $page->getKey())->sole()->payload['name'])->toBe('From the live page');
 });
+
+it('keeps the words and says nothing was saved when a package does not notice the refusal', function (string $way, bool $isStillEdited): void {
+    $page = pageToStage();
+    $copy = StagedCopies::of($page);
+    app()->instance('capell.workspace.page-draft-handler', new StagedCopies(noticesRefusal: false));
+    $colleague = test()->createUserWithRole('super_admin', ['name' => 'Sam']);
+
+    $way === 'submitPageForReview' && signInAuthorWhoSubmits($page);
+    $live = openRecord($page);
+    $person = Auth::user();
+    test()->actingAs($colleague);
+    openRecord($copy)->set('data.name', 'Saved in the copy')->call('save')->assertHasNoErrors();
+    assert($person instanceof User);
+    test()->actingAs($person);
+    $isStillEdited || ContentLock::query()->delete();
+    titlesShown();
+
+    $live->set('data.name', 'From the live page');
+    $way === 'submitPageForReview' ? $live->callAction($way) : $live->call($way, ['location' => 'new']);
+
+    expect(EditorScratchDraft::query()->where('record_id', $page->getKey())->sole()->payload['name'])->toBe('From the live page')
+        ->and(titlesShown())
+        ->toBe([$isStillEdited ? __('capell-admin::message.content_lock_not_saved', ['name' => 'Sam']) : __('capell-admin::message.newer_save_blocked', ['name' => 'Sam'])])
+        ->and(storedName($page))->toBe('Live name');
+
+    $live->assertSet('data.name', 'From the live page')
+        ->assertNoRedirect()
+        ->assertNotDispatched('page-editor-save-acknowledged')
+        ->assertNotDispatched('page-editor-saved');
+})->with(['saveAsDraft', 'saveAsDraftWithLocation', 'submitPageForReview'])->with(['saved since' => false, 'being edited' => true]);
 
 it('does not take a save of the staged copy for one of the page, or the other way round', function (): void {
     $page = pageToStage();

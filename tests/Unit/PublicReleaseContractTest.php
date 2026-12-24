@@ -393,6 +393,14 @@ it('keeps Admin and Marketplace from staying behind when Core moves to 1.0.100',
     }
 });
 
+it('keeps out the Publishing Studio releases that go on when the page editor refused to save', function (): void {
+    $manifest = json_decode(file_get_contents(dirname(__DIR__, 2) . '/packages/admin/composer.json'), true, 512, JSON_THROW_ON_ERROR);
+    $refused = $manifest['conflict']['capell-app/publishing-studio'] ?? '';
+
+    expect($refused)->not->toBe('')
+        ->and(Semver::satisfiedBy(['1.0.1', '1.0.68', '1.0.69', '1.1.0'], $refused))->toBe(['1.0.1', '1.0.68']);
+});
+
 it('tells an owner to update Core together with the packages released beside it', function (): void {
     $root = dirname(__DIR__, 2);
     $texts = Finder::create()->files()->in([$root . '/docs', $root . '/packages'])

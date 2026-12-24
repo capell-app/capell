@@ -14,8 +14,11 @@ use Capell\Core\Models\Page;
 use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Actions\Testing\TestAction;
+use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 
@@ -41,6 +44,12 @@ function twoTabsPage(): Page
 function openTab(Page $page): Testable
 {
     return Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->assertSuccessful();
+}
+
+/** @return string|list<TestAction> */
+function answerWith(string $answer): string|array
+{
+    return $answer === 'useSavedPage' ? [TestAction::make('resolveStaleAutosave'), TestAction::make('useSavedPage')] : $answer;
 }
 
 /** @return list<mixed> */
@@ -322,3 +331,63 @@ it('takes refused words for this tab’s own once it opened with them', function
     expect($page->refresh()->name)->toBe('Refused words')
         ->and(EditorScratchDraft::query()->count())->toBe(0);
 });
+
+it('answers only for the words it asked about when another tab stored others since', function (string $answer): void {
+    $page = twoTabsPage();
+    $older = openTab($page);
+    $newer = openTab($page)->fillForm(['name' => 'Newer words'])->call('save')->assertHasNoFormErrors();
+    $older->fillForm(['name' => 'Refused words'])->call('save');
+    $asked = openTab($page)->assertSet('autosaveIsStale', true);
+
+    $newer->fillForm(['name' => 'Typed since'])->call('autosave');
+    $asked->callAction(answerWith($answer))
+        ->assertNotified(__('capell-admin::scratch_drafts.stale_changed'))
+        ->assertSet('autosaveIsStale', false)
+        ->assertSet('data.name', 'Typed since');
+
+    expect(EditorScratchDraft::query()->pluck('payload')->pluck('name')->sort()->values()->all())->toBe(['Refused words', 'Typed since']);
+})->with(['resolveStaleAutosave', 'useSavedPage']);
+
+it('asks again when the words another tab stored since are older than the page too', function (string $answer, string $name): void {
+    $page = twoTabsPage();
+    $older = openTab($page);
+    $another = openTab($page);
+    openTab($page)->fillForm(['name' => 'Newer words'])->call('save')->assertHasNoFormErrors();
+    $older->fillForm(['name' => 'One'])->call('autosave');
+    $asked = openTab($page)->assertSet('autosaveIsStale', true);
+    $another->fillForm(['name' => 'Two'])->call('autosave');
+
+    $asked->callAction(answerWith($answer))->assertSet('autosaveIsStale', true)->assertActionMounted('resolveStaleAutosave');
+    expect(EditorScratchDraft::query()->sole()->payload['name'])->toBe('Two');
+
+    ($answer === 'useSavedPage' ? $asked->callAction(TestAction::make('useSavedPage')) : $asked->callMountedAction())
+        ->assertSet('autosaveIsStale', false)
+        ->assertSet('data.name', $name);
+})->with([
+    'keep mine' => ['resolveStaleAutosave', 'Two'],
+    'use the published version' => ['useSavedPage', 'Newer words'],
+]);
+
+it('sets refused words aside also when they are stored while this tab waits to store its own', function (string $does): void {
+    $page = twoTabsPage();
+    $tab = openTab($page)->fillForm(['name' => 'Mine'])->call('autosave');
+    $level = DB::transactionLevel();
+    $isWaiting = true;
+
+    // The first look at the page in a transaction is the one that waits for the other tab to finish.
+    DB::connection()->beforeExecuting(function (string $query, array $bindings, Connection $connection) use (&$isWaiting, $level): void {
+        if ($isWaiting && $connection->transactionLevel() > $level && preg_match('/^select .* from ["`]pages["`]/', $query) === 1) {
+            $isWaiting = false;
+            $draft = EditorScratchDraft::query()->sole();
+            $draft->update([
+                'payload' => [...(array) $draft->payload, 'name' => 'Refused words', '_capell_refused_in' => 'the other tab'],
+                'revision' => (string) Str::uuid(),
+            ]);
+        }
+    });
+
+    $tab->set('data.name', 'Mine, typed on')->call($does);
+
+    expect($isWaiting)->toBeFalse()
+        ->and(EditorScratchDraft::query()->pluck('payload')->pluck('name'))->toContain('Refused words');
+})->with(['autosave', 'save']);

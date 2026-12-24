@@ -18,6 +18,8 @@ use Capell\Core\Models\Page;
 use Capell\Core\Models\Translation;
 use Capell\Core\Support\EditorScratchDrafts\EditorDraftUploads;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Filament\Actions\Testing\TestAction;
+use Filament\Notifications\Notification;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Event;
@@ -424,6 +426,37 @@ it('names the photo and the language added elsewhere that "Keep mine" takes off 
     expect(livePhotos($page))->toBe([])
         ->and($page->translations()->where('language_id', $language->getKey())->exists())->toBeFalse();
 });
+
+it('names the photo that restoring changes set aside takes off the page, and no longer offers them once saved', function (bool $reloads): void {
+    $page = draftPhotoPage();
+    $first = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
+    publishPhoto($page, 'harbour.jpg');
+    $first->set('data.name', 'Refused words')->call('save');
+    $second = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->callAction([
+        TestAction::make('resolveStaleAutosave'), TestAction::make('useSavedPage'),
+    ]);
+    $first->set('data.name', 'Refused words, typed on')->call('autosave');
+    $second->set('data.name', 'Other words')->call('autosave');
+
+    $kept = EditorScratchDraft::query()->where('context', 'like', 'page-editor:%')->sole();
+    $second->call('restoreEditorScratchDraft', $page->id, $kept->payload, $kept->id, $kept->revision, $kept->content_hash)
+        ->assertSet('data.name', 'Refused words, typed on')
+        ->assertNotified(Notification::make('editor-scratch-draft-older')
+            ->warning()
+            ->title(__('capell-admin::scratch_drafts.restored_older'))
+            ->body(__('capell-admin::scratch_drafts.restored_older_body') . ' ' . __('capell-admin::scratch_drafts.stale_missing', ['items' => 'harbour']))
+            ->persistent());
+    expect(EditorScratchDraft::query()->whereKey($kept->id)->exists())->toBeTrue();
+
+    if ($reloads) {
+        $second->call('autosave');
+        $second = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->assertSet('data.name', 'Refused words, typed on');
+    }
+
+    $second->call('save')->assertHasNoErrors();
+    expect($page->refresh()->name)->toBe('Refused words, typed on')
+        ->and(EditorScratchDraft::query()->count())->toBe(0);
+})->with(['in one go' => false, 'after a reload' => true]);
 
 it('names a photo added elsewhere to a content block', function (): void {
     $language = Language::factory()->createOne();
