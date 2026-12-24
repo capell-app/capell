@@ -440,9 +440,28 @@ able to run their site from Settings: settings, sites, languages, health and
 extensions. Items in the `Developer` case show only to the super admin or someone
 with "Show developer tools" switched on, in their own group, so they never crowd
 Settings; they hold logs and integration plumbing that only someone debugging
-needs. Any other label does not hide anything: every item still
-checks its own permission, so a role without a screen's permission never sees
-it.
+needs. Every item still checks its own permission, so a role without a screen's
+permission never sees it.
+
+### A site's own groups
+
+A site, or a package from outside Capell, can name a group of its own. Return the name people should
+read, or an enum case whose `getLabel()` gives it:
+
+```php
+#[Override]
+public static function getNavigationGroup(): string|UnitEnum|null
+{
+    return __('Boat hire');
+}
+```
+
+The group is shown under that name after Capell's groups, and is closed until somebody opens it.
+Inside it, `$navigationSort` sets the order, as in any Filament panel, and the group with the lowest
+number comes first. The role editor lists the group's resources under the same name. Its links never
+count towards the limits of Website and Settings.
+
+A blank name, or a translation key without its text, makes no group: the item is shown under Settings.
 
 Return the case from a resource or page's `getNavigationGroup()`:
 
@@ -558,9 +577,9 @@ cluster's own item.
 ### Moving from the old groups
 
 Earlier releases let packages return any translated group label and register
-their own groups. The old group keys and labels are no longer recognised: an
-item that returns one is shown under System and logged. Return a
-`NavigationGroupEnum` case instead. `CapellAdmin::registerNavigationGroup()` no
+their own groups. Capell's packages choose a `NavigationGroupEnum` case instead:
+one that still returns an old key or label is shown under Settings and logged.
+A package from outside Capell can return a case, or [name its own group](#a-sites-own-groups). `CapellAdmin::registerNavigationGroup()` no
 longer adds a group.
 
 ## Permissions

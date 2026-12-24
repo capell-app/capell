@@ -2,14 +2,17 @@
 
 declare(strict_types=1);
 
+use BezhanSalleh\FilamentShield\Facades\FilamentShield;
 use Capell\Admin\Filament\Resources\Roles\Pages\CreateRole;
 use Capell\Admin\Filament\Resources\Roles\Pages\ListRoles;
 use Capell\Admin\Filament\Resources\Roles\RoleResource;
 use Capell\Admin\Filament\Resources\Roles\Schemas\RolePermissionPresetsSchema;
 use Capell\Admin\Support\Roles\RolePermissionAreas;
+use Capell\Core\Models\Site;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Forms\Components\Field;
 use Filament\Forms\Components\Hidden;
+use Filament\Resources\Resource;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
 
@@ -33,6 +36,30 @@ it('shows each resource under its sidebar group with the label the sidebar uses'
     }
 
     $page->assertSee('Website')->assertSee('Design')->assertSee('Redirects');
+});
+
+it("lists the site's own groups by their names, after Capell's", function (): void {
+    $resource = new class extends Resource
+    {
+        protected static ?string $model = Site::class;
+
+        protected static string|UnitEnum|null $navigationGroup = 'Boat hire';
+
+        protected static ?string $navigationLabel = 'Boats';
+    };
+    $entities = FilamentShield::getResources() ?? [];
+    $entities[$resource::class] = ['resourceFqcn' => $resource::class, 'model' => 'Site', 'modelFqcn' => Site::class, 'permissions' => ['ViewAny:Boat' => ['key' => 'ViewAny:Boat', 'label' => 'View any']]];
+    FilamentShield::partialMock()->shouldReceive('getResources')->andReturn($entities);
+
+    $groups = collect(RolePermissionAreas::grouped());
+    $own = $groups->firstWhere('label', 'Boat hire');
+
+    expect($own)->not->toBeNull()
+        ->and(array_column($own['entities'] ?? [], 'label'))->toBe(['Boats'])
+        ->and($own['area'] ?? null)->toBeNull()
+        ->and($groups->skipUntil(fn (array $group): bool => $group['label'] === 'Settings')->pluck('label'))->toContain('Boat hire');
+
+    Livewire::test(CreateRole::class)->assertSee('Boat hire')->assertSee('Boats');
 });
 
 it('does not repeat a Customise heading for every resource', function (): void {

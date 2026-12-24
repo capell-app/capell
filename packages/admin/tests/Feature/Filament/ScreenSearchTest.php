@@ -291,6 +291,21 @@ it('covers a package screen because it is in the menu, and never one that is hid
     expect(implode(' ', [...array_keys(searchableScreens()), ...searchableScreens()]))->not->toContain('edger');
 });
 
+it("shows the site's own group in the menu and finds its screens by name", function (): void {
+    expectPresent(Filament::getCurrentPanel())->navigationItems([
+        NavigationItem::make('Boats')->group('Boat hire')->url('/admin/boats'),
+        NavigationItem::make('Skippers')->group('Boat hire')->url('/admin/skippers'),
+    ]);
+    $menu = collect(Filament::getNavigation())->mapWithKeys(fn (NavigationGroup $group): array => [
+        (string) PlainLabel::from($group->getLabel()) => collect($group->getItems())->map(fn (NavigationItem $item): string => PlainLabel::from($item->getLabel()))->values()->all(),
+    ]);
+
+    expect($menu->keys()->last())->toBe('Boat hire')
+        ->and($menu->last())->toBe(['Boats', 'Skippers'])
+        ->and($menu['Settings'])->toBe(['Settings', 'Sites', 'Users', 'Extensions', 'Site health'])
+        ->and(screensFoundFor('skippers'))->toBe(['Skippers' => '/admin/skippers']);
+});
+
 it("finds a package screen that takes a Core screen's place by the same everyday words", function (): void {
     expectPresent(Filament::getCurrentPanel())->pages([PackageScreen::class]);
     CapellAdmin::replaceNavigationItem(RedirectResource::class, PackageScreen::class);
