@@ -60,6 +60,8 @@ class DetailsSchema
                 ->description(__('capell-admin::generic.layout_availability_description'))
                 ->columnSpanFull()
                 ->columns()
+                // A new layout is ready to use as it is, so its box starts with the name alone.
+                ->collapsed(in_array($schema->getOperation(), ['create', 'createOption'], true))
                 ->schema([
                     TextInput::make('order')
                         ->label(__('capell-admin::form.order'))

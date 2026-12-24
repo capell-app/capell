@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Filament\Resources\Pages\Actions;
 
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
+use Capell\Core\Contracts\Themes\ThemePreviewRendererInterface;
 use Capell\Core\Models\Page;
 use Filament\Actions\Action;
 use Filament\Support\Icons\Heroicon;
@@ -50,6 +51,8 @@ class PreviewDraftPageHeaderAction extends Action
                 && ! $record->trashed()
                 && ($record->isPending() || (int) ($record->getAttributes()['workspace_id'] ?? 0) === 0)
                 && Route::has('capell.admin.preview-page')
+                // Without the Frontend package nothing here can draw the page.
+                && app()->bound(ThemePreviewRendererInterface::class)
                 && Gate::allows('update', $record))
             ->disabled(fn (Component $livewire): bool => $livewire instanceof EditPage && ! $livewire->canPreviewLanguage())
             ->tooltip(fn (Component $livewire): string => $livewire instanceof EditPage && ! $livewire->canPreviewLanguage()

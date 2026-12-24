@@ -8,7 +8,7 @@
         <p class="mt-1 text-xs text-gray-500">
             <time
                 datetime="{{ $item->scheduledAt }}"
-                >{{ \Carbon\CarbonImmutable::parse($item->scheduledAt)->setTimezone($item->timezone)->format('j M Y, H:i') }}</time
+                >{{ \Capell\Core\Support\Dates\DisplayDate::dateTime(\Carbon\CarbonImmutable::parse($item->scheduledAt), $item->timezone) }}</time
             >
             · {{ $item->timezone }}
         </p>

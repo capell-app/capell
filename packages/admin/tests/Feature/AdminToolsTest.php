@@ -276,6 +276,27 @@ it('refuses a site-scoped editor who calls the clear cache tool and clears nothi
     }
 });
 
+it('offers somebody with roles on two sites both of them in the menu small screens use', function (): void {
+    config(['permission.teams' => true]);
+    resolve(PermissionRegistrar::class)->teams = true;
+
+    try {
+        [$first, $second] = Site::factory()->count(3)->withTranslations()->create()->all();
+        $editor = TeamScopedPanelUser::query()->create(['name' => 'Two site editor', 'email' => fake()->unique()->safeEmail(), 'password' => bcrypt('password')]);
+        $role = Role::query()->firstOrCreate(['name' => 'site-editor', 'guard_name' => 'web']);
+        $editor->assignRoleForSite($first, $role);
+        $editor->assignRoleForSite($second, $role);
+        test()->actingAs($editor);
+        setPermissionsTeamId($first->getKey());
+
+        expect((new AdminTools)->siteRows()->modelKeys())->toEqualCanonicalizing([$first->getKey(), $second->getKey()]);
+    } finally {
+        setPermissionsTeamId(null);
+        resolve(PermissionRegistrar::class)->teams = false;
+        config(['permission.teams' => false]);
+    }
+});
+
 it('refuses a panel user who calls the site tree rebuild and leaves the tree untouched', function (): void {
     $pages = Page::factory()->count(2)->create();
     $table = (new Page)->getTable();

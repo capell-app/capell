@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Http\Middleware;
 
 use Capell\Admin\Support\Install\AdminInstallState;
+use Capell\Admin\Support\Livewire\LivewireSiteScope;
 use Capell\Admin\Support\PaletteRequestState;
 use Capell\Admin\Support\SitePermissionScopeResolver;
 use Capell\Core\Support\Permissions\PermissionTeamContext;
@@ -53,11 +54,17 @@ class SetSitePermissionScope
             resolve(PaletteRequestState::class)->recordTeamId($user, $siteId);
         }
 
-        return PermissionTeamContext::run(
-            $siteId,
-            fn (): Response => $next($request),
-            $user instanceof Model ? $user : null,
-        );
+        $actor = $user instanceof Model ? $user : null;
+
+        // Before a Livewire update this middleware ends before the update begins, so the scope is held for it.
+        $livewireScope = resolve(LivewireSiteScope::class);
+        if ($livewireScope->isReplay($request)) {
+            $livewireScope->hold($request, $siteId, $actor);
+
+            return $next($request);
+        }
+
+        return PermissionTeamContext::run($siteId, fn (): Response => $next($request), $actor);
     }
 
     public function permissionTeamId(Request $request): ?int

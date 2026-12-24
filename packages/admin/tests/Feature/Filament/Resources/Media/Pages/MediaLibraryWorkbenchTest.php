@@ -20,6 +20,7 @@ use Capell\Tests\Support\FilamentNotificationSnapshots;
 use Filament\Tables\Columns\Layout\Stack;
 use Filament\Tables\Enums\FiltersLayout;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
@@ -95,6 +96,27 @@ it('keeps Edit and the other record actions on each card', function (): void {
     Livewire::test(ListMedia::class)
         ->assertTableActionVisible('edit', $media)
         ->assertTableActionVisible('replace-file', $media);
+});
+
+it('says how large a replacement can be, and refuses one that is too large or not a photo', function (): void {
+    config()->set('files.max_upload_mb', 1);
+    $site = Site::factory()->createOne();
+    $media = CapellMedia::factory()->model($site)->fileType('png')->createOne(['collection_name' => 'uploads']);
+    $refused = [
+        '"notes.jpg" was not uploaded: it is damaged or is not a photo. Open it on your computer, save it again as a JPG or PNG and upload that.' => UploadedFile::fake()->createWithContent('notes.jpg', 'only words'),
+        '"large.pdf" was not uploaded: it is over 1 MB. Make it smaller and upload it again.' => UploadedFile::fake()->create('large.pdf', 1500, 'application/pdf'),
+    ];
+
+    foreach ($refused as $message => $file) {
+        $component = Livewire::test(ListMedia::class)
+            ->mountTableAction('replace-file', $media)
+            ->assertMountedActionModalSee('Up to 1 MB.')
+            ->setTableActionData(['replacement' => [$file]])
+            ->callMountedTableAction()
+            ->assertNotNotified(__('capell-admin::media.replace_file_success'));
+
+        expect($component->errors()->all())->toBe([$message]);
+    }
 });
 
 it("shows a person limited to one site only that site's cards", function (): void {

@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Events\MigrationsEnded;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Notifications\DatabaseNotification;
+use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
@@ -126,6 +127,21 @@ it('reads the table once, and again after a migration', function (): void {
     event(new MigrationsEnded('up'));
 
     expect($open())->toBe(['bell' => false, 'looks' => 1]);
+});
+
+it('leaves the bell out a few minutes after somebody removes the table by hand', function (): void {
+    createNotificationsTable();
+    test()->actingAsAdmin();
+    Site::factory()->createOne();
+
+    get(CapellDashboard::getUrl())->assertOk()->assertSee('database-notifications', false);
+
+    // No migration runs, so nothing says that the table has gone.
+    Schema::drop('notifications');
+    Once::flush();
+    Date::setTestNow(now()->addMinutes(6));
+
+    get(CapellDashboard::getUrl())->assertOk()->assertDontSee('database-notifications', false);
 });
 
 it('shows the bell on PostgreSQL only when the data is stored as JSON', function (string $driver, string $type, bool $works): void {

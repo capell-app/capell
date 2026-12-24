@@ -275,6 +275,7 @@ use Capell\Core\Support\Packages\InstalledRuntimeLifecycle;
 use Capell\Core\Support\Packages\PackageSurfaceRegistrar;
 use Capell\Core\Support\Permissions\EmbeddedAbilityGate;
 use Capell\Core\Support\Permissions\EmbeddedUserAccess;
+use Capell\Core\Support\Permissions\EmbeddedUserQuestions;
 use Capell\Core\Support\Permissions\GlobalAdminRequestState;
 use Capell\Core\Support\Permissions\NoRoleTemplatePermissions;
 use Capell\Core\Support\Permissions\TraitUserAccess;
@@ -800,6 +801,7 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
     {
         if (InstallMode::isEmbedded()) {
             EmbeddedAbilityGate::register(Gate::getFacadeRoot());
+            EmbeddedUserQuestions::register();
         }
 
         return $this;

@@ -6,6 +6,7 @@ namespace Capell\Marketplace\Actions;
 
 use Capell\Admin\Actions\Notifications\ResolveAdminNotificationRecipientsAction;
 use Capell\Admin\Enums\AdminNotificationGroupEnum;
+use Capell\Core\Support\Dates\DisplayDate;
 use Capell\Marketplace\Data\MarketplaceCommercialWarningData;
 use Capell\Marketplace\Filament\Pages\MarketplacePurchasesPage;
 use Filament\Actions\Action;
@@ -68,7 +69,7 @@ final class NotifyMarketplaceCommercialWarningsAction
             ]))
             ->body((string) __('capell-marketplace::marketplace.purchases.warning.' . $warning->status . '.body', [
                 'name' => e($warning->name),
-                'date' => $warning->accessEndsAt?->translatedFormat('M j, Y'),
+                'date' => DisplayDate::date($warning->accessEndsAt),
             ]))
             ->persistent()
             ->actions([

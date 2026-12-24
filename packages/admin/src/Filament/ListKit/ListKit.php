@@ -11,7 +11,11 @@ use Capell\Admin\Settings\AdminSettings;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Component;
+use Filament\Schemas\Components\Section;
+use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Enums\FiltersLayout;
+use Filament\Tables\Filters\BaseFilter;
 use Filament\Tables\Table;
 use Filament\Widgets\WidgetConfiguration;
 use Illuminate\Database\Eloquent\Builder;
@@ -24,6 +28,8 @@ use Illuminate\Database\Eloquent\Model;
 final class ListKit
 {
     public const int CACHE_SECONDS = 60;
+
+    private const int FILTERS_IN_SIGHT = 4;
 
     /**
      * The header widgets for a resource's list page: the stat tiles, then the chart, closed
@@ -59,6 +65,40 @@ final class ListKit
         return $table
             ->filtersLayout(FiltersLayout::AboveContentCollapsible)
             ->filtersFormColumns(4);
+    }
+
+    /**
+     * For `filtersFormSchema()`: the first four filters stay in sight and the rest sit in a
+     * closed "More filters" section. It opens by itself while one of them is in use. A list
+     * with five filters or fewer shows them all.
+     *
+     * @param  array<array-key, Component>  $filters  in the order to show them
+     * @return list<Component>
+     */
+    public static function fewFilters(array $filters): array
+    {
+        $filters = array_values($filters);
+
+        if (count($filters) <= self::FILTERS_IN_SIGHT + 1) {
+            return $filters;
+        }
+
+        $rest = array_slice($filters, self::FILTERS_IN_SIGHT);
+        $names = array_map(static fn (Component $filter): string => (string) $filter->getKey(isAbsolute: false), $rest);
+
+        return [
+            ...array_slice($filters, 0, self::FILTERS_IN_SIGHT),
+            Section::make(__('capell-admin::list_kit.more_filters', ['count' => count($rest)]))
+                // Not inherited, so each filter keeps its own key and state path.
+                ->key('more_filters', isInheritable: false)
+                ->compact()
+                ->columnSpanFull()
+                ->columns(4)
+                ->collapsed(static fn (HasTable $livewire): bool => collect($livewire->getTable()->getFilters())
+                    ->only($names)
+                    ->every(static fn (BaseFilter $filter): bool => $filter->getActiveCount() === 0))
+                ->schema($rest),
+        ];
     }
 
     /**

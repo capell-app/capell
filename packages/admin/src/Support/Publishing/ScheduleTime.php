@@ -6,6 +6,7 @@ namespace Capell\Admin\Support\Publishing;
 
 use Capell\Admin\Actions\Dashboard\ResolveDashboardSiteTimezoneAction;
 use Capell\Core\Models\Site;
+use Capell\Core\Support\Dates\DisplayDate;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Filament\Support\Facades\FilamentTimezone;
@@ -38,11 +39,9 @@ final class ScheduleTime
     }
 
     /** "12 Jun 2027, 09:00 (Europe/London, UTC+01:00)" */
-    public static function format(CarbonInterface $at, string $zone, string $dateFormat = 'j M Y, H:i'): string
+    public static function format(CarbonInterface $at, string $zone, bool $weekday = false): string
     {
-        $local = CarbonImmutable::instance($at)->setTimezone($zone);
-
-        return sprintf('%s (%s)', $local->translatedFormat($dateFormat), self::describeZone($local, $zone));
+        return sprintf('%s (%s)', DisplayDate::dateTime($at, $zone, $weekday), self::describeZone($at, $zone));
     }
 
     /** "Europe/London, UTC+01:00": the offset is the one on that date, which changes with the clocks. UTC is its own offset. */
@@ -68,10 +67,10 @@ final class ScheduleTime
         return CarbonImmutable::createFromTimestamp($moments === [] ? $wallClock - $offsets[0] : min($moments), $zone);
     }
 
-    /** "This happens on Saturday 12 June 2027, 09:00 (Europe/London, UTC+01:00)." */
+    /** "This happens on Saturday 12 Jun 2027, 09:00 (Europe/London, UTC+01:00)." */
     public static function confirm(CarbonInterface $at, string $zone): string
     {
-        return (string) __('capell-admin::publish_panel.schedule_goes_ahead', ['date' => self::format($at, $zone, 'l j F Y, H:i')]);
+        return (string) __('capell-admin::publish_panel.schedule_goes_ahead', ['date' => self::format($at, $zone, weekday: true)]);
     }
 
     /** The date and time as typed, what it stands for, and why the two differ when the clocks change. */

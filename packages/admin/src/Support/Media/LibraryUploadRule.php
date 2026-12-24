@@ -10,18 +10,14 @@ use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Number;
-use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Override;
 
 /**
- * What the media library takes: a file type it allows, no larger than it can store, and a photo
- * that opens as one. Whoever uploads reads what is wrong before anything is stored.
+ * What the media library takes: a file that Core lets a site store, no larger than the library
+ * can hold. Whoever uploads reads what is wrong before anything is stored.
  */
 final readonly class LibraryUploadRule implements ValidationRule
 {
-    /** @var list<string> Photos every browser shows, whose content PHP can read. */
-    private const array PHOTO_EXTENSIONS = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
-
     /** The smallest of the library's own limit, the upload rules and what the server lets through. */
     public static function maximumKilobytes(): int
     {
@@ -43,13 +39,11 @@ final readonly class LibraryUploadRule implements ValidationRule
             return $refusal->getMessage();
         }
 
-        $name = basename($upload->getClientOriginalName());
-
         if ($upload->getSize() > self::maximumKilobytes() * 1024) {
-            return (string) __('capell-admin::media.upload_file_too_large', ['file' => $name, 'limit' => self::maximumSize()]);
+            return (string) __('capell-admin::media.upload_file_too_large', ['file' => basename($upload->getClientOriginalName()), 'limit' => self::maximumSize()]);
         }
 
-        return self::isUnreadablePhoto($upload) ? (string) __('capell-admin::media.upload_file_not_a_photo', ['file' => $name]) : null;
+        return null;
     }
 
     #[Override]
@@ -60,20 +54,5 @@ final readonly class LibraryUploadRule implements ValidationRule
         if ($refusal !== null) {
             $fail($refusal);
         }
-    }
-
-    private static function isUnreadablePhoto(UploadedFile $upload): bool
-    {
-        if (! in_array(strtolower($upload->getClientOriginalExtension()), self::PHOTO_EXTENSIONS, true)) {
-            return false;
-        }
-
-        // Somebody who pressed twice sends the same photo again after the first press took it. The
-        // upload recognises it, so a photo that is no longer there is not called damaged.
-        if ($upload instanceof TemporaryUploadedFile && ! $upload->exists()) {
-            return false;
-        }
-
-        return @getimagesizefromstring((string) $upload->get()) === false;
     }
 }
