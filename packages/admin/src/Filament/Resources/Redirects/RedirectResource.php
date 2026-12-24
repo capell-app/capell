@@ -24,9 +24,11 @@ use Carbon\CarbonImmutable;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
+use Illuminate\Auth\Access\Response;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
+use Illuminate\Support\Facades\Gate;
 use Override;
 use UnitEnum;
 
@@ -96,6 +98,13 @@ class RedirectResource extends SiteScopedResource implements DeclaresListKit
 
         return parent::shouldRegisterNavigation()
             && ($access->isGlobalAdministrator($user) || $access->hasPermission($user, ResourceEnum::PageUrl->permission('delete')));
+    }
+
+    /** The model is shared with page addresses, which people who write pages may add. */
+    #[Override]
+    public static function getCreateAuthorizationResponse(): Response
+    {
+        return Gate::inspect('createRedirect', static::getModel());
     }
 
     #[Override]

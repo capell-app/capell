@@ -1,4 +1,4 @@
-@props(['previewUrl' => null, 'name' => '', 'details' => []])
+@props(['previewUrl' => null, 'name' => '', 'notice' => null, 'details' => []])
 
 <div class="flex flex-col gap-4">
     @if ($previewUrl)
@@ -7,6 +7,10 @@
             alt="{{ $name }}"
             class="w-full rounded-lg object-contain"
         />
+    @endif
+
+    @if ($notice)
+        <p class="text-sm text-gray-950 dark:text-white">{{ $notice }}</p>
     @endif
 
     <dl class="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">

@@ -202,7 +202,7 @@ it('denies event sourced revert into foreign historical ownership and references
 
 it('denies every page record ability after the page moves out of the actors site', function (string $ability, string $permission): void {
     $page = Page::factory()->site($this->alpha)->create();
-    reviewActorWithPermissions($this->actor, [$permission]);
+    reviewActorWithPermissions($this->actor, [$permission, 'Update:Page', 'Publish:Page']);
     $policy = resolve(PagePolicy::class);
     expect($policy->{$ability}($this->actor, $page))->toBeTrue();
     $page->forceFill(['site_id' => $this->beta->id])->saveQuietly();
@@ -326,7 +326,7 @@ it('scopes current terms for the explicit invocation actor without request authe
     $page = Page::factory()->site($this->alpha)->create();
     $term = Term::factory()->create(['taxonomy_id' => Taxonomy::factory()->create(['site_id' => $this->alpha->id])->id]);
     $page->terms()->attach($term);
-    reviewActorWithPermissions($this->actor, ['Update:Page']);
+    reviewActorWithPermissions($this->actor, ['Update:Page', 'Publish:Page']);
     $invocation = new AgentAdminToolInvocationData(
         tool: 'admin.page.terms.write',
         payload: ['page_id' => $page->id, 'term_ids' => [$term->id]],

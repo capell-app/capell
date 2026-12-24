@@ -24,6 +24,7 @@ use Capell\Admin\Support\Publishing\PagesWaitingForReview;
 use Capell\Admin\Support\Publishing\ScheduleTime;
 use Capell\Core\Data\Publishing\PublicationTransitionResultData;
 use Capell\Core\Enums\UrlTypeEnum;
+use Capell\Core\EventSourcing\Contracts\EventSourced;
 use Capell\Core\Models\AssetAttachment;
 use Capell\Core\Models\Contracts\Publishable;
 use Capell\Core\Models\Contracts\Statusable;
@@ -33,6 +34,7 @@ use Capell\Core\Models\PageUrl;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Capell\Core\Support\Publishing\PageReviewGuard;
 use Capell\Core\Support\Publishing\PublishAbility;
+use Capell\Core\Support\Publishing\ReviewableRecords;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Actions\Concerns\InteractsWithActions;
@@ -191,9 +193,7 @@ final class PublishStatusPanel extends Component implements HasActions, HasSchem
     #[Computed]
     public function isWaitingForReview(): bool
     {
-        $record = $this->record();
-
-        return $record instanceof Page && PagesWaitingForReview::includes($record);
+        return PagesWaitingForReview::includes($this->record());
     }
 
     /**
@@ -407,14 +407,14 @@ final class PublishStatusPanel extends Component implements HasActions, HasSchem
     }
 
     /**
-     * The History link opens the page editor's drawer, which only the
-     * page editor offers, so other publishable records show no link.
+     * The History link opens the page editor's drawer, which only the page editor and
+     * the editors built on it offer, so other publishable records show no link.
      */
     public function showsVersionHistoryLink(): bool
     {
         $record = $this->record();
 
-        return $record instanceof Page;
+        return $record instanceof Page || ($record instanceof EventSourced && ReviewableRecords::includes($record));
     }
 
     public function pageUrlRecoveryInstruction(): string

@@ -574,11 +574,11 @@ it('keeps the final parent language warning honest when the editor cannot update
     $site = Site::factory()->language($english)->withTranslations([$english, $french])->createOne();
     $parent = Page::factory()->site($site)->withTranslations($english)->createOne();
     $child = Page::factory()->site($site)->parent($parent)->withTranslations([$english, $french])->createOne();
-    foreach (['View:Page', 'Update:Page'] as $permission) {
+    foreach (['View:Page', 'Update:Page', 'Publish:Page'] as $permission) {
         Permission::findOrCreate($permission);
     }
 
-    $actor = test()->createUserWithPermission(['View:Page', 'Update:Page']);
+    $actor = test()->createUserWithPermission(['View:Page', 'Update:Page', 'Publish:Page']);
     $actor->assignedSiteIds = collect([$site->id]);
 
     test()->actingAs($actor);
