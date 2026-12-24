@@ -14,6 +14,7 @@ use Capell\Frontend\Enums\RenderHookLocation;
 use Capell\Frontend\Support\Render\RenderHookRegistry;
 use Capell\Frontend\Support\Security\PublicHtmlSafetyInspector;
 use Capell\Frontend\Support\Security\PublicLivewireScripts;
+use Capell\Frontend\Tests\Fixtures\KeepsPagesAsACacheWould;
 use Capell\Frontend\Tests\Fixtures\Livewire\PublicCounterComponent;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Http\Request;
@@ -24,21 +25,6 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Vite;
 use Livewire\Livewire;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
-
-/** Keeps the pages a page cache would keep: what leaves the frontend, before Livewire sees the response. */
-final class UndeclaredLivewireStoredPages
-{
-    /** @var list<string> */
-    public static array $pages = [];
-
-    public function handle(Request $request, Closure $next): SymfonyResponse
-    {
-        $response = $next($request);
-        self::$pages[] = (string) $response->getContent();
-
-        return $response;
-    }
-}
 
 /** A plain Blade page: nothing declares Livewire to the runtime manifest. */
 function undeclaredLivewirePageUrl(string $title = 'Contact'): string
@@ -88,15 +74,15 @@ beforeEach(function (): void {
         test()->beforeApplicationDestroyed(fn (): bool => File::delete($manifestPath));
     }
 
-    UndeclaredLivewireStoredPages::$pages = [];
-    resolve(Router::class)->prependMiddlewareToGroup('capell-frontend', UndeclaredLivewireStoredPages::class);
+    KeepsPagesAsACacheWould::$pages = [];
+    resolve(Router::class)->prependMiddlewareToGroup('capell-frontend', KeepsPagesAsACacheWould::class);
 });
 
 it('hands a page cache the script a component needs, though nothing declared the component', function (): void {
     putUndeclaredCounterOnEveryPage();
 
     $served = (string) $this->get(undeclaredLivewirePageUrl())->assertOk()->getContent();
-    [$stored] = UndeclaredLivewireStoredPages::$pages;
+    [$stored] = KeepsPagesAsACacheWould::$pages;
 
     expect($stored)
         ->toContain('wire:snapshot')
@@ -120,14 +106,14 @@ it('completes every page drawn in one process, not only the first', function ():
         $kernel->terminate($request, $kernel->handle($request));
     }
 
-    expect(UndeclaredLivewireStoredPages::$pages)->toHaveCount(2)
+    expect(KeepsPagesAsACacheWould::$pages)->toHaveCount(2)
         ->each->toContain('data-update-uri=');
 });
 
 it('adds nothing to a page without a component', function (): void {
     $this->get(undeclaredLivewirePageUrl())->assertOk();
 
-    expect(UndeclaredLivewireStoredPages::$pages[0])->not->toContain('data-update-uri')
+    expect(KeepsPagesAsACacheWould::$pages[0])->not->toContain('data-update-uri')
         ->not->toContain('[wire\:loading]')
         ->not->toContain('capellLivewire');
 });
