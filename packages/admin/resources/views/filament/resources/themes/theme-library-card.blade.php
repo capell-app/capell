@@ -124,6 +124,14 @@
                         </span>
                     @endif
 
+                    @if ($card->defaultForNewSites)
+                        <span
+                            class="rounded-md bg-gray-50 px-2 py-1 text-xs font-medium text-gray-700 ring-1 ring-gray-600/20 dark:bg-gray-400/10 dark:text-gray-300"
+                        >
+                            {{ __('capell-admin::theme-library.labels.default_for_new_sites') }}
+                        </span>
+                    @endif
+
                     @if ($activePresetLabel !== null)
                         <span
                             class="bg-warning-50 text-warning-700 ring-warning-600/20 dark:bg-warning-400/10 dark:text-warning-300 rounded-md px-2 py-1 text-xs font-medium ring-1"
