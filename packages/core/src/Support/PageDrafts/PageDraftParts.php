@@ -1,0 +1,55 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Capell\Core\Support\PageDrafts;
+
+use Capell\Core\Contracts\PageDrafts\PageDraftPart;
+use Capell\Core\Models\PageDraft;
+use Closure;
+use LogicException;
+
+/** The packages that put the parts of a draft live, and the draft that is going live now. */
+final class PageDraftParts
+{
+    private ?PageDraft $publishing = null;
+
+    /** @return array<string, PageDraftPart> */
+    public function all(): array
+    {
+        $parts = [];
+
+        foreach (app()->tagged(PageDraftPart::TAG) as $part) {
+            throw_unless($part instanceof PageDraftPart, LogicException::class, sprintf('%s must implement %s.', get_debug_type($part), PageDraftPart::class));
+            throw_if(isset($parts[$part->key()]), LogicException::class, sprintf('Two packages use the draft part "%s".', $part->key()));
+
+            $parts[$part->key()] = $part;
+        }
+
+        return $parts;
+    }
+
+    /** The draft whose parts are being written now, so that a page version can hold what the draft changes. */
+    public function publishing(): ?PageDraft
+    {
+        return $this->publishing;
+    }
+
+    /**
+     * @template TResult
+     *
+     * @param  Closure(): TResult  $callback
+     * @return TResult
+     */
+    public function whilePublishing(PageDraft $draft, Closure $callback): mixed
+    {
+        $previous = $this->publishing;
+        $this->publishing = $draft;
+
+        try {
+            return $callback();
+        } finally {
+            $this->publishing = $previous;
+        }
+    }
+}

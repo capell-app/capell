@@ -2,10 +2,13 @@
 
 declare(strict_types=1);
 
+use Capell\Admin\Actions\Pages\PublishPageDraftAction;
 use Capell\Admin\Actions\Pages\SavePageEditorScratchDraftAction;
 use Capell\Admin\Data\Pages\PageEditorScratchDraftInputData;
 use Capell\Admin\Support\Pages\PageCreationRecovery;
+use Capell\Admin\Tests\Fixtures\Publishing\HeldDraftPart;
 use Capell\Core\Actions\PageDrafts\SavePageDraftAction;
+use Capell\Core\Contracts\PageDrafts\PageDraftPart;
 use Capell\Core\Exceptions\PageDraftSavedMeanwhileException;
 use Capell\Core\Models\EditorScratchDraft;
 use Capell\Core\Models\Page;
@@ -13,6 +16,7 @@ use Capell\Core\Models\PageDraft;
 use Capell\Core\Models\Site;
 use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Illuminate\Database\DeadlockException;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -156,7 +160,8 @@ it('sees a colleague’s newer draft of a page even when this save began reading
         $newer = SavePageDraftAction::run($page->fresh(), $user, ['form' => ['name' => 'Newer']], $opened->revision);
         DB::setDefaultConnection('draft_first');
 
-        expect(fn (): mixed => SavePageDraftAction::run($page, $user, ['form' => ['name' => 'Older']], $opened->revision))->toThrow(PageDraftSavedMeanwhileException::class);
+        expect(fn (): mixed => SavePageDraftAction::run($page, $user, ['form' => ['name' => 'Older']], $opened->revision))->toThrow(PageDraftSavedMeanwhileException::class)
+            ->and(fn (): mixed => PublishPageDraftAction::run($page, $user, $opened->revision))->toThrow(PageDraftSavedMeanwhileException::class);
         DB::rollBack(0);
 
         expect(PageDraft::of($page)?->revision)->toBe($newer->revision);
@@ -175,5 +180,25 @@ it('makes a second save of a draft wait for the first', function (): void {
         $second->rollBack();
 
         expect(SavePageDraftAction::run($page, $user, ['form' => ['name' => 'Mine']], null)?->parts)->toBe(['form' => ['name' => 'Mine']]);
+    });
+});
+
+it('publishes the whole draft once when the database stops the first try', function (): void {
+    onTwoConnections(function (Page $page, User $user): void {
+        $tries = 0;
+        $part = new HeldDraftPart('name', static function () use (&$tries): void {
+            throw_if(++$tries === 1, DeadlockException::class, 'Deadlock found when trying to get lock');
+        });
+        app()->instance('test.draft.name', $part);
+        app()->tag(['test.draft.name'], PageDraftPart::TAG);
+
+        $draft = SavePageDraftAction::run($page, $user, ['name' => ['from' => 'Live', 'to' => 'Drafted']], null);
+
+        PublishPageDraftAction::run($page, $user, $draft->revision);
+
+        expect($tries)->toBe(2)
+            ->and($page->refresh()->name)->toBe('Drafted')
+            ->and(PageDraft::query()->count())->toBe(0)
+            ->and(DB::table('stored_events')->where('aggregate_uuid', $page->uuid)->count())->toBe(2);
     });
 });

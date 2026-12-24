@@ -8,6 +8,7 @@ the `Update Changelog` workflow.
 ## Unreleased
 
 - Unsaved changes in the page form no longer disappear after seven days. They stay until they are published or deleted.
+- For extension developers: a page, article or event now has one draft that packages can share. Implement `PageDraftPart` to keep changes in it and put them live. Everything in a draft goes live in one transaction, or nothing does.
 - **Deleting a page no longer deletes pages of another site.** Two people who created pages at the same moment could give both pages the same place in the page tree, and deleting, restoring or renaming one page then also reached pages that only looked as if they were under it. These changes now follow each page's own parent and stay on its site.
 - Creating, moving, deleting and restoring pages now take turns, so two pages never get the same place. If another change takes more than ten seconds, the page is not saved, the form keeps your words, and a message asks you to try again.
 - `capell:doctor` and **Site health** say when pages are in the wrong place in the tree, and `php artisan capell:repair-page-tree` puts them right without changing an address, status or date. The upgrade repairs the tree itself when every page has a parent on its own site. The page tree repair in the admin's tools menu, which could stop with an error, uses the same repair.

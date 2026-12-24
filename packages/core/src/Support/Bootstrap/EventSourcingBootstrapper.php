@@ -20,6 +20,7 @@ use Capell\Core\EventSourcing\Support\EventSourcedRegistry;
 use Capell\Core\EventSourcing\Support\PageRevisionBatch;
 use Capell\Core\EventSourcing\Support\PageVersionContext;
 use Capell\Core\Models\Page;
+use Capell\Core\Support\PageDrafts\PageDraftParts;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Contracts\Foundation\Application;
@@ -44,6 +45,7 @@ final readonly class EventSourcingBootstrapper
         $this->app->singleton(StateDiffer::class);
         $this->app->scoped(PageVersionContext::class);
         $this->app->scoped(PageRevisionBatch::class);
+        $this->app->scoped(PageDraftParts::class);
 
         if (! $this->app instanceof CachesConfiguration || ! $this->app->configurationIsCached()) {
             $providerFile = new ReflectionClass(EventSourcingServiceProvider::class)->getFileName();
