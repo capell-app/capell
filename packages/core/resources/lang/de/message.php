@@ -4,5 +4,11 @@ declare(strict_types=1);
 
 return [
     'media_change_needs_review' => 'Diese Datei ist auf einer Seite oder an einer anderen Stelle der Website, die Besucher sehen. Deshalb muss die Änderung geprüft werden. Fragen Sie jemanden, der dort veröffentlichen darf.',
+    'stored_people_label' => 'Gespeichertes zu Personen unter dem Namen finden, den Ihre Anwendung verwendet',
+    'stored_people_renamed' => 'Capell hat Personen in einigen eigenen Tabellen als „User“ gespeichert, während ein früheres Release installiert war. Sie sind jetzt als „:name“ gespeichert: :columns.',
+    'stored_people_would_rename' => 'Capell hat Personen in einigen eigenen Tabellen als „User“ gespeichert, während ein früheres Release installiert war. Das Upgrade speichert sie als „:name“: :columns.',
+    'stored_people_merged' => 'Einige davon gab es doppelt, unter beiden Namen: :columns. Die ältere Zeile blieb mit ihrem Inhalt erhalten, alles, was zur neueren gehörte, gehört jetzt zu ihr, und die neuere Zeile wurde entfernt.',
+    'stored_people_would_merge' => 'Einige davon gibt es doppelt, unter beiden Namen: :columns. Die ältere Zeile bleibt mit ihrem Inhalt erhalten, alles, was zur neueren gehört, geht auf sie über, und die neuere Zeile wird entfernt.',
+    'stored_people_none' => 'Capell findet alles, was es zu Personen gespeichert hat.',
     'site_has_retained_records' => 'Diese Website kann nicht endgültig gelöscht werden, weil sie Einträge enthält, die aufbewahrt werden müssen: :records. Gib sie frei oder verschiebe sie zuerst auf eine andere Website.',
 ];

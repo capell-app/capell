@@ -10,6 +10,7 @@ use Capell\Admin\Data\SitePermissions\SyncSitePermissionsData;
 use Capell\Admin\Support\Users\RoleLabel;
 use Capell\Admin\Support\Users\SiteAccessFields;
 use Capell\Admin\Support\Users\SiteUserVisibility;
+use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Models\Site;
 use Closure;
 use Filament\Actions\Action;
@@ -52,7 +53,9 @@ final class ManageSitePermissionsAction extends Action
             ->icon(Heroicon::OutlinedShieldCheck)
             ->modalHeading(__('capell-admin::form.site_permissions'))
             ->modalDescription(__('capell-admin::generic.site_permissions_modal_description'))
-            ->visible(fn (?Model $record): bool => $record instanceof Site
+            // It gives the application's own roles. In a host's panel Capell has roles of its own: see PeoplePage.
+            ->visible(fn (?Model $record): bool => ! InstallMode::isEmbedded()
+                && $record instanceof Site
                 && auth()->user()?->can('managePermissions', $record) === true)
             ->fillForm(fn (Site $record): array => [
                 'assignments' => $this->editableAssignments($record),

@@ -124,7 +124,17 @@ final class EmbeddedAdminPluginTest extends AdminTestCase
                 ->all()]);
 
         $this->assertSame(
-            [__('capell-admin::navigation.pages'), __('capell-admin::navigation.media'), __('capell-admin::navigation.sites'), __('capell-admin::navigation.extensions')],
+            [
+                __('capell-admin::navigation.pages'),
+                __('capell-admin::navigation.media'),
+                __('capell-admin::navigation.site_admin_metrics'),
+                __('capell-admin::navigation.settings'),
+                __('capell-admin::navigation.sites'),
+                __('capell-admin::people.navigation_label'),
+                __('capell-admin::navigation.extensions'),
+                __('capell-admin::navigation.site_health'),
+                __('capell-admin::generic.recently_deleted'),
+            ],
             $groups->get(HostPanelProvider::GROUP),
         );
         $this->assertSame([HostUserResource::LABEL], $groups->get(HostUserResource::GROUP));
@@ -312,12 +322,14 @@ final class EmbeddedAdminPluginTest extends AdminTestCase
     }
 
     /** A panel looked up by a fixed id is missing where the application's panel has another one. */
-    public function test_no_admin_code_looks_the_panel_up_by_a_fixed_id(): void
+    public function test_no_code_looks_the_panel_up_by_a_fixed_id(): void
     {
         $fixed = [];
-        foreach (File::allFiles(dirname(__DIR__, 4) . '/src') as $file) {
-            if (preg_match("/FilamentPanels::get\('admin'|getPanel\('admin'|'filament\.admin\./", (string) $file->getContents()) === 1) {
-                $fixed[] = $file->getRelativePathname();
+        foreach (File::directories(dirname(__DIR__, 5)) as $package) {
+            foreach (is_dir($package . '/src') ? File::allFiles($package . '/src') : [] as $file) {
+                if (preg_match("/FilamentPanels::get\('admin'|getPanel\('admin'|panel: 'admin'|['\"]filament\.admin\./", (string) $file->getContents()) === 1) {
+                    $fixed[] = basename((string) $package) . '/' . $file->getRelativePathname();
+                }
             }
         }
 

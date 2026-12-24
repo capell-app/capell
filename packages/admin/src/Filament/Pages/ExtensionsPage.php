@@ -29,6 +29,7 @@ use Capell\Admin\Filament\Widgets\Extensions\ExtensionStatsOverviewFilamentWidge
 use Capell\Admin\Settings\AdminSettings;
 use Capell\Admin\Support\AdminZoneRegistry;
 use Capell\Admin\Support\Extensions\ExtensionsPageActionRegistry;
+use Capell\Admin\Support\Permissions\CapellAbility;
 use Capell\Core\Contracts\SettingsContract;
 use Capell\Core\Support\Settings\SettingsSchemaRegistry;
 use Filament\Actions\Action;
@@ -114,7 +115,7 @@ class ExtensionsPage extends Dashboard implements ExtensionTableDataSource, HasA
 
     public static function canManageExtensions(): bool
     {
-        return auth()->user()?->can(self::MANAGE_PERMISSION) ?? false;
+        return CapellAbility::allows(self::MANAGE_PERMISSION);
     }
 
     public function mount(): void
