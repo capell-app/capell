@@ -11,6 +11,7 @@ use Capell\Core\Support\Permissions\PermissionTeamContext;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
+use Spatie\Permission\PermissionRegistrar;
 
 /**
  * Checks a Capell resource or page permission by name. A
@@ -40,13 +41,31 @@ final class CapellAbility
     /** Whether the person holds the permission on this site, whichever site they are working on. */
     public static function allowsOnSite(mixed $user, string $permission, Site $site): bool
     {
+        if (! $user instanceof Authenticatable) {
+            return false;
+        }
+
+        $access = resolve(UserAccess::class);
+
         if (! InstallMode::isEmbedded()) {
-            return is_object($user) && method_exists($user, 'hasPermissionForSite') && $user->hasPermissionForSite($site, $permission) === true;
+            // An account that cannot be given a role on one site holds nothing on any.
+            if (! method_exists($user, 'hasPermissionForSite')) {
+                return false;
+            }
+
+            if (! resolve(PermissionRegistrar::class)->teams && ! $access->isGlobalAdministrator($user)) {
+                $siteIds = $access->assignedSiteIds($user, acrossAllSites: true);
+
+                // Without a role record for each site, somebody who works on certain sites has their rights on those only.
+                if ($siteIds->isNotEmpty() && $siteIds->doesntContain($site->getKey())) {
+                    return false;
+                }
+            }
         }
 
         return PermissionTeamContext::run(
             $site->getKey(),
-            static fn (): bool => self::allowsFor($user, $permission),
+            static fn (): bool => $access->hasPermission($user, $permission),
             $user instanceof Model ? $user : null,
         );
     }
