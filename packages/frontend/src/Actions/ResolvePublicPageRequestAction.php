@@ -31,6 +31,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 use Symfony\Component\HttpFoundation\Response;
@@ -125,7 +126,8 @@ final class ResolvePublicPageRequestAction
     {
         $redirect = $this->resolveRedirect($input->site, $input->language, $input->url, $pageUrl);
 
-        if ($redirect instanceof RedirectResponse) {
+        // One that names this path, for example in its encoded form, would send it to itself.
+        if ($redirect instanceof RedirectResponse && ! $this->leadsBack($input, $redirect)) {
             return new PageResolutionData(page: null, redirect: $redirect);
         }
 
@@ -185,6 +187,12 @@ final class ResolvePublicPageRequestAction
         $host = parse_url($target, PHP_URL_HOST);
 
         if (is_string($host) && strcasecmp($host, (string) (parse_url($requested, PHP_URL_HOST) ?: $input->request?->getHost())) !== 0) {
+            return false;
+        }
+
+        $port = parse_url($target, PHP_URL_PORT);
+
+        if (is_int($port) && $input->request instanceof Request && $port !== (int) $input->request->getPort()) {
             return false;
         }
 

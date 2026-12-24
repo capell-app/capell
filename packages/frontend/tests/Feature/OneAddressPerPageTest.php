@@ -12,6 +12,7 @@ use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Redirects\PageUrlRedirectResolver;
+use Capell\Core\Support\Url\PageUrlSpelling;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Http\Middleware\TrustProxies;
@@ -400,13 +401,14 @@ it('takes no stored redirect that leads back to the path asked for', function (s
     expect(oneAddressVisit($to)->getStatusCode())->toBe($status)
         ->and(oneAddressVisit($to . '?page=2')->getStatusCode())->toBe($status);
 
-    if ($state === 'list') {
+    if ($state === 'list' && PageUrlSpelling::encoded($from) !== $to) {
         // The redirect itself still works.
         expect(oneAddressLocation(oneAddressVisit($from)))->toBe(ONE_ADDRESS_HOST . $to);
     }
 })->with([
     'an item of a list page' => ['/topics/Laravel', '/topics/laravel', 'list', 200],
     'an item with an accent' => ['/topics/cafe', '/topics/caf%C3%A9', 'list', 200],
+    'an item written without its encoding' => ['/topics/café', '/topics/caf%C3%A9', 'list', 200],
     'a deleted page' => ['/Topics', '/topics', 'deleted', 410],
     'an address that is switched off' => ['/Topics', '/topics', 'switched off', 404],
 ]);
