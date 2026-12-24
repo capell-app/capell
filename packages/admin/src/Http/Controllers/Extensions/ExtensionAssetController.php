@@ -7,9 +7,9 @@ namespace Capell\Admin\Http\Controllers\Extensions;
 use Capell\Admin\Actions\Extensions\ResolveExtensionAssetPathAction;
 use Capell\Admin\Support\AdminPanelEntrypoint;
 use Capell\Admin\Support\Extensions\ExtensionAssetUrl;
+use Capell\Admin\Support\PanelAdmission;
 use Capell\Core\Support\PackageRegistry\CapellPackageRegistry;
 use Filament\Facades\Filament;
-use Filament\Models\Contracts\FilamentUser;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -23,7 +23,7 @@ final class ExtensionAssetController
 
         $actor = $panel->auth()->user();
         abort_unless($actor !== null, 401);
-        abort_unless($actor instanceof FilamentUser && $actor->canAccessPanel($panel), 403);
+        abort_unless(PanelAdmission::admits($actor, $panel), 403);
 
         // TrimStrings can remove a trailing NUL before the resolver sees the query value.
         $queryString = $request->server('QUERY_STRING');

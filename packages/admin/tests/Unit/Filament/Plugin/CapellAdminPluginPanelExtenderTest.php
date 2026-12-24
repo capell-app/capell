@@ -204,10 +204,50 @@ it('starts a hidden-until-opened sidebar without the collapsed navigation rail',
     ]);
 });
 
+it("links Capell's own stylesheets on every page of its panel, before the panel's theme", function (): void {
+    $html = (string) get('/admin/login')->assertOk()->getContent();
+
+    foreach (['capell-admin.css', 'capell-panel.css'] as $stylesheet) {
+        expect(substr_count($html, '/css/capell-app/admin/' . $stylesheet))->toBe(1);
+    }
+
+    // Admin settings and the host's theme can still restyle what these files set.
+    expect(strpos($html, 'admin-layer-order.css'))->toBeLessThan((int) strpos($html, 'capell-admin.css'));
+});
+
+it('ships stylesheets a browser can read without a build', function (string $stylesheet): void {
+    $css = File::get(dirname(__DIR__, 4) . '/resources/css/' . $stylesheet);
+
+    expect($css)->not->toContain('@apply')
+        ->not->toContain('@reference')
+        ->not->toContain('@import');
+})->with(['capell-admin.css', 'capell-panel.css']);
+
+it('shows with an outline which menu link, tab, row link or button the keyboard is on', function (string $control): void {
+    $css = (string) preg_replace('~/\*.*?\*/~s', '', File::get(dirname(__DIR__, 4) . '/resources/css/capell-panel.css'));
+    preg_match_all('/([^{}]+)\{([^{}]*)\}/', $css, $rules, PREG_SET_ORDER);
+
+    $outlines = array_filter($rules, static fn (array $rule): bool => in_array($control . ':focus-visible', array_map(trim(...), explode(',', $rule[1])), true)
+        && preg_match('/outline:\s*2px solid/', $rule[2]) === 1);
+
+    expect($outlines)->toHaveCount(1);
+})->with(['.fi-sidebar-item-btn', '.fi-tabs-item', '.fi-ta-cell a', '.fi-btn']);
+
+it("keeps rules for Filament's own elements out of the stylesheet an application's panel also loads", function (): void {
+    $css = (string) preg_replace('~/\*.*?\*/~s', '', File::get(dirname(__DIR__, 4) . '/resources/css/capell-admin.css'));
+    preg_match_all('/([^{}]+)\{/', $css, $rules);
+    $selectors = array_filter(
+        array_map(trim(...), explode(',', implode(',', $rules[1]))),
+        static fn (string $selector): bool => $selector !== '' && ! str_starts_with($selector, '@'),
+    );
+
+    expect($selectors)->not->toBeEmpty()->each->toMatch('/^(\.dark )?\.capell-/');
+});
+
 it('registers the shared Tailwind layer order as a request-loaded Filament asset', function (): void {
     $styles = FilamentAsset::getStyles([AdminServiceProvider::$packageName]);
 
-    expect($styles)->toHaveCount(1)
+    expect($styles)->toHaveCount(3)
         ->and($styles[0])->toBeInstanceOf(Css::class)
         ->and($styles[0]->getId())->toBe(AdminServiceProvider::CSS_LAYER_ORDER_ASSET_ID)
         ->and($styles[0]->isLoadedOnRequest())->toBeTrue()

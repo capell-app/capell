@@ -9,6 +9,7 @@ use Capell\Admin\Contracts\CapellFilamentWidgetContract;
 use Capell\Admin\Filament\Concerns\HasDashboardDateRange;
 use Capell\Admin\Filament\Concerns\HasDashboardSkeleton;
 use Capell\Admin\Filament\Concerns\WorkFirst\ChecksWorkFirstWidgetAccess;
+use Capell\Core\Support\Dates\DisplayDate;
 use Carbon\CarbonImmutable;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Grouping\Group;
@@ -38,7 +39,7 @@ final class DashboardScheduledPublishingTable extends TableWidget implements Cap
     {
         return $table->heading(__('capell-admin::dashboard.scheduled_publishing'))
             ->records($this->records(...))->paginated([5, 10])->defaultPaginationPageOption(5)
-            ->defaultGroup(Group::make('day')->label(__('capell-admin::dashboard.scheduled_day'))->getTitleFromRecordUsing(fn (array $record): string => CarbonImmutable::parse($record['day'])->format('D j M Y')))
+            ->defaultGroup(Group::make('day')->label(__('capell-admin::dashboard.scheduled_day'))->getTitleFromRecordUsing(fn (array $record): string => DisplayDate::date(CarbonImmutable::parse($record['day']), weekday: true)))
             ->recordUrl(fn (array $record): ?string => $record['url'])
             ->emptyStateHeading(__('capell-admin::dashboard.scheduled_empty'))
             ->columns([

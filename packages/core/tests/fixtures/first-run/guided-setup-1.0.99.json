@@ -1,0 +1,301 @@
+{
+    "site_name": "Marlow & Finch",
+    "guided_setup": {
+        "spec": {
+            "site": {
+                "name": "Marlow & Finch",
+                "description": "Pots and plates, made in Kent.",
+                "businessName": null,
+                "organisationType": null
+            },
+            "media": {
+                "logo": null,
+                "images": [],
+                "sourceUrl": null
+            },
+            "pages": [
+                {
+                    "url": "/",
+                    "meta": {
+                        "slug": "/"
+                    },
+                    "name": "Home",
+                    "slug": "home",
+                    "order": 0,
+                    "title": "Welcome",
+                    "blocks": [],
+                    "pageType": "home",
+                    "sections": [
+                        {
+                            "meta": [],
+                            "type": "content",
+                            "order": 0,
+                            "title": "What we do",
+                            "content": "<p>Say in a sentence or two who you help and the problem you solve for them. Visitors decide in a few seconds whether this is the right place, so lead with their need rather than your history.</p><p>Then point them to the next step: see the services, or get in touch.</p>",
+                            "summary": null
+                        },
+                        {
+                            "meta": [],
+                            "type": "content",
+                            "order": 1,
+                            "title": "Why people choose us",
+                            "content": "<ul><li>Name the thing you do better than anyone nearby.</li><li>Say how quickly you reply and when you can start.</li><li>Mention a guarantee, a qualification or a years-in-business figure you can stand behind.</li></ul>",
+                            "summary": null
+                        }
+                    ],
+                    "properties": [],
+                    "visibility": [],
+                    "description": "The services you offer, who they are for and how to get in touch.",
+                    "contentStructure": "html"
+                },
+                {
+                    "url": "/about",
+                    "meta": [],
+                    "name": "About",
+                    "slug": "about",
+                    "order": 1,
+                    "title": "About us",
+                    "blocks": [],
+                    "pageType": "default",
+                    "sections": [
+                        {
+                            "meta": [],
+                            "type": "content",
+                            "order": 0,
+                            "title": "Who we are",
+                            "content": "<p>Introduce the people behind the business: who you are, how you got started and what you care about. A real name and a real story build more trust than any slogan.</p>",
+                            "summary": null
+                        },
+                        {
+                            "meta": [],
+                            "type": "content",
+                            "order": 1,
+                            "title": "How we work",
+                            "content": "<p>Describe what happens from the first conversation to the finished job, so a new customer knows what to expect and what you will need from them.</p>",
+                            "summary": null
+                        }
+                    ],
+                    "properties": [],
+                    "visibility": [],
+                    "description": "Who you are, how you work and what visitors can expect.",
+                    "contentStructure": "html"
+                },
+                {
+                    "url": "/services",
+                    "meta": [],
+                    "name": "Services",
+                    "slug": "services",
+                    "order": 2,
+                    "title": "Our services",
+                    "blocks": [],
+                    "pageType": "default",
+                    "sections": [
+                        {
+                            "meta": [],
+                            "type": "content",
+                            "order": 0,
+                            "title": "What we offer",
+                            "content": "<p>List each service with a short description of what is included and who it suits. Keep each one to a few lines, and link to a page of its own when it needs more detail.</p>",
+                            "summary": null
+                        },
+                        {
+                            "meta": [],
+                            "type": "content",
+                            "order": 1,
+                            "title": "Prices and booking",
+                            "content": "<p>Say how pricing works: a fixed price, a rate per hour or a quote after a visit. Tell people how to book and how long they will wait for a reply.</p>",
+                            "summary": null
+                        }
+                    ],
+                    "properties": [],
+                    "visibility": [],
+                    "description": "What you offer, what each service includes and how to book.",
+                    "contentStructure": "html"
+                },
+                {
+                    "url": "/reviews",
+                    "meta": [],
+                    "name": "Reviews",
+                    "slug": "reviews",
+                    "order": 3,
+                    "title": "What our customers say",
+                    "blocks": [],
+                    "pageType": "default",
+                    "sections": [
+                        {
+                            "meta": [],
+                            "type": "content",
+                            "order": 0,
+                            "title": "Reviews",
+                            "content": "<p>Add reviews from real customers here, with their permission and, where they agree, their name and town. Only publish words your customers have actually written.</p>",
+                            "summary": null
+                        },
+                        {
+                            "meta": [],
+                            "type": "content",
+                            "order": 1,
+                            "title": "Share your experience",
+                            "content": "<p>Invite customers to send you a review after a job, and say how they can do it.</p>",
+                            "summary": null
+                        }
+                    ],
+                    "properties": [],
+                    "visibility": [],
+                    "description": "Reviews and results from people you have worked with.",
+                    "contentStructure": "html"
+                },
+                {
+                    "url": "/contact",
+                    "meta": [],
+                    "name": "Contact",
+                    "slug": "contact",
+                    "order": 4,
+                    "title": "Contact us",
+                    "blocks": [],
+                    "pageType": "default",
+                    "sections": [
+                        {
+                            "meta": [],
+                            "type": "content",
+                            "order": 0,
+                            "title": "Get in touch",
+                            "content": "<p>Give the best way to reach you first, whether that is a phone number, an email address or a form. Add your opening hours and the area you cover.</p>",
+                            "summary": null
+                        },
+                        {
+                            "meta": [],
+                            "type": "content",
+                            "order": 1,
+                            "title": "Where to find us",
+                            "content": "<p>Add your address, parking and public transport details if customers visit you, or the areas you travel to if you go to them.</p>",
+                            "summary": null
+                        }
+                    ],
+                    "properties": [],
+                    "visibility": [],
+                    "description": "How to reach the business, opening hours and where to find it.",
+                    "contentStructure": "html"
+                }
+            ],
+            "theme": {
+                "key": "default",
+                "colors": {
+                    "accent": null,
+                    "primary": "#7a2e1f",
+                    "secondary": null
+                },
+                "preset": null,
+                "container": null,
+                "customCss": null,
+                "linkColor": null,
+                "fontFamily": null,
+                "typePairing": "fraunces+inter",
+                "linkColorActive": null
+            },
+            "language": {
+                "code": "en",
+                "flag": "gb-eng",
+                "name": "English",
+                "locale": "en_GB",
+                "default": true
+            },
+            "extensions": [],
+            "navigations": [
+                {
+                    "key": "main",
+                    "name": "Main navigation",
+                    "pageSlugs": [
+                        "home",
+                        "about",
+                        "services",
+                        "reviews",
+                        "contact"
+                    ]
+                }
+            ],
+            "packageData": [],
+            "acknowledgePublic": false,
+            "initialVisibility": "private"
+        },
+        "track": "business",
+        "tagline": "Pots and plates, made in Kent.",
+        "theme_key": null,
+        "page_slugs": ["about", "services", "reviews", "contact"],
+        "page_uuids": [
+            "4a4baa43-06e5-49fb-8a90-1fef8d01fdd9",
+            "d372a931-d60b-428d-a422-19aac33cfbae",
+            "fb13051f-34a6-4853-a380-91377eefb155"
+        ],
+        "preset_key": "service-business",
+        "look_preset": null,
+        "completed_at": "2026-12-24T00:21:13+00:00",
+        "type_pairing": "fraunces+inter",
+        "primary_colour": "#7a2e1f",
+        "try_it_page_uuid": "9faa365e-4257-4428-b88b-8e0766fe8de2"
+    },
+    "pages": [
+        {
+            "uuid": "4a4baa43-06e5-49fb-8a90-1fef8d01fdd9",
+            "name": "About",
+            "visible_from": "2126-12-24 00:00:00",
+            "meta": {
+                "robots": "noindex,nofollow",
+                "noindex": true,
+                "image_id": null,
+                "visibility": []
+            },
+            "translation": {
+                "title": "About us",
+                "content": "<h2>Who we are</h2><p>Introduce the people behind the business: who you are, how you got started and what you care about. A real name and a real story build more trust than any slogan.</p><h2>How we work</h2><p>Describe what happens from the first conversation to the finished job, so a new customer knows what to expect and what you will need from them.</p>",
+                "meta": {
+                    "slug": "about",
+                    "robots": "noindex,nofollow",
+                    "summary": "Who you are, how you work and what visitors can expect.",
+                    "description": "Who you are, how you work and what visitors can expect."
+                }
+            }
+        },
+        {
+            "uuid": "d372a931-d60b-428d-a422-19aac33cfbae",
+            "name": "Services",
+            "visible_from": "2126-12-24 00:00:00",
+            "meta": {
+                "robots": "noindex,nofollow",
+                "noindex": true,
+                "image_id": null,
+                "visibility": []
+            },
+            "translation": {
+                "title": "Our services",
+                "content": "<h2>What we offer</h2><p>List each service with a short description of what is included and who it suits. Keep each one to a few lines, and link to a page of its own when it needs more detail.</p><h2>Prices and booking</h2><p>Say how pricing works: a fixed price, a rate per hour or a quote after a visit. Tell people how to book and how long they will wait for a reply.</p>",
+                "meta": {
+                    "slug": "services",
+                    "robots": "noindex,nofollow",
+                    "summary": "What you offer, what each service includes and how to book.",
+                    "description": "What you offer, what each service includes and how to book."
+                }
+            }
+        },
+        {
+            "uuid": "fb13051f-34a6-4853-a380-91377eefb155",
+            "name": "Reviews",
+            "visible_from": "2126-12-24 00:00:00",
+            "meta": {
+                "robots": "noindex,nofollow",
+                "noindex": true,
+                "image_id": null,
+                "visibility": []
+            },
+            "translation": {
+                "title": "What our customers say",
+                "content": "<h2>Reviews</h2><p>Add reviews from real customers here, with their permission and, where they agree, their name and town. Only publish words your customers have actually written.</p><h2>Share your experience</h2><p>Invite customers to send you a review after a job, and say how they can do it.</p>",
+                "meta": {
+                    "slug": "reviews",
+                    "robots": "noindex,nofollow",
+                    "summary": "Reviews and results from people you have worked with.",
+                    "description": "Reviews and results from people you have worked with."
+                }
+            }
+        }
+    ]
+}

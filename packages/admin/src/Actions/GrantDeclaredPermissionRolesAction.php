@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Capell\Admin\Actions;
 
 use BezhanSalleh\FilamentShield\Support\Utils;
+use Capell\Admin\Enums\RolePreset;
+use Capell\Core\Data\Permissions\AddedExtensionsData;
 use Capell\Core\Data\Permissions\PermissionData;
 use Capell\Core\Data\Permissions\PermissionSetData;
 use Capell\Core\Support\TableName;
@@ -32,7 +34,10 @@ use Spatie\Permission\Contracts\Role;
  * the next sync. Each role grant is recorded too, so neither a role that existed
  * at the first grant nor one given it this way ever has it handed back.
  *
- * @method static void run(array<string, PermissionSetData> $declared, ?string $guardName = null)
+ * When extensions are added, only those give anything, only what the site did not hold before, and only to Capell's
+ * own default roles. A role an owner made is left alone even when the extension names it.
+ *
+ * @method static array<string, list<string>> run(array<string, PermissionSetData> $declared, ?string $guardName = null, ?AddedExtensionsData $added = null)
  */
 class GrantDeclaredPermissionRolesAction
 {
@@ -41,14 +46,24 @@ class GrantDeclaredPermissionRolesAction
 
     /**
      * @param  array<string, PermissionSetData>  $declared  package name => permissions, in package order
+     * @param  AddedExtensionsData|null  $added  the extensions just added, or null to handle every package
+     * @return array<string, list<string>> package name => default roles that gained a permission of it
      */
-    public function handle(array $declared, ?string $guardName = null): void
+    public function handle(array $declared, ?string $guardName = null, ?AddedExtensionsData $added = null): array
     {
         $guard = $guardName ?? Utils::getFilamentAuthGuard();
         $table = TableName::resolve('admin_permission_default_grants');
         $owners = DB::table($table)->where('guard_name', $guard)->pluck('package', 'permission')->all();
         $grantedAt = DB::table($table)->where('guard_name', $guard)->pluck('granted_at', 'permission')->all();
         $roles = [];
+        $gained = [];
+        $createdAt = [];
+
+        if ($added instanceof AddedExtensionsData) {
+            $owners += $added->ownedByOthers($declared);
+            $declared = array_filter($declared, $added->has(...), ARRAY_FILTER_USE_KEY);
+            $createdAt = Utils::getPermissionModel()::query()->where('guard_name', $guard)->get()->pluck('created_at', 'name')->all();
+        }
 
         foreach ($declared as $package => $set) {
             foreach ($set->permissions as $permission) {
@@ -65,12 +80,25 @@ class GrantDeclaredPermissionRolesAction
                         continue;
                     }
 
-                    $this->grantToRolesCreatedSince($permission, $guard, $grantedAt[$permission->key] ?? null, $roles);
+                    if (! $added instanceof AddedExtensionsData) {
+                        $this->grantToRolesCreatedSince($permission, $guard, $grantedAt[$permission->key] ?? null, $roles);
+                    }
 
                     continue;
                 }
 
-                $this->grant($permission, $guard, $roles);
+                $given = $this->grant(
+                    $permission,
+                    $guard,
+                    $roles,
+                    defaultRolesOnly: $added instanceof AddedExtensionsData,
+                    recordOnly: $added instanceof AddedExtensionsData && $added->heldBefore($package, $createdAt[$permission->key] ?? null),
+                );
+
+                if ($given !== []) {
+                    $gained[$package] = array_values(array_unique([...$gained[$package] ?? [], ...$given]));
+                }
+
                 DB::table($table)->insert([
                     'package' => $package,
                     'permission' => $permission->key,
@@ -80,17 +108,29 @@ class GrantDeclaredPermissionRolesAction
                 $owners[$permission->key] = $package;
             }
         }
+
+        return $gained;
     }
 
-    /** @param array<string, Role|null> $roles */
-    private function grant(PermissionData $permission, string $guard, array &$roles): void
+    /**
+     * @param  array<string, Role|null>  $roles
+     * @return list<string> the default roles that gained the permission
+     */
+    private function grant(PermissionData $permission, string $guard, array &$roles, bool $defaultRolesOnly, bool $recordOnly): array
     {
-        $roleModel = Utils::getRoleModel();
+        $gained = [];
 
-        foreach ($permission->defaultRoles as $roleName) {
+        foreach ($permission->defaultRoles as $declaredName) {
+            $preset = RolePreset::forDeclaredName($declaredName);
+
+            if ($defaultRolesOnly && ! $preset instanceof RolePreset) {
+                continue;
+            }
+
+            $roleName = $preset?->roleName() ?? $declaredName;
+
             if (! array_key_exists($roleName, $roles)) {
-                $role = $roleModel::query()->where('name', $roleName)->where('guard_name', $guard)->first();
-                $roles[$roleName] = $role instanceof Role ? $role : null;
+                $roles[$roleName] = $this->role($roleName, $guard);
             }
 
             $role = $roles[$roleName];
@@ -99,12 +139,18 @@ class GrantDeclaredPermissionRolesAction
                 continue;
             }
 
-            if (! $role->hasPermissionTo($permission->key, $guard)) {
+            if (! $recordOnly && ! $role->hasPermissionTo($permission->key, $guard)) {
                 $role->givePermissionTo($permission->key);
+
+                if ($preset instanceof RolePreset) {
+                    $gained[] = $preset->value;
+                }
             }
 
             $this->recordRoleGrant($permission->key, $guard, $roleName);
         }
+
+        return $gained;
     }
 
     /**
@@ -125,16 +171,16 @@ class GrantDeclaredPermissionRolesAction
             ->where('guard_name', $guard)
             ->pluck('role_name')
             ->all();
-        $roleModel = Utils::getRoleModel();
 
-        foreach ($permission->defaultRoles as $roleName) {
+        foreach ($permission->defaultRoles as $declaredName) {
+            $roleName = RolePreset::forDeclaredName($declaredName)?->roleName() ?? $declaredName;
+
             if (in_array($roleName, $given, true)) {
                 continue;
             }
 
             if (! array_key_exists($roleName, $roles)) {
-                $role = $roleModel::query()->where('name', $roleName)->where('guard_name', $guard)->first();
-                $roles[$roleName] = $role instanceof Role ? $role : null;
+                $roles[$roleName] = $this->role($roleName, $guard);
             }
 
             $role = $roles[$roleName];
@@ -157,6 +203,16 @@ class GrantDeclaredPermissionRolesAction
 
             $this->recordRoleGrant($permission->key, $guard, $roleName);
         }
+    }
+
+    /** The role every site shares, never a role of the same name made for one site. */
+    private function role(string $name, string $guard): ?Role
+    {
+        $team = (string) config('permission.column_names.team_foreign_key', 'team_id');
+        $roles = Utils::getRoleModel()::query()->where('name', $name)->where('guard_name', $guard)->get();
+        $role = $roles->first(static fn (Model $role): bool => ($role->getAttributes()[$team] ?? null) === null);
+
+        return $role instanceof Role ? $role : null;
     }
 
     private function recordRoleGrant(string $permission, string $guard, string $roleName): void

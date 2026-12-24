@@ -4,12 +4,21 @@ declare(strict_types=1);
 
 use Capell\Admin\Filament\ListKit\Widgets\ListKitChartWidget;
 use Capell\Admin\Filament\ListKit\Widgets\ListKitStatsWidget;
+use Capell\Admin\Filament\Resources\Media\Pages\ListMedia;
+use Capell\Admin\Filament\Resources\Pages\Pages\ListPages;
+use Capell\Admin\Filament\Resources\Redirects\Pages\ManageRedirects;
+use Capell\Admin\Filament\Resources\Users\Pages\ListUsers;
 use Capell\Admin\Settings\AdminSettings;
 use Capell\Admin\Tests\Fixtures\ListKit\ListKitFixturePage;
 use Capell\Admin\Tests\Fixtures\ListKit\ListKitFixtureResource;
 use Capell\Admin\Tests\Fixtures\ListKit\RenderedListKitTiles;
+use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
+use Capell\Core\Models\Site;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Filament\Schemas\Components\Group;
+use Filament\Schemas\Components\Section;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
@@ -26,6 +35,7 @@ beforeEach(function (): void {
     Livewire::withoutLazyLoading();
     test()->actingAsAdmin();
     ListKitFixtureResource::$chartCalls = 0;
+    ListKitFixtureResource::$chartValues = null;
 });
 
 it('renders the tiles, chart, collapsed filters and one header menu on a list that adopts the kit', function (): void {
@@ -58,7 +68,7 @@ it('renders each declared tile with its count and a link carrying its filter', f
     expect(RenderedListKitTiles::counts($widget->html()))->toBe(['Everything' => '3', 'Switched off' => '1']);
 });
 
-it('marks the tiles as one compact row that scrolls sideways on a phone', function (): void {
+it('draws the tiles as one low row, which scrolls sideways on a phone', function (): void {
     PageUrl::factory()->redirect()->createOne(['status' => false]);
 
     $html = renderListKitTiles()->html();
@@ -66,7 +76,14 @@ it('marks the tiles as one compact row that scrolls sideways on a phone', functi
 
     expect(substr_count($html, ListKitStatsWidget::TILE_CLASS . '"') + substr_count($html, ListKitStatsWidget::TILE_CLASS . ' '))->toBe(2)
         ->and($html)->toMatch('/class="' . ListKitStatsWidget::TILES_CLASS . ' fi-sc-section">.*class="fi-section-content /s')
+        ->and($css)->toMatch('/\.' . ListKitStatsWidget::TILE_CLASS . ' \.fi-wi-stats-overview-stat-content \{[^}]*display: flex;/')
         ->and($css)->toMatch('/\.' . ListKitStatsWidget::TILES_CLASS . ' \.fi-section-content \{[^}]*overflow-x: auto;[^}]*scroll-snap-type: x mandatory;/');
+});
+
+it('keeps the button of closed filters in the search row, without a row of its own', function (): void {
+    $css = (string) file_get_contents(dirname(__DIR__, 4) . '/resources/css/capell-panel.css');
+
+    expect($css)->toMatch('/\.fi-ta-filters-above-content-ctn:not\(\.fi-open\):has\(\s*\+ \.fi-ta-header-toolbar[^{]*\{[^}]*height: 0;/');
 });
 
 it('opens the list showing only the rows a tile counted when its link is followed', function (): void {
@@ -114,4 +131,61 @@ it('draws the declared chart once per cache window', function (): void {
     Livewire::test(ListKitChartWidget::class, ['resource' => ListKitFixtureResource::class]);
 
     expect(ListKitFixtureResource::$chartCalls)->toBe(1);
+});
+
+/** @return Collection<int, mixed> */
+function filterFormOf(Testable $list): Collection
+{
+    return collect($list->instance()->getTableFiltersForm()->getComponents());
+}
+
+function moreFiltersOf(Testable $list): ?Section
+{
+    return filterFormOf($list)->whereInstanceOf(Section::class)->first();
+}
+
+it('keeps four filters in sight and the rest closed under "More filters"', function (string $page, array $inSight): void {
+    Site::factory()->count(2)->create();
+
+    $list = Livewire::test($page)->assertSuccessful();
+
+    expect(filterFormOf($list)->whereInstanceOf(Group::class)->map->getKey(isAbsolute: false)->values()->all())->toBe($inSight)
+        ->and(moreFiltersOf($list)?->isCollapsed())->toBeTrue();
+})->with([
+    'pages' => [ListPages::class, ['site_id', 'blueprint_id', 'publish_status', 'needs_attention']],
+    'media' => [ListMedia::class, ['collection_name', 'mime_group', 'size_band', 'model_type']],
+    'redirects' => [ManageRedirects::class, ['status_code', 'is_manual', 'site_id', 'language_id']],
+]);
+
+it('opens "More filters" while a filter inside it is in use, and that filter still works', function (): void {
+    $sites = Site::factory()->count(2)->create();
+    $kept = Page::factory()->site($sites[0])->createOne();
+    $other = Page::factory()->site($sites[1])->createOne();
+
+    $list = Livewire::test(ListPages::class)
+        ->filterTable('layout_id', $kept->layout_id)
+        ->assertCanSeeTableRecords([$kept])
+        ->assertCanNotSeeTableRecords([$other]);
+
+    expect(moreFiltersOf($list)?->isCollapsed())->toBeFalse();
+});
+
+it('shows every filter of a list that has five or fewer', function (): void {
+    expect(moreFiltersOf(Livewire::test(ListUsers::class)->assertSuccessful()))->toBeNull();
+});
+
+it('keeps the chart closed behind Figures', function (): void {
+    PageUrl::factory()->redirect()->count(3)->create();
+
+    $html = Livewire::test(ListKitChartWidget::class, ['resource' => ListKitFixtureResource::class])->html();
+
+    expect($html)->toMatch('/isCollapsed:\s+true.*?' . __('capell-admin::list_kit.figures') . '.*?Fixture chart/s');
+});
+
+it('leaves out a chart whose bars are all zero', function (): void {
+    ListKitFixtureResource::$chartValues = [0, 0.0];
+
+    Livewire::test(ListKitChartWidget::class, ['resource' => ListKitFixtureResource::class])
+        ->assertDontSeeText(__('capell-admin::list_kit.figures'))
+        ->assertDontSeeText('Fixture chart');
 });

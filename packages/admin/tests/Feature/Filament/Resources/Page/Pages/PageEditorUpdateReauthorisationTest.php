@@ -18,7 +18,7 @@ uses(CreatesAdminUser::class)
     ->group('page');
 
 beforeEach(function (): void {
-    foreach (['ViewAny:Page', 'View:Page', 'Update:Page', 'Create:Page'] as $permission) {
+    foreach (['ViewAny:Page', 'View:Page', 'Update:Page', 'Publish:Page', 'Create:Page'] as $permission) {
         Permission::findOrCreate($permission, 'web');
     }
 });
@@ -29,7 +29,7 @@ afterEach(function (): void {
 
 it('refuses every page editor update once the editor loses page update permission', function (): void {
     $page = Page::factory()->withTranslations()->createOne(['name' => 'Original Name']);
-    $editor = test()->createUserWithPermission(['View:Page', 'Update:Page']);
+    $editor = test()->createUserWithPermission(['View:Page', 'Update:Page', 'Publish:Page']);
     $editor->assignedSiteIds = collect([$page->site_id]);
 
     test()->actingAs($editor);
@@ -48,7 +48,7 @@ it('refuses every page editor update once the editor loses page update permissio
 it('refuses a lock takeover from an editor whose page update permission was revoked after opening the page', function (): void {
     $page = Page::factory()->createOne();
     $owner = test()->createUser(['name' => 'Lock Owner']);
-    $editor = test()->createUserWithPermission(['View:Page', 'Update:Page']);
+    $editor = test()->createUserWithPermission(['View:Page', 'Update:Page', 'Publish:Page']);
     $editor->assignedSiteIds = collect([$page->site_id]);
 
     Date::setTestNow('2026-05-31 10:00:00');
@@ -73,7 +73,7 @@ it('refuses a lock takeover from an editor whose page update permission was revo
 
 it('keeps updating and saving for an editor who still holds page update permission', function (): void {
     $page = Page::factory()->withTranslations()->createOne(['name' => 'Original Name']);
-    $editor = test()->createUserWithPermission(['View:Page', 'Update:Page']);
+    $editor = test()->createUserWithPermission(['View:Page', 'Update:Page', 'Publish:Page']);
     $editor->assignedSiteIds = collect([$page->site_id]);
 
     test()->actingAs($editor);
@@ -92,7 +92,7 @@ it('keeps updating and saving for an editor who still holds page update permissi
 it('keeps a locked-out editor who still holds page update permission in the read-only editor until they take over', function (): void {
     $page = Page::factory()->createOne();
     $owner = test()->createUser(['name' => 'Lock Owner']);
-    $editor = test()->createUserWithPermission(['View:Page', 'Update:Page']);
+    $editor = test()->createUserWithPermission(['View:Page', 'Update:Page', 'Publish:Page']);
     $editor->assignedSiteIds = collect([$page->site_id]);
 
     Date::setTestNow('2026-05-31 10:00:00');

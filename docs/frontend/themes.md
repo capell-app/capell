@@ -15,7 +15,7 @@ The optional [Layout Builder package](https://docs.capell.app/packages/layout-bu
 1. Admin installs a package, creates an available theme definition, or creates a custom theme record.
 2. The package registers `ThemeDefinitionData` with `ThemeRegistry`.
 3. The installed `themes.key` points at the registered definition key.
-4. Sites either use the global default theme or an explicit `sites.theme_id`.
+4. Each site names its theme in `sites.theme_id`. The default theme is the one a new site starts with.
 5. Frontend context resolves the current site, page, layout, and theme before Blade renders.
 6. The `RenderHookLocation::HeadClose` hook resolves the active preset through `ResolveThemeRuntimeAction` and adds the theme-token stylesheet when available.
 7. The frontend response pipeline builds hydrated public render data and produces public HTML through the configured response renderer.

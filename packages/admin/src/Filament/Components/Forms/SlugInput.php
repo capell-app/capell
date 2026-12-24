@@ -37,6 +37,8 @@ class SlugInput extends TextInput
 
     protected ?Closure $visitLinkRoute = null;
 
+    protected bool|Closure $isVisitLinkVisible = true;
+
     protected string|Closure|null $visitLinkLabel = null;
 
     protected ?Closure $slugInputModelName = null;
@@ -72,6 +74,14 @@ class SlugInput extends TextInput
     public function slugInputVisitLinkRoute(?Closure $visitLinkRoute): static
     {
         $this->visitLinkRoute = $visitLinkRoute;
+
+        return $this;
+    }
+
+    /** Whether the address is a link. When it is not, it shows as plain text. */
+    public function slugInputVisitLinkVisible(bool|Closure $condition = true): static
+    {
+        $this->isVisitLinkVisible = $condition;
 
         return $this;
     }
@@ -164,6 +174,10 @@ class SlugInput extends TextInput
     {
         $recordSlug = $this->getRecordSlug();
         if ($recordSlug === null || $recordSlug === '') {
+            return null;
+        }
+
+        if ($this->evaluate($this->isVisitLinkVisible) !== true) {
             return null;
         }
 

@@ -62,7 +62,7 @@ The install edits only a User model close to Laravel's own. When yours has a tra
 
 Laravel's welcome page is replaced by Capell's home page. When its route is named `home`, as Laravel's own sign-in pages expect, a redirect at `/home` keeps the name, so `route('home')` still works there. A `/` route you wrote yourself stays as it is and is served instead of Capell's home page.
 
-Then run `php artisan capell:install`. The site type you choose sets the packages; to name them yourself, pass `--packages`. Pass an existing account's email address with `--admin-email` when that person should become the global administrator and default author:
+Then run `php artisan capell:install`. `--site-type` sets the packages; to name them yourself, pass `--packages`. Pass an existing account's email address with `--admin-email` when that person should become the global administrator and default author:
 
 ```bash
 php artisan capell:install \
@@ -85,9 +85,11 @@ php artisan capell:install --panel=backoffice --admin-email=you@example.com
 
 `--panel` takes the panel ID, the provider class or the provider file in `app/Providers/Filament`. `--admin-email` must name an account that already exists: it gets Capell's Administrator role on every site, and the install never creates accounts.
 
-The install changes two of your files: it adds `->plugin(CapellAdminPlugin::make()->embedded())` and its import to that panel provider, and sets `CAPELL_PANEL_MODE=embedded` in `.env`. It leaves your User model, your roles and permission tables, your existing users' details and passwords, your theme and your `/` route alone. Capell's roles are kept in its own `capell_role_assignments` table, so your other accounts can reach your panel but not Capell's screens until they are given a Capell role.
+The install changes two of your files: it adds `->plugin(CapellAdminPlugin::make()->embedded())` and its import to that panel provider, and sets `CAPELL_PANEL_MODE=embedded` and `CAPELL_REFUSE_ACCOUNTS_WITHOUT_POLICY=false` in `.env`. It leaves your User model, your roles and permission tables, your existing users' details and passwords, your theme and your `/` route alone. Capell's roles are kept in its own `capell_role_assignments` table, so your other accounts can reach your panel but not Capell's screens until they are given a Capell role.
 
-It installs Core and Admin only, so it cannot be combined with `--force`, `--demo`, `--theme`, `--site-type` or `--packages`; add themes and extensions from Admin afterwards. It does not build frontend assets: run `php artisan capell:frontend-after-install --apply` when the application serves Capell pages. `--plan` lists every file and table the install would change without changing anything. Running the command again reports that Capell is already installed and changes nothing. If the provider already registers Capell, or its `panel()` method is not a single `return $panel->...` chain, the command stops and asks you to add the plugin line by hand.
+Afterwards, add Capell's views to your panel theme and build it, or its screens open without their styles: see [Add Capell to an existing Filament panel](../admin/embedded-panel.md#set-it-up).
+
+It installs Core and Admin only, so it cannot be combined with `--force`, `--demo`, `--theme`, `--site-type` or `--packages`; add themes and extensions from Admin afterwards. Visitors see no Capell pages until you follow [Show pages to visitors](../admin/embedded-panel.md#show-pages-to-visitors). `--plan` lists every file and table the install would change without changing anything. Running the command again reports that Capell is already installed and changes nothing. If the provider already registers Capell, or its `panel()` method is not a single `return $panel->...` chain, the command stops and asks you to add the plugin line by hand.
 
 ## Manual package selection
 
@@ -116,13 +118,11 @@ This is a Core/Admin installation, not a headless CMS product and not a public c
 
 ## What the install asks and changes
 
-The default install asks three questions:
+The default install asks one question: your **email**. An existing account with that address is used as it is. Otherwise install creates your account, with a generated password, and ends with a one-time sign-in link. Signing in opens **Set up your site**, where you name the site and say what it is for. Once setup is finished or skipped, signing in opens the homepage editor until someone has edited the home page.
 
-1. **What is the site called?** Defaults to `APP_NAME`.
-2. **What are you building?** Brochure, Blog, Product or app site, Help centre, or Agency, multi-site. It sets the packages, the free extensions that suit it and the theme: the free Blog theme for a blog, the free Foundation theme for the others. You can change the theme later in the admin.
-3. **Email.** An existing account with that address is used as it is. Otherwise install creates your account, with a generated password, and ends with a one-time sign-in link. Signing in opens the homepage editor until someone has edited the home page.
+It installs the Brochure site type. Choose another with `--site-type`: Blog, Product or app site, Help centre, or Agency, multi-site. The type sets the packages, the free extensions that suit it and the theme: the free Blog theme for a blog, the free Foundation theme for the others. You can change the theme later in the admin. `--site-name` names the site without asking, for an install nobody sets up by hand.
 
-The install starts as soon as the third question is answered, and prints what it is installing. Over a site that already holds data it asks first. Sample content is added only when you pass `--demo`.
+The install starts as soon as you give the email, and prints what it is installing. Over a site that already holds data it asks first. Sample content is added only when you pass `--demo`.
 
 ### Site address
 

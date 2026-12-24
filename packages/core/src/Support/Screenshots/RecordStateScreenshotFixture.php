@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Capell\Core\Support\Screenshots;
 
-use Capell\Core\Enums\MediaCollectionEnum;
 use Capell\Core\Models\AssetAttachment;
 use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Layout;
@@ -213,8 +212,8 @@ final class RecordStateScreenshotFixture
         if ($media instanceof Media) {
             throw_if(
                 $media->trashed()
-                    || $media->model_type !== $page->getMorphClass()
-                    || (string) $media->model_id !== (string) $page->getKey()
+                    || $media->model_type !== (new Site)->getMorphClass()
+                    || (string) $media->model_id !== (string) $page->site_id
                     || data_get($media->custom_properties, self::FixtureMarkerKey) !== self::FixtureMarkerValue,
                 RuntimeException::class,
                 'The record-state screenshot media identity is already owned by another record.',
@@ -242,7 +241,8 @@ final class RecordStateScreenshotFixture
         throw_if($contents === false, ModelNotFoundException::class, 'The screenshot seed image could not be read.');
 
         $media->fill([
-            'collection_name' => MediaCollectionEnum::Image->value,
+            // Kept in the site's library: a photo that belongs to a page counts as used there.
+            'collection_name' => 'uploads',
             'name' => 'Unused editorial image',
             'file_name' => 'record-state-image.svg',
             'mime_type' => 'image/svg+xml',
@@ -254,8 +254,8 @@ final class RecordStateScreenshotFixture
             'generated_conversions' => [],
             'responsive_images' => [],
             'order_column' => 0,
-            'model_type' => $page->getMorphClass(),
-            'model_id' => $page->getKey(),
+            'model_type' => (new Site)->getMorphClass(),
+            'model_id' => $page->site_id,
         ])->save();
 
         Storage::disk($media->disk)->put($media->getKey() . '/' . $media->file_name, $contents);

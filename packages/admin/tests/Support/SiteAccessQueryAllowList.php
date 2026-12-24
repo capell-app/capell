@@ -72,9 +72,6 @@ final class SiteAccessQueryAllowList
                 'firstRunChecklistHidden|$actor->newQuery()->whereKey($actor->getKey())->value(self::COLUMN)',
                 'merge|$actor->newQuery()->whereKey($actor->getKey())',
             ],
-            // A media file is in use when any content, on any site, references it;
-            // counting only the actor's visible sites would let the library trash
-            // a file another site still displays.
             // Existence only, to tell a deleted site from a site the owner may not import into; the
             // permission check then runs in that site's permission scope.
             'packages/admin/src/Actions/Transfers/EnsureImportOwnerAdmittedAction.php' => ['handle|' . Site::class . '::query()->whereKey((int) $siteId)->exists()'],
@@ -83,7 +80,6 @@ final class SiteAccessQueryAllowList
             'packages/admin/src/Filament/Resources/Media/Tables/MediaTable.php' => [
                 'whereMissingCredit|$query->whereDoesntHave(\'translations\', fn(Illuminate\\Database\\Eloquent\\Builder $translations): Illuminate\\Database\\Eloquent\\Builder => $translations->whereNotNull(\'meta->credit\')->where(\'meta->credit\', \'!=\', \'\'))',
             ],
-            'packages/admin/src/Actions/Media/RepairMediaHealthAction.php' => ['deleteUnused|$media->assetRelations()->exists()'],
             // Compensation checks the captured primary key for any surviving owner,
             // including a trashed row or an owner outside the actor's current grants.
             // Scoping this existence check could delete another site's live files.
@@ -129,12 +125,13 @@ final class SiteAccessQueryAllowList
             'packages/admin/src/Actions/GrantDeclaredPermissionRolesAction.php' => [
                 'handle|' . DB::class . '::table($table)->where(\'guard_name\', $guard)->pluck(\'package\', \'permission\')->all()',
                 'handle|' . DB::class . '::table($table)->insert([\'package\' => $package, \'permission\' => $permission->key, \'guard_name\' => $guard, \'granted_at\' => now()])',
-                'grant|$roleModel::query()->where(\'name\', $roleName)->where(\'guard_name\', $guard)->first()',
                 'handle|' . DB::class . '::table($table)->where(\'guard_name\', $guard)->pluck(\'granted_at\', \'permission\')->all()',
-                'grantToRolesCreatedSince|$roleModel::query()->where(\'name\', $roleName)->where(\'guard_name\', $guard)->first()',
+                'handle|' . Utils::class . '::getPermissionModel()::query()->where(\'guard_name\', $guard)->get()->pluck(\'created_at\', \'name\')->all()',
+                'role|' . Utils::class . '::getRoleModel()::query()->where(\'name\', $name)->where(\'guard_name\', $guard)->get()',
                 'recordRoleGrant|' . DB::class . '::table($table)->insertOrIgnore([\'permission\' => $permission, \'guard_name\' => $guard, \'role_name\' => $roleName, \'granted_at\' => now()])',
             ],
             'packages/admin/src/Actions/GrantAdministratorPackageDefaultsAction.php' => [
+                'handle|' . Utils::class . '::getPermissionModel()::query()->where(\'guard_name\', $guard)->whereIn(\'name\', array_keys($shipped))->get()->pluck(\'created_at\', \'name\')->all()',
                 'give|' . DB::class . '::table($recordTable)->where(\'guard_name\', $guard)->where(\'role_name\', $roleName)->pluck(\'permission\')->all()',
                 'give|' . DB::class . '::table($recordTable)->insertOrIgnore([\'permission\' => $permission, \'guard_name\' => $guard, \'role_name\' => $roleName, \'granted_at\' => now()])',
                 'role|' . Utils::class . '::getRoleModel()::query()->where(\'name\', $name)->where(\'guard_name\', $guard)->get()',
@@ -151,7 +148,15 @@ final class SiteAccessQueryAllowList
                 // no site content and is a system provisioning operation.
                 'grantSuperAdminPermissions|$tenantModel::query()->pluck($this->modelKeyName($tenantModel))',
             ],
-            'packages/admin/src/Actions/Diagnostics/CheckAdminPanelAccessAction.php' => ['handle|$userModel::query()->limit(250)->get()->all()', 'handle|$roleModel::query()->where(\'name\', $roleName)->where(\'guard_name\', $guard)->pluck($rolePrototype->getKeyName())', 'handle|' . DB::class . '::table($pivotTable)->whereIn(\'role_id\', $roleIds)->where(\'model_type\', $userMorphType)->count()'],
+            'packages/admin/src/Actions/Diagnostics/CheckAdminPanelAccessAction.php' => ['handle|$userModel::query()->limit(250)->get()->all()', 'handle|$roleModel::query()->where(\'name\', $roleName)->where(\'guard_name\', $guard)->pluck($rolePrototype->getKeyName())', 'handle|' . DB::class . '::table($pivotTable)->whereIn(\'role_id\', $roleIds)->where(\'model_type\', $userMorphType)->count()',
+                // Inside a host's panel the doctor counts the people given a Capell role, on any site.
+                'embeddedAccess|' . RoleAssignment::class . '::query()->where(\'assignable_type\', $userPrototype->getMorphClass())->distinct()->limit(250)->pluck(\'assignable_id\')->all()',
+                'embeddedAccess|$userPrototype->newQuery()->whereKey($holders)->get()',
+            ],
+            // Reads only which site the opened record is on; the answer is dropped unless the person has a role there.
+            'packages/admin/src/Support/SitePermissionScopeResolver.php' => [
+                'openedRecordSiteId|$model::query()->withoutGlobalScopes()->where($resource::getRecordRouteKeyName() ?? (new $model())->getRouteKeyName(), $key)->first()',
+            ],
             // This authorised provisioning transaction locks its selected site, then
             // diffs only configured user morphs. Unrelated model pivots stay intact.
             'packages/admin/src/Actions/Sites/SyncSitePermissionsAction.php' => [
@@ -260,7 +265,7 @@ final class SiteAccessQueryAllowList
                 'lockWriteTargets|' . DB::class . ('::table(' . TableName::class . '::resolve(\'page_term\'))->where(\'page_id\', $pageId)->lockForUpdate()->get()')],
             'packages/admin/src/Filament/Resources/Pages/PageResource.php' => [
                 // Filament's parent global-search query is already SiteAccess-scoped; these relations only hydrate the pages it returns.
-                'getGlobalSearchEloquentQuery|parent::getGlobalSearchEloquentQuery()->with([\'site:id,name,default,language_id\', \'translations\', \'blueprint:id,name\', \'ancestors\', \'pageUrls\'])->withCount([\'children\' => fn(Illuminate\Database\Eloquent\Builder $query): Illuminate\Database\Eloquent\Builder => ' . SiteAccess::class . '::current()->scope($query), \'pageUrls\'])',
+                'getGlobalSearchEloquentQuery|parent::getGlobalSearchEloquentQuery()->with([\'site:id,name,default,language_id\', \'translations\', \'blueprint:id,name\', \'pageUrls\'])->withCount(\'pageUrls\')->when(static::hasPageHierarchy(), fn(Illuminate\Database\Eloquent\Builder $query): Illuminate\Database\Eloquent\Builder => $query->with(\'ancestors\')->withCount([\'children\' => fn(Illuminate\Database\Eloquent\Builder $query): Illuminate\Database\Eloquent\Builder => ' . SiteAccess::class . '::current()->scope($query)]))',
             ],
             'packages/admin/src/Filament/Resources/Sites/SiteResource.php' => [
                 // Filament's parent global-search query is already SiteAccess-scoped; the translations only hydrate the sites it returns.
@@ -279,6 +284,8 @@ final class SiteAccessQueryAllowList
                 'recordSavedAt|$this->record->translations()->latest(\'updated_at\')->first()?->getAttribute(\'updated_at\')',
             ],
             'packages/admin/src/Filament/Resources/Pages/Tables/PagesTable.php' => [
+                // Orders the scoped pages by the name of their own parent, which each row already shows; no row is added.
+                'applyParentSort|$page->newQueryWithoutScopes()->from($page->getTable(), \'parent_page\')->select(\'parent_page.name\')->whereColumn(\'parent_page.id\', $page->qualifyColumn(\'parent_id\'))->limit(1)',
                 // The caller supplies the scoped PageResource query; translation predicates stay correlated to those pages.
                 'applyNameSearch|$query->where(\'name\', \'like\', sprintf(\'%%%s%%\', $search))->orWhereHas(\'translations\', fn(Illuminate\Contracts\Database\Eloquent\Builder $query): Illuminate\Contracts\Database\Eloquent\Builder => $query->where(\'title\', \'like\', sprintf(\'%%%s%%\', $search)))',
                 // Only global language names/codes are returned; the site predicate selects definitions without returning site data.
@@ -319,14 +326,6 @@ final class SiteAccessQueryAllowList
     }
 })->latest(\'issued_at\')->latest()',
             ],
-            'packages/admin/src/Data/Pages/PageAvailabilityData.php' => [
-                // The supplied page is authorised by its Admin caller; pageUrls is bounded to that exact page morph/key.
-                'fromPage|$page->pageUrls()->get()',
-            ],
-            'packages/admin/src/Data/Pages/PageRelationshipCountsData.php' => [
-                // The supplied record is authorised by its Admin caller; only that record's own addresses are counted.
-                'fromPage|$page->pageUrls()->count()',
-            ],
             'packages/admin/src/Filament/Imports/RedirectImporter.php' => [
                 // This is a LanguageSelect query returning global language definitions only; its site predicate exposes no site content or count.
                 'getOptionsFormComponents|$query->whereHas(\'sites\', fn(Illuminate\Contracts\Database\Eloquent\Builder $query): Illuminate\Contracts\Database\Eloquent\Builder => $query->where(' . TableName::class . '::resolve(\'sites\') . \'.id\', $siteId))',
@@ -362,6 +361,10 @@ final class SiteAccessQueryAllowList
             'packages/admin/src/Support/Users/RolesHeldElsewhere.php' => [
                 // One person's assignments on sites the viewer's SiteAccess query does not return; read only for someone who sees every site.
                 'goneSiteRows|' . DB::class . '::table((string) config(\'permission.table_names.model_has_roles\', \'model_has_roles\'))->whereIn(\'model_type\', array_values(array_unique([$person::class, $person->getMorphClass()])))->where(\'model_id\', $person->getKey())->whereNotNull($team)->whereNotIn($team, ' . SiteAccess::class . '::forActor($viewer, acrossAssignedSites: true)->query(' . Site::class . "::class)->select('id')->toBase())",
+            ],
+            'packages/admin/src/Support/Users/ListedRoles.php' => [
+                // Role assignments of the people the scoped Users list shows; the same method then keeps only the viewer's SiteAccess sites.
+                'assignments|' . DB::class . '::connection($person->getConnectionName())->table($pivot)->whereIn($pivot . \'.model_type\', array_values(array_unique([$person::class, $person->getMorphClass()])))',
             ],
             'packages/admin/src/Support/Users/PersonSiteRoles.php' => [
                 // One person's role names on the sites the viewer may see: the site ids come from the viewer's SiteAccess query in seenBy().

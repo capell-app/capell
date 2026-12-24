@@ -7,6 +7,7 @@ namespace Capell\Admin\Filament\Resources\Media\Tables;
 use Capell\Admin\Actions\Blueprints\UpdateBlueprintAction;
 use Capell\Admin\Actions\Media\BuildMediaHealthIndexAction;
 use Capell\Admin\Actions\Media\BuildMediaHealthStateAction;
+use Capell\Admin\Actions\Media\DescribeMediaReviewAction;
 use Capell\Admin\Actions\Media\ResolvePublicMediaLinkAction;
 use Capell\Admin\Actions\ReplaceMediaFileAction;
 use Capell\Admin\Enums\MediaHealthIssueEnum;
@@ -19,7 +20,9 @@ use Capell\Admin\Filament\Components\Tables\Columns\IdentifierColumn;
 use Capell\Admin\Filament\Components\Tables\Columns\NameColumn;
 use Capell\Admin\Filament\Contracts\HasTableLayoutPreference;
 use Capell\Admin\Filament\Contracts\TableConfigurator;
+use Capell\Admin\Filament\ListKit\ListKit;
 use Capell\Admin\Filament\Resources\Blueprints\BlueprintResource;
+use Capell\Admin\Filament\Resources\Blueprints\Tables\BlueprintsTable;
 use Capell\Admin\Filament\Resources\Languages\LanguageResource;
 use Capell\Admin\Filament\Resources\Media\Actions\RepairMediaHealthBulkAction;
 use Capell\Admin\Filament\Resources\Media\Actions\SetMediaDetailsBulkAction;
@@ -28,8 +31,11 @@ use Capell\Admin\Filament\Resources\Redirects\RedirectResource;
 use Capell\Admin\Filament\Resources\Themes\Tables\ThemesTable;
 use Capell\Admin\Filament\Resources\Themes\ThemeResource;
 use Capell\Admin\Support\AdminSurfaceLookup;
+use Capell\Admin\Support\Media\LibraryUploadRule;
 use Capell\Admin\Support\Media\MediaDisplay;
+use Capell\Admin\Support\Media\MediaOwnerUsage;
 use Capell\Admin\Support\Permissions\CapellAbility;
+use Capell\Admin\Support\Users\AccountQuestionMemo;
 use Capell\Core\Contracts\Pageable;
 use Capell\Core\Data\Database\SqlFragment;
 use Capell\Core\Data\Media\ExternalVideoData;
@@ -44,7 +50,7 @@ use Capell\Core\Models\TermPropertyValue;
 use Capell\Core\Models\Theme;
 use Capell\Core\Support\Browser\ClipboardScript;
 use Capell\Core\Support\Media\ExternalVideoUrl;
-use Capell\Core\Support\Media\StorableUploadRule;
+use Capell\Core\Support\Media\MediaUse;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Capell\Core\Support\Properties\PropertyMediaUsage;
 use Filament\Actions\Action;
@@ -68,6 +74,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Foundation\Auth\User;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Js;
@@ -90,6 +97,7 @@ class MediaTable implements TableConfigurator
             ->modifyQueryUsing(self::withTrackedUsageCount(...))
             ->columns($grid ? static::getGridColumns() : static::getTableColumns())
             ->filtersLayout(FiltersLayout::AboveContentCollapsible)
+            ->filtersFormSchema(ListKit::fewFilters(...))
             ->filters([
                 SelectFilter::make('collection_name')
                     ->label(__('capell-admin::table.collection'))
@@ -298,8 +306,8 @@ class MediaTable implements TableConfigurator
 
         // The list kit passes a model-agnostic builder; it is always the media query.
         return match ($value) { // @phpstan-ignore return.type (the list kit builder is always the media query)
-            'used' => self::whereTrackedUsageExists($query), // @phpstan-ignore argument.type (the list kit builder is always the media query)
-            'unused' => self::whereTrackedUsageDoesNotExist($query), // @phpstan-ignore argument.type (the list kit builder is always the media query)
+            'used' => MediaUse::whereUsed($query), // @phpstan-ignore argument.type (the list kit builder is always the media query)
+            'unused' => MediaUse::whereUnused($query), // @phpstan-ignore argument.type (the list kit builder is always the media query)
             default => $query,
         };
     }
@@ -362,7 +370,7 @@ class MediaTable implements TableConfigurator
                     ->extraImgAttributes(['loading' => 'lazy', 'alt' => '']),
                 TextColumn::make('name')
                     ->label(__('capell-admin::table.name'))
-                    ->state(fn (Media $record): string => MediaDisplay::fileName($record) !== '' ? MediaDisplay::fileName($record) : (string) $record->name)
+                    ->state(MediaDisplay::name(...))
                     ->weight(FontWeight::Medium)
                     ->searchable(['name', 'file_name'])
                     ->sortable()
@@ -413,7 +421,6 @@ class MediaTable implements TableConfigurator
                 ->toggleable(),
             NameColumn::make('name')
                 ->label(__('capell-admin::table.name'))
-                ->description(fn (Media $record): string => MediaDisplay::fileName($record))
                 ->searchable(['name', 'file_name'])
                 ->copyable()
                 ->copyableState(fn (Media $record): string => $record->file_name)
@@ -464,7 +471,7 @@ class MediaTable implements TableConfigurator
                 ->getStateUsing(fn (Media $record): int => (int) $record->getAttribute('tracked_usage_count'))
                 ->formatStateUsing(fn (Media $record, int $state): string => $state === 0
                     ? self::zeroUsageLabel($record)
-                    : trans_choice('capell-admin::media.usage_count', $state, ['count' => $state]))
+                    : self::usageLabel($record))
                 ->tooltip(fn (int $state): string => $state === 0
                     ? self::noTrackedUsageTooltip()
                     : trans_choice('capell-admin::table.asset_usage_count_tooltip', $state, ['count' => $state]))
@@ -494,9 +501,12 @@ class MediaTable implements TableConfigurator
 
         $type = class_basename($model::class);
 
-        $name = $model->getAttribute('name') !== null && $model->getAttribute('name') !== ''
-            ? (string) $model->getAttribute('name')
-            : ($model->getAttribute('title') !== null && $model->getAttribute('title') !== '' ? (string) $model->getAttribute('title') : '#' . $model->getKey());
+        // An address has neither a name nor a title.
+        $named = array_find(
+            ['name', 'title'],
+            static fn (string $attribute): bool => $model->hasAttribute($attribute) && filled($model->getAttribute($attribute)),
+        );
+        $name = $named === null ? '#' . $model->getKey() : (string) $model->getAttribute($named);
 
         return (string) __('capell-admin::media.used_in_label', ['type' => Str::headline($type), 'name' => $name]);
     }
@@ -541,39 +551,11 @@ class MediaTable implements TableConfigurator
      * @param  Builder<Media>  $query
      * @return Builder<Media>
      */
-    protected static function whereTrackedUsageExists(Builder $query): Builder
-    {
-        $subqueries = self::trackedUsageExistenceSubqueries($query);
-
-        return $query->where(function (Builder $used) use ($subqueries): void {
-            foreach ($subqueries as $subquery) {
-                $used->orWhereExists($subquery);
-            }
-        });
-    }
-
-    /**
-     * @param  Builder<Media>  $query
-     * @return Builder<Media>
-     */
-    protected static function whereTrackedUsageDoesNotExist(Builder $query): Builder
-    {
-        foreach (self::trackedUsageExistenceSubqueries($query) as $subquery) {
-            $query->whereNotExists($subquery);
-        }
-
-        return $query;
-    }
-
-    /**
-     * @param  Builder<Media>  $query
-     * @return Builder<Media>
-     */
     protected static function withTrackedUsageCount(Builder $query): Builder
     {
         $media = $query->getModel();
 
-        $counts = [self::trackedUsageCountSubquery($query), ...PropertyMediaUsage::correlatedCounts(
+        $counts = [self::trackedUsageCountSubquery($query), MediaOwnerUsage::subquery($query)->selectRaw('COUNT(*)'), ...PropertyMediaUsage::correlatedCounts(
             $query,
             SiteAccess::current()->query(PagePropertyValue::class),
             SiteAccess::current()->query(TermPropertyValue::class),
@@ -591,37 +573,14 @@ class MediaTable implements TableConfigurator
             array_values(array_merge(...array_map(static fn (QueryBuilder $count): array => $count->getBindings(), $counts))),
         )->applySelect($query->getQuery());
 
-        return $query;
-    }
+        $ownerUsage = MediaOwnerUsage::subquery($query)->selectRaw('COUNT(*)');
 
-    /**
-     * Asset attachments plus pages and terms whose property values use the media item.
-     *
-     * @param  Builder<Media>  $query
-     * @return list<QueryBuilder>
-     */
-    protected static function trackedUsageExistenceSubqueries(Builder $query): array
-    {
-        return [self::trackedUsageSubquery($query), ...PropertyMediaUsage::correlatedExistence(
-            $query,
-            SiteAccess::current()->query(PagePropertyValue::class),
-            SiteAccess::current()->query(TermPropertyValue::class),
-        )];
-    }
+        new SqlFragment(
+            '(' . $ownerUsage->toSql() . ') as ' . $query->getQuery()->getGrammar()->wrap('owner_usage_count'),
+            array_values($ownerUsage->getBindings()),
+        )->applySelect($query->getQuery());
 
-    /**
-     * @param  Builder<Media>  $query
-     */
-    protected static function trackedUsageSubquery(Builder $query): QueryBuilder
-    {
-        $attachments = new AssetAttachment;
-
-        return SiteAccess::current()->scopeAssetAttachments(
-            SiteAccess::current()->query(AssetAttachment::class)
-                ->selectRaw('1')
-                ->where($attachments->qualifyColumn('asset_type'), $query->getModel()->getMorphClass())
-                ->whereColumn($attachments->qualifyColumn('asset_id'), $query->qualifyColumn($query->getModel()->getKeyName())),
-        )->toBase();
+        return MediaUse::selectIsUsed($query);
     }
 
     /** @param Builder<Media> $query */
@@ -647,6 +606,10 @@ class MediaTable implements TableConfigurator
     /** An item attached to a record is in use there, so say only that it is not used anywhere else. */
     protected static function zeroUsageLabel(Media $media): string
     {
+        if ((bool) $media->getAttribute('is_used')) {
+            return (string) __('capell-admin::media_usage.used_out_of_sight');
+        }
+
         if (self::getOwnerLabel($media) === null) {
             return self::noTrackedUsageLabel();
         }
@@ -686,6 +649,7 @@ class MediaTable implements TableConfigurator
             ->modalContent(fn (Media $record): View => view('capell-admin::filament.resources.media.preview', [
                 'previewUrl' => $record->isImage() ? self::previewUrl($record) : null,
                 'name' => (string) $record->name,
+                'notice' => self::reviewNotice($record),
                 'details' => [
                     (string) __('capell-admin::table.file_type') => (string) $record->mime_type,
                     (string) __('capell-admin::media.size_filter') => Number::fileSize((int) $record->size),
@@ -700,7 +664,11 @@ class MediaTable implements TableConfigurator
     {
         $usage = (int) $media->getAttribute('tracked_usage_count');
 
-        return $usage === 0 ? self::zeroUsageLabel($media) : trans_choice('capell-admin::media.usage_count', $usage, ['count' => $usage]);
+        return match (true) {
+            $usage === 0 => self::zeroUsageLabel($media),
+            $usage === 1 && $media->model instanceof Pageable && (int) $media->getAttribute('owner_usage_count') === 1 => (string) __('capell-admin::media_usage.used_on_one_page'),
+            default => trans_choice('capell-admin::media.usage_count', $usage, ['count' => $usage]),
+        };
     }
 
     /** Unused is already said by the usage badge, so it is not a health issue on a card. */
@@ -713,14 +681,34 @@ class MediaTable implements TableConfigurator
             : MediaHealthIssueEnum::tryFrom($health);
     }
 
+    /** Who can change a file visitors see, for somebody who may look at it but not publish there. */
+    private static function reviewNotice(Media $media): ?string
+    {
+        $user = auth()->user();
+
+        if (! $user instanceof User || ! Gate::allows('awaitsPublisher', $media)) {
+            return null;
+        }
+
+        // Asked for the button, whether it is switched off, and its tooltip.
+        ['notice' => $notice] = AccountQuestionMemo::remember('media review notice', [$user], [(int) $media->getKey(), app()->getLocale()], static fn (): array => [
+            'notice' => Gate::denies('update', $media) ? DescribeMediaReviewAction::run($media, $user) : null,
+        ]);
+
+        return $notice;
+    }
+
     private static function replaceFileAction(): Action
     {
         return Action::make('replace-file')
             ->label(__('capell-admin::media.replace_file'))
             ->icon(Heroicon::OutlinedArrowUpTray)
             ->color('gray')
-            ->authorize(fn (Media $record): bool => Gate::allows('update', $record))
-                    // A linked video has no stored file to replace.
+            // Shown but switched off when only the review stands in the way, so it can say whom to ask.
+            ->authorize(fn (Media $record): bool => Gate::allows('update', $record) || self::reviewNotice($record) !== null)
+            ->disabled(fn (Media $record): bool => self::reviewNotice($record) !== null)
+            ->tooltip(fn (Media $record): ?string => self::reviewNotice($record))
+            // A linked video has no stored file to replace.
             ->visible(fn (Media $record): bool => $record->isFileBacked())
             ->schema([
                 Text::make(__('capell-admin::media.replacement_metadata_notice')),
@@ -730,8 +718,10 @@ class MediaTable implements TableConfigurator
                     ->disk('local')
                     ->directory('media-replacements')
                     ->preventFilePathTampering()
-                    ->rule(new StorableUploadRule)
+                    ->rule(new LibraryUploadRule)
+                    ->maxSize(LibraryUploadRule::maximumKilobytes())
                     ->label(__('capell-admin::media.replacement_file'))
+                    ->helperText(__('capell-admin::media.upload_file_limit', ['limit' => LibraryUploadRule::maximumSize()]))
                     ->required(),
             ])
             ->action(function (Media $record, array $data): void {
@@ -824,11 +814,12 @@ class MediaTable implements TableConfigurator
             ->label(__('capell-admin::button.edit_theme'))
             ->authorize(fn (): bool => CapellAbility::allows(ResourceEnum::Theme->permission('update')))
             ->schema(fn (Schema $schema, Media $record): Schema => ThemeResource::form($schema->record($record->model)))
-            ->fillForm(fn (Media $record): array => $record->model instanceof Theme ? $record->model->attributesToArray() : [])
+            ->fillForm(fn (Media $record): array => $record->model instanceof Theme
+                ? ThemesTable::editorRecordData($record->model, $record->model->attributesToArray())
+                : [])
             ->modalHeading(fn (Media $record): string => $record->model instanceof Theme ? $record->model->name : '')
             ->slideOver()
             ->modalWidth(Width::ScreenLarge)
-            ->mutateDataUsing(fn (array $data, Media $record): array => $record->model instanceof Theme ? ThemesTable::editorRecordData($record->model, $data) : $data)
             ->action(fn (Media $record, array $data): mixed => $record->model instanceof Theme ? $record->model->update($data) : null)
             ->hidden(fn (Media $record): bool => ! $record->model instanceof Theme || $record->model->trashed());
     }
@@ -839,7 +830,9 @@ class MediaTable implements TableConfigurator
             ->label(__('capell-admin::button.edit_blueprint'))
             ->authorize(fn (): bool => CapellAbility::allows(ResourceEnum::Blueprint->permission('update')))
             ->schema(fn (Schema $schema, Media $record): Schema => BlueprintResource::form($schema->record($record->model)))
-            ->fillForm(fn (Media $record): array => $record->model instanceof Blueprint ? $record->model->attributesToArray() : [])
+            ->fillForm(fn (Media $record): array => $record->model instanceof Blueprint
+                ? [...$record->model->attributesToArray(), 'type' => BlueprintsTable::recordTypeName($record->model)]
+                : [])
             ->modalHeading(fn (Media $record): string => $record->model instanceof Blueprint ? $record->model->name : '')
             ->slideOver()
             ->modalWidth(Width::ScreenLarge)
@@ -849,7 +842,7 @@ class MediaTable implements TableConfigurator
                     return $data;
                 }
 
-                $data['type'] = $record->model->type->getLabel();
+                $data['type'] = BlueprintsTable::recordTypeName($record->model);
 
                 return $data;
             })
@@ -890,7 +883,7 @@ class MediaTable implements TableConfigurator
     {
         return Action::make('edit-owner-redirect')
             ->label(__('capell-admin::generic.edit_redirect'))
-            ->authorize(fn (): bool => CapellAbility::allows(ResourceEnum::Redirect->permission('update')))
+            ->authorize(fn (Media $record): bool => $record->model instanceof PageUrl && Gate::allows('update', $record->model))
             ->schema(fn (Schema $schema, Media $record): Schema => RedirectResource::form($schema->record($record->model)))
             ->fillForm(fn (Media $record): array => $record->model instanceof PageUrl ? $record->model->attributesToArray() : [])
             ->modalHeading(fn (Media $record): string => $record->model instanceof PageUrl ? $record->model->url : '')

@@ -40,6 +40,18 @@ final class PublicLivewireScripts
     }
 
     /**
+     * Whether this HTML holds a Livewire component and nothing that starts it: neither Livewire's script
+     * tag nor the settings a host prints when it bundles Livewire itself.
+     */
+    public static function missingFrom(string $html): bool
+    {
+        return str_contains($html, 'wire:snapshot')
+            && preg_match('#<[a-z](?:[^<>"\']|"[^"]*+"|\'[^\']*+\')*?\swire:snapshot\s*=#i', $html) !== 0
+            && preg_match('#<script\\b[^>]*\\bdata-update-uri\\s*=#i', $html) !== 1
+            && preg_match('#<script\\b[^>]*>\\s*window\\.livewireScriptConfig\\s*=#i', $html) !== 1;
+    }
+
+    /**
      * @param  array<string, mixed>  $options
      */
     public static function render(array $options = []): string

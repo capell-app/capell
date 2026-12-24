@@ -87,6 +87,7 @@ use Capell\Core\Support\Privacy\PrivacySubjectRegistry;
 use Capell\Core\Support\PublicRead\PublicPageReadEligibilityRegistry;
 use Capell\Core\Support\PublicRead\PublicPageTextRegistry;
 use Capell\Core\Support\PublicRead\PublicReadWithdrawalSteps;
+use Capell\Core\Support\Publishing\PageReviewGuard;
 use Capell\Core\Support\Publishing\PublicationReadinessRegistry;
 use Capell\Core\Support\Publishing\ScheduledPublicationRegistry;
 use Capell\Core\Support\Redirects\PageUrlRedirectHitRecorder;
@@ -297,6 +298,7 @@ final class SingletonLifetimeInventory
             StoppedSave::class => 'The component whose save the database stopped is held only while handle() runs and cleared in finally before every return, retry and throw, so nothing outlives a form update or crosses requests.',
             ConcurrencyErrors::class => 'A nesting counter, raised only inside whileTriedAgain() and lowered in finally. It names no request, person or record.',
             AccountQuestionMemo::class => 'The only static is a counter that goes up at every database write, commit, rollback and queued job, and holds no answer. Answers are kept on the request object under the ids of the people asked about, so the next request starts empty; a counter carried over can only make an answer be asked again, never reused.',
+            PageReviewGuard::class => 'The record whose dates an authorised publication change is writing, set only inside duringTransition(), which restores the previous value in finally, so nothing outlives the write or crosses requests.',
             SignalDispatchGuard::class => 'Weak application and fibre keys isolate in-flight reporting; finally releases completed dispatches without retaining request containers.',
             HasModelRelations::class => 'This trait provides a deliberate boot registry shared by every operation.',
             ActivityMaintenanceLock::class => 'The still-held check is set only while run() holds the lock and cleared before it returns or throws, so nothing outlives a rollup or prune or crosses requests.',

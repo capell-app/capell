@@ -1,6 +1,7 @@
 @php
     use Capell\Admin\Support\Media\MediaDisplay;
     use Capell\Core\Models\Media;
+    use Capell\Core\Support\Dates\DisplayDate;
     use Illuminate\Support\Number;
 
     /** @var Media|null $record */
@@ -15,7 +16,7 @@
             is_numeric($width) && is_numeric($height) ? (int) $width . ' × ' . (int) $height : null,
             $summaryMedia->isFileBacked() ? Number::fileSize((int) $summaryMedia->size) : null,
             MediaDisplay::fileName($summaryMedia),
-            $summaryMedia->created_at?->toFormattedDateString(),
+            DisplayDate::date($summaryMedia->created_at),
         ], fn (mixed $fact): bool => filled($fact)));
 @endphp
 

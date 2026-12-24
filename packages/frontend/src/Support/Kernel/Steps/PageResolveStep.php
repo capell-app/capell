@@ -23,11 +23,19 @@ use Illuminate\Routing\Route;
 
 final class PageResolveStep
 {
+    private const string GONE_ATTRIBUTE = '_frontend_gone';
+
     public function __construct(
         private readonly FrontendLogger $logger,
         private readonly PageResolutionRouteMetadataApplier $routeMetadataApplier,
         private readonly CrawlerDetector $crawlers,
     ) {}
+
+    /** Whether this request asked for the address of a deleted page, so its error page answers 410. */
+    public static function answersGone(Request $request): bool
+    {
+        return $request->attributes->get(self::GONE_ATTRIBUTE) === true;
+    }
 
     public function handle(FrontendWork $work, Closure $next): mixed
     {
@@ -73,7 +81,9 @@ final class PageResolveStep
             $work->request->attributes->set('_frontend_wildcard_attempted', true);
         }
 
-        if ($resolution->gone) {
+        $work->request->attributes->set(self::GONE_ATTRIBUTE, $resolution->gone);
+
+        if ($resolution->gone && ! $resolution->page instanceof Pageable) {
             $work->setError(['status' => 410, 'message' => 'Page removed']);
 
             return $work;

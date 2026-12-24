@@ -7,6 +7,9 @@ use Capell\Admin\Enums\CapellPermission;
 use Capell\Admin\Support\Activity\DefaultActivityRevertHandler;
 use Capell\Admin\Tests\Fixtures\Activity\GlobalAuditUser;
 use Capell\Core\Models\Language;
+use Capell\Core\Models\Layout;
+use Capell\Core\Support\TableName;
+use Capell\Tests\Support\MySqlKeyOrder;
 use Spatie\Activitylog\Models\Activity;
 use Spatie\Permission\Models\Permission;
 
@@ -99,6 +102,25 @@ it('skips unsafe fields and treats already-matching values as a successful no-op
             'not_fillable' => ['id'],
         ])
         ->and($language->refresh()->name)->toBe('French');
+});
+
+it('brings back the order of the areas of a layout', function (): void {
+    test()->actingAs(defaultActivityRevertPermittedUser());
+    $layout = Layout::factory()->createOne(['containers' => ['centre' => ['widgets' => []], 'aside' => ['widgets' => []], 'main' => ['widgets' => []]]]);
+    $layout->update(['containers' => ['main' => ['widgets' => [['widget_key' => 'page-content']]], 'centre' => ['widgets' => []], 'aside' => ['widgets' => []]]]);
+
+    $activity = defaultLoggedActivity(Activity::query()->where('subject_type', $layout->getMorphClass())->where('event', 'updated')->sole());
+    MySqlKeyOrder::store(TableName::resolve('layouts'), 'containers', $layout->getKey());
+
+    foreach (array_intersect(['properties', 'attribute_changes'], array_keys($activity->getAttributes())) as $column) {
+        MySqlKeyOrder::store($activity->getTable(), $column, $activity->getKey());
+    }
+
+    $result = (new DefaultActivityRevertHandler)->revert(defaultActivityRevertSelection($activity->getKey(), ['containers']));
+
+    expect($result->successful)->toBeTrue()
+        ->and($result->skippedFields)->toBe([])
+        ->and(array_keys((array) $layout->refresh()->getAttribute('containers')))->toBe(['centre', 'aside', 'main']);
 });
 
 /** @param list<string> $selectedPaths */

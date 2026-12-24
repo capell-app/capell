@@ -118,6 +118,7 @@ it('renders replicate headers and invokes restore actions with separate permissi
     $actor->givePermissionTo([
         Permission::findOrCreate('Update:' . $subject, 'web'),
         Permission::findOrCreate('ViewAny:' . $subject, 'web'),
+        Permission::findOrCreate('Publish:' . $subject, 'web'),
     ]);
     test()->actingAs($actor);
 
@@ -222,7 +223,7 @@ it('renders and mounts page-url replication under strict mode only with its perm
         ->assertSuccessful()
         ->assertTableActionHidden('replicate', $record);
 
-    $actor->givePermissionTo(Permission::findOrCreate('Update:Page', 'web'));
+    $actor->givePermissionTo([Permission::findOrCreate('Update:Page', 'web'), Permission::findOrCreate('Publish:Page', 'web')]);
 
     Livewire::test(ManagePageUrls::class)
         ->assertSuccessful()

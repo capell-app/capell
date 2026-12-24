@@ -304,9 +304,9 @@ it('reassures that restoring is non-destructive in the modal', function (): void
 });
 
 it('hides the restore action from users without rollback permission', function (): void {
+    $page = Page::factory()->createOne();
     test()->actingAsUser();
 
-    $page = Page::factory()->createOne();
     $language = Language::factory()->createOne();
 
     $translation = Translation::factory()->translatable($page)->language($language)

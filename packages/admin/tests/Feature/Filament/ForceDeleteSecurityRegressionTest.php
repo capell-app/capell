@@ -43,7 +43,6 @@ use Spatie\Permission\Contracts\Permission as PermissionContract;
 use Spatie\Permission\Models\Permission;
 
 beforeEach(function (): void {
-    test()->actingAsUser();
     Blueprint::factory()->theme()->default()->createOne();
     if (DB::connection()->getDriverName() === 'sqlite') {
         expect((int) DB::selectOne('PRAGMA foreign_keys')->foreign_keys)->toBe(1);
@@ -53,11 +52,13 @@ beforeEach(function (): void {
 /** Grant the resource's generated permissions to an ordinary author. */
 function grantForceDeletionTestPermissions(ResourceEnum $resource): void
 {
+    test()->actingAsUser();
     $actor = test()->authenticatedUser();
     $actor->assignedSiteIds = Site::withTrashed()->pluck('id');
     $actor->givePermissionTo(array_map(
         fn (string $affix): PermissionContract => Permission::findOrCreate($resource->permission($affix), 'web'),
-        ['view_any', 'view', 'force_delete', 'force_delete_any'],
+        // The pages were on the site, so deleting them for good needs the publish right too.
+        ['view_any', 'view', 'force_delete', 'force_delete_any', ...($resource === ResourceEnum::Page ? ['update', 'publish'] : [])],
     ));
 
     expect($actor->isGlobalAdmin())->toBeFalse();
@@ -114,7 +115,7 @@ it('preserves retained graph and foreign-key dependants through bulk deletion', 
         'language-domain' => [$language = Language::factory()->createOne(), SiteDomain::factory()->createOne(['language_id' => $language->id, 'site_id' => Site::factory()->createOne()->id]), ManageLanguages::class, ResourceEnum::Language, 'language_id'],
         'language-translation' => [$language = Language::factory()->createOne(), Translation::factory()->translatable(Page::factory()->createOne())->createOne(['language_id' => $language->id]), ManageLanguages::class, ResourceEnum::Language, 'language_id'],
         'site-url' => [$site = Site::factory()->createOne(), PageUrl::factory()->redirect()->createOne(['site_id' => $site->id, 'pageable_type' => null, 'pageable_id' => null, 'is_manual' => true]), ListSites::class, ResourceEnum::Site, 'site_id'],
-        'site-draft' => [$site = Site::factory()->createOne(), EditorScratchDraft::query()->create(['site_id' => $site->id, 'user_id' => test()->authenticatedUser()->id, 'locale' => 'en', 'record_type' => ($draftPage = Page::factory()->createOne())->getMorphClass(), 'record_id' => $draftPage->id, 'context' => 'page-editor', 'payload' => ['content' => 'Retained author draft'], 'content_hash' => hash('sha256', 'Retained author draft'), 'saved_at' => now()]), ListSites::class, ResourceEnum::Site, 'site_id'],
+        'site-draft' => [$site = Site::factory()->createOne(), EditorScratchDraft::query()->create(['site_id' => $site->id, 'user_id' => User::factory()->createOne()->id, 'locale' => 'en', 'record_type' => ($draftPage = Page::factory()->createOne())->getMorphClass(), 'record_id' => $draftPage->id, 'context' => 'page-editor', 'payload' => ['content' => 'Retained author draft'], 'content_hash' => hash('sha256', 'Retained author draft'), 'saved_at' => now()]), ListSites::class, ResourceEnum::Site, 'site_id'],
         'site-taxonomy' => [$site = Site::factory()->createOne(), Taxonomy::factory()->createOne(['site_id' => $site->id]), ListSites::class, ResourceEnum::Site, 'site_id'],
         'page-reference' => [$page = Page::factory()->createOne(), PagePropertyValue::factory()->createOne(['referenced_page_id' => $page->id]), ListPages::class, ResourceEnum::Page, 'referenced_page_id'],
         'term-page-reference' => [$page = Page::factory()->createOne(), TermPropertyValue::factory()->createOne(['referenced_page_id' => $page->id]), ListPages::class, ResourceEnum::Page, 'referenced_page_id'],
@@ -163,6 +164,7 @@ it('preserves retained graph and foreign-key dependants through bulk deletion', 
 ]);
 
 it('allows ordinary users with the required resource permission and denies those without it', function (string $model): void {
+    test()->actingAsUser();
     [$record, $component, $resource] = match ($model) {
         'blueprint' => [Blueprint::factory()->page()->createOne(), ManageBlueprints::class, ResourceEnum::Blueprint],
         'theme' => [Theme::factory()->createOne(), ManageThemes::class, ResourceEnum::Theme],
@@ -255,8 +257,8 @@ it('protects retained trashed strong graph dependants of media in the shared val
     $page->delete();
     $media->delete();
     grantForceDeletionTestPermissions(ResourceEnum::Media);
-    // Force-deleting media that belongs to a page needs the right to update that page as well.
-    test()->authenticatedUser()->givePermissionTo(Permission::findOrCreate(ResourceEnum::Page->permission('update'), 'web'));
+    // Force-deleting media that belongs to a live page needs the right to update and publish that page as well.
+    test()->authenticatedUser()->givePermissionTo([Permission::findOrCreate(ResourceEnum::Page->permission('update'), 'web'), Permission::findOrCreate('Publish:Page', 'web')]);
     expect(ValidateForceDeleteAction::run($media, null))->toBeFalse();
 
     expect($media->fresh())->not->toBeNull()
@@ -271,6 +273,7 @@ it('skips the selected records the person may not force delete and deletes the r
 
     test()->actingAsUser();
     test()->authenticatedUser()->assignedSiteIds = Site::withTrashed()->pluck('id');
+    test()->authenticatedUser()->givePermissionTo([Permission::findOrCreate('Update:Page', 'web'), Permission::findOrCreate('Publish:Page', 'web')]);
     Gate::before(fn (User $user, string $ability, array $arguments): ?bool => match ($ability) {
         'viewAny', 'view', 'forceDeleteAny' => true,
         'forceDelete' => data_get($arguments, '0.id') !== $denied->getKey(),

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Marketplace\Filament\Pages;
 
 use BackedEnum;
+use Capell\Admin\Actions\Extensions\DescribeExtensionAccessAction;
 use Capell\Admin\Actions\Extensions\PrepareInstalledExtensionReloadAction;
 use Capell\Admin\Filament\Concerns\HasCapellPageShield;
 use Capell\Admin\Filament\Pages\ExtensionsPage;
@@ -13,8 +14,10 @@ use Capell\Core\Actions\InstallPackageAction;
 use Capell\Core\Actions\Permissions\SyncAdminPermissionsAfterExtensionInstallAction;
 use Capell\Core\Data\Marketplace\ExtensionLicenceDecisionData;
 use Capell\Core\Data\PackageData;
+use Capell\Core\Data\Permissions\AddedExtensionsData;
 use Capell\Core\Enums\ExtensionLicenceStatus;
 use Capell\Core\Facades\CapellCore;
+use Capell\Core\Support\Dates\DisplayDate;
 use Capell\Marketplace\Actions\AssertNoActiveMarketplaceOperationAction;
 use Capell\Marketplace\Actions\BuildMarketplaceSuitePresentationAction;
 use Capell\Marketplace\Actions\EvaluateMarketplaceEnvironmentReadinessAction;
@@ -651,8 +654,9 @@ final class MarketplaceExtensionDetailPage extends Page
         $name = $this->detail()?->name ?? $package->name;
 
         try {
+            $added = AddedExtensionsData::before([$package]);
             InstallPackageAction::run($package);
-            $permissionsSynced = SyncAdminPermissionsAfterExtensionInstallAction::run();
+            $sync = SyncAdminPermissionsAfterExtensionInstallAction::run($added);
             PrepareInstalledExtensionReloadAction::run();
         } catch (Throwable $throwable) {
             report($throwable);
@@ -669,12 +673,13 @@ final class MarketplaceExtensionDetailPage extends Page
         Notification::make('marketplace-finish-install-done')
             ->success()
             ->title((string) __('capell-marketplace::marketplace.detail.finish_install_done', ['name' => $name]))
+            ->body(e(DescribeExtensionAccessAction::run($sync->access) ?? '') ?: null)
             ->send();
 
-        if (! $permissionsSynced) {
+        if (! $sync->synced) {
             Notification::make('marketplace-finish-install-permissions-failed')
                 ->title(__('capell-admin::message.extension_permissions_sync_failed', ['extension' => $name]))
-                ->body(__('capell-admin::message.extension_permissions_sync_failed_body', ['command' => SyncAdminPermissionsAfterExtensionInstallAction::RECOVERY_COMMAND]))
+                ->body(__('capell-admin::message.extension_permissions_sync_failed_body', ['command' => SyncAdminPermissionsAfterExtensionInstallAction::recoveryCommand($added)]))
                 ->warning()
                 ->persistent()
                 ->send();
@@ -767,7 +772,7 @@ final class MarketplaceExtensionDetailPage extends Page
         }
 
         try {
-            return CarbonImmutable::parse($releasedAt)->translatedFormat('j M Y');
+            return DisplayDate::date(CarbonImmutable::parse($releasedAt));
         } catch (Throwable) {
             return null;
         }

@@ -21,6 +21,7 @@ use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Translation;
+use Capell\Core\Support\Dates\DisplayDate;
 use Capell\Core\Support\Permissions\SiteAccess;
 use DateTimeInterface;
 use Illuminate\Support\Collection;
@@ -406,7 +407,7 @@ final class BuildPublishingReadinessReportAction implements BuildsReportSnapshot
     private function formatDate(mixed $date): string
     {
         if ($date instanceof DateTimeInterface) {
-            return $date->format('j M Y, H:i');
+            return DisplayDate::dateTime($date);
         }
 
         return (string) $date;

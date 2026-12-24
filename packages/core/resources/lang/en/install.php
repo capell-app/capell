@@ -43,11 +43,14 @@ return [
         'starter_users_refused' => '{1} Skipped :count starter account: an embedded install never adds accounts to the host application.|[2,*] Skipped :count starter accounts: an embedded install never adds accounts to the host application.',
         'intro' => 'Installing Capell into the :panel panel (:path).',
         'complete' => 'Capell is installed into the :panel panel. Sign in as :email to open it.',
+        'accounts_open' => 'If your panel has a Users or Roles screen of its own, add a policy for its model first: without one, Filament opens the screen to everybody who may enter the panel.',
+        'accounts_closed' => 'If your panel has a Users or Roles screen of its own, Capell keeps it closed to everybody but its Administrators until you add a policy for its model or set CAPELL_REFUSE_ACCOUNTS_WITHOUT_POLICY=false in the environment.',
         'plan' => [
             'title' => 'Capell install plan for the :panel panel',
             'files' => 'Files changed',
             'provider' => ':path: adds ->plugin(CapellAdminPlugin::make()->embedded()) and its use line',
             'env' => '.env: sets CAPELL_PANEL_MODE=embedded',
+            'accounts_env' => '.env: sets CAPELL_REFUSE_ACCOUNTS_WITHOUT_POLICY=false, so your own rules alone decide who manages people and roles',
             'migrations' => 'database/migrations and database/settings: Capell migrations are published (the Spatie permission migration is not)',
             'storage_link' => 'public/storage: linked with storage:link when the link is missing',
             'tables_created' => 'Capell tables created',
@@ -147,8 +150,6 @@ return [
         'check_composer' => 'Keep selected and check Composer download access',
     ],
     'site' => [
-        'name_label' => 'What is the site called?',
-        'name_hint' => 'Shown in the admin and used as the site title. You can change it later.',
         'name_required' => 'Enter a name for the site.',
         'name_too_long' => 'Use :max characters or fewer for the site name.',
         'url_label' => "What is the site's address?",
@@ -176,7 +177,6 @@ return [
     ],
     'suites' => [
         'goal_label' => 'What are you building?',
-        'goal_hint_compact' => 'Pick the closest match. Nothing installs until you confirm. To choose individual extensions, rerun with --packages.',
         'goal_hint' => 'Pick the closest match. You can adjust your choices next; nothing installs until you confirm.',
         'custom_option' => "I'll choose my own packages",
         'recommended_label' => 'Recommended for :suite',
@@ -293,6 +293,7 @@ return [
             'first_page' => [
                 'editable' => 'Published, and you can edit it in Admin',
                 'present_unverified' => 'Published. Admin will offer its edit link from the next request',
+                'not_served' => 'Ready to edit in Admin. Visitors do not see it yet',
                 'present_unverified_no_admin' => 'Published. No Admin panel is installed to edit it',
                 'draft' => 'Created but not published yet',
                 'missing' => 'Not created yet',
@@ -330,6 +331,10 @@ return [
             'first_page_editable' => [
                 'label' => 'Your site',
                 'detail' => 'Your homepage is published at :url. Edit it under Admin → Pages.',
+            ],
+            'first_page_embedded' => [
+                'label' => 'Your site',
+                'detail' => 'Capell made a home page, which you can edit under Pages. Visitors do not see it yet: your application keeps its own home page, and public Capell pages need the Frontend package. See “Show pages to visitors” in docs/admin/embedded-panel.md.',
             ],
             'first_page_unverified' => [
                 'label' => 'Your site',

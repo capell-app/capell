@@ -108,6 +108,8 @@ final class EmbeddedAdminPluginTest extends AdminTestCase
         $this->assertNull($hostTable->getDefaultSortColumn());
         $this->assertNull($hostTable->getDefaultSortQuery());
         $this->assertNotNull($capellTable->getDefaultSortColumn() ?? $capellTable->getDefaultSortQuery());
+        $this->assertSame('M j, Y H:i:s', $hostTable->getDefaultDateTimeDisplayFormat());
+        $this->assertSame('j M Y, H:i', $capellTable->getDefaultDateTimeDisplayFormat());
     }
 
     public function test_capell_screens_are_listed_under_one_group_and_the_host_navigation_is_unchanged(): void
@@ -173,6 +175,17 @@ final class EmbeddedAdminPluginTest extends AdminTestCase
         } finally {
             $lockdown->deactivate();
         }
+    }
+
+    public function test_capell_screens_load_only_the_stylesheet_that_leaves_the_host_panel_alone(): void
+    {
+        $this->actingAs($this->hostUser(RoleTemplate::Administrator));
+
+        $this->get('/backoffice')->assertOk()
+            ->assertDontSee('css/capell-app/admin/', false);
+        $this->get(PageResource::getUrl('index', panel: 'backoffice'))->assertOk()
+            ->assertSee('css/capell-app/admin/capell-admin.css', false)
+            ->assertDontSee('capell-panel.css', false);
     }
 
     public function test_the_site_switcher_shows_on_capell_screens_only(): void

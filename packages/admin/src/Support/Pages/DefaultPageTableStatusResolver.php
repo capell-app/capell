@@ -135,7 +135,7 @@ class DefaultPageTableStatusResolver implements PageTableStatusResolver
         // A list loads its pages' sites. Asking for one here would add a query to every row of a list that does not.
         $zone = ScheduleTime::zoneFor($page->relationLoaded('site') ? $page : null);
 
-        return ScheduleTime::format($date, $zone, 'j F Y, H:i');
+        return ScheduleTime::format($date, $zone);
     }
 
     private function carbonImmutable(mixed $date): ?CarbonImmutable

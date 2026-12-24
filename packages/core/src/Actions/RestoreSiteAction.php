@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Core\Actions;
 
+use Capell\Core\Actions\Media\RestoreMediaWithOwnerAction;
 use Capell\Core\Actions\SiteDomains\AssertSiteDomainClaimAllowedAction;
 use Capell\Core\Actions\SiteDomains\WithSiteDomainClaimLockAction;
 use Capell\Core\Enums\CacheEnum;
@@ -148,6 +149,13 @@ final class RestoreSiteAction
         if ($modelIds->isEmpty()) {
             return;
         }
+
+        // Restoring by query raises no model events, so a logo or photo that went to the trash meanwhile comes back here.
+        match ($modelType) {
+            Layout::class => RestoreMediaWithOwnerAction::run(Layout::withTrashed()->whereKey($modelIds->all())),
+            Site::class => RestoreMediaWithOwnerAction::run(Site::withTrashed()->whereKey($modelIds->all())),
+            default => null,
+        };
 
         match ($modelType) {
             Layout::class => Layout::withTrashed()->whereKey($modelIds->all())->restore(),

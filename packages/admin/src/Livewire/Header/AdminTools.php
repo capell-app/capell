@@ -209,7 +209,7 @@ class AdminTools extends Component
             return new Collection;
         }
 
-        $sites = SiteLoader::getSites();
+        $sites = SiteLoader::getSites(toChooseFrom: true);
         $onlySite = $sites->count() === 1 ? $sites->first() : null;
 
         // A single site with no domain has nothing to preview and nothing to switch to.

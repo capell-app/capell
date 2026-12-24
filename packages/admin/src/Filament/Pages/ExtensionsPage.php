@@ -6,6 +6,7 @@ namespace Capell\Admin\Filament\Pages;
 
 use BackedEnum;
 use Capell\Admin\Actions\BuildSettingsSchemaComponentsAction;
+use Capell\Admin\Actions\Extensions\DescribeExtensionAccessAction;
 use Capell\Admin\Actions\Extensions\InstallExtensionBundleAction;
 use Capell\Admin\Actions\Extensions\ResolveExtensionBundlesAction;
 use Capell\Admin\Actions\ListExtensionManagementEntriesAction;
@@ -263,14 +264,23 @@ class ExtensionsPage extends Dashboard implements ExtensionTableDataSource, HasA
                 $installed = InstallExtensionBundleAction::run($bundle);
 
                 $notification = Notification::make('extension-bundle-installed')
-                    ->title(trans_choice('capell-admin::generic.extension_bundles_installed', $installed, ['bundle' => $bundle->label, 'count' => $installed]))
+                    ->title(trans_choice('capell-admin::generic.extension_bundles_installed', $installed->count, ['bundle' => $bundle->label, 'count' => $installed->count]))
                     ->success();
 
-                // Packages Composer still has to add keep the notification open with the command to run.
+                $body = [];
+                $access = DescribeExtensionAccessAction::run($installed->access);
+
+                if ($access !== null) {
+                    $body[] = e($access);
+                }
+
                 if ($bundle->downloadCommand() !== null) {
-                    $notification
-                        ->body(__('capell-admin::generic.extension_bundles_download_body', ['command' => $bundle->downloadCommand()]))
-                        ->persistent();
+                    $body[] = __('capell-admin::extension_bundles.not_downloaded');
+                    $notification->persistent();
+                }
+
+                if ($body !== []) {
+                    $notification->body(implode(' ', $body));
                 }
 
                 $notification->send();
