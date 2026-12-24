@@ -4,8 +4,13 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Filament\Concerns;
 
+use Capell\Admin\Support\Livewire\FilesOfOneSave;
+use Capell\Admin\Support\Livewire\SavedMeanwhileException;
+use Capell\Admin\Support\Livewire\StoppedSave;
+use Capell\Admin\Support\Livewire\StoredRecord;
 use Closure;
 use Filament\Support\Components\Attributes\Unexposed;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Override;
 use Throwable;
@@ -25,6 +30,11 @@ trait SavesAllOrNothing
     private bool $hasUndoneSave = false;
 
     private bool $hasCommittedSave = false;
+
+    /** What the database held of the record when this save, or the one it repeats, looked at it. */
+    private ?string $storedBefore = null;
+
+    private ?string $storedBeforeUndoneSave = null;
 
     #[Override]
     #[Unexposed]
@@ -54,6 +64,12 @@ trait SavesAllOrNothing
         return false;
     }
 
+    #[Unexposed]
+    public function storedBeforeUndoneSave(): ?string
+    {
+        return $this->storedBeforeUndoneSave;
+    }
+
     /**
      * Do several steps as one save, for a form that does more than Filament's own save.
      *
@@ -68,11 +84,11 @@ trait SavesAllOrNothing
             return $save();
         }
 
-        $this->beginDatabaseTransaction();
-        $this->isInsideOneSave = true;
-        $this->undoesThisSave = false;
-
         try {
+            $this->beginDatabaseTransaction();
+            $this->isInsideOneSave = true;
+            $this->undoesThisSave = false;
+
             $result = $save();
         } catch (Throwable $throwable) {
             $this->isInsideOneSave = false;
@@ -94,10 +110,24 @@ trait SavesAllOrNothing
             return;
         }
 
+        $repeated = StoppedSave::storedBefore();
+        $mustBeUnchanged = $repeated !== null || $this->storedBefore !== null;
+        $this->storedBefore = $repeated ?? $this->storedBefore ?? $this->stored();
+        resolve(FilesOfOneSave::class)->begin($this);
+
         DB::beginTransaction();
         DB::afterCommit(function (): void {
             $this->hasCommittedSave = true;
+            $this->storedBefore = null;
+            resolve(FilesOfOneSave::class)->finish();
         });
+
+        if ($mustBeUnchanged) {
+            // The lock comes first: MySQL goes on showing what was there at the first plain read.
+            $this->lockStored();
+
+            throw_if($this->stored() !== $this->storedBefore, SavedMeanwhileException::class);
+        }
     }
 
     #[Override]
@@ -131,6 +161,8 @@ trait SavesAllOrNothing
         }
 
         $this->hasUndoneSave = true;
+        $this->storedBeforeUndoneSave = $this->storedBefore;
+        $this->storedBefore = null;
 
         try {
             DB::rollBack();
@@ -139,9 +171,41 @@ trait SavesAllOrNothing
             DB::rollBack(0);
         }
 
+        resolve(FilesOfOneSave::class)->undo($this);
+
         $this->afterSaveUndone();
+    }
+
+    /** For a form that looks for a newer save before it starts its own: the save then stops if one comes in between. */
+    protected function rememberStored(): void
+    {
+        $this->storedBefore = $this->stored();
+    }
+
+    /** What the database holds of the record that is edited, or null while there is none. */
+    protected function stored(): ?string
+    {
+        $record = $this->editedRecord();
+
+        return $record instanceof Model ? StoredRecord::state($record) : null;
+    }
+
+    protected function lockStored(): void
+    {
+        $record = $this->editedRecord();
+
+        if ($record instanceof Model) {
+            StoredRecord::lock($record);
+        }
     }
 
     /** For what the save changed outside the database. */
     protected function afterSaveUndone(): void {}
+
+    private function editedRecord(): ?Model
+    {
+        $record = method_exists($this, 'getRecord') ? $this->getRecord() : null;
+
+        return $record instanceof Model && $record->exists ? $record : null;
+    }
 }

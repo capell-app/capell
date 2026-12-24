@@ -1,0 +1,48 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Capell\Admin\Support\Livewire;
+
+use Illuminate\Database\Eloquent\Model;
+use Spatie\MediaLibrary\MediaCollections\Models\Media;
+
+/** What the database holds of the record a form has open, to see whether somebody saved it meanwhile. */
+final class StoredRecord
+{
+    /** What the forms save beside the record itself. */
+    private const array SAVED_WITH_IT = ['translations', 'siteDomains', 'media'];
+
+    /** Written by the server when it has made the smaller copies of a photo, and by nobody's save. */
+    private const array WRITTEN_BY_SERVER = ['generated_conversions' => true, 'responsive_images' => true, 'updated_at' => true];
+
+    public static function state(Model $record): string
+    {
+        $rows = [self::row($record->newQueryWithoutScopes()->whereKey($record->getKey())->toBase()->first(), $record)];
+
+        foreach (self::SAVED_WITH_IT as $relation) {
+            if (method_exists($record, $relation)) {
+                $query = $record->{$relation}();
+                $related = $query->getRelated();
+
+                foreach ($query->reorder($related->getQualifiedKeyName())->toBase()->get() as $row) {
+                    $rows[] = self::row($row, $related);
+                }
+            }
+        }
+
+        return hash('sha256', serialize($rows));
+    }
+
+    /** Whoever saves the record now waits until the save that is open here has ended. */
+    public static function lock(Model $record): void
+    {
+        $record->newQueryWithoutScopes()->whereKey($record->getKey())->toBase()->lockForUpdate()->first([$record->getKeyName()]);
+    }
+
+    /** @return array<string, mixed> */
+    private static function row(?object $row, Model $model): array
+    {
+        return $model instanceof Media ? array_diff_key((array) $row, self::WRITTEN_BY_SERVER) : (array) $row;
+    }
+}

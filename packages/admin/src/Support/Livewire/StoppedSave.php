@@ -28,11 +28,14 @@ final class StoppedSave
     /** Held only while a request runs in handle(). */
     private static mixed $component = null;
 
+    /** What was stored before the save that is now done again. */
+    private static ?string $storedBefore = null;
+
     /** Livewire's exception hook, which is the only place that knows the component the error came from. */
     public static function note(mixed $component, Throwable $throwable): void
     {
         if (self::$isListening) {
-            self::$component = ConcurrencyErrors::caused($throwable) ? $component : null;
+            self::$component = self::isStopped($throwable) ? $component : null;
         }
     }
 
@@ -45,17 +48,19 @@ final class StoppedSave
      */
     public static function handle(Closure $update, array $calls): mixed
     {
+        $storedBefore = null;
         $notifications = clone resolve(NotificationMailbox::class);
 
         for ($retries = 0; ; $retries++) {
             self::$isListening = true;
+            self::$storedBefore = $storedBefore;
 
             try {
                 return $update($calls);
             } catch (Throwable $throwable) {
                 $component = self::$component;
 
-                throw_unless(ConcurrencyErrors::caused($throwable) && self::isForm($component), $throwable);
+                throw_unless(self::isStopped($throwable) && self::isForm($component), $throwable);
 
                 // It is saved, and only what came after it failed: "not saved" would be untrue.
                 throw_if(self::answers($component, 'hasCommittedSave'), $throwable);
@@ -68,7 +73,10 @@ final class StoppedSave
                 // Whoever held the rows for that long may hold them longer: do not make the person wait again.
                 // And whether this version may replace one saved a moment ago is for the person to say.
                 if ($isUndone && $retries < self::RETRIES && count($calls) === 1
+                    && ! $throwable instanceof SavedMeanwhileException
                     && ! ConcurrencyErrors::waitedTooLong($throwable) && ! self::answers($component, 'isSavedElsewhere')) {
+                    // The next save looks once more inside its own transaction, where nobody can come in between.
+                    $storedBefore = method_exists($component, 'storedBeforeUndoneSave') ? $component->storedBeforeUndoneSave() : null;
                     Sleep::for(random_int(50, 200))->milliseconds();
 
                     continue;
@@ -76,6 +84,7 @@ final class StoppedSave
             } finally {
                 self::$isListening = false;
                 self::$component = null;
+                self::$storedBefore = null;
             }
 
             report($throwable);
@@ -86,6 +95,17 @@ final class StoppedSave
 
             return $result;
         }
+    }
+
+    /** For a form that is sent through again: what was stored when it was sent the first time. */
+    public static function storedBefore(): ?string
+    {
+        return self::$storedBefore;
+    }
+
+    private static function isStopped(Throwable $throwable): bool
+    {
+        return $throwable instanceof SavedMeanwhileException || ConcurrencyErrors::caused($throwable);
     }
 
     /** @phpstan-assert-if-true HasActions|HasSchemas $component */
