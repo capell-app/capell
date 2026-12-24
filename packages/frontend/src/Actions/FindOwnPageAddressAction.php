@@ -24,7 +24,8 @@ use Lorisleiva\Actions\Concerns\AsObject;
  *
  * One query reads every address the path could mean, and PageUrlSpelling
  * decides, so the answer is the same on every database. The part of a path
- * that a wildcard page reads as its own keeps the case it was typed in.
+ * that a wildcard page reads as its own keeps the case it was typed in, and
+ * is encoded the way a browser sends it.
  *
  * @method static OwnPageAddressData|null run(Site $site, Language $language, string $url)
  */
@@ -56,9 +57,13 @@ final class FindOwnPageAddressAction
 
             if ($row instanceof PageUrl) {
                 $base = str_ends_with($row->url, '/*') ? substr($row->url, 0, -2) : $row->url;
-                $own = rtrim(PageUrlSpelling::encoded($base), '/') . '/' . $rest;
+                $own = rtrim(PageUrlSpelling::encoded($base), '/') . '/' . PageUrlSpelling::withoutEndSpaces(PageUrlSpelling::encoded($rest));
 
-                return $own === $url ? null : new OwnPageAddressData($own, isWildcard: true);
+                return $own === $url ? null : new OwnPageAddressData(
+                    $own,
+                    isWildcard: true,
+                    onlyLastPartDiffers: str_starts_with($url, rtrim(PageUrlSpelling::encoded($base), '/') . '/'),
+                );
             }
         }
 

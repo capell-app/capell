@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Core\Support\Url;
 
-use Illuminate\Support\Str;
+use Normalizer;
 
 /**
  * Compares a requested path with a stored page address the same way on every
@@ -75,6 +75,14 @@ final class PageUrlSpelling
         return UrlPathNormalizer::canonicalEncoding($stored);
     }
 
+    /** An encoded path without spaces at its end; a path of spaces only stays as it is. */
+    public static function withoutEndSpaces(string $encoded): string
+    {
+        $trimmed = (string) preg_replace('/(?:%20)+$/', '', $encoded);
+
+        return $trimmed === '' || str_ends_with($trimmed, '/') ? $encoded : $trimmed;
+    }
+
     /**
      * Every value LOWER(url) can have for an address that matches the
      * requested path. Some databases lower only the letters a to z, so
@@ -92,7 +100,7 @@ final class PageUrlSpelling
 
         $values = [];
 
-        foreach ([$key, mb_strtoupper($key), self::plainKey($requested) ?? $key] as $value) {
+        foreach ([$key, mb_strtoupper($key), mb_convert_case($key, MB_CASE_TITLE), self::plainKey($requested) ?? $key] as $value) {
             // Bytes, not characters: strtolower() lowers a to z only, as those databases do.
             $values[] = strtolower($value);
             $values[] = strtolower(self::encoded($value));
@@ -112,10 +120,17 @@ final class PageUrlSpelling
         return mb_strtolower(self::singleSlashes(rtrim($decoded, '/ ')));
     }
 
+    /** Without the accents on Latin letters. Letters of other scripts stay: without its marks a word there is another word. */
     private static function plainKey(string $path): ?string
     {
         $key = self::key($path);
 
-        return $key === null ? null : strtolower(Str::ascii($key));
+        if ($key === null) {
+            return null;
+        }
+
+        $plain = preg_replace('/(\p{Latin})\p{Mn}+/u', '$1', (string) Normalizer::normalize($key, Normalizer::FORM_D));
+
+        return Normalizer::normalize((string) $plain, Normalizer::FORM_C) ?: $key;
     }
 }

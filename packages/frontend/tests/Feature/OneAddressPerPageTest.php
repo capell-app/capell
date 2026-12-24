@@ -14,6 +14,7 @@ use Capell\Core\Models\Site;
 use Capell\Core\Support\Redirects\PageUrlRedirectResolver;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
@@ -81,15 +82,36 @@ function oneAddressVisit(string $path, string $method = 'GET'): Response
     return resolve(Kernel::class)->handle($request->duplicate($query));
 }
 
+/** Where a browser goes next: a path in the answer is read against the address it asked for. */
+function oneAddressLocation(Response $response): ?string
+{
+    $location = $response->headers->get('Location');
+
+    return $location !== null && preg_match('~^/(?![/\\\\])~', $location) === 1 ? ONE_ADDRESS_HOST . $location : $location;
+}
+
+/** How often the page's own address was looked for beyond the address asked for. */
+function oneAddressLookups(string $path): int
+{
+    $lookups = 0;
+    DB::listen(function (QueryExecuted $query) use (&$lookups): void {
+        // The columns FindOwnPageAddressAction reads; every database quotes them its own way.
+        $lookups += preg_match('/^select \W?id\W?, \W?site_id\W?, \W?language_id\W?, \W?url\W?, \W?type\W?, \W?status\W? from \W?page_urls/i', $query->sql);
+    });
+
+    expect(oneAddressVisit($path)->getStatusCode())->toBe(200, $path);
+
+    return $lookups;
+}
+
 function expectMovesTo(string $path, string $address, string $method = 'GET'): void
 {
     $response = oneAddressVisit($path, $method);
 
     expect($response->getStatusCode())->toBe(301, $path)
-        ->and($response->headers->get('Location'))->toBe(ONE_ADDRESS_HOST . $address, $path)
-        ->and((string) $response->headers->get('Cache-Control'))->toContain('max-age=3600')
-        // A shared cache may keep the move only when it carries no visitor's cookie.
-        ->and($response->headers->hasCacheControlDirective('public') && $response->headers->getCookies() !== [])->toBeFalse();
+        ->and(oneAddressLocation($response))->toBe(ONE_ADDRESS_HOST . $address, $path)
+        // Kept for an hour, by the visitor's browser only.
+        ->and((string) $response->headers->get('Cache-Control'))->toContain('max-age=3600')->toContain('private');
 
     // The page's own address answers itself, so a visitor is moved once.
     expect(oneAddressVisit($address, $method)->getStatusCode())->toBe(200, $address);
@@ -119,6 +141,8 @@ it("moves another spelling to the page's own address", function (string $stored,
     'small hexadecimal digits' => ['/caf%C3%A9', '/caf%c3%a9'],
     'a capital accent' => ['/caf%C3%A9', '/CAF%C3%89'],
     'an encoded colon' => ['/a:b', '/a%3Ab'],
+    'an accent on one of two letters' => ['/creme/brulee', '/cr%C3%A8me/br%C3%BBl%C3%A9e'],
+    'letters of another script, encoded in small digits' => ['/%E6%97%A5%E6%9C%AC', '/%e6%97%a5%e6%9c%ac'],
 ]);
 
 it("answers not found for a plain letter where the page's address has an accent", function (): void {
@@ -145,7 +169,7 @@ it('cleans up slashes and spelling one after the other', function (): void {
     $first = oneAddressVisit('//About//Team/');
 
     expect($first->getStatusCode())->toBe(301)
-        ->and($first->headers->get('Location'))->toBe(ONE_ADDRESS_HOST . '/About/Team');
+        ->and(oneAddressLocation($first))->toBe(ONE_ADDRESS_HOST . '/About/Team');
     expectMovesTo('/About/Team', '/about/team');
 });
 
@@ -155,7 +179,7 @@ it('leaves the home page where it is', function (): void {
 
     expect(oneAddressVisit('/')->getStatusCode())->toBe(200)
         ->and(oneAddressVisit('')->getStatusCode())->toBe(200)
-        ->and(oneAddressVisit('//')->headers->get('Location'))->toBe(ONE_ADDRESS_HOST . '/');
+        ->and(oneAddressLocation(oneAddressVisit('//')))->toBe(ONE_ADDRESS_HOST . '/');
 });
 
 it('answers a HEAD request like a GET request', function (): void {
@@ -177,13 +201,98 @@ it('never leaves the site', function (string $typed): void {
     [$site, $english] = oneAddressSite();
     oneAddressPage($site, $english, '/about-us');
 
-    $location = oneAddressVisit($typed)->headers->get('Location');
+    $location = oneAddressLocation(oneAddressVisit($typed));
 
     expect($location === null || str_starts_with($location, ONE_ADDRESS_HOST . '/'))->toBeTrue((string) $location);
 })->with([
     '//elsewhere.test/', '//elsewhere.test//About-Us', '///elsewhere.test/', '/\\elsewhere.test/', '//elsewhere.test',
     '/%2F%2Felsewhere.test', '/%5Celsewhere.test/', '//user@elsewhere.test/', '/https://elsewhere.test/',
 ]);
+
+it('repeats no host or prefix that a request brings along', function (array $headers): void {
+    [$site, $english] = oneAddressSite();
+    oneAddressPage($site, $english, '/about-us');
+    TrustProxies::at('*');
+
+    try {
+        $request = Request::create(ONE_ADDRESS_HOST . '/about-us/', server: ['REMOTE_ADDR' => '10.0.0.1', ...$headers]);
+        $location = (string) resolve(Kernel::class)->handle($request)->headers->get('Location');
+    } finally {
+        TrustProxies::flushState();
+        Request::setTrustedProxies([], -1);
+    }
+
+    expect($location)->not->toBe('')
+        ->and($location)->toMatch('~^/(?![/\\\\])~')
+        ->and(parse_url($location, PHP_URL_HOST))->toBeNull();
+})->with([
+    'host' => [['HTTP_X_FORWARDED_HOST' => 'elsewhere.test']],
+    'prefix' => [['HTTP_X_FORWARDED_PREFIX' => '//elsewhere.test']],
+]);
+
+it('lets a site keep the slashes its web server adds', function (): void {
+    [$site, $english] = oneAddressSite();
+    oneAddressPage($site, $english, '/about-us');
+    config(['capell-frontend.redirect_extra_slashes' => false]);
+
+    expect(oneAddressVisit('/about-us/')->getStatusCode())->toBe(200)
+        ->and(oneAddressVisit('/about-us')->getStatusCode())->toBe(200);
+});
+
+it('leaves doubled slashes that a route of its own reads as a value', function (): void {
+    oneAddressSite();
+    Route::middleware('capell-frontend')->get('/preview-of/{address}', fn (string $address): string => $address)->where('address', '.*');
+    Route::middleware('capell-frontend')->get('/plain-route', fn (): string => 'plain');
+
+    expect(oneAddressVisit('/preview-of/https://example.com/a')->getContent())->toBe('https://example.com/a')
+        ->and(oneAddressLocation(oneAddressVisit('/plain-route/')))->toBe(ONE_ADDRESS_HOST . '/plain-route');
+});
+
+it('never takes letters of another script for other letters, or for none', function (string $typed): void {
+    [$site, $english] = oneAddressSite();
+    oneAddressPage($site, $english, '/');
+    oneAddressPage($site, $english, '/about-us');
+    oneAddressPage($site, $english, '/o-nas');
+
+    expect(oneAddressVisit($typed)->getStatusCode())->toBe(404, $typed);
+})->with([
+    'Japanese' => ['/%E6%97%A5%E6%9C%AC%E8%AA%9E'],
+    'Japanese above a page' => ['/%E6%97%A5%E6%9C%AC%E8%AA%9E/about-us'],
+    'an emoji at the end' => ['/about-us%F0%9F%98%80'],
+    'Cyrillic' => ['/%D0%BE-%D0%BD%D0%B0%D1%81'],
+]);
+
+it('says a deleted page with an address in another script is gone', function (): void {
+    [$site, $english] = oneAddressSite();
+    oneAddressPage($site, $english, '/');
+    oneAddressPage($site, $english, '/%E4%BD%A0%E5%A5%BD')->delete();
+
+    expect(oneAddressVisit('/%E4%BD%A0%E5%A5%BD')->getStatusCode())->toBe(410);
+});
+
+it('finds an address that was stored as plain text with accented capitals', function (): void {
+    [$site, $english] = oneAddressSite();
+    oneAddressPage($site, $english, '/École-Été');
+
+    expectMovesTo('/%C3%A9cole-%C3%A9t%C3%A9', '/%C3%89cole-%C3%89t%C3%A9');
+});
+
+it('gives the part a wildcard page reads one encoding', function (): void {
+    [$site, $english] = oneAddressSite();
+    oneAddressPage($site, $english, '/guides/*', ['slug' => UrlParamTypeEnum::String->value]);
+
+    expectMovesTo('/guides/%46irst-Steps', '/guides/First-Steps');
+    expectMovesTo('/guides/First-Steps%20', '/guides/First-Steps');
+    expectMovesTo('/guides/caf%c3%a9', '/guides/caf%C3%A9');
+});
+
+it('leaves a path to the wildcard page when the page at another spelling is not open yet', function (): void {
+    [$site, $english] = oneAddressSite();
+    oneAddressPage($site, $english, '/guides/*', ['slug' => UrlParamTypeEnum::String->value]);
+    oneAddressPage($site, $english, '/guides/later')->forceFill(['visible_from' => now()->addDay()])->saveQuietly();
+
+    expect(oneAddressVisit('/guides/Later')->getStatusCode())->toBe(200);
+});
 
 it('keeps the case of the part a wildcard page reads', function (): void {
     [$site, $english] = oneAddressSite();
@@ -219,6 +328,33 @@ it("keeps the language's own path", function (): void {
     expectMovesTo('/fr//a-propos/', '/fr/a-propos');
     expectMovesTo('/FR/a-propos', '/fr/a-propos');
     expectMovesTo('/FR', '/fr');
+});
+
+it('never moves in circles below a language path with an accent', function (): void {
+    [$site, $english, $french] = oneAddressSite();
+    oneAddressPage($site, $english, '/about-us');
+    oneAddressPage($site, $french, '/a-propos');
+    $site->siteDomains()->where('language_id', $french->id)->sole()->update(['path' => '/français']);
+
+    foreach (['/fran%C3%A7ais/a-propos', '/FRAN%C3%87AIS/a-propos'] as $path) {
+        expect(oneAddressVisit($path)->headers->get('Location'))->toBeNull($path);
+    }
+});
+
+it('finds a language path below the path of the site', function (): void {
+    [$site, $english, $french] = oneAddressSite();
+    oneAddressPage($site, $french, '/a-propos');
+    $site->siteDomains()->where('language_id', $english->id)->sole()->update(['path' => '/shop']);
+    $site->siteDomains()->where('language_id', $french->id)->sole()->update(['path' => '/shop/fr']);
+
+    expectMovesTo('/shop/FR/a-propos', '/shop/fr/a-propos');
+});
+
+it("keeps the language's path for an address that ends in a colon and a number", function (): void {
+    [$site, , $french] = oneAddressSite();
+    oneAddressPage($site, $french, '/lire/psalm:23');
+
+    expectMovesTo('/fr/Lire/psalm:23', '/fr/lire/psalm:23');
 });
 
 it('finds the page of the language a site falls back to', function (): void {
@@ -295,14 +431,13 @@ it('still answers not found for a path that no page uses', function (): void {
     }
 });
 
-it('reads a page at its own address without another query', function (): void {
-    [$site, $english] = oneAddressSite();
+it('looks for another spelling only when no page has exactly the address asked for', function (): void {
+    [$site, $english] = oneAddressSite(frenchFallsBack: true);
     oneAddressPage($site, $english, '/about-us');
-    $lookups = 0;
-    DB::listen(function (QueryExecuted $query) use (&$lookups): void {
-        $lookups += (int) str_contains(strtolower($query->sql), 'lower(');
-    });
+    oneAddressPage($site, $english, '/guides/*', ['slug' => UrlParamTypeEnum::String->value]);
 
-    expect(oneAddressVisit('/about-us')->getStatusCode())->toBe(200)
-        ->and($lookups)->toBe(0);
+    expect(oneAddressLookups('/about-us'))->toBe(0)
+        // One query: a page may have this very address in another spelling, or in the first language only.
+        ->and(oneAddressLookups('/guides/First-Steps'))->toBe(1)
+        ->and(oneAddressLookups('/fr/about-us'))->toBe(1);
 });

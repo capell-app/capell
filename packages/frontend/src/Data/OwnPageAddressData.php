@@ -11,5 +11,7 @@ final readonly class OwnPageAddressData
         public string $url,
         /** Whether the page's address ends in a wildcard, so the last part of the path belongs to the visitor. */
         public bool $isWildcard = false,
+        /** Whether only that last part is written differently, so no other page can answer for the path as typed. */
+        public bool $onlyLastPartDiffers = false,
     ) {}
 }

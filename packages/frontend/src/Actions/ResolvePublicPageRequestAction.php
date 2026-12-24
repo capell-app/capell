@@ -57,7 +57,7 @@ final class ResolvePublicPageRequestAction
 
         // A page at another spelling of this path comes before the pages and redirects that
         // answer for whole branches; one that answers for a branch itself waits its turn.
-        if ($ownAddress instanceof OwnPageAddressData && ! $ownAddress->isWildcard) {
+        if ($ownAddress instanceof OwnPageAddressData && (! $ownAddress->isWildcard || $ownAddress->onlyLastPartDiffers)) {
             $resolution = $this->resolveOwnAddress($input, $ownAddress);
 
             if ($this->isAnswer($resolution)) {
@@ -71,7 +71,7 @@ final class ResolvePublicPageRequestAction
             return $wildcardResolution;
         }
 
-        if ($ownAddress instanceof OwnPageAddressData && $ownAddress->isWildcard) {
+        if ($ownAddress instanceof OwnPageAddressData && $ownAddress->isWildcard && ! $ownAddress->onlyLastPartDiffers) {
             $resolution = $this->resolveOwnAddress($input, $ownAddress);
 
             if ($this->isAnswer($resolution)) {
@@ -112,8 +112,16 @@ final class ResolvePublicPageRequestAction
         return $resolution->page instanceof Pageable || $resolution->redirect instanceof RedirectResponse;
     }
 
-    /** The page or redirect at exactly this path. */
+    /** The page or redirect that answers this path, at the path itself or for the branch it is on. */
     private function resolveAsWritten(PublicPageResolutionInputData $input, ?PageUrl $pageUrl): PageResolutionData
+    {
+        $resolution = $this->resolveAtPath($input, $pageUrl);
+
+        return $this->isAnswer($resolution) ? $resolution : $this->resolveViaWildcard($input);
+    }
+
+    /** The page or redirect at exactly this path. */
+    private function resolveAtPath(PublicPageResolutionInputData $input, ?PageUrl $pageUrl): PageResolutionData
     {
         $redirect = $this->resolveRedirect($input->site, $input->language, $input->url, $pageUrl);
 
@@ -133,7 +141,7 @@ final class ResolvePublicPageRequestAction
             return new PageResolutionData(page: null, redirect: $translatedRedirect);
         }
 
-        return $this->resolveViaWildcard($input);
+        return new PageResolutionData(page: null);
     }
 
     /**
@@ -143,19 +151,19 @@ final class ResolvePublicPageRequestAction
      */
     private function resolveOwnAddress(PublicPageResolutionInputData $input, OwnPageAddressData $ownAddress): PageResolutionData
     {
-        $resolution = $this->resolveAsWritten(
-            new PublicPageResolutionInputData(
-                site: $input->site,
-                language: $input->language,
-                url: $ownAddress->url,
-                revisionPageId: $input->revisionPageId,
-                wildcardAlreadyAttempted: $input->wildcardAlreadyAttempted,
-                abortMissingForBot: $input->abortMissingForBot,
-                request: $input->request,
-                redirectToOwnAddress: $input->redirectToOwnAddress,
-            ),
-            $this->findPageUrl($input->site, $input->language, $ownAddress->url),
+        $ownInput = new PublicPageResolutionInputData(
+            site: $input->site,
+            language: $input->language,
+            url: $ownAddress->url,
+            revisionPageId: $input->revisionPageId,
+            wildcardAlreadyAttempted: $input->wildcardAlreadyAttempted,
+            abortMissingForBot: $input->abortMissingForBot,
+            request: $input->request,
+            redirectToOwnAddress: $input->redirectToOwnAddress,
         );
+        $pageUrl = $this->findPageUrl($input->site, $input->language, $ownAddress->url);
+        // A page that is not shown at its own address leaves the path as typed to the wildcard page above it.
+        $resolution = $ownAddress->isWildcard ? $this->resolveAsWritten($ownInput, $pageUrl) : $this->resolveAtPath($ownInput, $pageUrl);
 
         if (! $resolution->page instanceof Pageable || ! $input->redirectToOwnAddress || $input->revisionPageId !== null) {
             return $resolution;
@@ -174,17 +182,19 @@ final class ResolvePublicPageRequestAction
 
         if (! $input->redirectToOwnAddress
             || ! $current instanceof SiteDomain
-            || ! $input->site->relationLoaded('siteDomains')
-            || SiteDomainAddressing::normalizePath($current->path) !== '/') {
+            || ! $input->site->relationLoaded('siteDomains')) {
             return null;
         }
 
         $segments = PageUrlSpelling::segments($input->url);
+        $above = rtrim(SiteDomainAddressing::normalizePath($current->path), '/') . '/';
 
         $mounts = $input->site->siteDomains
             ->filter(static fn (SiteDomain $domain): bool => $domain->status && $domain->domain === $current->domain)
             ->map(static fn (SiteDomain $domain): string => SiteDomainAddressing::normalizePath($domain->path))
-            ->reject(static fn (string $mount): bool => $mount === '/');
+            // One with letters that a browser encodes is not found at the address a browser sends.
+            ->filter(static fn (string $mount): bool => $mount !== $above && str_starts_with($mount, $above) && PageUrlSpelling::encoded($mount) === $mount)
+            ->map(static fn (string $mount): string => '/' . substr($mount, strlen($above)));
 
         foreach ($mounts as $mount) {
             $length = count(PageUrlSpelling::segments($mount));
@@ -351,7 +361,8 @@ final class ResolvePublicPageRequestAction
         if ($siteDomain instanceof SiteDomain
             && $siteDomain->site_id === $site->getKey()
             && $siteDomain->language_id === $language->getKey()
-            && parse_url($url, PHP_URL_HOST) === null) {
+            // An address that ends in a colon and digits cannot be parsed, and has no host either.
+            && ! is_string(parse_url($url, PHP_URL_HOST))) {
             return ResolveSiteDomainUrlAction::run($siteDomain, $url);
         }
 
