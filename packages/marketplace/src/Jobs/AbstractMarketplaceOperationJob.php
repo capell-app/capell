@@ -625,7 +625,7 @@ abstract class AbstractMarketplaceOperationJob implements ShouldBeUnique, Should
         RecordMarketplaceInstallAttemptEventAction::run(
             attempt: $attempt,
             level: $level,
-            message: MarketplaceOperationVocabulary::translate($attempt->operation, $translationKey),
+            message: MarketplaceOperationVocabulary::translate($attempt->operation, $translationKey, array_filter($context, is_string(...))),
             stage: $stage,
             context: $context,
             outputExcerpt: $outputExcerpt,
