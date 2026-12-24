@@ -20,6 +20,8 @@ use Capell\Core\Models\Site;
 use Capell\Core\Models\Taxonomy;
 use Capell\Core\Models\Term;
 use Capell\Core\Models\TermPropertyValue;
+use Capell\Core\Support\Cache\AfterSave;
+use Capell\Core\Support\Cache\AfterSaveStep;
 use Illuminate\Database\ClassMorphViolationException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -52,14 +54,27 @@ final class RenderedModelChangeObserver
 
         $mayHaveReturned = self::mayHaveReturned($model);
 
-        DB::afterCommit(static function () use ($model, $mayHaveReturned): void {
-            if (CacheInvalidationDependencyRegistry::isNavigation($model::class)) {
-                // Its package clears a menu under some of its keys, but not the ones it is kept under for each language.
-                resolve(CacheInvalidationRegistry::class)->invalidateForModel($model::class);
-            }
+        $afterSave = resolve(AfterSave::class);
 
-            resolve(RenderedModelChangeLog::class)->record($model, $mayHaveReturned);
-        });
+        if (CacheInvalidationDependencyRegistry::isNavigation($model::class)) {
+            // Its package clears a menu under some of its keys, but not the ones it is kept under for each language.
+            $afterSave->once(
+                'frontend.menus:' . $model::class,
+                static fn () => resolve(CacheInvalidationRegistry::class)->invalidateForModel($model::class),
+                AfterSaveStep::Mark,
+            );
+        }
+
+        $record = $model::class . ':' . $model->getKey();
+        $afterSave->collect('frontend.changes', [$record => $model], static function (array $models): void {
+            resolve(RenderedModelChangeLog::class)->recordMany(array_values($models));
+        }, AfterSaveStep::Mark);
+
+        if ($mayHaveReturned) {
+            $afterSave->once('frontend.returned:' . $record, static function () use ($model): void {
+                resolve(RenderedModelChangeLog::class)->record($model, mayHaveReturned: true);
+            }, AfterSaveStep::Mark);
+        }
     }
 
     /**

@@ -69,5 +69,5 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       # Self-contained: the spec serves the component source itself, so it needs no app stack.
-      - name: Test the content lock in a browser
-        run: npx playwright test packages/admin/tests/Browser/content-lock-heartbeat-drafts.spec.js --project=chromium
+      - name: Test the content lock and the menu groups in a browser
+        run: npx playwright test packages/admin/tests/Browser/content-lock-heartbeat-drafts.spec.js packages/admin/tests/Browser/own-menu-groups.spec.js --project=chromium

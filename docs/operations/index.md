@@ -77,11 +77,13 @@ Check the [support window and LTS policy](support-policy.md) for the Foundation 
 Standard host upgrade flow:
 
 ```bash
-composer update capell-app/core -W
+composer update 'capell-app/*' -W
 php artisan capell:upgrade
 php artisan optimize:clear
 php artisan queue:restart
 ```
+
+Core, Admin and Marketplace move together. Naming Core alone can leave every package at the version you have, without an error.
 
 Before upgrading production, check:
 

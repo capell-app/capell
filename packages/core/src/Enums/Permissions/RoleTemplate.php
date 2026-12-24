@@ -18,8 +18,8 @@ enum RoleTemplate: string
 
     /**
      * The roles that hold a standalone role, named by its `capell.roles` key. Each role adds to the
-     * one before it, so a role is held by itself and by every one after it. Nobody is a super admin
-     * in an embedded install, so `super_admin` is answered as `administrator`.
+     * one before it, so a role is held by itself and by every one after it. There is no super admin
+     * role in an embedded install, so `super_admin` is answered as `administrator`.
      *
      * @return list<self>
      */

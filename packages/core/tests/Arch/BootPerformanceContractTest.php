@@ -205,6 +205,7 @@ function bootstrapperForWebRequest(string $cachePath, bool $isProduction, ?Capel
     $application->shouldReceive('make')->andReturnUsing(
         fn (string $abstract): mixed => $abstract === CapellPackageRegistry::class ? $registry : app()->make($abstract),
     );
+    $application->shouldReceive('singletonIf')->andReturnUsing(app()->singletonIf(...));
     $application->shouldReceive('register')->andReturnUsing(fn (mixed $provider): ServiceProvider => app()->register($provider));
     $application->shouldReceive('bootstrapPath')->with('cache/capell-package-manifests.php')->andReturn($cachePath);
     $application->shouldReceive('runningInConsole')->andReturn($runningInConsole);

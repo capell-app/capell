@@ -17,5 +17,6 @@ return [
         'too_big' => 'This photo is :size MB. Your site accepts photos up to :limit MB. Choose a smaller one.',
         'type' => 'This file is not a photo your site accepts. Use one of these: :types.',
         'failed' => 'The photo could not be added. Try again.',
+        'lost' => 'Pictures that were not copied: :count. Save them from your document, then add each one with “Add image”.',
     ],
 ];

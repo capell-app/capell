@@ -31,7 +31,8 @@ final class StandaloneHostPanelPluginTest extends AdminTestCase
 
         $this->actingAsAdmin();
         // Serving a panel page boots the panel and its plugins, as on a real request.
-        $this->get('/backoffice/acme-accounts')->assertOk();
+        $this->get('/backoffice/acme-accounts')->assertOk()
+            ->assertSeeInOrder(['js/capell-admin/keep-newer-state.js', '</head>'], false);
         $hostTable = Livewire::test(ListHostUsers::class)->instance()->getTable();
 
         $this->assertNotNull($hostTable->getDefaultSortColumn() ?? $hostTable->getDefaultSortQuery());

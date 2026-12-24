@@ -874,3 +874,21 @@ it('hides the URL line under each page title when the admin setting turns it off
 
     expect($summaryText())->toContain('Welcome page')->not->toContain('/welcome-line');
 });
+
+it('sorts pages by the name of their parent', function (string $direction, array $order): void {
+    $site = Site::factory()->createOne();
+    $beta = Page::factory()->site($site)->createOne(['name' => 'Beta']);
+    $alpha = Page::factory()->site($site)->createOne(['name' => 'Alpha']);
+    $children = [
+        'under Beta' => Page::factory()->site($site)->createOne(['name' => 'One', 'parent_id' => $beta->getKey()]),
+        'under Alpha' => Page::factory()->site($site)->createOne(['name' => 'Two', 'parent_id' => $alpha->getKey()]),
+    ];
+
+    Livewire::test(ListPages::class)
+        ->toggleAllTableColumns()
+        ->sortTable('parent.name', $direction)
+        ->assertCanSeeTableRecords(array_map(static fn (string $child): Page => $children[$child], $order), inOrder: true);
+})->with([
+    'A to Z' => ['asc', ['under Alpha', 'under Beta']],
+    'Z to A' => ['desc', ['under Beta', 'under Alpha']],
+]);

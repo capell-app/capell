@@ -22,6 +22,9 @@ final class ValidateThemeDefinitionAction
     use AsFake;
     use AsObject;
 
+    /** Made by the site's own build, so its absence is not a fault of the theme package. */
+    private const string BUILD_INPUT = 'frontend build input';
+
     public function handle(string $themeKey, ?ThemeDefinitionData $definition = null, ?Theme $theme = null): ThemeDiagnosticsData
     {
         $registry = app()->bound(ThemeRegistry::class) ? resolve(ThemeRegistry::class) : null;
@@ -85,7 +88,10 @@ final class ValidateThemeDefinitionAction
             $fixes[] = __('capell-admin::theme-library.fixes.missing_preview_image', ['package' => $definition->package]);
         }
 
-        if ($missingAssets !== []) {
+        if ($missingAssets === [self::BUILD_INPUT]) {
+            $warnings[] = __('capell-admin::theme-library.diagnostics.styles_not_built');
+            $fixes[] = __('capell-admin::theme-library.fixes.styles_not_built');
+        } elseif ($missingAssets !== []) {
             $warnings[] = __('capell-admin::theme-library.diagnostics.missing_assets', [
                 'assets' => implode(', ', $missingAssets),
             ]);
@@ -127,7 +133,7 @@ final class ValidateThemeDefinitionAction
         }
 
         if (! $this->isFileWithin(base_path(), $buildAssets->cssBuildInput)) {
-            $missingAssets[] = 'frontend build input';
+            $missingAssets[] = self::BUILD_INPUT;
         }
 
         if ($buildAssets->condition !== 'theme-css:' . $definition->key) {

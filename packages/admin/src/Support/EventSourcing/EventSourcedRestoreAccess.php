@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Support\EventSourcing;
 
 use Capell\Admin\Enums\CapellPermission;
+use Capell\Admin\Support\Permissions\CapellAbility;
 use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Support\Permissions\PermissionTeamContext;
 use Capell\Core\Support\Permissions\SiteAccess;
@@ -32,7 +33,7 @@ final class EventSourcedRestoreAccess
             return false;
         }
 
-        return $this->inOwnerTeam($actor, $owner, static fn (): bool => Gate::forUser($actor)->allows(CapellPermission::RollbackPage->name())
+        return $this->inOwnerTeam($actor, $owner, static fn (): bool => CapellAbility::allowsFor($actor, CapellPermission::RollbackPage->name())
             && Gate::forUser($actor)->allows('update', $owner));
     }
 

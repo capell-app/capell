@@ -11,6 +11,7 @@ use Capell\Core\Events\PageSaved;
 use Capell\Core\Events\PageUrlChanged;
 use Capell\Core\Events\SiteSpecPrivacyRepairing;
 use Capell\Core\Events\SiteSpecPublished;
+use Capell\Core\Events\StoredCopiesOutdated;
 use Capell\Core\Models\BlueprintPropertySet;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Layout;
@@ -28,6 +29,7 @@ use Capell\Core\Models\TermPropertyValue;
 use Capell\Core\Models\Theme;
 use Capell\Core\Models\Translation;
 use Capell\Core\Support\PublicRead\PublicReadWithdrawalSteps;
+use Capell\Frontend\Actions\RefreshStoredPublicPagesAction;
 use Capell\Frontend\Events\FrontendContextResolved;
 use Capell\Frontend\Listeners\FlushSiteOutputAfterSiteSpecPublished;
 use Capell\Frontend\Listeners\OnFrontendContextResolved;
@@ -69,6 +71,7 @@ final class FrontendEventBootstrapper
         Event::listen(SiteSpecPrivacyRepairing::class, [RemediatePrivateSiteSpecOutput::class, 'handle']);
         Event::listen(SiteSpecPublished::class, FlushSiteOutputAfterSiteSpecPublished::class);
         Event::listen(SettingsSaved::class, RefreshPublicPagesAfterPackageSettingsSaved::class);
+        Event::listen(StoredCopiesOutdated::class, static fn (): mixed => RefreshStoredPublicPagesAction::run());
         // Each output this package keeps is withdrawn by a durable Core step.
         app()->afterResolving(PublicReadWithdrawalSteps::class, FrontendPublicReadWithdrawalSteps::register(...));
 

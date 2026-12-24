@@ -2,9 +2,13 @@
 
 declare(strict_types=1);
 
+use Capell\Core\Enums\PackageTypeEnum;
+use Capell\Core\Facades\CapellCore;
 use Capell\Marketplace\Actions\RunMarketplaceInstallPreflightChecksAction;
+use Capell\Marketplace\Data\MarketplaceUninstallOptionsData;
 use Capell\Marketplace\Enums\MarketplaceInstallCapability;
 use Capell\Marketplace\Enums\MarketplaceInstallIntentStatus;
+use Capell\Marketplace\Enums\MarketplaceOperationType;
 use Capell\Marketplace\Enums\MarketplaceReadinessStatus;
 use Capell\Marketplace\Models\MarketplaceInstallAttempt;
 
@@ -104,6 +108,28 @@ it('carries remediation and a docs anchor on every per-attempt failure', functio
         ->and($duplicate['remediation'])->not->toBeNull()
         ->and($duplicate['docs_anchor'])->toBe('no-duplicate-active-install');
 });
+
+it('asks for an installed extension to uninstall and only for a present one to delete', function (bool $runLifecycle, bool $present, bool $installed, bool $passes): void {
+    fakeMarketplaceEnvironmentReadiness();
+
+    if ($present) {
+        CapellCore::registerPackage('capell-app/preflight-suite', PackageTypeEnum::Plugin, version: '1.0.0');
+        CapellCore::forcePackageInstalled('capell-app/preflight-suite', $installed);
+    }
+
+    $result = RunMarketplaceInstallPreflightChecksAction::run(preflightAttempt([
+        'operation' => MarketplaceOperationType::Uninstall,
+        'uninstall_options' => new MarketplaceUninstallOptionsData(deletePackage: true, runLifecycle: $runLifecycle)->toArray(),
+    ]));
+
+    expect(collect($result['checks'])->firstWhere('name', 'package_installed')['passed'])->toBe($passes)
+        ->and($result['passed'])->toBe($passes);
+})->with([
+    'delete, present but not installed' => [false, true, false, true],
+    'delete, not on the site' => [false, false, false, false],
+    'uninstall, present but not installed' => [true, true, false, false],
+    'uninstall, installed' => [true, true, true, true],
+]);
 
 /** @param array<string, mixed> $attributes */
 function preflightAttempt(array $attributes = []): MarketplaceInstallAttempt

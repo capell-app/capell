@@ -100,7 +100,7 @@ The extension and marketplace tables intentionally use stable string keys such a
 
 | Relationship                                                 | Type                | Notes                                                                                       |
 | ------------------------------------------------------------ | ------------------- | ------------------------------------------------------------------------------------------- |
-| `pages.parent_id -> pages.id`                                | Self-reference      | Backed by nested set columns for hierarchy.                                                 |
+| `pages.parent_id -> pages.id`                                | Self-reference      | Decides the hierarchy. The nested set columns follow it and keep the order.                 |
 | `page_urls.pageable_*`                                       | Polymorphic         | Routes page-like records; core primarily uses `Page`.                                       |
 | `translations.translatable_*`                                | Polymorphic         | Localizes records; core primarily uses `Page`, `Site`, `Media`, and related content models. |
 | `media.model_*`                                              | Polymorphic         | Spatie Media Library ownership for Capell media collections.                                |

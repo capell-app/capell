@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Capell\Core\Actions\Publishing\Review;
 
+use Capell\Core\Contracts\Pageable;
 use Capell\Core\EventSourcing\Aggregates\PageAggregate;
-use Capell\Core\Models\Page;
+use Capell\Core\Support\Publishing\ReviewableRecords;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Lorisleiva\Actions\Concerns\AsFake;
@@ -23,7 +25,8 @@ final class SubmitPageForReviewAction
     use AsFake;
     use AsObject;
 
-    public function handle(Page $page): void
+    /** @param  Model&Pageable<covariant Model>  $page  a page, or another record from {@see ReviewableRecords} */
+    public function handle(Model&Pageable $page): void
     {
         $actor = Auth::user();
 
@@ -31,6 +34,6 @@ final class SubmitPageForReviewAction
             throw new AuthorizationException(__('capell-core::message.page_review_not_allowed'));
         }
 
-        PageAggregate::retrieve((string) $page->uuid)->submitForReview()->persist();
+        PageAggregate::retrieve((string) $page->getAttribute('uuid'))->submitForReview()->persist();
     }
 }

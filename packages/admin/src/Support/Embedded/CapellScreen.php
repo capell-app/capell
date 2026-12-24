@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Support\Embedded;
 
+use Capell\Core\Support\Permissions\EmbeddedUserAccess;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
 use Livewire\Livewire;
@@ -40,6 +42,12 @@ final class CapellScreen
     public static function isCapellRequest(Request $request): bool
     {
         return self::isCapellRoute($request->route());
+    }
+
+    /** Whether this person may use any of Capell's screens in a host's panel, on whichever site. */
+    public static function isFor(mixed $person): bool
+    {
+        return $person instanceof Authenticatable && resolve(EmbeddedUserAccess::class)->usesCapell($person);
     }
 
     /**

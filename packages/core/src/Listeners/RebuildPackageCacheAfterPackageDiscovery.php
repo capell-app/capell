@@ -37,8 +37,10 @@ final readonly class RebuildPackageCacheAfterPackageDiscovery
             report($throwable);
         }
 
-        // An application without a cache discovers on demand; there is nothing stale to replace.
-        if (! file_exists($this->app->bootstrapPath('cache/capell-package-manifests.php'))) {
+        // Without a cache an application works out the packages per request, so there is nothing stale to replace.
+        // In production a web request may not do that: a missing cache takes the site down until it is built.
+        if (! $this->app->environment('production')
+            && ! file_exists($this->app->bootstrapPath('cache/capell-package-manifests.php'))) {
             return;
         }
 

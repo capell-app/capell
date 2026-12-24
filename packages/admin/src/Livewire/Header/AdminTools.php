@@ -14,6 +14,7 @@ use Capell\Admin\Enums\ListenerEnum;
 use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Support\AdminTools\AdminToolRegistry;
 use Capell\Admin\Support\Loader\SiteLoader;
+use Capell\Core\Actions\PageTree\RepairPageTreeAction;
 use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Exceptions\QueueConnectionNotReadyException;
 use Capell\Core\Facades\CapellCore;
@@ -208,7 +209,7 @@ class AdminTools extends Component
             return new Collection;
         }
 
-        $sites = SiteLoader::getSites();
+        $sites = SiteLoader::getSites(toChooseFrom: true);
         $onlySite = $sites->count() === 1 ? $sites->first() : null;
 
         // A single site with no domain has nothing to preview and nothing to switch to.
@@ -270,7 +271,7 @@ class AdminTools extends Component
             return false;
         }
 
-        $model::fixTree();
+        RepairPageTreeAction::run();
 
         return true;
     }

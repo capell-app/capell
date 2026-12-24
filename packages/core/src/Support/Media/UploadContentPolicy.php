@@ -43,6 +43,9 @@ final class UploadContentPolicy
         'xml', 'xsl', 'xslt', 'svgz', 'js', 'mjs', 'cjs', 'swf',
     ];
 
+    /** @var list<string> Photos every browser shows, whose content PHP can read. */
+    private const array PHOTO_EXTENSIONS = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
+
     public function __construct(private readonly SvgContentInspector $svg) {}
 
     /** @return list<string> */
@@ -94,6 +97,7 @@ final class UploadContentPolicy
     /**
      * Judges an upload under the name its sender gave it. A temporary upload held
      * on a remote disk has no local path, so its content is read from that disk.
+     * A photo must also open as one, or visitors would get a broken picture.
      */
     public function refusalForUpload(UploadedFile $upload): ?UploadContentRefusedException
     {
@@ -105,6 +109,10 @@ final class UploadContentPolicy
                 $this->assertStorable($fileName, $path);
             } else {
                 $this->assertStorableContents($fileName, (string) ($upload instanceof TemporaryUploadedFile ? $upload->get() : $upload->getContent()));
+            }
+
+            if ($this->isUnreadablePhoto($upload)) {
+                throw UploadContentRefusedException::notAPhoto(basename($fileName));
             }
         } catch (UploadContentRefusedException $uploadContentRefusedException) {
             return $uploadContentRefusedException;
@@ -162,6 +170,21 @@ final class UploadContentPolicy
 
         // The same rule makes `logo.svg.vtt` an SVG, so it is inspected as one.
         return in_array('svg', $segments, true) ? 'svg' : $extension;
+    }
+
+    private function isUnreadablePhoto(UploadedFile $upload): bool
+    {
+        if (! in_array(strtolower($upload->getClientOriginalExtension()), self::PHOTO_EXTENSIONS, true)) {
+            return false;
+        }
+
+        // Somebody who pressed twice sends the same photo again after the first press took it. The
+        // upload recognises it, so a photo that is no longer there is not called damaged.
+        if ($upload instanceof TemporaryUploadedFile) {
+            return $upload->exists() && @getimagesizefromstring((string) $upload->get()) === false;
+        }
+
+        return @getimagesizefromstring($upload->getContent()) === false;
     }
 
     /**

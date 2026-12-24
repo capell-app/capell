@@ -28,6 +28,7 @@ use Capell\Core\Support\Diagnostics\Checks\ManifestContractsCheck;
 use Capell\Core\Support\Diagnostics\Checks\MigrationsCheck;
 use Capell\Core\Support\Diagnostics\Checks\MorphMapCheck;
 use Capell\Core\Support\Diagnostics\Checks\PackageCacheFreshnessCheck;
+use Capell\Core\Support\Diagnostics\Checks\PageTreeCheck;
 use Capell\Core\Support\Diagnostics\Checks\PageUrlSiteDomainsCheck;
 use Capell\Core\Support\Diagnostics\Checks\QueueWorkerCheck;
 use Capell\Core\Support\Diagnostics\Checks\RuntimeRoleCheck;
@@ -71,6 +72,7 @@ final class BuildDoctorReportAction
         HomepageRouteCheck::class,
         DefaultThemeAndLayoutCheck::class,
         PageUrlSiteDomainsCheck::class,
+        PageTreeCheck::class,
         RuntimeRoleCheck::class,
         RuntimeToolingCheck::class,
         DatabaseBackupBinariesCheck::class,

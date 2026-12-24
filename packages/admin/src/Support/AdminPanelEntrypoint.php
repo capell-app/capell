@@ -49,6 +49,21 @@ final class AdminPanelEntrypoint
         return app()->bound(self::EMBEDDED_PANEL) ? resolve(self::EMBEDDED_PANEL)->getId() : self::PANEL;
     }
 
+    /**
+     * The path of the panel with Capell's screens, for a link to one of them. In an embedded install that is where the
+     * application put its own panel. Like panel(), ask only once every provider has registered.
+     */
+    public static function panelPath(): string
+    {
+        if (! InstallMode::isEmbedded()) {
+            return self::path();
+        }
+
+        self::panel();
+
+        return app()->bound(self::EMBEDDED_PANEL) ? trim((string) resolve(self::EMBEDDED_PANEL)->getPath(), '/') : self::path();
+    }
+
     public static function domain(): ?string
     {
         $domain = config('capell-admin.domain');

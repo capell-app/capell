@@ -14,8 +14,9 @@ use Illuminate\Foundation\Auth\User;
 use Illuminate\Support\Facades\Gate;
 
 /**
- * Authorises page URL records by type. Redirects use the redirect permissions;
- * a page's own (non-redirect) URLs follow the policy of the record that owns them,
+ * Authorises page URL records by type. A redirect sends visitors on at once, so adding, changing or
+ * importing one also needs the delete permission, which of the default roles only Administrators hold: everybody
+ * who writes pages holds the create and update ones, for page addresses. A page's own (non-redirect) URLs follow the policy of the record that owns them,
  * so redirect editors cannot change, delete or restore canonical page URLs.
  */
 class RedirectPolicy
@@ -59,6 +60,12 @@ class RedirectPolicy
         return resolve(UserAccess::class)->hasPermission($user, self::permission('create', $this->subject()));
     }
 
+    /** Adding a redirect to any address, as the Redirects screen does. */
+    public function createRedirect(User $user): bool
+    {
+        return $this->create($user) && $this->managesRedirects($user);
+    }
+
     /**
      * @param  Model|null  $target  The page the URL is being re-pointed at, when the caller knows it.
      */
@@ -75,6 +82,7 @@ class RedirectPolicy
         }
 
         return resolve(UserAccess::class)->hasPermission($user, self::permission('update', $this->subject()))
+            && $this->managesRedirects($user)
             && $this->canAccessRecord($user, $record);
     }
 
@@ -146,12 +154,18 @@ class RedirectPolicy
 
     public function import(User $user): bool
     {
-        return resolve(UserAccess::class)->hasPermission($user, self::permission('import', $this->subject()));
+        return resolve(UserAccess::class)->hasPermission($user, self::permission('import', $this->subject()))
+            && $this->managesRedirects($user);
     }
 
     public function export(User $user): bool
     {
         return resolve(UserAccess::class)->hasPermission($user, self::permission('export', $this->subject()));
+    }
+
+    private function managesRedirects(User $user): bool
+    {
+        return resolve(UserAccess::class)->hasPermission($user, self::permission('delete', $this->subject()));
     }
 
     private function subject(): string

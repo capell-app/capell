@@ -9,6 +9,7 @@ use Capell\Admin\Enums\CapellPermission;
 use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Policies\Concerns\ResolvesShieldPermission;
 use Capell\Core\Contracts\Permissions\RoleTemplatePermissions;
+use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Enums\Permissions\RoleTemplate;
 use Override;
 
@@ -27,8 +28,25 @@ final class AdminRoleTemplatePermissions implements RoleTemplatePermissions
 {
     use ResolvesShieldPermission;
 
+    /**
+     * In an embedded install no role record holds what an extension gives the default roles, so it is added here.
+     */
     #[Override]
     public function permissionsFor(RoleTemplate $template): array
+    {
+        $own = $this->ownPermissionsFor($template);
+
+        return InstallMode::isEmbedded()
+            ? array_values(array_unique([...$own, ...resolve(EmbeddedExtensionPermissions::class)->for($template)]))
+            : $own;
+    }
+
+    /**
+     * What Capell itself gives the role, without the extensions.
+     *
+     * @return list<string>
+     */
+    public function ownPermissionsFor(RoleTemplate $template): array
     {
         return match ($template) {
             RoleTemplate::Author => $this->author(),

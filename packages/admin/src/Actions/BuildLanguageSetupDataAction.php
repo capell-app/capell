@@ -9,6 +9,7 @@ use Capell\Admin\Data\Settings\LanguageSetupData;
 use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Http\Middleware\SetAdminLocale;
 use Capell\Admin\Support\AdminSurfaceLookup;
+use Capell\Core\Enums\Install\InstallMode;
 use Illuminate\Database\Eloquent\Model;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
@@ -21,7 +22,8 @@ final class BuildLanguageSetupDataAction
     public function handle(): LanguageSetupData
     {
         $user = auth()->user();
-        $users = AdminSurfaceLookup::resourceIfRegistered(ResourceEnum::User);
+        // Inside a host's panel the Users screen is the host's own, so there is no Capell account screen to link to.
+        $users = InstallMode::isEmbedded() ? null : AdminSurfaceLookup::resourceIfRegistered(ResourceEnum::User);
         $sites = AdminSurfaceLookup::resourceIfRegistered(ResourceEnum::Site);
 
         return new LanguageSetupData(

@@ -20,12 +20,18 @@ use Override;
 
 /**
  * Answers from Capell's own role assignments, for installs embedded in a host
- * panel. Only the four role templates can be held; the host's roles, permission
- * tables and User model traits are never read or written. Nobody is a global
- * administrator here: every check goes through the permissions a template holds.
+ * panel. Only the three role templates can be held; the host's roles, permission
+ * tables and User model traits are never read or written.
+ *
+ * Capell's owner is the person who is Administrator on every site and has the developer
+ * tools switched on, as the installer leaves the account it is given. Everybody else
+ * goes through the permissions a template holds.
  */
 final readonly class EmbeddedUserAccess implements ListsSiteRoles, UserAccess
 {
+    /** The accounts are the application's, so being Capell's owner does not bring this one. */
+    public const string ACT_AS_SOMEBODY_ELSE = 'impersonate_users';
+
     public function __construct(private RoleTemplatePermissions $templates) {}
 
     #[Override]
@@ -37,7 +43,18 @@ final readonly class EmbeddedUserAccess implements ListsSiteRoles, UserAccess
     #[Override]
     public function isGlobalAdministrator(?Authenticatable $user): bool
     {
-        return false;
+        // The switch is on the account itself, so for nearly everybody this asks the database nothing.
+        if (! $user instanceof Model || ! DeveloperTools::switchedOnFor($user)) {
+            return false;
+        }
+
+        return RequestReadMemo::remember(
+            sprintf('embedded-owner:%s:%s', $user::class, (string) $user->getAuthIdentifier()),
+            fn (): bool => $this->assignments($user)
+                ?->whereNull('site_id')
+                ->where('template', RoleTemplate::Administrator->value)
+                ->exists() ?? false,
+        );
     }
 
     /** @param  string|list<string>|object  $roles */
@@ -76,7 +93,7 @@ final readonly class EmbeddedUserAccess implements ListsSiteRoles, UserAccess
             array_push($names, ...$this->templates->permissionsFor($template));
         }
 
-        // Nobody is a super admin here, so the switch carries the screens every site shares.
+        // The switch carries the screens every site shares, whichever role goes with it.
         if (DeveloperTools::switchedOnFor($user)) {
             array_push($names, ...$this->templates->developerToolPermissions());
         }
@@ -93,6 +110,10 @@ final readonly class EmbeddedUserAccess implements ListsSiteRoles, UserAccess
     #[Override]
     public function hasPermission(?Authenticatable $user, string $permission, ?string $guard = null): bool
     {
+        if ($permission !== self::ACT_AS_SOMEBODY_ELSE && $this->isGlobalAdministrator($user)) {
+            return true;
+        }
+
         return in_array($permission, $this->permissionNames($user) ?? [], true);
     }
 
@@ -107,7 +128,11 @@ final readonly class EmbeddedUserAccess implements ListsSiteRoles, UserAccess
 
         $global = (clone $assignments)->whereNull('site_id')->exists();
 
-        if (! $acrossAllSites) {
+        // With no site chosen, a role given on every site covers every site. A role given on one
+        // site needs that site to be chosen, or what it allows there would count on the others.
+        $noneChosen = $global && PermissionTeamContext::activeTeamId() === null;
+
+        if (! $acrossAllSites && ! $noneChosen) {
             $active = $this->activeSiteId();
 
             if ($active === null) {
@@ -146,6 +171,22 @@ final readonly class EmbeddedUserAccess implements ListsSiteRoles, UserAccess
         $this->store($user, $role, (int) $site->getKey());
     }
 
+    /** Whether the person holds any Capell role, on any site, or has the developer tools. */
+    public function usesCapell(Authenticatable $user): bool
+    {
+        if (DeveloperTools::switchedOnFor($user)) {
+            return true;
+        }
+
+        return $this->assignments($user)?->exists() === true;
+    }
+
+    /** Whether one of the person's roles was given on every site, so they may see all sites at once. */
+    public function worksOnEverySite(Authenticatable $user): bool
+    {
+        return $this->assignments($user)?->whereNull('site_id')->exists() === true;
+    }
+
     /** Takes the template away on one site, or with no site, the every-site assignment. */
     public function revoke(Authenticatable $user, RoleTemplate $template, ?Site $site = null): void
     {
@@ -167,6 +208,11 @@ final readonly class EmbeddedUserAccess implements ListsSiteRoles, UserAccess
 
         throw_if($identity === null, InvalidArgumentException::class, 'Only saved user records can be given a Capell role.');
         throw_if(! $template instanceof RoleTemplate, InvalidArgumentException::class, sprintf('[%s] is not a Capell role. Use one of: %s.', $name ?? get_debug_type($role), implode(', ', array_column(RoleTemplate::cases(), 'value'))));
+
+        // It may already be held under the name an earlier release stored people under.
+        if ($this->assignments($user)?->where('template', $template->value)->where('site_id', $siteId)->exists() === true) {
+            return;
+        }
 
         RoleAssignment::query()->firstOrCreate([
             'assignable_type' => $identity[0],
@@ -235,12 +281,12 @@ final readonly class EmbeddedUserAccess implements ListsSiteRoles, UserAccess
     {
         $identity = $this->identity($user);
 
-        if ($identity === null) {
+        if ($identity === null || ! $user instanceof Model) {
             return null;
         }
 
         return RoleAssignment::query()
-            ->where('assignable_type', $identity[0])
+            ->whereIn('assignable_type', HostUserType::namesFor($user))
             ->where('assignable_id', $identity[1]);
     }
 

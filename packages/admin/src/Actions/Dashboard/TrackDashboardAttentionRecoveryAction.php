@@ -12,6 +12,7 @@ use Capell\Admin\Support\Dashboard\DashboardSiteEvaluator;
 use Capell\Admin\Support\Workspace\AdminWorkspacePreferenceStore;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
+use Capell\Core\Support\Dates\DisplayDate;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
@@ -151,7 +152,7 @@ final class TrackDashboardAttentionRecoveryAction
             }
 
             $timezone = resolve(ResolveDashboardSiteTimezoneAction::class)->handle($site);
-            $history[] = ['key' => $candidate->key, 'title' => $record['title'], 'site_name' => $site->name, 'resolved_at' => $record['resolved_at'], 'display_date' => $date->setTimezone($timezone)->format('j M Y, H:i'), 'timezone' => $timezone, 'acknowledged' => ($record['acknowledged'] ?? false) === true];
+            $history[] = ['key' => $candidate->key, 'title' => $record['title'], 'site_name' => $site->name, 'resolved_at' => $record['resolved_at'], 'display_date' => DisplayDate::dateTime($date, $timezone), 'timezone' => $timezone, 'acknowledged' => ($record['acknowledged'] ?? false) === true];
         }
 
         return $history;

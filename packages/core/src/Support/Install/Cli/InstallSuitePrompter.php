@@ -47,11 +47,9 @@ final class InstallSuitePrompter
      * Returns null when no suite fits, so the caller falls back to the plain package checklist.
      * A fresh install wipes the current install state, so installed extensions stay searchable.
      *
-     * The compact form asks only "What are you building?" and installs the suite's foundation plus
-     * its recommended extensions that are free or already downloaded. The extension checklists, the
-     * search and the choose-your-own option appear only outside the default flow (with --demo or --force).
+     * The default install does not ask any of this: it starts from the default site type.
      */
-    public function prompt(bool $freshInstall = false, ?string $siteUrl = null, bool $compact = false): ?InstallSuiteSelectionData
+    public function prompt(bool $freshInstall = false, ?string $siteUrl = null): ?InstallSuiteSelectionData
     {
         $suites = collect($this->suites->suites())->keyBy(fn (InstallRecommendationData $suite): string => $suite->key);
 
@@ -63,10 +61,10 @@ final class InstallSuitePrompter
             label: __('capell-core::install.suites.goal_label'),
             options: [
                 ...$suites->map(fn (InstallRecommendationData $suite): string => $suite->label . ' — ' . $this->suiteDescription($suite))->all(),
-                ...($compact ? [] : [self::CUSTOM_KEY => __('capell-core::install.suites.custom_option')]),
+                self::CUSTOM_KEY => __('capell-core::install.suites.custom_option'),
             ],
-            default: $compact && $suites->has(self::DEFAULT_SUITE_KEY) ? self::DEFAULT_SUITE_KEY : (string) $suites->keys()->first(),
-            hint: $compact ? __('capell-core::install.suites.goal_hint_compact') : __('capell-core::install.suites.goal_hint'),
+            default: (string) $suites->keys()->first(),
+            hint: __('capell-core::install.suites.goal_hint'),
         );
 
         if ($suiteKey === self::CUSTOM_KEY || ! $suites->has($suiteKey)) {
@@ -75,19 +73,6 @@ final class InstallSuitePrompter
 
         /** @var InstallRecommendationData $suite */
         $suite = $suites->get($suiteKey);
-
-        if ($compact) {
-            return new InstallSuiteSelectionData(
-                packages: $this->reviewDownloadAccess(
-                    array_values(array_unique([...$this->foundationPackages($suite->packages), ...$suite->preselectedRecommended()])),
-                    $siteUrl ?? (string) config('app.url'),
-                ),
-                theme: $suite->theme,
-                demo: $suite->demo,
-                skipped: $suite->skippedRecommended(),
-                suiteKey: $suite->key,
-            );
-        }
 
         $selected = [
             ...$this->foundationPackages($suite->packages),

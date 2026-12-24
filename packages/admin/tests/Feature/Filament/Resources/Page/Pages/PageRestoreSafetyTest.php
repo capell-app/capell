@@ -43,7 +43,7 @@ it('refuses every restore entry point when a callback revokes an earlier member'
     $this->actingAsUser();
     $actor = $this->authenticatedUser();
     $actor->assignedSiteIds = collect([$parent->site_id]);
-    foreach (['ViewAny:Page', 'View:Page', 'Update:Page', 'Restore:Page', 'RestoreAny:Page'] as $name) {
+    foreach (['ViewAny:Page', 'View:Page', 'Update:Page', 'Publish:Page', 'Restore:Page', 'RestoreAny:Page'] as $name) {
         $actor->givePermissionTo(Permission::findOrCreate($name, 'web'));
     }
 
@@ -122,7 +122,7 @@ it('withholds restricted historical titles and existence from restore notices an
     $this->actingAsUser();
     $actor = $this->authenticatedUser();
     $actor->assignedSiteIds = collect([$parent->site_id]);
-    foreach (['ViewAny:Page', 'View:Page', 'Restore:Page'] as $name) {
+    foreach (['ViewAny:Page', 'View:Page', 'Update:Page', 'Publish:Page', 'Restore:Page'] as $name) {
         $actor->givePermissionTo(Permission::findOrCreate($name, 'web'));
     }
 
@@ -149,7 +149,7 @@ it('supports a cold database permission cache when restoring or listing trash', 
     $this->actingAsUser();
     $actor = $this->authenticatedUser();
     $actor->assignedSiteIds = collect([$page->site_id]);
-    foreach (['ViewAny:Page', 'View:Page', 'Restore:Page'] as $name) {
+    foreach (['ViewAny:Page', 'View:Page', 'Update:Page', 'Publish:Page', 'Restore:Page'] as $name) {
         $actor->givePermissionTo(Permission::findOrCreate($name, 'web'));
     }
 

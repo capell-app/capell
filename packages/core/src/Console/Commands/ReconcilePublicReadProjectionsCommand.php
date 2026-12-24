@@ -6,6 +6,7 @@ namespace Capell\Core\Console\Commands;
 
 use Capell\Core\Actions\PublicRead\ReconcilePublicReadProjectionsAction;
 use Capell\Core\Actions\PublicRead\WithdrawPublicReadProjectionsAction;
+use Capell\Core\Support\Cache\UnfinishedClearings;
 use Capell\Core\Support\PublicRead\PublicReadWithdrawalSteps;
 use Capell\Core\Support\TableName;
 use Closure;
@@ -25,6 +26,8 @@ use Throwable;
  *    revision when the stored rules no longer match it and withdraws every
  *    store whose copies were built under another stamp, whether or not
  *    anything was recorded as owed.
+ *
+ * Before both, it clears the caches of a save whose process stopped before it could.
  */
 #[AsCommand(name: 'capell:public-read:reconcile')]
 final class ReconcilePublicReadProjectionsCommand extends Command
@@ -35,9 +38,16 @@ final class ReconcilePublicReadProjectionsCommand extends Command
 
     protected $description = 'Withdraw stored public output built under public-read rules that no longer apply.';
 
-    public function handle(PublicReadWithdrawalSteps $steps): int
+    public function handle(PublicReadWithdrawalSteps $steps, UnfinishedClearings $unfinished): int
     {
         $limit = max(1, (int) $this->option('limit'));
+        try {
+            $unfinished->finishLost();
+        } catch (Throwable $throwable) {
+            // Its rows stay, so the next run tries again.
+            report($throwable);
+        }
+
         $owedFailed = $this->retryOwed($steps, $limit);
         $result = ReconcilePublicReadProjectionsAction::run($limit);
 
@@ -55,7 +65,7 @@ final class ReconcilePublicReadProjectionsCommand extends Command
     {
         try {
             $table = TableName::resolve(WithdrawPublicReadProjectionsAction::TABLE);
-            $owed = DB::table($table)->orderBy('id')->limit($limit)->get();
+            $owed = DB::table($table)->where('step', '!=', UnfinishedClearings::STEP)->orderBy('id')->limit($limit)->get();
         } catch (Throwable $throwable) {
             // The reconciler below does not depend on owed rows.
             report($throwable);

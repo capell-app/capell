@@ -1,5 +1,6 @@
 @php
     use Capell\Admin\Support\Publishing\ScheduleTime;
+    use Capell\Core\Support\Dates\DisplayDate;
     use Filament\Support\Enums\IconSize;
     use Filament\Support\Icons\Heroicon;
 
@@ -9,7 +10,6 @@
     $showsLifecycle = $view->isPublishable() && (! $view->isStatusable() || $view->isEnabled());
     $showsRows = $view->isPublishable()
         && (! $view->isLive() || $view->publishedAt !== null || ($view->hasScheduledUnpublish() && $view->expiresAt !== null));
-    $titleFormat = 'l j F Y, H:i';
 @endphp
 
 {{-- Filament's own section frame, as on the settings card below it: the ring-1 utility
@@ -170,7 +170,7 @@
             @if ($view->updatedAt !== null)
                 <span
                     class="inline-flex items-center gap-1.5"
-                    title="{{ $view->updatedAt->translatedFormat($titleFormat) }}"
+                    title="{{ DisplayDate::dateTime($view->updatedAt, weekday: true) }}"
                 >
                     @svg(Heroicon::OutlinedPencil->getIconForSize(IconSize::Small), 'h-3.5 w-3.5 shrink-0', ['aria-hidden' => 'true'])
                     <span class="truncate">
@@ -186,7 +186,7 @@
             @if ($view->createdAt !== null)
                 <span
                     class="inline-flex items-center gap-1.5"
-                    title="{{ $view->createdAt->translatedFormat($titleFormat) }}"
+                    title="{{ DisplayDate::dateTime($view->createdAt, weekday: true) }}"
                 >
                     @svg(Heroicon::OutlinedPlus->getIconForSize(IconSize::Small), 'h-3.5 w-3.5 shrink-0', ['aria-hidden' => 'true'])
                     <span class="truncate">

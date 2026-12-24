@@ -105,18 +105,17 @@ class SitesTable implements TableConfigurator
                         ->label(__('capell-admin::button.edit_theme'))
                         ->icon('heroicon-o-swatch')
                         ->authorize(fn (): bool => CapellAbility::allows(ResourceEnum::Theme->permission('update')))
-                        ->schema(fn (Schema $schema): Schema => ThemeResource::form($schema))
-                        ->fillForm(fn (Site $record): array => $record->theme->attributesToArray())
+                        ->schema(fn (Schema $schema, Site $record): Schema => ThemeResource::form($schema->record($record->theme)))
+                        ->fillForm(fn (Site $record): array => ThemesTable::editorRecordData($record->theme, $record->theme->attributesToArray()))
                         ->slideOver()
                         ->modalWidth(Width::ScreenLarge)
-                        ->mutateDataUsing(fn (array $data, Site $record): array => ThemesTable::editorRecordData($record->theme, $data))
                         ->action(fn (Site $record, array $data): mixed => $record->theme->update($data))
                         ->hidden(fn (Site $record): bool => ! $record->theme instanceof Theme || $record->theme->trashed()),
                     Action::make('edit-blueprint')
                         ->label(__('capell-admin::button.edit_blueprint'))
                         ->icon('heroicon-o-document-duplicate')
                         ->authorize(fn (): bool => CapellAbility::allows(ResourceEnum::Blueprint->permission('update')))
-                        ->schema(fn (Schema $schema): Schema => BlueprintResource::form($schema))
+                        ->schema(fn (Schema $schema, Site $record): Schema => BlueprintResource::form($schema->record($record->blueprint)))
                         ->fillForm(function (Site $record): array {
                             $blueprint = $record->blueprint;
 
@@ -250,13 +249,11 @@ class SitesTable implements TableConfigurator
                 ->label(__('capell-admin::table.domains'))
                 ->getStateUsing(fn (Site $record): ?string => $record->siteDomains->sortByDesc('default')->first()?->full_url)
                 ->url(fn (?string $state): ?string => $state, shouldOpenInNewTab: true)
-                ->sortable()
                 ->toggleable(isToggledHiddenByDefault: true),
             LanguageColumn::make('language')
                 ->toggleable(),
             TextColumn::make('translation.contents')
                 ->label(__('capell-admin::table.content'))
-                ->sortable()
                 ->limit(200)
                 ->wrap()
                 ->color(FilamentColorEnum::LightGray->value)

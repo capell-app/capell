@@ -6,6 +6,7 @@ use Capell\Core\Contracts\Permissions\RoleTemplatePermissions;
 use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Enums\Permissions\RoleTemplate;
+use Capell\Core\Models\Media;
 use Capell\Core\Models\RoleAssignment;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Permissions\DeveloperTools;
@@ -18,7 +19,9 @@ use Capell\Tests\Fixtures\Models\User;
 use Illuminate\Auth\Access\Gate as AccessGate;
 use Illuminate\Contracts\Auth\Access\Gate;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Pest\Expectation;
+use Spatie\Activitylog\Models\Activity;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
@@ -150,20 +153,50 @@ it('grants a template given without a site on every site', function (): void {
         ->toBe(Site::query()->orderBy('id')->pluck('id')->map(fn (mixed $id): int => (int) $id)->all());
 });
 
-it('never makes anyone a global administrator, even an administrator on every site with developer tools on', function (): void {
+it('counts only an administrator on every site with developer tools on as the owner', function (RoleTemplate $template, bool $everySite, bool $developerTools, bool $isOwner): void {
     $site = Site::factory()->create();
     $user = hostUser();
-    embeddedAccess()->assignGlobally($user, RoleTemplate::Administrator->value);
+    $everySite
+        ? embeddedAccess()->assignGlobally($user, $template->value)
+        : embeddedAccess()->assignOnSite($user, $site, $template->value);
+    $user->forceFill([DeveloperTools::COLUMN => $developerTools])->save();
 
-    onSite($site, fn (): Expectation => expect(embeddedAccess()->hasPermission($user, 'Update:Blueprint'))->toBeFalse());
+    expect(embeddedAccess()->isGlobalAdministrator($user))->toBe($isOwner)
+        ->and(SiteAccess::forActor($user)->isGlobal())->toBe($isOwner);
 
-    $user->forceFill([DeveloperTools::COLUMN => true])->save();
+    onSite($site, function () use ($user, $developerTools, $isOwner): void {
+        expect(embeddedAccess()->hasPermission($user, 'Update:Blueprint'))->toBe($developerTools)
+            // Named by no role and by no switch.
+            ->and(embeddedAccess()->hasPermission($user, 'Create:Site'))->toBe($isOwner)
+            // The accounts are the application's, the owner's own power included.
+            ->and(resolve(Gate::class)->forUser($user)->allows('impersonate_users'))->toBeFalse();
+    });
+})->with([
+    'an administrator everywhere with the tools' => [RoleTemplate::Administrator, true, true, true],
+    'an administrator everywhere without them' => [RoleTemplate::Administrator, true, false, false],
+    'an administrator on one site with them' => [RoleTemplate::Administrator, false, true, false],
+    'an editor everywhere with them' => [RoleTemplate::Editor, true, true, false],
+]);
 
-    // The switch carries the screens every site shares, but still makes nobody a super admin.
-    onSite($site, fn (): Expectation => expect(embeddedAccess()->hasPermission($user, 'Update:Blueprint'))->toBeTrue());
+it("shows the owner the files and activity of Capell records, and none of the application's own", function (): void {
+    $site = Site::factory()->create();
+    $owner = hostUser();
+    embeddedAccess()->assignGlobally($owner, RoleTemplate::Administrator->value);
+    $owner->forceFill([DeveloperTools::COLUMN => true])->save();
+    $file = fn (string $type, int $id): Media => Media::query()->withoutGlobalScopes()->findOrFail(DB::table('media')->insertGetId([
+        'uuid' => (string) Str::uuid(), 'model_type' => $type, 'model_id' => $id, 'collection_name' => 'default', 'name' => 'file', 'file_name' => 'file.png',
+        'disk' => 'public', 'size' => 1, 'manipulations' => '[]', 'custom_properties' => '[]', 'generated_conversions' => '[]', 'responsive_images' => '[]',
+    ]));
+    $activity = fn (string $type, int $id): Activity => Activity::query()->create(['description' => 'updated', 'subject_type' => $type, 'subject_id' => $id]);
+    [$ours, $theirs] = [$file($site->getMorphClass(), $site->id), $file('App\\Models\\Invoice', 7)];
+    [$ourActivity, $theirActivity] = [$activity($site->getMorphClass(), $site->id), $activity('App\\Models\\Invoice', 7)];
+    $access = SiteAccess::forActor($owner);
 
-    expect(embeddedAccess()->isGlobalAdministrator($user))->toBeFalse()
-        ->and(SiteAccess::forActor($user)->isGlobal())->toBeFalse();
+    expect($access->scopeMedia(Media::query()->withoutGlobalScopes())->pluck('id')->all())->toBe([$ours->id])
+        ->and($access->canUseMedia($ours))->toBeTrue()
+        ->and($access->canUseMedia($theirs))->toBeFalse()
+        ->and($access->query(Activity::class)->whereKey([$ourActivity->id, $theirActivity->id])->pluck('id')->all())->toBe([$ourActivity->id])
+        ->and($access->canUseRecord($theirActivity))->toBeFalse();
 });
 
 it("does not share one user's assignment with another user", function (): void {
@@ -276,4 +309,18 @@ it('skips an unknown role value left in the table instead of failing', function 
     DB::table('capell_role_assignments')->insert(['assignable_type' => $user->getMorphClass(), 'assignable_id' => (string) $user->getKey(), 'template' => 'retired', 'site_id' => null]);
 
     onSite($site, fn (): Expectation => expect(embeddedAccess()->roleNames($user))->toBe(['editor']));
+});
+
+it('counts a role given on every site for every site until one is chosen', function (): void {
+    [$siteA, $siteB] = Site::factory()->count(2)->create()->all();
+    $everywhere = hostUser();
+    embeddedAccess()->assignGlobally($everywhere, 'editor');
+    $onOneSite = hostUser();
+    embeddedAccess()->assignOnSite($onOneSite, $siteA, 'editor');
+
+    expect(onSite(null, fn (): array => embeddedAccess()->assignedSiteIds($everywhere)->sort()->values()->all()))
+        ->toBe([(int) $siteA->getKey(), (int) $siteB->getKey()])
+        ->and(onSite($siteB, fn (): array => embeddedAccess()->assignedSiteIds($everywhere)->all()))->toBe([(int) $siteB->getKey()])
+        // What a role on one site allows must not count anywhere until that site is chosen.
+        ->and(onSite(null, fn (): array => embeddedAccess()->assignedSiteIds($onOneSite)->all()))->toBe([]);
 });

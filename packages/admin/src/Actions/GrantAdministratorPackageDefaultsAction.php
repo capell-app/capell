@@ -6,6 +6,7 @@ namespace Capell\Admin\Actions;
 
 use BezhanSalleh\FilamentShield\Support\Utils;
 use Capell\Admin\Enums\RolePreset;
+use Capell\Core\Data\Permissions\AddedExtensionsData;
 use Capell\Core\Data\Permissions\PermissionSetData;
 use Capell\Core\Support\TableName;
 use Illuminate\Support\Facades\DB;
@@ -25,7 +26,9 @@ use Spatie\Permission\Models\Role;
  * Nothing tells a permission taken from Administrator before the first record from one an
  * older release never gave, so each is given that once.
  *
- * @method static list<string> run(array<string, PermissionSetData> $declared, ?string $guardName = null)
+ * After an extension install it handles the added extensions alone, and only records a permission the site held before.
+ *
+ * @method static list<string> run(array<string, PermissionSetData> $declared, ?string $guardName = null, ?AddedExtensionsData $added = null)
  */
 final class GrantAdministratorPackageDefaultsAction
 {
@@ -36,23 +39,36 @@ final class GrantAdministratorPackageDefaultsAction
      * @param  array<string, PermissionSetData>  $declared  package name => permissions, in package order
      * @return list<string> the permissions Administrator gained
      */
-    public function handle(array $declared, ?string $guardName = null): array
+    public function handle(array $declared, ?string $guardName = null, ?AddedExtensionsData $added = null): array
     {
         $guard = $guardName ?? Utils::getFilamentAuthGuard();
         // Capell's own roles are kept on the default guard, which a panel may not use.
         $ownGuard = $guardName ?? (string) config('auth.defaults.guard', 'web');
 
+        if ($added instanceof AddedExtensionsData) {
+            $shipped = $this->shippedForWriters($declared, $guard, $added);
+            $createdAt = Utils::getPermissionModel()::query()->where('guard_name', $guard)->whereIn('name', array_keys($shipped))->get()->pluck('created_at', 'name')->all();
+            $heldBefore = array_keys(array_filter(
+                $shipped,
+                static fn (string $package, string $permission): bool => $added->heldBefore($package, $createdAt[$permission] ?? null),
+                ARRAY_FILTER_USE_BOTH,
+            ));
+
+            return $this->give(array_keys($shipped), $guard, recordOnly: $heldBefore);
+        }
+
         return array_values(array_unique([
             ...$this->give(GrantCapellDefaultRolePermissionsAction::upgradeDefaultsForWriters(), $ownGuard),
-            ...$this->give($this->shippedForWriters($declared, $guard), $guard),
+            ...$this->give(array_keys($this->shippedForWriters($declared, $guard)), $guard),
         ]));
     }
 
     /**
      * @param  list<string>  $permissions
+     * @param  list<string>  $recordOnly  permissions to record without giving them
      * @return list<string> the permissions Administrator gained
      */
-    private function give(array $permissions, string $guard): array
+    private function give(array $permissions, string $guard, array $recordOnly = []): array
     {
         $roleName = RolePreset::Administrator->roleName();
         $role = $this->role($roleName, $guard);
@@ -76,7 +92,7 @@ final class GrantAdministratorPackageDefaultsAction
                 continue;
             }
 
-            if (! in_array($permission, $held, true)) {
+            if (! in_array($permission, $held, true) && ! in_array($permission, $recordOnly, true)) {
                 $role->givePermissionTo($permission);
                 $gained[] = $permission;
             }
@@ -97,27 +113,32 @@ final class GrantAdministratorPackageDefaultsAction
      * declared it first. Where a package names Administrator itself, its own grant applies.
      *
      * @param  array<string, PermissionSetData>  $declared
-     * @return list<string>
+     * @return array<string, string> permission => the package that declares it
      */
-    private function shippedForWriters(array $declared, string $guard): array
+    private function shippedForWriters(array $declared, string $guard, ?AddedExtensionsData $added = null): array
     {
         $owners = DB::table(TableName::resolve('admin_permission_default_grants'))->where('guard_name', $guard)->pluck('package', 'permission')->all();
-        $writers = [RolePreset::Author->value, RolePreset::Editor->value];
         $permissions = [];
+
+        if ($added instanceof AddedExtensionsData) {
+            $owners += $added->ownedByOthers($declared);
+            $declared = array_filter($declared, $added->has(...), ARRAY_FILTER_USE_KEY);
+        }
 
         foreach ($declared as $package => $set) {
             foreach ($set->permissions as $permission) {
                 $owners[$permission->key] ??= $package;
+                $roles = array_map(RolePreset::forDeclaredName(...), $permission->defaultRoles);
 
                 if ($owners[$permission->key] === $package
-                    && array_intersect($writers, $permission->defaultRoles) !== []
-                    && ! in_array(RolePreset::Administrator->value, $permission->defaultRoles, true)) {
-                    $permissions[] = $permission->key;
+                    && (in_array(RolePreset::Author, $roles, true) || in_array(RolePreset::Editor, $roles, true))
+                    && ! in_array(RolePreset::Administrator, $roles, true)) {
+                    $permissions[$permission->key] = $package;
                 }
             }
         }
 
-        return array_values(array_unique($permissions));
+        return $permissions;
     }
 
     /** @return list<string> */

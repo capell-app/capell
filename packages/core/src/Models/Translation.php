@@ -18,6 +18,7 @@ use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\Concerns\HasMetaData;
 use Capell\Core\Models\Concerns\HasUserstamps;
 use Capell\Core\Models\Contracts\Userstampable;
+use Capell\Core\Observers\MediaReviewObserver;
 use Capell\Core\Support\Activity\ActivityLogCompat;
 use Capell\Core\Support\Activity\LogOptions;
 use Capell\Core\Support\Activity\LogsActivity;
@@ -232,6 +233,11 @@ class Translation extends Model implements HasMedia, HasMediaContract, Userstamp
         static::saving(static function (Translation $translation): void {
             RecordTranslationSourceFingerprintsAction::run($translation);
         });
+
+        // The words of a picture, such as its alt text, follow the same review as the picture.
+        static::saving(MediaReviewObserver::guardTranslation(...));
+        static::deleting(MediaReviewObserver::guardTranslation(...));
+        static::restoring(MediaReviewObserver::guardTranslation(...));
     }
 
     /** @return Attribute<string|null, never> */

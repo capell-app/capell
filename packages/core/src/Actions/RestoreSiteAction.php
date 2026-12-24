@@ -18,6 +18,7 @@ use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
 use Capell\Core\Support\CapellCoreHelper;
+use Capell\Core\Support\PageTree\PageTreeLock;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Lorisleiva\Actions\Concerns\AsFake;
@@ -34,7 +35,7 @@ final class RestoreSiteAction
     public function handle(Site $site): bool
     {
         try {
-            return WithSiteDomainClaimLockAction::run($site->getConnection(), function () use ($site): bool {
+            return WithSiteDomainClaimLockAction::run($site->getConnection(), fn (): bool => PageTreeLock::run($site->getConnection(), function () use ($site): bool {
                 $current = $site->newQuery()->onlyTrashed()->whereKey($site->getKey())->lockForUpdate()->first();
                 if (! $current instanceof Site) {
                     return false;
@@ -117,7 +118,7 @@ final class RestoreSiteAction
                 $batch->newQuery()->whereKey($batch->getKey())->update(['restored_at' => now()]);
 
                 return true;
-            });
+            }));
         } catch (PageRestoreCancelledException) {
             return false;
         }
