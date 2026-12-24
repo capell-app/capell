@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Actions\Users;
 
 use Capell\Admin\Notifications\TwoFactorReminderNotification;
+use Capell\Admin\Support\Auth\AccountLinkAddress;
 use Capell\Admin\Support\Users\AccountEmail;
 use Capell\Admin\Support\Users\InvitationPasswordBroker;
 use Capell\Admin\Support\Users\UserListState;
@@ -57,7 +58,7 @@ final class SendTwoFactorRemindersAction
                 self::rateLimitKey($user),
                 1,
                 function () use ($user, $actor, $panel): void {
-                    $url = $this->urlFor($panel);
+                    $url = resolve(AccountLinkAddress::class)->trusted($this->urlFor($panel));
 
                     $user->notify(new TwoFactorReminderNotification(
                         url: $url,
