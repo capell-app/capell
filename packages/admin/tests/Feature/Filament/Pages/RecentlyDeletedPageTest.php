@@ -279,7 +279,7 @@ it('never restores a page of another site with the selected page', function (str
     test()->actingAsUser();
     $actor = test()->authenticatedUser();
     $actor->assignedSiteIds = collect([$selected->site_id]);
-    $actor->givePermissionTo(Permission::findOrCreate('View:RecentlyDeletedPage', 'web'));
+    $actor->givePermissionTo([Permission::findOrCreate('View:RecentlyDeletedPage', 'web'), Permission::findOrCreate('Update:Page', 'web'), Permission::findOrCreate('Publish:Page', 'web')]);
     Gate::before(fn (User $user, string $ability, array $arguments): ?bool => $ability === 'restore'
         ? $user->assignedSiteIds->contains($arguments[0]->site_id)
         : null);
