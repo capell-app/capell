@@ -225,7 +225,7 @@ function savePageWithPostedWidgetState(bool $advanced, array $stored, array $pos
         'data' => ['__capell' => $stored],
     ]]])->save();
 
-    $permissions = ['View:Page', 'Update:Page'];
+    $permissions = ['View:Page', 'Update:Page', 'Publish:Page'];
 
     if ($advanced) {
         $permissions[] = CapellPermission::ManageAdvancedPresentationSettings->name();

@@ -168,10 +168,8 @@ it('refuses foreign deleted record mutations and permits accessible records', fu
     $permission = Permission::findOrCreate($ability . ':' . ($resource === 'page' ? 'Page' : 'Media'), 'web');
     $actor->givePermissionTo($permission);
 
-    if ($resource === 'media') {
-        // Changing media that belongs to a page needs the right to update that page as well.
-        $actor->givePermissionTo(Permission::findOrCreate('Update:Page', 'web'));
-    }
+    // The page is on the site, and changing media that belongs to a page needs the right to change that page as well.
+    $actor->givePermissionTo([Permission::findOrCreate('Update:Page', 'web'), Permission::findOrCreate('Publish:Page', 'web')]);
 
     $page = new RecentlyDeletedPage;
 
@@ -253,6 +251,7 @@ it('restores an authorised cascade without requiring permission for independent 
     test()->actingAsUser();
     $actor = test()->authenticatedUser();
     $actor->assignedSiteIds = collect([$parent->site_id]);
+    $actor->givePermissionTo([Permission::findOrCreate('Update:Page', 'web'), Permission::findOrCreate('Publish:Page', 'web')]);
     Gate::before(fn (User $user, string $ability, array $arguments): ?bool => $ability === 'restore' ? ! $arguments[0]->is($older) : null);
 
     (new RecentlyDeletedPage)->restoreRecord('page', (int) $child->id);
@@ -407,7 +406,7 @@ it('retries a deadlocked restore after rereading the selected page and propagate
         test()->actingAsUser();
         $actor = test()->authenticatedUser();
         $actor->assignedSiteIds = collect([$page->site_id]);
-        $actor->givePermissionTo(Permission::findOrCreate('Restore:Page', 'web'));
+        $actor->givePermissionTo([Permission::findOrCreate('Restore:Page', 'web'), Permission::findOrCreate('Update:Page', 'web'), Permission::findOrCreate('Publish:Page', 'web')]);
         $retry->enableQueryLog();
         $retry->flushQueryLog();
 
@@ -464,7 +463,7 @@ it('eager loads site and blueprint once for restore cascade gates', function ():
     test()->actingAsUser();
     $actor = test()->authenticatedUser();
     $actor->assignedSiteIds = collect([$parent->site_id]);
-    $actor->givePermissionTo(Permission::findOrCreate('Restore:Page', 'web'));
+    $actor->givePermissionTo([Permission::findOrCreate('Restore:Page', 'web'), Permission::findOrCreate('Update:Page', 'web'), Permission::findOrCreate('Publish:Page', 'web')]);
 
     $loaded = [];
     Gate::before(function (mixed $user, string $ability, array $arguments) use (&$loaded): ?bool {
@@ -550,6 +549,7 @@ it('withholds inaccessible historical descendants without disclosing their exist
     Page::withTrashed()->whereKey($child->id)->update(['site_id' => $foreign->id]);
     test()->actingAsUser();
     test()->authenticatedUser()->assignedSiteIds = collect([$parent->site_id]);
+    test()->authenticatedUser()->givePermissionTo([Permission::findOrCreate('Update:Page', 'web'), Permission::findOrCreate('Publish:Page', 'web')]);
     Gate::before(static fn (mixed $user, string $ability): ?bool => $ability === 'restore' ? true : null);
 
     (new RecentlyDeletedPage)->restoreRecord('page', $parent->id);
@@ -909,7 +909,7 @@ it('offers permanent deletion only to someone who may permanently delete the rec
     $actor = test()->authenticatedUser();
     $actor->assignedSiteIds = collect([$page->site_id]);
 
-    $permissions = ['ViewAny:Page', 'View:Page', 'Restore:Page', 'View:RecentlyDeletedPage', ...($canForceDelete ? ['ForceDelete:Page'] : [])];
+    $permissions = ['ViewAny:Page', 'View:Page', 'Update:Page', 'Publish:Page', 'Restore:Page', 'View:RecentlyDeletedPage', ...($canForceDelete ? ['ForceDelete:Page'] : [])];
     foreach ($permissions as $name) {
         Permission::findOrCreate($name, 'web');
     }

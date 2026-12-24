@@ -117,8 +117,8 @@ it('sends one redirect when a checklist restore and guided setup are both due, r
 });
 
 it('keeps the dashboard for a person who may not edit sites', function (): void {
-    $this->actingAsUser();
     guidedSetupSite();
+    $this->actingAsUser();
 
     expect(GuidedSetup::canAccess())->toBeFalse();
 
@@ -986,7 +986,10 @@ it('offers restoring a version only to a person who may restore versions, on the
         ->and($html)->not->toContain('action=versionHistory')
         ->and(collect(ResolveFirstRunStateAction::run($editor)->tasks)->pluck('key')->all())->not->toContain('restore');
 
-    $editor->givePermissionTo(Permission::findOrCreate(CapellPermission::RollbackPage->name(), 'web'));
+    $editor->givePermissionTo([
+        Permission::findOrCreate(CapellPermission::RollbackPage->name(), 'web'),
+        Permission::findOrCreate(CapellPermission::PublishPage->name(), 'web'),
+    ]);
 
     $html = Livewire::test(GuidedSetup::class)->html();
     expect($html)->toContain('action=versionHistory')

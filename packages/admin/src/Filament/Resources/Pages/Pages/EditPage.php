@@ -22,6 +22,7 @@ use Capell\Admin\Actions\Pages\SavePageAuthoringAction;
 use Capell\Admin\Actions\Pages\SavePageEditorScratchDraftAction;
 use Capell\Admin\Actions\Pages\ValidatePageAuthoringAction;
 use Capell\Admin\Actions\Publishing\CancelScheduledRecordUnpublishAction;
+use Capell\Admin\Actions\Publishing\NamePagePublishersAction;
 use Capell\Admin\Actions\Publishing\PublishRecordAction;
 use Capell\Admin\Actions\Publishing\RevertRecordToDraftAction;
 use Capell\Admin\Actions\Publishing\ScheduleRecordPublishAction;
@@ -76,6 +77,7 @@ use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Filament\Resources\Pages\RelationManagers\UrlsRelationManager;
 use Capell\Admin\Support\AdminSurfaceLookup;
 use Capell\Admin\Support\AdminZoneRegistry;
+use Capell\Admin\Support\Pages\KeptWords;
 use Capell\Admin\Support\Pages\PagePreviewDrafts;
 use Capell\Admin\Support\Pages\PageUrlRewritePromptState;
 use Capell\Admin\Support\Pages\VisitorAccess;
@@ -101,9 +103,11 @@ use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Translation;
 use Capell\Core\Support\CapellCoreHelper;
+use Capell\Core\Support\Dates\DisplayDate;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Capell\Core\Support\Publishing\PageReviewGuard;
 use Capell\Core\Support\Publishing\PublishAbility;
+use Capell\Core\Support\Publishing\ReviewableRecords;
 use Carbon\CarbonImmutable;
 use Closure;
 use DateTimeInterface;
@@ -115,6 +119,7 @@ use Filament\Resources\Pages\EditRecord;
 use Filament\Resources\RelationManagers\RelationGroup;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Resources\RelationManagers\RelationManagerConfiguration;
+use Filament\Schemas\Components\Callout;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Text;
@@ -122,6 +127,7 @@ use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\TextSize;
 use Filament\Support\Enums\Width;
+use Filament\Support\Icons\Heroicon;
 use Filament\Widgets\WidgetConfiguration;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Database\Eloquent\Builder as BuilderContract;
@@ -247,12 +253,19 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     #[Locked]
     public ?string $newerSaveBy = null;
 
+    /** Set once the form shows the page to somebody who can only read it, so nothing in it is taken for their words. */
+    #[Locked]
+    public bool $openedForReading = false;
+
     protected bool $wasSavedInThisRequest = false;
 
     /** A host's panel need not ask before somebody leaves with unsaved words; the page editor always does. */
     protected ?bool $hasUnsavedDataChangesAlert = true;
 
     protected ?bool $isWaitingForReview = null;
+
+    /** Asked for every field of the form, so it is worked out once for each request. */
+    protected ?bool $opensForReading = null;
 
     /**
      * The fields this request sent back just as the form already held them. Kept by field,
@@ -291,8 +304,16 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         $this->scratchDraftContext = self::AUTOSAVE_CONTEXT;
         parent::mount($record);
 
-        $this->acquirePageLock();
         $this->rememberSavedState();
+
+        // Somebody who can only read the page holds nobody else up, and sees it as visitors do.
+        if ($this->opensForReading()) {
+            $this->openedForReading = true;
+
+            return;
+        }
+
+        $this->acquirePageLock();
         $this->runInRecordContext(fn () => $this->restoreOwnAutosave());
     }
 
@@ -330,11 +351,12 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     {
         $resource = static::getResource();
 
-        // Read-only while the changed-page question is open, so nothing typed then is lost.
+        // Read-only while the changed-page question is open, or while nothing could hold this person's
+        // changes for review, so nothing typed then is lost.
         return $resource::configuredForm($schema, ConfiguratorContextData::forEdit(
             ConfiguratorTypeEnum::Page,
             $resource::getResourceName(),
-        ))->disabled(fn (): bool => $this->autosaveIsStale);
+        ))->disabled(fn (): bool => $this->autosaveIsStale || $this->opensForReading());
     }
 
     #[Override]
@@ -350,12 +372,12 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
 
         if ($this->hasCombinedRelationManagerTabsWithContent()) {
             $components[] = Group::make([
-                $this->contentLockHeartbeatComponent(),
+                $this->editingNoticeComponent(),
                 $this->getRelationManagersContentComponent(),
             ])->key('page-editor-content')->gap(false);
         } else {
             $components[] = Group::make([
-                $this->contentLockHeartbeatComponent(),
+                $this->editingNoticeComponent(),
                 $this->getFormContentComponent(),
             ])->key('page-editor-content')->gap(false);
             $components[] = $this->getRelationManagersContentComponent();
@@ -686,7 +708,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         $user = $this->currentUser();
         $page = $this->record;
 
-        if (! $page instanceof Page
+        if (! ReviewableRecords::includes($page)
             || $this->autosaveIsStale
             || $this->isTrashedRecord()
             || ! $user instanceof Authenticatable
@@ -716,7 +738,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         $languageId = $this->selectedLanguageId();
 
         return $languageId === null
-            || ($this->record instanceof Page
+            || (ReviewableRecords::includes($this->record)
                 && ResolvePageJourneyLanguageAction::run($this->record->site_id, $languageId) !== null
                 && $this->record->translations()->where('language_id', $languageId)->exists());
     }
@@ -740,6 +762,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         if ($pageId !== (int) $this->record->getKey()
             || ! $user instanceof Authenticatable
             || ! Gate::forUser($user)->allows('update', $this->record)
+            || $this->opensForReading()
         ) {
             return;
         }
@@ -809,6 +832,15 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     public function editsNeedReview(): bool
     {
         return PageReviewGuard::requiresReview($this->currentUser(), $this->record);
+    }
+
+    /**
+     * Whether the page opens for reading only: visitors see it or will, this person may not publish it, and
+     * no installed package can hold their changes for review. A notice above the form says who can change it.
+     */
+    public function opensForReading(): bool
+    {
+        return $this->opensForReading ??= ! PageReviewGuard::canStage($this->record) && $this->editsNeedReview();
     }
 
     /**
@@ -1016,6 +1048,22 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
                 if (! $this->keepOwnAutosave()) {
                     $action->halt();
                 }
+            });
+    }
+
+    public function deleteKeptWordsAction(): Action
+    {
+        return Action::make('deleteKeptWords')
+            ->label(__('capell-admin::scratch_drafts.kept_discard'))
+            ->color('gray')
+            ->requiresConfirmation()
+            ->modalHeading(__('capell-admin::scratch_drafts.kept_discard_title'))
+            ->modalDescription(__('capell-admin::scratch_drafts.kept_discard_body'))
+            ->modalSubmitActionLabel(__('capell-admin::scratch_drafts.kept_discard'))
+            ->visible(fn (): bool => $this->openedForReading && $this->keptDrafts()->isNotEmpty())
+            ->action(function (): void {
+                $this->keptDrafts()->each(static fn (EditorScratchDraft $draft): ?bool => $draft->delete());
+                Notification::make('kept-words-deleted')->success()->title(__('capell-admin::scratch_drafts.kept_discarded'))->send();
             });
     }
 
@@ -1377,7 +1425,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             ->icon('heroicon-m-bookmark')
             ->keyBindings(fn (): ?array => $this->needsPublishing() || $this->isWorkspaceRow() || $this->editsNeedReview() ? ['mod+s'] : null)
             ->visible(fn (): bool => ! $this->isTrashedRecord()
-                && ($this->needsPublishing() || $this->editsNeedReview() || ($this->isWorkspaceRow() && $this->canSaveWorkspaceRow())))
+                && ($this->needsPublishing() || ($this->editsNeedReview() && ! $this->opensForReading()) || ($this->isWorkspaceRow() && $this->canSaveWorkspaceRow())))
             ->action(function (): void {
                 if ($this->editsNeedReview()) {
                     $this->stageEditsForReview(submit: false);
@@ -1429,7 +1477,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         return $this->withImpactConfirmation(Action::make('sendForReview'))
             ->label(fn (): string => $this->isWaitingForReview() ? __('capell-admin::button.waiting_for_review') : __('capell-admin::button.send_for_review'))
             ->disabled(fn (): bool => $this->autosaveIsStale || $this->isWaitingForReview())
-            ->visible(fn (): bool => $this->record instanceof Page
+            ->visible(fn (): bool => ReviewableRecords::includes($this->record)
                 && ! $this->isTrashedRecord()
                 && $this->needsPublishing()
                 && ! $this->canPublishRecord()
@@ -1439,7 +1487,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             ->action(function (): void {
                 $sender = Auth::user();
 
-                if (! $sender instanceof User || ! $this->saveWithoutPublishing(notify: false)) {
+                if (! $sender instanceof User || ! ReviewableRecords::includes($this->record) || ! $this->saveWithoutPublishing(notify: false)) {
                     return;
                 }
 
@@ -1740,7 +1788,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     {
         // While an older autosave waits for Keep mine or Use the published version,
         // nothing written now may replace it.
-        if (! is_array($this->data) || $this->autosaveIsStale) {
+        if (! is_array($this->data) || $this->autosaveIsStale || $this->openedForReading) {
             return;
         }
 
@@ -1775,11 +1823,16 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
                 context: $newContext,
             ));
             if ($replacement->wasSaved()) {
+                $wasPublishedMeanwhile = $this->opensForReading();
                 $this->scratchDraftContext = $newContext;
                 $this->scratchDraftRevision = $replacement->revision;
                 $this->dispatch('page-scratch-context-changed', pageId: (int) $this->record->getKey(), context: $newContext);
                 $this->dispatch('page-scratch-draft-conflict', pageId: (int) $this->record->getKey(), currentContext: $newContext);
                 Notification::make('editor-scratch-draft-conflict')->warning()->title(__('capell-admin::scratch_drafts.conflict_preserved'))->send();
+
+                if ($wasPublishedMeanwhile) {
+                    $this->turnToReading();
+                }
             } else {
                 Notification::make('editor-scratch-draft-conflict')->warning()->title(__('capell-admin::scratch_drafts.conflict'))->send();
             }
@@ -1801,6 +1854,20 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         $this->scratchDraftRevision = $result->revision;
         $this->autosavedAt = now()->toIso8601String();
         $this->dispatch('page-scratch-draft-updated', pageId: (int) $this->record->getKey());
+
+        // Somebody published the page while this tab was open. The words are safe now, so the form can show the page.
+        if ($this->opensForReading()) {
+            $this->turnToReading();
+        }
+    }
+
+    /** Fills the form from the page, now that this person can only read it. Their own words are listed above it. */
+    private function turnToReading(): void
+    {
+        $this->openedForReading = true;
+        $this->autosavedAt = null;
+        $this->record->refresh();
+        $this->fillForm();
     }
 
     /**
@@ -1942,10 +2009,15 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     private function isSaveRefusedForReview(): bool
     {
         if ($this->editsNeedReview()) {
+            // What was typed since the last autosave is kept too, before the form turns to reading.
+            if ($this->opensForReading()) {
+                $this->runInRecordContext(fn () => $this->saveScratchDraft());
+            }
+
             Notification::make('page-changes-need-review')
                 ->warning()
                 ->title(__('capell-admin::message.page_changes_need_review'))
-                ->body(__('capell-admin::message.page_changes_need_review_body'))
+                ->body($this->opensForReading() ? $this->whoCanChangeIt() : __('capell-admin::message.page_changes_need_review_body'))
                 ->persistent()
                 ->send();
 
@@ -1999,7 +2071,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
 
         $handler = PageReviewGuard::handler();
 
-        if ($handler === null || ! is_callable([$handler, 'stageForReview']) || $this->isSaveBlockedByUnansweredAutosave() || $this->isSaveBlockedByContentLock() || $this->isSaveBlockedByNewerSave()) {
+        if ($handler === null || ! is_callable([$handler, 'stageForReview']) || ! PageReviewGuard::canStage($this->record) || $this->isSaveBlockedByUnansweredAutosave() || $this->isSaveBlockedByContentLock() || $this->isSaveBlockedByNewerSave()) {
             return false;
         }
 
@@ -2319,7 +2391,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     /** Asked for the button's words, colour and state, so it is looked up once for each time the page is shown. */
     private function isWaitingForReview(): bool
     {
-        return $this->isWaitingForReview ??= $this->record instanceof Page && PagesWaitingForReview::includes($this->record);
+        return $this->isWaitingForReview ??= PagesWaitingForReview::includes($this->record);
     }
 
     private function isHeaderActionVisible(string $name): bool
@@ -2583,6 +2655,103 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         ));
     }
 
+    /** The notices above the form: who can change a page this person can only read, or who else is editing it. */
+    private function editingNoticeComponent(): Component
+    {
+        if (! $this->opensForReading()) {
+            return $this->contentLockHeartbeatComponent();
+        }
+
+        return Group::make([
+            Callout::make(__('capell-admin::message.page_opens_for_reading'))
+                ->description($this->whoCanChangeIt())
+                ->icon(Heroicon::OutlinedEye)
+                ->color('info'),
+            ...$this->keptWordsComponents(),
+        ])->extraAttributes(['class' => 'mb-8', 'role' => 'status', 'data-capell-page-read-only' => true]);
+    }
+
+    /** Names up to three people who can publish the page, so the reader knows whom to ask. */
+    private function whoCanChangeIt(): string
+    {
+        $people = NamePagePublishersAction::run($this->record);
+
+        return $people === null
+            ? (string) __('capell-admin::message.page_opens_for_reading_body')
+            : (string) __('capell-admin::message.page_opens_for_reading_ask', ['people' => $people]);
+    }
+
+    /**
+     * What this person typed and the page does not hold, to copy: they went on typing after sending the page for
+     * review, and somebody published it. Nothing could hold a new change, so the words are given back.
+     *
+     * @return list<Component>
+     */
+    private function keptWordsComponents(): array
+    {
+        $drafts = $this->keptDrafts();
+        $page = is_array($this->data) ? $this->data : [];
+        $words = [];
+
+        foreach ($drafts as $draft) {
+            foreach (KeptWords::missingFrom($this->withoutAutosaveMeta($draft->payload), $page) as $entry) {
+                $words[$entry['text']] ??= $entry;
+            }
+        }
+
+        $newest = $drafts->first();
+
+        if ($words === [] || ! $newest instanceof EditorScratchDraft) {
+            return [];
+        }
+
+        $people = NamePagePublishersAction::run($this->record);
+        $details = [
+            'time' => $newest->saved_at->diffForHumans(),
+            'until' => DisplayDate::date($drafts->min('expires_at')),
+        ];
+
+        return [
+            Callout::make(__('capell-admin::scratch_drafts.kept_title'))
+                ->description($people === null
+                    ? __('capell-admin::scratch_drafts.kept_body_nobody', $details)
+                    : __('capell-admin::scratch_drafts.kept_body', [...$details, 'people' => $people]))
+                ->icon(Heroicon::OutlinedDocumentText)
+                ->color('warning')
+                ->visible(fn (): bool => $this->keptDrafts()->isNotEmpty())
+                ->extraAttributes(['class' => 'mt-4'])
+                ->footer([
+                    View::make('capell-admin::filament.resources.pages.kept-words')->viewData(['words' => array_values($words)]),
+                    $this->deleteKeptWordsAction(),
+                ]),
+        ];
+    }
+
+    /**
+     * This person's own autosaves of the page, newest first: one for each tab that could not share the first.
+     *
+     * @return Collection<int, EditorScratchDraft>
+     */
+    private function keptDrafts(): Collection
+    {
+        return $this->ownAutosaves()->latest('saved_at')->get()
+            ->filter(static fn (EditorScratchDraft $draft): bool => is_array($draft->payload))
+            ->values();
+    }
+
+    /** @return Builder<EditorScratchDraft> */
+    private function ownAutosaves(): Builder
+    {
+        return SiteAccess::current()->query(EditorScratchDraft::class)
+            ->where('user_id', $this->currentUser()?->getAuthIdentifier())
+            ->where('site_id', $this->record->site_id)
+            ->where('record_type', $this->record->getMorphClass())
+            ->where('record_id', $this->record->getKey())
+            ->where('locale', app()->getLocale())
+            ->where(fn (Builder $query): Builder => $query->where('context', self::AUTOSAVE_CONTEXT)->orWhere('context', 'like', self::AUTOSAVE_CONTEXT . ':%'))
+            ->where('expires_at', '>', now());
+    }
+
     private function contentLockHeartbeatComponent(): View
     {
         $conflict = $this->conflictingContentLock();
@@ -2644,7 +2813,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             ->requiresConfirmation()
             ->modalHeading(__('capell-admin::button.take_over_content_lock'))
             ->modalDescription(__('capell-admin::message.content_lock_takeover_confirmation'))
-            ->visible(fn (): bool => $this->conflictingContentLock()->isBlocked())
+            ->visible(fn (): bool => ! $this->opensForReading() && $this->conflictingContentLock()->isBlocked())
             ->action(function (): void {
                 $user = $this->currentUser();
 
@@ -2927,7 +3096,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
 
         $user = $this->currentUser();
 
-        if ($this->record instanceof Page && $user instanceof Authenticatable) {
+        if (ReviewableRecords::includes($this->record) && $user instanceof Authenticatable) {
             PagePreviewDrafts::forget($this->record, $user);
         }
 

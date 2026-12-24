@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace Capell\Admin\Actions\Publishing;
 
 use Capell\Core\Enums\Install\InstallMode;
-use Capell\Core\Models\Page;
 use Capell\Core\Models\RoleAssignment;
 use Capell\Core\Support\Permissions\PermissionTeamContext;
 use Capell\Core\Support\Publishing\PublishAbility;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Foundation\Auth\User;
 use Illuminate\Support\Facades\DB;
@@ -18,10 +18,10 @@ use Lorisleiva\Actions\Concerns\AsObject;
 use Spatie\Permission\PermissionRegistrar;
 
 /**
- * Everybody who may publish a page on its own site. Only people given a role or a permission there, or on
+ * Everybody who may publish a page, or another record that can be sent for review, on its own site. Only people given a role or a permission there, or on
  * every site, are asked about, so an application with many customers does not check each of them.
  *
- * @method static Collection<int, User> run(Page $page)
+ * @method static Collection<int, User> run(Model $page)
  */
 final class FindPagePublishersAction
 {
@@ -29,7 +29,7 @@ final class FindPagePublishersAction
     use AsObject;
 
     /** @return Collection<int, User> */
-    public function handle(Page $page): Collection
+    public function handle(Model $page): Collection
     {
         $model = config('auth.providers.users.model');
 
@@ -37,7 +37,7 @@ final class FindPagePublishersAction
             return new Collection;
         }
 
-        $siteId = (int) $page->site_id;
+        $siteId = (int) $page->getAttribute('site_id');
 
         $people = $model::query()->findMany($this->candidateIds((new $model)->getMorphClass(), $siteId));
 

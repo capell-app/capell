@@ -46,9 +46,11 @@ final class SitePermissionScopeResolver
 
     private function resolveSiteId(Request $request): ?int
     {
-        if ($request->routeIs('capell-admin.api.pages.content-lock.*')) {
-            $recordId = $request->route('page');
-            $type = $request->query('type', 'page');
+        $isPreview = $request->routeIs('capell.admin.preview-record');
+
+        if ($isPreview || $request->routeIs('capell-admin.api.pages.content-lock.*')) {
+            $recordId = $request->route($isPreview ? 'record' : 'page');
+            $type = $isPreview ? $request->route('type') : $request->query('type', 'page');
             if (is_string($recordId) && is_string($type)) {
                 $record = ResolveContentLockRecordAction::run($type, $recordId);
                 if ($record !== null) {

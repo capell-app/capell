@@ -13,6 +13,7 @@ use Capell\Core\Models\Concerns\HasAssets;
 use Capell\Core\Models\Concerns\HasTranslations;
 use Capell\Core\Models\Contracts\Translatable;
 use Capell\Core\Observers\MediaPropertyReferenceObserver;
+use Capell\Core\Observers\MediaReviewObserver;
 use Capell\Core\Support\Media\ExternalVideoUrl;
 use Capell\Core\Support\Media\LocalizedMediaMetadata;
 use Capell\Core\Support\Media\LocalizedMediaMetadataResolver;
@@ -84,7 +85,7 @@ use Spatie\MediaLibrary\MediaCollections\Models\Collections\MediaCollection;
  *
  * @mixin Model
  */
-#[ObservedBy(MediaPropertyReferenceObserver::class)]
+#[ObservedBy([MediaReviewObserver::class, MediaPropertyReferenceObserver::class])]
 class Media extends \Spatie\MediaLibrary\MediaCollections\Models\Media implements MediaContract, Translatable
 {
     use HasAssets;

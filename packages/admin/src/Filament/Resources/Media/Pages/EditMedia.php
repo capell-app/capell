@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Filament\Resources\Media\Pages;
 
+use Capell\Admin\Actions\Media\DescribeMediaReviewAction;
 use Capell\Admin\Actions\Media\UpdateMediaAction;
 use Capell\Admin\Contracts\Extenders\MediaEditActionExtender;
 use Capell\Admin\Enums\ResourceEnum;
@@ -33,14 +34,17 @@ use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
+use Filament\Schemas\Components\Callout;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 use Filament\Support\Exceptions\Halt;
+use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Gate;
 use Override;
 
 /**
@@ -53,6 +57,9 @@ class EditMedia extends EditRecord
 
     /** Whether the tracked usage list shows every permitted reference instead of the first few. */
     public bool $showAllMediaUsage = false;
+
+    /** Asked for every field of the form, so it is worked out once for each request. */
+    protected ?bool $opensForReading = null;
 
     /** @return class-string<MediaResource> */
     #[Override]
@@ -74,6 +81,7 @@ class EditMedia extends EditRecord
 
         return $schema
             ->columns(1)
+            ->disabled(fn (): bool => $this->opensForReading())
             ->components([
                 Section::make()
                     ->schema([
@@ -108,6 +116,51 @@ class EditMedia extends EditRecord
                     ->collapsed()
                     ->schema($this->moreSchema()),
             ]);
+    }
+
+    /** The notice above the form of somebody who can look at this file but not change it. */
+    #[Override]
+    public function content(Schema $schema): Schema
+    {
+        $schema = parent::content($schema);
+
+        if (! $this->opensForReading()) {
+            return $schema;
+        }
+
+        return $schema->components([
+            Callout::make(__('capell-admin::media.review_title'))
+                ->description($this->reviewNotice())
+                ->icon(Heroicon::OutlinedEye)
+                ->color('info')
+                ->extraAttributes(['role' => 'status', 'data-capell-media-read-only' => true]),
+            ...$schema->getComponents(withActions: false, withHidden: true),
+        ]);
+    }
+
+    #[Override]
+    public function save(bool $shouldRedirect = true, bool $shouldSendSavedNotification = true): void
+    {
+        if ($this->opensForReading()) {
+            Notification::make('media-change-needs-review')
+                ->warning()
+                ->title(__('capell-admin::media.review_title'))
+                ->body($this->reviewNotice())
+                ->send();
+
+            return;
+        }
+
+        parent::save($shouldRedirect, $shouldSendSavedNotification);
+    }
+
+    /**
+     * Whether visitors see this file, or will, on something this person may not publish. The file then opens for
+     * reading, so nobody types words that cannot be saved.
+     */
+    public function opensForReading(): bool
+    {
+        return $this->opensForReading ??= Gate::allows('awaitsPublisher', $this->record) && Gate::denies('update', $this->record);
     }
 
     public function showAllUsage(): void
@@ -268,6 +321,15 @@ class EditMedia extends EditRecord
             ->columnSpanFull();
     }
 
+    /** A person who can only read the file is let in to read it; every change is still refused where it is made. */
+    #[Override]
+    protected function authorizeAccess(): void
+    {
+        if (! $this->opensForReading()) {
+            parent::authorizeAccess();
+        }
+    }
+
     #[Override]
     protected function mutateFormDataBeforeFill(array $data): array
     {
@@ -354,6 +416,10 @@ class EditMedia extends EditRecord
     /** @return array<int, mixed> */
     protected function getBaseHeaderActions(): array
     {
+        if ($this->opensForReading()) {
+            return [];
+        }
+
         return [
             ...collect(app()->tagged(MediaEditActionExtender::TAG))
                 ->flatMap(fn (MediaEditActionExtender $extender): array => $extender->getHeaderActions($this))
@@ -364,7 +430,7 @@ class EditMedia extends EditRecord
     protected function getPositionedFormActions(): array
     {
         return [
-            $this->getSaveFormAction(),
+            ...($this->opensForReading() ? [] : [$this->getSaveFormAction()]),
             $this->getCancelFormAction(),
         ];
     }
@@ -373,13 +439,20 @@ class EditMedia extends EditRecord
     protected function getPositionedHeaderFormActions(): array
     {
         return [
-            $this->getSaveFormAction()
-                ->submit(null)
-                ->action(function (): void {
-                    $this->save();
-                }),
+            ...($this->opensForReading() ? [] : [
+                $this->getSaveFormAction()
+                    ->submit(null)
+                    ->action(function (): void {
+                        $this->save();
+                    }),
+            ]),
             $this->getCancelFormAction(),
         ];
+    }
+
+    private function reviewNotice(): string
+    {
+        return DescribeMediaReviewAction::run($this->record, auth()->user()) ?? (string) __('capell-admin::media.review_body');
     }
 
     /** @param array<array-key, mixed> $data */

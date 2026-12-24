@@ -7,7 +7,6 @@ namespace Capell\Admin\Support\Pages;
 use Capell\Admin\Actions\Pages\ResolvePageCreationSiteAction;
 use Capell\Core\Models\Page;
 use Capell\Core\Support\Publishing\PageReviewGuard;
-use Capell\Core\Support\Publishing\PublishAbility;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Throwable;
 
@@ -35,9 +34,7 @@ final class NewPageReview
                 'visible_until' => null,
             ]);
 
-            return PageReviewGuard::handler() === null
-                ? $actor instanceof Authenticatable && ! PublishAbility::allows($actor, $page)
-                : PageReviewGuard::requiresReview($actor, $page);
+            return PageReviewGuard::requiresReview($actor, $page);
         } catch (Throwable) {
             // A page that cannot be judged yet (no page type, say) is kept a draft rather than published.
             return true;

@@ -7,7 +7,9 @@ namespace Capell\Admin\Actions;
 use Capell\Admin\Data\MediaReplacementFileData;
 use Capell\Admin\Data\MediaReplacementResultData;
 use Capell\Core\Exceptions\UploadContentRefusedException;
+use Capell\Core\Models\Media as CapellMedia;
 use Capell\Core\Support\Media\UploadContentPolicy;
+use Capell\Core\Support\Publishing\MediaReviewGuard;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Support\Facades\File as LocalFiles;
 use Illuminate\Support\Facades\Lang;
@@ -42,6 +44,11 @@ class ReplaceMediaFileAction
 
     public function handle(Media $media, string $absoluteFilePath): MediaReplacementResultData
     {
+        // Asked before any file is staged, because the bytes change before the record is saved.
+        if ($media instanceof CapellMedia) {
+            MediaReviewGuard::refuseUnreviewedChange($media, includingPastedLinks: true);
+        }
+
         $connection = $media->getConnection();
         $library = resolve(Filesystem::class);
         $workspaceId = 'capell-media-replacement-' . Str::uuid();

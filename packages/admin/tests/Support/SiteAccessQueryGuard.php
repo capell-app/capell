@@ -34,6 +34,7 @@ use PhpParser\Node\Expr\StaticCall;
 use PhpParser\Node\Expr\StaticPropertyFetch;
 use PhpParser\Node\Expr\Variable;
 use PhpParser\Node\Identifier;
+use PhpParser\Node\IntersectionType;
 use PhpParser\Node\Name;
 use PhpParser\Node\NullableType;
 use PhpParser\Node\PropertyItem;
@@ -769,6 +770,11 @@ final class SiteAccessQueryGuard
                     if ($param->var instanceof Variable && $param->var->name === $expression->name) {
                         $declared = true;
                         $bound = $type instanceof Name ? $type->toString() : null;
+
+                        // A model that is also a page variation is read as a page, as relation() reads a plain Pageable.
+                        if ($type instanceof IntersectionType && array_any($type->types, static fn (Node $part): bool => $part instanceof Name && is_a($part->toString(), Pageable::class, true))) {
+                            $bound = Page::class;
+                        }
                     }
                 }
             }

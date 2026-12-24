@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Core\EventSourcing\Rollback;
 
+use Capell\Core\Contracts\Publishing\SchedulesPublication;
 use Capell\Core\Events\FrontendSurrogateKeysInvalidated;
 use Capell\Core\EventSourcing\Contracts\CarriesAggregateState;
 use Capell\Core\EventSourcing\Contracts\CarriesRollbackOrigin;
@@ -65,7 +66,7 @@ final class RollbackService
         $uuid = $model->aggregateUuid();
         $targetState = $preview->targetState;
 
-        if ($model instanceof Page && PageReviewGuard::restoreNeedsReview(auth()->user(), $model, $targetState)) {
+        if (PageReviewGuard::restoreNeedsReview(auth()->user(), $model, $targetState)) {
             throw new RollbackBlocked([
                 RollbackIssueData::blocking('needs_review', (string) __('capell::message.page_change_needs_review'), 'attributes'),
             ]);
@@ -89,7 +90,10 @@ final class RollbackService
             ]);
         }
 
-        if ($model instanceof Page) {
+        // The restore ran with model events off, so what visitors were served is cleared here.
+        if ($model instanceof SchedulesPublication) {
+            event(new FrontendSurrogateKeysInvalidated($model->scheduledPublicationSurrogateKeys()));
+        } elseif ($model instanceof Page) {
             event(new FrontendSurrogateKeysInvalidated(['page-' . $model->getKey()]));
         }
 
