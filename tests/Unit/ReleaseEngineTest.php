@@ -1589,3 +1589,32 @@ it('keeps a sibling patch floor that is still valid for the release and raises o
 
     expect($raised['require'])->toBe(['capell-app/admin' => '^1.4.1', 'capell-app/core' => '^1.4']);
 });
+
+it('raises the oldest sibling a package still refuses, and leaves every other refusal alone', function (): void {
+    $contents = json_encode([
+        'name' => 'capell-app/core',
+        'require' => ['php' => '^8.4'],
+        'conflict' => ['capell-app/admin' => '<1.0.100', 'capell-app/installer' => '*', 'capell-app/navigation' => '<=1.0.64'],
+    ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+    $names = ['capell-app/core', 'capell-app/admin'];
+
+    expect(LockstepFloor::raise($contents, $names, '1.0.101'))->toBe($contents)
+        ->and(json_decode(LockstepFloor::raise($contents, $names, '1.1.0'), true, 512, JSON_THROW_ON_ERROR)['conflict'])
+        ->toBe(['capell-app/admin' => '<1.1', 'capell-app/installer' => '*', 'capell-app/navigation' => '<=1.0.64']);
+});
+
+it('refuses a release whose refused siblings do not fit its version', function (string $refused, string $version, bool $accepted): void {
+    $check = function () use ($refused, $version): void {
+        LockstepFloor::assertManifest(['conflict' => ['capell-app/admin' => $refused]], 'capell-app/core', ['capell-app/core', 'capell-app/admin'], $version);
+    };
+
+    $accepted
+        ? expect($check)->not->toThrow(ReleaseException::class)
+        : expect($check)->toThrow(ReleaseException::class, 'Lockstep foundation conflict capell-app/core->capell-app/admin');
+})->with([
+    'the release itself is the oldest allowed' => ['<1.0.100', '1.0.100', true],
+    'a later patch release' => ['<1.0.100', '1.0.101', true],
+    'the sibling released beside it would be refused' => ['<1.0.101', '1.0.100', false],
+    'a minor release still allows the older minor' => ['<1.0.100', '1.1.0', false],
+    'a raised rule in a minor release' => ['<1.1', '1.1.0', true],
+]);

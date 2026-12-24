@@ -7,7 +7,7 @@ namespace Capell\Core\Data\Permissions;
 use Capell\Core\Actions\InstallPackageAction;
 use Capell\Core\Data\PackageData;
 use Capell\Core\Facades\CapellCore;
-use Capell\Core\Models\CapellExtension;
+use Capell\Core\Support\Extensions\ExtensionLifecycleRepository;
 use DateTimeInterface;
 use InvalidArgumentException;
 use Spatie\LaravelData\Data;
@@ -100,11 +100,7 @@ final class AddedExtensionsData extends Data
             return;
         }
 
-        // An install that stopped before its last step began when the extension was recorded, not when it is finished.
-        $installedAt = InstallPackageAction::activationPending($package)
-            ? CapellExtension::query()->where('composer_name', $package->name)->first()?->installed_at
-            : null;
-        $startedAt[$package->name] = $installedAt instanceof DateTimeInterface ? $installedAt->getTimestamp() : now()->getTimestamp();
+        $startedAt[$package->name] = (resolve(ExtensionLifecycleRepository::class)->stoppedInstallBegan($package->name) ?? now())->getTimestamp();
 
         if ($package->getKind() !== 'bundle') {
             return;
