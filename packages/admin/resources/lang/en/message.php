@@ -331,6 +331,7 @@ return [
     'page_restore_address_taken' => 'Not restored: another page uses this address now',
     'page_restore_address_taken_info' => 'Change the address of the page at :addresses, then restore this one again.',
     'page_restore_type_too' => '{1}The page type ":types" was deleted too. It comes back with the page.|[2,*]The page types ":types" were deleted too. They come back with the page.',
+    'page_restore_type_unnamed' => 'A page type was deleted too. The page comes back only if you may restore everything that was deleted with it.',
     'page_restore_type_back' => '{1}The page type ":types" is back too.|[2,*]The page types ":types" are back too.',
     'page_restore_type_deleted' => 'Not restored: the page type is deleted',
     'page_restore_type_denied' => '{1}The page type ":types" was deleted too, and you may not bring it back. Ask somebody who manages page types to restore it, then restore the page.|[2,*]The page types ":types" were deleted too, and you may not bring them back. Ask somebody who manages page types to restore them, then restore the page.',

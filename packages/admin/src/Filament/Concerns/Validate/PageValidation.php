@@ -12,6 +12,7 @@ use Capell\Core\Models\Page;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -34,8 +35,7 @@ trait PageValidation
             return true;
         }
 
-        // Capell and its packages store this in `meta`, for "Page not found" and the like; a value in `admin` wins.
-        if (($blueprint->admin['deletable'] ?? $blueprint->meta['deletable'] ?? true) === false) {
+        if ($this->typeKeepsPage($record, $blueprint)) {
             Notification::make('page_not_deletable')
                 ->warning()
                 ->title(__(
@@ -99,5 +99,38 @@ trait PageValidation
         }
 
         return true;
+    }
+
+    /**
+     * The type protects a live page. One that is already deleted can go for good, or its site never could.
+     * Capell and its packages store the setting in `meta`, for "Page not found" and the like; a value in `admin` wins.
+     */
+    private function typeKeepsPage(Page $page, Blueprint $type): bool
+    {
+        if ($page->trashed()) {
+            return false;
+        }
+
+        if (isset($type->admin['deletable'])) {
+            return $type->admin['deletable'] === false;
+        }
+
+        return ($type->meta['deletable'] ?? true) === false && ! $this->isSpareCopy($page);
+    }
+
+    /** An older published page of the same type serves the site in every language this one has. */
+    private function isSpareCopy(Page $page): bool
+    {
+        $older = SiteAccess::current()->query($page::class)
+            ->where('site_id', $page->site_id)
+            ->where('blueprint_id', $page->blueprint_id)
+            ->where($page->getKeyName(), '<', $page->getKey())
+            ->publishedDate();
+
+        foreach ($page->translations()->pluck('language_id') as $languageId) {
+            $older->whereHas('translations', static fn (Builder $query): Builder => $query->where('language_id', $languageId));
+        }
+
+        return $older->exists();
     }
 }

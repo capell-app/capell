@@ -41,7 +41,7 @@ final class RestorePageCascadeAction
 
                 $deletedTypes = DeletedPageTypes::of($locked, CollectPageRestoreCascadeIdsAction::run($locked, lockForUpdate: true));
                 if (! $deletedTypes->mayComeBack()) {
-                    return new PageRestoreResultData(false, refusal: $deletedTypes->beforeRestore());
+                    return new PageRestoreResultData(false, refusal: $deletedTypes->refusal());
                 }
 
                 RestorePageTypesAction::run($deletedTypes->ids());

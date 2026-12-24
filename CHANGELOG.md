@@ -81,7 +81,7 @@ the `Update Changelog` workflow.
 - **Dashboard tools** is now called **Charts and figures**. The search still finds it by its old name.
 - A package page that takes the place of a Core screen, such as another Redirects screen, is now the one linked. It was hidden, so the Core screen showed instead.
 - Deleted pages, media, layouts and sites come back from their own lists, so **Recently deleted** has left the menu. The message after a delete says "You can bring it back." and links to the deleted records, where each row shows **Restore**. Media had no way to restore from its list before; it now has one for a single file and for several. If another page took a deleted page's address, the message names that address. A bookmark to the old screen opens the deleted pages. Nobody gains or loses the right to restore anything.
-- **Page not found**, **Maintenance** and other pages a site needs can no longer be deleted by mistake, on new and existing sites. One deleted earlier can be restored from the deleted pages.
+- **Page not found**, **Maintenance** and other pages a site needs can no longer be deleted by mistake, on new and existing sites. A copy of one can. One deleted earlier, or with its site, can be restored from the deleted pages or permanently deleted.
 - A page whose type was deleted after it can be restored. Its type comes back with it, if you may restore page types; if not, the message says what to do.
 - **Restore** in the editor of a deleted article or event works. It ended in a server error.
 - The admin search box answers everyday questions, such as "How do I add a page?" or "delete a photo", in English and German. The answer shows under the question, and opening it goes to the right screen. You only see questions about screens you can open.

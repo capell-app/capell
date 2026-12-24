@@ -22,8 +22,10 @@ A page cannot be shown or edited without its page type, and a type can be delete
 while its only pages are deleted ones. Such a page stays in the deleted list.
 Restoring it brings back its type as well, and the types of the pages that come
 back with it, in the same transaction; the question before the restore and the
-message after it name them. This needs the restore permission for page types. Without it
-nothing is restored, and the message says who can help. Restoring a site follows
+message after it name them, but only to somebody who may see the pages of that
+type; otherwise the question says that a page type was deleted too. This needs
+the restore permission for page types. Without it nothing is restored, and the
+message says who can help. Restoring a site follows
 the same rule. A type that comes back does not become the default again when
 another type is the default by then. The type's role restrictions apply while it
 is deleted: a page of a restricted type stays hidden from people outside its roles.

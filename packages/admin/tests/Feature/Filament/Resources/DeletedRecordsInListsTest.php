@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 use Capell\Admin\Actions\CanRestorePageCascadeAction;
+use Capell\Admin\Actions\ReplicatePageAction;
 use Capell\Admin\Actions\RestorePageCascadeAction;
 use Capell\Admin\Filament\Actions\RestorePageAction;
 use Capell\Admin\Filament\Actions\RestoreRecordAction;
@@ -39,6 +40,7 @@ use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Capell\Tests\Support\FilamentNotificationSnapshots;
 use Filament\Actions\Action;
+use Filament\Actions\ForceDeleteBulkAction;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
@@ -176,15 +178,21 @@ it('permanently deletes a deleted record from its row', function (string $kind):
     expect($record->newQueryWithoutScopes()->whereKey($record->getKey())->exists())->toBeFalse();
 })->with(['page', 'media', 'layout']);
 
-it('refuses permanent deletion of a protected page', function (): void {
-    $blueprint = Blueprint::factory()->page()->createOne(['admin' => ['deletable' => false]]);
-    $page = Page::factory()->type($blueprint)->createOne();
-    $page->delete();
+it('permanently deletes a protected page that is already deleted, and then its site', function (string $store): void {
+    $type = Blueprint::factory()->page()->createOne([$store => ['deletable' => false]]);
+    $site = Site::factory()->createOne();
+    $page = Page::factory()->site($site)->type($type)->createOne();
+    DeleteSiteAction::run($site);
 
     deletedIn(ListPages::class)->callAction(TestAction::make('forceDelete')->table($page));
+    expect(Page::withTrashed()->find($page->getKey()))->toBeNull();
 
-    expect(Page::withTrashed()->find($page->getKey()))->not->toBeNull();
-});
+    // Permanently deleting a site asks for its layouts and domains to be gone too; only the page matters here.
+    Layout::withTrashed()->where('site_id', $site->id)->get()->each->forceDelete();
+    $site->siteDomains()->withTrashed()->get()->each->forceDelete();
+    deletedIn(ListSites::class)->selectTableRecords([$site])->callAction(TestAction::make(ForceDeleteBulkAction::class)->table()->bulk());
+    expect(Site::withTrashed()->find($site->getKey()))->toBeNull();
+})->with(['meta', 'admin']);
 
 it('shows only deleted records of the sites a person works on', function (string $kind, string $subject): void {
     $own = Site::factory()->createOne();
@@ -329,6 +337,38 @@ it('does not delete a page the site needs, on a new or an existing site', functi
     expect($page->fresh()->trashed())->toBeFalse();
 })->with(['notFoundPageType', 'maintenancePageType']);
 
+it('deletes a copy of a page the site needs, and still not the page itself', function (): void {
+    resolve(BlueprintCreator::class)->defaultPageType();
+    $page = Page::factory()->withTranslations()->type(resolve(BlueprintCreator::class)->notFoundPageType())->createOne();
+    $copy = ReplicatePageAction::run($page);
+
+    $list = Livewire::test(ListPages::class)->filterTable('system_pages', true);
+    $list->selectTableRecords([$page, $copy])->callAction(TestAction::make('delete')->table()->bulk());
+    expect($page->fresh()->trashed())->toBeFalse()->and($copy->refresh()->trashed())->toBeFalse();
+
+    $list->callAction(TestAction::make('delete')->table($page));
+    $list->callAction(TestAction::make('delete')->table($copy));
+    expect($page->fresh()->trashed())->toBeFalse()->and($copy->refresh()->trashed())->toBeTrue();
+});
+
+it('does not delete a second system page that visitors need', function (string $reason): void {
+    resolve(BlueprintCreator::class)->defaultPageType();
+    $site = Site::factory()->createOne();
+    $type = resolve(BlueprintCreator::class)->notFoundPageType();
+    $first = Page::factory()->site($site)->type($type)->createOne($reason === 'the first is not published' ? ['visible_from' => now()->addYear()] : []);
+    $second = Page::factory()->site($reason === 'another site' ? Site::factory()->createOne() : $site)->type($type)->createOne();
+    $first->translations()->create(['language_id' => $site->language_id, 'title' => 'Not found']);
+    $second->translations()->create([
+        'language_id' => $reason === 'another language' ? Language::factory()->createOne()->id : $site->language_id,
+        'title' => 'Not found',
+        'meta' => ['slug' => 'second'],
+    ]);
+
+    Livewire::test(ListPages::class)->filterTable('system_pages', true)->callAction(TestAction::make('delete')->table($second));
+
+    expect($second->fresh()->trashed())->toBeFalse();
+})->with(['another language', 'another site', 'the first is not published']);
+
 it('brings back a page type that was deleted after its page', function (): void {
     resolve(BlueprintCreator::class)->defaultPageType();
     $type = Blueprint::factory()->page()->createOne(['name' => 'Recipe']);
@@ -383,6 +423,33 @@ it('keeps a page of a restricted type hidden after the type is deleted', functio
     deletedIn(ListPages::class)->assertCanNotSeeTableRecords([$page]);
     expect(Gate::allows('restore', $page->fresh()))->toBeFalse();
 });
+
+it('names a deleted page type only to somebody who may see its pages', function (bool $mayRestoreTypes): void {
+    resolve(BlueprintCreator::class)->defaultPageType();
+    $type = Blueprint::factory()->page()->createOne(['name' => 'Secret recipe']);
+    $type->syncRoleRestrictions([(int) Role::findOrCreate('chefs', 'web')->getKey()]);
+
+    $parent = Page::factory()->withTranslations()->createOne();
+    $child = Page::factory()->site($parent->site)->type($type)->createOne();
+    $child->appendToNode($parent)->save();
+    $parent->refresh()->delete();
+    $type->delete();
+
+    deletedIn(ListPages::class)->mountAction(TestAction::make('restore')->table($parent))->assertMountedActionModalSee('Secret recipe');
+
+    actOnSite($parent->site, ['ViewAny:Page', 'View:Page', 'Update:Page', 'Publish:Page', 'Restore:Page', ...($mayRestoreTypes ? ['Restore:Blueprint'] : [])]);
+    deletedIn(ListPages::class)->mountAction(TestAction::make('restore')->table($parent))
+        ->assertMountedActionModalDontSee('Secret recipe')
+        ->assertMountedActionModalSee(__('capell-admin::message.page_restore_type_unnamed'))
+        ->callMountedAction();
+
+    $messages = FilamentNotificationSnapshots::pull();
+    expect($parent->fresh()->trashed())->toBeTrue()
+        ->and($child->fresh()->trashed())->toBeTrue()
+        ->and($type->fresh()->trashed())->toBeTrue()
+        ->and($messages)->not->toBeEmpty()
+        ->and($messages->map(fn (Notification $message): string => $message->getTitle() . $message->getBody())->implode(' '))->not->toContain('Secret recipe');
+})->with(['may restore page types' => true, 'may not' => false]);
 
 it('brings back the page types a restored site needs', function (): void {
     $type = Blueprint::factory()->page()->createOne();
