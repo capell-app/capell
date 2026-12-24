@@ -28,7 +28,7 @@ return [
         ],
         'remove_page' => [
             'question' => 'How do I remove a page?',
-            'answer' => 'Open the page, then :more and :delete. Visitors can no longer open it. You can bring it back from Recently deleted.',
+            'answer' => 'Open the page, then :more and :delete. Visitors can no longer open it. To bring it back, filter Pages by Deleted records.',
             'words' => 'delete bin trash rid hide take down off unpublish pages',
         ],
         'change_content' => [

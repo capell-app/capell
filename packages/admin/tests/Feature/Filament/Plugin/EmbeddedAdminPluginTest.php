@@ -135,7 +135,6 @@ final class EmbeddedAdminPluginTest extends AdminTestCase
                 __('capell-admin::people.navigation_label'),
                 __('capell-admin::navigation.extensions'),
                 __('capell-admin::navigation.site_health'),
-                __('capell-admin::generic.recently_deleted'),
             ],
             $groups->get(HostPanelProvider::GROUP),
         );

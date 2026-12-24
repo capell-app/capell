@@ -8,7 +8,6 @@ use Capell\Admin\Data\Navigation\SettingsHubEntryData;
 use Capell\Admin\Data\Navigation\SettingsHubGroupData;
 use Capell\Admin\Data\Search\AdminSearchEntryData;
 use Capell\Admin\Facades\CapellAdmin;
-use Capell\Admin\Filament\Pages\RecentlyDeletedPage;
 use Capell\Admin\Filament\Pages\SettingsPage;
 use Capell\Admin\Filament\Pages\SiteHealthPage;
 use Capell\Admin\Filament\Pages\TranslationBoardPage;
@@ -140,12 +139,11 @@ it('finds a sidebar screen by its own name', function (string $search, string $s
     ['translations', TranslationBoardPage::class],
     ['site health', SiteHealthPage::class],
     ['activity', ActivityResource::class],
-    ['deleted', RecentlyDeletedPage::class],
 ]);
 
 it('finds a Core screen by everyday words and says what it is for', function (): void {
     expect(screensFoundFor('old address'))->toBe(['Redirects' => RedirectResource::getUrl()])
-        ->and(screensFoundFor('trash'))->toBe(['Recently deleted' => RecentlyDeletedPage::getUrl()])
+        ->and(array_keys(screensFoundFor('trash')))->toEqualCanonicalizing(['Pages', 'Media', 'Layouts', 'Sites'])
         ->and(screensFoundFor('who changed'))->toBe(['Activity Log' => ActivityResource::getUrl()]);
 
     Livewire::test(GlobalSearch::class)
@@ -168,19 +166,18 @@ it('has everyday words for every admin screen in the menu', function (): void {
     }
 });
 
-it('lists the same screens as the sidebar and the Settings screen, plus Recently deleted from the footer', function (string $role): void {
+it('lists the same screens as the sidebar and the Settings screen', function (string $role): void {
     // Catches: search and sidebar drifting apart, in either direction, for any kind of person.
     match ($role) {
         'super admin' => $this->actingAsAdmin(),
         'developer' => $this->actingAsDeveloper(),
-        'site owner' => actAsPersonWith(['ViewAny:Site', 'ViewAny:Language', 'View:SiteHealthPage', 'View:RecentlyDeletedPage']),
+        'site owner' => actAsPersonWith(['ViewAny:Site', 'ViewAny:Language', 'View:SiteHealthPage']),
         'editor' => actAsPersonWith(['ViewAny:Page', 'ViewAny:Media', 'ViewAny:PageUrl', 'Update:PageUrl']),
         default => actAsPersonWith([]),
     };
-    $footer = RecentlyDeletedPage::canAccess() ? [RecentlyDeletedPage::getNavigationLabel() => RecentlyDeletedPage::getUrl()] : [];
 
-    expect(searchableScreens())->toEqualCanonicalizing([...sidebarScreens(), ...listedScreens(), ...$footer])
-        ->and(array_keys(searchableScreens()))->toEqualCanonicalizing(array_keys([...sidebarScreens(), ...listedScreens(), ...$footer]));
+    expect(searchableScreens())->toEqualCanonicalizing([...sidebarScreens(), ...listedScreens()])
+        ->and(array_keys(searchableScreens()))->toEqualCanonicalizing(array_keys([...sidebarScreens(), ...listedScreens()]));
 })->with(['super admin', 'developer', 'site owner', 'editor', 'no permissions']);
 
 it('never names a screen, or gives its address, to someone with a limited role who may not open it', function (string $search, string $name, string $screen): void {
@@ -203,7 +200,6 @@ it('never names a screen, or gives its address, to someone with a limited role w
     ['activity', 'Activity Log', ActivityResource::class],
     ['settings', 'Settings', SettingsPage::class],
     ['site health', 'Site health', SiteHealthPage::class],
-    ['deleted', 'Recently deleted', RecentlyDeletedPage::class],
     ['webhook', 'Webhook events', InboundWebhookEventResource::class],
 ]);
 
@@ -216,7 +212,7 @@ it('shows each default role only its own screens, whichever screen it searches f
 
     actAsPersonWith(resolve(RoleTemplatePermissions::class)->permissionsFor($role));
 
-    $allowed = [...array_values(sidebarScreens()), ...array_values(listedScreens()), ...(RecentlyDeletedPage::canAccess() ? [RecentlyDeletedPage::getUrl()] : [])];
+    $allowed = [...array_values(sidebarScreens()), ...array_values(listedScreens())];
     $refused = array_diff($everyScreen, $allowed);
 
     // Named here as well, so the test does not rest on the sidebar alone.

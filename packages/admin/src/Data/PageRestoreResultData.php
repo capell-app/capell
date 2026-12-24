@@ -11,5 +11,7 @@ final class PageRestoreResultData extends Data
     public function __construct(
         public readonly bool $restored,
         public readonly ?string $notice = null,
+        /** Why nothing was restored, when there is something the person can do about it. */
+        public readonly ?string $refusal = null,
     ) {}
 }

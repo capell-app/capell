@@ -535,14 +535,15 @@ it('groups related page record actions', function (): void {
 
     $recordActions = $component->instance()->getTable()->getRecordActions();
 
-    expect($recordActions[0]->getName())->toBe('edit')
-        ->and($recordActions[1])->toBeInstanceOf(ActionGroup::class);
+    expect($recordActions[0]->getName())->toBe('restore')
+        ->and($recordActions[1]->getName())->toBe('edit')
+        ->and($recordActions[2])->toBeInstanceOf(ActionGroup::class);
 
-    assert($recordActions[1] instanceof ActionGroup);
+    assert($recordActions[2] instanceof ActionGroup);
 
-    expect(array_keys($recordActions[1]->getFlatActions()))
+    expect(array_keys($recordActions[2]->getFlatActions()))
         ->toContain(VisitUrlAction::getDefaultName(), 'edit-layout', 'edit-blueprint')
-        ->and(array_keys($recordActions[1]->getFlatActions()))->not->toContain('edit');
+        ->and(array_keys($recordActions[2]->getFlatActions()))->not->toContain('edit');
 
     expect($page->refresh()->name)->toBe($pageName)
         ->and($page->blueprint->refresh()->name)->toBe($blueprintName);

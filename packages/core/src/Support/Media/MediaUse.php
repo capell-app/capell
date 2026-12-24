@@ -128,7 +128,7 @@ final class MediaUse
                 ->whereIn('owned_media.model_type', self::morphTypes(new Site))
                 ->whereIn('owned_media.collection_name', self::LIBRARY_COLLECTIONS));
 
-        // A page that no longer exists uses nothing. A page in Recently deleted still holds its photos.
+        // A page that no longer exists uses nothing. A page in the trash still holds its photos.
         foreach (CapellCore::getPageVariationModels() as $class) {
             $model = new $class;
 

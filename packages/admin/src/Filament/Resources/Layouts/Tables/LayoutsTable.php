@@ -7,7 +7,9 @@ namespace Capell\Admin\Filament\Resources\Layouts\Tables;
 use Capell\Admin\Actions\Layouts\BuildLayoutDeletionImpactAction;
 use Capell\Admin\Actions\ReplicateLayoutAction;
 use Capell\Admin\Enums\ResourceEnum;
+use Capell\Admin\Filament\Actions\ForceDeleteAction;
 use Capell\Admin\Filament\Actions\ForceDeleteBulkAction;
+use Capell\Admin\Filament\Actions\RestoreRecordAction;
 use Capell\Admin\Filament\Components\Tables\Actions\EditAction;
 use Capell\Admin\Filament\Components\Tables\Actions\ReplicateAction;
 use Capell\Admin\Filament\Components\Tables\Columns\DateColumn;
@@ -22,6 +24,7 @@ use Capell\Admin\Filament\Resources\Sites\SiteResource;
 use Capell\Admin\Filament\Resources\Themes\Tables\ThemesTable;
 use Capell\Admin\Filament\Resources\Themes\ThemeResource;
 use Capell\Admin\Support\Media\RestoredPhotosMessage;
+use Capell\Admin\Support\Notifications\DeletedRecordsMessage;
 use Capell\Admin\Support\Permissions\CapellAbility;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\Layout;
@@ -88,7 +91,9 @@ class LayoutsTable implements TableConfigurator
                                 $action->cancel();
                             }
                         });
-                    }),
+                    })
+                    ->successNotification(DeletedRecordsMessage::afterSeveral(...))
+                    ->failureNotification(DeletedRecordsMessage::afterSeveral(...)),
             ])
             ->emptyStateHeading(__('capell-admin::generic.no_layouts'));
     }
@@ -158,6 +163,7 @@ class LayoutsTable implements TableConfigurator
     protected static function getTableActions(): array
     {
         return [
+            RestoreRecordAction::make(),
             EditAction::make(),
             ActionGroup::make([
                 Action::make('edit-site')
@@ -190,7 +196,9 @@ class LayoutsTable implements TableConfigurator
                         if (! $livewire->validateDelete($record)) {
                             $action->cancel();
                         }
-                    }),
+                    })
+                    ->successNotification(DeletedRecordsMessage::afterOne(...)),
+                ForceDeleteAction::make(),
             ])
                 ->color('gray'),
         ];
