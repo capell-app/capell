@@ -14,12 +14,15 @@ use Capell\Core\Models\Media;
 use Capell\Core\Models\PageDraft;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\EditorScratchDrafts\EditorDraftImages;
+use Capell\Core\Support\EditorScratchDrafts\EditorDraftUploads;
 use Capell\Core\Support\TableName;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
+use Livewire\Features\SupportFileUploads\FileUploadConfiguration;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 
 /*
  * What a page's draft holds is people's work. Saving a draft must never reach the live page, and nobody's words may
@@ -140,6 +143,22 @@ it('keeps the copy of a picture in the text for as long as a draft uses it', fun
 
     Storage::disk('public')->assertExists((string) $used);
     Storage::disk('public')->assertMissing((string) $unused);
+});
+
+it('keeps the copy of a file in an upload box for as long as a draft uses it', function (): void {
+    Storage::fake('tmp-for-tests');
+    $upload = TemporaryUploadedFile::createFromLivewire('kept.txt');
+    FileUploadConfiguration::storage()->put(FileUploadConfiguration::path('kept.txt', false), 'words');
+    $path = (string) resolve(EditorDraftUploads::class)->keep($upload, $this->desk->editor);
+    $draft = SavePageDraftAction::run($this->desk->page, $this->desk->editor, ['form' => ['upload' => $path]], null);
+
+    $this->travel(3)->days();
+    PruneEditorScratchDraftsAction::run();
+    expect(FileUploadConfiguration::storage()->exists($path))->toBeTrue();
+
+    DiscardPageDraftAction::run($this->desk->page, $this->desk->editor, $draft->revision);
+    PruneEditorScratchDraftsAction::run();
+    expect(FileUploadConfiguration::storage()->exists($path))->toBeFalse();
 });
 
 it('keeps the drafts of an updated site for good, and does the same when it runs again', function (): void {

@@ -18,6 +18,8 @@ class NameInput extends TextInput
 
         $this->label(__('capell-admin::form.name'))
             ->required()
+            // A rule, not maxLength(): the browser would cut a pasted name short without a word.
+            ->rules(['max:255'])
             ->hint(__('capell-admin::generic.internal'))
             ->autofocus(fn (string $operation): bool => in_array($operation, ['create', 'createOption', 'replicate'], true));
     }

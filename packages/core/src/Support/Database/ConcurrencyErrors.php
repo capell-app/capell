@@ -10,6 +10,7 @@ use Illuminate\Database\ConcurrencyErrorDetector;
 use Illuminate\Database\DeadlockException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Spatie\EventSourcing\AggregateRoots\Exceptions\CouldNotPersistAggregate;
 use Throwable;
 
 /**
@@ -57,7 +58,7 @@ final class ConcurrencyErrors
             : new ConcurrencyErrorDetector;
 
         for ($error = $throwable; $error instanceof Throwable; $error = $error->getPrevious()) {
-            if ($error instanceof DeadlockException || $detector->causedByConcurrencyError($error)) {
+            if ($error instanceof DeadlockException || $error instanceof CouldNotPersistAggregate || $detector->causedByConcurrencyError($error)) {
                 return true;
             }
         }

@@ -6,10 +6,11 @@ namespace Capell\Admin\Filament\Components\Forms;
 
 use Capell\Admin\Actions\TranslateTextAction;
 use Capell\Admin\Enums\TranslationTabsOrientation;
+use Capell\Admin\Support\Filament\RenderedStateBindings;
+use Capell\Admin\Support\Pages\AutomaticPageAddress;
 use Capell\Core\Models\Language;
 use Closure;
 use Filament\Actions\Action;
-use Filament\Forms\Components\Field;
 use Filament\Forms\Components\Repeater;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\Concerns\CanBeCompact;
@@ -19,7 +20,6 @@ use Filament\Support\Concerns\CanBeContained;
 use Filament\Support\Concerns\HasExtraAlpineAttributes;
 use Filament\Support\Enums\Size;
 use Illuminate\Contracts\Support\Htmlable;
-use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 use Override;
 use RuntimeException;
@@ -78,7 +78,7 @@ class RepeaterTabs extends Repeater
         // A shared-state projection can reload rows without another editor's empty field paths.
         // Complete only missing bindings; stored metadata and existing form values stay intact.
         foreach ($items as $item) {
-            $this->completeRenderedItemState($item);
+            RenderedStateBindings::complete($item);
         }
 
         return $items;
@@ -706,7 +706,7 @@ class RepeaterTabs extends Repeater
                     }
 
                     if ((! isset($data['meta']['slug']) || blank($data['meta']['slug'])) && isset($data['title']) && $data['title'] !== '') {
-                        $data['meta']['slug'] = Str::slug($data['title']);
+                        $data['meta']['slug'] = AutomaticPageAddress::make([$data['title'], $currentData['title'] ?? null], $language->id);
                     }
 
                     $state[$uuid] = $data;
@@ -769,30 +769,6 @@ class RepeaterTabs extends Repeater
     public function getAfterStateHydrated(): ?Closure
     {
         return $this->afterStateHydrated;
-    }
-
-    private function completeRenderedItemState(Schema $schema): void
-    {
-        foreach ($schema->getComponents(withActions: false) as $component) {
-            if (! $component instanceof Component) {
-                continue;
-            }
-
-            $statePath = $component->getStatePath();
-            if (filled($statePath) && ! Arr::has((array) $component->getLivewire(), $statePath)) {
-                $component->state(null);
-            }
-
-            // Scalar editors have no item state to traverse. A content-mode change
-            // may leave the previous Builder mounted until the schema is rebuilt.
-            if ($component instanceof Field && ! is_array($component->getRawState())) {
-                continue;
-            }
-
-            foreach ($component->getChildSchemas() as $childSchema) {
-                $this->completeRenderedItemState($childSchema);
-            }
-        }
     }
 
     private function canCreateLanguage(mixed $languageId): bool

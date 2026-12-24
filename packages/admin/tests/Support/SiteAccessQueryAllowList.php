@@ -46,10 +46,20 @@ final class SiteAccessQueryAllowList
             'packages/admin/src/Actions/Dashboard/ConstrainDashboardPageLanguageAction.php' => [
                 'handle|' . Translation::class . '::query()',
             ],
+            // Only the row of the one record the form has already opened for this person. It is locked, or hashed to see
+            // whether it changed; none of its values reach a screen.
+            'packages/admin/src/Support/Livewire/StoredRecord.php' => [
+                'state|$record->newQueryWithoutScopes()->whereKey($record->getKey())->toBase()->first()',
+                'lock|$record->newQueryWithoutScopes()->whereKey($record->getKey())->toBase()->lockForUpdate()->first([$record->getKeyName()])',
+            ],
             // Workspace preferences belong to an authenticatable actor, not site content.
             // Keep the host model's connection and global scopes, and restrict every
             // read/update to that actor's primary key; available() rejects other models.
             // The shared findings store is keyed by the site ids the calling report or tile already scoped through SiteAccess.
+            'packages/admin/src/Support/Pages/AutomaticPageAddress.php' => [
+                // Only a free number leaves this query. Jobs with nobody signed in use it too, and a scoped read would then offer a taken address.
+                'numbered|' . Translation::class . '::query()->when($languageId !== null, fn($query) => $query->where(\'language_id\', $languageId))->where(\'meta->slug\', \'like\', $word . \'-%\')->toBase()->pluck(\'meta\')->map(static fn(mixed $meta): mixed => data_get(json_decode((string) $meta, true), \'slug\'))->flip()',
+            ],
             'packages/admin/src/Support/Reports/ReportFindingStore.php' => [
                 'replace|' . DB::class . '::table(self::slicesTable())->upsert([[\'slice_key\' => $this->sliceKey($category, $siteId), \'site_id\' => $siteId, \'category\' => $category->value, \'refreshed_at\' => $now]], [\'slice_key\'], [\'refreshed_at\'])',
                 'replace|' . DB::class . '::table(self::table())->where(\'category\', $category->value)->when($siteId === null, fn($query) => $query->whereNull(\'site_id\'), fn($query) => $query->where(\'site_id\', $siteId))->delete()',
@@ -280,10 +290,19 @@ final class SiteAccessQueryAllowList
                 'hydrate|parent::hydrate()',
                 // Filament resolves and authorises this page; only whether it has the open language's own translation is read.
                 'canPreviewLanguage|$this->record->translations()->where(\'language_id\', $languageId)->exists()',
-                // Filament resolves and authorises this record; only the save time of its own translations is read.
-                'recordSavedAt|$this->record->translations()->latest(\'updated_at\')->first()?->getAttribute(\'updated_at\')',
+                // Filament resolves and authorises this record; only when its own translations were saved, and by whom, is read.
+                'savesSince|$this->record->translations()->get()->all()',
+            ],
+            'packages/admin/src/Support/Pages/RecordSaves.php' => [
+                // The editor or its Publish panel has authorised this record; only the save time of its own translations is read.
+                'savedAt|$record->translations()->latest(\'updated_at\')->first()?->getAttribute(\'updated_at\')',
+                // The same authorised record; its own translations and the photos on it and them leave as a hash only.
+                'state|$stored->translations()->orderBy(\'id\')->get()->all()',
+                'state|$owner->media()->orderBy(\'id\')->pluck(\'order_column\', \'uuid\')->all()',
             ],
             'packages/admin/src/Filament/Resources/Pages/Tables/PagesTable.php' => [
+                // Orders the scoped pages by the name of their own parent, which each row already shows; no row is added.
+                'applyParentSort|$page->newQueryWithoutScopes()->from($page->getTable(), \'parent_page\')->select(\'parent_page.name\')->whereColumn(\'parent_page.id\', $page->qualifyColumn(\'parent_id\'))->limit(1)',
                 // The caller supplies the scoped PageResource query; translation predicates stay correlated to those pages.
                 'applyNameSearch|$query->where(\'name\', \'like\', sprintf(\'%%%s%%\', $search))->orWhereHas(\'translations\', fn(Illuminate\Contracts\Database\Eloquent\Builder $query): Illuminate\Contracts\Database\Eloquent\Builder => $query->where(\'title\', \'like\', sprintf(\'%%%s%%\', $search)))',
                 // Only global language names/codes are returned; the site predicate selects definitions without returning site data.
@@ -359,6 +378,10 @@ final class SiteAccessQueryAllowList
             'packages/admin/src/Support/Users/RolesHeldElsewhere.php' => [
                 // One person's assignments on sites the viewer's SiteAccess query does not return; read only for someone who sees every site.
                 'goneSiteRows|' . DB::class . '::table((string) config(\'permission.table_names.model_has_roles\', \'model_has_roles\'))->whereIn(\'model_type\', array_values(array_unique([$person::class, $person->getMorphClass()])))->where(\'model_id\', $person->getKey())->whereNotNull($team)->whereNotIn($team, ' . SiteAccess::class . '::forActor($viewer, acrossAssignedSites: true)->query(' . Site::class . "::class)->select('id')->toBase())",
+            ],
+            'packages/admin/src/Support/Users/ListedRoles.php' => [
+                // Role assignments of the people the scoped Users list shows; the same method then keeps only the viewer's SiteAccess sites.
+                'assignments|' . DB::class . '::connection($person->getConnectionName())->table($pivot)->whereIn($pivot . \'.model_type\', array_values(array_unique([$person::class, $person->getMorphClass()])))',
             ],
             'packages/admin/src/Support/Users/PersonSiteRoles.php' => [
                 // One person's role names on the sites the viewer may see: the site ids come from the viewer's SiteAccess query in seenBy().

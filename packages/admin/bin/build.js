@@ -64,11 +64,15 @@ richContentPlugins.forEach((plugin) => {
     })
 })
 
-// A plain script, loaded once by the text box itself.
-compile({
-    ...defaultOptions,
-    platform: 'browser',
-    format: 'iife',
-    entryPoints: ['./resources/js/filament/text-images.js'],
-    outfile: './publishes/build/js/filament/text-images.js',
+// Plain scripts: the text box loads the first once itself, and Capell's own screens load the second in their head.
+const plainScripts = ['text-images', 'keep-newer-state']
+
+plainScripts.forEach((script) => {
+    compile({
+        ...defaultOptions,
+        platform: 'browser',
+        format: 'iife',
+        entryPoints: [`./resources/js/filament/${script}.js`],
+        outfile: `./publishes/build/js/filament/${script}.js`,
+    })
 })

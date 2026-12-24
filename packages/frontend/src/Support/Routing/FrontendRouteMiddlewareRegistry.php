@@ -6,6 +6,7 @@ namespace Capell\Frontend\Support\Routing;
 
 use Capell\Core\Contracts\Extensions\RecordsExtensionContributionReceipt;
 use Capell\Core\Enums\ExtensionContributionReceiptType;
+use Capell\Frontend\Http\Middleware\RedirectExtraSlashes;
 use Capell\Frontend\Http\Middleware\RefuseLivewireUpdatesWhileUnavailable;
 use Capell\Frontend\Http\Middleware\RejectReservedFrontendDomains;
 use Capell\Frontend\Http\Middleware\RejectReservedFrontendPaths;
@@ -31,6 +32,8 @@ final class FrontendRouteMiddlewareRegistry
         SecurityResponseHeaders::class,
         RejectReservedFrontendDomains::class,
         RejectReservedFrontendPaths::class,
+        // Before `web`, so before stored pages are read: one address has one stored page.
+        RedirectExtraSlashes::class,
         'frontend.language_detect',
         'web',
         'frontend.maintenance',

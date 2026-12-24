@@ -408,7 +408,7 @@ it('discovers the database portability group through the repository Pest configu
     $process->setTimeout(300);
 
     expect($process->run())->toBe(0, $process->getErrorOutput());
-    foreach (['DatabaseCompatibilityTest', 'PermissionTeamsMigrationTest', 'GlobalPermissionTeamUniquenessMigrationTest', 'DatabaseBackupDriversTest', 'DatabasePortabilityEnvironmentTest'] as $test) {
+    foreach (['DatabaseCompatibilityTest', 'PermissionTeamsMigrationTest', 'GlobalPermissionTeamUniquenessMigrationTest', 'DatabaseBackupDriversTest', 'DatabasePortabilityEnvironmentTest', 'OneAddressPerPageTest'] as $test) {
         expect($process->getOutput())->toContain($test);
     }
 });
