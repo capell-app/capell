@@ -1166,6 +1166,11 @@ final class ReleaseEngine
  * same minor, ^X.Y.Z with Z no higher than the release's patch, when it uses a
  * class that an earlier X.Y patch release did not yet contain (see
  * scripts/check-sibling-floor-constraints.php); raising floors keeps that floor.
+ *
+ * The same holds the other way round. A package that an older sibling can no longer
+ * work beside refuses it under `conflict` as <X.Y.Z, because Composer may move that
+ * package alone and leave the sibling behind. Releasing X.Y raises it to <X.Y; a
+ * patch release keeps it. It never refuses the sibling released beside it.
  * Not shared with the companion engine.
  */
 final class LockstepFloor
@@ -1175,6 +1180,13 @@ final class LockstepFloor
         [$major, $minor] = self::parts($version);
 
         return sprintf('^%d.%d', $major, $minor);
+    }
+
+    public static function refusal(string $version): string
+    {
+        [$major, $minor] = self::parts($version);
+
+        return sprintf('<%d.%d', $major, $minor);
     }
 
     /**
@@ -1188,25 +1200,37 @@ final class LockstepFloor
                 throw new ReleaseException(sprintf('Lockstep foundation dependency %s->%s must use %s.', $package, $dependency, self::constraint($version)));
             }
         }
+
+        foreach ($manifest['conflict'] ?? [] as $sibling => $refused) {
+            if (in_array($sibling, $knownNames, true) && ! self::accepts((string) $refused, $version, '<')) {
+                throw new ReleaseException(sprintf('Lockstep foundation conflict %s->%s must use %s, or a patch of it no newer than the release.', $package, $sibling, self::refusal($version)));
+            }
+        }
     }
 
     /**
-     * Rewrites sibling constraints inside the `require` object only, leaving
-     * the manifest's formatting, `require-dev` and every other key untouched.
-     * A patch floor that is still valid for the release is kept.
+     * Rewrites sibling constraints inside the `require` and `conflict` objects
+     * only, leaving the manifest's formatting, `require-dev` and every other key
+     * untouched. A patch version that is still valid for the release is kept.
      *
      * @param  list<string>  $knownNames
      */
     public static function raise(string $contents, array $knownNames, string $version): string
     {
-        $expected = self::constraint($version);
+        $contents = self::raiseSection('require', '^', self::constraint($version), $contents, $knownNames, $version);
 
-        return (string) preg_replace_callback('/("require"\s*:\s*\{)(.*?)(\n?\s*\})/s', static function (array $block) use ($knownNames, $expected, $version): string {
+        return self::raiseSection('conflict', '<', self::refusal($version), $contents, $knownNames, $version);
+    }
+
+    /** @param list<string> $knownNames */
+    private static function raiseSection(string $section, string $operator, string $expected, string $contents, array $knownNames, string $version): string
+    {
+        return (string) preg_replace_callback('/("' . $section . '"\s*:\s*\{)(.*?)(\n?\s*\})/s', static function (array $block) use ($knownNames, $operator, $expected, $version): string {
             $body = $block[2];
             foreach ($knownNames as $name) {
                 $body = (string) preg_replace_callback(
                     '/("' . preg_quote($name, '/') . '"\s*:\s*")([^"]*)(")/',
-                    static fn (array $match): string => $match[1] . (self::accepts($match[2], $version) ? $match[2] : $expected) . $match[3],
+                    static fn (array $match): string => $match[1] . (self::accepts($match[2], $version, $operator) ? $match[2] : $expected) . $match[3],
                     $body,
                 );
             }
@@ -1215,16 +1239,16 @@ final class LockstepFloor
         }, $contents, 1);
     }
 
-    /** Whether a sibling constraint is ^X.Y of the release, or a patch floor ^X.Y.Z no newer than it. */
-    private static function accepts(string $constraint, string $version): bool
+    /** Whether a sibling constraint is ^X.Y (or <X.Y) of the release, or a patch version ^X.Y.Z (or <X.Y.Z) no newer than it. */
+    private static function accepts(string $constraint, string $version, string $operator = '^'): bool
     {
         [$major, $minor, $patch] = self::parts($version);
 
-        if ($constraint === sprintf('^%d.%d', $major, $minor)) {
+        if ($constraint === sprintf('%s%d.%d', $operator, $major, $minor)) {
             return true;
         }
 
-        return preg_match('/^\^(\d+)\.(\d+)\.(\d+)$/', $constraint, $floor) === 1
+        return preg_match('/^' . preg_quote($operator, '/') . '(\d+)\.(\d+)\.(\d+)$/', $constraint, $floor) === 1
             && (int) $floor[1] === $major
             && (int) $floor[2] === $minor
             && (int) $floor[3] <= $patch;
