@@ -277,6 +277,7 @@ use Capell\Core\Support\Permissions\EmbeddedAbilityGate;
 use Capell\Core\Support\Permissions\EmbeddedUserAccess;
 use Capell\Core\Support\Permissions\EmbeddedUserQuestions;
 use Capell\Core\Support\Permissions\GlobalAdminRequestState;
+use Capell\Core\Support\Permissions\LaravelPolicyNames;
 use Capell\Core\Support\Permissions\NoRoleTemplatePermissions;
 use Capell\Core\Support\Permissions\TraitUserAccess;
 use Capell\Core\Support\Plugins\PluginPackagesFetcher;
@@ -773,6 +774,13 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
             $morphMap[Str::snake($name)] = $modelClass;
         }
 
+        if (InstallMode::isEmbedded()) {
+            // The application's own models keep the names its tables already store them under.
+            RegisterModelMorphMapAction::run($morphMap);
+
+            return $this;
+        }
+
         $userModel = config('auth.providers.users.model');
 
         if (is_string($userModel) && is_subclass_of($userModel, Model::class)) {
@@ -791,9 +799,12 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
 
     private function registerGatePolicyGuesser(): self
     {
-        Gate::guessPolicyNamesUsing(
-            fn (string $modelClass): string => 'App\\Policies\\' . class_basename($modelClass) . 'Policy',
-        );
+        $capellGuess = static fn (string $modelClass): string => 'App\\Policies\\' . class_basename($modelClass) . 'Policy';
+
+        // An application that has Capell in its own panel may keep its policies in folders, as Laravel lets it.
+        Gate::guessPolicyNamesUsing(InstallMode::isEmbedded()
+            ? static fn (string $modelClass): array => [...LaravelPolicyNames::for($modelClass), $capellGuess($modelClass)]
+            : $capellGuess);
 
         return $this;
     }

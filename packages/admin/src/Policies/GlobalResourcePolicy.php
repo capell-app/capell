@@ -18,65 +18,70 @@ abstract class GlobalResourcePolicy
 
     public function viewAny(User $user): bool
     {
-        if (resolve(UserAccess::class)->hasPermission($user, self::permission('view_any', static::SUBJECT))) {
+        if ($this->holds($user, 'view_any')) {
             return true;
         }
 
-        return (bool) resolve(UserAccess::class)->hasPermission($user, self::permission('view', static::SUBJECT));
+        return $this->holds($user, 'view');
     }
 
     public function view(User $user, Model $record): bool
     {
-        return resolve(UserAccess::class)->hasPermission($user, self::permission('view', static::SUBJECT));
+        return $this->holds($user, 'view');
     }
 
     public function create(User $user): bool
     {
-        return resolve(UserAccess::class)->hasPermission($user, self::permission('create', static::SUBJECT));
+        return $this->holds($user, 'create');
     }
 
     public function update(User $user, Model $record): bool
     {
-        return resolve(UserAccess::class)->hasPermission($user, self::permission('update', static::SUBJECT));
+        return $this->holds($user, 'update');
     }
 
     public function delete(User $user, Model $record): bool
     {
-        return resolve(UserAccess::class)->hasPermission($user, self::permission('delete', static::SUBJECT));
+        return $this->holds($user, 'delete');
     }
 
     public function deleteAny(User $user): bool
     {
-        return resolve(UserAccess::class)->hasPermission($user, self::permission('delete_any', static::SUBJECT));
+        return $this->holds($user, 'delete_any');
     }
 
     public function restore(User $user, Model $record): bool
     {
-        return resolve(UserAccess::class)->hasPermission($user, self::permission('restore', static::SUBJECT));
+        return $this->holds($user, 'restore');
     }
 
     public function restoreAny(User $user): bool
     {
-        return resolve(UserAccess::class)->hasPermission($user, self::permission('restore_any', static::SUBJECT));
+        return $this->holds($user, 'restore_any');
     }
 
     public function forceDelete(User $user, Model $record): bool
     {
-        return resolve(UserAccess::class)->hasPermission($user, self::permission('force_delete', static::SUBJECT));
+        return $this->holds($user, 'force_delete');
     }
 
     public function forceDeleteAny(User $user): bool
     {
-        return resolve(UserAccess::class)->hasPermission($user, self::permission('force_delete_any', static::SUBJECT));
+        return $this->holds($user, 'force_delete_any');
     }
 
     public function replicate(User $user, Model $record): bool
     {
-        return resolve(UserAccess::class)->hasPermission($user, self::permission('replicate', static::SUBJECT));
+        return $this->holds($user, 'replicate');
     }
 
     public function reorder(User $user): bool
     {
-        return resolve(UserAccess::class)->hasPermission($user, self::permission('reorder', static::SUBJECT));
+        return $this->holds($user, 'reorder');
+    }
+
+    protected function holds(User $user, string $affix): bool
+    {
+        return resolve(UserAccess::class)->hasPermission($user, self::permission($affix, static::SUBJECT));
     }
 }

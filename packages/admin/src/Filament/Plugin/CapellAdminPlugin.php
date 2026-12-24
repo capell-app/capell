@@ -24,14 +24,12 @@ use Capell\Admin\Filament\Pages\Auth\ChangeTemporaryPassword;
 use Capell\Admin\Filament\Pages\Auth\RequestLoginLink;
 use Capell\Admin\Filament\Pages\Auth\SignInWithLink;
 use Capell\Admin\Filament\Pages\CapellDashboard;
-use Capell\Admin\Filament\Pages\ExtensionsPage;
+use Capell\Admin\Filament\Pages\PeoplePage;
 use Capell\Admin\Filament\Pages\RecentlyDeletedPage;
 use Capell\Admin\Filament\Pages\SiteHealthPage;
-use Capell\Admin\Filament\Resources\Media\MediaResource;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Filament\Resources\Roles\RoleResource;
-use Capell\Admin\Filament\Resources\Sites\SiteResource;
 use Capell\Admin\Filament\Resources\Users\UserResource;
 use Capell\Admin\Http\Middleware\ApplyAdminHeaderSettings;
 use Capell\Admin\Http\Middleware\EnforceLockdownAdminAccess;
@@ -44,7 +42,6 @@ use Capell\Admin\Providers\AdminServiceProvider;
 use Capell\Admin\Support\AdminPanelEntrypoint;
 use Capell\Admin\Support\AdminRuntimeActivator;
 use Capell\Admin\Support\Embedded\CapellScreen;
-use Capell\Admin\Support\Embedded\EmbeddedSiteScope;
 use Capell\Admin\Support\Install\AdminInstallState;
 use Capell\Admin\Support\InstalledPanelRuntime;
 use Capell\Admin\Support\Loader\SiteLoader;
@@ -53,6 +50,7 @@ use Capell\Admin\Support\Navigation\WorkspaceNavigationManager;
 use Capell\Admin\Support\Notifications\NotificationBell;
 use Capell\Admin\Support\Pages\EditRecordAfterHeading;
 use Capell\Admin\Support\Schemas\SectionNesting;
+use Capell\Admin\Support\SitePermissionScopeResolver;
 use Capell\Core\Data\PackageData;
 use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Facades\CapellCore;
@@ -66,7 +64,6 @@ use Filament\Contracts\Plugin;
 use Filament\Facades\Filament as FilamentFacade;
 use Filament\FilamentManager;
 use Filament\GlobalSearch\Providers\DefaultGlobalSearchProvider;
-use Filament\Navigation\NavigationItem;
 use Filament\Navigation\NavigationManager;
 use Filament\Notifications\Notification;
 use Filament\Pages\BasePage;
@@ -81,9 +78,6 @@ use Filament\Schemas\Schema;
 use Filament\Support\Assets\Css;
 use Filament\Support\Facades\FilamentAsset;
 use Filament\Support\Icons\Heroicon;
-
-use function Filament\Support\original_request;
-
 use Filament\Tables\Columns\Column;
 use Filament\Tables\Table;
 use Filament\View\PanelsRenderHook;
@@ -91,7 +85,6 @@ use Filament\Widgets\Widget;
 use Filament\Widgets\WidgetConfiguration;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Database\Eloquent\Builder as BuilderContract;
-use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\ServiceProvider;
@@ -264,11 +257,7 @@ class CapellAdminPlugin implements Plugin
         }
 
         // Nor does it show the bell, where a page sent for review, Notes mentions and package alerts arrive.
-        // An application whose notifications the bell cannot read keeps a working panel without it.
-        // The configured value is read as set, so nothing asks the database while the panel is being built.
-        if ((fn (): bool|Closure => $this->hasDatabaseNotifications)->call($panel) === false) {
-            $panel->databaseNotifications(static fn (): bool => NotificationBell::worksFor($panel->auth()->user()))->databaseNotificationsPolling('60s');
-        }
+        $this->addNotificationBell($panel, static fn (): bool => true);
 
         $panel->authMiddleware(self::authMiddleware());
         // Persistent, so Livewire update requests from a page rendered earlier are held back too.
@@ -460,6 +449,8 @@ class CapellAdminPlugin implements Plugin
                 $pages,
                 static fn (string $page): bool => ! is_a($page, CapellDashboard::class, true),
             ));
+            // Capell's Users and Roles screens stay out too, so its own roles are given here.
+            $pages[] = PeoplePage::class;
         }
 
         $panel->pages(array_values(array_diff($pages, $panel->getPages())));
@@ -570,6 +561,20 @@ class CapellAdminPlugin implements Plugin
         return implode("\n", $links);
     }
 
+    /**
+     * An application whose notifications the bell cannot read keeps a working panel without it.
+     * The configured value is read as set, so nothing asks the database while the panel is being built.
+     *
+     * @param  Closure(): bool  $isWanted
+     */
+    private function addNotificationBell(Panel $panel, Closure $isWanted): void
+    {
+        if ((fn (): bool|Closure => $this->hasDatabaseNotifications)->call($panel) === false) {
+            $panel->databaseNotifications(static fn (): bool => $isWanted() && NotificationBell::worksFor($panel->auth()->user()))
+                ->databaseNotificationsPolling('60s');
+        }
+    }
+
     private function registerEmbedded(Panel $panel): void
     {
         throw_unless(InstallMode::isEmbedded(), LogicException::class, sprintf(
@@ -592,8 +597,11 @@ class CapellAdminPlugin implements Plugin
         $this->registerInstalledPackageAdminProviders()
             ->registerConfigurators()
             ->registerPlugins($panel)
-            ->synchronizeAdminSurface($panel)
-            ->registerEmbeddedNavigationItems($panel);
+            ->synchronizeAdminSurface($panel);
+
+        // Pages sent for review, Notes mentions and package alerts arrive in the bell. A panel that has one keeps it;
+        // otherwise the people who use Capell get it, and nobody else in the application sees anything new.
+        $this->addNotificationBell($panel, static fn (): bool => CapellScreen::isFor($panel->auth()->user()));
 
         app()->booted(function () use ($panel): void {
             try {
@@ -621,7 +629,8 @@ class CapellAdminPlugin implements Plugin
                     ? view($sitesView, [
                         'sites' => SiteLoader::getSites(toChooseFrom: true),
                         // The site whose roles apply here, which on a record's screen is the record's own.
-                        'activeSiteId' => (int) PermissionTeamContext::activeTeamId(),
+                        'activeSiteId' => (int) (PermissionTeamContext::activeTeamId() ?? session('capell.current_site_id', 0)),
+                        'offersEverySite' => resolve(SitePermissionScopeResolver::class)->maySeeEverySite(auth()->user()),
                         // The host's header has no Tools menu to hold the switcher on a small screen.
                         'onSmallScreens' => true,
                     ])
@@ -713,77 +722,6 @@ class CapellAdminPlugin implements Plugin
 
             return $plugin instanceof self && $plugin->isEmbedded() ? new EmbeddedNavigationManager($manager) : $manager;
         });
-    }
-
-    /** Capell's screens as ordinary items under one group: Pages, Media, Navigation, Sites, Extensions. */
-    private function registerEmbeddedNavigationItems(Panel $panel): self
-    {
-        $group = $this->getEmbeddedNavigationGroup();
-        $items = [];
-        $sort = 0;
-
-        foreach (['pages', 'media', 'navigation', 'sites', 'extensions'] as $key) {
-            $target = fn (): ?string => $this->embeddedNavigationTarget($panel, $key);
-            $items[] = $this->embeddedNavigationItem($key, $target, ++$sort, $group);
-        }
-
-        $panel->navigationItems($items);
-
-        return $this;
-    }
-
-    /**
-     * The screen an embedded navigation item opens, when it is on the panel. Navigation comes from
-     * the optional Navigation package, so it is found among the panel's Capell resources.
-     *
-     * @return class-string<resource>|class-string<FilamentPage>|null
-     */
-    private function embeddedNavigationTarget(Panel $panel, string $key): ?string
-    {
-        $resources = $panel->getResources();
-
-        return match ($key) {
-            'pages' => in_array(PageResource::class, $resources, true) ? PageResource::class : null,
-            'media' => in_array(MediaResource::class, $resources, true) ? MediaResource::class : null,
-            'navigation' => $this->navigationPackageResource($resources),
-            'sites' => in_array(SiteResource::class, $resources, true) ? SiteResource::class : null,
-            'extensions' => in_array(ExtensionsPage::class, $panel->getPages(), true) ? ExtensionsPage::class : null,
-            default => null,
-        };
-    }
-
-    /**
-     * @param  array<class-string>  $resources
-     * @return class-string<resource>|null
-     */
-    private function navigationPackageResource(array $resources): ?string
-    {
-        foreach ($resources as $resource) {
-            if (is_subclass_of($resource, Resource::class)
-                && CapellScreen::isCapellClass($resource)
-                && class_basename($resource) === 'NavigationResource') {
-                return $resource;
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * @param  Closure(): (class-string<resource>|class-string<FilamentPage>|null)  $target
-     */
-    private function embeddedNavigationItem(string $key, Closure $target, int $sort, string|UnitEnum $group): NavigationItem
-    {
-        return NavigationItem::make(static fn (): string|Htmlable => ($class = $target()) === null ? '' : $class::getNavigationLabel())
-            ->key(EmbeddedNavigationManager::ITEM_KEY_PREFIX . $key)
-            ->group($group)
-            ->sort($sort)
-            ->icon(static fn (): mixed => ($class = $target()) === null ? null : $class::getNavigationIcon())
-            ->activeIcon(static fn (): mixed => ($class = $target()) === null ? null : $class::getActiveNavigationIcon())
-            ->isActiveWhen(static fn (): bool => ($class = $target()) !== null && original_request()->routeIs($class::getNavigationItemActiveRoutePattern()))
-            ->url(static fn (): ?string => ($class = $target()) === null ? null : $class::getNavigationUrl())
-            // Host screens set no site scope, so a person given a template on one site is checked in that site.
-            ->visible(static fn (): bool => ($class = $target()) !== null && EmbeddedSiteScope::run(static fn (): bool => $class::canAccess()));
     }
 
     private function registeredOn(Panel $panel): self

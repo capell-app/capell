@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Actions\Publishing;
 
+use Capell\Admin\Support\Embedded\CapellPeople;
 use Capell\Core\Enums\Install\InstallMode;
-use Capell\Core\Models\RoleAssignment;
 use Capell\Core\Support\Permissions\PermissionTeamContext;
 use Capell\Core\Support\Publishing\PublishAbility;
 use Illuminate\Database\Eloquent\Collection;
@@ -39,9 +39,12 @@ final class FindPagePublishersAction
 
         $siteId = (int) $page->getAttribute('site_id');
 
-        $people = $model::query()->findMany($this->candidateIds((new $model)->getMorphClass(), $siteId));
+        $people = InstallMode::isEmbedded()
+            ? CapellPeople::holding(siteId: $siteId)
+            : $model::query()->findMany($this->candidateIds((new $model)->getMorphClass(), $siteId));
 
         return $people
+            ->whereInstanceOf(User::class)
             ->filter(static fn (User $person): bool => PermissionTeamContext::run(
                 $siteId,
                 static fn (): bool => PublishAbility::allows($person, $page),
@@ -53,16 +56,6 @@ final class FindPagePublishersAction
     /** @return list<int|string> */
     private function candidateIds(string $morphClass, int $siteId): array
     {
-        if (InstallMode::isEmbedded()) {
-            $assignments = RoleAssignment::query()->where('assignable_type', $morphClass);
-
-            return array_values($assignments
-                ->where(fn ($query) => $query->whereNull('site_id')->orWhere('site_id', $siteId))
-                ->pluck('assignable_id')
-                ->unique()
-                ->all());
-        }
-
         return array_values(array_unique([
             ...$this->holders('model_has_roles', $morphClass, $siteId),
             ...$this->holders('model_has_permissions', $morphClass, $siteId),

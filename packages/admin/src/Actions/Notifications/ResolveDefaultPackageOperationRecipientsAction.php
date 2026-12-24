@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Actions\Notifications;
 
+use Capell\Admin\Support\Embedded\CapellPeople;
 use Capell\Core\Contracts\Permissions\UserAccess;
+use Capell\Core\Enums\Install\InstallMode;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -25,6 +27,10 @@ final class ResolveDefaultPackageOperationRecipientsAction
 
         if (! is_string($userModel) || ! is_a($userModel, Model::class, true)) {
             return new Collection;
+        }
+
+        if (InstallMode::isEmbedded()) {
+            return CapellPeople::owners();
         }
 
         $role = config('capell.roles.super_admin', 'super_admin');
