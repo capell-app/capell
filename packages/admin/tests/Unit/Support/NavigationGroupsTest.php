@@ -65,6 +65,21 @@ it('resolves cases, values, keys and labels to a fixed group', function (string|
     'no group' => [null, null],
 ]);
 
+it("gives the name of the site's own group, and none for Capell's", function (string|UnitEnum|null $group, ?string $expected): void {
+    expect(resolve(NavigationGroupResolver::class)->ownName($group))->toBe($expected);
+})->with([
+    'own group' => ['Bookings', 'Bookings'],
+    'own group with spaces round it' => [' Boat hire ', 'Boat hire'],
+    'enum case' => [NavigationGroupEnum::Business, null],
+    'case value' => ['marketing', null],
+    'case translation key' => ['capell-admin::navigation.group_users', null],
+    'case label' => ['Reports', null],
+    'dashboard' => ['capell-admin::navigation.group_dashboard', null],
+    'key without its text' => ['capell-admin::navigation.group_monitoring', null],
+    'blank' => [' ', null],
+    'no group' => [null, null],
+]);
+
 it('logs an unknown group label once', function (): void {
     $log = Log::spy();
     $resolver = new NavigationGroupResolver;

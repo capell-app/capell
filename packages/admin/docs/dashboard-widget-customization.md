@@ -41,13 +41,14 @@ The dashboard and the sidebar only read. A site whose home page is public counts
 live as soon as it is, before the schedule has recorded the date, and opening the
 admin never writes it. Nothing is recorded while a first install is still running.
 
-A site nobody has set up opens guided setup instead of the dashboard, for people who may
-edit it. Set `capell-admin.dashboard.guided_setup.redirect` (environment variable
+A site nobody has set up opens guided setup instead of the dashboard, on sign-in too, for
+people who may edit it. Set `capell-admin.dashboard.guided_setup.redirect` (environment variable
 `CAPELL_GUIDED_SETUP_REDIRECT`) to `false` for provisioned sites that should open on the
 dashboard. Guided setup keeps its state in the site's meta under `guided_setup`, beside
 `first_run.published_at`. The checklist's "Set up your site" task ticks when guided setup
 is finished or a site spec has been imported into the site; skipping guided setup does not
-tick it. Opening the dashboard sends at most one redirect: restoring a hidden checklist
+tick it, and a site still called "Capell", the name an install uses until you choose one,
+stays open. Opening the dashboard sends at most one redirect: restoring a hidden checklist
 with `?getting-started` comes first, and guided setup follows on the next visit.
 
 A first install without sample content marks each site it made under

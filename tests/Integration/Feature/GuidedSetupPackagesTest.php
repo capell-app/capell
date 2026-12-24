@@ -123,7 +123,7 @@ final class GuidedSetupPackagesTest extends AdminTestCase
             'presetKey' => 'service-business', 'siteName' => 'Hartley Bookings',
             'tagline' => 'Booking software for independent gyms', 'primaryColour' => '#0f766e',
             'pageSlugs' => ['about', 'services', 'reviews', 'contact'], 'contactEmail' => 'reception@hartley.test',
-        ])->call('createPages')->assertHasNoFormErrors()->assertSet('created', true)->assertSet('createdPageCount', 5);
+        ])->call('createPages')->assertHasNoFormErrors()->assertSet('created', true)->assertSet('draftPageCount', 4);
 
         $site->refresh();
         $this->assertSame('Hartley Bookings', $site->name);
@@ -142,7 +142,7 @@ final class GuidedSetupPackagesTest extends AdminTestCase
 
         // The install's Coming soon home is retained; the completed Home draft is kept in the stored private spec.
         $this->assertSame('private', $spec->initialVisibility);
-        $this->assertSame('Welcome', $spec->pages[0]->title);
+        $this->assertSame('Hartley Bookings', $spec->pages[0]->title);
         // Three installer pages (no default /welcome page any more) plus the four new drafts.
         $this->assertSame(7, $site->pages()->count());
 

@@ -85,7 +85,7 @@ it('prepares an isolated cache-enabled consumer and dispatches the public lifecy
         expect($journeys)->toHaveCount(2);
         foreach (['editor-public-golden-path', 'admin-phone-width'] as $index => $spec) {
             expect($journeys[$index]['url'])->toBe('http://127.0.0.1:8765')
-                ->and($journeys[$index]['arguments'])->toContain($fixture->files->root . '/tests/Browser/' . $spec . '.spec.js', '--project=chromium', '--output=' . $consumer . '/playwright-output');
+                ->and($journeys[$index]['arguments'])->toContain($fixture->files->root . '/tests/Browser/' . $spec . '.spec.js', '--project=chromium', '--output=' . $consumer . '/playwright-output/' . $spec);
         }
 
         $repositories = array_values(array_filter($fixture->calls('composer'), static fn (array $call): bool => ($call['arguments'][0] ?? '') === 'config' && ($call['arguments'][2] ?? '') === '--json'));
@@ -105,6 +105,49 @@ it('prepares an isolated cache-enabled consumer and dispatches the public lifecy
     } finally {
         $fixture->close();
     }
+});
+
+it('runs every journey and names the ones that failed', function (): void {
+    $fixture = goldenPathCommandFixture();
+    $fixture->fake('composer', <<<'PHP'
+        if ($argv[1] === 'create-project') {
+            $root = $argv[count($argv) - 2];
+            foreach (['database', 'public', 'storage/logs'] as $path) { mkdir($root . '/' . $path, 0755, true); }
+            file_put_contents($root . '/.env.example', 'APP_NAME=Consumer');
+            file_put_contents($root . '/vite.config.js', 'export default {}');
+        }
+        PHP);
+    $fixture->fake('php', 'if (in_array("--version", $argv, true)) { echo "Laravel Framework 13.0.0"; }');
+    $fixture->files->write('node_modules/.bin/playwright', "#!/usr/bin/env bash\n[[ \"$*\" != *editor-public-golden-path.spec.js* ]]\n");
+    chmod($fixture->files->root . '/node_modules/.bin/playwright', 0755);
+
+    try {
+        $process = runGoldenPathFixture($fixture);
+        expect($process->getExitCode())->toBe(1)
+            ->and($process->getErrorOutput())->toContain('Journey failed: editor-public-golden-path')->not->toContain('Journey failed: admin-phone-width')
+            ->and($process->getOutput())->toContain('Journey passed: admin-phone-width');
+    } finally {
+        $fixture->close();
+    }
+});
+
+it('looks only for names the admin still uses', function (): void {
+    $root = dirname(__DIR__, 2);
+    $words = [];
+
+    // "Sign out" is Filament's own.
+    foreach ([...(glob($root . '/packages/admin/resources/lang/en/*.php') ?: []), ...(glob($root . '/vendor/filament/filament/resources/lang/en/{,*/,*/*/}*.php', GLOB_BRACE) ?: [])] as $file) {
+        $texts = require $file;
+        array_walk_recursive($texts, function (mixed $text) use (&$words): void {
+            $words[] = $text;
+        });
+    }
+
+    preg_match_all("/(?:\\bname: |getByLabel\(|getByText\()'([^']+)'/", (string) file_get_contents($root . '/tests/Browser/editor-public-golden-path.spec.js'), $names);
+
+    // A button that is renamed stops the journey, which runs only at night and on a release.
+    expect($names[1])->toContain('Publish')
+        ->and(array_values(array_diff(array_unique($names[1]), $words)))->toBe([]);
 });
 
 it('rejects a dirty source or mismatching companion revision before creating a consumer', function (string $condition, string $message): void {

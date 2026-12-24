@@ -6,11 +6,13 @@ namespace Capell\Admin\Tests\Feature\Filament\Plugin;
 
 use Acme\HostPanel\HostAccount;
 use Acme\HostPanel\HostPanelProvider;
+use Acme\HostPanel\HostUserResource\ListHostUsers;
 use Capell\Admin\Actions\Dashboard\ResolveFirstRunStateAction;
 use Capell\Admin\Data\Dashboard\FirstRunStateData;
 use Capell\Admin\Data\Dashboard\FirstRunTaskData;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
+use Capell\Admin\Filament\Resources\Pages\Pages\ListPages;
 use Capell\Admin\Providers\Filament\AdminPanelProvider;
 use Capell\Admin\Support\SitePermissionScopeResolver;
 use Capell\Admin\Tests\AdminTestCase;
@@ -25,6 +27,7 @@ use Capell\Core\Support\Permissions\PermissionTeamContext;
 use Capell\Core\Support\Publishing\PublishSentinel;
 use Filament\Facades\Filament;
 use Filament\Panel;
+use Filament\Schemas\Schema;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -255,6 +258,37 @@ final class EmbeddedPanelEditingTest extends AdminTestCase
         foreach ([PageResource::getUrl('edit', ['record' => $page], panel: 'backoffice'), PageResource::getUrl('create', panel: 'backoffice')] as $url) {
             $this->get($url)->assertOk()->assertSee('setUpFilamentUnsavedDataChangesAlert', false);
         }
+    }
+
+    public function test_detail_views_on_capells_screens_write_dates_as_its_lists_do_and_the_hosts_keep_their_own(): void
+    {
+        $this->actingAs($this->everySiteAccount(RoleTemplate::Administrator));
+        Filament::setCurrentPanel('backoffice');
+        Filament::bootCurrentPanel();
+
+        $formats = static fn (Schema $schema): array => [$schema->getDefaultDateDisplayFormat(), $schema->getDefaultDateTimeDisplayFormat()];
+
+        $this->assertSame(['j M Y', 'j M Y, H:i'], $formats(Schema::make(new ListPages)));
+        $this->assertSame(['M j, Y', 'M j, Y H:i:s'], $formats(Schema::make(new ListHostUsers)));
+        // Made first and given its screen later.
+        $this->assertSame(['j M Y', 'j M Y, H:i'], $formats(Schema::make()->livewire(new ListPages)));
+    }
+
+    /** An application may start its panel itself, after Filament did. */
+    public function test_a_panel_started_twice_in_one_request_still_opens_its_screens(): void
+    {
+        $page = $this->pageOn(Site::factory()->createOne());
+        $this->actingAs($this->everySiteAccount(RoleTemplate::Administrator));
+        Filament::setCurrentPanel('backoffice');
+        Filament::getCurrentPanel()?->boot();
+        Filament::getCurrentPanel()?->boot();
+
+        // A section makes the schema of its foot before that has a screen.
+        $this->assertSame('M j, Y', Schema::make()->getDefaultDateDisplayFormat());
+        $this->assertSame('M j, Y H:i:s', Schema::make()->getDefaultDateTimeDisplayFormat());
+        $this->assertSame('j M Y', Schema::make(new ListPages)->getDefaultDateDisplayFormat());
+        $this->assertSame('M j, Y', Schema::make(new ListHostUsers)->getDefaultDateDisplayFormat());
+        $this->get(PageResource::getUrl('edit', ['record' => $page], panel: 'backoffice'))->assertOk();
     }
 
     /** A host may call its panel "admin" too; where its sign-in leads is still the host's choice. */

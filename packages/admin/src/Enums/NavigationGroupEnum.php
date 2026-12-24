@@ -9,10 +9,11 @@ use Filament\Support\Icons\Heroicon;
 use Override;
 
 /**
- * The fixed set of groups Core and packages choose from; neither can add a
- * group of its own. The sidebar shows only four of them (Website, Design,
+ * The fixed set of groups Core and Capell's packages choose from; neither can
+ * add a group of its own. The sidebar shows only four of them (Website, Design,
  * Grow and Settings): {@see self::sidebarGroup()} folds the rest into those,
- * so a package keeps choosing the area that describes it.
+ * so a package keeps choosing the area that describes it. A site may name
+ * groups of its own, which follow these.
  */
 enum NavigationGroupEnum: string implements HasLabel
 {
