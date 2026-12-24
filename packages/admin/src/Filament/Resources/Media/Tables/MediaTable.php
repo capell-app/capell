@@ -19,6 +19,7 @@ use Capell\Admin\Filament\Components\Tables\Columns\IdentifierColumn;
 use Capell\Admin\Filament\Components\Tables\Columns\NameColumn;
 use Capell\Admin\Filament\Contracts\HasTableLayoutPreference;
 use Capell\Admin\Filament\Contracts\TableConfigurator;
+use Capell\Admin\Filament\ListKit\ListKit;
 use Capell\Admin\Filament\Resources\Blueprints\BlueprintResource;
 use Capell\Admin\Filament\Resources\Languages\LanguageResource;
 use Capell\Admin\Filament\Resources\Media\Actions\RepairMediaHealthBulkAction;
@@ -92,6 +93,7 @@ class MediaTable implements TableConfigurator
             ->modifyQueryUsing(self::withTrackedUsageCount(...))
             ->columns($grid ? static::getGridColumns() : static::getTableColumns())
             ->filtersLayout(FiltersLayout::AboveContentCollapsible)
+            ->filtersFormSchema(ListKit::fewFilters(...))
             ->filters([
                 SelectFilter::make('collection_name')
                     ->label(__('capell-admin::table.collection'))
