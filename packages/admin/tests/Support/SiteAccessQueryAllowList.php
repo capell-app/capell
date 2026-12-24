@@ -291,6 +291,8 @@ final class SiteAccessQueryAllowList
                 'state|$owner->media()->orderBy(\'id\')->pluck(\'order_column\', \'uuid\')->all()',
             ],
             'packages/admin/src/Filament/Resources/Pages/Tables/PagesTable.php' => [
+                // Orders the scoped pages by the name of their own parent, which each row already shows; no row is added.
+                'applyParentSort|$page->newQueryWithoutScopes()->from($page->getTable(), \'parent_page\')->select(\'parent_page.name\')->whereColumn(\'parent_page.id\', $page->qualifyColumn(\'parent_id\'))->limit(1)',
                 // The caller supplies the scoped PageResource query; translation predicates stay correlated to those pages.
                 'applyNameSearch|$query->where(\'name\', \'like\', sprintf(\'%%%s%%\', $search))->orWhereHas(\'translations\', fn(Illuminate\Contracts\Database\Eloquent\Builder $query): Illuminate\Contracts\Database\Eloquent\Builder => $query->where(\'title\', \'like\', sprintf(\'%%%s%%\', $search)))',
                 // Only global language names/codes are returned; the site predicate selects definitions without returning site data.
@@ -366,6 +368,10 @@ final class SiteAccessQueryAllowList
             'packages/admin/src/Support/Users/RolesHeldElsewhere.php' => [
                 // One person's assignments on sites the viewer's SiteAccess query does not return; read only for someone who sees every site.
                 'goneSiteRows|' . DB::class . '::table((string) config(\'permission.table_names.model_has_roles\', \'model_has_roles\'))->whereIn(\'model_type\', array_values(array_unique([$person::class, $person->getMorphClass()])))->where(\'model_id\', $person->getKey())->whereNotNull($team)->whereNotIn($team, ' . SiteAccess::class . '::forActor($viewer, acrossAssignedSites: true)->query(' . Site::class . "::class)->select('id')->toBase())",
+            ],
+            'packages/admin/src/Support/Users/ListedRoles.php' => [
+                // Role assignments of the people the scoped Users list shows; the same method then keeps only the viewer's SiteAccess sites.
+                'assignments|' . DB::class . '::connection($person->getConnectionName())->table($pivot)->whereIn($pivot . \'.model_type\', array_values(array_unique([$person::class, $person->getMorphClass()])))',
             ],
             'packages/admin/src/Support/Users/PersonSiteRoles.php' => [
                 // One person's role names on the sites the viewer may see: the site ids come from the viewer's SiteAccess query in seenBy().

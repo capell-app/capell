@@ -22,6 +22,7 @@ use Capell\Admin\Filament\Contracts\HasTableLayoutPreference;
 use Capell\Admin\Filament\Contracts\TableConfigurator;
 use Capell\Admin\Filament\ListKit\ListKit;
 use Capell\Admin\Filament\Resources\Blueprints\BlueprintResource;
+use Capell\Admin\Filament\Resources\Blueprints\Tables\BlueprintsTable;
 use Capell\Admin\Filament\Resources\Languages\LanguageResource;
 use Capell\Admin\Filament\Resources\Media\Actions\RepairMediaHealthBulkAction;
 use Capell\Admin\Filament\Resources\Media\Actions\SetMediaDetailsBulkAction;
@@ -500,9 +501,12 @@ class MediaTable implements TableConfigurator
 
         $type = class_basename($model::class);
 
-        $name = $model->getAttribute('name') !== null && $model->getAttribute('name') !== ''
-            ? (string) $model->getAttribute('name')
-            : ($model->getAttribute('title') !== null && $model->getAttribute('title') !== '' ? (string) $model->getAttribute('title') : '#' . $model->getKey());
+        // An address has neither a name nor a title.
+        $named = array_find(
+            ['name', 'title'],
+            static fn (string $attribute): bool => $model->hasAttribute($attribute) && filled($model->getAttribute($attribute)),
+        );
+        $name = $named === null ? '#' . $model->getKey() : (string) $model->getAttribute($named);
 
         return (string) __('capell-admin::media.used_in_label', ['type' => Str::headline($type), 'name' => $name]);
     }
@@ -810,11 +814,12 @@ class MediaTable implements TableConfigurator
             ->label(__('capell-admin::button.edit_theme'))
             ->authorize(fn (): bool => CapellAbility::allows(ResourceEnum::Theme->permission('update')))
             ->schema(fn (Schema $schema, Media $record): Schema => ThemeResource::form($schema->record($record->model)))
-            ->fillForm(fn (Media $record): array => $record->model instanceof Theme ? $record->model->attributesToArray() : [])
+            ->fillForm(fn (Media $record): array => $record->model instanceof Theme
+                ? ThemesTable::editorRecordData($record->model, $record->model->attributesToArray())
+                : [])
             ->modalHeading(fn (Media $record): string => $record->model instanceof Theme ? $record->model->name : '')
             ->slideOver()
             ->modalWidth(Width::ScreenLarge)
-            ->mutateDataUsing(fn (array $data, Media $record): array => $record->model instanceof Theme ? ThemesTable::editorRecordData($record->model, $data) : $data)
             ->action(fn (Media $record, array $data): mixed => $record->model instanceof Theme ? $record->model->update($data) : null)
             ->hidden(fn (Media $record): bool => ! $record->model instanceof Theme || $record->model->trashed());
     }
@@ -825,7 +830,9 @@ class MediaTable implements TableConfigurator
             ->label(__('capell-admin::button.edit_blueprint'))
             ->authorize(fn (): bool => CapellAbility::allows(ResourceEnum::Blueprint->permission('update')))
             ->schema(fn (Schema $schema, Media $record): Schema => BlueprintResource::form($schema->record($record->model)))
-            ->fillForm(fn (Media $record): array => $record->model instanceof Blueprint ? $record->model->attributesToArray() : [])
+            ->fillForm(fn (Media $record): array => $record->model instanceof Blueprint
+                ? [...$record->model->attributesToArray(), 'type' => BlueprintsTable::recordTypeName($record->model)]
+                : [])
             ->modalHeading(fn (Media $record): string => $record->model instanceof Blueprint ? $record->model->name : '')
             ->slideOver()
             ->modalWidth(Width::ScreenLarge)
@@ -835,7 +842,7 @@ class MediaTable implements TableConfigurator
                     return $data;
                 }
 
-                $data['type'] = $record->model->type->getLabel();
+                $data['type'] = BlueprintsTable::recordTypeName($record->model);
 
                 return $data;
             })
