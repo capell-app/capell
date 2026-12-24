@@ -41,8 +41,13 @@ final class PageScratchDraftPanel extends Component
     #[Locked]
     public ?string $currentContext = null;
 
-    public function mount(int $pageId, ?string $locale = null, ?string $currentContext = null, string $recordClass = Page::class): void
+    /** What the person is asked before their words take the place of the ones in the form. */
+    #[Locked]
+    public string $restoreQuestion = '';
+
+    public function mount(int $pageId, ?string $locale = null, ?string $currentContext = null, string $recordClass = Page::class, ?string $restoreQuestion = null): void
     {
+        $this->restoreQuestion = $restoreQuestion ?? (string) __('capell-admin::scratch_drafts.restore_confirm');
         abort_if(! is_a($recordClass, Model::class, true) || ! is_a($recordClass, Pageable::class, true), 404);
 
         $this->recordClass = $recordClass;

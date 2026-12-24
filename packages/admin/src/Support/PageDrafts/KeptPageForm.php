@@ -7,6 +7,8 @@ namespace Capell\Admin\Support\PageDrafts;
 use Capell\Core\Models\EditorScratchDraft;
 use Capell\Core\Models\PageDraft;
 use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Support\Facades\Auth;
 
 /** What the page form reopens with: the page's shared draft, or somebody's own words where changes need a review. */
 final readonly class KeptPageForm
@@ -19,8 +21,8 @@ final readonly class KeptPageForm
 
     public const string MADE_BEFORE = 'before';
 
-    /** Stored with a form: the admin language it was written in, because words of one's own are found by it. */
-    public const string LOCALE_KEY = '_capell_admin_locale';
+    /** Stored with a form in the page's draft: the ids of everybody whose words are in it. */
+    public const string WRITERS_KEY = '_capell_writers';
 
     /**
      * @param  array<string, mixed>  $payload
@@ -42,6 +44,52 @@ final readonly class KeptPageForm
             // Autosaves keep their time in UTC, whatever the site's own time zone is.
             ? new self($draft->payload, CarbonImmutable::parse((string) $draft->getRawOriginal('saved_at'), 'UTC'), $draft->revision, false)
             : null;
+    }
+
+    /**
+     * Everybody who wrote in the form of this draft, by id, also after somebody else saved it or an account was deleted.
+     *
+     * @return list<string>
+     */
+    public static function writersOf(?PageDraft $draft): array
+    {
+        $writers = $draft?->part(PageFormDraftPart::KEY)[self::WRITERS_KEY] ?? null;
+
+        // A form that came from an earlier version, or from another editor of the page, names nobody itself.
+        return array_values(array_unique(array_map(strval(...), array_filter(
+            is_array($writers) ? $writers : [$draft?->started_by, $draft?->saved_by],
+            static fn (mixed $id): bool => is_int($id) || (is_string($id) && $id !== ''),
+        ))));
+    }
+
+    /**
+     * The others whose words are in this draft. Null stands for somebody whose account is gone.
+     *
+     * @return array<string, Authenticatable|null> by id
+     */
+    public static function colleaguesOf(?PageDraft $draft, int|string|null $person): array
+    {
+        $people = [];
+
+        foreach (array_diff(self::writersOf($draft), [(string) $person]) as $id) {
+            $people[$id] = Auth::getProvider()->retrieveById($id);
+        }
+
+        return $people;
+    }
+
+    /** @param  array<array-key, Authenticatable|null>  $people */
+    public static function namesOf(array $people): string
+    {
+        return implode(', ', array_unique(array_map(static function (?Authenticatable $person): string {
+            $name = data_get($person, 'name');
+
+            return match (true) {
+                ! $person instanceof Authenticatable => (string) __('capell-admin::page_drafts.deleted_account'),
+                is_string($name) && $name !== '' => $name,
+                default => (string) __('capell-admin::scratch_drafts.someone'),
+            };
+        }, $people)));
     }
 
     /** Whether its list of files can be trusted to name a colleague's file: the browser had no part in making it. */

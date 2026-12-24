@@ -5,8 +5,10 @@ declare(strict_types=1);
 use Capell\Admin\Actions\Pages\PublishPageDraftAction;
 use Capell\Admin\Actions\Publishing\PublishRecordAction;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
+use Capell\Admin\Support\PageDrafts\KeptPageForm;
 use Capell\Admin\Support\PageDrafts\PageFormDraftPart;
 use Capell\Admin\Support\Pages\RecordSaves;
+use Capell\Admin\Tests\Fixtures\Models\RealSiteScopedAdminResourceUser as Person;
 use Capell\Admin\Tests\Fixtures\Publishing\HeldDraftPart;
 use Capell\Admin\Tests\Support\PageDraftDesk;
 use Capell\Core\Actions\PageDrafts\SavePageDraftAction;
@@ -23,9 +25,12 @@ use Capell\Core\Models\Translation;
 use Capell\Core\Support\EditorScratchDrafts\EditorDraftUploads;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
+use Livewire\Features\SupportFileUploads\FileUploadConfiguration;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 
@@ -44,6 +49,11 @@ beforeEach(function (): void {
     app()->bind('test.draft.meta', fn (): HeldDraftPart => $this->layout);
     app()->tag('test.draft.meta', PageDraftPart::TAG);
 
+    // Somebody else sits down, after the page was closed.
+    $this->as = function (Person $person): void {
+        $this->desk->signIn($person);
+        ContentLock::query()->delete();
+    };
     $this->layoutPart = ['from' => $this->page->meta, 'to' => ['note' => 'draft']];
 });
 
@@ -302,23 +312,149 @@ it('keeps a draft that two people wrote when one of them goes back to an older v
     expect(data_get(PageDraft::of($this->page)?->part(PageFormDraftPart::KEY), 'name'))->toBe('Winter hours,');
 });
 
+it('gives a colleague their words back before somebody’s own kept words take their place in the draft', function (string $from, string $then): void {
+    $colleagueFirst = ($this->open)();
+    ($this->as)($this->colleague);
+    $refused = ($this->open)();
+    ($this->as)($this->editor);
+    $colleagueFirst->set('data.name', 'Ed’s words');
+    ($this->as)($this->colleague);
+    $refused->set('data.name', 'Cleo’s words');
+    $kept = EditorScratchDraft::query()->sole();
+
+    $again = ($this->open)()->assertSet('data.name', 'Ed’s words')->assertSee('The draft of this page has the words of Ed Editor. Restoring replaces them with yours. A copy of the words stays with Ed Editor.');
+    $again = $from === 'browser'
+        ? $again->call('restoreBrowserCopy', [...$again->get('data'), 'name' => 'Cleo’s words'])
+        : $again->call('restoreEditorScratchDraft', $this->page->id, $kept->payload, $kept->id, $kept->revision, $kept->content_hash);
+    $again->assertSet('data.name', 'Cleo’s words');
+    $then === 'publish' ? $again->call('saveAndPublish')->assertHasNoErrors() : $again->set('data.name', 'Cleo’s words, typed on')->set('data.name', 'Cleo’s words, typed on twice');
+
+    expect(EditorScratchDraft::query()->where('user_id', $this->editor->id)->sole()->payload['name'])->toBe('Ed’s words')
+        ->and($then === 'publish' ? $this->page->refresh()->name : data_get(PageDraft::of($this->page)?->part('form'), 'name'))->toBe($then === 'publish' ? 'Cleo’s words' : 'Cleo’s words, typed on twice')
+        ->and(KeptPageForm::colleaguesOf(PageDraft::of($this->page), $this->colleague->id))->toBe([]);
+})->with(['kept' => 'kept', 'browser' => 'browser'], ['publish', 'type']);
+
+it('gives nothing back and changes nothing when the words that should take their place cannot be stored', function (): void {
+    ($this->open)()->set('data.name', 'Ed’s words');
+    $draft = PageDraft::of($this->page);
+    ($this->as)($this->colleague);
+    $form = ($this->open)();
+    PageDraft::saving(static fn () => throw new RuntimeException('The database went away'));
+
+    expect(fn (): Testable => $form->call('restoreBrowserCopy', [...$form->get('data'), 'name' => 'Cleo’s words']))->toThrow(RuntimeException::class)
+        ->and(PageDraft::of($this->page)?->revision)->toBe($draft?->revision)
+        ->and(EditorScratchDraft::query()->count())->toBe(0);
+});
+
+it('remembers everybody who wrote in a draft, whoever saved it last', function (string $end): void {
+    ($this->open)()->set('data.name', 'Ed’s words');
+    ($this->as)($this->colleague);
+    ($this->open)()->set('data.name', 'Ed’s words and Cleo’s');
+    ($this->as)($this->editor);
+    $form = ($this->open)()->set('data.name', 'Ed’s words, and Cleo’s');
+    $form->mountAction('discardMyChanges')->assertMountedActionModalSee('It also has the words of Cleo Colleague. A copy of the words stays with Cleo Colleague.');
+
+    if ($end === 'restore a version') {
+        ($this->open)()->call('reloadAfterVersionRestore', $this->page->id);
+        expect(data_get(PageDraft::of($this->page)?->part('form'), 'name'))->toBe('Ed’s words, and Cleo’s');
+
+        return;
+    }
+
+    if ($end === 'use the published version') {
+        $this->travel(5)->minutes();
+        $this->page->update(['name' => 'Newer live words']);
+        ($this->open)()->callAction([TestAction::make('resolveStaleAutosave'), TestAction::make('useSavedPage')]);
+    } else {
+        ($this->open)()->callAction('discardMyChanges');
+    }
+
+    expect(PageDraft::query()->count())->toBe(0)
+        ->and(EditorScratchDraft::query()->sole()->user_id)->toEqual($this->colleague->id)
+        ->and(EditorScratchDraft::query()->sole()->payload['name'])->toBe('Ed’s words, and Cleo’s');
+})->with(['discard', 'restore a version', 'use the published version']);
+
+it('keeps the words of a deleted account for whoever drops them, and says so', function (): void {
+    ($this->open)()->set('data.name', 'Ed’s words');
+    ($this->as)($this->colleague);
+    $this->editor->delete();
+
+    ($this->open)()->call('reloadAfterVersionRestore', $this->page->id);
+    expect(PageDraft::query()->count())->toBe(1);
+    $form = ($this->open)()->mountAction('discardMyChanges')->assertMountedActionModalSee('It also has the words of somebody whose account was deleted. The words of a deleted account are kept for you.');
+    $form->callMountedAction();
+
+    expect(PageDraft::query()->count())->toBe(0)
+        ->and(EditorScratchDraft::query()->sole()->user_id)->toEqual($this->colleague->id)
+        ->and(EditorScratchDraft::query()->sole()->payload['name'])->toBe('Ed’s words');
+});
+
+it('does not take somebody who only opened a draft for one of its writers', function (): void {
+    ($this->open)()->set('data.name', 'Ed’s words');
+    ($this->as)($this->colleague);
+    ($this->open)()->call('autosave');
+
+    expect(KeptPageForm::writersOf(PageDraft::of($this->page)))->toBe([(string) $this->editor->id]);
+});
+
+it('gives words back in the language their writer uses the admin in', function (): void {
+    ($this->open)()->set('data.name', 'Eds Worte');
+    ($this->as)($this->colleague);
+    // Ed works in German, and Cleo, who drops the draft, in English.
+    $this->editor->forceFill(['preferred_admin_language_id' => Language::factory()->createOne(['code' => 'de', 'locale' => 'de', 'status' => true])->id])->save();
+    ($this->open)()->callAction('discardMyChanges');
+
+    expect(EditorScratchDraft::query()->sole()->locale)->toBe('de');
+});
+
+it('tells an author where their words are, also after an editor saved the draft', function (): void {
+    $page = $this->desk->pageNamed('New page', ['visible_from' => now()->addCentury()]);
+    ($this->open)($page)->set('data.name', 'Words');
+    ($this->as)($this->author);
+    ($this->open)($page)->set('data.name', 'Words after sending');
+    ($this->as)($this->editor);
+    ($this->open)($page)->set('data.name', 'Words, after sending');
+    PublishRecordAction::run($page->refresh(), $this->editor);
+
+    ($this->as)($this->author);
+    ($this->open)($page)->assertSet('openedForReading', true)->assertSee('Words you typed that are not on this page')->assertSee('Words, after sending');
+    ($this->as)($this->colleague);
+    ($this->open)($page)->assertDontSee('Words you typed that are not on this page');
+});
+
+it('starts no draft when the text editor fills in the paragraph of an empty text after a publish', function (): void {
+    $this->page->translations()->sole()->update(['content' => '']);
+    $form = ($this->open)()->set('data.name', 'Winter hours')->call('saveAndPublish')->assertHasNoErrors();
+    $content = sprintf('data.translations.%s.content', array_key_first($form->get('data.translations')));
+    expect(PageDraft::query()->count())->toBe(0);
+
+    $form->set($content . '.content.0', ['type' => 'paragraph', 'attrs' => ['textAlign' => 'start']]);
+    expect(PageDraft::query()->count())->toBe(0);
+
+    $form->set($content . '.content.0', ['type' => 'paragraph', 'attrs' => ['textAlign' => 'start'], 'content' => [['type' => 'text', 'text' => 'Typed']]]);
+    expect(PageDraft::query()->count())->toBe(1);
+
+    $form->set($content . '.content.0', ['type' => 'paragraph', 'attrs' => ['textAlign' => 'start']]);
+    expect(json_encode(PageDraft::of($this->page)?->part('form')))->not->toContain('Typed');
+});
+
 it('stores the draft of a refused publish as it was typed, and not as the undone save left it', function (): void {
     $page = $this->desk->pageNamed('New page', ['visible_from' => now()->addCentury()]);
     $german = Language::factory()->createOne(['code' => 'de']);
     $this->layout->before = fn () => throw new PageDraftNotPublishedException('Not now');
     SavePageDraftAction::run($page, $this->editor, ['meta' => ['from' => $page->meta, 'to' => ['note' => 'draft']]], null);
     $form = ($this->open)($page);
-    $form->set('data.translations', [...$form->get('data.translations'), 'new-language' => ['language_id' => $german->id, 'title' => 'Neue Seite', 'slug' => 'neue-seite', 'content' => null, 'meta' => []]]);
+    $form->set('data.translations', [...$form->get('data.translations'), 'new-language' => ['language_id' => $german->id, 'title' => 'Neue Seite', 'content' => null, 'meta' => ['slug' => 'neue-seite']]]);
 
     $typed = array_keys($form->get('data.translations'));
 
-    $form->call('saveAndPublish');
+    $form->call('saveAndPublish')->assertHasNoErrors()->assertNotified('Not now');
 
     expect($page->translations()->count())->toBe(1)
         ->and(array_keys(data_get(PageDraft::of($page)?->part(PageFormDraftPart::KEY), 'translations')))->toBe($typed);
 });
 
-it('gives a photo in the draft to everybody who may use it, and keeps it when the draft is dropped', function (): void {
+it('reads a file of a shared draft only from where draft files are kept', function (): void {
     Storage::fake('tmp-for-tests');
     $path = 'editor-draft-uploads/' . $this->editor->id . '/' . str_repeat('a', 40);
     Storage::disk('tmp-for-tests')->put($path, 'photo');
@@ -328,6 +464,34 @@ it('gives a photo in the draft to everybody who may use it, and keeps it when th
         ->and($uploads->bringBack($path, 'photo.jpg', $this->colleague, isShared: true)?->getClientOriginalName())->toBe('photo.jpg')
         ->and($uploads->bringBack('editor-draft-uploads/../' . $path, 'photo.jpg', $this->colleague, isShared: true))->toBeNull();
 });
+
+it('opens a colleague’s photo in the shared draft, to publish it or to drop it and leave it with who added it', function (string $end): void {
+    ($this->open)()->set('data.image.' . fake()->uuid(), UploadedFile::fake()->image('harbour.jpg', 40, 30))->set('data.name', 'Winter hours');
+    // Livewire deletes its own upload after a day; the draft keeps a copy under the name of who added it.
+    FileUploadConfiguration::storage()->deleteDirectory(FileUploadConfiguration::directory());
+    $photos = static fn (Testable $form): array => array_map(static fn (mixed $file): mixed => $file instanceof TemporaryUploadedFile ? $file->getClientOriginalName() : $file, array_values($form->instance()->data['image']));
+
+    $this->desk->signIn($this->colleague);
+    ContentLock::query()->delete();
+    $form = ($this->open)()->assertSet('data.name', 'Winter hours');
+    expect($photos($form))->toBe(['harbour.jpg']);
+
+    if ($end === 'publish') {
+        $form->call('saveAndPublish')->assertHasNoErrors();
+        expect($this->page->refresh()->getMedia('image'))->toHaveCount(1);
+
+        return;
+    }
+
+    $form->callAction('discardMyChanges');
+    $this->desk->signIn($this->editor);
+    ContentLock::query()->delete();
+    $kept = EditorScratchDraft::query()->sole();
+    $again = ($this->open)()->call('restoreEditorScratchDraft', $this->page->id, $kept->payload, $kept->id, $kept->revision, $kept->content_hash);
+
+    expect($photos($again->assertSet('data.name', 'Winter hours')))->toBe(['harbour.jpg'])
+        ->and($this->page->refresh()->getMedia('image'))->toHaveCount(0);
+})->with(['publish', 'drop']);
 
 it('never stores a list of files that came from the browser', function (): void {
     ($this->open)()->set('data._capell_draft_uploads', ['x' => ['path' => 'editor-draft-uploads/1/' . str_repeat('a', 40), 'name' => 'x']])->set('data.name', 'Winter hours');

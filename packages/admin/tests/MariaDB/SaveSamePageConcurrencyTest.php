@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
-use Capell\Core\Models\EditorScratchDraft;
+use Capell\Admin\Tests\Support\KeptPageForms;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Translation;
 use Capell\Tests\Fixtures\Models\User;
@@ -111,6 +111,7 @@ function appears(string $file): bool
     return is_file($file);
 }
 
+/** The page of these tests has no history, so the first save also records the page as it was. */
 function versionsOf(Page $page): int
 {
     return EloquentStoredEvent::query()->where('aggregate_uuid', $page->getAttribute('uuid'))->count();
@@ -152,19 +153,19 @@ it('says that a page was not saved when it was saved in another window at the sa
     expect($isSavedElsewhere)->toBeTrue()
         ->and(toldInThisWindow())->toBe([__('capell-admin::message.save_stopped')])
         ->and(Page::query()->findOrFail($id)->name)->toBe('Other window')
-        ->and(versionsOf($this->page))->toBe(1)
+        ->and(versionsOf($this->page))->toBe(2)
         ->and(DB::transactionLevel())->toBe(0);
 
     // Saving once more does not put this window's words over the other's. They are kept, and the reloaded editor asks.
     $form->call('save')->assertSet('newerOwnSaveAt', fn (?string $time): bool => $time !== null)->assertSet('data.name', 'Mine');
     expect(Page::query()->findOrFail($id)->name)->toBe('Other window')
-        ->and(versionsOf($this->page))->toBe(1);
+        ->and(versionsOf($this->page))->toBe(2);
 
     Livewire::test(EditPage::class, ['record' => $id])->assertSet('autosaveIsStale', true)
         ->callAction('resolveStaleAutosave')->call('save')->assertHasNoFormErrors();
 
     expect(Page::query()->findOrFail($id)->name)->toBe('Mine')
-        ->and(versionsOf($this->page))->toBe(2);
+        ->and(versionsOf($this->page))->toBe(3);
 });
 
 it('does not put its version over one that another window saved while it waited to try again', function (): void {
@@ -228,8 +229,8 @@ it('does not put its version over one that another window saved while it waited 
     expect($savedAt)->toBeString()
         ->and([$deadlocks, $pauses])->toBe([1, 1])
         ->and(toldInThisWindow())->toBe([__('capell-admin::message.newer_save_blocked_own', ['time' => $savedAt])])
-        ->and(EditorScratchDraft::query()->sole()->payload['name'])->toBe('Mine')
+        ->and(KeptPageForms::sole()['name'])->toBe('Mine')
         ->and(Page::query()->findOrFail($id)->name)->toBe('Other window')
-        ->and(versionsOf($this->page))->toBe(1)
+        ->and(versionsOf($this->page))->toBe(2)
         ->and(DB::transactionLevel())->toBe(0);
 });

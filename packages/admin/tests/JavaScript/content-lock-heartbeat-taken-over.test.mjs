@@ -150,6 +150,30 @@ for (const [label, factory] of [
         assert.deepEqual(page.$wire.data, { title: 'Typed, then closed' })
     })
 
+    test(`${label}: a copy that would replace a colleague's words asks first, also in a form nobody touched`, async (t) => {
+        const page = await open(t, factory, {
+            stored: {
+                [OWN_KEY]: copy('Typed, then closed', { autosaved: false }),
+            },
+        })
+        const asked = []
+        let answer = false
+        globalThis.window.confirm = (question) => {
+            asked.push(question)
+            return answer
+        }
+        page.component.localDraftRestoreConfirm = 'This has words of Ed'
+        page.component.localDraftRestoreAlwaysAsks = true
+        const before = page.$wire.data
+        await page.component.restoreLocalDraft()
+        assert.deepEqual(asked, ['This has words of Ed'])
+        assert.deepEqual(page.$wire.data, before)
+
+        answer = true
+        await page.component.restoreLocalDraft()
+        assert.deepEqual(page.$wire.data, { title: 'Typed, then closed' })
+    })
+
     test(`${label}: words the server never got are offered when the page is opened again`, async (t) => {
         const page = await open(t, factory, {
             stored: {
