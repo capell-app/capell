@@ -133,7 +133,7 @@ class ThemesTable implements TableConfigurator
 
                         $scope = $data['scope'] instanceof ThemeActivationScope
                             ? $data['scope']
-                            : (ThemeActivationScope::tryFrom((string) ($data['scope'] ?? '')) ?? ThemeActivationScope::Global);
+                            : (ThemeActivationScope::tryFrom((string) ($data['scope'] ?? '')) ?? ThemeActivationScope::SelectedSites);
                         $rawSiteIds = is_array($data['site_ids'] ?? null) ? $data['site_ids'] : [];
                         $siteIds = array_values(collect($rawSiteIds)
                             ->filter(fn (mixed $siteId): bool => is_numeric($siteId))
@@ -354,9 +354,7 @@ class ThemesTable implements TableConfigurator
             Select::make('scope')
                 ->label(__('capell-admin::theme-library.labels.activation_scope'))
                 ->options(fn (): array => self::activationScopeOptions())
-                ->default(fn (): string => self::currentActorCanApplyGlobally()
-                    ? ThemeActivationScope::Global->value
-                    : ThemeActivationScope::SelectedSites->value)
+                ->default(ThemeActivationScope::SelectedSites->value)
                 ->helperText(__('capell-admin::theme-library.help.activation_scope'))
                 ->live()
                 ->required(),
@@ -367,6 +365,7 @@ class ThemesTable implements TableConfigurator
                 ->options(fn (): array => self::siteOptions(limit: 50))
                 ->getSearchResultsUsing(fn (string $search): array => self::siteOptions(search: $search, limit: 50))
                 ->getOptionLabelsUsing(fn (array $values): array => self::siteLabels($values))
+                ->default(fn (): array => self::onlySite())
                 ->helperText(__('capell-admin::theme-library.help.selected_sites'))
                 ->visible(fn (Get $get): bool => self::selectedSitesScope($get('scope')))
                 ->required(fn (Get $get): bool => self::selectedSitesScope($get('scope'))),
@@ -393,6 +392,18 @@ class ThemesTable implements TableConfigurator
             ->limit($limit)
             ->pluck('name', 'id')
             ->all();
+    }
+
+    /**
+     * With one site there is nothing to choose; with more, the person says which.
+     *
+     * @return list<int>
+     */
+    private static function onlySite(): array
+    {
+        $siteIds = array_keys(self::siteOptions(limit: 2));
+
+        return count($siteIds) === 1 ? $siteIds : [];
     }
 
     /** @return array<int, string> */
@@ -505,10 +516,7 @@ class ThemesTable implements TableConfigurator
         ];
 
         if (self::currentActorCanApplyGlobally()) {
-            return [
-                ThemeActivationScope::Global->value => ThemeActivationScope::Global->getLabel(),
-                ...$options,
-            ];
+            $options[ThemeActivationScope::Global->value] = ThemeActivationScope::Global->getLabel();
         }
 
         return $options;
