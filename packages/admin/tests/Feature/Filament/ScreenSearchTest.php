@@ -49,6 +49,9 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Lang;
 use Livewire\Livewire;
+
+use function Pest\Laravel\get;
+
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
@@ -304,6 +307,17 @@ it("shows the site's own group in the menu and finds its screens by name", funct
         ->and($menu->last())->toBe(['Boats', 'Skippers'])
         ->and($menu['Settings'])->toBe(['Settings', 'Sites', 'Users', 'Extensions', 'Site health'])
         ->and(screensFoundFor('skippers'))->toBe(['Skippers' => '/admin/skippers']);
+});
+
+it("marks the site's own groups for the script that closes new ones in a browser with an older list", function (): void {
+    expectPresent(Filament::getCurrentPanel())->navigationItems([NavigationItem::make('Boats')->group('Boat hire')->url('/admin/boats')]);
+
+    $html = (string) get(UserResource::getUrl())->assertOk()->getContent();
+
+    expect(preg_match_all('/<li[^>]*data-group-label="([^"]*)"[^>]*data-capell-own-group/s', $html, $marked))->toBe(1)
+        ->and($marked[1])->toBe(['Boat hire'])
+        // After Filament's own script, which writes the list in a browser that has none.
+        ->and(strpos($html, 'capell:sidebar:seen_groups'))->toBeGreaterThan((int) strpos($html, "'filament:sidebar:collapsed_groups',"));
 });
 
 it("finds a package screen that takes a Core screen's place by the same everyday words", function (): void {

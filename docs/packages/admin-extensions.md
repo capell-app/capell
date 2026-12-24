@@ -456,9 +456,9 @@ public static function getNavigationGroup(): string|UnitEnum|null
 }
 ```
 
-The group is shown under that name after Capell's groups, and is closed until somebody opens it.
-Inside it, `$navigationSort` sets the order, as in any Filament panel, and the group with the lowest
-number comes first. The role editor lists the group's resources under the same name. Its links never
+The group is shown under that name after Capell's groups, and is closed until somebody opens it or
+one of its screens. Inside it, `$navigationSort` sets the order, as in any Filament panel, and the
+group with the lowest number comes first. The role editor lists the group's resources under the same name. Its links never
 count towards the limits of Website and Settings.
 
 A blank name, or a translation key without its text, makes no group: the item is shown under Settings.

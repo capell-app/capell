@@ -79,6 +79,9 @@ final class AdminNavigationOrganiser
         UpgradePage::class,
     ];
 
+    /** Marks a group of the site's own for the script in own-groups-initial-state. */
+    private const string OWN_GROUP_ATTRIBUTE = 'data-capell-own-group';
+
     public function __construct(
         private readonly NavigationGroupResolver $resolver,
         private readonly SettingsScreens $settingsScreens,
@@ -216,7 +219,8 @@ final class AdminNavigationOrganiser
             $result[] = NavigationGroup::make((string) $name)
                 ->icon($railIcons ? $ownIcons[$name] ?? Heroicon::OutlinedFolder : null)
                 ->items($items)
-                ->collapsed();
+                ->collapsed()
+                ->extraSidebarAttributes([self::OWN_GROUP_ATTRIBUTE => true]);
         }
 
         return [$result, $listed];

@@ -43,7 +43,9 @@ final class RolePermissionAreas
             ];
 
             if (is_string($area)) {
-                $byOwnGroup[$area][] = $described;
+                // The name is kept as a value too: as a key, PHP turns one of digits only, such as a year, into a number.
+                $byOwnGroup[$area]['name'] = $area;
+                $byOwnGroup[$area]['entities'][] = $described;
             } else {
                 $byArea[$area->value ?? ''][] = $described;
             }
@@ -57,7 +59,7 @@ final class RolePermissionAreas
             $groups[] = self::group($area, $area->getLabel(), in_array($area, self::STAFF_ONLY, true), $byArea[$area->value] ?? []);
         }
 
-        foreach ($byOwnGroup as $name => $entities) {
+        foreach ($byOwnGroup as ['name' => $name, 'entities' => $entities]) {
             $groups[] = self::group(null, $name, true, $entities);
         }
 

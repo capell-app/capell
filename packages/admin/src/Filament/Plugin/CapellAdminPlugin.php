@@ -103,6 +103,7 @@ use Override;
 use ReflectionClass;
 use ReflectionProperty;
 use Throwable;
+use TypeError;
 use UnitEnum;
 
 class CapellAdminPlugin implements Plugin
@@ -115,6 +116,9 @@ class CapellAdminPlugin implements Plugin
     protected bool $embedded = false;
 
     protected string|UnitEnum|null $embeddedNavigationGroup = null;
+
+    /** Takes back the date format given to detail views in a host's panel, so that it is there once. */
+    private static ?Closure $forgetSchemaDates = null;
 
     public static function make(): static
     {
@@ -251,6 +255,8 @@ class CapellAdminPlugin implements Plugin
         $paletteToolsView = 'capell-admin::components.palette-tools';
         /** @var view-string $hiddenNavigationInitialStateView */
         $hiddenNavigationInitialStateView = 'capell-admin::components.hidden-navigation-initial-state';
+        /** @var view-string $ownGroupsInitialStateView */
+        $ownGroupsInitialStateView = 'capell-admin::components.own-groups-initial-state';
 
         // A panel made by filament:install signs people in but offers no way back in after a forgotten password.
         if ($panel->hasLogin() && ! $panel->hasPasswordReset()) {
@@ -374,6 +380,10 @@ class CapellAdminPlugin implements Plugin
                 hook: fn (): ?View => CapellAdmin::settings()->sidebar_collapsible->hidesNavigationUntilOpened()
                     ? view($hiddenNavigationInitialStateView)
                     : null,
+            )
+            ->renderHook(
+                name: PanelsRenderHook::SIDEBAR_NAV_END,
+                hook: fn (): View => view($ownGroupsInitialStateView),
             )
             ->renderHook(
                 name: PanelsRenderHook::BODY_START,
@@ -536,6 +546,16 @@ class CapellAdminPlugin implements Plugin
         return $this;
     }
 
+    /** The screen a detail view is on, or null while it has none. Filament has no way to ask whether it has one. */
+    private static function screenOf(Schema $schema): ?object
+    {
+        try {
+            return $schema->getLivewire();
+        } catch (TypeError) {
+            return null;
+        }
+    }
+
     /** Links to Admin's published stylesheets. They load before the panel's theme, whose rules outside a CSS layer can override them. */
     private function stylesheets(string ...$ids): string
     {
@@ -660,9 +680,15 @@ class CapellAdminPlugin implements Plugin
                 $this->applyDateFormats($table);
             }
         });
-        Schema::configureUsing(function (Schema $schema): void {
+        // An application may start a panel again, or a second one, in the same request.
+        if (self::$forgetSchemaDates instanceof Closure) {
+            (self::$forgetSchemaDates)();
+        }
+
+        $forget = Schema::configureUsing(function (Schema $schema): void {
             $this->applyDateFormats($schema, onlyOnCapellScreens: true);
         });
+        self::$forgetSchemaDates = $forget instanceof Closure ? $forget : null;
 
         $this->configureCreateActions();
     }
@@ -781,7 +807,7 @@ class CapellAdminPlugin implements Plugin
         // A detail view may be made before it is given its screen, so whose screen it is on is asked
         // when a date is written.
         $format = static fn (string $capell, string $filament): string|Closure => $onlyOnCapellScreens
-            ? static fn (object $livewire): string => CapellScreen::isCapellObject($livewire) ? $capell : $filament
+            ? static fn (Schema $schema): string => CapellScreen::isCapellObject(self::screenOf($schema)) ? $capell : $filament
             : $capell;
 
         if ($container->getDefaultDateDisplayFormat() === 'M j, Y') {
