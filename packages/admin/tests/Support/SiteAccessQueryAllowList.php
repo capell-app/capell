@@ -22,6 +22,7 @@ use Capell\Core\Models\Translation;
 use Capell\Core\Support\Json\JsonCodec;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Capell\Core\Support\TableName;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Arr;
@@ -240,6 +241,11 @@ final class SiteAccessQueryAllowList
             // operate only on the supplied record (or newly created replica),
             // while Admin entry points authorise the record before calling them.
             'packages/admin/src/Actions/CreatePageAction.php' => ['handle|$pageModel::create(' . Arr::class . '::except($data, [\'translations\']))'],
+            // Asked while somebody without a session waits for an account email: is this host one of the
+            // installation's own active domains? Only the ports of that one host are read, and nothing is shown.
+            'packages/admin/src/Support/Auth/AccountLinkAddress.php' => [
+                'sitePorts|' . SiteDomain::class . '::query()->enabled()->where(\'domain\', $host)->whereHas(\'site\', static fn(' . Builder::class . ' $site): ' . Builder::class . ' => $site->where(\'status\', true))->pluck(\'port\')->map(static fn(mixed $port): ?int => is_numeric($port) ? (int) $port : null)->all()',
+            ],
             // A language route must be unique across every site, so the collision
             // lookup deliberately ignores the editor's site access; the message
             // names the owning site only when the editor can access that site.

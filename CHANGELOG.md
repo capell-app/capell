@@ -7,6 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- Links in account emails (password reset, email verification, invitation, sign-in link) are built from the site's own address: `APP_URL`, the admin domain, a panel's domain or an active site domain. When people open the admin at another address, the link uses `APP_URL`, and the log and **Site health** say which setting to correct. **Upgrade note:** check that `APP_URL` is the address people use, or add that address to a site.
 - **Deleting a page no longer deletes pages of another site.** Two people who created pages at the same moment could give both pages the same place in the page tree, and deleting, restoring or renaming one page then also reached pages that only looked as if they were under it. These changes now follow each page's own parent and stay on its site.
 - Creating, moving, deleting and restoring pages now take turns, so two pages never get the same place. If another change takes more than ten seconds, the page is not saved, the form keeps your words, and a message asks you to try again.
 - `capell:doctor` and **Site health** say when pages are in the wrong place in the tree, and `php artisan capell:repair-page-tree` puts them right without changing an address, status or date. The upgrade repairs the tree itself when every page has a parent on its own site. The page tree repair in the admin's tools menu, which could stop with an error, uses the same repair.
