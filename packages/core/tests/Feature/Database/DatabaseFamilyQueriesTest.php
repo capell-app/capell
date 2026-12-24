@@ -7,6 +7,7 @@ use Capell\Core\Actions\Activity\RecordActivitySourceAction;
 use Capell\Core\Actions\Metrics\StoreMetricCollectionRunAction;
 use Capell\Core\Actions\Metrics\StoreMetricDailyRollupAction;
 use Capell\Core\Actions\Notifications\StoreNotificationDataAsJsonAction;
+use Capell\Core\Actions\PublicRead\WithdrawPublicReadProjectionsAction;
 use Capell\Core\Data\Database\SqlFragment;
 use Capell\Core\Data\Metrics\MetricScopeData;
 use Capell\Core\Data\Metrics\MetricValueData;
@@ -25,6 +26,7 @@ use Capell\Core\Models\MetricDailyRollup;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
+use Capell\Core\Support\Cache\UnfinishedClearings;
 use Capell\Core\Support\Idempotency\IdempotencyKeyStore;
 use Capell\Core\Support\Install\Cli\InstallUserPrompter;
 use Capell\Core\Support\Metrics\ActivityBucketsDailyMetricsCollector;
@@ -498,3 +500,16 @@ it('gives up on a notifications table that stays busy, says so once and lets the
     Exceptions::assertReportedCount(1);
     Exceptions::assertReported(static fn (RuntimeException $exception): bool => str_contains((string) $exception->getPrevious()?->getMessage(), 'lock timeout'));
 })->skip(fn (): bool => ! onPostgresql(), 'Only PostgreSQL changes the column.');
+
+it('goes on with a rebuild after the note about a clearing cannot be written', function (): void {
+    Exceptions::fake();
+    $clearings = resolve(UnfinishedClearings::class);
+    expect($clearings->expect(DB::getDefaultConnection()))->toBeString();
+
+    // `migrate:fresh` takes the table away in a process that has already seen it.
+    Schema::drop(TableName::resolve(WithdrawPublicReadProjectionsAction::TABLE));
+
+    expect($clearings->expect(DB::getDefaultConnection()))->toBeNull()
+        ->and(DB::scalar('SELECT 1'))->toBe(1);
+    Exceptions::assertReportedCount(1);
+})->skip(fn (): bool => ! onPostgresql(), 'Only PostgreSQL refuses the rest of a transaction after an error.');

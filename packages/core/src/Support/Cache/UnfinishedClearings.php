@@ -54,7 +54,8 @@ final class UnfinishedClearings implements Resettable
         $receipt = 'save:' . Str::ulid();
 
         try {
-            DB::table($this->table())->insert([
+            // A step of its own: PostgreSQL refuses the rest of a save after an error, even one that is caught.
+            DB::transaction(fn (): bool => DB::table($this->table())->insert([
                 'revision' => $receipt,
                 'step' => self::STEP,
                 'scope' => 'all',
@@ -62,7 +63,7 @@ final class UnfinishedClearings implements Resettable
                 'attempts' => 0,
                 'created_at' => now(),
                 'updated_at' => now(),
-            ]);
+            ]));
         } catch (Throwable $throwable) {
             ConcurrencyErrors::rethrow($throwable);
             report($throwable);
