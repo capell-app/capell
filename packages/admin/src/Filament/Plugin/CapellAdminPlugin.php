@@ -113,12 +113,12 @@ class CapellAdminPlugin implements Plugin
     /** Container marker: the host's navigation manager is wrapped once per application. */
     private const string EMBEDDED_NAVIGATION_MARKER = 'capell-admin.embedded-navigation';
 
+    /** Container key: takes back the date format given to detail views in a host's panel, so that it is there once. */
+    private const string FORGET_EMBEDDED_SCHEMA_DATES = 'capell-admin.forget-embedded-schema-dates';
+
     protected bool $embedded = false;
 
     protected string|UnitEnum|null $embeddedNavigationGroup = null;
-
-    /** Takes back the date format given to detail views in a host's panel, so that it is there once. */
-    private static ?Closure $forgetSchemaDates = null;
 
     public static function make(): static
     {
@@ -681,14 +681,13 @@ class CapellAdminPlugin implements Plugin
             }
         });
         // An application may start a panel again, or a second one, in the same request.
-        if (self::$forgetSchemaDates instanceof Closure) {
-            (self::$forgetSchemaDates)();
+        if (app()->bound(self::FORGET_EMBEDDED_SCHEMA_DATES)) {
+            resolve(self::FORGET_EMBEDDED_SCHEMA_DATES)();
         }
 
-        $forget = Schema::configureUsing(function (Schema $schema): void {
+        app()->instance(self::FORGET_EMBEDDED_SCHEMA_DATES, Schema::configureUsing(function (Schema $schema): void {
             $this->applyDateFormats($schema, onlyOnCapellScreens: true);
-        });
-        self::$forgetSchemaDates = $forget instanceof Closure ? $forget : null;
+        }));
 
         $this->configureCreateActions();
     }
