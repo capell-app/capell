@@ -51,6 +51,7 @@ return [
     'no_optimizer_profile_remediation' => 'Run the frontend optimiser profile generation job after installing the optimiser package.',
     'package_cache' => 'Package cache',
     'package_cache_current' => 'The package cache matches the installed Composer packages.',
+    'package_cache_incomplete' => 'composer.lock asks for these packages, but their files are missing or cannot be read: :packages. If Composer is not still at work, run composer reinstall :packages.',
     'package_cache_missing' => 'No package cache has been built, so production web requests refuse to boot.',
     'package_cache_on_demand' => 'No package cache has been built; outside production Capell discovers packages on each boot.',
     'package_cache_rebuild_failed' => 'The automatic package cache rebuild after composer install failed with :exception, so the cache may describe the packages installed before.',

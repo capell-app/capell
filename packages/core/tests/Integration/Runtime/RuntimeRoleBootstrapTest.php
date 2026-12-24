@@ -120,7 +120,7 @@ it('derives the package manifest in memory when a stale cache cannot be rewritte
     $files->put($cache . '/capell-runtime/public/packages.php', $stale);
     $files->put($base . '/vendor/composer/installed.json', json_encode(['packages' => [[
         'name' => 'vendor/live',
-        'extra' => ['laravel' => ['providers' => ['Vendor\\Live\\LiveServiceProvider']]],
+        'extra' => ['laravel' => ['providers' => [FrontendPreviewRuntimeRoleProvider::class]]],
     ]]], JSON_THROW_ON_ERROR));
 
     foreach ([$cache . '/capell-runtime/public', $cache . '/capell-runtime', $cache] as $directory) {
@@ -138,7 +138,7 @@ it('derives the package manifest in memory when a stale cache cannot be rewritte
         );
 
         expect($manifest->providers())
-            ->toContain('Vendor\\Live\\LiveServiceProvider')
+            ->toContain(FrontendPreviewRuntimeRoleProvider::class)
             ->not->toContain('Laravel\\Boost\\BoostServiceProvider');
     } finally {
         foreach ([$cache, $cache . '/capell-runtime', $cache . '/capell-runtime/public'] as $directory) {

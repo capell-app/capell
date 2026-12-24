@@ -24,6 +24,7 @@ use Capell\Core\Tests\Support\Stubs\FakeMigrationFilesystem;
 use Capell\Core\Tests\Support\UninstallPackageActionDataDeleter;
 use Capell\Core\Tests\Support\UninstallPackageLifecycleAction;
 use Capell\Core\ThemeStudio\Settings\ThemeStudioSettings;
+use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
@@ -32,6 +33,8 @@ use Symfony\Component\Process\Process;
 require_once dirname(__DIR__, 5) . '/tests/Support/InstallFilesystemLock.php';
 
 beforeEach(function (): void {
+    // An earlier test in this process may have left a package list behind, and a removal would build it again.
+    new Filesystem()->delete(app()->bootstrapPath('cache/capell-package-manifests.php'));
     preserveTestbenchPackageManifestFilesDuringPackageRemoval();
 });
 

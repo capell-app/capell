@@ -17,6 +17,8 @@ use Symfony\Component\Process\Exception\ProcessTimedOutException;
 use Symfony\Component\Process\Process;
 
 beforeEach(function (): void {
+    // An earlier test in this process may have left a package list behind, and a removal would build it again.
+    new Filesystem()->delete(app()->bootstrapPath('cache/capell-package-manifests.php'));
     $this->processes = FakeProcessFactory::bind()->byDefault(output: 'Package vendor/package removed');
 });
 
@@ -73,11 +75,10 @@ it('removes a package', function (): void {
         ->toBeArray()
         ->and($result['status'])->toBe('removed')
         ->and($result['cache_cleared'])->toBeTrue()
-        ->and($deletedPaths)->toContain(
-            base_path('bootstrap/cache/capell-package-manifests.php'),
-            base_path('bootstrap/cache/capell-theme-chain.php'),
-        )
-        ->and($deletedPaths)->not->toContain(base_path('bootstrap/cache/packages.php'))
+        // A production request cannot do without Capell's own cache, so it is replaced and never deleted.
+        ->and($deletedPaths)->not->toContain(base_path('bootstrap/cache/capell-package-manifests.php'))
+        ->not->toContain(base_path('bootstrap/cache/capell-theme-chain.php'))
+        ->not->toContain(base_path('bootstrap/cache/packages.php'))
         ->not->toContain(base_path('bootstrap/cache/services.php'));
 });
 
@@ -144,7 +145,8 @@ it('keeps the current Laravel provider manifests until Composer has removed the 
         app()->detectEnvironment(fn (): string => 'testing');
     }
 
-    expect($this->processes->processes)->toHaveCount(1)
+    // Composer, then the package cache a production site needs.
+    expect($this->processes->processes)->toHaveCount(2)
         ->and($this->processes->processes[0]->hasRun())->toBeTrue()
         ->and($this->processes->processes[0]->getTimeout())->toEqual(600)
         ->and(collect($filesystem->deletedPaths)->flatten()->all())->toContain(
