@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace Capell\Admin\Filament\Components\Forms;
 
 use Capell\Admin\Support\Enums\EnumPresentationRegistry;
+use Capell\Admin\Support\Media\LibraryUploadRule;
 use Capell\Core\Enums\ImageSourceType;
 use Capell\Core\Settings\CoreSettings;
 use Capell\Core\Support\Media\ImageSourcePolicyResolver;
 use Capell\Core\Support\Media\ImageSourcePresets;
 use Capell\Core\Support\Media\ImageUrlPolicy;
-use Capell\Core\Support\Media\StorableUploadRule;
 use Closure;
 use Filament\Actions\Action;
 use Filament\Forms\Components\BaseFileUpload;
@@ -184,7 +184,9 @@ class ImageSourcePicker extends Group
                 ->label(__('capell-admin::form.image_source_upload'))
                 ->image()
                 // This file is served from the site origin, so an SVG must be a static drawing.
-                ->rule(new StorableUploadRule)
+                ->rule(new LibraryUploadRule)
+                ->maxSize(LibraryUploadRule::maximumKilobytes())
+                ->helperText(__('capell-admin::media.upload_file_limit', ['limit' => LibraryUploadRule::maximumSize()]))
                 ->disk('public')
                 ->directory('capell/image-sources')
                 ->visibility('public')
