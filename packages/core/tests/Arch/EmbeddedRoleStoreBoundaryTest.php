@@ -9,6 +9,7 @@ use Capell\Core\Models\RoleAssignment;
 use Capell\Core\Support\Permissions\DeveloperTools;
 use Capell\Core\Support\Permissions\EmbeddedAbilityGate;
 use Capell\Core\Support\Permissions\EmbeddedUserAccess;
+use Capell\Core\Support\Permissions\EmbeddedUserQuestions;
 use Capell\Core\Support\Permissions\NoRoleTemplatePermissions;
 
 /*
@@ -18,6 +19,7 @@ use Capell\Core\Support\Permissions\NoRoleTemplatePermissions;
 arch('the embedded role store never references Spatie permission classes')
     ->expect([
         EmbeddedUserAccess::class,
+        EmbeddedUserQuestions::class,
         EmbeddedAbilityGate::class,
         RoleAssignment::class,
         RoleTemplate::class,

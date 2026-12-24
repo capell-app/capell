@@ -25,7 +25,8 @@ use Throwable;
 /**
  * `capell:install --panel=<id>`: installs Capell into a Filament panel the host already runs. The host keeps
  * its User model, roles and permission tables, accounts, theme, home page and front-end build. The only host
- * files changed are the named panel provider (one plugin line and its import) and .env (CAPELL_PANEL_MODE).
+ * files changed are the named panel provider (one plugin line and its import) and .env (CAPELL_PANEL_MODE and
+ * CAPELL_REFUSE_ACCOUNTS_WITHOUT_POLICY).
  */
 trait InstallsIntoEmbeddedPanel
 {
@@ -34,6 +35,11 @@ trait InstallsIntoEmbeddedPanel
 
     /** Options that choose content, extensions or a theme, which an embedded install leaves to Admin. */
     private const array EMBEDDED_REFUSED_OPTIONS = ['site-type', 'packages', 'theme', 'demo'];
+
+    /** Whether Admin keeps the host's own Users and Roles screens closed while the host has no policy for them. */
+    private const string ACCOUNTS_ENV_KEY = 'CAPELL_REFUSE_ACCOUNTS_WITHOUT_POLICY';
+
+    private const string ACCOUNTS_CONFIG_KEY = 'capell-admin.embedded.refuse_accounts_without_policy';
 
     private function runEmbeddedInstall(): int
     {
@@ -131,6 +137,9 @@ trait InstallsIntoEmbeddedPanel
 
         if ($result === CommandAlias::SUCCESS) {
             $this->info((string) __('capell-core::install.embedded.complete', ['panel' => $panelId, 'email' => trim((string) $email)]));
+            $this->line((string) (config(self::ACCOUNTS_CONFIG_KEY) === false
+                ? __('capell-core::install.embedded.accounts_open')
+                : __('capell-core::install.embedded.accounts_closed')));
         }
 
         return $result;
@@ -183,6 +192,13 @@ trait InstallsIntoEmbeddedPanel
             if ($editor->get('CAPELL_PANEL_MODE') !== InstallMode::Embedded->value) {
                 $editor->set('CAPELL_PANEL_MODE', InstallMode::Embedded->value)->save();
                 $this->line((string) __('capell-core::install.embedded.mode_set'));
+            }
+
+            // Only a new install gets here. One without this line was installed by a release that kept the
+            // host's own Users and Roles screens closed, and Admin goes on doing so.
+            if ($editor->get(self::ACCOUNTS_ENV_KEY) === null) {
+                $editor->set(self::ACCOUNTS_ENV_KEY, 'false')->save();
+                config([self::ACCOUNTS_CONFIG_KEY => false]);
             }
         } elseif (Env::get('CAPELL_PANEL_MODE') !== InstallMode::Embedded->value) {
             $this->refuseEmbeddedInstall(__('capell-core::install.embedded.mode_env_missing'));
@@ -239,6 +255,7 @@ trait InstallsIntoEmbeddedPanel
         $files = [
             __('capell-core::install.embedded.plan.provider', ['path' => str_replace(base_path() . DIRECTORY_SEPARATOR, '', $providerPath)]),
             __('capell-core::install.embedded.plan.env'),
+            __('capell-core::install.embedded.plan.accounts_env'),
             __('capell-core::install.embedded.plan.migrations'),
             __('capell-core::install.embedded.plan.storage_link'),
         ];
@@ -266,6 +283,7 @@ trait InstallsIntoEmbeddedPanel
 
         $this->newLine();
         $this->line(__('capell-core::install.embedded.plan.unchanged') . ': ' . __('capell-core::install.embedded.plan.unchanged_list'));
+        $this->line((string) __('capell-core::install.embedded.accounts_open'));
         if ($email !== null) {
             $this->line((string) __('capell-core::install.embedded.plan.account', ['email' => $email]));
         }

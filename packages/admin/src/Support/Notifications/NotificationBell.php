@@ -26,7 +26,7 @@ final class NotificationBell
 
     private const string CACHE_KEY = 'capell:admin:notification-bell';
 
-    private const int CACHE_SECONDS = 3600;
+    private const int CACHE_SECONDS = 300;
 
     public static function worksFor(mixed $person): bool
     {
@@ -59,7 +59,11 @@ final class NotificationBell
         }
     }
 
-    /** A yes is kept for an hour, so a page of the admin does not read the table's columns each time. */
+    /**
+     * A yes is kept for a few minutes, so a page of the admin does not read the table's columns each time. No
+     * longer: somebody can remove the table without a migration, and every page of the admin fails until the
+     * yes runs out.
+     */
     private static function canRead(Connection $connection, string $table): bool
     {
         $name = implode(':', [$connection->getName(), $connection->getDatabaseName(), $connection->getTablePrefix() . $table]);

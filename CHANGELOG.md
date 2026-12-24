@@ -7,6 +7,17 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- When Capell runs inside an existing Filament panel:
+    - The page editor's buttons save again. Every save answered "not found", because the update lost the site the page is on. The same fix covers ordinary installs that keep roles per site.
+    - People with a role on every site see the pages of all sites until they pick one, and people with roles on certain sites start on one of theirs. The site switcher also works on a phone, and offers only the sites a person works on.
+    - Settings opens when your application has no Users screen of its own.
+    - Installing an extension no longer stops every page of your panel when your User model has no roles package.
+    - The page editor saves a draft of your words a few seconds after you stop typing, and asks before you leave with changes you have not saved. **Preview** is offered only once the Frontend package is installed to draw the page.
+    - Your own policies decide who may use your own Users and Roles screens, and signing in leads where your application sends people.
+    - **Upgrade note:** if your application has no policy for its User or Role model, an upgraded install keeps the rule it had: only Capell's Administrators may use your screens for them. `capell:upgrade` and `capell:doctor` say so. Add a policy to decide for yourself, or see [Your own Users and Roles screens](docs/operations/upgrading.md#your-own-users-and-roles-screens). New installs follow your rules from the start, and the installer says a screen without a policy is open to everybody who may enter the panel.
+    - A User model that does not implement Filament's `FilamentUser` works on a local machine, as it does in Filament. The installer's health check counts people with a Capell role, so a new install no longer stops there.
+- Where roles are kept per site, the header and the Tools menu on small screens offer every site a person has a role on.
+- Admin pages recover within five minutes, not an hour, when the notifications table is removed by hand.
 - "Set up your site" makes its pages on a site where a package has two pages with the same address, such as Blog's archive and author pages. It stopped with an error and made nothing.
 - **Save changes** and **Cancel** stay at the foot of the window on long forms, such as a person, a site and Settings. On screens with a **More** menu, a red action such as **Delete** is always in that menu, even on its own.
 - A form with a colour picker opens whatever colour is stored. A name such as `light`, an `hsl()` colour or a hex colour with transparency ended in a server error.

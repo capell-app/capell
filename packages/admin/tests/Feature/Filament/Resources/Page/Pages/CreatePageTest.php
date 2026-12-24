@@ -13,6 +13,7 @@ use Capell\Admin\Filament\Resources\Pages\Pages\ListPages;
 use Capell\Admin\Tests\Support\ScopedAdminUser;
 use Capell\Admin\Tests\Support\SentNotifications;
 use Capell\Core\Actions\GetEditPageResourceUrlAction;
+use Capell\Core\Contracts\Themes\ThemePreviewRendererInterface;
 use Capell\Core\Enums\PageTypeEnum;
 use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Language;
@@ -549,6 +550,7 @@ it('rechecks parent languages even when editing an unchanged parent relationship
 });
 
 it('updates draft preview language from the active saved tab and disables unsaved translations', function (): void {
+    app()->instance(ThemePreviewRendererInterface::class, Mockery::mock(ThemePreviewRendererInterface::class));
     $english = Language::factory()->english()->createOne();
     $french = Language::factory()->french()->createOne();
     $site = Site::factory()->language($english)->withTranslations([$english, $french])->createOne();
