@@ -273,7 +273,7 @@ If the admin intentionally wants to remove extension-owned data, pass `--delete-
 
 Packages that own tables or other persistent state can implement `Capell\Core\Contracts\Extensions\DeletesExtensionData` on their service provider or a manifest provider class. Capell calls `deleteExtensionData(PackageData $package)` only when the admin chooses data deletion or deletes the package.
 
-Uninstalling and disabling also clear the routes saved by `route:cache`, because saved routes keep answering whether or not their package is on. The site works its routes out on each request until the next deployment saves them again.
+Uninstalling and disabling also clear the routes saved by `route:cache`, for every runtime role. The site works its routes out on each request until the next deployment saves them again. With several servers, run `php artisan route:clear` on each.
 
 ### Files a web server reads by itself
 

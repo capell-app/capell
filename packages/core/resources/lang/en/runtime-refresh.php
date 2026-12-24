@@ -8,7 +8,7 @@ return [
 
     'application_unavailable' => 'This surface is unavailable after a runtime registration failure. Check the application log, fix the cause, then start a fresh application or reload retained workers.',
     'cache_refresh_required' => 'Package activation is incomplete: clear the Laravel route, configuration and component caches, then reload retained workers before using the new surfaces.',
-    'routes_still_saved' => 'The extension is off, but its web addresses still answer, because the saved routes could not be cleared. Run php artisan route:clear, then check the permissions of bootstrap/cache.',
+    'routes_still_saved' => 'The extension is off, but its web addresses may still answer, because these saved routes could not be cleared: :paths. Delete the files, then check the permissions of bootstrap/cache.',
     'cache_removal_failed' => 'Failed to remove persisted cache [:path]. Check filesystem permissions and retry.',
     'cache_key_removal_failed' => 'Failed to remove cached value [:key]. Check the cache backend and retry.',
     'cache_namespace_rotation_failed' => 'The cache backend did not acknowledge namespace invalidation. Repair is incomplete; check the cache backend and retry.',
