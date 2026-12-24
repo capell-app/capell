@@ -18,8 +18,10 @@ final class ScopePageRestoreVisibilityAction
     use AsObject;
 
     /**
-     * @param  Builder<Page>  $query
-     * @return Builder<Page>
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query  pages, or a package's own page-like records such as articles
+     * @return Builder<TModel>
      */
     public function handle(Builder $query): Builder
     {
@@ -32,7 +34,7 @@ final class ScopePageRestoreVisibilityAction
                 ->cloneWithoutBindings(['order', 'select']));
             $hiddenIds = $candidates->select($candidates->getModel()->qualifyColumn('*'))
                 ->onlyTrashed()->with(['blueprint.roleRestrictions', 'site'])->get()
-                ->reject(fn (Page $page): bool => Gate::allows('view', $page))->modelKeys();
+                ->reject(fn (Model $page): bool => Gate::allows('view', $page))->modelKeys();
 
             $scoped->whereNotIn($scoped->getModel()->getQualifiedKeyName(), $hiddenIds);
         });
