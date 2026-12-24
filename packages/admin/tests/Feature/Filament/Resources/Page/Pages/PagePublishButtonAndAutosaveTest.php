@@ -9,6 +9,7 @@ use Capell\Admin\Enums\CapellPermission;
 use Capell\Admin\Filament\Livewire\PageScratchDraftPanel;
 use Capell\Admin\Filament\Livewire\PublishStatusPanel;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
+use Capell\Admin\Support\PageDrafts\KeptPageForm;
 use Capell\Core\Actions\EditorScratchDrafts\SaveEditorScratchDraftAction;
 use Capell\Core\Actions\PageSavedAction;
 use Capell\Core\Enums\ContentStructure;
@@ -551,7 +552,8 @@ it('keeps the older autosave untouched and the question open when Keep mine cann
         ->assertSet('autosaveIsStale', true)
         ->assertSet('data.name', 'Published since');
 
-    expect(PageDraft::of($page)?->part('form'))->toBe($stored);
+    // The page's draft also names who wrote it.
+    expect(PageDraft::of($page)?->part('form'))->toBe([...$stored, KeptPageForm::WRITERS_KEY => [(string) auth()->id()]]);
 
     // The question is still open, so Use the published version still answers it.
     $reopened->callAction('useSavedPage')
