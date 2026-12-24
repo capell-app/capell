@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Core\Actions;
 
 use Capell\Core\Actions\Runtime\BuildRuntimeRoleProviderManifestsAction;
+use Capell\Core\Exceptions\PackagesLeftOutException;
 use Capell\Core\Support\Manifest\CapellManifestData;
 use Capell\Core\Support\Manifest\ManifestLoader;
 use Capell\Core\Support\Manifest\ThemeManifestKey;
@@ -17,6 +18,7 @@ use Illuminate\Filesystem\Filesystem;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 use OutOfBoundsException;
+use RuntimeException;
 
 /**
  * @method static void run(array<string, CapellManifestData>|null $manifests = null)
@@ -38,6 +40,10 @@ class BuildPackageCacheAction
     /** @param array<string, CapellManifestData>|null $manifests */
     public function handle(?array $manifests = null): void
     {
+        // A cache built now would be without a package that composer.lock asks for, and nothing would miss it any more.
+        $leftOut = $this->freshness->leftOut();
+        throw_if($leftOut !== [], RuntimeException::class, PackagesLeftOutException::describe($leftOut));
+
         // Taken before discovery, so a Composer change made while the cache is built is reported as stale.
         $installed = $this->freshness->snapshot();
         $manifests ??= $this->manifestLoader->discover();

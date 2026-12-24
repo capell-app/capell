@@ -4,14 +4,21 @@ declare(strict_types=1);
 
 use Capell\Core\Actions\BuildPackageCacheAction;
 use Capell\Core\Actions\RemovePackageAction;
+use Capell\Core\Enums\RuntimeRole;
 use Capell\Core\Support\Bootstrap\PackageRegistryBootstrapper;
 use Capell\Core\Support\Manifest\CapellManifestData;
 use Capell\Core\Support\PackageRegistry\CapellPackageRegistry;
 use Capell\Core\Support\PackageRegistry\PackageCacheFreshness;
+use Capell\Core\Support\PackageRegistry\RunningPackageRemoval;
 use Capell\Core\Support\Process\RuntimeBinaryResolver;
+use Capell\Core\Support\Runtime\RuntimeRolePackageManifest;
+use Capell\Core\Support\Runtime\RuntimeRoleProviderPolicy;
+use Capell\Core\Tests\Support\ManifestBootstrapMetadataProvider;
 use Capell\Tests\Support\Fakes\FakeProcessFactory;
 use Capell\Tests\Support\OwnedApplicationPaths;
+use Illuminate\Filesystem\Filesystem;
 use Illuminate\Foundation\Http\HealthCheck;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Route;
 
 /**
@@ -150,23 +157,70 @@ it('keeps the health address answering while a package is removed, and lets it f
     rescue(fn (): array => RemovePackageAction::run('vendor/package'), report: false);
 
     $this->get('/up')->assertStatus($built ? 200 : 500);
-
-    // A web server may hold the old files in memory for a moment longer, but not for good.
-    expect(resolve(PackageCacheFreshness::class)->isRebuildExpected())->toBe($built);
-    $this->travel(2)->minutes();
-    expect(resolve(PackageCacheFreshness::class)->isRebuildExpected())->toBeFalse();
+    expect(resolve(PackageCacheFreshness::class)->isRebuildExpected())->toBeFalse()
+        ->and(glob($this->paths->root . '/bootstrap/cache/capell-package-removal-*'))->toBe([]);
 })->with(['the cache is built again' => true, 'the cache cannot be built' => false]);
 
-it('does not hide a changed package list for longer than the removal may take', function (): void {
+it('reports a changed package list at once when the removal that changed it was cut off', function (): void {
     Route::get('/up', HealthCheck::class);
     config()->set('app.debug', false);
     buildRemovalPackageCache(['vendor/package']);
+    $removal = RunningPackageRemoval::begin($this->paths->root . '/bootstrap/cache', 'vendor/package');
     file_put_contents($this->paths->root . '/vendor/composer/installed.json', '{"packages":[],"dev":false}');
-    resolve(PackageCacheFreshness::class)->expectRebuildWithin(60);
 
     $this->get('/up')->assertOk();
-    $this->travel(61)->seconds();
+
+    // What the operating system does with the lock of a process that is killed.
+    $handle = new ReflectionProperty($removal, 'handle')->getValue($removal);
+    fclose($handle);
     $this->get('/up')->assertStatus(500);
+
+    buildRemovalPackageCache([]);
+    $this->get('/up')->assertOk();
+    expect(glob($this->paths->root . '/bootstrap/cache/capell-package-removal-*'))->toBe([]);
+});
+
+it('notes every package the removal takes along before composer.lock asks for them again', function (): void {
+    buildRemovalPackageCache(['vendor/package']);
+    $lock = static fn (string ...$names): string => json_encode(['packages' => array_map(static fn (string $name): array => ['name' => $name], $names)], JSON_THROW_ON_ERROR);
+    file_put_contents($this->paths->root . '/composer.lock', $lock('vendor/package', 'vendor/dependency', 'vendor/other'));
+    $this->processes
+        ->push(output: 'Package removed', onRun: function () use ($lock): void {
+            expect(RunningPackageRemoval::packages($this->paths->root . '/bootstrap/cache'))->toBe(['vendor/package']);
+            file_put_contents($this->paths->root . '/composer.lock', $lock('vendor/other'));
+        })
+        ->push(output: 'Packages put back', onRun: function (): void {
+            expect(file_get_contents($this->paths->root . '/composer.lock'))->toContain('vendor/dependency')
+                ->and(RunningPackageRemoval::packages($this->paths->root . '/bootstrap/cache'))->toBe(['vendor/package', 'vendor/dependency']);
+        });
+
+    expect(fn (): array => RemovePackageAction::run('vendor/package', static fn (): never => throw new RuntimeException('Finishing failed.')))
+        ->toThrow(RuntimeException::class);
+    expect($this->processes->commands())->toHaveCount(3)
+        ->and(RunningPackageRemoval::packages($this->paths->root . '/bootstrap/cache'))->toBe([]);
+});
+
+it('does not lose the package when the removal is cut off before Composer has changed anything', function (): void {
+    $provider = ManifestBootstrapMetadataProvider::class;
+    file_put_contents($this->paths->root . '/vendor/composer/installed.json', json_encode(['packages' => [['name' => 'vendor/package', 'extra' => ['laravel' => ['providers' => [$provider]]]]]], JSON_THROW_ON_ERROR));
+    file_put_contents($this->paths->root . '/composer.lock', '{"packages":[{"name":"vendor/package"}]}');
+    config()->set('app.providers', []);
+    buildRemovalPackageCache(['vendor/package']);
+    $cache = $this->paths->root . '/bootstrap/cache';
+    $discovered = static fn (): array => new RuntimeRolePackageManifest(new Filesystem, app()->basePath(), $cache . '/capell-runtime/combined/packages.php', $cache . '/packages.php', RuntimeRole::Combined, new RuntimeRoleProviderPolicy)->providers();
+    expect($discovered())->toBe([$provider]);
+    $atTheCut = $this->paths->root . '/at-the-cut';
+
+    $this->processes->push(output: 'Package removed', onRun: function () use ($discovered, $cache, $atTheCut): void {
+        // While it runs, no request loads the package any more. Then keep the files as a killed process leaves them.
+        expect($discovered())->toBe([]);
+        File::copyDirectory($cache, $atTheCut);
+    });
+    rescue(fn (): array => RemovePackageAction::run('vendor/package'), report: false);
+    File::deleteDirectory($cache);
+    File::copyDirectory($atTheCut, $cache);
+
+    expect($discovered())->toBe([$provider]);
 });
 
 it('leaves the rebuild only the time that is left of the budget it was given', function (): void {

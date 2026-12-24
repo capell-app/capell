@@ -2,10 +2,13 @@
 
 declare(strict_types=1);
 
+use Capell\Core\Actions\BuildPackageCacheAction;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\CapellExtension;
 use Capell\Core\Support\Bootstrap\PackageRegistryBootstrapper;
 use Capell\Core\Support\PackageRegistry\CapellPackageRegistry;
+use Capell\Core\Support\PackageRegistry\RunningPackageRemoval;
+use Capell\Core\Support\PackageRegistry\UnloadablePackages;
 use Capell\Core\Tests\Support\ManifestBootstrapMetadataProvider;
 use Composer\Autoload\ClassLoader;
 use Illuminate\Support\Facades\File;
@@ -36,6 +39,9 @@ beforeEach(function (): void {
     $this->console = new ReflectionProperty($this->app, 'isRunningInConsole');
     $this->originalConsole = $this->console->getValue($this->app);
 
+    $this->app->instance(UnloadablePackages::class, new UnloadablePackages($this->root, dirname($this->list)));
+    lockFileWith($this->root, [STAYING_PACKAGE]);
+
     $this->app->useBootstrapPath($this->root . '/bootstrap');
     $this->app->instance('env', 'production');
 
@@ -50,6 +56,12 @@ afterEach(function (): void {
     $this->console->setValue($this->app, $this->originalConsole);
     File::deleteDirectory($this->root);
 });
+
+/** @param list<string> $names */
+function lockFileWith(string $root, array $names): void
+{
+    File::put($root . '/composer.lock', json_encode(['packages' => array_map(static fn (string $name): array => ['name' => $name], $names)], JSON_THROW_ON_ERROR));
+}
 
 /** @param array<string, mixed> $gone */
 function writePackageList(string $list, string $path, array $gone = []): void
@@ -67,7 +79,7 @@ function writePackageList(string $list, string $path, array $gone = []): void
     ], return: true) . ';');
 }
 
-it('answers a visitor and keeps the list when the files of a listed package are gone', function (array $gone, bool $manifestStillThere): void {
+it('answers a visitor and keeps the list when the files of a package that is being removed are gone', function (array $gone, bool $manifestStillThere): void {
     $path = $this->root . '/vendor/composer/../vendor/gone';
     writePackageList($this->list, $path, $gone);
     $before = File::get($this->list);
@@ -93,6 +105,73 @@ it('answers a visitor and keeps the list when the files of a listed package are 
     'its health check' => [['healthChecks' => [['key' => 'gone', 'class' => 'GonePackage\GoneHealthCheck']]]],
     'its service provider' => [[]],
 ])->with(['all files gone' => false, 'half gone' => true]);
+
+it('stops the request over a locked package that Capell loads', function (bool $manifestStillThere, bool $locked, string $why): void {
+    $path = $this->root . '/vendor/vendor/gone';
+    writePackageList($this->list, $path);
+    $before = File::get($this->list);
+    $locked ? lockFileWith($this->root, [GONE_PACKAGE, STAYING_PACKAGE]) : File::delete($this->root . '/composer.lock');
+
+    if ($manifestStillThere) {
+        File::ensureDirectoryExists($path . '/src');
+        File::put($path . '/capell.json', '{}');
+    }
+
+    if ($why === 'unreadable') {
+        File::ensureDirectoryExists($path . '/src');
+        File::put($path . '/src/GoneProvider.php', '<?php namespace GonePackage; class GoneProvider extends \Illuminate\Support\ServiceProvider {}');
+        chmod($path . '/src/GoneProvider.php', 0);
+    }
+
+    if ($why === 'unnamed') {
+        $this->loader->unregister();
+    }
+
+    // Neither a visitor nor a command may go on, and the extension is not switched off for it.
+    foreach ([false, true] as $console) {
+        $this->console->setValue($this->app, $console);
+
+        expect(fn () => resolve(PackageRegistryBootstrapper::class)->bootstrap())
+            ->toThrow(RuntimeException::class, 'The package [' . GONE_PACKAGE . '] cannot be loaded');
+    }
+
+    expect(File::get($this->list))->toBe($before)
+        ->and(CapellExtension::query()->where('composer_name', GONE_PACKAGE)->exists())->toBeFalse();
+})->with(['half gone' => true, 'all files gone' => false])
+    ->with(['in the lock file' => true, 'no lock file' => false])
+    ->with(['its file is missing' => 'missing', 'its file cannot be read' => 'unreadable', 'the class map does not name it' => 'unnamed']);
+
+it('goes on with a locked package that only lost its capell.json, and says so', function (): void {
+    writePackageList($this->list, $this->root . '/vendor/vendor/gone', ['providers' => ['metadata' => [ManifestBootstrapMetadataProvider::class], 'install' => [], 'runtime' => [], 'admin' => [], 'frontend' => []]]);
+    lockFileWith($this->root, [GONE_PACKAGE, STAYING_PACKAGE]);
+
+    resolve(PackageRegistryBootstrapper::class)->bootstrap();
+
+    // `/up`, Doctor and Site health name it, and no list is built without it.
+    expect(CapellCore::hasPackage(GONE_PACKAGE))->toBeTrue()
+        ->and(resolve(UnloadablePackages::class)->leftOut())->toBe([GONE_PACKAGE])
+        ->and(fn () => BuildPackageCacheAction::run())->toThrow(RuntimeException::class, 'composer reinstall ' . GONE_PACKAGE);
+});
+
+it('leaves a package out from the start of its removal, while its files are still there', function (): void {
+    $path = $this->root . '/vendor/vendor/gone';
+    writePackageList($this->list, $path);
+    lockFileWith($this->root, [GONE_PACKAGE, STAYING_PACKAGE]);
+    File::ensureDirectoryExists($path . '/src');
+    File::put($path . '/capell.json', '{}');
+    File::put($path . '/src/GoneProvider.php', '<?php namespace GonePackage; class GoneProvider extends \Illuminate\Support\ServiceProvider {}');
+    $removal = RunningPackageRemoval::begin(dirname((string) $this->list), GONE_PACKAGE);
+
+    // Laravel's own list comes first in every request, and reads the note.
+    resolve(UnloadablePackages::class)->readLeaving();
+    resolve(PackageRegistryBootstrapper::class)->bootstrap();
+
+    $removal->end();
+
+    expect(CapellCore::hasPackage(GONE_PACKAGE))->toBeFalse()
+        ->and(CapellCore::hasPackage(STAYING_PACKAGE))->toBeTrue()
+        ->and(resolve(UnloadablePackages::class)->leftOut())->toBe([]);
+});
 
 it('keeps a package that Composer has in another folder than the one listed', function (): void {
     // A site can be built in one folder and served from another. The list then names the first one.

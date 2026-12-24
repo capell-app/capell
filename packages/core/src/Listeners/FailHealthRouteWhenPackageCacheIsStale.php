@@ -28,9 +28,11 @@ final readonly class FailHealthRouteWhenPackageCacheIsStale
         $freshness = $this->app->make(PackageCacheFreshness::class);
         $state = $freshness->state();
 
-        if ($state === PackageCacheState::Stale && $freshness->isRebuildExpected()) {
+        if (in_array($state, [PackageCacheState::Stale, PackageCacheState::Incomplete], true) && $freshness->isRebuildExpected()) {
             return;
         }
+
+        throw_if($state === PackageCacheState::Incomplete, $freshness->leftOutException());
 
         throw_if(
             $state->isOutOfDate(),

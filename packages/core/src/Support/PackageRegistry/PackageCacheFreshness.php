@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Capell\Core\Support\PackageRegistry;
 
 use Capell\Core\Enums\PackageCacheState;
+use Capell\Core\Exceptions\PackagesLeftOutException;
 use Capell\Core\Support\Runtime\ComposerInstallIdentity;
-use Carbon\CarbonImmutable;
 use Illuminate\Filesystem\Filesystem;
 use Throwable;
 
@@ -28,8 +28,6 @@ final readonly class PackageCacheFreshness
 
     public const string REBUILD_FAILED_FILE = 'capell-package-cache.stale';
 
-    public const string REBUILD_EXPECTED_FILE = 'capell-package-cache.rebuilding';
-
     public const string REMEDIATION = 'Run php artisan capell:package-cache in the release, then reload PHP-FPM or restart Octane and the queue workers.';
 
     private ComposerInstallIdentity $identity;
@@ -38,6 +36,7 @@ final readonly class PackageCacheFreshness
         private Filesystem $files,
         string $basePath,
         private string $cacheDirectory,
+        private ?UnloadablePackages $unloadable = null,
     ) {
         $this->identity = new ComposerInstallIdentity($files, $basePath);
     }
@@ -58,33 +57,14 @@ final readonly class PackageCacheFreshness
     {
         $this->identity->record($this->identityPath(), $snapshot);
         $this->files->delete($this->rebuildFailedPath());
+        RunningPackageRemoval::forgetLeftovers($this->cacheDirectory);
+        PackagesLeftOutException::forgetLogged($this->cacheDirectory);
     }
 
-    /**
-     * Said before Capell changes the packages itself: until it has built the cache again, a difference is expected and
-     * the old cache still serves. It lapses by itself, so an operation that was killed does not hide the difference.
-     */
-    public function expectRebuildWithin(int $seconds): void
-    {
-        try {
-            $this->files->ensureDirectoryExists($this->cacheDirectory);
-            $this->files->replace($this->rebuildExpectedPath(), (string) CarbonImmutable::now()->addSeconds($seconds)->getTimestamp());
-        } catch (Throwable) {
-            // Without the note `/up` only reports the difference sooner.
-        }
-    }
-
-    public function forgetExpectedRebuild(): void
-    {
-        $this->files->delete($this->rebuildExpectedPath());
-    }
-
+    /** Whether Capell is removing a package right now, so that a difference is expected until it has built the cache again. */
     public function isRebuildExpected(): bool
     {
-        $path = $this->rebuildExpectedPath();
-        $until = is_file($path) ? @file_get_contents($path) : false;
-
-        return is_string($until) && (int) $until > CarbonImmutable::now()->getTimestamp();
+        return RunningPackageRemoval::packages($this->cacheDirectory) !== [];
     }
 
     public function recordRebuildFailure(Throwable $throwable): void
@@ -97,20 +77,40 @@ final readonly class PackageCacheFreshness
         }
     }
 
+    /** @return list<string> the packages composer.lock asks for and this process runs without, wholly or in part */
+    public function leftOut(): array
+    {
+        return $this->unloadable?->leftOut() ?? [];
+    }
+
+    public function leftOutException(): PackagesLeftOutException
+    {
+        return PackagesLeftOutException::named($this->leftOut(), $this->cacheDirectory);
+    }
+
+    /** Asked once per boot. The exception writes itself to the log only once. */
+    public function reportLeftOut(): void
+    {
+        if ($this->leftOut() === [] || $this->isRebuildExpected()) {
+            return;
+        }
+
+        report($this->leftOutException());
+    }
+
     public function state(): PackageCacheState
     {
-        if (! is_file($this->cachePath())) {
-            return PackageCacheState::Missing;
+        $state = $this->compare();
+
+        // PHP may still hold these files as they were before the cache was built again. Where it looks for changed files
+        // by itself, reading them anew only comes a moment early. Where it never does, it has to be reloaded.
+        if ($state === PackageCacheState::Stale && filter_var(ini_get('opcache.validate_timestamps'), FILTER_VALIDATE_BOOL)) {
+            array_map($this->invalidateOpcache(...), [$this->cachePath(), $this->themeChainPath(), $this->identityPath()]);
+
+            return $this->compare();
         }
 
-        if ($this->rebuildFailure() !== null) {
-            return PackageCacheState::RebuildFailed;
-        }
-
-        // Composer writes its record after it has deleted files, so a removal that was cut off can leave the two alike.
-        return $this->identity->matches($this->identityPath()) && ! $this->listsPackageWithoutFiles()
-            ? PackageCacheState::Current
-            : PackageCacheState::Stale;
+        return $state;
     }
 
     /** The exception class the last automatic rebuild failed with, when it failed. */
@@ -135,6 +135,7 @@ final readonly class PackageCacheFreshness
             PackageCacheState::Current => 'The Capell package cache matches the installed Composer packages.',
             PackageCacheState::Missing => 'No Capell package cache has been built, so production web requests refuse to boot.',
             PackageCacheState::Stale => 'The installed Composer packages changed after the Capell package cache was built, so new packages are missing from the site and removed ones are left out.',
+            PackageCacheState::Incomplete => PackagesLeftOutException::describe($this->leftOut()),
             PackageCacheState::RebuildFailed => sprintf('The automatic rebuild of the Capell package cache after composer install failed with %s, so the cache may still describe the packages installed before.', $this->rebuildFailure() ?? 'an unknown error'),
         };
     }
@@ -159,6 +160,35 @@ final readonly class PackageCacheFreshness
         return $this->cacheDirectory . '/' . self::REBUILD_FAILED_FILE;
     }
 
+    private function compare(): PackageCacheState
+    {
+        if (! is_file($this->cachePath())) {
+            return PackageCacheState::Missing;
+        }
+
+        if ($this->leftOut() !== []) {
+            return PackageCacheState::Incomplete;
+        }
+
+        if ($this->rebuildFailure() !== null) {
+            return PackageCacheState::RebuildFailed;
+        }
+
+        // Composer writes its record after it has deleted files, so a removal that was cut off can leave the two alike.
+        return $this->identity->matches($this->identityPath()) && ! $this->listsPackageWithoutFiles()
+            ? PackageCacheState::Current
+            : PackageCacheState::Stale;
+    }
+
+    private function invalidateOpcache(string $path): void
+    {
+        clearstatcache(true, $path);
+
+        if (function_exists('opcache_invalidate')) {
+            @opcache_invalidate($path, true);
+        }
+    }
+
     private function listsPackageWithoutFiles(): bool
     {
         try {
@@ -172,10 +202,5 @@ final readonly class PackageCacheFreshness
 
             return ListedPackageFiles::areGone((string) $name, is_string($path) ? $path : null);
         });
-    }
-
-    private function rebuildExpectedPath(): string
-    {
-        return $this->cacheDirectory . '/' . self::REBUILD_EXPECTED_FILE;
     }
 }

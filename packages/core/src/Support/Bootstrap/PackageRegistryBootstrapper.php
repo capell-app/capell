@@ -12,6 +12,7 @@ use Capell\Core\Support\Manifest\ManifestLoader;
 use Capell\Core\Support\PackageRegistry\CapellPackageLoader;
 use Capell\Core\Support\PackageRegistry\CapellPackageRegistry;
 use Capell\Core\Support\PackageRegistry\ListedPackageFiles;
+use Capell\Core\Support\PackageRegistry\UnloadablePackages;
 use Illuminate\Container\Container;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Contracts\Foundation\Application;
@@ -166,14 +167,26 @@ final readonly class PackageRegistryBootstrapper
         throw_unless(is_array($cached), InvalidManifestException::class, 'Cached Capell package manifest must return an array.');
 
         $manifests = [];
+        $unloadable = $this->app->make(UnloadablePackages::class);
 
         foreach ($cached as $name => $entry) {
             $path = is_array($entry) ? ($entry['installPath'] ?? null) : null;
 
-            // Composer deletes a package seconds before this list is built again. The other packages still load.
-            if (! ListedPackageFiles::areGone((string) $name, is_string($path) ? $path : null)) {
-                $manifests[$name] = $this->normalizeCachedManifest($entry);
+            if ($unloadable->isLeaving((string) $name)) {
+                continue;
             }
+
+            // Composer deletes a package seconds before this list is built again. The other packages still load. One that
+            // the site should have stays on the list, and stops the request when its provider cannot be loaded.
+            if (ListedPackageFiles::areGone((string) $name, is_string($path) ? $path : null)) {
+                if ($unloadable->mayLeaveOut((string) $name)) {
+                    continue;
+                }
+
+                $unloadable->noteIncomplete((string) $name);
+            }
+
+            $manifests[$name] = $this->normalizeCachedManifest($entry);
         }
 
         return $manifests;

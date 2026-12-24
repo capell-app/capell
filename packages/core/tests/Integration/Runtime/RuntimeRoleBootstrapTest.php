@@ -8,9 +8,7 @@ use Capell\Core\Support\Runtime\RuntimeRoleProviderPolicy;
 use Capell\Tests\Fixtures\RuntimeRole\Filament\AuthoringRuntimeRoleProvider;
 use Capell\Tests\Fixtures\RuntimeRole\FrontendPreviewRuntimeRoleProvider;
 use Capell\Tests\Fixtures\RuntimeRole\RuntimeRoleOrderingProvider;
-use Composer\Autoload\ClassLoader;
 use Illuminate\Filesystem\Filesystem;
-use Illuminate\Support\Str;
 use Symfony\Component\Process\Process;
 
 it('selects role-specific provider graphs before Laravel registers providers', function (): void {
@@ -150,47 +148,6 @@ it('derives the package manifest in memory when a stale cache cannot be rewritte
         $files->deleteDirectory($base);
     }
 });
-
-it('leaves out a discovered provider only while its class cannot be loaded', function (bool $fileGone): void {
-    $base = sys_get_temp_dir() . '/capell-composer-at-work-' . bin2hex(random_bytes(6));
-    $cache = $base . '/bootstrap/cache';
-    $provider = 'ComposerAtWork' . bin2hex(random_bytes(4)) . '\\Provider';
-    $files = new Filesystem;
-    $files->ensureDirectoryExists($base . '/vendor/composer');
-    $files->put($base . '/vendor/composer/installed.json', json_encode(['packages' => [[
-        'name' => 'vendor/at-work',
-        'extra' => ['laravel' => ['providers' => [$provider, FrontendPreviewRuntimeRoleProvider::class]]],
-    ]]], JSON_THROW_ON_ERROR));
-    $manifest = static fn (): RuntimeRolePackageManifest => new RuntimeRolePackageManifest(
-        $files,
-        $base,
-        $cache . '/capell-runtime/public/packages.php',
-        $cache . '/packages.php',
-        RuntimeRole::Public,
-        new RuntimeRoleProviderPolicy,
-    );
-    // A removal leaves a class map that names a deleted file. Putting a package back leaves one that does not name it yet.
-    $loader = new ClassLoader;
-    $loader->addClassMap($fileGone ? [$provider => $base . '/Provider.php'] : []);
-    $loader->register();
-
-    try {
-        // The first request writes the list again and the second one reads it.
-        expect($manifest()->providers())->toBe([FrontendPreviewRuntimeRoleProvider::class])
-            ->and($manifest()->providers())->toBe([FrontendPreviewRuntimeRoleProvider::class]);
-
-        $files->put($base . '/Provider.php', '<?php namespace ' . Str::before($provider, '\\') . '; class Provider extends \Illuminate\Support\ServiceProvider {}');
-        $loader->unregister();
-        $loader = new ClassLoader;
-        $loader->addClassMap([$provider => $base . '/Provider.php']);
-        $loader->register();
-
-        expect($manifest()->providers())->toBe([$provider, FrontendPreviewRuntimeRoleProvider::class]);
-    } finally {
-        $loader->unregister();
-        $files->deleteDirectory($base);
-    }
-})->with(['its file is gone' => true, 'the class map does not name it yet' => false]);
 
 it('preserves and filters ApplicationBuilder providers when the bootstrap manifest is empty', function (): void {
     $combined = bootRuntimeRoleFixture('combined', 'custom');

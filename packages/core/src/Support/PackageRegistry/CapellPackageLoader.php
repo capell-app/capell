@@ -7,6 +7,7 @@ namespace Capell\Core\Support\PackageRegistry;
 use Capell\Core\Actions\Install\RegisterProviderCommandsInCurrentProcessAction;
 use Capell\Core\Data\PackageData;
 use Capell\Core\Enums\SchemaProbeResult;
+use Capell\Core\Exceptions\PackageCannotBeLoadedException;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Support\Bootstrap\CloudInstallContext;
 use Capell\Core\Support\Database\RuntimeSchemaState;
@@ -97,13 +98,11 @@ final class CapellPackageLoader
             $packageProviders = [];
 
             foreach ($this->resolveProviders($manifest, $runtimeProvidersSelected) as $provider) {
-                try {
-                    // Composer's class map names a deleted file until it is written again. That is a package being
-                    // removed, not one that failed, so the warning must not put it in quarantine.
-                    if (! @class_exists($provider)) {
-                        continue;
-                    }
+                if (! $this->canLoad($provider, $manifest->name)) {
+                    continue;
+                }
 
+                try {
                     $contexts = array_map(
                         fn (string $bucket): ExtensionContributionReceiptContext => $manifest->name === 'capell-app/core'
                             ? ExtensionContributionReceiptContext::foundation($manifest->name, $bucket, $provider)
@@ -149,6 +148,32 @@ final class CapellPackageLoader
         }
 
         return $loadedProviders;
+    }
+
+    /**
+     * False for a package on its way out or in. A package the site should have stops the request.
+     *
+     * @phpstan-assert-if-true class-string $provider
+     */
+    private function canLoad(string $provider, string $package): bool
+    {
+        try {
+            // Composer's class map can name a deleted file, and including that only warns.
+            if (@class_exists($provider)) {
+                return true;
+            }
+        } catch (Throwable) {
+            // A class that is there and broken fails when it is registered, like any other.
+            return true;
+        }
+
+        if ($this->app->make(UnloadablePackages::class)->mayLeaveOut($package, [$provider])) {
+            return false;
+        }
+
+        throw_unless(@class_exists($provider), PackageCannotBeLoadedException::named($package, $provider));
+
+        return true;
     }
 
     private function registerPackageProviders(PackageData $package, bool $replayBootedCallbacks): void
