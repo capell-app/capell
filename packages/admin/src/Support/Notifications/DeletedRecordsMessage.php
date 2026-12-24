@@ -7,8 +7,11 @@ namespace Capell\Admin\Support\Notifications;
 use Capell\Admin\Filament\ListKit\ListKit;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
+use Filament\Resources\Pages\ListRecords;
 use Filament\Resources\Pages\Page as ResourcePage;
 use Filament\Resources\Resource;
+use Filament\Tables\Filters\BaseFilter;
+use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
@@ -50,7 +53,11 @@ final class DeletedRecordsMessage
             return $notification;
         }
 
-        $deleted = self::deleted($records);
+        if (! self::listsDeleted($livewire, $resource)) {
+            return $notification;
+        }
+
+        $deleted = self::readDeleted($records);
         $restorable = collect($deleted)->contains(static fn (Model $record): bool => Gate::allows('restore', $record));
 
         if (! $restorable || ! $resource::canViewAny()) {
@@ -72,12 +79,36 @@ final class DeletedRecordsMessage
     }
 
     /**
+     * A package's list may have no deleted filter; the link would open the ordinary list and break the promise.
+     *
+     * @param  class-string<resource>  $resource
+     */
+    private static function listsDeleted(ResourcePage $livewire, string $resource): bool
+    {
+        if ($livewire instanceof ListRecords) {
+            return $livewire->getTable()->getFilter('trashed') instanceof BaseFilter;
+        }
+
+        $list = ($resource::getPages()['index'] ?? null)?->getPage();
+        $list = $list === null ? null : resolve($list);
+
+        if (! $list instanceof ListRecords) {
+            return false;
+        }
+
+        $table = Table::make($list);
+        $resource::configureTable($table);
+
+        return $list->table($table)->getFilter('trashed', withHidden: true) instanceof BaseFilter;
+    }
+
+    /**
      * Read again: a delete may work on its own copy of the record, and some of a selection may be left.
      *
      * @param  iterable<Model>  $records
      * @return list<Model>
      */
-    private static function deleted(iterable $records): array
+    private static function readDeleted(iterable $records): array
     {
         $deleted = [];
 

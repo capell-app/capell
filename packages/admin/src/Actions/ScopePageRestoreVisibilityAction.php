@@ -7,6 +7,7 @@ namespace Capell\Admin\Actions;
 use Capell\Core\Models\Page;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Gate;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
@@ -18,8 +19,10 @@ final class ScopePageRestoreVisibilityAction
     use AsObject;
 
     /**
-     * @param  Builder<Page>  $query
-     * @return Builder<Page>
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query  pages, or a package's own page-like records such as articles
+     * @return Builder<TModel>
      */
     public function handle(Builder $query): Builder
     {
@@ -31,8 +34,8 @@ final class ScopePageRestoreVisibilityAction
                 ->cloneWithout(['limit', 'offset', 'orders', 'columns', 'aggregate'])
                 ->cloneWithoutBindings(['order', 'select']));
             $hiddenIds = $candidates->select($candidates->getModel()->qualifyColumn('*'))
-                ->onlyTrashed()->with(['blueprint.roleRestrictions', 'site'])->get()
-                ->reject(fn (Page $page): bool => Gate::allows('view', $page))->modelKeys();
+                ->onlyTrashed()->with(['blueprint' => static fn (Relation $type): Relation => $type->withTrashed()->with('roleRestrictions'), 'site'])->get()
+                ->reject(fn (Model $page): bool => Gate::allows('view', $page))->modelKeys();
 
             $scoped->whereNotIn($scoped->getModel()->getQualifiedKeyName(), $hiddenIds);
         });

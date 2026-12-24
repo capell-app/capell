@@ -42,6 +42,7 @@ use Capell\Admin\Filament\Resources\Pages\Actions\BulkPublishPagesBulkAction;
 use Capell\Admin\Filament\Resources\Pages\Actions\BulkRevertToDraftBulkAction;
 use Capell\Admin\Filament\Resources\Pages\Actions\BulkSchedulePagesBulkAction;
 use Capell\Admin\Filament\Resources\Pages\Actions\ExportPagesBulkAction;
+use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Support\AdminSurfaceLookup;
 use Capell\Admin\Support\AdminZoneRegistry;
 use Capell\Admin\Support\DatabaseUrlExpression;
@@ -117,7 +118,7 @@ class PagesTable implements TableConfigurator
             ->recordClasses(self::recordClasses(...))
             ->recordActions([
                 RestorePageAction::make(),
-                EditAction::make()->url(self::getJourneyRecordUrl(...)),
+                EditAction::make()->url(self::getJourneyRecordUrl(...))->hidden(self::hasDeletedType(...)),
                 ActionGroup::make([
                     VisitUrlAction::make(),
                     Action::make('edit-layout')
@@ -707,7 +708,7 @@ class PagesTable implements TableConfigurator
             'ancestors',
             'layout',
             'site' => self::includeTrashedSite(...),
-            'blueprint',
+            'blueprint' => static fn (BuilderContract $type): BuilderContract => $type->withTrashed(),
             'pageUrls' => self::includeOrderedPageUrls(...),
             'pageUrl.siteDomain',
         ];
@@ -741,12 +742,9 @@ class PagesTable implements TableConfigurator
 
         return $query
             ->whereHas('site', self::includeTrashedSite(...))
-            ->whereHas(
-                'blueprint',
-                function (BuilderContract $query) use ($livewire): void {
-                    self::applyTypeResourceConstraint($query, $livewire);
-                },
-            )
+            ->tap(static fn (Builder $pages): Builder => PageResource::whereType($pages, static function (BuilderContract $type) use ($livewire): void {
+                self::applyTypeResourceConstraint($type, $livewire);
+            }))
             ->with($relations)
             ->withCount([
                 'children' => fn (Builder $query): Builder => SiteAccess::current()->scope($query),
@@ -770,6 +768,9 @@ class PagesTable implements TableConfigurator
         $systemPages = $livewire->getTableFilterState('system_pages')['value'] ?? null;
         if ($systemPages !== null) {
             $systemPages = (bool) $systemPages;
+        } elseif (self::showsOnlyDeleted($livewire)) {
+            // A deleted system page can come back too, and the message after the delete links here.
+            $systemPages = true;
         }
 
         throw_if(! $livewire instanceof ResourcePage && ! $livewire instanceof HasPageResource, InvalidArgumentException::class, $livewire::class . ' must be an instance of \Filament\Resources\Pages and HasPageResource');
@@ -1129,8 +1130,18 @@ class PagesTable implements TableConfigurator
         return RequestReadMemo::remember(__METHOD__ . '|' . auth()->id(), static fn (): int => SiteLoader::getTotalSites());
     }
 
+    private static function hasDeletedType(PageModel $record): bool
+    {
+        return $record->blueprint->trashed();
+    }
+
     private static function getJourneyRecordUrl(PageModel $record, HasTable $livewire): ?string
     {
+        // Such a page has no editor until Restore brings its type back.
+        if (self::hasDeletedType($record)) {
+            return null;
+        }
+
         $url = static::getRecordUrl($record);
         $language = ResolvePageJourneyLanguageAction::run($record->site_id, $livewire->getTableFilterState('filter')['language_id'] ?? null);
 

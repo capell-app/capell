@@ -75,6 +75,7 @@ final class RestoreSiteAction
                     }
                 }
 
+                RestorePageTypesAction::run($pages->pluck('blueprint_id'));
                 if (! CanRestorePageMembersAction::run($pages)) {
                     throw PageRestoreCancelledException::membersNotRestorable();
                 }

@@ -419,6 +419,8 @@ An earlier upgrade could create the Author role with nothing but the permissions
 
 Pages, Media, Layouts and Sites now restore from their own lists: choose **Only deleted records** in the list's filter, or follow the link in the message after a delete. There is nothing to do. A bookmark to `/recently-deleted` in the standalone admin opens the deleted pages. Who may restore is still decided by the restore permission of each kind of record, such as `Restore:Page`. The old `View:RecentlyDeletedPage` permission no longer does anything, and a role that still holds it needs no change.
 
+Pages whose type says they may not be deleted, such as **Page not found** and **Maintenance**, can no longer be deleted in the admin. The setting was stored in the type's `meta` but never read there, so this applies to existing sites as well, without a migration. To allow it for a type of your own, set `deletable` to `true` in its `admin` data. One that was deleted earlier is in the list of deleted pages and can be restored.
+
 Code of your own that uses `RecentlyDeletedPage`, `PageEnum::RecentlyDeleted` or `ListRecentlyDeletedRecordsAction` must stop doing so.
 
 ## An Author role that can publish

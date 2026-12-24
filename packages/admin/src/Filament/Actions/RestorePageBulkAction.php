@@ -42,7 +42,9 @@ final class RestorePageBulkAction extends RestoreBulkAction
                         }
 
                         $result = RestorePageCascadeAction::make()->restoreWithResult($record);
-                        if (! $result->restored) {
+                        if ($result->refusal !== null) {
+                            $this->reportBulkProcessingFailure('page-type-' . $result->refusal, e($result->refusal));
+                        } elseif (! $result->restored) {
                             $this->reportBulkProcessingFailure();
                         } elseif ($result->notice !== null) {
                             $notices[] = $result->notice;

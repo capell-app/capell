@@ -16,7 +16,14 @@ use Capell\Admin\Filament\Resources\Pages\Pages\ListPages;
 use Capell\Admin\Filament\Resources\Sites\Pages\EditSite;
 use Capell\Admin\Filament\Resources\Sites\Pages\ListSites;
 use Capell\Admin\Filament\Resources\Sites\SiteResource;
+use Capell\Admin\Policies\GlobalResourcePolicy;
+use Capell\Admin\Policies\PagePolicy;
+use Capell\Admin\Support\Notifications\DeletedRecordsMessage;
+use Capell\Admin\Tests\Fixtures\EditFlatPage;
+use Capell\Admin\Tests\Fixtures\Models\FlatPage;
 use Capell\Core\Actions\CollectPageRestoreCascadeIdsAction;
+use Capell\Core\Actions\DeleteSiteAction;
+use Capell\Core\Actions\RestoreSiteAction;
 use Capell\Core\Contracts\Permissions\RoleTemplatePermissions;
 use Capell\Core\Enums\Permissions\RoleTemplate;
 use Capell\Core\Models\Blueprint;
@@ -27,6 +34,7 @@ use Capell\Core\Models\Media as CapellMedia;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
+use Capell\Core\Support\Creator\BlueprintCreator;
 use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Capell\Tests\Support\FilamentNotificationSnapshots;
@@ -34,6 +42,7 @@ use Filament\Actions\Action;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Artisan;
@@ -42,6 +51,7 @@ use Illuminate\Support\Facades\Gate;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
 
 uses(CreatesAdminUser::class)
     ->group('page', 'media');
@@ -180,7 +190,7 @@ it('shows only deleted records of the sites a person works on', function (string
     $own = Site::factory()->createOne();
     $record = deletedOn($own, $kind);
     $foreign = deletedOn(Site::factory()->createOne(), $kind);
-    actOnSite($own, ['View:' . $subject, 'Restore:' . $subject, 'ForceDelete:' . $subject, 'Update:Page']);
+    actOnSite($own, ['View:' . $subject, 'Restore:' . $subject, 'ForceDelete:' . $subject, 'Update:Page', 'Publish:Page']);
 
     // The row actions only take a record the list shows, so another site's record is out of reach.
     deletedIn(listOf($record))->assertCanSeeTableRecords([$record])->assertCanNotSeeTableRecords([$foreign])
@@ -193,7 +203,7 @@ it('shows only deleted records of the sites a person works on', function (string
 it('offers restore and permanent delete only to people who may do each', /** @param  list<string>  $abilities */ function (string $kind, string $subject, array $abilities): void {
     $site = Site::factory()->createOne();
     $record = deletedOn($site, $kind);
-    actOnSite($site, ['View:' . $subject, 'Update:Page', ...array_values(array_map(static fn (string $ability): string => $ability . ':' . $subject, $abilities))]);
+    actOnSite($site, ['View:' . $subject, 'Update:Page', 'Publish:Page', ...array_values(array_map(static fn (string $ability): string => $ability . ':' . $subject, $abilities))]);
 
     $list = deletedIn(listOf($record))->assertCanSeeTableRecords([$record]);
 
@@ -225,7 +235,7 @@ it('lets each default role restore exactly what it could before', function (Role
 it('restores nothing when access ends while the question is open', function (string $kind, string $subject): void {
     $site = Site::factory()->createOne();
     $record = deletedOn($site, $kind);
-    $actor = actOnSite($site, ['View:' . $subject, 'Restore:' . $subject, 'Update:Page']);
+    $actor = actOnSite($site, ['View:' . $subject, 'Restore:' . $subject, 'Update:Page', 'Publish:Page']);
     $list = deletedIn(listOf($record))->mountAction(TestAction::make('restore')->table($record));
 
     $actor->revokePermissionTo('Restore:' . $subject);
@@ -291,10 +301,163 @@ it('links to the deleted records in the message after a delete', function (strin
     'a site, in its editor' => ['site', fn (Site $site) => Livewire::test(EditSite::class, ['record' => $site->getRouteKey()])->callAction('delete'), SiteResource::class],
 ]);
 
+it('finds a deleted system page through the message, and restores it', function (): void {
+    resolve(BlueprintCreator::class)->defaultPageType();
+    $system = resolve(BlueprintCreator::class)->systemPageType();
+    $page = Page::factory()->withTranslations()->type($system)->createOne();
+
+    Livewire::test(ListPages::class)->filterTable('system_pages', true)->callAction(TestAction::make('delete')->table($page));
+    $message = FilamentNotificationSnapshots::pull()->firstOrFail(fn (Notification $message): bool => $message->getActions() !== []);
+    $link = (string) collect($message->getActions())->whereInstanceOf(Action::class)->sole()->getUrl();
+    parse_str((string) parse_url($link, PHP_URL_QUERY), $query);
+
+    Livewire::withQueryParams($query)->test(ListPages::class)
+        ->assertCanSeeTableRecords([$page])
+        ->callAction(TestAction::make('restore')->table($page));
+
+    expect($page->fresh()->trashed())->toBeFalse();
+    Livewire::test(ListPages::class)->assertCanNotSeeTableRecords([$page]);
+});
+
+it('does not delete a page the site needs, on a new or an existing site', function (string $type): void {
+    resolve(BlueprintCreator::class)->defaultPageType();
+    $blueprint = resolve(BlueprintCreator::class)->{$type}();
+    $page = Page::factory()->withTranslations()->type($blueprint)->createOne();
+
+    Livewire::test(ListPages::class)->filterTable('system_pages', true)->callAction(TestAction::make('delete')->table($page))
+        ->assertNotified(__('capell-admin::message.page_not_deletable'));
+    expect($page->fresh()->trashed())->toBeFalse();
+})->with(['notFoundPageType', 'maintenancePageType']);
+
+it('brings back a page type that was deleted after its page', function (): void {
+    resolve(BlueprintCreator::class)->defaultPageType();
+    $type = Blueprint::factory()->page()->createOne(['name' => 'Recipe']);
+    $page = Page::factory()->withTranslations()->type($type)->createOne();
+    $page->delete();
+
+    $type->delete();
+
+    test()->get(PageResource::getUrl('edit', ['record' => $page]))->assertNotFound();
+    deletedIn(ListPages::class)
+        ->assertCanSeeTableRecords([$page])
+        ->assertActionHidden(TestAction::make('edit')->table($page))
+        ->mountAction(TestAction::make('restore')->table($page))
+        ->assertMountedActionModalSee('The page type "Recipe" was deleted too. It comes back with the page.')
+        ->callMountedAction();
+
+    expect($page->fresh()->trashed())->toBeFalse()
+        ->and($type->fresh()->trashed())->toBeFalse()
+        ->and(FilamentNotificationSnapshots::pull()->firstOrFail()->getBody())->toContain('is back too');
+    test()->get(PageResource::getUrl('edit', ['record' => $page]))->assertOk();
+});
+
+it('restores neither page nor type for somebody who may not restore page types', function (bool $several): void {
+    resolve(BlueprintCreator::class)->defaultPageType();
+    $type = Blueprint::factory()->page()->createOne(['name' => 'Recipe']);
+    $page = Page::factory()->type($type)->createOne();
+    $page->delete();
+
+    $type->delete();
+    actOnSite($page->site, ['ViewAny:Page', 'View:Page', 'Update:Page', 'Publish:Page', 'Restore:Page', 'RestoreAny:Page']);
+
+    $several
+        ? deletedIn(ListPages::class)->selectTableRecords([$page])->callAction(TestAction::make('restore')->table()->bulk())
+        : restoreInList($page);
+
+    expect($page->fresh()->trashed())->toBeTrue()
+        ->and($type->fresh()->trashed())->toBeTrue()
+        ->and(FilamentNotificationSnapshots::pull()->firstOrFail()->getBody())->toContain('Ask somebody who manages page types');
+})->with(['one page' => false, 'several' => true]);
+
+it('keeps a page of a restricted type hidden after the type is deleted', function (): void {
+    resolve(BlueprintCreator::class)->defaultPageType();
+    $type = Blueprint::factory()->page()->createOne();
+    $type->syncRoleRestrictions([(int) Role::findOrCreate('chefs', 'web')->getKey()]);
+
+    $page = Page::factory()->type($type)->createOne();
+    $page->delete();
+
+    $type->delete();
+    actOnSite($page->site, ['ViewAny:Page', 'View:Page', 'Update:Page', 'Publish:Page', 'Restore:Page']);
+
+    deletedIn(ListPages::class)->assertCanNotSeeTableRecords([$page]);
+    expect(Gate::allows('restore', $page->fresh()))->toBeFalse();
+});
+
+it('brings back the page types a restored site needs', function (): void {
+    $type = Blueprint::factory()->page()->createOne();
+    $site = Site::factory()->withTranslations()->createOne();
+    $page = Page::factory()->site($site)->type($type)->createOne();
+    DeleteSiteAction::run($site);
+    $type->delete();
+
+    expect(RestoreSiteAction::run($site))->toBeTrue()
+        ->and($page->fresh()->trashed())->toBeFalse()
+        ->and($type->fresh()->trashed())->toBeFalse();
+});
+
+it('does not make a restored page type the default again when another one is', function (): void {
+    $type = Blueprint::factory()->page()->createOne(['default' => true]);
+    $page = Page::factory()->type($type)->createOne();
+    $page->delete();
+
+    $type->delete();
+    $current = Blueprint::factory()->page()->createOne(['default' => true]);
+
+    restoreInList($page);
+
+    expect($page->fresh()->trashed())->toBeFalse()
+        ->and($type->fresh()->default)->toBeFalse()
+        ->and($current->fresh()->default)->toBeTrue();
+});
+
+it('restores a record that is not a page from its own editor, if its own policy allows', function (bool $allowed): void {
+    resolve(BlueprintCreator::class)->defaultPageType();
+    $page = Page::factory()->withTranslations()->createOne();
+    $page->delete();
+
+    $policy = new class extends GlobalResourcePolicy
+    {
+        public static bool $allowed = false;
+
+        #[Override]
+        protected function holds(Illuminate\Foundation\Auth\User $user, string $affix): bool
+        {
+            return $affix !== 'restore' || self::$allowed;
+        }
+    };
+    $policy::$allowed = $allowed;
+    Gate::policy(FlatPage::class, $policy::class);
+    test()->actingAsUser();
+    test()->authenticatedUser()->assignedSiteIds = collect([$page->site_id]);
+
+    $editor = Livewire::test(EditFlatPage::class, ['record' => $page->id]);
+
+    if ($allowed) {
+        $editor->callAction('restore')->assertNotified();
+    } else {
+        $editor->assertActionHidden('restore');
+        expect(fn (): bool => RestoreRecordAction::restore(FlatPage::withTrashed()->whereKey($page->id)->firstOrFail()))->toThrow(AuthorizationException::class);
+    }
+
+    expect($page->fresh()->trashed())->toBe(! $allowed);
+})->with(['allowed' => true, 'refused' => false]);
+
+it('promises a way back only when the list can show deleted records', function (bool $promised): void {
+    Gate::policy(FlatPage::class, PagePolicy::class);
+    $page = Page::factory()->createOne();
+    $page->delete();
+
+    $message = DeletedRecordsMessage::afterOne(Notification::make()->title('Deleted'), $promised ? new EditPage : new EditFlatPage, $page);
+
+    expect($message->getActions() !== [])->toBe($promised)
+        ->and(str_contains((string) $message->getBody(), 'bring it back'))->toBe($promised);
+})->with(['pages' => true, 'a list without the filter' => false]);
+
 it('does not send somebody to deleted records they may not bring back', function (): void {
     $site = Site::factory()->createOne();
     $page = Page::factory()->site($site)->createOne();
-    actOnSite($site, ['View:Page', 'Delete:Page']);
+    actOnSite($site, ['View:Page', 'Update:Page', 'Publish:Page', 'Delete:Page']);
 
     Livewire::test(ListPages::class)->callAction(TestAction::make('delete')->table($page));
 
@@ -332,7 +495,7 @@ it('refuses the whole restore cascade when a related page is denied', function (
     test()->actingAsUser();
     $actor = test()->authenticatedUser();
     $actor->assignedSiteIds = collect([$parent->site_id]);
-    $actor->givePermissionTo(Permission::findOrCreate('View:Page', 'web'));
+    $actor->givePermissionTo(array_map(static fn (string $name): string => Permission::findOrCreate($name, 'web')->name, ['View:Page', 'Update:Page', 'Publish:Page']));
     Gate::before(fn (User $user, string $ability, array $arguments): ?bool => $ability === 'restore' ? ! $arguments[0]->is($denied) : null);
     expect(Gate::allows('restore', $selected))->toBeTrue();
 
@@ -353,7 +516,7 @@ it('restores an authorised cascade without requiring permission for independent 
     $parent->delete();
 
     test()->actingAsUser();
-    test()->authenticatedUser()->givePermissionTo(Permission::findOrCreate('View:Page', 'web'));
+    test()->authenticatedUser()->givePermissionTo(array_map(static fn (string $name): string => Permission::findOrCreate($name, 'web')->name, ['View:Page', 'Update:Page', 'Publish:Page']));
     $actor = test()->authenticatedUser();
     $actor->assignedSiteIds = collect([$parent->site_id]);
     Gate::before(fn (User $user, string $ability, array $arguments): ?bool => $ability === 'restore' ? ! $arguments[0]->is($older) : null);
@@ -370,28 +533,30 @@ it('refuses a restore cascade check for a page that is no longer trashed', funct
         ->and($page->fresh()->trashed())->toBeFalse();
 });
 
-it('refuses the whole restore cascade when a related page is outside site access', function (string $foreignRelation): void {
+it('never restores a page of another site with the selected page', function (string $foreignRelation): void {
     $parent = Page::factory()->createOne();
     $child = Page::factory()->createOne();
     $child->appendToNode($parent)->save();
     $parent->delete();
+    expect($child->fresh()->trashed())->toBeFalse();
+    $child->delete();
     $selected = $foreignRelation === 'child' ? $parent : $child;
     $foreign = $foreignRelation === 'child' ? $child : $parent;
 
     test()->actingAsUser();
     $actor = test()->authenticatedUser();
     $actor->assignedSiteIds = collect([$selected->site_id]);
-    $actor->givePermissionTo(Permission::findOrCreate('View:Page', 'web'));
+    $actor->givePermissionTo(array_map(static fn (string $name): string => Permission::findOrCreate($name, 'web')->name, ['View:Page', 'Update:Page', 'Publish:Page']));
     Gate::before(fn (User $user, string $ability, array $arguments): ?bool => $ability === 'restore'
         ? $user->assignedSiteIds->contains($arguments[0]->site_id)
         : null);
     expect(Gate::allows('restore', $selected))->toBeTrue()
         ->and(Gate::denies('restore', $foreign))->toBeTrue();
 
-    $component = restoreInList($selected);
+    restoreInList($selected);
 
-    expect(Page::onlyTrashed()->whereKey([$parent->id, $child->id])->count())->toBe(2);
-    $component->assertNotified(__('capell-admin::message.restore_cascade_denied'));
+    expect($selected->fresh()->trashed())->toBeFalse()
+        ->and($foreign->fresh()->trashed())->toBeTrue();
 })->with(['child', 'ancestor']);
 
 it('refuses a recorded cascade member becoming trashed during the restore ability checks without restoring any page', function (): void {
@@ -509,7 +674,7 @@ it('retries a deadlocked restore after rereading the selected page and propagate
         test()->actingAsUser();
         $actor = test()->authenticatedUser();
         $actor->assignedSiteIds = collect([$page->site_id]);
-        $actor->givePermissionTo(Permission::findOrCreate('Restore:Page', 'web'));
+        $actor->givePermissionTo(array_map(static fn (string $name): string => Permission::findOrCreate($name, 'web')->name, ['Restore:Page', 'Update:Page', 'Publish:Page']));
         $retry->enableQueryLog();
         $retry->flushQueryLog();
 
@@ -566,7 +731,7 @@ it('eager loads site and blueprint once for restore cascade gates', function ():
     test()->actingAsUser();
     $actor = test()->authenticatedUser();
     $actor->assignedSiteIds = collect([$parent->site_id]);
-    $actor->givePermissionTo(Permission::findOrCreate('Restore:Page', 'web'));
+    $actor->givePermissionTo(array_map(static fn (string $name): string => Permission::findOrCreate($name, 'web')->name, ['Restore:Page', 'Update:Page', 'Publish:Page']));
 
     $loaded = [];
     Gate::before(function (mixed $user, string $ability, array $arguments) use (&$loaded): ?bool {
@@ -634,7 +799,7 @@ it('withholds inaccessible historical descendants without disclosing their exist
     Page::query()->whereKey([$parent->id, $child->id])->update(['deleted_at' => now()]);
     Page::withTrashed()->whereKey($child->id)->update(['site_id' => $foreign->id]);
     test()->actingAsUser();
-    test()->authenticatedUser()->givePermissionTo(Permission::findOrCreate('View:Page', 'web'));
+    test()->authenticatedUser()->givePermissionTo(array_map(static fn (string $name): string => Permission::findOrCreate($name, 'web')->name, ['View:Page', 'Update:Page', 'Publish:Page']));
     test()->authenticatedUser()->assignedSiteIds = collect([$parent->site_id]);
     Gate::before(static fn (mixed $user, string $ability): ?bool => $ability === 'restore' ? true : null);
 

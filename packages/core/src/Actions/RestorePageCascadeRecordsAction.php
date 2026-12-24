@@ -31,6 +31,7 @@ final class RestorePageCascadeRecordsAction
                 $page->setRawAttributes($current->getAttributes(), sync: true);
                 $ids = CollectPageRestoreCascadeIdsAction::run($page, lockForUpdate: true);
                 $members = $page->newQuery()->onlyTrashed()->whereKey($ids)->orderBy($page->getLftName())->lockForUpdate()->get();
+                RestorePageTypesAction::run($members->pluck('blueprint_id'));
                 if (! CanRestorePageMembersAction::run($members)) {
                     throw PageRestoreCancelledException::membersNotRestorable();
                 }

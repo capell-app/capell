@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 use Override;
 
-/** Brings back one record. It is read again and locked first, so access lost since the list opened counts. */
+/** Brings back one record. */
 final class RestoreRecordAction extends RestoreAction
 {
     #[Override]
@@ -21,16 +21,22 @@ final class RestoreRecordAction extends RestoreAction
 
         $this->successNotification(RestoredPhotosMessage::addTo(...))
             ->failureNotificationTitle(__('capell-admin::message.restore_cascade_denied'))
-            ->using(static fn (Model $record): bool => $record->getConnection()->transaction(static function () use ($record): bool {
-                $locked = SiteAccess::current()->query($record::class)->onlyTrashed()->whereKey($record->getKey())->lockForUpdate()->first();
+            ->using(self::restore(...));
+    }
 
-                if (! $locked instanceof Model || ! method_exists($locked, 'restore')) {
-                    return false;
-                }
+    /** The record is read again and locked first, so access lost since the screen opened counts. */
+    public static function restore(Model $record): bool
+    {
+        return $record->getConnection()->transaction(static function () use ($record): bool {
+            $locked = SiteAccess::current()->query($record::class)->onlyTrashed()->whereKey($record->getKey())->lockForUpdate()->first();
 
-                Gate::authorize('restore', $locked);
+            if (! $locked instanceof Model || ! method_exists($locked, 'restore')) {
+                return false;
+            }
 
-                return (bool) $locked->restore();
-            }));
+            Gate::authorize('restore', $locked);
+
+            return (bool) $locked->restore();
+        });
     }
 }

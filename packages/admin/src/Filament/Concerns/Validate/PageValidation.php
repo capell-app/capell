@@ -34,7 +34,8 @@ trait PageValidation
             return true;
         }
 
-        if (isset($blueprint->admin['deletable']) && $blueprint->admin['deletable'] === false) {
+        // Capell and its packages store this in `meta`, for "Page not found" and the like; a value in `admin` wins.
+        if (($blueprint->admin['deletable'] ?? $blueprint->meta['deletable'] ?? true) === false) {
             Notification::make('page_not_deletable')
                 ->warning()
                 ->title(__(
