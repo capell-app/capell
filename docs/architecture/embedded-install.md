@@ -65,6 +65,14 @@ Embedded mode adds one hook, `EmbeddedAbilityGate`, registered as `Gate::before`
 
 Resource permission names such as `Update:Page` follow Filament Shield's naming, so a host that uses Shield may already have a permission with the same name for its own resource. The Gate hook therefore does not claim them. Capell's policies ask `UserAccess::hasPermission()` directly, and `CapellAbility::allowsFor()` does the same for pages and settings screens, so a resource name is answered by Capell's role store only when Capell is the one asking.
 
+### Questions extensions ask the User model
+
+Many packages still call `checkPermissionTo()`, `getAssignedSiteIds()` and similar methods on the signed-in person. `EmbeddedUserQuestions` answers them from `UserAccess` for a User model that has no such method, through Eloquent builder macros, and only in embedded mode. A method or query scope of the host's always wins. `method_exists()` checks still say no, so code that guards with one refuses rather than allows. It is a bridge: packages should ask `UserAccess` themselves, which also covers hosts whose model uses Spatie's `HasRoles`.
+
+### The site a Livewire update works in
+
+Livewire runs a screen's persistent middleware to its end before it loads the component, so a scope that `SetSitePermissionScope` takes back on the way out is gone when the record is read. During an update the middleware hands the scope to `LivewireSiteScope`, which keeps one per screen in the request and gives the original back when the request ends. `EmbeddedPanelEditingTest` opens and saves through the real update address with a stock User model; `Livewire::test()` skips that middleware and cannot notice the fault.
+
 ### The boundary test
 
 `packages/core/tests/Arch/UserAccessBoundaryTest.php` fails on a call to any of 27 role or permission methods (the eight in the command below plus `checkPermissionTo`, `getRoleNames`, `getAllPermissions`, `getAssignedSiteIds`, `syncRoles` and others) anywhere under `packages/*/src`, except in `TraitUserAccess` and `HasSitePermissions`. Calls on `$role` and `$package` are ignored, because those receivers are Spatie's `Role` model and Capell's package data, not a user.
@@ -193,6 +201,9 @@ Spatie's `PermissionRegistrar` is a container singleton that reads its table nam
 | CSS layer order style hook | Skip |
 | Header actions, mobile header, admin language select, palette tools, hidden-navigation state hooks | Skip |
 | Site switcher, lockdown banner and record heading hooks | Scoped: rendered only when `CapellScreen::isCurrent()` |
+| Page editor autosave and its "Saved" status | Keep: the hook is limited to `EditPage` |
+| Opening the home page editor on the first sign-in | Skip |
+| `UserPolicy` and `RolePolicy` on the host's User and Role models | Only while the host has no policy for the model, and only when `capell-admin.embedded.refuse_accounts_without_policy` is not `false`. The installer sets it to `false`, so this covers installs from before that setting (`HostAccountPolicies`) |
 | Recently deleted link and agent bridge hooks | Skip |
 | Clearing the panel's navigation groups and setting Capell's | Skip |
 | Binding `NavigationManager` to `WorkspaceNavigationManager` | Skip. The host's manager is wrapped by `EmbeddedNavigationManager`, which drops only Capell's own items |
@@ -202,7 +213,7 @@ Spatie's `PermissionRegistrar` is a container singleton that reads its table nam
 | `CreateAction::configureUsing` | Keep. It configures Capell's own `CreateAction` subclass, so host create actions are unchanged in both modes |
 | Capell dashboard page | Skip: removed from the discovered pages |
 | Dashboard widgets added to the panel | Skip: registered as Livewire components only, so Capell's pages can render them but the host's dashboard does not gain them |
-| Users and Roles resources | Skip |
+| Users and Roles resources | Skip, on every panel of the application that adds Capell |
 | Shield panel plugin | Skip (embedded mode is read from `InstallMode`, not only the plugin flag) |
 | Spatie translatable panel plugin | Keep, when the panel does not already have it |
 | Installed package admin providers, configurators, extension panel wiring (`InstalledPanelRuntime::extend`) | Keep |
@@ -238,6 +249,7 @@ The rest of the option's contract:
 - Refuses unless `--admin-email` names an existing account, and refuses `--force`, `--demo`, `--theme`, `--site-type` and `--packages`. It installs Core and Admin only; themes and extensions are added from Admin afterwards. The theme prompt is not offered.
 - Refuses when the provider already adds `CapellAdminPlugin` without `->embedded()`, or when `panel()` is not a single `return $panel->...` chain, and asks for the line to be added by hand. It also refuses when the database already holds a standalone install.
 - Writes `CAPELL_PANEL_MODE=embedded` to `.env` before it touches the provider (`CapellAdminPlugin::make()->embedded()` refuses to boot without it). Without a `.env`, the environment must already set it.
+- Writes `CAPELL_REFUSE_ACCOUNTS_WITHOUT_POLICY=false` to `.env` when the key is not there, and says that a Users or Roles screen of the host's needs a policy.
 - Adds the plugin line and its import with `EmbeddedPanelPluginPatch`, the only install patch that runs in embedded mode. `UserModelPatch`, `AdminPanelThemePatch`, the runtime role patch and the welcome route are not run. The doctor accepts the host's own `bootstrap/app.php` for the combined role.
 - Skips the panel scaffold, `filament:upgrade`, the permission sync, Shield, the Tailwind sources, the resource rebuild, the sitemap, developer tooling and every frontend after-install step.
 - Gives the named account the Administrator role on every site in `capell_role_assignments`.
@@ -280,6 +292,7 @@ Checking this note against the code on `main` found places where an embedded ins
 
 - Impersonation (`HasImpersonation` is not on the host's model).
 - Invitations, one-time sign-in links and temporary passwords.
+- Package permissions in the role templates: `AdminRoleTemplatePermissions` lists Core, Admin and menu permissions only, so a package screen that asks for its own permission stays closed.
 - The Users and Roles screens and the permission matrix. Templates are given with the install's `--admin-email` option or in code through `UserAccess`; a screen for giving templates is later work.
 - Activity logging on the host's User model.
 - Default recipients for package operation notifications: `ResolveDefaultPackageOperationRecipientsAction` sends to global administrators, and an embedded install has none.

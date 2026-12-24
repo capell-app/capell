@@ -253,6 +253,9 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
 
     protected bool $wasSavedInThisRequest = false;
 
+    /** A host's panel need not ask before somebody leaves with unsaved words; the page editor always does. */
+    protected ?bool $hasUnsavedDataChangesAlert = true;
+
     protected ?bool $isWaitingForReview = null;
 
     /** Asked for every field of the form, so it is worked out once for each request. */
@@ -1289,7 +1292,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         }
 
         // One Preview in the header: a package's live preview ("Preview changes")
-        // when it is shown, else Core's "Preview saved draft". Any other goes
+        // when it is shown, else Core's "Preview". Any other goes
         // under More with the page's own actions.
         $previews = $slots[self::SLOT_PREVIEW] ?? [];
         $headerPreview = collect($previews)

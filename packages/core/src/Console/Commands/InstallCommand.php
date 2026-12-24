@@ -122,7 +122,7 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         {--site-type= : Site type to start from: its packages and theme (for example marketing, blog or docs). Add --demo for its sample content}
         {--packages= : Comma-separated package names to install instead of a site type, or all for every catalogue-visible package}
         {--theme= : Theme key to activate when more than one theme is available}
-        {--site-name= : Name of the site (defaults to APP_NAME)}
+        {--site-name= : Name of the site (defaults to APP_NAME). Guided setup asks for it after you sign in}
         {--url= : Site address, when APP_URL is not the right one. APP_URL is updated to match}
         {--admin-email= : Administrator email. A new account gets a generated password and a one-time sign-in link; an existing account is used as it is}
         {--demo : Add sample content: one site in the application language}
@@ -133,7 +133,7 @@ class InstallCommand extends Command implements InstallOrchestrationHost
     ';
 
     /** @var string */
-    protected $description = 'Install Capell: asks for the site name, site type and your email, then sets up everything else.';
+    protected $description = 'Install Capell: asks for your email, then sets up everything else. You name the site when you first sign in.';
 
     /** @var array<int, string> */
     private array $manualInstallChanges = [];
@@ -521,8 +521,8 @@ class InstallCommand extends Command implements InstallOrchestrationHost
             ), $this->installReporter());
         }
 
-        // First run asks three things: the site name, the site type, then (below) the email. The site
-        // type picks the theme, Blog for a blog and Foundation for the others; --theme overrides it.
+        // First run asks only for the email (below). Guided setup asks for the site's name once, after sign-in.
+        // The site type picks the theme, Blog for a blog and Foundation for the others; --theme overrides it.
         $this->siteName = $this->resolveSiteName();
         $siteUrl = $this->resolveSiteUrl();
         $this->resolvedSiteUrl = $siteUrl;
@@ -955,17 +955,7 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         $siteName = $this->option('site-name');
 
         if (! is_string($siteName) || trim($siteName) === '') {
-            if (! $this->basicInstall || ! $this->input->isInteractive() || $this->option('plan')) {
-                return null;
-            }
-
-            $siteName = text(
-                label: __('capell-core::install.site.name_label'),
-                default: InstallSiteName::fallback(),
-                required: true,
-                validate: InstallSiteName::validationError(...),
-                hint: __('capell-core::install.site.name_hint'),
-            );
+            return null;
         }
 
         $siteName = trim($siteName);
@@ -1284,7 +1274,7 @@ class InstallCommand extends Command implements InstallOrchestrationHost
             return CommandAlias::FAILURE;
         }
 
-        $this->applyDefaultSiteTypeForEmailOnlyInstall();
+        $this->applyDefaultSiteType();
 
         return $this->applyInstallPresetDefaults();
     }
@@ -1488,12 +1478,8 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         }
 
         [$freshInstall] = $this->freshInstallOptions();
-        $selection = resolve(InstallSuitePrompter::class)->prompt($freshInstall, $this->resolvedSiteUrl, compact: $this->basicInstall);
+        $selection = resolve(InstallSuitePrompter::class)->prompt($freshInstall, $this->resolvedSiteUrl);
         if ($selection === null) {
-            if ($this->basicInstall) {
-                $this->input->setOption('packages', 'capell-app/admin,capell-app/frontend');
-            }
-
             return;
         }
 
@@ -1566,13 +1552,13 @@ class InstallCommand extends Command implements InstallOrchestrationHost
 
     /** Runs after the optional spec import, so the imported site's draft pages go live with the rest. */
     /**
-     * An unattended install given only --admin-email asks for an account to sign in to, which needs Admin. When
-     * nothing else chose the packages, it starts from the default site type, as the interactive question does,
-     * so a fresh application gets Admin and Frontend instead of a site nobody can sign in to.
+     * The default install, and an unattended one given only --admin-email, ask for an account to sign in to, which
+     * needs Admin. When nothing else chose the packages, both start from the default site type, so a fresh
+     * application gets Admin and Frontend instead of a site nobody can sign in to.
      */
-    private function applyDefaultSiteTypeForEmailOnlyInstall(): void
+    private function applyDefaultSiteType(): void
     {
-        if ($this->input->isInteractive() || blank($this->option('admin-email'))) {
+        if ($this->input->isInteractive() ? ! $this->basicInstall : blank($this->option('admin-email'))) {
             return;
         }
 
@@ -1584,6 +1570,8 @@ class InstallCommand extends Command implements InstallOrchestrationHost
 
         if (resolve(InstallRecommendationRepository::class)->find(InstallSuitePrompter::DEFAULT_SUITE_KEY) !== null) {
             $this->input->setOption('site-type', InstallSuitePrompter::DEFAULT_SUITE_KEY);
+        } elseif ($this->basicInstall) {
+            $this->input->setOption('packages', 'capell-app/admin,capell-app/frontend');
         }
     }
 

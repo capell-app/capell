@@ -9,6 +9,7 @@ use Capell\Admin\Actions\Pages\ResolveContentLockRecordAction;
 use Capell\Admin\Actions\Pages\ResolvePageJourneyLanguageAction;
 use Capell\Admin\Support\AdminPanelEntrypoint;
 use Capell\Admin\Support\Filament\FilamentPanels;
+use Capell\Admin\Support\PanelAdmission;
 use Capell\Core\Contracts\Pageable;
 use Capell\Core\Contracts\Themes\PreviewsPageLikeRecords;
 use Capell\Core\Contracts\Themes\ThemePreviewRendererInterface;
@@ -108,7 +109,7 @@ final class PagePreviewController extends BaseController
         }
 
         abort_unless(
-            $actor->canAccessPanel(FilamentPanels::get(AdminPanelEntrypoint::panel())),
+            PanelAdmission::admits($actor, FilamentPanels::get(AdminPanelEntrypoint::panel())),
             SymfonyResponse::HTTP_FORBIDDEN,
         );
 

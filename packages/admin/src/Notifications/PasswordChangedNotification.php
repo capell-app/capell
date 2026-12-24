@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Notifications;
 
 use Capell\Admin\Support\Auth\AdminLoginLinks;
+use Capell\Core\Support\Dates\DisplayDate;
 use Illuminate\Bus\Queueable;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
@@ -29,7 +30,7 @@ final class PasswordChangedNotification extends Notification
 
         $message = (new MailMessage)
             ->subject((string) __('capell-admin::password_changed.subject', ['site' => $site]))
-            ->line((string) __('capell-admin::password_changed.intro', ['site' => $site, 'when' => now()->toDayDateTimeString()]));
+            ->line((string) __('capell-admin::password_changed.intro', ['site' => $site, 'when' => DisplayDate::dateTime(now())]));
 
         $resetUrl = $this->resetUrl();
 

@@ -143,7 +143,15 @@ final class SiteAccessQueryAllowList
                 // no site content and is a system provisioning operation.
                 'grantSuperAdminPermissions|$tenantModel::query()->pluck($this->modelKeyName($tenantModel))',
             ],
-            'packages/admin/src/Actions/Diagnostics/CheckAdminPanelAccessAction.php' => ['handle|$userModel::query()->limit(250)->get()->all()', 'handle|$roleModel::query()->where(\'name\', $roleName)->where(\'guard_name\', $guard)->pluck($rolePrototype->getKeyName())', 'handle|' . DB::class . '::table($pivotTable)->whereIn(\'role_id\', $roleIds)->where(\'model_type\', $userMorphType)->count()'],
+            'packages/admin/src/Actions/Diagnostics/CheckAdminPanelAccessAction.php' => ['handle|$userModel::query()->limit(250)->get()->all()', 'handle|$roleModel::query()->where(\'name\', $roleName)->where(\'guard_name\', $guard)->pluck($rolePrototype->getKeyName())', 'handle|' . DB::class . '::table($pivotTable)->whereIn(\'role_id\', $roleIds)->where(\'model_type\', $userMorphType)->count()',
+                // Inside a host's panel the doctor counts the people given a Capell role, on any site.
+                'embeddedAccess|' . RoleAssignment::class . '::query()->where(\'assignable_type\', $userPrototype->getMorphClass())->distinct()->limit(250)->pluck(\'assignable_id\')->all()',
+                'embeddedAccess|$userPrototype->newQuery()->whereKey($holders)->get()',
+            ],
+            // Reads only which site the opened record is on; the answer is dropped unless the person has a role there.
+            'packages/admin/src/Support/SitePermissionScopeResolver.php' => [
+                'openedRecordSiteId|$model::query()->withoutGlobalScopes()->where($resource::getRecordRouteKeyName() ?? (new $model())->getRouteKeyName(), $key)->first()',
+            ],
             // This authorised provisioning transaction locks its selected site, then
             // diffs only configured user morphs. Unrelated model pivots stay intact.
             'packages/admin/src/Actions/Sites/SyncSitePermissionsAction.php' => [

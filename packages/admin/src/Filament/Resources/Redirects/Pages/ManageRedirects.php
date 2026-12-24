@@ -108,7 +108,8 @@ class ManageRedirects extends ManageRecords
 
     protected function createAction(): CreateAction
     {
-        return CreateAction::make();
+        // Old addresses are often added several in a row.
+        return CreateAction::make()->createAnother();
     }
 
     #[Override]

@@ -19,6 +19,7 @@ use Capell\Admin\Filament\Components\Tables\Columns\IdentifierColumn;
 use Capell\Admin\Filament\Components\Tables\Columns\NameColumn;
 use Capell\Admin\Filament\Contracts\HasTableLayoutPreference;
 use Capell\Admin\Filament\Contracts\TableConfigurator;
+use Capell\Admin\Filament\ListKit\ListKit;
 use Capell\Admin\Filament\Resources\Blueprints\BlueprintResource;
 use Capell\Admin\Filament\Resources\Languages\LanguageResource;
 use Capell\Admin\Filament\Resources\Media\Actions\RepairMediaHealthBulkAction;
@@ -28,6 +29,7 @@ use Capell\Admin\Filament\Resources\Redirects\RedirectResource;
 use Capell\Admin\Filament\Resources\Themes\Tables\ThemesTable;
 use Capell\Admin\Filament\Resources\Themes\ThemeResource;
 use Capell\Admin\Support\AdminSurfaceLookup;
+use Capell\Admin\Support\Media\LibraryUploadRule;
 use Capell\Admin\Support\Media\MediaDisplay;
 use Capell\Admin\Support\Media\MediaOwnerUsage;
 use Capell\Admin\Support\Permissions\CapellAbility;
@@ -46,7 +48,6 @@ use Capell\Core\Models\Theme;
 use Capell\Core\Support\Browser\ClipboardScript;
 use Capell\Core\Support\Media\ExternalVideoUrl;
 use Capell\Core\Support\Media\MediaUse;
-use Capell\Core\Support\Media\StorableUploadRule;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Capell\Core\Support\Properties\PropertyMediaUsage;
 use Filament\Actions\Action;
@@ -92,6 +93,7 @@ class MediaTable implements TableConfigurator
             ->modifyQueryUsing(self::withTrackedUsageCount(...))
             ->columns($grid ? static::getGridColumns() : static::getTableColumns())
             ->filtersLayout(FiltersLayout::AboveContentCollapsible)
+            ->filtersFormSchema(ListKit::fewFilters(...))
             ->filters([
                 SelectFilter::make('collection_name')
                     ->label(__('capell-admin::table.collection'))
@@ -688,8 +690,10 @@ class MediaTable implements TableConfigurator
                     ->disk('local')
                     ->directory('media-replacements')
                     ->preventFilePathTampering()
-                    ->rule(new StorableUploadRule)
+                    ->rule(new LibraryUploadRule)
+                    ->maxSize(LibraryUploadRule::maximumKilobytes())
                     ->label(__('capell-admin::media.replacement_file'))
+                    ->helperText(__('capell-admin::media.upload_file_limit', ['limit' => LibraryUploadRule::maximumSize()]))
                     ->required(),
             ])
             ->action(function (Media $record, array $data): void {

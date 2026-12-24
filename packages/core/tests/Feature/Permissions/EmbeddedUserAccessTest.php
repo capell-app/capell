@@ -277,3 +277,17 @@ it('skips an unknown role value left in the table instead of failing', function 
 
     onSite($site, fn (): Expectation => expect(embeddedAccess()->roleNames($user))->toBe(['editor']));
 });
+
+it('counts a role given on every site for every site until one is chosen', function (): void {
+    [$siteA, $siteB] = Site::factory()->count(2)->create()->all();
+    $everywhere = hostUser();
+    embeddedAccess()->assignGlobally($everywhere, 'editor');
+    $onOneSite = hostUser();
+    embeddedAccess()->assignOnSite($onOneSite, $siteA, 'editor');
+
+    expect(onSite(null, fn (): array => embeddedAccess()->assignedSiteIds($everywhere)->sort()->values()->all()))
+        ->toBe([(int) $siteA->getKey(), (int) $siteB->getKey()])
+        ->and(onSite($siteB, fn (): array => embeddedAccess()->assignedSiteIds($everywhere)->all()))->toBe([(int) $siteB->getKey()])
+        // What a role on one site allows must not count anywhere until that site is chosen.
+        ->and(onSite(null, fn (): array => embeddedAccess()->assignedSiteIds($onOneSite)->all()))->toBe([]);
+});

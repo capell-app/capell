@@ -228,7 +228,7 @@ class TitleWithSlugInput
                     ->extraFieldWrapperAttributes([
                         'class' => 'page-title-with-slug-input',
                     ])
-                    ->columnSpan(fn (Component $component): int => ((int) RawState::of($component, 'language_id')) !== 0 ? 3 : 2)
+                    ->columnSpan(fn (Component $component): array => ['default' => 1, 'lg' => ((int) RawState::of($component, 'language_id')) !== 0 ? 3 : 2])
                     ->registerActions(self::resolveExtenderActions())
                     ->afterLabel(fn (FusedGroup $component): ?Schema => self::resolveAfterLabelSchema($component)),
 

@@ -6,6 +6,7 @@ use Capell\Core\Exceptions\UploadContentRefusedException;
 use Capell\Core\Models\Media;
 use Capell\Core\Models\Page;
 use Capell\Core\Support\Media\StorableUploadRule;
+use Capell\Core\Support\Media\UploadContentPolicy;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
@@ -90,3 +91,25 @@ it('keeps document types refused when a host adds them to the allow-list', funct
 
     expect($model->file_name)->toEndWith('.glb');
 });
+
+it('refuses a photo that does not open, in every upload box', function (string $name, string $contents): void {
+    $validator = Validator::make(
+        ['photo' => UploadedFile::fake()->createWithContent($name, $contents)],
+        ['photo' => [new StorableUploadRule]],
+    );
+
+    expect($validator->errors()->first('photo'))->toBe('"' . $name . '" was not uploaded: it is damaged or is not a photo. Open it on your computer, save it again as a JPG or PNG and upload that.');
+})->with([
+    'text' => ['notes.jpg', 'only words'],
+    'nothing' => ['empty.png', ''],
+    'the first bytes of a photo' => ['cut.JPEG', "\xFF\xD8\xFF\xE0"],
+]);
+
+it('accepts a photo that opens, and leaves kinds that PHP cannot read to the browser', function (string $name, string $contents): void {
+    expect(resolve(UploadContentPolicy::class)->refusalForUpload(UploadedFile::fake()->createWithContent($name, $contents)))->toBeNull();
+})->with([
+    'a photo' => fn (): array => ['photo.png', (string) UploadedFile::fake()->image('photo.png')->getContent()],
+    'a photo under the name of another kind' => fn (): array => ['photo.jpg', (string) UploadedFile::fake()->image('photo.png')->getContent()],
+    'a photo from a phone' => ['photo.heic', 'ftypheic'],
+    'a document' => ['notes.txt', 'only words'],
+]);

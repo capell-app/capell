@@ -15,6 +15,7 @@ use Capell\Core\Data\Marketplace\ExtensionLicenceDecisionData;
 use Capell\Core\Data\PackageData;
 use Capell\Core\Enums\ExtensionLicenceStatus;
 use Capell\Core\Facades\CapellCore;
+use Capell\Core\Support\Dates\DisplayDate;
 use Capell\Marketplace\Actions\AssertNoActiveMarketplaceOperationAction;
 use Capell\Marketplace\Actions\BuildMarketplaceSuitePresentationAction;
 use Capell\Marketplace\Actions\EvaluateMarketplaceEnvironmentReadinessAction;
@@ -767,7 +768,7 @@ final class MarketplaceExtensionDetailPage extends Page
         }
 
         try {
-            return CarbonImmutable::parse($releasedAt)->translatedFormat('j M Y');
+            return DisplayDate::date(CarbonImmutable::parse($releasedAt));
         } catch (Throwable) {
             return null;
         }

@@ -11,7 +11,7 @@
             </p>
             <p
                 class="mt-0.5 text-xs text-gray-600 dark:text-gray-400"
-                title="{{ $autosavedAt->translatedFormat('l j F Y, H:i') }}"
+                title="{{ \Capell\Core\Support\Dates\DisplayDate::dateTime($autosavedAt, weekday: true) }}"
             >
                 {{ __('capell-admin::scratch_drafts.history_autosave_body', ['time' => $autosavedAt->diffForHumans()]) }}
             </p>

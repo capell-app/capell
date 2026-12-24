@@ -219,6 +219,7 @@ it('refuses a page preview to somebody who may only look at the page', function 
 });
 
 it('offers the draft preview only to editors who may edit the page', function (): void {
+    app()->instance(ThemePreviewRendererInterface::class, Mockery::mock(ThemePreviewRendererInterface::class));
     $site = Site::factory()->withTranslations()->createOne();
     $page = Page::factory()->site($site)->withTranslations(languages: $site->language)->createOne(['visible_from' => now()->addWeek()]);
 

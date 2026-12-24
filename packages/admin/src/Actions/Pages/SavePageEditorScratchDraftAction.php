@@ -10,6 +10,7 @@ use Capell\Admin\Data\Pages\PageEditorScratchDraftResultData;
 use Capell\Admin\Enums\PageEditorLockOperation;
 use Capell\Admin\Enums\PageEditorScratchDraftStatus;
 use Capell\Core\Actions\EditorScratchDrafts\SaveEditorScratchDraftAction;
+use Capell\Core\Casts\OrderedJson;
 use Capell\Core\Models\EditorScratchDraft;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Carbon\CarbonImmutable;
@@ -85,12 +86,11 @@ final class SavePageEditorScratchDraftAction
         }
 
         $identity = $this->identity($input, $input->user);
-        $payload = json_encode($input->payload, JSON_THROW_ON_ERROR);
-        $hash = hash('sha256', $payload);
+        $hash = hash('sha256', json_encode($input->payload, JSON_THROW_ON_ERROR));
         $revision = (string) Str::uuid();
         $now = CarbonImmutable::now('UTC');
         $values = [
-            'payload' => $payload,
+            'payload' => OrderedJson::encode($input->payload),
             'content_hash' => $hash,
             'revision' => $revision,
             'previous_revision' => $input->expectedRevision,

@@ -161,7 +161,7 @@ return [
     'upload_credit_helper' => 'Who owns or licensed these files. Applied to every item in this upload.',
     'upload_files_field' => 'Files',
     'upload_files_helper' => 'Drag several files here at once, or browse for them. Each file can be up to :limit.',
-    'upload_file_not_a_photo' => '":file" was not uploaded: it is damaged or is not a photo. Open it on your computer, save it again as a JPG or PNG and upload that.',
+    'upload_file_limit' => 'Up to :limit.',
     'upload_file_too_large' => '":file" was not uploaded: it is over :limit. Make it smaller and upload it again.',
     'upload_files_or_video_required' => 'Choose files to upload or paste a video link.',
     'upload_modal_description' => 'Upload files, paste a video link, or both. You can change each item afterwards.',

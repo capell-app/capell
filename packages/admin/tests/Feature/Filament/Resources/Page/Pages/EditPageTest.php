@@ -28,6 +28,7 @@ use Capell\Admin\Support\Widgets\WidgetDiscovery;
 use Capell\Admin\Tests\Fixtures\Widgets\FormattedFieldFilamentWidget;
 use Capell\Core\Actions\Redirects\CreateAutomaticRedirectAction;
 use Capell\Core\Contracts\Pageable;
+use Capell\Core\Contracts\Themes\ThemePreviewRendererInterface;
 use Capell\Core\Enums\ContentStructure;
 use Capell\Core\Enums\PageTypeEnum;
 use Capell\Core\Enums\PublishVisibilityStateEnum;
@@ -391,7 +392,14 @@ it('renders the edit page without a canonical page url', function (): void {
         ->toBeNull();
 });
 
+it('offers no Preview when nothing installed can draw the page', function (): void {
+    Livewire::test(EditPage::class, ['record' => Page::factory()->pending()->createOne()->getRouteKey()])
+        ->assertSuccessful()
+        ->assertActionHidden('previewDraftPage');
+});
+
 it('offers Preview on draft and live pages', function (): void {
+    app()->instance(ThemePreviewRendererInterface::class, Mockery::mock(ThemePreviewRendererInterface::class));
     Route::get('/admin/preview/page/{page}', fn (): string => 'Preview')
         ->name('capell.admin.preview-page');
 

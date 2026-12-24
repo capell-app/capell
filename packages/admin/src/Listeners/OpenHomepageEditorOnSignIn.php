@@ -6,7 +6,9 @@ namespace Capell\Admin\Listeners;
 
 use Capell\Admin\Actions\Dashboard\ResolveFirstRunStateAction;
 use Capell\Admin\Data\Dashboard\FirstRunTaskData;
+use Capell\Admin\Filament\Pages\GuidedSetup;
 use Capell\Admin\Support\AdminPanelEntrypoint;
+use Capell\Core\Enums\Install\InstallMode;
 use Filament\Facades\Filament;
 use Filament\Panel;
 use Illuminate\Auth\Events\Login;
@@ -15,8 +17,9 @@ use Illuminate\Support\Facades\Auth;
 use Throwable;
 
 /**
- * First run ends in the homepage editor: until someone has edited the new site's home page,
- * signing in to the admin opens that page's editor instead of the dashboard. A link the person
+ * Signing in to a site nobody has set up opens guided setup. After that, first run ends in the
+ * homepage editor: until someone has edited the new site's home page, signing in to the admin
+ * opens that page's editor instead of the dashboard. A link the person
  * was already following (the session's intended URL) still wins.
  */
 final class OpenHomepageEditorOnSignIn
@@ -28,7 +31,9 @@ final class OpenHomepageEditorOnSignIn
         // Only a sign-in to the admin panel, on its own guard; a public or portal sign-in keeps its
         // own destination. A remembered session being restored is not a sign-in.
         $guard = Auth::guard($event->guard);
-        if (! $panel instanceof Panel
+        // In a host's panel the sign-in, and where it leads, are the host's.
+        if (InstallMode::isEmbedded()
+            || ! $panel instanceof Panel
             || $panel->getId() !== AdminPanelEntrypoint::PANEL
             || $event->guard !== $panel->getAuthGuard()
             || ($guard instanceof SessionGuard && $guard->viaRemember())
@@ -48,6 +53,12 @@ final class OpenHomepageEditorOnSignIn
         $guard->setUser($event->user);
 
         try {
+            if (config('capell-admin.dashboard.guided_setup.redirect', true) && GuidedSetup::isOwed()) {
+                session()->put('url.intended', GuidedSetup::getUrl());
+
+                return;
+            }
+
             $state = ResolveFirstRunStateAction::run($event->user);
         } catch (Throwable) {
             // A sign-in must never fail because the first-run checklist could not be read.

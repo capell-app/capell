@@ -69,7 +69,7 @@ This release removes options, screens and roles that overlapped, so people have 
 | --- | --- |
 | `--email`, `--name`, `--password`, `--user`, `--allow-demo-credentials` | `--admin-email`. A new account gets a generated password and the install ends with a one-time sign-in link. Later, `php artisan capell:user <email>` prints a sign-in link. |
 | `--fresh`, `--fresh=force` | `--force`, which deletes all tables and data and is refused when `APP_ENV` is production. |
-| `--customise`, `--sites`, `--languages` | The install asks the site name, site type and email. Sample content is one site and needs `--demo`. |
+| `--customise`, `--sites`, `--languages` | The install asks only for the email. Use `--site-type` and `--site-name` for the rest. Sample content is one site and needs `--demo`. |
 | `--minimal`, `--profile`, `--recommendation`, `--recommendation-action`, `--package-mode`, `--save-profile` | `--site-type`, or an explicit `--packages` list. |
 | `--all-packages` | `--packages=all`. |
 | `--spec`, `--publish` | `php artisan capell:site-spec-import <file> --overwrite-shared` after the install. To publish, run `php artisan capell:site-spec-import <file> --site=<id> --publish` again. |
@@ -526,7 +526,14 @@ Before you run `php artisan migrate` yourself, run `php artisan capell:doctor`. 
 
 Keep these files on a standalone install, where Capell needs them.
 
-The rule covers Core and Admin only. HTML Cache, Layout Builder, Payments and Publishing Studio have their own migrations that grant permissions in your tables, and those run when you install or upgrade the package. If a migration of this kind has already run, upgrading does not undo it.
+### Your own Users and Roles screens
+
+If your panel has a Users or Roles screen of its own, your policy for its model decides who may use it. Earlier releases put Capell's policy there instead, which let in only Capell's Administrators. While your application has no policy for the model, an upgraded install keeps that rule, so nobody gains access by upgrading. `php artisan capell:upgrade` and `php artisan capell:doctor` name the models this applies to.
+
+- To decide for yourself, add a policy, for example with `php artisan make:policy UserPolicy --model=User`. Capell then steps aside.
+- To have no policy, set `CAPELL_REFUSE_ACCOUNTS_WITHOUT_POLICY=false` in every environment. Filament then opens the screen to everybody who may enter the panel. If you published `config/capell-admin.php` before this setting existed, also add `'refuse_accounts_without_policy' => env('CAPELL_REFUSE_ACCOUNTS_WITHOUT_POLICY', true)` to its `embedded` section.
+
+The rule about migrations covers Core and Admin only. HTML Cache, Layout Builder, Payments and Publishing Studio have their own migrations that grant permissions in your tables, and those run when you install or upgrade the package. If a migration of this kind has already run, upgrading does not undo it.
 
 ## Why this future-proofs installs
 
