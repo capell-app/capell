@@ -14,6 +14,7 @@ use Capell\Core\Support\Media\BackendResolver;
 use Capell\Core\Support\Media\ExternalVideoUrl;
 use Capell\Core\Support\Media\MediaCropPresetRepository;
 use Capell\Core\Support\Media\ResolveLinkedVideoFileSize;
+use Capell\Core\Support\Publishing\MediaReviewGuard;
 use Illuminate\Validation\ValidationException;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
@@ -36,6 +37,8 @@ final class UpdateMediaAction
      */
     public function handle(Media $media, array $data): Media
     {
+        MediaReviewGuard::refuseUnreviewedChange($media, includingPastedLinks: true);
+
         $previousCropPresetNames = $media->getCropPresetNames();
         $usesSpatieImageEditing = $media->isImage() && resolve(BackendResolver::class)->isSpatie();
 

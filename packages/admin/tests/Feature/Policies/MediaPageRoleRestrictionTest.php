@@ -36,7 +36,7 @@ function mediaEditor(Site $site, bool $withRestrictedRole): User
     $actor = User::factory()->createOne();
     $actor->assignedSiteIds = collect([(int) $site->getKey()]);
 
-    foreach (['View:Media', 'ViewAny:Media', 'Update:Media', 'Delete:Media', 'Restore:Media', 'ForceDelete:Media', 'View:Page', 'ViewAny:Page', 'Update:Page'] as $permission) {
+    foreach (['View:Media', 'ViewAny:Media', 'Update:Media', 'Delete:Media', 'Restore:Media', 'ForceDelete:Media', 'View:Page', 'ViewAny:Page', 'Update:Page', 'Publish:Page'] as $permission) {
         Permission::findOrCreate($permission, 'web');
         $actor->givePermissionTo($permission);
     }
@@ -49,12 +49,11 @@ function mediaEditor(Site $site, bool $withRestrictedRole): User
 }
 
 it('refuses media changes on a page a blueprint role restriction closes to the editor', function (string $ability): void {
-    $actor = mediaEditor($this->site, withRestrictedRole: false);
-    test()->actingAs($actor);
-
     $restrictedTranslationMedia = Media::factory()
         ->model(Translation::factory()->translatable($this->restrictedPage)->create())
         ->createOne(['name' => 'Restricted translation image']);
+    $actor = mediaEditor($this->site, withRestrictedRole: false);
+    test()->actingAs($actor);
 
     expect(Gate::forUser($actor)->allows($ability, $this->restrictedMedia))->toBeFalse()
         ->and(Gate::forUser($actor)->allows($ability, $restrictedTranslationMedia))->toBeFalse()

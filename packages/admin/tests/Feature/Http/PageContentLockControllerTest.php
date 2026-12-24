@@ -64,8 +64,8 @@ it('rejects unknown and non-pageable content lock types', function (string $type
 it('authorizes the resolved record before refreshing its lock', function (): void {
     // A panel user passes panel admission, so the refusal comes from the record's own update policy.
     Role::findOrCreate('panel_user', 'web');
-    test()->actingAsRole('panel_user');
     $page = Page::factory()->createOne();
+    test()->actingAsRole('panel_user');
     expect(test()->authenticatedUser()->can('update', $page))->toBeFalse();
 
     post(route('capell-admin.api.pages.content-lock.heartbeat', ['page' => $page, 'type' => $page->getMorphClass()]))->assertForbidden();
@@ -77,8 +77,8 @@ it('authorizes the resolved record before refreshing its lock', function (): voi
 it('uses the resolved content site for permission scope instead of a caller supplied site', function (): void {
     // The admin API is held to the panel's authentication, so the caller must be able to use the panel.
     Role::findOrCreate('panel_user', 'web');
-    test()->actingAsRole('panel_user');
     $page = Page::factory()->createOne();
+    test()->actingAsRole('panel_user');
     Gate::before(fn (): bool => resolve(PermissionRegistrar::class)->getPermissionsTeamId() === $page->site_id);
     post(route('capell-admin.api.pages.content-lock.heartbeat', [
         'page' => $page,

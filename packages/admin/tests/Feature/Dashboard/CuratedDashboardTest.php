@@ -69,9 +69,9 @@ it('does not disclose setup issues in an unassigned site through a dashboard fil
     $actor->assignedSiteIds = collect([$owned->id]);
     Permission::findOrCreate('ViewAny:Page', 'web');
     $actor->givePermissionTo('ViewAny:Page');
-    test()->actingAs($actor);
     $page = Page::factory()->createOne(['site_id' => $foreign->id]);
     $page->pageUrls()->update(['status' => false]);
+    test()->actingAs($actor);
 
     expect(BuildDashboardAttentionAction::run($actor, $foreign->id))->toBe([]);
 });

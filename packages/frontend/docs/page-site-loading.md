@@ -89,6 +89,8 @@ A package that stores HTML should also listen for `FrontendSurrogateKeysInvalida
 
 Contributors receive the resolved `FrontendContextReader` and mutable `FrontendRuntimeManifestData`, letting add-ons contribute runtime flags while frontend remains safe to install on its own.
 
+A package that knows a page will hold a Livewire component should still say so here, so the theme can load the runtime where it wants it. When nobody did, `CompleteLivewireRuntimeAction` looks at the finished HTML and adds Livewire's styles and script to a page that holds a component without them. It runs before the response leaves the renderer, so a stored copy is as complete as the first visitor's page. Livewire's own automatic injection is too late for that: it runs after the middleware that stores the page.
+
 ## Pipeline steps (summary)
 
 - `SiteResolveStep`: resolves the site, language, domain, and canonical page-relative path from the full URL. It assigns that path to both `FrontendState::effectiveUrl()` and `FrontendState::relativePath()` and may redirect to the default site when enabled.

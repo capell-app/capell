@@ -99,6 +99,7 @@ final class RepairMediaHealthBulkAction
         return match ($reason) {
             'inaccessible' => (string) __('capell-admin::bulk_actions.media_repair_reason_inaccessible'),
             'unauthorized' => (string) __('capell-admin::bulk_actions.media_repair_reason_unauthorized'),
+            'needs_review' => (string) __('capell-admin::bulk_actions.media_repair_reason_needs_review'),
             'not_missing_alt' => (string) __('capell-admin::bulk_actions.media_repair_reason_not_missing_alt'),
             'not_an_image' => (string) __('capell-admin::bulk_actions.media_repair_reason_not_an_image'),
             'missing_language' => (string) __('capell-admin::bulk_actions.media_repair_reason_missing_language'),

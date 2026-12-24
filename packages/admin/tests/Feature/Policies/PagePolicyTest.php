@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Capell\Admin\Enums\CapellPermission;
 use Capell\Admin\Policies\PagePolicy;
+use Capell\Admin\Support\Pages\PagePublishSentinel;
 use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
@@ -84,15 +85,17 @@ it('requires the page permission and respects blueprint restrictions on individu
     string $permission,
 ): void {
     $type = Blueprint::factory()->page()->create();
-    $restrictedPage = Page::factory()->for($this->site)->create(['blueprint_id' => $type->id]);
+    $restrictedPage = Page::factory()->for($this->site)->create(['blueprint_id' => $type->id, 'visible_from' => PagePublishSentinel::draftValue()]);
+    // Taking down or bringing back a page visitors see also needs the publish right; see the next test.
+    $page = Page::factory()->for($this->site)->create(['visible_from' => PagePublishSentinel::draftValue()]);
     $restrictedRole = Role::findOrCreate('restricted-page-role');
     $type->roleRestrictions()->create(['role_id' => $restrictedRole->getKey()]);
 
-    expect($this->user->can($ability, $this->page))->toBeFalse();
+    expect($this->user->can($ability, $page))->toBeFalse();
 
     $this->user->givePermissionTo($permission);
 
-    expect($this->user->can($ability, $this->page))->toBeTrue()
+    expect($this->user->can($ability, $page))->toBeTrue()
         ->and($this->user->can($ability, $restrictedPage))->toBeFalse();
 })->with([
     'view' => ['view', 'View:Page'],
@@ -104,6 +107,20 @@ it('requires the page permission and respects blueprint restrictions on individu
     'permanent delete' => ['forceDelete', 'ForceDelete:Page'],
     'replicate' => ['replicate', 'Replicate:Page'],
     'export' => ['export', CapellPermission::ExportPage->name()],
+]);
+
+it('needs the publish right as well to take down or bring back a page visitors see', function (string $ability, string $permission): void {
+    $this->user->givePermissionTo('Update:Page', $permission);
+
+    expect($this->user->can($ability, $this->page))->toBeFalse();
+
+    $this->user->givePermissionTo(Permission::findOrCreate(CapellPermission::PublishPage->name()));
+
+    expect($this->user->can($ability, $this->page))->toBeTrue();
+})->with([
+    'delete' => ['delete', 'Delete:Page'],
+    'restore' => ['restore', 'Restore:Page'],
+    'permanent delete' => ['forceDelete', 'ForceDelete:Page'],
 ]);
 
 it('allows record viewing with the collection-view permission alone', function (): void {

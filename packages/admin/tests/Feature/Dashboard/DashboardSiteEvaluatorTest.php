@@ -116,9 +116,6 @@ it('keeps language filtering within explicit site access without losing authoris
     $actor->assignRoleForSite($first, 'language-dashboard-editor');
     $actor->assignRoleForSite($second, 'language-dashboard-editor');
 
-    $registrar->setPermissionsTeamId($first->id);
-    test()->actingAs($actor);
-
     Schema::table('pages', function (Blueprint $table): void {
         $table->unsignedBigInteger('workspace_id')->default(0);
     });
@@ -133,6 +130,9 @@ it('keeps language filtering within explicit site access without losing authoris
         Translation::withoutEvents(fn () => Translation::factory()->translatable($page)->createOne(['language_id' => $language->id, 'workspace_id' => 42]));
         $pages[] = $page;
     }
+
+    $registrar->setPermissionsTeamId($first->id);
+    test()->actingAs($actor);
 
     $originalScopes = Page::getAllGlobalScopes();
     $originalTranslationScopes = Translation::getAllGlobalScopes();

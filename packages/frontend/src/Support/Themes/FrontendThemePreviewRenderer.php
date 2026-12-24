@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Capell\Frontend\Support\Themes;
 
+use Capell\Core\Contracts\Pageable;
+use Capell\Core\Contracts\Themes\PreviewsPageLikeRecords;
 use Capell\Core\Contracts\Themes\ThemePreviewRendererInterface;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Layout;
@@ -21,11 +23,12 @@ use Capell\Frontend\Support\State\FrontendState;
 use Capell\Frontend\Support\View\ThemeChainResolver;
 use Capell\Frontend\Support\View\ThemeViewRegistrar;
 use Illuminate\Contracts\Support\Responsable;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Override;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
-final class FrontendThemePreviewRenderer implements ThemePreviewRendererInterface
+final class FrontendThemePreviewRenderer implements PreviewsPageLikeRecords, ThemePreviewRendererInterface
 {
     #[Override]
     public function render(
@@ -35,15 +38,27 @@ final class FrontendThemePreviewRenderer implements ThemePreviewRendererInterfac
         ?Language $language = null,
         ?SiteDomain $siteDomain = null,
     ): SymfonyResponse {
+        return $this->renderRecord($theme, $site, $page, $language, $siteDomain);
+    }
+
+    #[Override]
+    public function renderRecord(
+        Theme $theme,
+        Site $site,
+        Model&Pageable $record,
+        ?Language $language = null,
+        ?SiteDomain $siteDomain = null,
+    ): SymfonyResponse {
         return resolve(FrontendState::class)->preserving(
-            fn (): SymfonyResponse => $this->renderPreview($theme, $site, $page, $language, $siteDomain),
+            fn (): SymfonyResponse => $this->renderPreview($theme, $site, $record, $language, $siteDomain),
         );
     }
 
+    /** @param  Model&Pageable<covariant Model>  $page */
     private function renderPreview(
         Theme $theme,
         Site $site,
-        Page $page,
+        Model&Pageable $page,
         ?Language $language,
         ?SiteDomain $siteDomain,
     ): SymfonyResponse {
@@ -63,7 +78,7 @@ final class FrontendThemePreviewRenderer implements ThemePreviewRendererInterfac
             && $suppliedTranslation->language_id === $language->getKey();
 
         $relations = [
-            'ancestors.translations',
+            ...($page::hasPageHierarchy() ? ['ancestors.translations'] : []),
             'blueprint',
             'canonicalPage.pageUrls',
             'image',
@@ -108,10 +123,11 @@ final class FrontendThemePreviewRenderer implements ThemePreviewRendererInterfac
         return $response;
     }
 
+    /** @param  Model&Pageable<covariant Model>  $page */
     private function seedPreviewContext(
         Theme $theme,
         Site $site,
-        Page $page,
+        Model&Pageable $page,
         Language $language,
         Layout $layout,
         ?SiteDomain $siteDomain,
@@ -146,8 +162,8 @@ final class FrontendThemePreviewRenderer implements ThemePreviewRendererInterfac
     }
 
     /**
-     * @param  Relation<PageUrl, Page, ?PageUrl>  $query
-     * @return Relation<PageUrl, Page, ?PageUrl>
+     * @param  Relation<PageUrl, Model, ?PageUrl>  $query
+     * @return Relation<PageUrl, Model, ?PageUrl>
      */
     private function enabledPageUrlForLanguage(Relation $query, Language $language): Relation
     {
@@ -155,8 +171,8 @@ final class FrontendThemePreviewRenderer implements ThemePreviewRendererInterfac
     }
 
     /**
-     * @param  Relation<Translation, Page, ?Translation>  $query
-     * @return Relation<Translation, Page, ?Translation>
+     * @param  Relation<Translation, Model, ?Translation>  $query
+     * @return Relation<Translation, Model, ?Translation>
      */
     private function translationForLanguage(Relation $query, Language $language): Relation
     {

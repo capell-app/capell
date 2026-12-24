@@ -149,7 +149,7 @@ it('refuses a real page URL editor a forged re-point to another site and keeps t
     $user = new RealSiteScopedAdminResourceUser;
     $user->forceFill(['name' => 'URL editor', 'email' => fake()->unique()->safeEmail(), 'password' => bcrypt('password')])->save();
 
-    foreach (['ViewAny:PageUrl', 'View:PageUrl', 'Update:PageUrl', 'Create:PageUrl', 'ViewAny:Page', 'View:Page', 'Update:Page'] as $permission) {
+    foreach (['ViewAny:PageUrl', 'View:PageUrl', 'Update:PageUrl', 'Create:PageUrl', 'ViewAny:Page', 'View:Page', 'Update:Page', 'Publish:Page'] as $permission) {
         $user->givePermissionTo(Permission::findOrCreate($permission, 'web'));
     }
 

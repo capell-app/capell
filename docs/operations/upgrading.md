@@ -397,6 +397,12 @@ The dashboard Capell info widget also links to the Upgrades page so the upgrade 
 
 An earlier upgrade could create the Author role with nothing but the permissions for page addresses, so Authors could not open pages or media. A site without an Author role now gets the full one. The upgrade never changes an Author role that is already there, because it cannot tell whether someone chose those permissions. When yours holds only page addresses, the upgrade output says so. If you did not set it up that way, open **Roles**, edit **Author** and choose **Reset permissions**.
 
+## An Author role that can publish
+
+Authors write, and an editor publishes. An Author role that already has **Publish** ticked for pages keeps it when you upgrade, because someone may have chosen that. Changes made with it to live pages, and to the pictures on them, reach visitors at once. The upgrade output names the role when this is so.
+
+To have an Author's changes wait for an editor, open **Roles**, edit **Author** and untick **Publish** for pages. **Reset permissions** does the same and also puts the rest of the role back to Capell's defaults. A role of your own follows the same tick box.
+
 ## Package permissions for Authors and Editors
 
 A package can add a permission to the Author or Editor role. `php artisan capell:upgrade` gives the same permission to Administrator, so run it whenever you install or update a package. Until it has run, an Administrator may do less than an Editor, and so cannot change an Editor's account. **Reset permissions** on the Roles screen keeps a permission the role holds from a package, and never adds one. Administrator also keeps any package permission that Editor or Author still holds. A permission an owner added by hand goes, unless a package lists it without saying which roles it is for.
@@ -492,11 +498,12 @@ the packaged copy is used by installed split packages.
 ## Standard flow
 
 ```bash
-composer update capell-app/core                    # core
-composer update 'capell-app/*'                     # core + every approved package
+composer update 'capell-app/*' -W                  # core + every approved package
 php artisan capell:upgrade --dry-run               # interactive CLI preview
 php artisan capell:upgrade                         # interactive CLI apply
 ```
+
+Core, Admin and Marketplace move together. Naming Core alone can leave every package at the version you have, without an error.
 
 The admin/manual fallback commands skip confirmations and match what the Upgrades page shows. For unattended runs and automatic requirement reconciliation, also pass `--no-interaction`:
 

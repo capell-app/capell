@@ -135,7 +135,8 @@ final class BuildMediaUsageItemsAction
 
     private function modelTitle(Model $model): string
     {
-        $name = $model->getAttribute('name');
+        // Not everything that uses a picture has a name: an address does not.
+        $name = $model->hasAttribute('name') ? $model->getAttribute('name') : null;
 
         if (filled($name)) {
             return (string) $name;

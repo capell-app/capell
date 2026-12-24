@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace Capell\Core\Support\Media;
 
 use Capell\Core\Models\Media;
+use Capell\Core\Models\Site;
+use Capell\Core\Support\TableName;
+use Illuminate\Database\Eloquent\Model;
 use Spatie\MediaLibrary\Support\PathGenerator\PathGeneratorFactory;
 use Throwable;
 
@@ -34,18 +37,9 @@ final class MediaLinkedInText
      */
     public static function keysAmong(iterable $media, ?string &$unreadable = null): array
     {
-        /** @var array<string, array<int, string>> $names file names without extension, by folder then media key */
-        $names = [];
-        $keys = [];
-
-        foreach ($media as $file) {
-            $paths = PathGeneratorFactory::create($file);
-            $keys[] = (int) $file->getKey();
-
-            foreach ([$paths->getPath($file), $paths->getPathForConversions($file), $paths->getPathForResponsiveImages($file)] as $folder) {
-                $names[trim($folder, '/')][(int) $file->getKey()] = self::withoutExtension($file->file_name);
-            }
-        }
+        $media = is_array($media) ? $media : iterator_to_array($media, false);
+        $keys = array_values(array_map(static fn (Media $file): int => (int) $file->getKey(), $media));
+        $names = self::names($media);
 
         if ($names === []) {
             return [];
@@ -66,6 +60,64 @@ final class MediaLinkedInText
         }
 
         return array_keys($found);
+    }
+
+    /**
+     * The records whose text links to the file. A link in a setting, which has no record, is on the site itself, and
+     * so is one that cannot be ruled out because a table cannot be read.
+     *
+     * @return iterable<Model>
+     */
+    public static function recordsLinkingTo(Media $media): iterable
+    {
+        $names = self::names([$media]);
+        $table = null;
+        $found = [];
+        $isOnSite = false;
+
+        try {
+            foreach (StoredText::rows($table) as [$key, $text]) {
+                if (self::keysIn($text, $names) !== []) {
+                    $found[(string) $table][] = $key;
+                }
+            }
+        } catch (Throwable $throwable) {
+            report($throwable);
+            $isOnSite = true;
+        }
+
+        foreach ($found as $name => $keys) {
+            $model = StoredText::modelFor($name);
+
+            if ($model instanceof Model) {
+                yield from $model->newQueryWithoutScopes()->whereKey(array_values(array_unique($keys)))->get();
+            } else {
+                $isOnSite = $isOnSite || $name === TableName::physical('settings');
+            }
+        }
+
+        if ($isOnSite) {
+            yield from Site::query()->withoutGlobalScopes()->get();
+        }
+    }
+
+    /**
+     * @param  array<array-key, Media>  $media
+     * @return array<string, array<int, string>> file names without extension, by folder then media key
+     */
+    private static function names(array $media): array
+    {
+        $names = [];
+
+        foreach ($media as $file) {
+            $paths = PathGeneratorFactory::create($file);
+
+            foreach ([$paths->getPath($file), $paths->getPathForConversions($file), $paths->getPathForResponsiveImages($file)] as $folder) {
+                $names[trim($folder, '/')][(int) $file->getKey()] = self::withoutExtension($file->file_name);
+            }
+        }
+
+        return $names;
     }
 
     /**
