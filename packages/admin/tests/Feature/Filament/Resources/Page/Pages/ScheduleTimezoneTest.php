@@ -6,11 +6,14 @@ use Capell\Admin\Contracts\Pages\PageTableStatusResolver;
 use Capell\Admin\Filament\Livewire\PublishStatusPanel;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Filament\Resources\Pages\Pages\ListPages;
+use Capell\Admin\Filament\Resources\Sites\Pages\EditSite;
 use Capell\Admin\Support\Pages\PagePublishSentinel;
+use Capell\Admin\Support\Publishing\ScheduleTime;
 use Capell\Core\Enums\PublishVisibilityStateEnum;
 use Capell\Core\Models\Page;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Carbon\CarbonImmutable;
+use Filament\Forms\Components\Select;
 use Livewire\Livewire;
 
 uses(CreatesAdminUser::class)->group('page');
@@ -62,6 +65,37 @@ it('does not mention the clocks around a change that leaves the time alone', fun
         ->assertMountedActionModalSee('Europe/London')
         ->assertMountedActionModalDontSee('The clocks');
 })->with(['2027-03-28 00:59', '2027-03-28 02:00', '2027-10-31 00:59', '2027-10-31 02:00']);
+
+it('schedules in the time zone the owner chose on the site screen, which wins over the configuration', function (): void {
+    $page = pageInZone('America/New_York', PagePublishSentinel::draftValue());
+    $page->site->update(['admin' => ['require_translations' => []]]);
+
+    Livewire::test(EditSite::class, ['record' => $page->site->getRouteKey()])
+        ->assertFormFieldExists('admin.timezone', checkFieldUsing: static fn (Select $field): bool => $field->getPlaceholder() === 'Not chosen: America/New_York is used')
+        ->fillForm(['admin.timezone' => 'Mars/Olympus'])
+        ->call('save')
+        ->assertHasFormErrors(['admin.timezone'])
+        ->fillForm(['admin.timezone' => 'Europe/London'])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->mountAction('schedulePublish')
+        ->assertMountedActionModalSee('Times are in the Europe/London')
+        ->fillForm(['publish_at' => '2027-06-12 09:00'])
+        ->callMountedAction()
+        ->assertHasNoFormErrors();
+
+    expect($page->refresh()->visible_from?->utc()->format('Y-m-d H:i'))->toBe('2027-06-12 08:00');
+
+    Livewire::test(EditSite::class, ['record' => $page->site->getRouteKey()])
+        ->assertFormSet(['admin.timezone' => 'Europe/London'])
+        ->fillForm(['admin.timezone' => null])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect(ScheduleTime::zoneFor($page->refresh()->load('site')))->toBe('America/New_York');
+});
 
 it('refuses only a time that has passed in the site time zone', function (string $zone, string $passed, string $upcoming): void {
     $page = pageInZone($zone, PagePublishSentinel::draftValue());
