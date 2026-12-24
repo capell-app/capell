@@ -377,6 +377,39 @@ it('follows a stored redirect whatever the spelling, in one step', function (): 
         ->and($response->headers->get('Location'))->toBe(ONE_ADDRESS_HOST . '/about-us');
 });
 
+it('takes no stored redirect that leads back to the path asked for', function (string $from, string $to, string $state, int $status): void {
+    [$site, $english] = oneAddressSite();
+    $page = $state === 'list'
+        ? oneAddressPage($site, $english, '/topics/*', ['slug' => UrlParamTypeEnum::String->value])
+        : oneAddressPage($site, $english, $to);
+    // Written by the owner, so it belongs to no page and stays when one is deleted.
+    PageUrl::factory()->site($site)->language($english)->type(UrlTypeEnum::Redirect)->createOne([
+        'url' => $from,
+        'target_url' => $to,
+        'status_code' => 301,
+        'is_manual' => true,
+    ]);
+
+    match ($state) {
+        'deleted' => $page->delete(),
+        'switched off' => $page->pageUrls()->where('url', $to)->update(['status' => false]),
+        default => null,
+    };
+
+    expect(oneAddressVisit($to)->getStatusCode())->toBe($status)
+        ->and(oneAddressVisit($to . '?page=2')->getStatusCode())->toBe($status);
+
+    if ($state === 'list') {
+        // The redirect itself still works.
+        expect(oneAddressLocation(oneAddressVisit($from)))->toBe(ONE_ADDRESS_HOST . $to);
+    }
+})->with([
+    'an item of a list page' => ['/topics/Laravel', '/topics/laravel', 'list', 200],
+    'an item with an accent' => ['/topics/cafe', '/topics/caf%C3%A9', 'list', 200],
+    'a deleted page' => ['/Topics', '/topics', 'deleted', 410],
+    'an address that is switched off' => ['/Topics', '/topics', 'switched off', 404],
+]);
+
 it('prefers a page at another spelling to a redirect for the whole site', function (): void {
     [$site, $english] = oneAddressSite();
     oneAddressPage($site, $english, '/about-us');

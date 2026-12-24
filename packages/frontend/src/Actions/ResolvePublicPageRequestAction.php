@@ -165,11 +165,32 @@ final class ResolvePublicPageRequestAction
         // A page that is not shown at its own address leaves the path as typed to the wildcard page above it.
         $resolution = $ownAddress->isWildcard ? $this->resolveAsWritten($ownInput, $pageUrl) : $this->resolveAtPath($ownInput, $pageUrl);
 
+        // A stored redirect from one spelling to another would send this path to itself.
+        if ($resolution->redirect instanceof RedirectResponse && $this->leadsBack($input, $resolution->redirect)) {
+            return new PageResolutionData(page: null);
+        }
+
         if (! $resolution->page instanceof Pageable || ! $input->redirectToOwnAddress || $input->revisionPageId !== null) {
             return $resolution;
         }
 
         return new PageResolutionData(page: null, redirect: $this->movedTo($input, $this->onRequestedDomain($input->site, $input->language, $ownAddress->url)));
+    }
+
+    /** Whether the redirect names the path that was asked for, with or without a query. */
+    private function leadsBack(PublicPageResolutionInputData $input, RedirectResponse $redirect): bool
+    {
+        $target = $redirect->getTargetUrl();
+        $requested = $this->onRequestedDomain($input->site, $input->language, $input->url);
+        $host = parse_url($target, PHP_URL_HOST);
+
+        if (is_string($host) && strcasecmp($host, (string) (parse_url($requested, PHP_URL_HOST) ?: $input->request?->getHost())) !== 0) {
+            return false;
+        }
+
+        $path = static fn (string $url): string => PageUrlSpelling::encoded(PageUrlSpelling::singleSlashes((string) preg_replace('~^(?:[a-z][a-z0-9+.-]*:)?//[^/?#]*|[?#].*$~is', '', $url)));
+
+        return $path($target) === $path($requested);
     }
 
     /**
