@@ -31,7 +31,8 @@ final class StagedCopies
         }
 
         $copy = $page->refresh()->replicate()->forceFill(['uuid' => $page->uuid, 'workspace_id' => self::WORKSPACE]);
-        $copy->saveQuietly();
+        // The words are in rows of their own, and the clock can go on between the two. Here it always does.
+        $copy->setUpdatedAt(now()->subSecond())->saveQuietly();
 
         foreach ($page->translations()->get() as $translation) {
             $translation->replicate()->forceFill(['translatable_id' => $copy->getKey(), 'workspace_id' => self::WORKSPACE])->saveQuietly();

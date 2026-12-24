@@ -8,6 +8,7 @@ use Capell\Core\Casts\OrderedJson;
 use Capell\Core\Concerns\HasCapellMedia;
 use Capell\Core\Concerns\HasCapellTable;
 use Capell\Core\Contracts\Media\HasMediaContract;
+use Capell\Core\Contracts\PageDrafts\PageDraftPart;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
@@ -24,7 +25,7 @@ use Spatie\MediaLibrary\HasMedia;
  *
  * Only the admin reads it. What visitors get never does: not the pages, search, the sitemap, feeds or stored pages.
  *
- * Each part belongs to the package whose editor makes it. A picture added to the draft is a file of the draft itself
+ * A {@see PageDraftPart} puts each part live. A picture added to the draft is a file of the draft itself
  * until it is published.
  *
  * @property int $id

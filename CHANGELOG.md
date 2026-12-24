@@ -29,19 +29,6 @@ the `Update Changelog` workflow.
 - Adding, changing and importing redirects needs the permission to delete them, which of the roles Capell creates only Administrators have. A role of your own that manages redirects without it needs **Delete** ticked for page URLs. Editors can still redirect a page's old address when they change it.
 - A redirect's source address with a space in it is refused, because no visitor's browser asks for it that way. Type `%20` where the space goes.
 - An extension you add works at once for the people it is for. Author, Editor and Administrator receive the permissions it declares for them when it is installed, not at the next upgrade, and Capell tells you who can now use it. Adding an extension changes nothing for your other extensions, gives nothing back when you add the same one again, and never changes your own roles. A default role you renamed in `capell.roles` is served too. An extension cannot give a default role one of Capell's own permissions.
-- The admin and public pages of Capell's own packages work on PostgreSQL 16 and later. Before:
-    - Every admin page and the home page stopped with an error, because the query for a site's default domain has no meaning there.
-    - The media list, and pages that use media, failed for the same kind of reason.
-    - Searching a list for a word failed wherever the list also shows record numbers.
-    - Visits after the first in five minutes were not counted, and the dashboard could not add up earlier days.
-    - The notifications table was created with a column the notification bell cannot read.
-    - Searches in the admin found a name only in the exact case it was typed.
-
-    `php artisan capell:upgrade`, or the ordinary `migrate`, changes five column types on an existing PostgreSQL site; there is nothing to run by hand. The other databases keep their columns and results. The default theme also installs companion packages, and public pages that use them can still fail on PostgreSQL until those packages are corrected.
-
-- When several requests claim one idempotency key at the same moment, one gets it and the others are told it is in progress, on every database. They often got a deadlock or "database is locked" error instead. A claim made inside your own transaction still passes such an error on, because the database may have undone your work too.
-- The language filter on the Pages list offers every language on the **All** tab. With more than one site it was empty there.
-
 - Core, Admin and Marketplace now update together: run `composer update 'capell-app/*' -W`. Naming Core alone keeps the versions you have. If Composer says Core conflicts with an older Admin or Marketplace while you add an extension, run that command first.
 - An extension whose install failed part of the way gives its permissions to Author, Editor and Administrator when you install it again and it succeeds.
 - A first install asks only for your email. The sign-in link then opens **Set up your site**, which asks for the site's name once and writes it on the home page, in the browser tab and in search results. `--site-name` and `--site-type` still work, and so does an install without questions.
@@ -58,6 +45,7 @@ the `Update Changelog` workflow.
 - Publishing Studio 1.0.68 and earlier would say that your page was saved to a workspace, or send it for review, when the editor had refused to save it. This release does not install beside them, so update Publishing Studio together with it. The editor also keeps your words now, whatever a package says. When somebody else changed the copy in the workspace, the editor asks after a reload before your words replace theirs.
 - An answer to "A newer version has been saved" only covers the changes it asked about. When you typed in another tab meanwhile, both are kept. **Restore changes** says when the page was saved after them and names the photos and languages your next save would take off.
 - With a page open in two tabs, the older tab no longer saves over what you saved in the other. It says when you saved there, keeps your words, and asks which version to use once you reload. A photo you added in the other tab stays until you choose.
+- Saving a copy in a workspace is no longer refused for no reason. While the page's **History** was still empty, the editor could say that somebody had saved the copy after you opened it when nobody had.
 - A draft sent for review no longer says that it has no translations and no active address when it has both.
 - A page made by a package, such as Blog's list of articles, shows the name of its page type and can be published. It showed a number and refused.
 - The page editor no longer offers **Unavailable widget** as a block to add. It stands in for a block whose extension is gone, and those keep their place and their words. Block templates leave out blocks that a site does not offer.
@@ -208,6 +196,20 @@ the `Update Changelog` workflow.
 - Text pasted from Word keeps its lists as lists. A main heading in pasted text becomes a second-level one, and a message says how many pictures were not copied, instead of leaving them broken on the page.
 - `capell:upgrade` now records each installed extension's new Composer version, so updated extensions are no longer listed under Extensions as "Needs attention" with files that no longer match their record. Sites already showing this clear it on their next upgrade.
 - With a package installed that can stage page edits, an editor who can update a live, scheduled or expired page but not publish it can no longer delete, restore, force delete or move it from the Pages list, change its properties or terms through the agent tools, or edit, delete or point a URL at it from the URLs manager, including the automatic redirect a slug change leaves behind (which could otherwise be turned into one of its web addresses). Deleting, moving or renaming (a new slug) a never-published page is refused too while a page visitors see sits beneath it, because that takes the live page down or changes its address. The check now sits where addresses are rewritten (the URL rewrite and the page's delete, restore and parent hooks roll back or refuse), not only at each form, so a route that does not know about the review guard is still refused; the page editor shows a message instead. Restoring an earlier version from the History drawer or the activity log is refused too when it would put the page back on the web, or give it a slug or parent that would move the live pages beneath it. The page policy and the move and agent checks now ask the same review guard as the page editor. Without such a package nothing changes.
+- For extension developers: a page, article or event now has one draft that packages can share. Implement `PageDraftPart` to keep changes in it and put them live. Everything in a draft goes live in one transaction, or nothing does.
+- The admin and public pages of Capell's own packages work on PostgreSQL 16 and later. Before:
+    - Every admin page and the home page stopped with an error, because the query for a site's default domain has no meaning there.
+    - The media list, and pages that use media, failed for the same kind of reason.
+    - Searching a list for a word failed wherever the list also shows record numbers.
+    - Visits after the first in five minutes were not counted, and the dashboard could not add up earlier days.
+    - The notifications table was created with a column the notification bell cannot read.
+    - Searches in the admin found a name only in the exact case it was typed.
+
+    `php artisan capell:upgrade`, or the ordinary `migrate`, changes five column types on an existing PostgreSQL site; there is nothing to run by hand. The other databases keep their columns and results. The default theme also installs companion packages, and public pages that use them can still fail on PostgreSQL until those packages are corrected.
+
+- When several requests claim one idempotency key at the same moment, one gets it and the others are told it is in progress, on every database. They often got a deadlock or "database is locked" error instead. A claim made inside your own transaction still passes such an error on, because the database may have undone your work too.
+- The language filter on the Pages list offers every language on the **All** tab. With more than one site it was empty there.
+
 - An erasure receipt's retained records accept a lower-case canonical UUID as well as a positive integer id, so packages whose records use UUID keys can report what they kept. Any other string, including upper-case, braced or nil UUIDs, is refused.
 - Permanently deleting a site is refused while a package holds records that must be kept, such as form submissions under legal hold, which the database would otherwise delete with the site. Packages report such records by tagging a `Capell\Core\Contracts\Privacy\RetainsSiteRecords` implementation with `RetainsSiteRecords::TAG`. The site policy also denies `forceDelete` in that case.
 
