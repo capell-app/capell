@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace Capell\Core\Support\EditorScratchDrafts;
 
-use Capell\Core\Models\EditorScratchDraft;
-use Capell\Core\Models\PageDraft;
-use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Http\UploadedFile;
@@ -20,10 +17,9 @@ use Illuminate\Support\Facades\Storage;
  */
 final class EditorDraftImages
 {
-    public const string DIRECTORY = 'editor-draft-images';
+    use PrunesUnusedDraftFiles;
 
-    /** A copy this new may belong to a draft that is about to be stored. */
-    private const int MINIMUM_AGE_MINUTES = 60 * 24;
+    public const string DIRECTORY = 'editor-draft-images';
 
     public function store(UploadedFile $image, Authenticatable $user): ?string
     {
@@ -71,34 +67,6 @@ final class EditorDraftImages
     public function readStream(string $path): mixed
     {
         return $this->disk()->readStream($path);
-    }
-
-    /** Deletes the copies no draft uses any more, whichever way their draft went. */
-    public function prune(?CarbonImmutable $now = null): int
-    {
-        $before = ($now ?? CarbonImmutable::now('UTC'))->subMinutes(self::MINIMUM_AGE_MINUTES)->getTimestamp();
-        $deleted = 0;
-
-        foreach ($this->disk()->allFiles(self::DIRECTORY) as $path) {
-            if ($this->disk()->lastModified($path) > $before) {
-                continue;
-            }
-
-            $name = '%' . basename($path) . '%';
-            if (EditorScratchDraft::query()->whereLike('payload', $name)->exists()) {
-                continue;
-            }
-
-            if (PageDraft::query()->whereLike('parts', $name)->exists()) {
-                continue;
-            }
-
-            if ($this->disk()->delete($path)) {
-                $deleted++;
-            }
-        }
-
-        return $deleted;
     }
 
     private function directory(Authenticatable $user): string

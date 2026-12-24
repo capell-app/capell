@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace Capell\Admin\Support\PageDrafts;
 
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
+use Capell\Admin\Support\Pages\RecordSaves;
 use Capell\Core\Actions\GetResourceFromBlueprintAction;
 use Capell\Core\Contracts\PageDrafts\PageDraftPart;
+use Capell\Core\Models\Contracts\Translatable;
+use DateTimeInterface;
 use Filament\Resources\Resource;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
@@ -18,6 +21,12 @@ use Override;
 final class PageFormDraftPart implements PageDraftPart
 {
     public const string KEY = 'form';
+
+    /** Stored with a form, never part of it: the page's latest recorded version when the form was loaded. */
+    public const string VERSION_KEY = '_capell_page_version';
+
+    /** Stored for a record that records no versions, such as an article: when it was last saved. */
+    public const string SAVED_AT_KEY = '_capell_record_saved_at';
 
     #[Override]
     public function key(): string
@@ -34,9 +43,17 @@ final class PageFormDraftPart implements PageDraftPart
     #[Override]
     public function changedSince(Model $record, array $part): array
     {
-        $live = PageSavedState::of($record, lock: true);
+        $openedAt = $part[self::VERSION_KEY] ?? null;
+        // The newest rows are locked: a plain read in this transaction may show older ones.
+        $version = (int) RecordSaves::versionsAfter($record, 0)->orderByDesc('aggregate_version')->lockForUpdate()->value('aggregate_version');
 
-        return $live->isNewerThan($part, null) ? [$live->version . '-' . $live->savedAt => $this->name()] : [];
+        if (is_int($openedAt) && ($openedAt > 0 || $version > 0)) {
+            return $version > $openedAt ? ['version-' . $version => $this->name()] : [];
+        }
+
+        $savedAt = $this->savedAt($record);
+
+        return is_int($part[self::SAVED_AT_KEY] ?? null) && $savedAt !== $part[self::SAVED_AT_KEY] ? ['time-' . $savedAt => $this->name()] : [];
     }
 
     #[Override]
@@ -59,5 +76,15 @@ final class PageFormDraftPart implements PageDraftPart
 
         $form->mount($record->getRouteKey());
         $form->writeDraftToPage();
+    }
+
+    /** When the record or its text was last saved: a change to the text alone leaves the record's own time as it was. */
+    private function savedAt(Model $record): int
+    {
+        $text = $record instanceof Translatable
+            ? $record->translations()->latest('updated_at')->lockForUpdate()->first()?->getAttribute('updated_at')
+            : null;
+
+        return max(array_map(static fn (mixed $time): int => $time instanceof DateTimeInterface ? $time->getTimestamp() : 0, [$record->getAttribute('updated_at'), $text]));
     }
 }

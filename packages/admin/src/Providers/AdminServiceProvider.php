@@ -260,6 +260,7 @@ use Capell\Admin\Support\Interceptors\Blueprints\Pages\NotFoundPageBlueprintInte
 use Capell\Admin\Support\Interceptors\Blueprints\Pages\SystemPageBlueprintInterceptor;
 use Capell\Admin\Support\Livewire\ContainedHandleComponents;
 use Capell\Admin\Support\Livewire\ContainWidgetRenderFailure;
+use Capell\Admin\Support\Livewire\FilesOfOneSave;
 use Capell\Admin\Support\Livewire\LivewireSiteScope;
 use Capell\Admin\Support\Livewire\ReplaceResourcePageView;
 use Capell\Admin\Support\Livewire\SayPagesAreBusy;
@@ -426,6 +427,7 @@ use ReflectionClass;
 use RuntimeException;
 use Spatie\Activitylog\Models\Activity;
 use Spatie\LaravelPackageTools\Package;
+use Spatie\MediaLibrary\MediaCollections\Events\MediaHasBeenAddedEvent;
 use Spatie\Permission\PermissionRegistrar;
 use STS\FilamentImpersonate\Actions\Impersonate;
 use STS\FilamentImpersonate\ImpersonateManager;
@@ -575,6 +577,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         $this->app->scoped(ImpersonationCeiling::class);
         $this->app->scoped(AdminUploadGrantRepository::class);
         $this->app->scoped(AdminUploadDeletion::class);
+        $this->app->scoped(FilesOfOneSave::class);
 
         $events = $this->app->make(Dispatcher::class);
         $events->listen(TransactionBeginning::class, [AdminUploadGrantTransactionListener::class, 'beginning']);
@@ -956,6 +959,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
                 $publishDirectory . '/build/js/filament/rich-content-plugins/highlight.js',
             )->loadedOnRequest(),
             Js::make('text-images', $publishDirectory . '/build/js/filament/text-images.js')->loadedOnRequest(),
+            Js::make('keep-newer-state', $publishDirectory . '/build/js/filament/keep-newer-state.js')->loadedOnRequest(),
             AlpineComponent::make('capell-agent-admin', $publishDirectory . '/build/js/agent/admin-bridge.js'),
             AlpineComponent::make('html-code-editor', $publishDirectory . '/build/js/components/html-code-editor.js'),
             AlpineComponent::make('capell-repeater-tabs', $publishDirectory . '/build/js/components/repeater-tabs.js'),
@@ -1752,6 +1756,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
 
     private function registerPageUrlRewritePrompt(): self
     {
+        Event::listen(MediaHasBeenAddedEvent::class, static fn (MediaHasBeenAddedEvent $event) => resolve(FilesOfOneSave::class)->storedMedia($event->media));
         Event::listen(PageUrlsRewritten::class, [RememberPageUrlRewriteForPrompt::class, 'handle']);
 
         return $this;

@@ -11,15 +11,14 @@ use Capell\Frontend\Actions\ResolvePublicPageRequestAction;
 use Capell\Frontend\Data\FrontendWork;
 use Capell\Frontend\Data\PageResolutionData;
 use Capell\Frontend\Data\PublicPageResolutionInputData;
-use Capell\Frontend\Http\Controllers\PageController;
 use Capell\Frontend\Support\Cache\PrivateFrontendResponse;
 use Capell\Frontend\Support\Http\CrawlerDetector;
 use Capell\Frontend\Support\Logging\FrontendLogger;
 use Capell\Frontend\Support\Routing\PageResolutionRouteMetadataApplier;
+use Capell\Frontend\Support\Routing\PageRoute;
 use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Routing\Route;
 
 final class PageResolveStep
 {
@@ -69,6 +68,8 @@ final class PageResolveStep
             wildcardAlreadyAttempted: $work->request->attributes->get('_frontend_wildcard_attempted') === true,
             abortMissingForBot: $abortMissingForBot,
             request: $work->request,
+            // A route of its own is found by its own path, so its page is shown there.
+            redirectToOwnAddress: PageRoute::answers($work->request),
         ));
 
         if ($resolution->redirect instanceof RedirectResponse) {
@@ -113,7 +114,7 @@ final class PageResolveStep
      */
     private function shouldAbortForBot(FrontendWork $work): bool
     {
-        if (! $this->isAnsweredByPageRoute($work->request)) {
+        if (! PageRoute::answers($work->request)) {
             return false;
         }
 
@@ -123,15 +124,6 @@ final class PageResolveStep
         // that behaviour so a header-stripping proxy still gets the soft path,
         // and defer the actual classification to the shared detector.
         return $userAgent !== '' && $this->crawlers->isCrawler($userAgent);
-    }
-
-    private function isAnsweredByPageRoute(Request $request): bool
-    {
-        $route = $request->route();
-
-        return ! $route instanceof Route
-            || $route->isFallback
-            || $route->getControllerClass() === PageController::class;
     }
 
     private function applyResolution(FrontendWork $work, PageResolutionData $resolution): void

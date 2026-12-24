@@ -142,7 +142,7 @@ it('saves updated edit data and dispatches the panel refresh event', function ()
 
     expect($draft->saved_by)->toEqual($editor->getAuthIdentifier())
         ->and($component->instance()->pageDraftRevision)->toBe($draft->revision)
-        ->and(Arr::except($draft->part('form') ?? [], ['_capell_page_version', '_capell_record_saved_at']))->toBe($payload)
+        ->and(Arr::except($draft->part('form') ?? [], ['_capell_page_version', '_capell_record_saved_at', '_capell_saved_state', '_capell_made_in', '_capell_admin_locale']))->toBe($payload)
         ->and($page->refresh()->name)->toBe('Saved page');
 });
 

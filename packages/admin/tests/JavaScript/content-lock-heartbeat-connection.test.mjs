@@ -11,6 +11,7 @@ const OK = { ok: true, status: 200 }
 const HELD_BY_SOMEONE_ELSE = { ok: false, status: 409 }
 const SIGNED_OUT = { ok: false, status: 419 }
 const SERVER_ERROR = { ok: false, status: 500 }
+const PAGE_DELETED = { ok: false, status: 404 }
 
 // A control in the form, with the parts of an element that locking reads and writes.
 function control(tag, attributes = {}) {
@@ -71,8 +72,11 @@ async function openEditor(factory, first = OK) {
 
             return server.answer
         },
-        setInterval: () => 1,
-        clearInterval() {},
+        setInterval: () => {
+            server.asking = true
+            return 1
+        },
+        clearInterval: () => (server.asking = false),
         setTimeout: () => 1,
         clearTimeout() {},
         addEventListener() {},
@@ -88,6 +92,7 @@ async function openEditor(factory, first = OK) {
 
     return {
         component,
+        asksOnItsOwn: () => server.asking,
         canType: () =>
             text.getAttribute('contenteditable') === 'true' && !title.disabled,
         async check(answer) {
@@ -160,6 +165,38 @@ for (const [label, factory] of [
             },
         )
     }
+
+    inEditor(
+        'a deleted page is said to be deleted, and is not asked about for ever',
+        OK,
+        async (editor) => {
+            assert.equal(editor.asksOnItsOwn(), true)
+            await editor.check(PAGE_DELETED)
+            assert.equal(editor.asksOnItsOwn(), true)
+
+            await editor.check(PAGE_DELETED)
+            assert.equal(editor.asksOnItsOwn(), false)
+            assert.equal(editor.canType(), false)
+            assert.equal(editor.component.pageGone, true)
+
+            // Restored meanwhile: the next good answer opens the editor again.
+            await editor.check(OK)
+            assert.equal(editor.asksOnItsOwn(), true)
+            assert.equal(editor.canType(), true)
+            assert.equal(editor.component.pageGone, false)
+        },
+    )
+
+    inEditor(
+        'a lost connection keeps being asked about',
+        OK,
+        async (editor) => {
+            await editor.check('offline')
+            await editor.check('offline')
+            assert.equal(editor.asksOnItsOwn(), true)
+            assert.equal(editor.component.pageGone, false)
+        },
+    )
 
     inEditor(
         'the editor stops at once when somebody else holds the page',

@@ -1,0 +1,102 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Capell\Admin\Support\Pages;
+
+use Capell\Core\EventSourcing\Aggregates\CapellAggregateRoot;
+use Capell\Core\EventSourcing\Models\StoredEvent;
+use Capell\Core\EventSourcing\Support\EventSourcedRegistry;
+use Capell\Core\Models\Contracts\Translatable;
+use DateTimeInterface;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Arr;
+use Spatie\MediaLibrary\HasMedia;
+
+/**
+ * Where a record stands: its latest recorded version, or when it was last saved if it records none.
+ * An open editor compares this with where its form started, to tell a save made elsewhere from its own.
+ */
+final class RecordSaves
+{
+    /** Every save, publish and schedule of a page records a version, including saves that only change its content. */
+    public static function version(Model $record): int
+    {
+        $uuid = $record->getAttribute('uuid');
+
+        if (! is_string($uuid) || $uuid === '') {
+            return 0;
+        }
+
+        return (int) StoredEvent::query()->where('aggregate_uuid', $uuid)->max('aggregate_version');
+    }
+
+    /**
+     * The versions of this record recorded after that one. A page and its staged copies share one line of
+     * versions, and those of another copy hold other words. One recorded before versions said whose they are counts.
+     *
+     * @param  list<int>  $workspaces  other workspaces to count too, with 0 for the page itself
+     */
+    public static function versionsAfter(Model $record, int $version, array $workspaces = []): Builder
+    {
+        $workspaceKey = 'meta_data->' . CapellAggregateRoot::META_WORKSPACE_ID;
+
+        return StoredEvent::query()->toBase()
+            ->where('aggregate_uuid', $record->getAttribute('uuid'))
+            ->where('aggregate_version', '>', $version)
+            ->where(static fn (Builder $query): Builder => $query
+                ->whereNull($workspaceKey)
+                ->orWhereIn($workspaceKey, array_values(array_unique([self::workspaceOf($record), ...$workspaces]))));
+    }
+
+    /** The workspace this record is staged in, or 0 for the page itself. */
+    public static function workspaceOf(Model $record): int
+    {
+        return (int) ($record->getAttributes()['workspace_id'] ?? 0);
+    }
+
+    /** When the record or its text was last saved: a change to the text alone leaves the record's own time as it was. */
+    public static function savedAt(Model $record): ?DateTimeInterface
+    {
+        $times = [$record->getAttribute('updated_at')];
+
+        if ($record instanceof Translatable) {
+            $times[] = $record->translations()->latest('updated_at')->first()?->getAttribute('updated_at');
+        }
+
+        $times = array_filter($times, static fn (mixed $time): bool => $time instanceof DateTimeInterface);
+
+        return $times === [] ? null : max($times);
+    }
+
+    /**
+     * What the record holds, as a hash, for one that records no versions: deleting and restoring such a record
+     * saves it again without changing anything. Null when it cannot be told, so its time decides.
+     */
+    public static function state(Model $record): ?string
+    {
+        $registry = resolve(EventSourcedRegistry::class);
+        $stored = $registry->isRegistered($record) ? $record->fresh() : null;
+
+        if (! $stored instanceof Model) {
+            return null;
+        }
+
+        $state = $registry->serializerFor($stored)->capture($stored);
+        // Visits are counted on the addresses, and photos are not part of a version.
+        $urls = array_map(static fn (array $url): array => Arr::except($url, ['hit_count', 'last_hit_at']), $state['pageUrls'] ?? []);
+        $photos = array_map(
+            static fn (Model $owner): array => $owner instanceof HasMedia ? $owner->media()->orderBy('id')->pluck('order_column', 'uuid')->all() : [],
+            [$stored, ...($stored instanceof Translatable ? $stored->translations()->orderBy('id')->get()->all() : [])],
+        );
+
+        return hash('xxh128', serialize([[...$state, 'pageUrls' => $urls], $photos]));
+    }
+
+    /** The version, or the time for a record without versions. */
+    public static function latest(Model $record): int
+    {
+        return self::version($record) ?: (int) self::savedAt($record)?->getTimestamp();
+    }
+}

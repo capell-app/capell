@@ -99,6 +99,8 @@ Translatable records — pages in particular — carry their translations in `Tr
 
 Adding is capped at the number of existing languages, and the create menu only offers languages the record does not already have.
 
+A new page saves only the languages somebody wrote something in. A language left empty gets no translation and no public address, and its page title is not required. As soon as a language holds any text, it needs a title, so nothing typed is lost. On a new page, **Name** fills the title of the open language while no language has one.
+
 A blueprint can mark translations as required (`admin.require_translations`), in which case the repeater becomes required and validates against the site's own `admin.require_translations` list, failing with the names of the languages still missing.
 
 ### Page journey language and parent eligibility

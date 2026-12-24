@@ -53,6 +53,7 @@ pest()->group('database-portability')->in(
     '../packages/core/tests/Feature/Permissions/PermissionTeamsMigrationTest.php',
     '../packages/core/tests/Unit/Backup/DatabaseBackupDriversTest.php',
     '../packages/core/tests/Unit/Support/Database/DatabaseCompatibilityTest.php',
+    '../packages/frontend/tests/Feature/OneAddressPerPageTest.php',
 );
 
 /**

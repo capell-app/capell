@@ -10,9 +10,11 @@
 
     $name = $getName();
 
-    $locales = json_decode($record->translated_locales);
+    // A model may keep its list of languages as text or hand it over as a list.
+    $locales = $record->translated_locales;
+    $locales = is_string($locales) ? json_decode($locales, true) : $locales;
 
-    $languages = $model::whereIn('code', $locales)->ordered()->get();
+    $languages = $model::whereIn('code', collect($locales))->ordered()->get();
     $flagIconRenderer = app(FlagIconRenderer::class);
 @endphp
 

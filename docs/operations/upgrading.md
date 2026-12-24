@@ -18,6 +18,16 @@ No address, permission or role changes, and the admin search finds every screen 
 
 If your site compiles its own admin theme, run `npm run build` after the update.
 
+## Publishing Studio updates together with this release
+
+This release does not install beside Publishing Studio 1.0.68 or earlier. Update all Capell packages in one step:
+
+```bash
+composer update "capell-app/*" --with-all-dependencies
+```
+
+Composer says nothing when it has to stay on the older versions. If Core is still 1.0.99 afterwards, look in your `composer.json` for an exact version of Publishing Studio and raise it.
+
 ## Block Library moves into Layout Builder
 
 Layout Builder 1.0.65 and later include Block Library. A site whose `composer.json` still requires `capell-app/block-library` can stay on Layout Builder 1.0.64.1 and Theme Foundation 1.0.63, even after `composer update`. This happens once the requirements are in alphabetical order, which `composer require` does when `sort-packages` is on. To move on, run this command, leaving out any package your `composer.json` does not already require, because Composer would install it. If your site pins Capell packages to exact versions, raise those pins first.
@@ -506,11 +516,12 @@ the packaged copy is used by installed split packages.
 ## Standard flow
 
 ```bash
-composer update capell-app/core                    # core
-composer update 'capell-app/*'                     # core + every approved package
+composer update 'capell-app/*' -W                  # core + every approved package
 php artisan capell:upgrade --dry-run               # interactive CLI preview
 php artisan capell:upgrade                         # interactive CLI apply
 ```
+
+Core, Admin and Marketplace move together. Naming Core alone can leave every package at the version you have, without an error.
 
 The admin/manual fallback commands skip confirmations and match what the Upgrades page shows. For unattended runs and automatic requirement reconciliation, also pass `--no-interaction`:
 

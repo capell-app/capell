@@ -225,7 +225,7 @@ it('keeps refused words when their author takes the page back', function (): voi
     takeOverEditor($page)->assertSchemaStateSet(['name' => 'Late words']);
 });
 
-it('saves as usual after the same person, or nobody signed in, saved the page elsewhere', function (bool $signedIn): void {
+it('saves over a save nobody was signed in for, but not over one the same person made elsewhere', function (bool $signedIn): void {
     $page = takeOverPage();
     $editor = takeOverEditor($page);
     $first = Auth::user();
@@ -240,5 +240,6 @@ it('saves as usual after the same person, or nobody signed in, saved the page el
 
     $editor->fillForm(['name' => 'Latest words'])->call('save')->assertHasNoFormErrors();
 
-    expect($page->refresh()->name)->toBe('Latest words');
+    expect($page->refresh()->name)->toBe($signedIn ? 'Saved elsewhere' : 'Latest words')
+        ->and($editor->get('newerOwnSaveAt') !== null)->toBe($signedIn);
 })->with(['the same person' => true, 'nobody signed in' => false]);

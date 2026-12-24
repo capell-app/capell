@@ -50,6 +50,7 @@
         "tanmuhittin/laravel-google-translate": "^2.4"
     },
     "conflict": {
+        "capell-app/publishing-studio": "<=1.0.68",
         "firebase/php-jwt": "<7.0.0"
     },
     "autoload": {

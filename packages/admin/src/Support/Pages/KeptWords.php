@@ -22,10 +22,12 @@ final class KeptWords
     public static function missingFrom(array $kept, array $page): array
     {
         $onPage = array_fill_keys(array_column(self::texts($page), 'text'), true);
+        // A file added to an upload box is kept under the name of its upload, which is nobody's words.
+        $uploads = is_array($kept['_capell_draft_uploads'] ?? null) ? $kept['_capell_draft_uploads'] : [];
 
         return array_values(array_filter(
             self::texts($kept),
-            static fn (array $words): bool => ! isset($onPage[$words['text']]),
+            static fn (array $words): bool => ! isset($onPage[$words['text']]) && ! isset($uploads[$words['text']]),
         ));
     }
 

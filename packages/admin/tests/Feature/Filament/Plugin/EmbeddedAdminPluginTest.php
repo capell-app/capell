@@ -188,6 +188,21 @@ final class EmbeddedAdminPluginTest extends AdminTestCase
             ->assertDontSee('capell-panel.css', false);
     }
 
+    /** In the head, before Livewire starts, and awaited there when the browser moves on without a reload. */
+    public function test_the_script_for_capell_forms_loads_before_livewire_on_capell_screens_only(): void
+    {
+        $this->actingAs($this->hostUser(RoleTemplate::Administrator));
+        $script = 'js/capell-admin/keep-newer-state.js';
+
+        $this->get('/backoffice')->assertOk()->assertDontSee($script, false);
+        $this->get(HostUserResource::getUrl('index', panel: 'backoffice'))->assertOk()->assertDontSee($script, false);
+
+        $page = Page::factory()->withTranslations()->createOne();
+        foreach ([PageResource::getUrl('index', panel: 'backoffice'), PageResource::getUrl('edit', ['record' => $page], panel: 'backoffice')] as $url) {
+            $this->get($url)->assertOk()->assertSeeInOrder([$script, '</head>'], false);
+        }
+    }
+
     public function test_the_site_switcher_shows_on_capell_screens_only(): void
     {
         Site::factory()->count(2)->create();

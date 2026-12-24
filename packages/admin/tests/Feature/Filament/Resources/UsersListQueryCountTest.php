@@ -108,12 +108,12 @@ it('compares nine people without a pile of queries for each', function (bool $pe
     expect(usersListQueries($viewer, $afterAWrite))->toBeLessThanOrEqual($most);
 })->with([
     // The last number is the most queries the list may run.
-    'equal roles, shared by every site' => [false, false, false, 617],
-    'stronger roles, shared by every site' => [false, true, false, 577],
-    'equal roles, per site' => [true, false, false, 606],
-    'stronger roles, per site' => [true, true, false, 550],
-    'equal roles, shared by every site, after a write' => [false, false, true, 829],
-    'stronger roles, shared by every site, after a write' => [false, true, true, 773],
-    'equal roles, per site, after a write' => [true, false, true, 819],
-    'stronger roles, per site, after a write' => [true, true, true, 747],
+    'equal roles, shared by every site' => [false, false, false, 190],
+    'stronger roles, shared by every site' => [false, true, false, 205],
+    'equal roles, per site' => [true, false, false, 195],
+    'stronger roles, per site' => [true, true, false, 210],
+    'equal roles, shared by every site, after a write' => [false, false, true, 300],
+    'stronger roles, shared by every site, after a write' => [false, true, true, 340],
+    'equal roles, per site, after a write' => [true, false, true, 305],
+    'stronger roles, per site, after a write' => [true, true, true, 345],
 ]);

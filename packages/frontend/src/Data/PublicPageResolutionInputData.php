@@ -19,5 +19,7 @@ final class PublicPageResolutionInputData extends Data
         public readonly bool $wildcardAlreadyAttempted = false,
         public readonly bool $abortMissingForBot = false,
         public readonly ?Request $request = null,
+        /** Whether a path that spells the page's address differently moves there, or shows the page where it is. */
+        public readonly bool $redirectToOwnAddress = true,
     ) {}
 }

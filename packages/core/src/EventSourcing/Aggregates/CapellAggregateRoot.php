@@ -29,6 +29,9 @@ abstract class CapellAggregateRoot extends AggregateRoot
 
     public const string META_VERSION_LABEL = 'version_label';
 
+    /** The workspace of the staged copy a version was recorded from, or 0 for the page itself. */
+    public const string META_WORKSPACE_ID = 'workspace_id';
+
     /**
      * Record a full serialised state revision of the aggregate.
      *
@@ -64,6 +67,7 @@ abstract class CapellAggregateRoot extends AggregateRoot
             self::META_ACTOR_ID => $actorId,
             self::META_VERSION_SOURCE => $context->source()?->value,
             self::META_VERSION_LABEL => $context->label(),
+            self::META_WORKSPACE_ID => $context->workspaceId(),
         ], static fn (mixed $value): bool => $value !== null);
     }
 
