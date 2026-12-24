@@ -2719,6 +2719,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
                 ->icon(Heroicon::OutlinedDocumentText)
                 ->color('warning')
                 ->visible(fn (): bool => $this->keptDrafts()->isNotEmpty())
+                ->extraAttributes(['class' => 'mt-4'])
                 ->footer([
                     View::make('capell-admin::filament.resources.pages.kept-words')->viewData(['words' => array_values($words)]),
                     $this->deleteKeptWordsAction(),

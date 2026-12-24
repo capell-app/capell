@@ -1,7 +1,7 @@
 @props(['words' => []])
 
 <div
-    class="flex flex-col gap-4"
+    class="mb-3 flex flex-col gap-4"
     data-capell-kept-words
 >
     @foreach ($words as $entry)
