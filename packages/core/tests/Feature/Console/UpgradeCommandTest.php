@@ -11,6 +11,7 @@ use Capell\Core\Actions\Upgrade\ResolveInstalledComposerVersionsAction;
 use Capell\Core\Enums\ExtensionStatusEnum;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\CapellExtension;
+use Capell\Core\Models\Page;
 use Capell\Core\Models\UpgradeLogEntry;
 use Capell\Core\Models\UpgradeRun;
 use Capell\Core\Models\UpgradeRunEvent;
@@ -412,6 +413,14 @@ it('re-runs an already applied step with --force-step', function (): void {
 
     expect(CmdTrackedStep::$runs)->toBe(2)
         ->and(UpgradeLogEntry::query()->steps()->where('key', 'core.cmd-tracked')->where('status', 'success')->count())->toBe(2);
+});
+
+it('shows what a step has to say, also when only the steps are run', function (): void {
+    Page::factory()->count(2)->create();
+    DB::table('pages')->update(['_lft' => 1, '_rgt' => 2]);
+
+    expect(Artisan::call('capell:upgrade', ['--only-steps' => true, '--force' => true, '--no-clear-cache' => true]))->toBe(Command::SUCCESS)
+        ->and(Artisan::output())->toContain('The page tree is right again');
 });
 
 it('fails when a forced step id is unknown', function (): void {

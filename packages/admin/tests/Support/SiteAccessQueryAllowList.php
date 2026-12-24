@@ -36,11 +36,21 @@ final class SiteAccessQueryAllowList
     public static function entries(): array
     {
         return [
+            // Livewire's own request handler, which happens to be called update. No model is involved.
+            'packages/admin/src/Support/Livewire/ContainedHandleComponents.php' => [
+                'update|parent::update($snapshot, $updates, $calls)',
+            ],
             // Language matching uses only Page morph owners selected by the caller's
             // explicit SiteAccess boundary, preserving authorised non-live workspaces.
             // Generic Translation scoping would silently force the live Page scope.
             'packages/admin/src/Actions/Dashboard/ConstrainDashboardPageLanguageAction.php' => [
                 'handle|' . Translation::class . '::query()',
+            ],
+            // Only the row of the one record the form has already opened for this person. It is locked, or hashed to see
+            // whether it changed; none of its values reach a screen.
+            'packages/admin/src/Support/Livewire/StoredRecord.php' => [
+                'state|$record->newQueryWithoutScopes()->whereKey($record->getKey())->toBase()->first()',
+                'lock|$record->newQueryWithoutScopes()->whereKey($record->getKey())->toBase()->lockForUpdate()->first([$record->getKeyName()])',
             ],
             // Workspace preferences belong to an authenticatable actor, not site content.
             // Keep the host model's connection and global scopes, and restrict every

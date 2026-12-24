@@ -69,6 +69,7 @@ use Capell\Core\Console\Commands\ReconcilePublicReadProjectionsCommand;
 use Capell\Core\Console\Commands\ReconcileSitePublicationMilestonesCommand;
 use Capell\Core\Console\Commands\ReleaseExtensionQuarantineCommand;
 use Capell\Core\Console\Commands\RepairLinkedVideoMediaCommand;
+use Capell\Core\Console\Commands\RepairPageTreeCommand;
 use Capell\Core\Console\Commands\ReplayInboundWebhookEventCommand;
 use Capell\Core\Console\Commands\RestoreBackupCommand;
 use Capell\Core\Console\Commands\RollbackCommand;
@@ -191,10 +192,12 @@ use Capell\Core\Support\BlueprintSubjectRegistry;
 use Capell\Core\Support\Bootstrap\EventSourcingBootstrapper;
 use Capell\Core\Support\Bootstrap\PackageRegistryBootstrapper;
 use Capell\Core\Support\Bootstrap\SettingsBootstrapper;
+use Capell\Core\Support\Cache\AfterSave;
 use Capell\Core\Support\Cache\CacheDependencyRegistry;
 use Capell\Core\Support\Cache\CapellCacheManager;
 use Capell\Core\Support\Cache\PublicReadRequestMemo;
 use Capell\Core\Support\Cache\ResilientDataStructureCache;
+use Capell\Core\Support\Cache\UnfinishedClearings;
 use Capell\Core\Support\Capabilities\CapabilityRegistry;
 use Capell\Core\Support\CapellCoreManager;
 use Capell\Core\Support\Components\ComponentRegistry;
@@ -214,6 +217,7 @@ use Capell\Core\Support\Database\Platforms\MySqlDatabasePlatform;
 use Capell\Core\Support\Database\Platforms\PostgresDatabasePlatform;
 use Capell\Core\Support\Database\Platforms\SqliteDatabasePlatform;
 use Capell\Core\Support\Database\RuntimeSchemaState;
+use Capell\Core\Support\Database\UndoneTransactions;
 use Capell\Core\Support\Diagnostics\QueueHeartbeat;
 use Capell\Core\Support\Diagnostics\SchedulerHeartbeat;
 use Capell\Core\Support\Extensions\Deprecations;
@@ -341,6 +345,7 @@ use Capell\Core\Support\Themes\ThemeInstallDefaultsRegistry;
 use Capell\Core\Support\Upgrade\IndexPropertyValueReferencesUpgradeStep;
 use Capell\Core\Support\Upgrade\LiftGuidedSetupHiddenMarksUpgradeStep;
 use Capell\Core\Support\Upgrade\RecordPublishedSitesUpgradeStep;
+use Capell\Core\Support\Upgrade\RepairPageTreeUpgradeStep;
 use Capell\Core\Support\Url\PageUrlRewriteContext;
 use Capell\Core\ThemeStudio\Assets\ThemeTokenStore;
 use Capell\Core\ThemeStudio\Contracts\ThemeRuntimeSettings;
@@ -370,6 +375,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Events\MigrationsEnded;
 use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Database\Events\TransactionCommitted;
 use Illuminate\Database\Schema\Blueprint as SchemaBlueprint;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Foundation\Events\DiagnosingHealth;
@@ -378,6 +384,7 @@ use Illuminate\Foundation\Http\Kernel as HttpKernel;
 use Illuminate\Queue\Events\JobProcessing;
 use Illuminate\Queue\Jobs\SyncJob;
 use Illuminate\Routing\Router;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\View;
@@ -431,6 +438,7 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
         ));
         Event::listen(DiagnosingHealth::class, FailHealthRouteWhenPackageCacheIsStale::class);
         Event::listen(QueryExecuted::class, GlobalAdminRequestState::recordWrite(...));
+        UndoneTransactions::watch($this->app->make(Dispatcher::class), $this->app->resolved('db') ? DB::getConnections() : []);
         // A write anywhere may change a memoised page lookup; forget them all.
         Event::listen(['eloquent.saved: *', 'eloquent.deleted: *', 'eloquent.restored: *'], static function (): void {
             if (app()->resolved(PublicReadRequestMemo::class)) {
@@ -569,6 +577,7 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
             ThemeDoctorCommand::class,
             AuditStoredMediaUploadsCommand::class,
             RepairLinkedVideoMediaCommand::class,
+            RepairPageTreeCommand::class,
             PurgeSoftDeletedMediaCommand::class,
             PublishComponentsCommand::class,
             PublishMigrationsCommand::class,
@@ -644,6 +653,8 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
         Event::listen(Login::class, RecordLastSignIn::class);
         // Sites that were live before go-live dates were recorded.
         $this->app->tag([RecordPublishedSitesUpgradeStep::class, LiftGuidedSetupHiddenMarksUpgradeStep::class], 'capell.upgrade-steps');
+        // Page trees damaged before changes to them took turns.
+        $this->app->tag([RepairPageTreeUpgradeStep::class], 'capell.upgrade-steps');
         $this->app->tag([AiProvenancePageStateContributor::class], PageStateContributor::TAG);
 
         return $this;
@@ -845,6 +856,15 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
         );
 
         $this->app->singleton(CapellCacheManager::class);
+        $this->app->singleton(UnfinishedClearings::class);
+        $this->app->singleton(AfterSave::class);
+        $this->app->tag([AfterSave::class, UnfinishedClearings::class], Resettable::TAG);
+        // Fired once everything that waited for the commit has run.
+        Event::listen(TransactionCommitted::class, function (): void {
+            if ($this->app->resolved(UnfinishedClearings::class)) {
+                $this->app->make(UnfinishedClearings::class)->removeDone();
+            }
+        });
         // Data structures are cached in the configured store, which on a fresh install is a database
         // table the migrations have not created yet. Read it as a miss rather than abort the install.
         $this->app->extend(

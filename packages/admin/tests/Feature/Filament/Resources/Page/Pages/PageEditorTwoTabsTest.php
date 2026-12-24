@@ -9,11 +9,14 @@ use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Support\Pages\RecordSaves;
 use Capell\Core\Enums\ContentStructure;
 use Capell\Core\EventSourcing\Models\StoredEvent;
+use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\EditorScratchDraft;
 use Capell\Core\Models\Page;
+use Capell\Core\Support\Subscriber\Contracts\Subscriber;
 use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Actions\Testing\TestAction;
+use Filament\Support\Exceptions\Halt;
 use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Date;
@@ -384,6 +387,27 @@ it('goes on from the page as it is now when another tab saved it before the ques
     expect($page->refresh()->name)->toBe('Typed since')
         ->and(EditorScratchDraft::query()->sole()->payload['name'])->toBe('Refused words');
 })->with(['resolveStaleAutosave', 'useSavedPage']);
+
+it('does not go on from its own save when something undid that save', function (): void {
+    $page = twoTabsPage();
+    $tab = openTab($page);
+    app()->bind(Subscriber::class, fn (): Subscriber => new class implements Subscriber
+    {
+        public function handle(string $event, object $context): void
+        {
+            throw (new Halt)->rollBackDatabaseTransaction();
+        }
+    });
+    CapellCore::subscriberManager()->subscribe(Subscriber::class);
+    $tab->fillForm(['name' => 'Undone'])->call('save');
+    CapellCore::subscriberManager()->unsubscribe(Subscriber::class);
+    expect($page->refresh()->name)->toBe('First name');
+
+    openTab($page)->fillForm(['name' => 'Newer words'])->call('save')->assertHasNoFormErrors();
+
+    assertRefusedForOwnNewerSave($tab->fillForm(['name' => 'Older words'])->call('save'));
+    expect($page->refresh()->name)->toBe('Newer words');
+});
 
 it('says so when the words it asked about were set aside meanwhile', function (): void {
     $page = twoTabsPage();

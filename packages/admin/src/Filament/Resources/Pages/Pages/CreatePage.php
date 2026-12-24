@@ -17,6 +17,7 @@ use Capell\Admin\Filament\Concerns\HasConfigurableFormActionPosition;
 use Capell\Admin\Filament\Concerns\KeepsImagesInDrafts;
 use Capell\Admin\Filament\Concerns\KeepsUploadsInDrafts;
 use Capell\Admin\Filament\Concerns\RestoresRecoveredFormState;
+use Capell\Admin\Filament\Concerns\SavesAllOrNothing;
 use Capell\Admin\Filament\Contracts\HasPageResource;
 use Capell\Admin\Filament\Resources\Languages\LanguageResource;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
@@ -56,6 +57,7 @@ class CreatePage extends CreateRecord implements HasPageResource
     use KeepsImagesInDrafts;
     use KeepsUploadsInDrafts;
     use RestoresRecoveredFormState;
+    use SavesAllOrNothing;
 
     #[Url]
     public ?string $type = null;
@@ -85,21 +87,6 @@ class CreatePage extends CreateRecord implements HasPageResource
         $resource = AdminSurfaceLookup::resource(ResourceEnum::Page);
 
         return $resource;
-    }
-
-    /**
-     * Deliberately overrides the trait method rather than setting the
-     * $hasDatabaseTransactions property, so page creation is always atomic
-     * regardless of the panel default and cannot be turned off with
-     * ->databaseTransaction(false). Filament opens the transaction in
-     * CreateRecord::create() and calls afterCreate() inside it, so the whole
-     * SavePageAuthoringAction/PageSaved listener chain commits or rolls back
-     * with the pages row. Do not "fix" this into an opt-out.
-     */
-    #[Override]
-    public function hasDatabaseTransactions(): bool
-    {
-        return true;
     }
 
     public function createAsDraft(): void

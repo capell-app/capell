@@ -22,6 +22,7 @@ use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Translation;
+use Capell\Core\Support\PageTree\PageFamily;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Capell\Core\Support\TableName;
 use Closure;
@@ -115,7 +116,6 @@ class TitleWithSlugInput
                             )
                             ->where('site_id', (int) $siteId)
                             ->whereAncestorOf($parentPageId, true)
-                            ->ordered()
                             ->get();
 
                         if ($descendants->isEmpty()) {
@@ -123,7 +123,7 @@ class TitleWithSlugInput
                         }
 
                         $paths = [];
-                        foreach ($descendants as $descendant) {
+                        foreach (PageFamily::fromTheTop($descendants->toBase(), (int) $parentPageId) as $descendant) {
                             $paths[] = $descendant->translation->slug ?? '';
                         }
 

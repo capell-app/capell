@@ -10,11 +10,27 @@ use Override;
 use Throwable;
 
 /**
- * Livewire's component handler, with one change: a widget whose render() throws, including
- * from getViewData(), gets its failed-state view instead of failing the whole request.
+ * Livewire's component handler, with two changes. A widget whose render() throws, including
+ * from getViewData(), gets its failed-state view instead of failing the whole request. A save
+ * the database stopped because of another one is tried again, or explained; see StoppedSave.
  */
 final class ContainedHandleComponents extends HandleComponents
 {
+    /**
+     * @param  array<string, mixed>  $snapshot
+     * @param  array<string, mixed>  $updates
+     * @param  array<int, mixed>  $calls
+     * @return array<int, mixed>
+     */
+    #[Override]
+    public function update($snapshot, $updates, $calls)
+    {
+        return StoppedSave::handle(
+            fn (array $calls): array => parent::update($snapshot, $updates, $calls),
+            is_array($calls) ? $calls : [],
+        );
+    }
+
     /**
      * @return array<int, mixed>
      */

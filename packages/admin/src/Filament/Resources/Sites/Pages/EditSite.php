@@ -19,6 +19,7 @@ use Capell\Admin\Filament\Concerns\HasConfigurableFormActionPosition;
 use Capell\Admin\Filament\Concerns\HasCreateActionOnEditPage;
 use Capell\Admin\Filament\Concerns\HasExtensibleRecordHeading;
 use Capell\Admin\Filament\Concerns\HasPrimaryHeaderAction;
+use Capell\Admin\Filament\Concerns\SavesAllOrNothing;
 use Capell\Admin\Filament\Resources\Sites\SiteResource;
 use Capell\Admin\Filament\Resources\Sites\Widgets\SiteAlertsWidget;
 use Capell\Admin\Support\AdminSurfaceLookup;
@@ -51,6 +52,7 @@ class EditSite extends EditRecord
     use HasCreateActionOnEditPage;
     use HasExtensibleRecordHeading;
     use HasPrimaryHeaderAction;
+    use SavesAllOrNothing;
 
     /** @return class-string<SiteResource> */
     #[Override]

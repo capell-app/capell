@@ -63,6 +63,11 @@ final class PreChangeInvalidationSnapshots
         $this->remember($model, $languages, $attributes);
     }
 
+    public function has(Model $model): bool
+    {
+        return isset($this->snapshots[$model]);
+    }
+
     /** @return list<int> */
     public function languages(Model $model): array
     {

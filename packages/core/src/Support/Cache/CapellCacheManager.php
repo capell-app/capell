@@ -6,6 +6,7 @@ namespace Capell\Core\Support\Cache;
 
 use BackedEnum;
 use Capell\Core\Data\Cache\CacheRuntimeDiagnosticsData;
+use Capell\Core\Support\Database\ConcurrencyErrors;
 use Capell\Core\Support\Database\RuntimeSchemaState;
 use Closure;
 use DateInterval;
@@ -65,6 +66,18 @@ final class CapellCacheManager
      */
     private array $separateConnectionCacheTables = [];
 
+    /**
+     * Keys cleared in a save that is still open. The store keeps the old copy until the commit, so this
+     * process must not read it.
+     *
+     * @var array<string, true>
+     */
+    private array $keysClearedInSave = [];
+
+    private bool $clearsAtOnce = false;
+
+    private bool $ignoresStoredCopies = false;
+
     private int $cacheHitCount = 0;
 
     private int $cacheMissCount = 0;
@@ -120,10 +133,16 @@ final class CapellCacheManager
             return $cached === $sentinel ? null : $cached;
         }
 
+        if ($this->mustNotRead($normalizedKey)) {
+            $this->recordCacheRead($key, false);
+
+            return $this->resolveUncached($normalizedKey, $callback, $sentinel);
+        }
+
         try {
             $value = $cache->get($normalizedKey);
         } catch (Throwable $throwable) {
-            $this->rethrowProgrammingFailure($throwable);
+            $this->rethrowUnlessCacheFailure($throwable);
             $this->cacheBackendFailureCount++;
             $this->cacheMissCount++;
             $this->sampleCacheKey($key);
@@ -160,6 +179,11 @@ final class CapellCacheManager
 
         $this->recordCacheRead($key, false);
 
+        // What is read during a save may be undone, and storing it would lock the key until the save ends.
+        if ($this->isSaving()) {
+            return $this->resolveUncached($normalizedKey, $callback, $sentinel);
+        }
+
         $ttl = $this->getCacheTtl($ttl);
 
         if ($this->isCacheSaveDisabledForKey($key)) {
@@ -191,11 +215,17 @@ final class CapellCacheManager
             return $cached === $sentinel ? null : $cached;
         }
 
+        if ($this->mustNotRead($normalizedKey)) {
+            $this->recordCacheRead($key, false);
+
+            return null;
+        }
+
         $cache = $this->getCacheInstance();
         try {
             $value = $cache->get($normalizedKey);
         } catch (Throwable $throwable) {
-            $this->rethrowProgrammingFailure($throwable);
+            $this->rethrowUnlessCacheFailure($throwable);
             $this->cacheBackendFailureCount++;
             $this->recordCacheRead($key, false);
 
@@ -226,15 +256,14 @@ final class CapellCacheManager
         }
 
         $normalizedKey = $this->normalizeCacheKey($key);
-        $cache = $this->getCacheInstance();
         $sentinel = $this->getCacheSentinel();
         $ttl = $this->getCacheTtl($ttl);
 
-        try {
-            $this->saveToCache($cache, $normalizedKey, $value, $ttl, $sentinel);
-        } catch (Throwable $throwable) {
-            $this->rethrowProgrammingFailure($throwable);
-            $this->cacheBackendFailureCount++;
+        if ($this->isSaving()) {
+            $this->keysClearedInSave[$normalizedKey] = true;
+            $this->afterSave()->once('cache.key:' . $key, fn () => $this->writeToStore($key, $value, $ttl), AfterSaveStep::Forget);
+        } elseif (! $this->ignoresStoredCopies) {
+            $this->writeToStore($key, $value, $ttl);
         }
 
         // Sync local cache
@@ -254,11 +283,17 @@ final class CapellCacheManager
             return $cached !== null && $cached !== $sentinel;
         }
 
+        if ($this->mustNotRead($normalizedKey)) {
+            $this->recordCacheRead($key, false);
+
+            return false;
+        }
+
         $cache = $this->getCacheInstance();
         try {
             $value = $cache->get($normalizedKey);
         } catch (Throwable $throwable) {
-            $this->rethrowProgrammingFailure($throwable);
+            $this->rethrowUnlessCacheFailure($throwable);
             $this->cacheBackendFailureCount++;
             $this->recordCacheRead($key, false);
 
@@ -279,6 +314,16 @@ final class CapellCacheManager
         $normalizedKey = $this->normalizeCacheKey($key);
 
         unset($this->localCache[$normalizedKey]);
+
+        if ($this->isSaving()) {
+            $this->keysClearedInSave[$normalizedKey] = true;
+            $this->afterSave()->once('cache.key:' . $key, function () use ($key): void {
+                $this->getCacheInstance()->forget($this->normalizeCacheKey($key));
+            }, AfterSaveStep::Forget);
+
+            return;
+        }
+
         $this->getCacheInstance()->forget($normalizedKey);
     }
 
@@ -299,22 +344,75 @@ final class CapellCacheManager
     /** Bulk invalidation is origin-wide: every port shares tags and generations. */
     public function flushCache(): void
     {
-        $this->flushLocalCache();
-        $store = Cache::store();
-
-        // Prefer to flush using tags when available on the concrete store
-        // instance. We use method_exists to keep this check dynamic so static
-        // analysis cannot resolve it to a constant and raise unreachable code
-        // warnings.
-        try {
-            $store->tags(config('capell.cache_tag', 'capell-app'))->flush();
+        if ($this->isSaving()) {
+            $this->flushLocalCache();
+            $this->cacheNamespaceGenerations[$this->cacheNamespaceGenerationKey()] = $this->generationOfThisSave();
+            $this->afterSave()->once('cache.all', $this->flushStore(...), AfterSaveStep::Forget);
 
             return;
-        } catch (Throwable) {
-            // Fall back to clear below.
         }
 
-        $this->bumpCacheNamespaceGeneration();
+        $this->flushStore();
+    }
+
+    /**
+     * Clear at once although a save is open or its work is being done, for a clearing that must happen while
+     * the caller holds a lock of its own.
+     *
+     * @internal
+     *
+     * @template TResult
+     *
+     * @param  Closure(): TResult  $clear
+     * @return TResult
+     */
+    public function clearingAtOnce(Closure $clear): mixed
+    {
+        $before = $this->clearsAtOnce;
+        $this->clearsAtOnce = true;
+
+        try {
+            return $clear();
+        } finally {
+            $this->clearsAtOnce = $before;
+        }
+    }
+
+    /**
+     * Neither use nor store copies while this runs: a save is committed whose caches are not cleared yet.
+     *
+     * @internal
+     *
+     * @template TResult
+     *
+     * @param  Closure(): TResult  $serve
+     * @return TResult
+     */
+    public function withoutStoredCopies(Closure $serve): mixed
+    {
+        $before = $this->ignoresStoredCopies;
+        $this->ignoresStoredCopies = true;
+        $this->flushLocalCache();
+
+        try {
+            return $serve();
+        } finally {
+            $this->ignoresStoredCopies = $before;
+            $this->flushLocalCache();
+        }
+    }
+
+    /** @internal */
+    public function ignoresStoredCopies(): bool
+    {
+        return $this->ignoresStoredCopies;
+    }
+
+    /** @internal The save is committed and cleared, or undone: nothing it read or cleared counts any more. */
+    public function forgetSave(): void
+    {
+        $this->keysClearedInSave = [];
+        $this->flushLocalCache();
     }
 
     /** Privacy repair must fence every old entry before recording completion. */
@@ -420,9 +518,15 @@ final class CapellCacheManager
             return;
         }
 
-        $generation = $this->incrementRawCacheKey($this->cacheInvalidationPatternGenerationKey($pattern));
-        $this->localCache = [];
-        $this->cacheInvalidationPatternGenerations[$pattern] = $generation;
+        if ($this->isSaving()) {
+            $this->localCache = [];
+            $this->cacheInvalidationPatternGenerations[$pattern] = $this->generationOfThisSave();
+            $this->afterSave()->once('cache.pattern:' . $pattern, fn () => $this->raisePatternGeneration($pattern), AfterSaveStep::Forget);
+
+            return;
+        }
+
+        $this->raisePatternGeneration($pattern);
     }
 
     public function incrementCacheKey(string $key): int
@@ -431,12 +535,13 @@ final class CapellCacheManager
 
         unset($this->localCache[$normalizedKey]);
 
-        $cache = $this->getCacheInstance();
+        if ($this->isSaving()) {
+            $this->afterSave()->once('cache.counter:' . $key, fn (): int => $this->raiseCounter($this->normalizeCacheKey($key)), AfterSaveStep::Forget);
 
-        return $this->withCacheIncrementLock(
-            'normalized:' . $normalizedKey,
-            fn (): int => $this->incrementRepositoryKey($cache, $normalizedKey),
-        );
+            return $this->localCache[$normalizedKey] = $this->generationOfThisSave();
+        }
+
+        return $this->raiseCounter($normalizedKey);
     }
 
     /** @internal Whether the configured store can be used yet: its table may not be installed. */
@@ -469,6 +574,75 @@ final class CapellCacheManager
 
             return $clock;
         });
+    }
+
+    private function flushStore(): void
+    {
+        $this->flushLocalCache();
+        $store = Cache::store();
+
+        // Prefer to flush using tags when available on the concrete store
+        // instance. We use method_exists to keep this check dynamic so static
+        // analysis cannot resolve it to a constant and raise unreachable code
+        // warnings.
+        try {
+            $store->tags(config('capell.cache_tag', 'capell-app'))->flush();
+
+            return;
+        } catch (Throwable $throwable) {
+            ConcurrencyErrors::rethrow($throwable);
+            // Fall back to clear below.
+        }
+
+        $this->bumpCacheNamespaceGeneration();
+    }
+
+    private function raiseCounter(string $normalizedKey): int
+    {
+        $cache = $this->getCacheInstance();
+
+        return $this->withCacheIncrementLock(
+            'normalized:' . $normalizedKey,
+            fn (): int => $this->incrementRepositoryKey($cache, $normalizedKey),
+        );
+    }
+
+    private function raisePatternGeneration(string $pattern): void
+    {
+        $generation = $this->incrementRawCacheKey($this->cacheInvalidationPatternGenerationKey($pattern));
+        $this->localCache = [];
+        $this->cacheInvalidationPatternGenerations[$pattern] = $generation;
+    }
+
+    private function writeToStore(string $key, mixed $value, DateTimeInterface|DateInterval|int $ttl): void
+    {
+        try {
+            $this->saveToCache($this->getCacheInstance(), $this->normalizeCacheKey($key), $value, $ttl, $this->getCacheSentinel());
+        } catch (Throwable $throwable) {
+            $this->rethrowUnlessCacheFailure($throwable);
+            $this->cacheBackendFailureCount++;
+        }
+    }
+
+    private function afterSave(): AfterSave
+    {
+        return resolve(AfterSave::class);
+    }
+
+    private function isSaving(): bool
+    {
+        return ! $this->clearsAtOnce && $this->afterSave()->isWaiting();
+    }
+
+    private function mustNotRead(string $normalizedKey): bool
+    {
+        return $this->ignoresStoredCopies || isset($this->keysClearedInSave[$normalizedKey]);
+    }
+
+    /** A number no stored copy was ever made under, so that nothing old is found before the counter is raised. */
+    private function generationOfThisSave(): int
+    {
+        return -random_int(1, PHP_INT_MAX);
     }
 
     /** @param (Closure(mixed): bool)|null $accepts */
@@ -524,7 +698,7 @@ final class CapellCacheManager
                     try {
                         $this->saveToCache($cache, $normalizedKey, $resolved, $ttl, $sentinel);
                     } catch (Throwable $throwable) {
-                        $this->rethrowProgrammingFailure($throwable);
+                        $this->rethrowUnlessCacheFailure($throwable);
                         $this->cacheBackendFailureCount++;
                     }
 
@@ -533,13 +707,14 @@ final class CapellCacheManager
             );
         } catch (Throwable $throwable) {
             throw_if($callbackStarted, $throwable);
+            ConcurrencyErrors::rethrow($throwable);
 
             $this->cacheBackendFailureCount++;
 
             try {
                 $cached = $cache->get($normalizedKey);
             } catch (Throwable $throwable) {
-                $this->rethrowProgrammingFailure($throwable);
+                $this->rethrowUnlessCacheFailure($throwable);
                 $this->cacheBackendFailureCount++;
                 $cached = null;
             }
@@ -562,7 +737,7 @@ final class CapellCacheManager
             try {
                 $this->saveToCache($cache, $normalizedKey, $resolved, $ttl, $sentinel);
             } catch (Throwable $throwable) {
-                $this->rethrowProgrammingFailure($throwable);
+                $this->rethrowUnlessCacheFailure($throwable);
                 $this->cacheBackendFailureCount++;
             }
 
@@ -721,7 +896,7 @@ final class CapellCacheManager
         try {
             $generation = (int) Cache::store()->get($this->cacheInvalidationPatternGenerationKey($pattern), 0);
         } catch (Throwable $throwable) {
-            $this->rethrowProgrammingFailure($throwable);
+            $this->rethrowUnlessCacheFailure($throwable);
             $this->cacheBackendFailureCount++;
             // Generation zero can still contain entries retained by invalidation.
             throw $throwable;
@@ -754,7 +929,7 @@ final class CapellCacheManager
         try {
             $generation = (int) Cache::store()->get($key, 0);
         } catch (Throwable $throwable) {
-            $this->rethrowProgrammingFailure($throwable);
+            $this->rethrowUnlessCacheFailure($throwable);
             $this->cacheBackendFailureCount++;
             // Privacy repair retains old entries; an unknown namespace must fail closed.
             throw $throwable;
@@ -842,7 +1017,8 @@ final class CapellCacheManager
 
     private function incrementRepositoryKey(CacheRepository $cache, string $key): int
     {
-        $cache->add($key, 0);
+        // Without an expiry two people counting for the first time could both start from nothing.
+        $cache->add($key, 0, self::SHARED_COUNTER_TTL_SECONDS);
         $incremented = $cache->increment($key);
 
         if (is_int($incremented)) {
@@ -858,7 +1034,8 @@ final class CapellCacheManager
     private function incrementStoreKey(string $key): int
     {
         $cache = Cache::store();
-        $cache->add($key, 0);
+        // Without an expiry two people counting for the first time could both start from nothing.
+        $cache->add($key, 0, self::SHARED_COUNTER_TTL_SECONDS);
 
         $incremented = $cache->increment($key);
 
@@ -875,7 +1052,7 @@ final class CapellCacheManager
     /**
      * Serialise a non-atomic increment behind a cache lock.
      *
-     * Stores without a native atomic increment (file, database) read-modify-write
+     * Stores without an atomic increment (file) read, change and write
      * the counter, so two concurrent bumps can collapse into one. The lock closes
      * that window.
      *
@@ -887,7 +1064,10 @@ final class CapellCacheManager
      */
     private function withCacheIncrementLock(string $key, Closure $callback): int
     {
-        if ($this->cacheStoreHasAtomicIncrement()) {
+        // The database store locks the counter's own row while it raises it. A cache lock on top would stay
+        // locked until the surrounding save is committed, so people saving at once would wait for each other,
+        // and a deadlock found while waiting would be taken for a missing lock although the save was undone.
+        if ($this->cacheStoreHasAtomicIncrement() || $this->cacheStoreLocksCounterRows()) {
             return $callback();
         }
 
@@ -895,6 +1075,9 @@ final class CapellCacheManager
             return Cache::lock('capell.cache.increment.' . hash('sha256', $key), 10)
                 ->block(5, $callback);
         } catch (Throwable $throwable) {
+            // The database has undone the save already: counting on would write the rest of it on its own.
+            ConcurrencyErrors::rethrow($throwable);
+
             // Unlike the read and write paths, a LogicException is not rethrown
             // here: a store without lock support raises BadMethodCallException,
             // which is exactly the degraded case this fallback exists for.
@@ -920,15 +1103,29 @@ final class CapellCacheManager
 
     private function cacheStoreHasAtomicIncrement(): bool
     {
-        $storeName = config('cache.default');
+        return in_array($this->configuredCacheStoreDriver(), ['redis', 'memcached', 'dynamodb'], true);
+    }
 
-        if (! is_string($storeName) || $storeName === '') {
+    /** SQLite has no row locks, so two people counting there still need the cache lock. */
+    private function cacheStoreLocksCounterRows(): bool
+    {
+        if ($this->configuredCacheStoreDriver() !== 'database') {
             return false;
         }
 
-        $driver = config(sprintf('cache.stores.%s.driver', $storeName));
+        // A new application sets the connection to null, for the default one. A default passed to config() is not used for null.
+        $named = config(sprintf('cache.stores.%s.connection', $this->configuredCacheStoreName()));
+        $connection = is_string($named) ? $named : config('database.default');
 
-        return in_array($driver, ['redis', 'memcached', 'dynamodb'], true);
+        return is_string($connection) && config(sprintf('database.connections.%s.driver', $connection)) !== 'sqlite';
+    }
+
+    private function configuredCacheStoreDriver(): ?string
+    {
+        $storeName = config('cache.default');
+        $driver = is_string($storeName) && $storeName !== '' ? config(sprintf('cache.stores.%s.driver', $storeName)) : null;
+
+        return is_string($driver) ? $driver : null;
     }
 
     private function resolveUncached(string $normalizedKey, Closure $callback, string $sentinel): mixed
@@ -984,15 +1181,16 @@ final class CapellCacheManager
 
             return $cache->forget($key);
         } catch (Throwable $throwable) {
-            $this->rethrowProgrammingFailure($throwable);
+            $this->rethrowUnlessCacheFailure($throwable);
             $this->cacheBackendFailureCount++;
 
             return false;
         }
     }
 
-    private function rethrowProgrammingFailure(Throwable $throwable): void
+    private function rethrowUnlessCacheFailure(Throwable $throwable): void
     {
+        ConcurrencyErrors::rethrow($throwable);
         throw_if($throwable instanceof Error || $throwable instanceof LogicException, $throwable);
     }
 
@@ -1029,7 +1227,7 @@ final class CapellCacheManager
                 self::TELEMETRY_TTL_SECONDS,
             );
         } catch (Throwable $throwable) {
-            $this->rethrowProgrammingFailure($throwable);
+            $this->rethrowUnlessCacheFailure($throwable);
         }
     }
 
@@ -1063,7 +1261,7 @@ final class CapellCacheManager
                     : [],
             ];
         } catch (Throwable $throwable) {
-            $this->rethrowProgrammingFailure($throwable);
+            $this->rethrowUnlessCacheFailure($throwable);
 
             return [
                 'hits' => 0,
