@@ -138,6 +138,7 @@ it('puts a page-like record an author sends on the list of the people who can pu
     expect($items)->toHaveCount(1)
         ->and($items[0]->title)->toBe('The village shop')
         ->and($items[0]->submitter)->toBe('Author')
+        ->and($items[0]->recordType)->toBe(ReviewableStory::class)
         ->and($waiting->build($this->author->refresh(), null, 5)->items)->toBe([]);
 
     $this->story->forceFill(['visible_from' => now()->subMinute()])->save();

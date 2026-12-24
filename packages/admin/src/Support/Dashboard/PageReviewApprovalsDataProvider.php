@@ -131,6 +131,7 @@ final readonly class PageReviewApprovalsDataProvider implements DashboardApprova
                 submittedAt: $submittedAt,
                 deadline: null,
                 reviewUrl: GetEditPageResourceUrlAction::run($page),
+                recordType: $model,
             );
         }
 

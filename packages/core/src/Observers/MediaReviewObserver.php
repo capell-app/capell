@@ -7,6 +7,7 @@ namespace Capell\Core\Observers;
 use Capell\Core\Models\Media;
 use Capell\Core\Models\Translation;
 use Capell\Core\Support\Publishing\MediaReviewGuard;
+use Capell\Core\Support\Publishing\PageReviewGuard;
 use Illuminate\Database\Eloquent\Relations\Relation;
 
 /**
@@ -23,6 +24,11 @@ final class MediaReviewObserver
 
     public static function guardTranslation(Translation $translation): void
     {
+        // Words held for review with a copy. Live words stay guarded, also when they would be turned into held ones.
+        if (PageReviewGuard::isStagedCopy($translation) && (int) $translation->getRawOriginal('workspace_id', 1) > 0) {
+            return;
+        }
+
         $type = $translation->getAttribute('translatable_type');
 
         if (! is_string($type) || ! is_a(Relation::getMorphedModel($type) ?? $type, Media::class, true)) {
@@ -52,8 +58,8 @@ final class MediaReviewObserver
         $before = (clone $media)->setRawAttributes($media->getRawOriginal(), true);
         MediaReviewGuard::refuseUnreviewedChange($before, includingPastedLinks: array_intersect($changed, self::SERVED) !== []);
 
-        // Moved to another record: that record's review counts as well.
-        if ($media->isDirty(['model_type', 'model_id', 'collection_name'])) {
+        // Moved to another record, or from a held copy to the live page: the review there counts as well.
+        if ($media->isDirty(['model_type', 'model_id', 'collection_name', 'workspace_id'])) {
             MediaReviewGuard::refuseUnreviewedChange($media);
         }
     }

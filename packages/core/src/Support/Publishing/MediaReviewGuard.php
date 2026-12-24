@@ -52,6 +52,11 @@ final class MediaReviewGuard
      */
     public static function recordNeedingReview(?Authenticatable $actor, Media $media, bool $includingPastedLinks = false): ?Model
     {
+        // A file added to a copy held for review may name the live page as its owner. Visitors do not get it yet.
+        if (PageReviewGuard::isStagedCopy($media)) {
+            return null;
+        }
+
         return self::firstNeedingReview($actor, self::holders($media, $includingPastedLinks));
     }
 
@@ -185,6 +190,19 @@ final class MediaReviewGuard
             foreach (self::find($holder->getAttribute('translatable_type'), [$holder->getAttribute('translatable_id')]) as $translated) {
                 yield from self::shownRecords($translated, $seen);
             }
+
+            return;
+        }
+
+        // A property is part of the page or term it belongs to.
+        $propertyOf = match (true) {
+            $holder instanceof PagePropertyValue => self::find(Page::class, [$holder->getAttribute('page_id')]),
+            $holder instanceof TermPropertyValue => self::find(Term::class, [$holder->getAttribute('term_id')]),
+            default => null,
+        };
+
+        if ($propertyOf !== null) {
+            yield from $propertyOf;
 
             return;
         }
