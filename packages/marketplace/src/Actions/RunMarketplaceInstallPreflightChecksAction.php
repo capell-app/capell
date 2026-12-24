@@ -7,6 +7,7 @@ namespace Capell\Marketplace\Actions;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Support\Process\RuntimeBinaryResolver;
 use Capell\Marketplace\Data\MarketplaceReadinessCheckData;
+use Capell\Marketplace\Data\MarketplaceUninstallOptionsData;
 use Capell\Marketplace\Enums\MarketplaceInstallAttemptEventLevel;
 use Capell\Marketplace\Enums\MarketplaceInstallCapability;
 use Capell\Marketplace\Enums\MarketplaceInstallFailureStage;
@@ -123,10 +124,19 @@ final class RunMarketplaceInstallPreflightChecksAction
      * operation that needs the package-not-installed rule and its recovery
      * exception.
      *
+     * Deleting is an uninstall that leaves the lifecycle out. It is offered for
+     * an extension that is no longer installed but still on the site, so being
+     * there is all it needs.
+     *
      * @return array{name: string, passed: bool, message: string, remediation: string|null, docs_anchor: string|null}
      */
     private function packagePresenceCheck(MarketplaceInstallAttempt $attempt): array
     {
+        if ($attempt->operation === MarketplaceOperationType::Uninstall
+            && ! MarketplaceUninstallOptionsData::fromPayload($attempt->uninstall_options)->runLifecycle) {
+            return $this->check('package_installed', $this->packagePresent($attempt->composer_name));
+        }
+
         $installed = $this->packageAlreadyInstalled($attempt->composer_name);
 
         if (in_array($attempt->operation, [
@@ -146,6 +156,15 @@ final class RunMarketplaceInstallPreflightChecksAction
     {
         if (CapellCore::hasPackage($composerName)) {
             return CapellCore::isPackageInstalled($composerName);
+        }
+
+        return $this->packagePresent($composerName);
+    }
+
+    private function packagePresent(string $composerName): bool
+    {
+        if (CapellCore::hasPackage($composerName)) {
+            return true;
         }
 
         return class_exists(InstalledVersions::class) && InstalledVersions::isInstalled($composerName);

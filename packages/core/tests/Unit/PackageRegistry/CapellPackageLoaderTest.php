@@ -9,6 +9,7 @@ use Capell\Core\Support\Extensions\ExtensionContributionReceiptRegistry;
 use Capell\Core\Support\Manifest\CapellManifestData;
 use Capell\Core\Support\PackageRegistry\CapellPackageLoader;
 use Capell\Core\Support\PackageRegistry\CapellPackageRegistry;
+use Capell\Core\Support\PackageRegistry\UnloadablePackages;
 use Capell\Core\Support\Packages\InstalledRuntimeLifecycle;
 use Capell\Core\Tests\Support\BootingReceiptTestProvider;
 use Illuminate\Auth\AuthServiceProvider;
@@ -16,6 +17,7 @@ use Illuminate\Cache\CacheServiceProvider;
 use Illuminate\Container\Container;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Filesystem\FilesystemServiceProvider;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\ServiceProvider;
 use Mockery\MockInterface;
@@ -77,7 +79,11 @@ it('loads all capabilities for trusted core packages without lifecycle checks', 
         ->toContain(AuthServiceProvider::class, CacheServiceProvider::class, FilesystemServiceProvider::class);
 });
 
-it('skips providers for non-existent classes gracefully', function (): void {
+it('skips providers for non-existent classes gracefully once composer.lock no longer has the package', function (): void {
+    $root = sys_get_temp_dir() . '/capell-loader-' . bin2hex(random_bytes(6));
+    File::ensureDirectoryExists($root);
+    File::put($root . '/composer.lock', '{"packages":[]}');
+    app()->instance(UnloadablePackages::class, new UnloadablePackages($root, $root));
     $registry = packageLoaderRegistry('capell-app/ghost', [
         'admin' => ['Capell\\Ghost\\Providers\\NonExistentProvider'],
     ]);
@@ -88,6 +94,7 @@ it('skips providers for non-existent classes gracefully', function (): void {
     packageLoader($registry)->loadProviders();
 
     expect(CapellCore::isPackageInstalled('capell-app/ghost'))->toBeTrue();
+    File::deleteDirectory($root);
 });
 
 it('quarantines an optional package when provider registration fails', function (): void {
