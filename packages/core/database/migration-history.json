@@ -494,6 +494,14 @@
             "6959976c64f124c9dd89df4a4fb6534dfa39776ba44de72aebc582e62d37b114"
         ]
     },
+    "create_page_drafts_table": {
+        "names": [
+            "2026_12_24_000010_create_page_drafts_table"
+        ],
+        "sha256": [
+            "248d7a185c5485103289d27a10b250be42e4f14106743f5790709bc0eb2ef6d0"
+        ]
+    },
     "create_page_property_values_table": {
         "names": [
             "2026_09_04_000007_create_page_property_values_table"

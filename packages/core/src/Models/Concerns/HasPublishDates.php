@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Capell\Core\Models\Concerns;
 
+use Capell\Core\Contracts\Pageable;
 use Capell\Core\Enums\PublishStatusEnum;
 use Capell\Core\Enums\PublishVisibilityStateEnum;
 use Capell\Core\Models\Contracts\Publishable;
+use Capell\Core\Models\PageDraft;
 use Capell\Core\Support\Publishing\PublishSentinel;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
@@ -29,6 +31,17 @@ use Illuminate\Database\Eloquent\Model;
  */
 trait HasPublishDates
 {
+    /** A page, article or event that is gone for good takes its unpublished draft with it. One in the bin keeps it. */
+    public static function bootHasPublishDates(): void
+    {
+        static::registerModelEvent('deleted', static function (Model $record): void {
+            // An extension's own records have publish dates too, and never a draft.
+            if ($record instanceof Pageable && (! method_exists($record, 'isForceDeleting') || $record->isForceDeleting())) {
+                PageDraft::of($record)?->delete();
+            }
+        });
+    }
+
     public function isExpired(): bool
     {
         $publishTo = $this->normalizeDateAttribute('visible_until');
