@@ -13,6 +13,7 @@ use Capell\Core\Data\Diagnostics\HostAssessmentData;
 use Capell\Core\Data\Diagnostics\HostLoadTrendData;
 use Capell\Core\Data\Diagnostics\HostSampleData;
 use Capell\Core\Enums\Diagnostics\HostMonitorStatus;
+use Capell\Core\Support\Dates\DisplayDate;
 use Capell\Core\Support\HostMonitor\HostMonitorStore;
 use Illuminate\Support\Facades\Date;
 use Override;
@@ -135,7 +136,7 @@ final readonly class HostLoadSiteHealthReportExtender implements SiteHealthRepor
         $values = [
             'average' => $this->percent($trend->averageRatio),
             'peak' => $this->percent($trend->peakRatio),
-            'peak_at' => Date::createFromTimestamp($trend->peakAt, (string) config('app.timezone', 'UTC'))->format('D j M, H:i'),
+            'peak_at' => DisplayDate::dateTime(Date::createFromTimestamp($trend->peakAt, (string) config('app.timezone', 'UTC')), weekday: true),
             'from' => sprintf('%02d:00', $window['from'] ?? 0),
             'to' => sprintf('%02d:00', $window['to'] ?? 0),
         ];

@@ -286,11 +286,14 @@ if [[ "${server_ready}" != true ]]; then
     exit 1
 fi
 
-CAPELL_GOLDEN_PATH_URL="${base_url}" \
-CAPELL_GOLDEN_PATH_ARTIFACT_DIR="${artifact_dir}" \
-    "${repository_root}/node_modules/.bin/playwright" test \
-    "${repository_root}/tests/Browser/editor-public-golden-path.spec.js" \
-    --config="${repository_root}/playwright.config.js" \
-    --project=chromium \
-    --output="${consumer_root}/playwright-output" \
-    --reporter=line
+# One after the other: the server answers one request at a time.
+for journey in editor-public-golden-path admin-phone-width; do
+    CAPELL_GOLDEN_PATH_URL="${base_url}" \
+    CAPELL_GOLDEN_PATH_ARTIFACT_DIR="${artifact_dir}" \
+        "${repository_root}/node_modules/.bin/playwright" test \
+        "${repository_root}/tests/Browser/${journey}.spec.js" \
+        --config="${repository_root}/playwright.config.js" \
+        --project=chromium \
+        --output="${consumer_root}/playwright-output" \
+        --reporter=line
+done

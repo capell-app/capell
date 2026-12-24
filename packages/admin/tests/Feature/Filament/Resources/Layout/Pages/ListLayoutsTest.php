@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Capell\Admin\Filament\Actions\CreateAction;
 use Capell\Admin\Filament\Components\Tables\Actions\ReplicateAction;
 use Capell\Admin\Filament\Resources\Layouts\Pages\ListLayouts;
 use Capell\Admin\Filament\Resources\Layouts\Tables\LayoutsTable;
@@ -263,4 +264,37 @@ it('page counts only include assigned sites for non-global users', function (): 
         ->firstOrFail();
 
     expect((int) $layoutWithCount->pages_count)->toBe(2);
+});
+
+it('asks for the name of a new layout first, in a box named after its button', function (): void {
+    $component = Livewire::test(ListLayouts::class)->mountAction('create');
+    $page = $component->instance();
+    assert($page instanceof ListLayouts);
+
+    $create = $page->getMountedAction();
+    assert($create instanceof CreateAction);
+    $fields = array_keys($page->getSchema('mountedActionSchema0')?->getFlatFields() ?? []);
+
+    expect($fields[0] ?? null)->toBe('name')
+        ->and($fields)->not->toContain('meta.master_file')
+        ->and($create->getModalHeading())->toBe($create->getLabel())
+        ->and($create->canCreateAnother())->toBeFalse();
+
+    $component->setActionData(['name' => 'Landing page', 'key' => 'landing-page', 'group' => 'default'])
+        ->callMountedAction()
+        ->assertHasNoActionErrors();
+
+    expect(Layout::query()->where('key', 'landing-page')->sole()->status)->toBeTruthy();
+});
+
+it('gives each field of a new layout the whole width of a phone', function (): void {
+    $page = Livewire::test(ListLayouts::class)->mountAction('create')->instance();
+    assert($page instanceof ListLayouts);
+
+    $nameAndKey = $page->getSchema('mountedActionSchema0')?->getFlatFields()['name']->getContainer()->getParentComponent();
+
+    expect($nameAndKey?->getColumnSpan('default'))->toBe(1)
+        ->and($nameAndKey?->getColumnSpan('lg'))->toBe(2)
+        ->and($nameAndKey?->getColumns('default'))->not->toBe(2)
+        ->and($nameAndKey?->getColumns('lg'))->toBe(2);
 });

@@ -11,6 +11,13 @@
     }
 }
 
+/* A section without a frame is a grid whose one column grows to its longest sentence, past the edge of
+   a phone, and the panel hides what sticks out. The column keeps to the screen and the text wraps. */
+.fi-section.fi-section-not-contained:not(.fi-aside),
+.fi-section.fi-section-not-contained:not(.fi-aside) > .fi-section-content-ctn {
+    grid-template-columns: minmax(0, 1fr);
+}
+
 /* While a list's filters are closed, their button had a row of its own. It sits at the end of the
    search row below, and the filters open above the list as before. */
 .fi-ta-filters-above-content-ctn:not(.fi-open):has(
@@ -36,6 +43,16 @@
 
 .fi-ta-filters-above-content-ctn:not(.fi-open) + .fi-ta-header-toolbar {
     padding-inline-end: 4rem;
+}
+
+/* While Save is held at the foot of the window, its place at the end of the form stays open, so the
+   page does not jump when it returns there. */
+.fi-sc-actions.fi-sticky {
+    min-height: 2.25rem;
+}
+
+.fi-sc-actions.fi-sticky .fi-ac {
+    margin-inline: 0;
 }
 
 .choices__inner .select-selected-hidden {

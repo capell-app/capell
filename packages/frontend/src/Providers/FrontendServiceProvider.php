@@ -44,6 +44,7 @@ use Capell\Frontend\Actions\BuildPublicMediaAssetDataAction;
 use Capell\Frontend\Actions\BuildPublicNeighborLinkDataAction;
 use Capell\Frontend\Actions\BuildPublicPageAssetDataAction;
 use Capell\Frontend\Actions\BuildPublicPageResultsContentDataAction;
+use Capell\Frontend\Actions\FillPublicDateFormatAction;
 use Capell\Frontend\Actions\Fragments\ResolvePublicFragmentContentVersionAction;
 use Capell\Frontend\Actions\GetLayoutContainerWidthAction;
 use Capell\Frontend\Actions\WarmCriticalFrontendPagesAction;
@@ -248,6 +249,7 @@ final class FrontendServiceProvider extends AbstractPackageServiceProvider
     public function packageRegistered(): void
     {
         $this->registerRenderedModelChanges();
+        (new FillPublicDateFormatAction)();
 
         $this
             ->registerLoggingChannel()

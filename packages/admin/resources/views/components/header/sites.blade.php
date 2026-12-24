@@ -5,7 +5,7 @@
     use Filament\Support\Icons\Heroicon;
 
     $flagIconRenderer = app(FlagIconRenderer::class);
-    $currentSiteId = request()->integer('site') ?: (int) session('capell.current_site_id', 0);
+    $currentSiteId = $activeSiteId ?? request()->integer('site') ?: (int) session('capell.current_site_id', 0);
     $currentSite = $currentSiteId > 0 ? $sites->firstWhere('id', $currentSiteId) : null;
     // One site: there is nothing to switch between, so the header only offers a link to preview it.
     // Prefer the site's default domain; a site can have several domains and languages in any order.
@@ -34,7 +34,7 @@
     <x-filament::dropdown
         placement="bottom-end"
         shift
-        class="block max-lg:hidden"
+        @class(['block', 'max-lg:hidden' => ! ($onSmallScreens ?? false)])
         data-capell-site-switcher
     >
         <x-slot name="trigger">

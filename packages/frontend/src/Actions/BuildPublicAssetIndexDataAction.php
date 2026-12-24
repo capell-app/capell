@@ -6,6 +6,7 @@ namespace Capell\Frontend\Actions;
 
 use Capell\Core\Contracts\Media\MediaContract;
 use Capell\Core\Data\ImageSourceData;
+use Capell\Core\Support\Dates\DisplayDate;
 use Capell\Frontend\Contracts\FrontendContextReader;
 use Capell\Frontend\Data\PublicAssetIndexData;
 use Capell\Frontend\Enums\RenderHookLocation;
@@ -101,7 +102,7 @@ final class BuildPublicAssetIndexDataAction
 
     private function renderDate(CarbonInterface $publishDate, ?object $author): string
     {
-        $formattedDate = $publishDate->format(config('capell-frontend.date_format'));
+        $formattedDate = DisplayDate::write($publishDate, config()->string('capell-frontend.date_format'));
         $calendarIcon = svg('heroicon-o-calendar', 'mr-1.5 inline-block h-4 w-4 align-middle text-gray-500')->toHtml();
         $authorOutput = $author
             ? '<span class="ml-1 break-words">' . e(__('capell-frontend::generic.editor_by', ['name' => $author->name ?? ''])) . '</span>'

@@ -107,7 +107,11 @@ final readonly class EmbeddedUserAccess implements ListsSiteRoles, UserAccess
 
         $global = (clone $assignments)->whereNull('site_id')->exists();
 
-        if (! $acrossAllSites) {
+        // With no site chosen, a role given on every site covers every site. A role given on one
+        // site needs that site to be chosen, or what it allows there would count on the others.
+        $noneChosen = $global && PermissionTeamContext::activeTeamId() === null;
+
+        if (! $acrossAllSites && ! $noneChosen) {
             $active = $this->activeSiteId();
 
             if ($active === null) {

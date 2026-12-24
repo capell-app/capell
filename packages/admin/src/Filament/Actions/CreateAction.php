@@ -18,6 +18,7 @@ use Filament\Schemas\Contracts\HasSchemas;
 use Filament\Schemas\Schema;
 use Filament\Support\Contracts\TranslatableContentDriver;
 use Illuminate\Contracts\Support\Arrayable;
+use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -41,6 +42,9 @@ class CreateAction extends BaseCreateAction
         parent::setUp();
 
         $this->modal()
+            // The box has the words of the button that opened it, and one button of its own.
+            ->modalHeading(fn (self $action): string|Htmlable|null => $action->getLabel())
+            ->createAnother(false)
             ->closeModalByClickingAway(false)
             ->successRedirectUrl(function (Model $record, self $action): ?string {
                 if (! $action->redirectAfterCreate) {
