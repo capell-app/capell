@@ -63,6 +63,7 @@ use Capell\Core\Console\Commands\PruneBackupsCommand;
 use Capell\Core\Console\Commands\PruneEditorScratchDraftsCommand;
 use Capell\Core\Console\Commands\PruneMetricDailyRollupsCommand;
 use Capell\Core\Console\Commands\PublishComponentsCommand;
+use Capell\Core\Console\Commands\PublishExtensionFilesCommand;
 use Capell\Core\Console\Commands\PublishMigrationsCommand;
 use Capell\Core\Console\Commands\PurgeSoftDeletedMediaCommand;
 use Capell\Core\Console\Commands\ReconcilePublicReadProjectionsCommand;
@@ -226,6 +227,7 @@ use Capell\Core\Support\Extensions\ExtensionOrderingAudit;
 use Capell\Core\Support\FirstRun\GuidedSetupStateMemo;
 use Capell\Core\Support\Health\ActivityMaintenanceLockHealthCheck;
 use Capell\Core\Support\Health\DiskCapacityHealthCheck;
+use Capell\Core\Support\Health\ExtensionFilesHealthCheck;
 use Capell\Core\Support\Health\HealthCheckRegistry;
 use Capell\Core\Support\Health\PackageCacheHealthCheck;
 use Capell\Core\Support\HostMonitor\DeferrableTaskPolicy;
@@ -344,6 +346,7 @@ use Capell\Core\Support\Themes\ThemeChromeRegistry;
 use Capell\Core\Support\Themes\ThemeInstallDefaultsRegistry;
 use Capell\Core\Support\Upgrade\IndexPropertyValueReferencesUpgradeStep;
 use Capell\Core\Support\Upgrade\LiftGuidedSetupHiddenMarksUpgradeStep;
+use Capell\Core\Support\Upgrade\PutExtensionFilesInPlaceUpgradeTask;
 use Capell\Core\Support\Upgrade\RecordPublishedSitesUpgradeStep;
 use Capell\Core\Support\Upgrade\RepairPageTreeUpgradeStep;
 use Capell\Core\Support\Url\PageUrlRewriteContext;
@@ -546,6 +549,7 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
             ExportSiteSpecCommand::class,
             ImportSiteSpecCommand::class,
             InstallExtensionCommand::class,
+            PublishExtensionFilesCommand::class,
             ImportMarketplaceReceiptsCommand::class,
             UninstallExtensionCommand::class,
             InstallCommand::class,
@@ -655,6 +659,7 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
         $this->app->tag([RecordPublishedSitesUpgradeStep::class, LiftGuidedSetupHiddenMarksUpgradeStep::class], 'capell.upgrade-steps');
         // Page trees damaged before changes to them took turns.
         $this->app->tag([RepairPageTreeUpgradeStep::class], 'capell.upgrade-steps');
+        $this->app->tag([PutExtensionFilesInPlaceUpgradeTask::class], 'capell.upgrade-tasks');
         $this->app->tag([AiProvenancePageStateContributor::class], PageStateContributor::TAG);
 
         return $this;
@@ -964,6 +969,7 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
             ));
             $registry->register(new ActivityMaintenanceLockHealthCheck(resolve(ActivityMaintenanceLock::class)));
             $registry->register(new PackageCacheHealthCheck($this->app));
+            $registry->register(new ExtensionFilesHealthCheck($this->app));
         });
         $this->app->singleton(PresentationPresetRegistry::class);
         $this->app->singleton(VendorAssetConditionRegistry::class);

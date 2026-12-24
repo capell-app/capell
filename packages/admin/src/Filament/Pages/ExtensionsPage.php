@@ -8,6 +8,7 @@ use BackedEnum;
 use Capell\Admin\Actions\BuildSettingsSchemaComponentsAction;
 use Capell\Admin\Actions\Extensions\DescribeExtensionAccessAction;
 use Capell\Admin\Actions\Extensions\InstallExtensionBundleAction;
+use Capell\Admin\Actions\Extensions\PutExtensionFilesInPlaceForOwnerAction;
 use Capell\Admin\Actions\Extensions\ResolveExtensionBundlesAction;
 use Capell\Admin\Actions\ListExtensionManagementEntriesAction;
 use Capell\Admin\Actions\SaveSettingsAction;
@@ -284,6 +285,10 @@ class ExtensionsPage extends Dashboard implements ExtensionTableDataSource, HasA
                 }
 
                 $notification->send();
+
+                if ($installed->count > 0) {
+                    PutExtensionFilesInPlaceForOwnerAction::run();
+                }
 
                 $this->redirect(self::getUrl(), navigate: false);
             });

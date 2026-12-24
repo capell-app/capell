@@ -33,6 +33,7 @@ The host packages' other commands are hidden from the list but run by name, and 
 | Command                                   | Use it for                                                                      |
 | ----------------------------------------- | ------------------------------------------------------------------------------- |
 | `capell:extension-install`                | Run install workflows for one or more installed extension packages              |
+| `capell:extension-files`                  | Put the public files of every active extension, and the admin's files, in place |
 | `capell:extension-uninstall`              | Uninstall extensions, optionally deleting extension data or Composer packages   |
 | `capell:extensions:repair-composer-drift` | Repair Composer-actionable drift between `capell_extensions` and Composer state |
 | `capell:extension-audit`                  | Validate a package directory or `capell.json` against extension contracts       |
