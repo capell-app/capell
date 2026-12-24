@@ -11,6 +11,7 @@ use Capell\Admin\Contracts\Dashboard\DashboardAudienceWidget;
 use Capell\Admin\Filament\Concerns\HasDashboardDateRange;
 use Capell\Admin\Filament\Concerns\HasDashboardSkeleton;
 use Capell\Admin\Support\Dashboard\DashboardSiteEvaluator;
+use Capell\Core\Support\Dates\DisplayDate;
 use Carbon\CarbonImmutable;
 use Filament\Support\RawJs;
 use Filament\Widgets\ChartWidget;
@@ -212,6 +213,6 @@ class DashboardTrafficChart extends ChartWidget implements CapellFilamentWidgetC
             $previousDates[] = $previousDay;
         }
 
-        return $this->comparison = ['current' => $current, 'previous' => $previous, 'dates' => $dates, 'previousDates' => $previousDates, 'range' => $start->format('j M Y') . ' – ' . $end->subDay()->format('j M Y'), 'previousRange' => $previousStart->format('j M Y') . ' – ' . $start->subDay()->format('j M Y')];
+        return $this->comparison = ['current' => $current, 'previous' => $previous, 'dates' => $dates, 'previousDates' => $previousDates, 'range' => DisplayDate::date($start) . ' – ' . DisplayDate::date($end->subDay()), 'previousRange' => DisplayDate::date($previousStart) . ' – ' . DisplayDate::date($start->subDay())];
     }
 }

@@ -56,6 +56,7 @@ use Capell\Admin\Support\Schemas\SectionNesting;
 use Capell\Core\Data\PackageData;
 use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Facades\CapellCore;
+use Capell\Core\Support\Dates\DisplayDate;
 use Capell\Core\Support\Packages\InstalledRuntimeLifecycle;
 use Capell\Core\Support\Permissions\PermissionTeamContext;
 use Closure;
@@ -76,6 +77,7 @@ use Filament\Panel;
 use Filament\Resources\Pages\ListRecords;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
 use Filament\Support\Assets\Css;
 use Filament\Support\Facades\FilamentAsset;
 use Filament\Support\Icons\Heroicon;
@@ -201,6 +203,10 @@ class CapellAdminPlugin implements Plugin
 
         Table::configureUsing(function (Table $table): void {
             $this->applyDefaultSort($table);
+            $this->applyDateFormats($table);
+        });
+        Schema::configureUsing(function (Schema $schema): void {
+            $this->applyDateFormats($schema);
         });
 
         $this->configureCreateActions();
@@ -651,6 +657,7 @@ class CapellAdminPlugin implements Plugin
         Table::configureUsing(function (Table $table): void {
             if (CapellScreen::isCapellObject($table->getLivewire())) {
                 $this->applyDefaultSort($table);
+                $this->applyDateFormats($table);
             }
         });
 
@@ -760,6 +767,21 @@ class CapellAdminPlugin implements Plugin
         $plugin = $panel->getPlugin(self::ID);
 
         return $plugin instanceof self ? $plugin : $this;
+    }
+
+    /**
+     * Tables and detail views write dates as the rest of Capell does. Filament's own formats
+     * are replaced; an application that set a format of its own keeps it.
+     */
+    private function applyDateFormats(Table|Schema $container): void
+    {
+        if ($container->getDefaultDateDisplayFormat() === 'M j, Y') {
+            $container->defaultDateDisplayFormat(DisplayDate::dateFormat());
+        }
+
+        if ($container->getDefaultDateTimeDisplayFormat() === 'M j, Y H:i:s') {
+            $container->defaultDateTimeDisplayFormat(DisplayDate::dateTimeFormat());
+        }
     }
 
     private function applyDefaultSort(Table $table): void

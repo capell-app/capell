@@ -108,6 +108,8 @@ final class EmbeddedAdminPluginTest extends AdminTestCase
         $this->assertNull($hostTable->getDefaultSortColumn());
         $this->assertNull($hostTable->getDefaultSortQuery());
         $this->assertNotNull($capellTable->getDefaultSortColumn() ?? $capellTable->getDefaultSortQuery());
+        $this->assertSame('M j, Y H:i:s', $hostTable->getDefaultDateTimeDisplayFormat());
+        $this->assertSame('j M Y, H:i', $capellTable->getDefaultDateTimeDisplayFormat());
     }
 
     public function test_capell_screens_are_listed_under_one_group_and_the_host_navigation_is_unchanged(): void

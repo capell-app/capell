@@ -60,13 +60,13 @@ it('prepares an isolated cache-enabled consumer and dispatches the public lifecy
         }
         PHP);
     $fixture->fake('php', 'if (in_array("--version", $argv, true)) { echo "Laravel Framework 13.0.0"; }');
-    $fixture->files->write('node_modules/.bin/playwright', '#!' . PHP_BINARY . ' -n' . <<<'PHP'
+    $fixture->files->write('node_modules/.bin/playwright', '#!' . PHP_BINARY . ' -n' . <<<'PHP_WRAP'
 
-        <?php
-        file_put_contents(getenv('CAPELL_GOLDEN_PATH_ARTIFACT_DIR') . '/journey.json', json_encode([
-            'arguments' => array_slice($argv, 1), 'url' => getenv('CAPELL_GOLDEN_PATH_URL'),
-        ], JSON_THROW_ON_ERROR));
-        PHP);
+    <?php
+    file_put_contents(getenv('CAPELL_GOLDEN_PATH_ARTIFACT_DIR') . '/journeys.jsonl', json_encode([
+        'arguments' => array_slice($argv, 1), 'url' => getenv('CAPELL_GOLDEN_PATH_URL'),
+    ], JSON_THROW_ON_ERROR) . PHP_EOL, FILE_APPEND);
+    PHP_WRAP);
     chmod($fixture->files->root . '/node_modules/.bin/playwright', 0755);
     try {
         $process = runGoldenPathFixture($fixture);
@@ -78,9 +78,16 @@ it('prepares an isolated cache-enabled consumer and dispatches the public lifecy
             'CAPELL_HTML_CACHE_ORIGIN_SWR' => 'false', 'CAPELL_HTML_CACHE_INVALIDATION_MODE' => 'instant',
             'DB_CONNECTION' => 'sqlite', 'DB_DATABASE' => $consumer . '/database/database.sqlite',
         ]);
-        $journey = json_decode((string) file_get_contents($fixture->files->root . '/evidence/journey.json'), true, flags: JSON_THROW_ON_ERROR);
-        expect($journey['url'])->toBe('http://127.0.0.1:8765')
-            ->and($journey['arguments'])->toContain($fixture->files->root . '/tests/Browser/editor-public-golden-path.spec.js', '--project=chromium', '--output=' . $consumer . '/playwright-output');
+        $journeys = array_map(
+            static fn (string $line): array => json_decode($line, true, flags: JSON_THROW_ON_ERROR),
+            file($fixture->files->root . '/evidence/journeys.jsonl', FILE_IGNORE_NEW_LINES) ?: [],
+        );
+        expect($journeys)->toHaveCount(2);
+        foreach (['editor-public-golden-path', 'admin-phone-width'] as $index => $spec) {
+            expect($journeys[$index]['url'])->toBe('http://127.0.0.1:8765')
+                ->and($journeys[$index]['arguments'])->toContain($fixture->files->root . '/tests/Browser/' . $spec . '.spec.js', '--project=chromium', '--output=' . $consumer . '/playwright-output');
+        }
+
         $repositories = array_values(array_filter($fixture->calls('composer'), static fn (array $call): bool => ($call['arguments'][0] ?? '') === 'config' && ($call['arguments'][2] ?? '') === '--json'));
         // Content Sections and Block Library are part of Layout Builder now; the Packages checkout no longer has them.
         expect(array_map(static fn (array $repository): string => $repository['arguments'][1], $repositories))->toBe([
