@@ -19,6 +19,9 @@ the `Update Changelog` workflow.
 - Where roles are kept per site, the header and the Tools menu on small screens offer every site a person has a role on.
 - Admin pages recover within five minutes, not an hour, when the notifications table is removed by hand.
 - "Set up your site" makes its pages on a site where a package has two pages with the same address, such as Blog's archive and author pages. It stopped with an error and made nothing.
+- On MySQL the areas of a layout keep the order you give them. MySQL sorts named entries when it stores them, so a new order was lost on save. Each area now stores its position, and code that reads or writes `containers` sees the same array as before. Reverting a layout from the activity log brings the order back too. Layouts stored earlier keep the order they have now until they are saved.
+- On MySQL an unsaved page draft brings back its blocks and rows in the order they had.
+- On MySQL saving a blueprint without changing its settings no longer records a schema snapshot.
 - **Save changes** and **Cancel** stay at the foot of the window on long forms, such as a person, a site and Settings. On screens with a **More** menu, a red action such as **Delete** is always in that menu, even on its own.
 - A form with a colour picker opens whatever colour is stored. A name such as `light`, an `hsl()` colour or a hex colour with transparency ended in a server error.
 - The admin menu is shorter. Website keeps what an editor uses in a normal week, at most six links, and Settings keeps five: Settings, Sites, Users, Extensions and Site health. Translations, Redirects, Languages, the activity log and other screens are on the Settings screen, under plain headings, each with a line saying what it is for. Somebody who may not open Settings gets the same list with only their own screens. No address or permission changes, and the search finds every screen. A site's own screens and menu stay as they are.

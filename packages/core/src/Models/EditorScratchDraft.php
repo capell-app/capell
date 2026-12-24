@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Core\Models;
 
+use Capell\Core\Casts\OrderedJson;
 use Capell\Core\Concerns\HasCapellTable;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -85,7 +86,7 @@ final class EditorScratchDraft extends Model
     protected function casts(): array
     {
         return [
-            'payload' => 'array',
+            'payload' => OrderedJson::class,
             'saved_at' => 'immutable_datetime',
             'expires_at' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',
