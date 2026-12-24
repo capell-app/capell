@@ -9,7 +9,7 @@ use RuntimeException;
 /** The site answers without a package that composer.lock asks for. It is logged once, not on every request. */
 final class PackagesLeftOutException extends RuntimeException
 {
-    private const string LOGGED_PREFIX = 'capell-packages-left-out-';
+    private const string LOGGED_PREFIX = 'capell-left-out-';
 
     private string $loggedPath = '';
 
@@ -17,7 +17,7 @@ final class PackagesLeftOutException extends RuntimeException
     public static function named(array $packages, string $cacheDirectory): self
     {
         $exception = new self(self::describe($packages));
-        $exception->loggedPath = $cacheDirectory . '/' . self::LOGGED_PREFIX . md5(implode(',', $packages));
+        $exception->loggedPath = $cacheDirectory . '/' . self::LOGGED_PREFIX . hash('xxh128', implode(',', $packages));
 
         return $exception;
     }

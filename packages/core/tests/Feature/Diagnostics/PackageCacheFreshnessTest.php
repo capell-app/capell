@@ -147,7 +147,7 @@ it('names a package the site runs without in /up, Doctor and the health check, l
     app()->instance(UnloadablePackages::class, new UnloadablePackages($this->root, $this->root . '/bootstrap/cache'));
     expect(Artisan::call('capell:package-cache'))->toBe(0);
     $this->get('/up')->assertOk();
-    expect(glob($this->root . '/bootstrap/cache/capell-packages-left-out-*'))->toBe([]);
+    expect(glob($this->root . '/bootstrap/cache/capell-left-out-*'))->toBe([]);
 });
 
 it('records a failed automatic rebuild after package:discover so Doctor names it and /up fails', function (): void {
