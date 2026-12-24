@@ -69,6 +69,8 @@ final class PageResolveStep
             wildcardAlreadyAttempted: $work->request->attributes->get('_frontend_wildcard_attempted') === true,
             abortMissingForBot: $abortMissingForBot,
             request: $work->request,
+            // A route of its own is found by its own path, so its page is shown there.
+            redirectToOwnAddress: $this->isAnsweredByPageRoute($work->request),
         ));
 
         if ($resolution->redirect instanceof RedirectResponse) {
