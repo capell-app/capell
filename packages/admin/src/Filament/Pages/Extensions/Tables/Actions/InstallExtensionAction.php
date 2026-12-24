@@ -6,6 +6,7 @@ namespace Capell\Admin\Filament\Pages\Extensions\Tables\Actions;
 
 use Capell\Admin\Actions\Extensions\DescribeExtensionAccessAction;
 use Capell\Admin\Actions\Extensions\PrepareInstalledExtensionReloadAction;
+use Capell\Admin\Actions\Extensions\PutExtensionFilesInPlaceForOwnerAction;
 use Capell\Admin\Filament\Pages\Extensions\Tables\ExtensionRecord;
 use Capell\Admin\Filament\Pages\ExtensionsPage;
 use Capell\Core\Actions\InstallPackageAction;
@@ -76,6 +77,8 @@ final class InstallExtensionAction
                         ->persistent()
                         ->send();
                 }
+
+                PutExtensionFilesInPlaceForOwnerAction::run();
 
                 $livewire->redirect(ExtensionsPage::getUrl(), navigate: false);
             });

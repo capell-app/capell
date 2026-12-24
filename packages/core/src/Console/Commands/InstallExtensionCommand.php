@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Core\Console\Commands;
 
+use Capell\Core\Actions\Extensions\PutExtensionFilesInPlaceAction;
 use Capell\Core\Actions\Install\DescribePackageInstallPlanAction;
 use Capell\Core\Actions\InstallPackageAction;
 use Capell\Core\Actions\Permissions\SyncAdminPermissionsAfterExtensionInstallAction;
@@ -104,6 +105,14 @@ class InstallExtensionCommand extends Command
 
             if (! $sync->synced) {
                 $this->warn('The extension is installed, but its admin permissions could not be created, so its screens are refused until you run: ' . SyncAdminPermissionsAfterExtensionInstallAction::recoveryCommand($added));
+            }
+
+            $filesInPlace = PutExtensionFilesInPlaceAction::run(function (string $line): void {
+                $this->line($line);
+            });
+
+            if (! $filesInPlace) {
+                $this->warn((string) __('capell-core::extensions.files.failed', ['command' => PutExtensionFilesInPlaceAction::COMMAND]));
             }
         }
 

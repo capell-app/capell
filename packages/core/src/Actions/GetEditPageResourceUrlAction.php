@@ -8,6 +8,7 @@ use Capell\Core\Contracts\Pageable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
@@ -51,10 +52,13 @@ class GetEditPageResourceUrlAction
             }
         }
 
-        // Fallback: check for a named route (e.g., 'admin.pages.edit')
-        $routeName = 'filament.admin.resources.pages.edit';
-        if (Route::has($routeName)) {
-            return route($routeName, ['record' => $page->getKey()]);
+        // Fallback: Capell's page screen in whichever panel serves it, which an application may have named itself.
+        foreach (Route::getRoutes()->getRoutesByName() as $name => $route) {
+            $screen = $route->getControllerClass();
+
+            if (Str::is('filament.*.resources.pages.edit', $name) && ($screen === null || str_starts_with($screen, 'Capell\\'))) {
+                return route($name, ['record' => $page->getKey()]);
+            }
         }
 
         return null;

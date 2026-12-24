@@ -115,7 +115,7 @@ final readonly class SiteAccess
         }
 
         if ($this->global) {
-            return true;
+            return HostSharedRecords::isCapells($media);
         }
 
         return $this->canUseRelatedOwner($media, 'model', 'model_type', 'model_id');
@@ -128,7 +128,7 @@ final readonly class SiteAccess
         }
 
         if ($this->global) {
-            return true;
+            return HostSharedRecords::isCapells($record);
         }
 
         if ($record instanceof Activity) {
@@ -199,7 +199,7 @@ final readonly class SiteAccess
         }
 
         if ($this->global) {
-            return $query;
+            return HostSharedRecords::only($query);
         }
 
         $model = $query->getModel();
@@ -348,7 +348,7 @@ final readonly class SiteAccess
         }
 
         if ($this->global) {
-            return $query;
+            return HostSharedRecords::only($query);
         }
 
         $owners = $this->relatedOwnerModels($relation);

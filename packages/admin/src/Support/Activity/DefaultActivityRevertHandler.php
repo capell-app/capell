@@ -8,6 +8,7 @@ use Capell\Admin\Contracts\Activity\ActivityRevertHandler;
 use Capell\Admin\Data\Activity\ActivityRevertResultData;
 use Capell\Admin\Data\Activity\ActivityRevertSelectionData;
 use Capell\Admin\Enums\CapellPermission;
+use Capell\Admin\Support\Permissions\CapellAbility;
 use Capell\Core\Models\Media;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Term;
@@ -177,7 +178,7 @@ final class DefaultActivityRevertHandler implements ActivityRevertHandler
 
     private function actorCanRevert(): bool
     {
-        return auth()->user()?->can(CapellPermission::RevertActivityLog->name()) === true;
+        return CapellAbility::allows(CapellPermission::RevertActivityLog->name());
     }
 
     private function matchesCurrentValue(Model $subject, string $fieldPath, mixed $expectedValue): bool

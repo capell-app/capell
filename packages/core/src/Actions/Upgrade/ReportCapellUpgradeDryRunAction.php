@@ -12,6 +12,7 @@ use Capell\Core\Exceptions\ForeignTableException;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Support\Extensions\CapellExtensionApi;
 use Capell\Core\Support\Migration\MigrationFileScanner;
+use Capell\Core\Support\Permissions\HostUserType;
 use Composer\InstalledVersions;
 use Composer\Semver\Semver;
 use Illuminate\Console\Command;
@@ -46,6 +47,7 @@ final class ReportCapellUpgradeDryRunAction
         $this->reportPendingSchemaMigrations($reporter);
         $this->reportManifestAudit($composerVersions, $versionAudit, $manifestFindings, $reporter);
         $this->reportPublishedAdminViews($reporter);
+        $this->reportStoredPeople($reporter);
         $reporter->line('Back up the database before you upgrade. This report does not check for a backup.');
 
         return $strict && ($requirements !== [] || $manifestFindings !== [] || ($versionAudit instanceof VersionAudit && $versionAudit->hasIssues()))
@@ -75,6 +77,23 @@ final class ReportCapellUpgradeDryRunAction
                     $reporter->line('  ' . $line);
                 }
             }
+        }
+
+        $reporter->newLine();
+    }
+
+    private function reportStoredPeople(UpgradeReporter $reporter): void
+    {
+        // Only an application's own panel can have them.
+        if (HostUserType::nameInUse() === null) {
+            return;
+        }
+
+        $reporter->line('<fg=blue;options=bold>What Capell stored about people</>');
+        $lines = RenameStoredPeopleAction::run(dryRun: true)->lines(dryRun: true);
+
+        foreach ($lines === [] ? [(string) __('capell-core::message.stored_people_none')] : $lines as $line) {
+            $reporter->line('  ' . $line);
         }
 
         $reporter->newLine();

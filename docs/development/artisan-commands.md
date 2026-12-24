@@ -271,6 +271,16 @@ php artisan marketplace:qa:extensions-lifecycle --skip-delete --stop-on-failure
 
 The report includes extension name, Composer package, install result, optional update result, uninstall result, delete result, and failure reason. Non-dry runs queue and execute the Marketplace install attempt locally, then uninstall the installed package and delete extension-owned data unless `--skip-delete` is set. Passing `--update-from` installs that exact earlier version and runs the normal queued update before uninstalling it.
 
+### `capell:extension-files`
+
+Puts the public files of every active extension, and the files of the admin, in place. Capell runs it by itself after an extension is installed, turned on or updated, so you need it only when Capell or Site Health tells you to, or when a deployment builds `public` afresh.
+
+```bash
+php artisan capell:extension-files
+```
+
+It copies only files that are missing or differ from the package's own, and reports a failure with the name of the extension. `--list` copies nothing; Site Health uses it to learn which files are needed.
+
 ### `capell:extension-audit`
 
 Validates a package directory, `capell.json`, or package directory collection against Capell extension contracts.

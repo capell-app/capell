@@ -8,6 +8,7 @@ use BackedEnum;
 use Capell\Admin\Actions\BuildSettingsSchemaComponentsAction;
 use Capell\Admin\Actions\Extensions\DescribeExtensionAccessAction;
 use Capell\Admin\Actions\Extensions\InstallExtensionBundleAction;
+use Capell\Admin\Actions\Extensions\PutExtensionFilesInPlaceForOwnerAction;
 use Capell\Admin\Actions\Extensions\ResolveExtensionBundlesAction;
 use Capell\Admin\Actions\ListExtensionManagementEntriesAction;
 use Capell\Admin\Actions\SaveSettingsAction;
@@ -28,6 +29,7 @@ use Capell\Admin\Filament\Widgets\Extensions\ExtensionStatsOverviewFilamentWidge
 use Capell\Admin\Settings\AdminSettings;
 use Capell\Admin\Support\AdminZoneRegistry;
 use Capell\Admin\Support\Extensions\ExtensionsPageActionRegistry;
+use Capell\Admin\Support\Permissions\CapellAbility;
 use Capell\Core\Contracts\SettingsContract;
 use Capell\Core\Support\Settings\SettingsSchemaRegistry;
 use Filament\Actions\Action;
@@ -113,7 +115,7 @@ class ExtensionsPage extends Dashboard implements ExtensionTableDataSource, HasA
 
     public static function canManageExtensions(): bool
     {
-        return auth()->user()?->can(self::MANAGE_PERMISSION) ?? false;
+        return CapellAbility::allows(self::MANAGE_PERMISSION);
     }
 
     public function mount(): void
@@ -284,6 +286,10 @@ class ExtensionsPage extends Dashboard implements ExtensionTableDataSource, HasA
                 }
 
                 $notification->send();
+
+                if ($installed->count > 0) {
+                    PutExtensionFilesInPlaceForOwnerAction::run();
+                }
 
                 $this->redirect(self::getUrl(), navigate: false);
             });

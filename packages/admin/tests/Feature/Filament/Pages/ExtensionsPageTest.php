@@ -43,6 +43,7 @@ use Capell\Admin\Tests\Fixtures\Extensions\FakeExtensionCatalogueMetadataProvide
 use Capell\Admin\Tests\Fixtures\Metrics\SiteAdminMetricsTestCollector;
 use Capell\Core\Actions\DisablePackageAction;
 use Capell\Core\Actions\EnablePackageAction;
+use Capell\Core\Actions\Extensions\PutExtensionFilesInPlaceAction;
 use Capell\Core\Actions\Scaffolding\ScaffoldPackageAction;
 use Capell\Core\Contracts\SettingsContract;
 use Capell\Core\Data\Scaffolding\PackageScaffoldInputData;
@@ -1140,10 +1141,14 @@ it('can re-enable a disabled extension from the extensions page', function (): v
     DisablePackageAction::run(CapellCore::getPackage('vendor/local-extension'));
     CapellAdmin::registerExtensionPage('vendor/local-extension', UpgradePage::class);
 
+    // Bug caught: turning an extension on left the scripts and styles of its pages answering 404.
+    PutExtensionFilesInPlaceAction::shouldRun()->once()->andReturn(false);
+
     Livewire::test(InstalledExtensionsFilamentWidget::class)
         ->assertSuccessful()
         ->assertTableActionVisible('enableExtension', record: 'vendor/local-extension')
         ->callTableAction('enableExtension', record: 'vendor/local-extension')
+        ->assertNotified(__('capell-admin::message.extension_files_failed'))
         ->assertDispatched('refresh-sidebar')
         ->assertTableActionHidden('enableExtension', record: 'vendor/local-extension')
         ->assertTableActionDoesNotExist('disableExtension');
@@ -1219,6 +1224,8 @@ it('can install an uninstalled local extension from the extensions page', functi
         version: '1.2.3',
     );
     CapellAdmin::registerExtensionPage('vendor/local-extension', UpgradePage::class);
+
+    PutExtensionFilesInPlaceAction::shouldRun()->once()->andReturn(true);
 
     Livewire::test(InstalledExtensionsFilamentWidget::class)
         ->assertSuccessful()

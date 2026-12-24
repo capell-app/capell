@@ -36,7 +36,7 @@ it('creates admin permissions for the super admin only when an installed extensi
     artisanCommand('capell:extension-install', ['extension' => 'vendor/fixture-admin-extension'])->assertSuccessful();
 
     expect(array_map(static fn (array $command): array => array_slice($command, 1), $processes->commands()))
-        ->toBe([['artisan', 'capell:admin-sync-permissions', '--mode=extension', '--added=vendor/fixture-admin-extension:' . now()->getTimestamp(), '--json', '--no-interaction']]);
+        ->toBe([['artisan', 'capell:admin-sync-permissions', '--mode=extension', '--added=vendor/fixture-admin-extension:' . now()->getTimestamp(), '--json', '--no-interaction'], ['artisan', 'capell:extension-files', '--no-interaction']]);
     $this->actingAs($superAdmin)->get(ActivityResource::getUrl('index'))->assertOk();
     $this->actingAs($editor)->get(ActivityResource::getUrl('index'))->assertForbidden();
     expect(Role::findByName('editor', 'web')->permissions()->count())->toBe(0);
@@ -52,7 +52,7 @@ it('keeps the extension installed and names the recovery command when its permis
         ->expectsOutputToContain(SyncAdminPermissionsAfterExtensionInstallAction::RECOVERY_COMMAND)
         ->assertSuccessful();
 
-    expect($processes->commands())->toHaveCount(1)
+    expect($processes->commands())->toHaveCount(2)
         ->and(CapellCore::isPackageInstalled('vendor/fixture-admin-extension'))->toBeTrue();
 });
 
