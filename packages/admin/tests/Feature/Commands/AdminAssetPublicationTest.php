@@ -70,6 +70,8 @@ final class AdminAssetPublicationTest extends AdminTestCase
             $packagePath = dirname($providerFile, 3);
             $assets = [
                 'css/capell-app/admin/admin-layer-order.css' => '/resources/css/filament/admin/layer-order.css',
+                'css/capell-app/admin/capell-admin.css' => '/resources/css/capell-admin.css',
+                'css/capell-app/admin/capell-panel.css' => '/resources/css/capell-panel.css',
                 'js/capell-admin/rich-content-plugins/highlight.js' => '/publishes/build/js/filament/rich-content-plugins/highlight.js',
                 'js/capell-admin/text-images.js' => '/publishes/build/js/filament/text-images.js',
                 'js/capell-admin/components/capell-agent-admin.js' => '/publishes/build/js/agent/admin-bridge.js',
@@ -91,7 +93,7 @@ final class AdminAssetPublicationTest extends AdminTestCase
 
             $this->assertCount(6, FilamentAsset::getAlpineComponents(['capell-admin']));
             $this->assertCount(2, FilamentAsset::getScripts(['capell-admin']));
-            $this->assertCount(1, FilamentAsset::getStyles([AdminServiceProvider::$packageName]));
+            $this->assertCount(3, FilamentAsset::getStyles([AdminServiceProvider::$packageName]));
         } finally {
             File::deleteDirectory($publicPath);
             app()->usePublicPath($originalPublicPath);

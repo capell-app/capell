@@ -71,11 +71,11 @@ it('reverts a page through event-sourcing rollback', function (): void {
 it('refuses to revert for a user without the page rollback permission', function (): void {
     // A plain user (no role) reaches the handler but lacks page.rollback — the
     // handler must refuse rather than rely on the upstream activity-log gate.
-    test()->actingAsUser();
-
     $page = Page::factory()->createOne();
     $page->load(['translations', 'pageUrls']);
     $page->save();
+
+    test()->actingAsUser();
 
     // The permission guard refuses before any version is resolved, so the
     // activity id is never read — passing a placeholder keeps the test focused.

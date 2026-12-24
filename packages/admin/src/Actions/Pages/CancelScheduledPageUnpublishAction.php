@@ -8,8 +8,8 @@ use Capell\Admin\Data\Pages\PublishVisibilityActionResultData;
 use Capell\Core\Actions\PageSavedAction;
 use Capell\Core\Contracts\Pageable;
 use Capell\Core\Models\Page;
+use Capell\Core\Support\Publishing\PublishAbility;
 use Illuminate\Foundation\Auth\User;
-use Illuminate\Support\Facades\Gate;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 
@@ -20,9 +20,7 @@ final class CancelScheduledPageUnpublishAction
 
     public function handle(Page&Pageable $page, User $actor): PublishVisibilityActionResultData
     {
-        $response = Gate::forUser($actor)->inspect('update', $page);
-
-        if (! $response->allowed()) {
+        if (! PublishAbility::allows($actor, $page)) {
             return PublishVisibilityActionResultData::skipped('unauthorized');
         }
 

@@ -42,7 +42,9 @@ it('shows the saved content impact before a layout is saved', function (): void 
         ->assertSee('Shared landing')
         ->assertSee('http://example.test/landing')
         ->assertSee(__('capell-admin::generic.layout_impact_preview_cache'))
-        ->assertSee(__('capell-admin::generic.layout_impact_preview_reversibility'));
+        ->assertSee(__('capell-admin::generic.layout_impact_preview_reversibility'))
+        // One line, closed, until somebody asks for the list.
+        ->assertSeeHtmlInOrder(['<details>', 'Used by 1 page', '</summary>', 'Shared landing', '</details>']);
 });
 
 it('rejects a save when another editor changes the previewed impact', function (): void {

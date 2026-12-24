@@ -24,6 +24,8 @@ it('records creator editor and destroyer users through the page lifecycle', func
     ]);
 
     Auth::login($creator);
+    // Core alone registers no page policy, so the test says who may put a page live.
+    Gate::define('update', static fn (): bool => true);
 
     $page = Page::factory()->site($site)->createOne([
         'created_by' => null,
@@ -70,6 +72,8 @@ it('can temporarily disable userstamping on model writes', function (): void {
     ]);
 
     Auth::login($editor);
+    // Core alone registers no page policy, so the test says who may put a page live.
+    Gate::define('update', static fn (): bool => true);
 
     $page = Page::factory()->site($site)->make([
         'created_by' => null,

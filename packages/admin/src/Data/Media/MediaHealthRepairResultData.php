@@ -14,6 +14,7 @@ final class MediaHealthRepairResultData extends Data
     public function __construct(
         public readonly int $repaired,
         public readonly array $skipped = [],
+        public readonly ?string $unreadableTable = null,
     ) {}
 
     public function skippedCount(): int

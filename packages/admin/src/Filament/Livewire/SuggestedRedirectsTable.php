@@ -39,7 +39,7 @@ final class SuggestedRedirectsTable extends Component implements HasActions, Has
 
     public static function canUse(): bool
     {
-        return Gate::allows('create', PageUrl::class);
+        return Gate::allows('createRedirect', PageUrl::class);
     }
 
     public function mount(): void

@@ -49,10 +49,12 @@ it('hides redirect import and export actions from users without those permission
 });
 
 it('shows redirect import and export actions to users with the matching permissions', function (): void {
+    Permission::findOrCreate('Delete:PageUrl', 'web');
     test()->actingAs(test()->createUserWithPermission([
         'ViewAny:PageUrl',
         'Import:PageUrl',
         'Export:PageUrl',
+        'Delete:PageUrl',
     ]));
 
     Livewire::test(ManageRedirects::class)

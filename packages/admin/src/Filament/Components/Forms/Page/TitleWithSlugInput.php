@@ -12,6 +12,7 @@ use Capell\Admin\Filament\Components\Forms\TranslationLanguageSelect;
 use Capell\Admin\Filament\Contracts\HasPageResource;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Support\Filament\RawState;
+use Capell\Admin\Support\Pages\VisitorAccess;
 use Capell\Admin\Support\PageUrlPresenter;
 use Capell\Admin\Support\Schemas\AdminSchemaExtensionPipeline;
 use Capell\Core\Contracts\Pageable;
@@ -22,6 +23,7 @@ use Capell\Core\Models\Translation;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Capell\Core\Support\TableName;
 use Filament\Actions\Action;
+use Filament\Resources\Pages\EditRecord;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\FusedGroup;
@@ -219,13 +221,14 @@ class TitleWithSlugInput
                     ],
                     slugIsReadonly: fn (?Translation $record): bool => (bool) ($record?->translatable->blueprint?->meta['accessible'] ?? false),
                     slugRuleRegex: '/^[a-z0-9\-\_]|\/*$/',
+                    urlVisitLinkVisible: fn (?Translation $record, LivewireComponent $livewire): bool => self::visitorsCanOpen($record, $livewire),
                     // urlVisitLinkIcon: 'heroicon-o-eye'
                 )
                     ->label(__('capell-admin::form.title'))
                     ->extraFieldWrapperAttributes([
                         'class' => 'page-title-with-slug-input',
                     ])
-                    ->columnSpan(fn (Component $component): int => ((int) RawState::of($component, 'language_id')) !== 0 ? 3 : 2)
+                    ->columnSpan(fn (Component $component): array => ['default' => 1, 'lg' => ((int) RawState::of($component, 'language_id')) !== 0 ? 3 : 2])
                     ->registerActions(self::resolveExtenderActions())
                     ->afterLabel(fn (FusedGroup $component): ?Schema => self::resolveAfterLabelSchema($component)),
 
@@ -244,6 +247,19 @@ class TitleWithSlugInput
     private static function resolveExtenderActions(): array
     {
         return resolve(AdminSchemaExtensionPipeline::class)->pageTitleActions();
+    }
+
+    private static function visitorsCanOpen(?Translation $translation, LivewireComponent $livewire): bool
+    {
+        $page = $translation?->translatable;
+        $edited = $livewire instanceof EditRecord ? $livewire->getRecord() : null;
+
+        // Publishing updates the editor's own page, not the copy the translation loaded before.
+        if ($page instanceof Model && $edited instanceof Model && $edited->is($page)) {
+            $page = $edited;
+        }
+
+        return VisitorAccess::canOpen($page, $translation?->pageUrl);
     }
 
     private static function resolveAfterLabelSchema(FusedGroup $component): ?Schema

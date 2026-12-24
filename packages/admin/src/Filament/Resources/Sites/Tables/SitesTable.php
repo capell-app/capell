@@ -27,6 +27,7 @@ use Capell\Admin\Filament\Resources\Sites\Actions\ExportSitesBulkAction;
 use Capell\Admin\Filament\Resources\Sites\Pages\ListSites;
 use Capell\Admin\Filament\Resources\Themes\Tables\ThemesTable;
 use Capell\Admin\Filament\Resources\Themes\ThemeResource;
+use Capell\Admin\Support\Media\RestoredPhotosMessage;
 use Capell\Admin\Support\Permissions\CapellAbility;
 use Capell\Core\Actions\DeleteSiteAction;
 use Capell\Core\Actions\PreviewSiteDeletionImpactAction;
@@ -137,6 +138,7 @@ class SitesTable implements TableConfigurator
                         ->modalDescription(fn (Site $record): string => static::deletionImpactDescription($record))
                         ->using(fn (Site $record): bool => DeleteSiteAction::run($record)),
                     RestoreAction::make()
+                        ->successNotification(RestoredPhotosMessage::addTo(...))
                         ->failureNotificationTitle(__('capell-admin::message.recently_deleted_restore_cascade_denied'))
                         ->using(fn (Site $record): bool => RestoreSiteAction::run($record)),
                     ...collect(app()->tagged(SiteRecordActionExtender::TAG))
@@ -152,6 +154,8 @@ class SitesTable implements TableConfigurator
                     ->modalDescription(fn (EloquentCollection|Collection|LazyCollection $records): string => static::bulkDeletionImpactDescription($records))
                     ->using(static::deleteBulk(...)),
                 RestoreBulkAction::make()
+                    ->successNotification(RestoredPhotosMessage::addTo(...))
+                    ->failureNotification(RestoredPhotosMessage::addTo(...))
                     ->authorizeIndividualRecords('restore')
                     ->missingBulkProcessingFailureNotificationMessage(__('capell-admin::message.restore_cascade_failed_selection'))
                     ->using(static::restoreBulk(...)),

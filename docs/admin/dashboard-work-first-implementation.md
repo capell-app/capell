@@ -106,11 +106,12 @@ strings. Supported groups are `work`, `content`, `performance`, `system` and
 ],
 ```
 
-`capell-admin.dashboard.work_first.site_timezones` maps site UUIDs to IANA time
-zone identifiers for publishing deadlines and for the dates people choose when they
-schedule a page to publish or unpublish; the resolver uses the admin panel's zone
-(Filament's, which is the application's unless you set it) when a site has no mapping,
-and UTC for an invalid value. Keep `app.timezone` on `UTC`: dates are stored in that zone without an offset, so
+Publishing deadlines, and the dates people choose when they schedule a page to publish
+or unpublish, are in the site's time zone. An owner chooses it under **Time zone** on the
+site screen. For a site without a choice, `capell-admin.dashboard.work_first.site_timezones`
+maps site UUIDs to IANA time zone identifiers; the resolver uses the admin panel's zone
+(Filament's, which is the application's unless you set it) when a site has no mapping
+either, and UTC for an invalid value. Keep `app.timezone` on `UTC`: dates are stored in that zone without an offset, so
 in a zone whose clocks change, a time in the repeated hour is read back as the second one. Built-in daily page-view rollups report
 complete UTC days and label them as UTC. Optional source mappings are configured
 under `capell-admin.dashboard.work_first.analytics.visitors` and
@@ -130,7 +131,7 @@ actions menu; Reset to default sits in the Edit dashboard panel's footer.
 
 ## Guided setup redirect
 
-A site nobody has set up opens guided setup instead of the dashboard, for people who may
-edit it. Set `capell-admin.dashboard.guided_setup.redirect` (environment variable
+A site nobody has set up opens guided setup instead of the dashboard, on sign-in too, for
+people who may edit it. Set `capell-admin.dashboard.guided_setup.redirect` (environment variable
 `CAPELL_GUIDED_SETUP_REDIRECT`) to `false` for provisioned sites that should open on the
 dashboard.

@@ -507,7 +507,7 @@ The report's `status` is `passed`, `failed` or `unverified`; each check names wh
 **Fix:**
 
 ```bash
-composer update capell-app/core -W
+composer update 'capell-app/*' -W
 php artisan optimize:clear
 php artisan cache:clear
 ```
@@ -617,7 +617,7 @@ php artisan test
 If this happens in package tests, update to the latest Capell 1.x packages and clear Testbench state:
 
 ```bash
-composer update capell-app/core capell-app/admin capell-app/frontend -W
+composer update 'capell-app/*' -W
 composer clear
 composer prepare
 composer test

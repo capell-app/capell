@@ -6,6 +6,7 @@ use Capell\Core\Enums\BlueprintSubjectEnum;
 use Capell\Core\Enums\CacheEnum;
 use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\BlueprintSchemaSnapshot;
+use Capell\Tests\Support\MySqlKeyOrder;
 use Illuminate\Support\Facades\Cache;
 
 it('flushes blueprint-related caches on save/delete/restore', function (): void {
@@ -81,6 +82,15 @@ it('does not capture blueprint schema when only role restrictions are cleaned up
             'role_restrictions' => [],
         ],
     ]);
+
+    expect(BlueprintSchemaSnapshot::query()->where('blueprint_id', $blueprint->getKey())->count())->toBe(0);
+});
+
+it('does not capture blueprint schema when a form sends the stored settings back in another order', function (): void {
+    $blueprint = Blueprint::factory()->page()->createOne(['admin' => ['type_configurator' => 'Page', 'configurator' => 'Default']]);
+    MySqlKeyOrder::store('blueprints', 'admin', $blueprint->getKey());
+
+    $blueprint->refresh()->update(['admin' => ['type_configurator' => 'Page', 'configurator' => 'Default'], 'name' => 'Renamed']);
 
     expect(BlueprintSchemaSnapshot::query()->where('blueprint_id', $blueprint->getKey())->count())->toBe(0);
 });

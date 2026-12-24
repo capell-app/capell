@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Capell\Admin\Actions\Dashboard;
 
 use Capell\Core\Models\Language;
-use Capell\Core\Models\Page;
 use Capell\Core\Models\Translation;
 use Capell\Core\Support\Permissions\SiteAccess;
+use Capell\Core\Support\Publishing\ReviewableRecords;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
@@ -23,7 +23,7 @@ final class ConstrainDashboardPageLanguageAction
      */
     public function handle(Builder $pages, SiteAccess $access, ?string $language): Builder
     {
-        throw_unless($pages->getModel() instanceof Page, InvalidArgumentException::class, 'Dashboard page language constraints require a Page query.');
+        throw_unless(ReviewableRecords::includes($pages->getModel()), InvalidArgumentException::class, 'Dashboard page language constraints require a query for pages or another record that can be sent for review.');
 
         if ($language === null) {
             return $pages;
@@ -37,7 +37,7 @@ final class ConstrainDashboardPageLanguageAction
             $pages->removedScopes(),
             static fn (string $scope): bool => $scope !== SoftDeletingScope::class,
         )));
-        $translations->where('translatable_type', (new Page)->getMorphClass())
+        $translations->where('translatable_type', $pages->getModel()->getMorphClass())
             ->whereIn('translatable_id', $owners)
             ->whereIn('language_id', Language::query()->select('id')->where('code', $language));
 

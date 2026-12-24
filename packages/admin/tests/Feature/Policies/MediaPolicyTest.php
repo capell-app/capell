@@ -19,6 +19,7 @@ beforeEach(function (): void {
         'RestoreAny:Media',
         'ForceDelete:Media',
         'ForceDeleteAny:Media',
+        'Update:Layout',
     ] as $name) {
         Permission::findOrCreate($name);
     }
@@ -49,6 +50,15 @@ it('requires both media permission and usable media ownership for record actions
     expect($this->user->can('view', $this->globalLayoutMedia))->toBeFalse();
 
     $this->user->givePermissionTo('View:Media', 'Update:Media', 'Delete:Media', 'Restore:Media', 'ForceDelete:Media');
+
+    // Visitors see the layout, so its files need the right to change it as well.
+    expect($this->user->can('view', $this->globalLayoutMedia))->toBeTrue()
+        ->and($this->user->can('update', $this->globalLayoutMedia))->toBeFalse()
+        ->and($this->user->can('delete', $this->globalLayoutMedia))->toBeFalse()
+        ->and($this->user->can('restore', $this->globalLayoutMedia))->toBeFalse()
+        ->and($this->user->can('forceDelete', $this->globalLayoutMedia))->toBeFalse();
+
+    $this->user->givePermissionTo('Update:Layout');
 
     expect($this->user->can('view', $this->globalLayoutMedia))->toBeTrue()
         ->and($this->user->can('update', $this->globalLayoutMedia))->toBeTrue()

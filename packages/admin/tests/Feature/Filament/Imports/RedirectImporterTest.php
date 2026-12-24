@@ -33,7 +33,7 @@ function signInRedirectImporterForRedirectImporterTest(Site ...$sites): TeamScop
 {
     $user = TeamScopedPanelUser::query()->create(['name' => 'Redirect Importer User', 'email' => fake()->unique()->safeEmail(), 'password' => bcrypt('password')]);
     $role = Role::query()->firstOrCreate(['name' => 'redirect-importer', 'guard_name' => 'web']);
-    $role->givePermissionTo(Permission::findOrCreate('Import:PageUrl', 'web'));
+    $role->givePermissionTo([Permission::findOrCreate('Import:PageUrl', 'web'), Permission::findOrCreate('Delete:PageUrl', 'web')]);
     foreach ($sites as $site) {
         $user->assignRoleForSite($site, $role);
     }

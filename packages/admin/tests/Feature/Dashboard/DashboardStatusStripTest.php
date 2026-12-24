@@ -10,12 +10,14 @@ use Capell\Admin\Actions\SyncDashboardFilamentWidgetSettingsAction;
 use Capell\Admin\Contracts\Dashboard\DashboardAlertContributor;
 use Capell\Admin\Contracts\Dashboard\DashboardApprovalsDataProvider;
 use Capell\Admin\Contracts\Dashboard\DashboardKpiContributor;
+use Capell\Admin\Contracts\Diagnostics\SiteHealthReportExtender;
 use Capell\Admin\Data\Dashboard\DashboardAlertData;
 use Capell\Admin\Data\Dashboard\DashboardAlertSignalData;
 use Capell\Admin\Data\Dashboard\DashboardApprovalsData;
 use Capell\Admin\Data\Dashboard\DashboardKpiData;
 use Capell\Admin\Enums\DashboardAlertStateEnum;
 use Capell\Admin\Filament\Pages\CapellDashboard;
+use Capell\Admin\Filament\Pages\SiteHealthPage;
 use Capell\Admin\Filament\Widgets\Dashboard\DashboardAlertsFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\DashboardKpisFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\DashboardRecentChangesTable;
@@ -91,9 +93,10 @@ function statusStripSnapshot(array $advisories, array $updates = []): void
     ]);
 }
 
-function statusStripHealth(int $failing, int $critical = 0): void
+function statusStripHealth(int $failing, int $critical = 0, int $warnings = 0): void
 {
-    Cache::put(HealthDashboardAlertContributor::CHECKS_CACHE_KEY, ['failing' => $failing, 'critical' => $critical, 'total' => 6], 300);
+    $siteId = Site::query()->orderBy('name')->value('id');
+    Cache::put(HealthDashboardAlertContributor::checksCacheKey(is_numeric($siteId) ? (int) $siteId : null), ['failing' => $failing, 'warnings' => $warnings, 'critical' => $critical, 'total' => 6], 300);
 }
 
 it('leads an administrator dashboard with the status strip, and the KPI row once added', function (): void {
@@ -134,6 +137,51 @@ it('marks each card amber or red when something needs attention', function (): v
         ->assertSee('1 security advisory · 1 package update available')
         ->tap(statusStripCard('status', 'content', 'state', 'healthy'))
         ->assertSee(__('capell-admin::dashboard.alerts.heading'));
+});
+
+it('counts the same failing checks as Site health', function (): void {
+    test()->actingAsAdmin();
+    config()->set('app.debug', true);
+
+    $failing = resolve(SiteHealthPage::class)->summary()[0]->value;
+
+    expect($failing)->toBeGreaterThan(0);
+
+    Livewire::test(DashboardAlertsFilamentWidget::class)
+        ->assertOk()
+        ->assertSee(trans_choice('capell-admin::dashboard.alerts.health.checks_failing', (int) $failing, ['count' => $failing]))
+        ->tap(statusStripCard('status', 'health', 'state', 'attention'));
+});
+
+it('keeps the Health card when a package cannot give its part of the report', function (): void {
+    test()->actingAsAdmin();
+    config()->set('queue.default', 'sync');
+    app()->bind('status-strip-broken-extender', fn (): SiteHealthReportExtender => new class implements SiteHealthReportExtender
+    {
+        public function sections(): array
+        {
+            throw new RuntimeException('This part of the report is broken.');
+        }
+    });
+    app()->tag(['status-strip-broken-extender'], SiteHealthReportExtender::TAG);
+
+    Livewire::test(DashboardAlertsFilamentWidget::class)
+        ->assertOk()
+        ->assertSee('the health checks could not be read')
+        ->assertDontSee('All checks pass')
+        ->tap(statusStripCard('status', 'health', 'state', 'unavailable'));
+});
+
+it('does not say that all checks pass while Site health has suggestions', function (): void {
+    test()->actingAsAdmin();
+    config()->set('queue.default', 'sync');
+    statusStripHealth(failing: 0, warnings: 3);
+
+    Livewire::test(DashboardAlertsFilamentWidget::class)
+        ->assertOk()
+        ->assertSee('Nothing is failing. Site health has 3 suggestions.')
+        ->assertDontSee('All checks pass')
+        ->tap(statusStripCard('status', 'health', 'state', 'healthy'));
 });
 
 it('extends the native publishing schedule to fourteen days without changing the seven day publishing summary', function (): void {
@@ -273,7 +321,7 @@ it('shows every Core card green with its all-clear line when nothing needs anyon
 
     Livewire::test(DashboardAlertsFilamentWidget::class)
         ->tap(statusStripCard('status', 'health', 'state', 'healthy'))
-        ->assertSee(__('capell-admin::dashboard.alerts.health.healthy'))
+        ->assertSee(trans_choice('capell-admin::dashboard.alerts.health.healthy', 0))
         ->tap(statusStripCard('status', 'updates', 'state', 'healthy'))
         ->assertSee(__('capell-admin::dashboard.alerts.updates.healthy'))
         ->tap(statusStripCard('status', 'content', 'state', 'healthy'));

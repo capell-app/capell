@@ -99,7 +99,7 @@ class NameKeyGroup
             ])
             ->dense()
             ->columnSpan(
-                fn (string $operation): int => in_array($operation, ['create', 'createOption', 'replicate'], true) ? 2 : 1,
+                fn (string $operation): array => ['default' => 1, 'lg' => in_array($operation, ['create', 'createOption', 'replicate'], true) ? 2 : 1],
             )
             ->columns(
                 fn (string $operation): int => in_array($operation, ['create', 'createOption', 'replicate'], true) ? 2 : 1,

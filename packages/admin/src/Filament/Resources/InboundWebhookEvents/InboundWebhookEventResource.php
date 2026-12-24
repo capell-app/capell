@@ -8,6 +8,7 @@ use BackedEnum;
 use Capell\Admin\Enums\NavigationGroupEnum;
 use Capell\Admin\Filament\Resources\InboundWebhookEvents\Pages\ListInboundWebhookEvents;
 use Capell\Admin\Filament\Resources\InboundWebhookEvents\Tables\InboundWebhookEventsTable;
+use Capell\Admin\Support\Navigation\FoundWhileOutOfMenu;
 use Capell\Core\Models\InboundWebhookEvent;
 use Capell\Core\Support\Database\RuntimeSchemaState;
 use Filament\Resources\Resource;
@@ -21,7 +22,7 @@ use Override;
  * provider, type, subject, status and failure, and replay one after fixing its cause. Payloads are
  * encrypted personal data and are never shown.
  */
-final class InboundWebhookEventResource extends Resource
+final class InboundWebhookEventResource extends Resource implements FoundWhileOutOfMenu
 {
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedInboxArrowDown;
 
@@ -46,6 +47,21 @@ final class InboundWebhookEventResource extends Resource
     public static function getNavigationGroup(): NavigationGroupEnum
     {
         return NavigationGroupEnum::Developer;
+    }
+
+    #[Override]
+    public static function belongsInMenu(): bool
+    {
+        return parent::shouldRegisterNavigation();
+    }
+
+    /** Out of the menu until a first event arrives; the list still opens by its address. */
+    #[Override]
+    public static function shouldRegisterNavigation(): bool
+    {
+        return self::belongsInMenu()
+            && resolve(RuntimeSchemaState::class)->hasTable((new InboundWebhookEvent)->getTable())
+            && InboundWebhookEvent::query()->exists();
     }
 
     #[Override]
