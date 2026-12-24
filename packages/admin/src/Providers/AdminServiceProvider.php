@@ -720,7 +720,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         $this->app->tag(AdminFrontendRouteReservationContributor::class, FrontendRouteReservationContributor::TAG);
         $this->app->singleton(AdminResourceResolverContract::class, AdminResourceResolver::class);
         $this->app->singleton(AdminPermissionSynchronizerContract::class, AdminPermissionSynchronizer::class);
-        $this->app->singleton(AdminExtensionFiles::class, FilamentExtensionFiles::class);
+        $this->app->bind(AdminExtensionFiles::class, FilamentExtensionFiles::class);
         $this->app->singleton(AdminSchemaExtensionPipeline::class);
         $this->app->singleton(ImportEntryRegistry::class);
 
