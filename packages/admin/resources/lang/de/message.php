@@ -14,6 +14,10 @@ return [
     'page_changes_need_review_body' => 'Besucher sehen diese Seite, und Änderungen daran müssen geprüft werden. Mit „Entwurf speichern“ behalten Sie sie in einer Kopie zur Prüfung, mit „Zur Prüfung einreichen“ senden Sie sie an eine Prüferin oder einen Prüfer. Die Seite bleibt unverändert, bis die Änderungen veröffentlicht werden.',
     'staged_page_locked' => 'Diese Änderungen können nicht mehr bearbeitet werden',
     'staged_page_locked_body' => 'Sie sind in Prüfung, freigegeben oder veröffentlicht, damit live geht, was geprüft wurde. Werden sie an Sie zurückgegeben, können Sie sie wieder bearbeiten.',
+    'save_stopped' => 'Nicht gespeichert: Jemand anderes hat im selben Moment gespeichert',
+    'save_stopped_body' => 'Ihre Eingaben sind noch da. Speichern Sie noch einmal.',
+    'save_may_be_incomplete' => 'Möglicherweise nicht vollständig gespeichert: Jemand anderes hat im selben Moment gespeichert',
+    'save_may_be_incomplete_body' => 'Ihre Eingaben sind noch da. Prüfen Sie sie und speichern Sie dann noch einmal.',
     'photos_restored_too' => '{1} 1 Foto kam ebenfalls aus dem Papierkorb zurück.|[2,*] :count Fotos kamen ebenfalls aus dem Papierkorb zurück.',
     'author_can_publish' => 'Ihre Rolle „Author“ darf Seiten veröffentlichen und behält dieses Recht. Ihre Änderungen an veröffentlichten Seiten und an deren Bildern erreichen Besucher ohne Prüfung. Sollen sie auf eine Prüfung warten, öffnen Sie „Rollen“, bearbeiten Sie „Author“ und entfernen Sie das Häkchen bei „Veröffentlichen“ für Seiten.',
 ];

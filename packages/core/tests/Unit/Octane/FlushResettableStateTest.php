@@ -10,7 +10,9 @@ use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
 use Capell\Core\Octane\FlushResettableState;
 use Capell\Core\Octane\Resettable;
+use Capell\Core\Support\Cache\AfterSave;
 use Capell\Core\Support\Cache\CapellCacheManager;
+use Capell\Core\Support\Cache\UnfinishedClearings;
 use Capell\Core\Support\CapellCoreManager;
 use Capell\Core\Support\Components\ComponentRegistry;
 use Capell\Core\Support\HostMonitor\SchedulerRunRecorder;
@@ -240,6 +242,11 @@ it('runs two operations without leaking classified Capell state', function (): v
     $themeViews->register([], 'operation-one');
 
     $registeredTheme = new ReflectionProperty($themeViews, 'registeredKey');
+    $openSaves = new ReflectionProperty(UnfinishedClearings::class, 'open');
+    $openSaves->setValue($application->make(UnfinishedClearings::class), ['operation-one' => true]);
+
+    $afterSaveIsRunning = new ReflectionProperty(AfterSave::class, 'running');
+    $afterSaveIsRunning->setValue($application->make(AfterSave::class), true);
 
     $application->forgetScopedInstances();
     new FlushResettableState($application)->handle();
@@ -252,6 +259,8 @@ it('runs two operations without leaking classified Capell state', function (): v
     expect($localCache->getValue($cache))->toBe([])
         ->and($lockdownState->getValue($lockdown))->toBeNull()
         ->and($registeredTheme->getValue($themeViews))->toBeNull()
+        ->and($openSaves->getValue($application->make(UnfinishedClearings::class)))->toBe([])
+        ->and($afterSaveIsRunning->getValue($application->make(AfterSave::class)))->toBeFalse()
         ->and(array_keys($packages->all()))->toBe($bootManifestNames)
         ->and(collect(SingletonLifetimeInventory::mutableSingletons())
             ->where('lifetime', SingletonLifetime::RequestMutable)
@@ -260,6 +269,8 @@ it('runs two operations without leaking classified Capell state', function (): v
         ->toEqualCanonicalizing([
             CapellCoreManager::class,
             CapellCacheManager::class,
+            AfterSave::class,
+            UnfinishedClearings::class,
             ComponentRegistry::class,
             LockdownStore::class,
             ExtensionQuarantineGate::class,

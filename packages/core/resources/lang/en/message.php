@@ -95,4 +95,5 @@ return [
     'page_review_not_allowed' => 'You cannot do this to the page. Ask someone who can publish it.',
     'media_change_needs_review' => 'This file is on a page or another part of the site that visitors see, so this change needs review. Ask someone who can publish there.',
     'page_change_needs_review' => 'Visitors see this page, or a page beneath it, so this change needs review. Ask someone who can publish it.',
+    'page_tree_busy' => 'Someone else is adding, moving or deleting pages at the moment, so this was not saved. Wait a few seconds, then try again.',
 ];

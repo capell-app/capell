@@ -65,6 +65,7 @@ use Capell\Admin\Filament\Concerns\HasDynamicEventListeners;
 use Capell\Admin\Filament\Concerns\HasExtensibleRecordHeading;
 use Capell\Admin\Filament\Concerns\KeepsImagesInDrafts;
 use Capell\Admin\Filament\Concerns\RestoresRecoveredFormState;
+use Capell\Admin\Filament\Concerns\SavesAllOrNothing;
 use Capell\Admin\Filament\Concerns\Validate\PageValidation;
 use Capell\Admin\Filament\Contracts\HasPageResource;
 use Capell\Admin\Filament\Contracts\ValidatesDelete;
@@ -77,6 +78,7 @@ use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Filament\Resources\Pages\RelationManagers\UrlsRelationManager;
 use Capell\Admin\Support\AdminSurfaceLookup;
 use Capell\Admin\Support\AdminZoneRegistry;
+use Capell\Admin\Support\Livewire\StoredRecord;
 use Capell\Admin\Support\Pages\KeptWords;
 use Capell\Admin\Support\Pages\PagePreviewDrafts;
 use Capell\Admin\Support\Pages\PageUrlRewritePromptState;
@@ -104,6 +106,7 @@ use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Translation;
 use Capell\Core\Support\CapellCoreHelper;
 use Capell\Core\Support\Dates\DisplayDate;
+use Capell\Core\Support\PageTree\PageTreeLock;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Capell\Core\Support\Publishing\PageReviewGuard;
 use Capell\Core\Support\Publishing\PublishAbility;
@@ -125,6 +128,7 @@ use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
+use Filament\Support\Components\Attributes\Unexposed;
 use Filament\Support\Enums\TextSize;
 use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
@@ -162,6 +166,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     use KeepsImagesInDrafts;
     use PageValidation;
     use RestoresRecoveredFormState;
+    use SavesAllOrNothing;
 
     /** The edit page action that opens the History drawer: ?action=versionHistory */
     public const string VERSION_HISTORY_ACTION = 'versionHistory';
@@ -810,6 +815,13 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         if ($pageId === (int) $this->record->getKey()) {
             $this->dispatch('page-scratch-draft-updated', pageId: $pageId);
         }
+    }
+
+    /** Asked after a save was undone. Only pages record versions. */
+    #[Unexposed]
+    public function isSavedElsewhere(): bool
+    {
+        return $this->pageVersion() > ($this->pageVersionOpen ?? 0);
     }
 
     #[Override]
@@ -1529,24 +1541,11 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
                     ->label(__('capell-admin::publish_panel.schedule'))
                     ->zone(fn (): string => $this->publishView()->timezone),
             ])
-            ->action(fn (array $data) => $this->recordingOneVersion(function () use ($data): void {
-                if ($this->isDraftRecord() && ! $this->saveFormOnly()) {
-                    return;
-                }
-
-                // The batch keeps the schedule's recording when the draft did not need saving.
-                $this->wasSavedInThisRequest = true;
-
-                $this->changePublication(
-                    fn (Model&Publishable $record, User $actor): PublicationTransitionResultData => ScheduleRecordPublishAction::run(
-                        $record,
-                        $actor,
-                        CarbonImmutable::parse((string) $data['publish_at']),
-                    ),
-                    __('capell-admin::message.scheduled_publish_notification'),
-                    (string) $data['publish_at'],
-                );
-            }));
+            ->action(function (array $data): void {
+                // The form's own look comes after this save has started its transaction.
+                $this->rememberStored();
+                $this->recordingOneVersion(fn () => $this->saveAndSchedule((string) $data['publish_at']));
+            });
     }
 
     /** Takes a scheduled page back to draft, so it does not go live. */
@@ -1759,6 +1758,44 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         }
 
         return new HtmlString($label . e($model->name));
+    }
+
+    /** Each save records a version, also one that changes only what belongs to the page. */
+    protected function stored(): string
+    {
+        return StoredRecord::state($this->record) . ':' . $this->pageVersion();
+    }
+
+    protected function lockStored(): void
+    {
+        $record = $this->record;
+
+        // Deleting and restoring take their turn in the page tree before the page itself, so a move does too.
+        if ($record instanceof Page && array_key_exists('parent_id', $this->data ?? []) && (int) $this->data['parent_id'] !== (int) $record->parent_id) {
+            PageTreeLock::run($record->getConnection(), static fn (): null => null);
+        }
+
+        StoredRecord::lock($record);
+    }
+
+    private function saveAndSchedule(string $publishAt): void
+    {
+        if ($this->isDraftRecord() && ! $this->saveFormOnly()) {
+            return;
+        }
+
+        // The batch keeps the schedule's recording when the draft did not need saving.
+        $this->wasSavedInThisRequest = true;
+
+        $this->changePublication(
+            fn (Model&Publishable $record, User $actor): PublicationTransitionResultData => ScheduleRecordPublishAction::run(
+                $record,
+                $actor,
+                CarbonImmutable::parse($publishAt),
+            ),
+            __('capell-admin::message.scheduled_publish_notification'),
+            $publishAt,
+        );
     }
 
     /** Saves the form where the page is, leaving its publish dates as they are, and says whether it saved. */
@@ -2127,6 +2164,8 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
      */
     private function isSaveBlockedByNewerSave(): bool
     {
+        $this->rememberStored();
+
         $editor = $this->otherEditorSinceOpen();
 
         if ($editor === null) {
@@ -2456,7 +2495,8 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     /**
      * One editor save records one version of the page, however many times the
      * save touches it (the page, then its translations and addresses, then its
-     * publish history). A save that did not happen records none.
+     * publish history). A save that did not happen records none. All of it is
+     * saved together, or none of it.
      *
      * @template TResult
      *
@@ -2464,6 +2504,17 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
      * @return TResult
      */
     private function recordingOneVersion(Closure $callback): mixed
+    {
+        return $this->saveAllOrNothing(fn (): mixed => $this->recordOneVersion($callback));
+    }
+
+    /**
+     * @template TResult
+     *
+     * @param  Closure(): TResult  $callback
+     * @return TResult
+     */
+    private function recordOneVersion(Closure $callback): mixed
     {
         $batch = resolve(PageRevisionBatch::class);
 

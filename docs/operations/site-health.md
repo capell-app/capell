@@ -104,6 +104,10 @@ _Healthy looks like deliberate global and per-site maintenance state, with gener
 - Static generation is a separate operation; an ordinary `capell:static-site` run can read existing cached HTML and does not establish freshness.
 - Keep queues running for package jobs that purge CDN cache, generate assets, or refresh static output.
 
+## Page tree
+
+**Page tree** says whether every page is under its own parent. Pages created at the same moment could once end up in the wrong place. Lists can then show a page under the wrong parent. The pages themselves and their addresses are not changed. In earlier releases, deleting a page while the tree was wrong could delete others with it: if a page is missing, open **Pages** and use the **Deleted records** filter. The section gives the command that puts it right, `php artisan capell:repair-page-tree`. See [Checking and repairing the page tree](../../packages/core/docs/page-management.md#checking-and-repairing-the-page-tree).
+
 ## Server load monitor
 
 Capell records one reading of the server every minute from the scheduler: load against the number of CPU cores, available memory, swap, and what each scheduler run costs. When load stays high, the dashboard shows a warning above everything else and **Site Health → Server load** shows the readings for each server, the busiest processes and the slowest scheduled tasks. `php artisan capell:doctor` reports the same result as `core.host.load`, an advisory check that never blocks a deployment.
@@ -166,37 +170,37 @@ To check it, put a task name in the list, then run `php artisan schedule:list` t
 
 Notifications are off by default. Switch them on and choose where messages go. A message is sent when a problem is first confirmed or gets worse, as a reminder while it lasts, and once when it clears. Messages name the readings that crossed a limit and the busiest processes, without command arguments.
 
-| Variable                                       | Default   | Used for                                                                                                     |
-| ---------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------ |
-| `CAPELL_HEALTH_HOST_ENABLED`                   | `true`    | Turn the monitor, dashboard warning and doctor check on or off                                               |
-| `CAPELL_HEALTH_HOST_SUSTAINED_SAMPLES`         | `5`       | Consecutive one-minute readings that must agree before the status changes                                    |
-| `CAPELL_HEALTH_HOST_HISTORY_SAMPLES`           | `60`      | How many recent readings to keep for each server                                                             |
-| `CAPELL_HEALTH_HOST_LOAD_WARNING`              | `0.75`    | Five-minute load per core that raises a warning                                                              |
-| `CAPELL_HEALTH_HOST_LOAD_CRITICAL`             | `1.5`     | Five-minute load per core that raises a critical alert                                                       |
-| `CAPELL_HEALTH_HOST_MEMORY_WARNING`            | `15`      | Percentage of memory still available at or below which a warning is raised                                   |
-| `CAPELL_HEALTH_HOST_MEMORY_CRITICAL`           | `7`       | Percentage of memory still available at or below which a critical alert is raised                            |
-| `CAPELL_HEALTH_HOST_SWAP_WARNING`              | `60`      | Percentage of swap in use that raises a warning                                                              |
-| `CAPELL_HEALTH_HOST_SWAP_CRITICAL`             | `90`      | Percentage of swap in use that raises a critical alert                                                       |
-| `CAPELL_HEALTH_HOST_FPM_MEMORY_SHARE`          | `0.6`     | Share of RAM PHP-FPM workers may use in the Recommended settings panel                                       |
-| `CAPELL_HEALTH_HOST_FPM_MAX_CHILDREN_PER_CORE` | `10`      | Most `pm.max_children` worth running for each core                                                           |
-| `CAPELL_HEALTH_HOST_SCHEDULER_CPU_WARNING`     | `0.3`     | Share of one minute's CPU supply that one scheduler run may use before a warning                             |
-| `CAPELL_HEALTH_HOST_SCHEDULER_CPU_CRITICAL`    | `0.6`     | Share of one minute's CPU supply that one scheduler run may use before a critical alert                      |
-| `CAPELL_HEALTH_HOST_SCHEDULER_WALL_WARNING`    | `50`      | Seconds one scheduler run may take before a warning                                                          |
-| `CAPELL_HEALTH_HOST_SCHEDULER_WALL_CRITICAL`   | `90`      | Seconds one scheduler run may take before a critical alert                                                   |
-| `CAPELL_HEALTH_HOST_HISTORY_ENABLED`           | `true`    | Keep hourly rollups of the readings in the database for the day and week trends                              |
-| `CAPELL_HEALTH_HOST_HISTORY_RETENTION_DAYS`    | `90`      | Days of hourly rollups kept, from 1 to 365; older rows are pruned daily                                      |
-| `CAPELL_HEALTH_HOST_QUEUE_BACKLOG_WARNING`     | `500`     | Waiting jobs at which Site Health suggests another queue worker                                              |
-| `CAPELL_HEALTH_HOST_DEFER_ENABLED`             | `false`   | Let scheduled tasks marked as deferrable skip a run while the server is critically busy                      |
-| `CAPELL_HEALTH_HOST_DEFER_MAX_MINUTES`         | `120`     | Longest a deferrable task waits before it runs once anyway                                                   |
+| Variable                                       | Default   | Used for                                                                                                           |
+| ---------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------ |
+| `CAPELL_HEALTH_HOST_ENABLED`                   | `true`    | Turn the monitor, dashboard warning and doctor check on or off                                                     |
+| `CAPELL_HEALTH_HOST_SUSTAINED_SAMPLES`         | `5`       | Consecutive one-minute readings that must agree before the status changes                                          |
+| `CAPELL_HEALTH_HOST_HISTORY_SAMPLES`           | `60`      | How many recent readings to keep for each server                                                                   |
+| `CAPELL_HEALTH_HOST_LOAD_WARNING`              | `0.75`    | Five-minute load per core that raises a warning                                                                    |
+| `CAPELL_HEALTH_HOST_LOAD_CRITICAL`             | `1.5`     | Five-minute load per core that raises a critical alert                                                             |
+| `CAPELL_HEALTH_HOST_MEMORY_WARNING`            | `15`      | Percentage of memory still available at or below which a warning is raised                                         |
+| `CAPELL_HEALTH_HOST_MEMORY_CRITICAL`           | `7`       | Percentage of memory still available at or below which a critical alert is raised                                  |
+| `CAPELL_HEALTH_HOST_SWAP_WARNING`              | `60`      | Percentage of swap in use that raises a warning                                                                    |
+| `CAPELL_HEALTH_HOST_SWAP_CRITICAL`             | `90`      | Percentage of swap in use that raises a critical alert                                                             |
+| `CAPELL_HEALTH_HOST_FPM_MEMORY_SHARE`          | `0.6`     | Share of RAM PHP-FPM workers may use in the Recommended settings panel                                             |
+| `CAPELL_HEALTH_HOST_FPM_MAX_CHILDREN_PER_CORE` | `10`      | Most `pm.max_children` worth running for each core                                                                 |
+| `CAPELL_HEALTH_HOST_SCHEDULER_CPU_WARNING`     | `0.3`     | Share of one minute's CPU supply that one scheduler run may use before a warning                                   |
+| `CAPELL_HEALTH_HOST_SCHEDULER_CPU_CRITICAL`    | `0.6`     | Share of one minute's CPU supply that one scheduler run may use before a critical alert                            |
+| `CAPELL_HEALTH_HOST_SCHEDULER_WALL_WARNING`    | `50`      | Seconds one scheduler run may take before a warning                                                                |
+| `CAPELL_HEALTH_HOST_SCHEDULER_WALL_CRITICAL`   | `90`      | Seconds one scheduler run may take before a critical alert                                                         |
+| `CAPELL_HEALTH_HOST_HISTORY_ENABLED`           | `true`    | Keep hourly rollups of the readings in the database for the day and week trends                                    |
+| `CAPELL_HEALTH_HOST_HISTORY_RETENTION_DAYS`    | `90`      | Days of hourly rollups kept, from 1 to 365; older rows are pruned daily                                            |
+| `CAPELL_HEALTH_HOST_QUEUE_BACKLOG_WARNING`     | `500`     | Waiting jobs at which Site Health suggests another queue worker                                                    |
+| `CAPELL_HEALTH_HOST_DEFER_ENABLED`             | `false`   | Let scheduled tasks marked as deferrable skip a run while the server is critically busy                            |
+| `CAPELL_HEALTH_HOST_DEFER_MAX_MINUTES`         | `120`     | Longest a deferrable task waits before it runs once anyway                                                         |
 | `CAPELL_HEALTH_HOST_DEFERRABLE_TASKS`          | empty     | Comma-separated scheduled task names that may skip runs while the server is critically busy; empty changes nothing |
-| `CAPELL_HEALTH_HOST_DEFERRABLE_CATCH_UP_AT`    | `04:00`   | Time of day (server time) after which a task that skipped runs is caught up even if the server is still busy |
-| `CAPELL_HEALTH_HOST_NOTIFY`                    | `false`   | Send messages when the status changes                                                                        |
-| `CAPELL_HEALTH_HOST_NOTIFY_CHANNELS`           | `mail`    | Comma-separated channels: `mail`, `webhook`                                                                  |
-| `CAPELL_HEALTH_HOST_NOTIFY_MAIL_TO`            | empty     | Comma-separated email addresses that receive the messages                                                    |
-| `CAPELL_HEALTH_HOST_NOTIFY_WEBHOOK_URL`        | empty     | HTTP or HTTPS address that receives a JSON body with a `text` field, as Slack and Mattermost webhooks accept |
-| `CAPELL_HEALTH_HOST_NOTIFY_MINIMUM`            | `warning` | Lowest status that sends a message: `warning` or `critical`                                                  |
-| `CAPELL_HEALTH_HOST_NOTIFY_REMINDER_MINUTES`   | `360`     | Minutes between reminders while a problem lasts; `0` turns reminders off                                     |
-| `CAPELL_HEALTH_HOST_NOTIFY_RECOVERY`           | `true`    | Send one message when the server returns to normal                                                           |
+| `CAPELL_HEALTH_HOST_DEFERRABLE_CATCH_UP_AT`    | `04:00`   | Time of day (server time) after which a task that skipped runs is caught up even if the server is still busy       |
+| `CAPELL_HEALTH_HOST_NOTIFY`                    | `false`   | Send messages when the status changes                                                                              |
+| `CAPELL_HEALTH_HOST_NOTIFY_CHANNELS`           | `mail`    | Comma-separated channels: `mail`, `webhook`                                                                        |
+| `CAPELL_HEALTH_HOST_NOTIFY_MAIL_TO`            | empty     | Comma-separated email addresses that receive the messages                                                          |
+| `CAPELL_HEALTH_HOST_NOTIFY_WEBHOOK_URL`        | empty     | HTTP or HTTPS address that receives a JSON body with a `text` field, as Slack and Mattermost webhooks accept       |
+| `CAPELL_HEALTH_HOST_NOTIFY_MINIMUM`            | `warning` | Lowest status that sends a message: `warning` or `critical`                                                        |
+| `CAPELL_HEALTH_HOST_NOTIFY_REMINDER_MINUTES`   | `360`     | Minutes between reminders while a problem lasts; `0` turns reminders off                                           |
+| `CAPELL_HEALTH_HOST_NOTIFY_RECOVERY`           | `true`    | Send one message when the server returns to normal                                                                 |
 
 On a multi-node installation each server records its own readings under its node name (`CAPELL_NODE_ID`, or the host name) in the shared cache, so one dashboard shows every server. Readings live in the cache store only; clearing the cache loses the recent history and nothing else.
 

@@ -29,11 +29,13 @@ See [Public output rules](../frontend/public-output-rules.md) for an example of 
 
 ## Frontend Cache
 
-| Do not                                         | Why                                     | Use instead                                                      |
-| ---------------------------------------------- | --------------------------------------- | ---------------------------------------------------------------- |
-| Build cache keys directly in Blade             | Invalidation cannot find them reliably  | `@cache` with surrogate keys or package cache helpers.           |
-| Use wildcard invalidation first                | Can flush too much output on busy sites | Exact keys/dependencies, then broader patterns only when needed. |
-| Serve static cache during Lockdown/maintenance | Public users may see stale unsafe pages | Ensure lockdown and maintenance bypass stale static files.       |
+| Do not                                             | Why                                                                                                     | Use instead                                                      |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| Build cache keys directly in Blade                 | Invalidation cannot find them reliably                                                                  | `@cache` with surrogate keys or package cache helpers.           |
+| Use wildcard invalidation first                    | Can flush too much output on busy sites                                                                 | Exact keys/dependencies, then broader patterns only when needed. |
+| Serve static cache during Lockdown/maintenance     | Public users may see stale unsafe pages                                                                 | Ensure lockdown and maintenance bypass stale static files.       |
+| Clear or write a cache inside a save's transaction | With the database cache, other people's saves wait for yours, and a visit can store the old words again | `DB::afterCommit()`, and a listener for `StoredCopiesOutdated`.  |
+| Catch a database error in a save and carry on      | The database may have undone everything before it; Capell then stops the save at the next statement     | Let it through, or do optional work in `DB::afterCommit()`.      |
 
 ## Marketplace And Remote Data
 

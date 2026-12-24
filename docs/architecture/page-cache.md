@@ -177,6 +177,20 @@ The same cache entry is used whether a model was loaded as part of a listing (vi
 
 ## Cache invalidation
 
+### Clearing waits for the save
+
+`Capell\Core\Support\Cache\AfterSave` collects the clearing that a save asks for and does each piece once, after the commit and before the person who saved gets an answer. Outside a transaction it is done at once.
+
+- **A save that is undone** clears nothing.
+- **A visit between the commit and the clearing** gets its page from the database. The save writes a row to `public_read_owed_withdrawals` in its own transaction, so the row exists exactly when the change does. While it exists, stored copies are not used. The row goes when everything is cleared.
+- **A server that stops in between** leaves the row. After 60 seconds the next visit, or `capell:public-read:reconcile`, which the scheduler runs every minute, clears all stored copies and dispatches `Capell\Core\Events\StoredCopiesOutdated`. HTML files that the web server sends without starting PHP wait for the scheduler.
+
+A package that keeps its own cache clears it in `DB::afterCommit()` and listens to `StoredCopiesOutdated` to clear it after a lost clearing.
+
+### When the database stops a save
+
+MySQL and MariaDB undo the whole transaction when they stop one of two saves that are in each other's way. `Capell\Core\Support\Database\UndoneTransactions` watches for code that catches that error and carries on: the next statement, or the commit, then fails too, so nothing is written outside the save. Admin forms that use `SavesAllOrNothing` are tried again up to twice before the person gets a message.
+
 ### Listing invalidation — generation counter
 
 Each `(siteId, languageId)` pair has a generation counter stored under `listing-gen-{siteId}-{languageId}`.

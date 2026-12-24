@@ -14,6 +14,8 @@ use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
 use Capell\Core\Models\Theme;
 use Capell\Core\Models\Translation;
+use Capell\Core\Support\Cache\AfterSave;
+use Capell\Core\Support\Cache\AfterSaveStep;
 use Capell\Core\Support\Cache\CapellCacheManager;
 use Capell\Frontend\Contracts\RenderedModelTracker;
 use Capell\Frontend\Events\FrontendContextResolved;
@@ -769,20 +771,28 @@ it('shows a change after a visit that came before the old copies were cleared', 
     $language = Language::query()->findOrFail($this->site->language_id);
     $this->board->describes = static fn (FrontendContextResolved $resolved): string => (string) $resolved->context->site?->language?->name;
     noticeWords();
-    $oldName = noticeWords();
+    noticeWords();
     $between = null;
+    $cleared = false;
     // The change is recorded by now, but the site is still kept with its old language.
-    Event::listen('eloquent.updated: *', static function (string $name, array $payload) use (&$between): void {
+    Event::listen('eloquent.updated: *', static function (string $name, array $payload) use (&$between, &$cleared): void {
         if ($payload[0] instanceof Language) {
-            DB::afterCommit(static function () use (&$between): void {
+            resolve(AfterSave::class)->once('clearing', static function () use (&$cleared): void {
+                $cleared = true;
+            }, AfterSaveStep::Forget);
+            resolve(AfterSave::class)->once('visit', static function () use (&$between, &$cleared): void {
+                expect($cleared)->toBeFalse();
                 $between = noticeWords();
-            });
+            }, AfterSaveStep::Mark);
         }
     });
 
     DB::transaction(static fn (): bool => $language->update(['name' => 'A new name']));
 
-    expect($between)->toBe($oldName)->and(noticeWords())->toBe('A new name');
+    // The visit in between is answered from the database, and leaves nothing old behind.
+    expect($between)->toBe('A new name')
+        ->and($cleared)->toBeTrue()
+        ->and(noticeWords())->toBe('A new name');
 });
 
 it('builds the pages that show a page again when a package has its copies cleared', function (): void {
