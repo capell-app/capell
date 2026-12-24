@@ -513,3 +513,28 @@ it('goes on with a rebuild after the note about a clearing cannot be written', f
         ->and(DB::scalar('SELECT 1'))->toBe(1);
     Exceptions::assertReportedCount(1);
 })->skip(fn (): bool => ! onPostgresql(), 'Only PostgreSQL refuses the rest of a transaction after an error.');
+
+it('looks at the notifications after a migration on the direct connection beside a pooled one', function (string $suffix, int $times): void {
+    $looked = 0;
+    app()->bind(StoreNotificationDataAsJsonAction::class, function () use (&$looked): StoreNotificationDataAsJsonAction {
+        $looked++;
+
+        return new StoreNotificationDataAsJsonAction;
+    });
+    $migrator = resolve('migrator');
+    $before = $migrator->getConnection();
+
+    try {
+        // Only the name counts, so no second connection is opened. The application starts as "testing" here.
+        new ReflectionProperty($migrator, 'connection')->setValue($migrator, 'testing' . $suffix);
+        event(new MigrationsEnded('up'));
+    } finally {
+        new ReflectionProperty($migrator, 'connection')->setValue($migrator, $before);
+    }
+
+    expect($looked)->toBe($times);
+})->with([
+    'direct' => ['::direct', 1],
+    'the ordinary one' => ['', 1],
+    'another one' => ['_other', 0],
+])->skip(fn (): bool => DB::connection()->getDriverName() !== 'sqlite', 'The other databases start under another name.');

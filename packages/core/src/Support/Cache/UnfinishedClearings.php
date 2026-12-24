@@ -44,6 +44,9 @@ final class UnfinishedClearings implements Resettable
      */
     private array $open = [];
 
+    /** While the row is being written. The end of that step is not the end of a save. */
+    private bool $writing = false;
+
     /** Write the row in the save's own transaction. Null when there is nowhere to write it yet. */
     public function expect(string $connection): ?string
     {
@@ -52,6 +55,7 @@ final class UnfinishedClearings implements Resettable
         }
 
         $receipt = 'save:' . Str::ulid();
+        $this->writing = true;
 
         try {
             // A step of its own: PostgreSQL refuses the rest of a save after an error, even one that is caught.
@@ -69,6 +73,8 @@ final class UnfinishedClearings implements Resettable
             report($throwable);
 
             return null;
+        } finally {
+            $this->writing = false;
         }
 
         $this->open[$receipt] = true;
@@ -80,6 +86,7 @@ final class UnfinishedClearings implements Resettable
     public function flushOctaneState(): void
     {
         $this->open = [];
+        $this->writing = false;
     }
 
     /**
@@ -105,7 +112,8 @@ final class UnfinishedClearings implements Resettable
 
     public function removeDone(): void
     {
-        if ($this->done === []) {
+        // The step that writes a row ends inside the save it belongs to, and that save can still be undone.
+        if ($this->done === [] || $this->writing) {
             return;
         }
 

@@ -470,7 +470,9 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
         $ownConnection = config('database.default');
         Event::listen(MigrationsEnded::class, static function (MigrationsEnded $event) use ($ownConnection): void {
             // `migrate --database=other` makes the other connection the default while it runs.
-            $isOwnConnection = in_array(resolve('migrator')->getConnection(), [null, $ownConnection], true);
+            // With a direct connection beside a pooled one, Laravel migrates on `<name>::direct`.
+            $migrating = resolve('migrator')->getConnection();
+            $isOwnConnection = $migrating === null || Str::before($migrating, '::') === $ownConnection;
 
             if ($event->method === 'up' && $isOwnConnection && ! ($event->options['pretend'] ?? false)) {
                 StoreNotificationDataAsJsonAction::run();
