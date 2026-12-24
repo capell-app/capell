@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Core\Models\Concerns;
 
+use Capell\Core\Contracts\Pageable;
 use Capell\Core\Enums\PublishStatusEnum;
 use Capell\Core\Enums\PublishVisibilityStateEnum;
 use Capell\Core\Models\Contracts\Publishable;
@@ -34,7 +35,8 @@ trait HasPublishDates
     public static function bootHasPublishDates(): void
     {
         static::registerModelEvent('deleted', static function (Model $record): void {
-            if (! method_exists($record, 'isForceDeleting') || $record->isForceDeleting()) {
+            // An extension's own records have publish dates too, and never a draft.
+            if ($record instanceof Pageable && (! method_exists($record, 'isForceDeleting') || $record->isForceDeleting())) {
                 PageDraft::of($record)?->delete();
             }
         });
