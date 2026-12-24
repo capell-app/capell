@@ -5,6 +5,9 @@ declare(strict_types=1);
 use Capell\Admin\Data\Activity\ActivityRevertSelectionData;
 use Capell\Admin\Support\Activity\ActivityRevertHandlerResolver;
 use Capell\Admin\Support\Activity\EventSourcedActivityRevertHandler;
+use Capell\Core\EventSourcing\Actions\RecordPageVersionAction;
+use Capell\Core\EventSourcing\Aggregates\PageAggregate;
+use Capell\Core\EventSourcing\Enums\PageVersionSource;
 use Capell\Core\EventSourcing\Events\PageRolledBack;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
@@ -66,6 +69,34 @@ it('reverts a page through event-sourcing rollback', function (): void {
         ->where('aggregate_uuid', $page->uuid)
         ->where('event_class', PageRolledBack::class)
         ->count())->toBe(1);
+});
+
+it('takes the version of the page itself, not one of a staged copy that visitors may not see yet', function (): void {
+    $page = Page::factory()->withTranslations()->createOne(['name' => 'About us']);
+    $page->load(['translations', 'pageUrls'])->save();
+    $copy = $page->refresh()->replicate()->forceFill(['uuid' => $page->uuid, 'workspace_id' => 42, 'name' => 'Not ready yet']);
+    RecordPageVersionAction::run($copy, PageVersionSource::Edit);
+    $activity = activity()->performedOn($page)->event('updated')->log('edited page');
+
+    $result = resolve(EventSourcedActivityRevertHandler::class)->revert(selectionForPage($page, expectPresent($activity)->id));
+
+    expect($result->successful)->toBeTrue()
+        ->and($page->refresh()->name)->toBe('About us');
+});
+
+it('does not restore part of a page from a version without words, since nobody is asked here', function (): void {
+    $page = Page::factory()->withTranslations()->createOne(['name' => 'About us']);
+    $page->load(['translations', 'pageUrls'])->save();
+    $state = $page->refresh()->eventSourcedSerializer()->capture($page);
+    PageAggregate::retrieve($page->uuid)
+        ->recordRevision([...$state, 'attributes' => [...$state['attributes'], 'name' => 'Not ready yet'], 'translations' => [], 'pageUrls' => []])
+        ->persist();
+    $activity = activity()->performedOn($page)->event('updated')->log('edited page');
+
+    $result = resolve(EventSourcedActivityRevertHandler::class)->revert(selectionForPage($page, expectPresent($activity)->id));
+
+    expect($result->successful)->toBeFalse()
+        ->and($page->refresh()->name)->toBe('About us');
 });
 
 it('refuses to revert for a user without the page rollback permission', function (): void {

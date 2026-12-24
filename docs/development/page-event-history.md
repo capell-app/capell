@@ -8,6 +8,8 @@ Capell Core records page revisions as stored events while pages remain ordinary 
 
 The captured state includes the page and its owned content relationships. `PageProjector` maintains the queryable `page_revisions` index from those events. Revision replay does not restore historical page fields or translations. The same projector also handles explicit workflow events and can update `visible_from` or `visible_until` while replaying them, so replay still needs an operational window.
 
+A copy of a page staged in a workspace has the page's `uuid`, so both are in one stream of versions. The `workspace_id` in an event's metadata says whose version it is: the workspace of the copy, or 0 for the page itself. The words and addresses of a copy can only be read inside its workspace, so Core captures and restores a copy through `PageReviewGuard::runInRecordContext()`. A package that stages copies puts `runInRecordContext(Model $record, callable $callback)` on the handler it binds, and enters the workspace of the record there.
+
 `Page` is the only model registered by Core:
 
 ```php
@@ -107,11 +109,24 @@ function rollbackPage(Page $page, int $targetVersion): void
 
 The preview reconstructs the target state, compares it with current content, and runs every validator registered for the model. Core registers URL uniqueness and page referential-integrity validators.
 
-Apply performs the validation again inside the recovery path, restores the page and owned relationships, and appends `PageRolledBack`. Existing events remain unchanged. `activeContentVersion()` reports the restored origin while `currentVersion()` continues to report the newer stream head, which allows a later roll-forward.
+Apply performs the validation again inside the recovery path, restores the page and owned relationships, and appends `PageRolledBack` with the page as it is afterwards. Existing events remain unchanged. `activeContentVersion()` reports the restored origin while `currentVersion()` continues to report the newer stream head, which allows a later roll-forward.
 
 The admin History drawer refuses a restore while another editor holds the page's content lock, the same rule that blocks their Save, so the restore cannot replace work they have not saved yet. The editor holding the lock, or anyone who takes it over, can restore.
 
 Rollback restores content state, not unrelated operational data. For example, page URL visit counts remain live rather than returning to their historical value.
+
+### What a restore leaves as it is
+
+A version without words does not say that the page had none, and a version of a staged copy does not say where the live page belongs. `RestorableState` takes such things out of the target state, so the page keeps its own, and adds a warning to the preview. The History drawer shows it before the restore.
+
+| The version | What the page keeps |
+| --- | --- |
+| Is of another copy: a staged copy's version on the live page, or the other way round | Its site, parent page, position, slugs, addresses and publication dates, the languages only it has, and everything the version has nothing of |
+| Holds no words | The same, and its words and editing mode |
+| Is one of the two above, or from before a publish replaced the page's translations, and there are property values for one language | All its property values |
+| Holds words but no addresses | Its addresses. The main one changes with the slug or parent page of the version |
+
+The first two are partial versions: the page would not be as it was then, and the words can be ones that nobody has reviewed. `ApplyRollbackAction` refuses them unless it is called with `acceptPartial: true`, which says that the person has seen the warnings. Code that restores without asking, such as the revert in the activity log, leaves that out.
 
 ## Contributing Package-Owned Page State
 
@@ -123,7 +138,7 @@ use Capell\Core\EventSourcing\Contracts\PageStateContributor;
 $this->app->tag([PackagePageStateContributor::class], PageStateContributor::TAG);
 ```
 
-The contributor names its snapshot section with `key()`, captures its rows from the database in `capture()`, and replaces them in `restore()`. Restore runs inside the rollback transaction with model events silenced, so it must not rely on observers. Each section appears as its own entry in the rollback preview, and validators registered for `Page` receive it in the target state. A key that repeats a core section or another contributor is refused.
+The contributor names its snapshot section with `key()`, captures its rows from the database in `capture()`, and replaces them in `restore()`. Restore runs inside the rollback transaction with model events silenced, so it must not rely on observers. The section may be of another copy of the page, so give the rows the key and the workspace of the page passed to `restore()`, not those in the section. Each section appears as its own entry in the rollback preview, and validators registered for `Page` receive it in the target state. A key that repeats a core section or another contributor is refused.
 
 Revisions recorded before a contributor was installed have no section for it. Rolling back to one leaves that contributor's current state as it is, and the preview does not list it as removed. A contributor that changes the shape of its section must keep restoring every shape it has written.
 

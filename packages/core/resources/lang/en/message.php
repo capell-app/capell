@@ -101,5 +101,10 @@ return [
     'page_review_not_allowed' => 'You cannot do this to the page. Ask someone who can publish it.',
     'media_change_needs_review' => 'This file is on a page or another part of the site that visitors see, so this change needs review. Ask someone who can publish there.',
     'page_change_needs_review' => 'Visitors see this page, or a page beneath it, so this change needs review. Ask someone who can publish it.',
+    'version_of_another_copy' => 'This version was saved for another copy of the page, such as one in a workspace. The web address, parent page and publication dates stay as they are now.',
+    'version_without_words' => 'No words were saved with this version. The words, web addresses, parent page and publication dates stay as they are now.',
+    'version_without_addresses' => 'No web addresses were saved with this version, so the ones there are now stay. If the slug or parent page is different in this version, the main address changes with it.',
+    'version_property_values_stay' => 'The property values stay as they are now, because some of them belong to one language and cannot be brought back with this version.',
+    'partial_version' => 'This version does not hold the whole page. Open History on the page to see what it brings back, and restore it there.',
     'page_tree_busy' => 'Someone else is adding, moving or deleting pages at the moment, so this was not saved. Wait a few seconds, then try again.',
 ];

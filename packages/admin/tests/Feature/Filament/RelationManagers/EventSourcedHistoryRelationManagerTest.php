@@ -8,6 +8,7 @@ use Capell\Admin\Enums\RollbackDirection;
 use Capell\Admin\Filament\RelationManagers\EventSourcedHistoryRelationManager;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Core\EventSourcing\Actions\RecordPageVersionAction;
+use Capell\Core\EventSourcing\Aggregates\PageAggregate;
 use Capell\Core\EventSourcing\Enums\PageVersionSource;
 use Capell\Core\EventSourcing\Events\PageRolledBack;
 use Capell\Core\EventSourcing\Rollback\Actions\ApplyRollbackAction;
@@ -301,6 +302,34 @@ it('reassures that restoring is non-destructive in the modal', function (): void
     ])
         ->mountAction(TestAction::make('rollback')->table($firstRevision))
         ->assertMountedActionModalSee('Nothing is deleted');
+});
+
+it('says before the restore that a version without words leaves the words as they are', function (): void {
+    $page = Page::factory()->withTranslations()->createOne(['name' => 'About us']);
+    $words = $page->translations()->sole();
+    recordPageRevisionForRm($page);
+
+    $state = $page->eventSourcedSerializer()->capture($page->refresh());
+    PageAggregate::retrieve($page->uuid)->recordRevision([
+        ...$state,
+        'attributes' => [...$state['attributes'], 'name' => 'About us, earlier'],
+        'translations' => [],
+        'pageUrls' => [],
+    ])->persist();
+    $withoutWords = PageRevision::query()->where('page_uuid', $page->uuid)->latest('version')->firstOrFail();
+    recordPageRevisionForRm($page);
+
+    Livewire::test(EventSourcedHistoryRelationManager::class, [
+        'ownerRecord' => $page,
+        'pageClass' => EditPage::class,
+    ])
+        ->mountAction(TestAction::make('rollback')->table($withoutWords))
+        ->assertMountedActionModalSee(__('capell::message.version_without_words'))
+        ->callMountedAction()
+        ->assertDispatched('page-version-restored', pageId: (int) $page->getKey(), direction: RollbackDirection::Back->value);
+
+    expect($page->refresh()->name)->toBe('About us, earlier')
+        ->and($page->translations()->sole()->only(['id', 'title', 'content']))->toEqual($words->only(['id', 'title', 'content']));
 });
 
 it('hides the restore action from users without rollback permission', function (): void {

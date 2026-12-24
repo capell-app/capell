@@ -363,6 +363,26 @@ final class PageReviewGuard
     }
 
     /**
+     * Runs the callback where the record's own words and addresses are: those of a copy staged for
+     * review are only visible inside its workspace, which the handler enters when the actor may use it.
+     *
+     * @template TReturn
+     *
+     * @param  callable(): TReturn  $callback
+     * @return TReturn
+     */
+    public static function runInRecordContext(Model $record, callable $callback): mixed
+    {
+        $handler = self::isStagedCopy($record) ? self::handler() : null;
+
+        if ($handler === null || ! is_callable([$handler, 'runInRecordContext'])) {
+            return $callback();
+        }
+
+        return $handler->runInRecordContext($record, $callback);
+    }
+
+    /**
      * Roles belong to a site, so the record's own site decides, not the one this person happens to have selected:
      * a right held on another site grants nothing here, and one held on this site is not lost by looking elsewhere.
      */

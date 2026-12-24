@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Core\EventSourcing\Support;
 
 use Capell\Core\EventSourcing\Enums\PageVersionSource;
+use Capell\Core\Support\Publishing\PageReviewGuard;
 use Closure;
 use Illuminate\Database\Eloquent\Model;
 
@@ -46,7 +47,8 @@ final class PageVersionContext
 
     /**
      * Records versions as those of this row. A page and its staged copies share one line of versions, and
-     * only this tells whose words a version holds.
+     * only this tells whose words a version holds. A copy's words are only visible in its workspace, which an
+     * editor action has left by the time its version is recorded.
      *
      * @template TResult
      *
@@ -59,7 +61,7 @@ final class PageVersionContext
         $this->workspaceId = (int) ($record->getAttributes()['workspace_id'] ?? 0);
 
         try {
-            return $callback();
+            return PageReviewGuard::runInRecordContext($record, $callback);
         } finally {
             $this->workspaceId = $previousWorkspaceId;
         }

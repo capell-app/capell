@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace Capell\Core\EventSourcing\Concerns;
 
+use Capell\Core\Actions\SoftDeletePageUrlsAction;
 use Capell\Core\Contracts\Pageable;
 use Capell\Core\Models\Contracts\Translatable;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Translation;
+use Capell\Core\Support\Publishing\PageReviewGuard;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 
@@ -62,11 +64,17 @@ trait SerializesTranslationsAndUrls
     }
 
     /**
+     * A version without words does not say the page had none, so the page keeps the words it has.
+     *
      * @param  Model&Pageable<*>&Translatable  $page
      * @param  list<array<string, mixed>>  $translations
      */
     private function restoreTranslations(Model&Pageable&Translatable $page, array $translations): void
     {
+        if ($translations === []) {
+            return;
+        }
+
         /** @var Collection<int, Translation> $existing */
         $existing = $page->translations()->withTrashed()->get()->keyBy('language_id');
         $targetLanguageIds = [];
@@ -84,6 +92,7 @@ trait SerializesTranslationsAndUrls
             }
 
             $translation->forceFill([
+                ...$this->stagedRowAttributes($page, $translation),
                 'language_id' => $languageId,
                 'title' => $data['title'] ?? null,
                 'content' => $data['content'] ?? null,
@@ -98,21 +107,30 @@ trait SerializesTranslationsAndUrls
     }
 
     /**
+     * A version without addresses does not say the page had none, so the page keeps those it has.
+     *
      * @param  Model&Pageable<*>&Translatable  $page
      * @param  list<array<string, mixed>>  $pageUrls
      */
     private function restorePageUrls(Model&Pageable&Translatable $page, array $pageUrls): void
     {
+        if ($pageUrls === []) {
+            return;
+        }
+
         /** @var Collection<string, PageUrl> $existing */
         $existing = $page->pageUrls()
             ->withTrashed()
             ->get()
+            // The last one is used: an address of now rather than the same one deleted before.
+            ->sortByDesc(static fn (PageUrl $pageUrl): bool => $pageUrl->trashed())
             ->keyBy(fn (PageUrl $pageUrl): string => $this->pageUrlIdentity([
                 'site_id' => $pageUrl->site_id,
                 'language_id' => $pageUrl->language_id,
                 'url' => $pageUrl->url,
+                'type' => $pageUrl->getRawOriginal('type'),
             ]));
-        $targetIdentities = [];
+        $restored = [];
 
         foreach ($pageUrls as $data) {
             $url = $data['url'] ?? null;
@@ -120,8 +138,8 @@ trait SerializesTranslationsAndUrls
                 'site_id' => $data['site_id'] ?? $page->site_id,
                 'language_id' => $data['language_id'] ?? null,
                 'url' => $url,
+                'type' => $data['type'] ?? null,
             ]);
-            $targetIdentities[] = $identity;
 
             $existingUrl = $existing->get($identity);
             $pageUrl = $existingUrl ?? $page->pageUrls()->make();
@@ -131,6 +149,7 @@ trait SerializesTranslationsAndUrls
             }
 
             $pageUrl->forceFill([
+                ...$this->stagedRowAttributes($page, $pageUrl),
                 'language_id' => $data['language_id'] ?? null,
                 'site_id' => $data['site_id'] ?? $page->site_id,
                 'url' => $url,
@@ -153,24 +172,28 @@ trait SerializesTranslationsAndUrls
             }
 
             $pageUrl->saveQuietly();
+            $restored[] = (int) $pageUrl->getKey();
         }
 
-        $page->pageUrls()
-            ->get()
-            ->reject(fn (PageUrl $pageUrl): bool => in_array(
-                $this->pageUrlIdentity([
-                    'site_id' => $pageUrl->site_id,
-                    'language_id' => $pageUrl->language_id,
-                    'url' => $pageUrl->url,
-                ]),
-                $targetIdentities,
-                true,
-            ))
-            ->each(static fn (PageUrl $pageUrl): mixed => $pageUrl->delete());
+        SoftDeletePageUrlsAction::run($page, $restored);
     }
 
     /**
-     * @param  array{site_id: mixed, language_id: mixed, url: mixed}  $attributes
+     * Model events are off during a restore, so nothing else marks a new row as part of the staged copy it is made for.
+     *
+     * @return array{workspace_id?: int}
+     */
+    private function stagedRowAttributes(Model $page, Model $row): array
+    {
+        return ! $row->exists && PageReviewGuard::isStagedCopy($page)
+            ? ['workspace_id' => (int) $page->getAttributes()['workspace_id']]
+            : [];
+    }
+
+    /**
+     * The type belongs to it: a page that moved away and back has a redirect at the path of its own address.
+     *
+     * @param  array{site_id: mixed, language_id: mixed, url: mixed, type: mixed}  $attributes
      */
     private function pageUrlIdentity(array $attributes): string
     {
@@ -178,6 +201,7 @@ trait SerializesTranslationsAndUrls
             $attributes['site_id'],
             $attributes['language_id'],
             $attributes['url'],
+            $attributes['type'],
         ], JSON_THROW_ON_ERROR);
     }
 

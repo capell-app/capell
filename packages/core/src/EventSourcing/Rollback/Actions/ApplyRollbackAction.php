@@ -15,7 +15,8 @@ use Lorisleiva\Actions\Concerns\AsObject;
  * Applies a rollback: re-validates, then in a single transaction restores the
  * page + its owned relations and appends a PageRolledBack event (append-only —
  * history is never rewritten). Throws RollbackBlocked if a blocking validation
- * issue is present. Returns the preview that was applied.
+ * issue is present, or if the version is partial and `acceptPartial` does not say
+ * that the person was shown so. Returns the preview that was applied.
  */
 final class ApplyRollbackAction
 {
@@ -26,8 +27,8 @@ final class ApplyRollbackAction
         private readonly RollbackService $rollbackService,
     ) {}
 
-    public function handle(Model&EventSourced $model, int $toVersion): RollbackPreviewData
+    public function handle(Model&EventSourced $model, int $toVersion, bool $acceptPartial = false): RollbackPreviewData
     {
-        return $this->rollbackService->apply($model, $toVersion);
+        return $this->rollbackService->apply($model, $toVersion, $acceptPartial);
     }
 }

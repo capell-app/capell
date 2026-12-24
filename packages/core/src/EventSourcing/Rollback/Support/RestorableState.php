@@ -1,0 +1,159 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Capell\Core\EventSourcing\Rollback\Support;
+
+use Capell\Core\EventSourcing\Rollback\RollbackIssueData;
+use Capell\Core\Models\Translation;
+use Illuminate\Support\Arr;
+
+/**
+ * What a version can bring back to a record, and what the person restoring it should know. A section left out of the
+ * state stays as it is.
+ *
+ * A page and its staged copies share one line of versions. One recorded for another copy brings its words, never that
+ * copy's address, place or dates, and it empties nothing. A version without words does not say there were none: a staged
+ * copy's words used to be out of reach when its versions were recorded. So it is taken as part of a version as well.
+ */
+final readonly class RestorableState
+{
+    /** Where a record is, which with the slug of its words makes its address, and when visitors see it. */
+    private const array OWN_ATTRIBUTES = ['site_id', 'parent_id', 'order', 'visible_from', 'visible_until'];
+
+    /**
+     * @param  array<string, mixed>  $state
+     * @param  list<RollbackIssueData>  $notes
+     * @param  bool  $isPartial  the version is of another copy or has no words, so the record would not be as it was then
+     */
+    private function __construct(
+        public array $state,
+        public array $notes,
+        public bool $isPartial,
+    ) {}
+
+    /**
+     * @param  array<string, mixed>  $recorded  what the version holds
+     * @param  array<string, mixed>  $current  what the record holds now
+     */
+    public static function of(array $recorded, array $current, bool $isOwnVersion): self
+    {
+        $hasWords = ! self::lacks($recorded, $current, 'translations');
+        $isPartial = ! $isOwnVersion || ! $hasWords;
+        $state = $isPartial ? self::partOf($recorded, $current, $hasWords) : $recorded;
+        $notes = [];
+
+        if (! $hasWords) {
+            $notes[] = RollbackIssueData::warning('version_without_words', (string) __('capell::message.version_without_words'), 'translations');
+        } elseif ($isPartial) {
+            $notes[] = RollbackIssueData::warning('version_of_another_copy', (string) __('capell::message.version_of_another_copy'), 'attributes');
+        } elseif (self::lacks($recorded, $current, 'pageUrls')) {
+            unset($state['pageUrls']);
+            $notes[] = RollbackIssueData::warning('version_without_addresses', (string) __('capell::message.version_without_addresses'), 'pageUrls');
+        }
+
+        if ($isPartial ? self::hasValuesForOneLanguage($recorded, $current) : self::namesLostTranslation($recorded)) {
+            unset($state['propertyValues']);
+            $values = $recorded['propertyValues'] ?? [];
+
+            if ($values !== [] && $values !== ($current['propertyValues'] ?? [])) {
+                $notes[] = RollbackIssueData::warning('version_property_values_stay', (string) __('capell::message.version_property_values_stay'), 'propertyValues');
+            }
+        }
+
+        return new self($state, $notes, $isPartial);
+    }
+
+    /**
+     * @param  array<string, mixed>  $recorded
+     * @param  array<string, mixed>  $current
+     * @return array<string, mixed>
+     */
+    private static function partOf(array $recorded, array $current, bool $hasWords): array
+    {
+        $state = array_filter(Arr::except($recorded, ['pageUrls']), static fn (mixed $section): bool => $section !== []);
+        // Words are written in one editing mode, so that stays with them.
+        $own = $hasWords ? self::OWN_ATTRIBUTES : [...self::OWN_ATTRIBUTES, 'content_structure_override'];
+
+        $state['attributes'] = [
+            ...(array) ($state['attributes'] ?? []),
+            ...Arr::only((array) ($current['attributes'] ?? []), $own),
+        ];
+
+        if ($hasWords) {
+            $state['translations'] = self::wordsAtOwnAddress((array) ($state['translations'] ?? []), (array) ($current['translations'] ?? []));
+        }
+
+        return $state;
+    }
+
+    /**
+     * The other copy's words under the slugs the record has, beside the languages only the record has.
+     *
+     * @param  array<array-key, mixed>  $words
+     * @param  array<array-key, mixed>  $ownWords
+     * @return list<mixed>
+     */
+    private static function wordsAtOwnAddress(array $words, array $ownWords): array
+    {
+        $own = Arr::keyBy($ownWords, 'language_id');
+
+        foreach ($words as $index => $translation) {
+            $languageId = data_get($translation, 'language_id');
+
+            if (isset($own[$languageId])) {
+                data_set($words[$index], 'meta.slug', data_get($own[$languageId], 'meta.slug'));
+                unset($own[$languageId]);
+            }
+        }
+
+        return [...array_values($words), ...array_values($own)];
+    }
+
+    /**
+     * Whether the record has something the version does not.
+     *
+     * @param  array<string, mixed>  $recorded
+     * @param  array<string, mixed>  $current
+     */
+    private static function lacks(array $recorded, array $current, string $section): bool
+    {
+        return ($recorded[$section] ?? []) === [] && ($current[$section] ?? []) !== [];
+    }
+
+    /**
+     * A property value for one language belongs to a translation, and each copy has its own.
+     *
+     * @param  array<string, mixed>  $recorded
+     * @param  array<string, mixed>  $current
+     */
+    private static function hasValuesForOneLanguage(array $recorded, array $current): bool
+    {
+        if (self::translationIds($recorded) !== []) {
+            return true;
+        }
+
+        return self::translationIds($current) !== [];
+    }
+
+    /**
+     * Publishing a staged copy puts its translations in place of those of the page, which are gone then.
+     *
+     * @param  array<string, mixed>  $recorded
+     */
+    private static function namesLostTranslation(array $recorded): bool
+    {
+        $ids = self::translationIds($recorded);
+
+        return $ids !== [] && Translation::query()->withoutGlobalScopes()->whereKey($ids)->count() < count($ids);
+    }
+
+    /**
+     * @param  array<string, mixed>  $state
+     * @return list<mixed>
+     */
+    private static function translationIds(array $state): array
+    {
+        return array_values(array_unique(array_filter(array_column((array) ($state['propertyValues'] ?? []), 'translation_id'))));
+    }
+}

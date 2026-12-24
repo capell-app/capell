@@ -21,6 +21,7 @@ final class RollbackPreviewData extends Data
      * @param  list<RollbackFieldChangeData>  $fields
      * @param  list<RollbackIssueData>  $issues
      * @param  array<string, mixed>  $targetState
+     * @param  bool  $isPartial  the version is of another copy or has no words, so it brings back only part of the record
      */
     public function __construct(
         public readonly int $toVersion,
@@ -28,6 +29,7 @@ final class RollbackPreviewData extends Data
         public readonly array $fields,
         public readonly array $issues,
         public readonly array $targetState,
+        public readonly bool $isPartial = false,
     ) {}
 
     public function isBlocked(): bool
