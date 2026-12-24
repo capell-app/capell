@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
+use Capell\Core\Models\EditorScratchDraft;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Translation;
 use Capell\Tests\Fixtures\Models\User;
@@ -154,8 +155,13 @@ it('says that a page was not saved when it was saved in another window at the sa
         ->and(versionsOf($this->page))->toBe(1)
         ->and(DB::transactionLevel())->toBe(0);
 
-    // The words were kept, so saving once more is all it takes, and the page's history holds both versions.
-    $form->call('save')->assertHasNoFormErrors();
+    // Saving once more does not put this window's words over the other's. They are kept, and the reloaded editor asks.
+    $form->call('save')->assertSet('newerOwnSaveAt', fn (?string $time): bool => $time !== null)->assertSet('data.name', 'Mine');
+    expect(Page::query()->findOrFail($id)->name)->toBe('Other window')
+        ->and(versionsOf($this->page))->toBe(1);
+
+    Livewire::test(EditPage::class, ['record' => $id])->assertSet('autosaveIsStale', true)
+        ->callAction('resolveStaleAutosave')->call('save')->assertHasNoFormErrors();
 
     expect(Page::query()->findOrFail($id)->name)->toBe('Mine')
         ->and(versionsOf($this->page))->toBe(2);
@@ -218,8 +224,11 @@ it('does not put its version over one that another window saved while it waited 
 
     $form->call('save')->assertOk()->assertSet('data.name', 'Mine')->assertNoRedirect();
 
-    expect([$deadlocks, $pauses])->toBe([1, 1])
-        ->and(toldInThisWindow())->toBe([__('capell-admin::message.save_stopped')])
+    $savedAt = $form->get('newerOwnSaveAt');
+    expect($savedAt)->toBeString()
+        ->and([$deadlocks, $pauses])->toBe([1, 1])
+        ->and(toldInThisWindow())->toBe([__('capell-admin::message.newer_save_blocked_own', ['time' => $savedAt])])
+        ->and(EditorScratchDraft::query()->sole()->payload['name'])->toBe('Mine')
         ->and(Page::query()->findOrFail($id)->name)->toBe('Other window')
         ->and(versionsOf($this->page))->toBe(1)
         ->and(DB::transactionLevel())->toBe(0);
