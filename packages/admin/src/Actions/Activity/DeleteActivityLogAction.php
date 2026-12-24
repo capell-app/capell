@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Actions\Activity;
 
 use Capell\Admin\Enums\CapellPermission;
+use Capell\Admin\Support\Permissions\CapellAbility;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
@@ -25,7 +26,7 @@ final class DeleteActivityLogAction
         throw_unless(SiteAccess::current()->canUseRecord($activity), AuthorizationException::class);
 
         throw_unless(
-            auth()->user()?->can(CapellPermission::DeleteActivityLog->name()) === true,
+            CapellAbility::allows(CapellPermission::DeleteActivityLog->name()),
             AuthorizationException::class,
         );
 

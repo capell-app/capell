@@ -7,10 +7,12 @@ namespace Capell\Admin\Support\Permissions;
 use BezhanSalleh\FilamentShield\Support\Utils as ShieldUtils;
 use Capell\Admin\Policies\RolePolicy;
 use Capell\Admin\Policies\UserPolicy;
+use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Enums\Install\InstallMode;
 use Filament\Facades\Filament;
 use Filament\Panel;
 use Filament\Resources\Resource;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 
@@ -45,6 +47,19 @@ final class HostAccountPolicies
     public static function refusesWithoutPolicy(): bool
     {
         return config(self::CONFIG_KEY) !== false;
+    }
+
+    /**
+     * On a host's own people and roles a Capell role counts for what its list names, and being Capell's owner
+     * adds nothing: those accounts are the application's.
+     */
+    public static function allows(Authenticatable $person, string $permission): bool
+    {
+        $access = resolve(UserAccess::class);
+
+        return InstallMode::isEmbedded()
+            ? in_array($permission, $access->permissionNames($person) ?? [], true)
+            : $access->hasPermission($person, $permission);
     }
 
     /** One sentence for the doctor and the upgrade, or null when every such screen has a policy behind it. */

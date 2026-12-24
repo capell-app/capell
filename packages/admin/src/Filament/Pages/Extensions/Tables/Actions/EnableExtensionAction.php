@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Filament\Pages\Extensions\Tables\Actions;
 
+use Capell\Admin\Actions\Extensions\PutExtensionFilesInPlaceForOwnerAction;
 use Capell\Admin\Filament\Pages\Extensions\Tables\ExtensionRecord;
 use Capell\Admin\Filament\Pages\ExtensionsPage;
 use Capell\Core\Actions\EnablePackageAction;
@@ -52,6 +53,8 @@ final class EnableExtensionAction
                     ->body(__('capell-admin::message.extension_enabled_body'))
                     ->success()
                     ->send();
+
+                PutExtensionFilesInPlaceForOwnerAction::run();
 
                 ExtensionRecord::refreshTable($livewire);
             });

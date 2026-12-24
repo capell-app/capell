@@ -7,6 +7,7 @@ namespace Capell\Marketplace\Filament\Pages;
 use BackedEnum;
 use Capell\Admin\Actions\Extensions\DescribeExtensionAccessAction;
 use Capell\Admin\Actions\Extensions\PrepareInstalledExtensionReloadAction;
+use Capell\Admin\Actions\Extensions\PutExtensionFilesInPlaceForOwnerAction;
 use Capell\Admin\Filament\Concerns\HasCapellPageShield;
 use Capell\Admin\Filament\Pages\ExtensionsPage;
 use Capell\Admin\Support\Permissions\CapellAbility;
@@ -684,6 +685,8 @@ final class MarketplaceExtensionDetailPage extends Page
                 ->persistent()
                 ->send();
         }
+
+        PutExtensionFilesInPlaceForOwnerAction::run();
 
         $this->redirect(self::getUrl(['slug' => $this->extensionSlug]), navigate: false);
     }

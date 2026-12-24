@@ -2,6 +2,7 @@
     use Capell\Admin\Contracts\Support\FlagIconRenderer;
     use Capell\Admin\Enums\ResourceEnum;
     use Capell\Admin\Support\AdminSurfaceLookup;
+    use Capell\Admin\Support\SitePermissionScopeResolver;
     use Filament\Support\Icons\Heroicon;
 
     $flagIconRenderer = app(FlagIconRenderer::class);
@@ -47,6 +48,18 @@
                 {{ $currentSite?->name ?? __('capell-admin::generic.all_sites') }}
             </x-filament::button>
         </x-slot>
+        @if (($offersEverySite ?? false) && $currentSite !== null)
+            <x-filament::dropdown.list>
+                <x-filament::dropdown.list.item
+                    :href="request()->fullUrlWithQuery(['site' => SitePermissionScopeResolver::EVERY_SITE])"
+                    :icon="Heroicon::OutlinedGlobeAlt"
+                    tag="a"
+                    data-capell-every-site
+                >
+                    {{ __('capell-admin::generic.all_sites') }}
+                </x-filament::dropdown.list.item>
+            </x-filament::dropdown.list>
+        @endif
         @foreach ($sites as $site)
             @php
             $isCurrentSite = $currentSiteId === (int) $site->id;

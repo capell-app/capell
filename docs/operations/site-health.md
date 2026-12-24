@@ -22,6 +22,7 @@ The page aggregates operational checks that affect whether public traffic can be
 - Static generation checks, including the current generation lock, the latest generated cache timestamp, and failed static generation jobs.
 - Optimiser readiness for Node, Playwright, generated optimiser artefacts, and failed critical CSS jobs.
 - Recommended settings: measured opcache, PHP-FPM, swap and queue worker values against the host's cores and RAM, with the exact change to make. See [Recommended settings in Site Health](php-fpm-sizing.md#recommended-settings-in-site-health).
+- Extension files: every active extension whose public files are missing or older than the extension, with the command that puts them in place.
 - Server checks for Laravel runtime basics: `APP_URL`, `APP_KEY`, `APP_ENV`, `APP_DEBUG`, cache/session/queue drivers, database-backed cache and queue tables, scheduler visibility, failed-jobs table, trusted proxy config, and writable paths.
 
 Treat red checks as release blockers. Treat amber checks as deployment risks that need either remediation or an explicit operational decision.
