@@ -7,8 +7,11 @@ namespace Capell\Admin\Support\Roles;
 use BezhanSalleh\FilamentShield\Facades\FilamentShield;
 use Capell\Admin\Enums\NavigationGroupEnum;
 use Capell\Admin\Enums\ResourcePermissionPreset;
+use Capell\Admin\Support\Embedded\CapellScreen;
+use Capell\Admin\Support\Navigation\NavigationGroupResolver;
 use Illuminate\Support\Arr;
 use Throwable;
+use UnitEnum;
 
 /**
  * The role form's resources, grouped by the sidebar area each resource sits
@@ -16,49 +19,53 @@ use Throwable;
  */
 final class RolePermissionAreas
 {
-    /** Areas only the people running the site use; their sections start collapsed. */
+    /** Areas only the people running the site use; their sections start collapsed, as do those of the site's own groups. */
     public const array STAFF_ONLY = [NavigationGroupEnum::Settings, NavigationGroupEnum::Developer];
 
     /**
-     * Shield resource entities by area, in sidebar order, with resources outside
-     * the sidebar groups last.
+     * Shield resource entities by area, in sidebar order: Capell's groups, then the
+     * site's own by name, with resources outside the sidebar groups last.
      *
      * @return list<array{area: ?NavigationGroupEnum, label: string, staffOnly: bool, entities: list<array{resourceFqcn: string, label: string, permissions: array<string, array{key: string, label: string}>}>}>
      */
     public static function grouped(): array
     {
         $byArea = [];
+        $byOwnGroup = [];
 
         foreach (FilamentShield::getResources() ?? [] as $entity) {
             $resource = (string) $entity['resourceFqcn'];
             $area = self::areaFor($resource);
-            $byArea[$area->value ?? ''][] = [
+            $described = [
                 'resourceFqcn' => $resource,
                 'label' => self::resourceLabel($resource, (string) $entity['model']),
                 'permissions' => $entity['permissions'],
             ];
+
+            if (is_string($area)) {
+                // The name is kept as a value too: as a key, PHP turns one of digits only, such as a year, into a number.
+                $byOwnGroup[$area]['name'] = $area;
+                $byOwnGroup[$area]['entities'][] = $described;
+            } else {
+                $byArea[$area->value ?? ''][] = $described;
+            }
         }
+
+        uksort($byOwnGroup, strcasecmp(...));
 
         $groups = [];
 
-        foreach ([...NavigationGroupEnum::cases(), null] as $area) {
-            $entities = $byArea[$area->value ?? ''] ?? [];
-
-            if ($entities === []) {
-                continue;
-            }
-
-            usort($entities, static fn (array $a, array $b): int => strcasecmp($a['label'], $b['label']));
-
-            $groups[] = [
-                'area' => $area,
-                'label' => $area?->getLabel() ?? (string) __('capell-admin::role_editor.other_area'),
-                'staffOnly' => $area === null || in_array($area, self::STAFF_ONLY, true),
-                'entities' => $entities,
-            ];
+        foreach (NavigationGroupEnum::cases() as $area) {
+            $groups[] = self::group($area, $area->getLabel(), in_array($area, self::STAFF_ONLY, true), $byArea[$area->value] ?? []);
         }
 
-        return $groups;
+        foreach ($byOwnGroup as ['name' => $name, 'entities' => $entities]) {
+            $groups[] = self::group(null, $name, true, $entities);
+        }
+
+        $groups[] = self::group(null, (string) __('capell-admin::role_editor.other_area'), true, $byArea[''] ?? []);
+
+        return array_values(array_filter($groups, static fn (array $group): bool => $group['entities'] !== []));
     }
 
     /** @return array<string, array{key: string, label: string}> */
@@ -123,7 +130,19 @@ final class RolePermissionAreas
         return ucfirst(implode('; ', $parts)) . '.';
     }
 
-    private static function areaFor(string $resource): ?NavigationGroupEnum
+    /**
+     * @param  list<array{resourceFqcn: string, label: string, permissions: array<string, array{key: string, label: string}>}>  $entities
+     * @return array{area: ?NavigationGroupEnum, label: string, staffOnly: bool, entities: list<array{resourceFqcn: string, label: string, permissions: array<string, array{key: string, label: string}>}>}
+     */
+    private static function group(?NavigationGroupEnum $area, string $label, bool $staffOnly, array $entities): array
+    {
+        usort($entities, static fn (array $a, array $b): int => strcasecmp($a['label'], $b['label']));
+
+        return ['area' => $area, 'label' => $label, 'staffOnly' => $staffOnly, 'entities' => $entities];
+    }
+
+    /** A Capell area, the name of a group the site made itself, or null for neither. */
+    private static function areaFor(string $resource): NavigationGroupEnum|string|null
     {
         try {
             $group = $resource::getNavigationGroup();
@@ -135,17 +154,17 @@ final class RolePermissionAreas
             return $group;
         }
 
-        if (! is_string($group)) {
-            return null;
-        }
-
-        foreach (NavigationGroupEnum::cases() as $case) {
-            if ($case->value === mb_strtolower($group) || $case->getLabel() === $group) {
-                return $case;
+        if (is_string($group)) {
+            foreach (NavigationGroupEnum::cases() as $case) {
+                if ($case->value === mb_strtolower($group) || $case->getLabel() === $group) {
+                    return $case;
+                }
             }
         }
 
-        return null;
+        return (is_string($group) || $group instanceof UnitEnum) && ! CapellScreen::isCapellClass($resource)
+            ? resolve(NavigationGroupResolver::class)->ownName($group)
+            : null;
     }
 
     private static function resourceLabel(string $resource, string $fallback): string
