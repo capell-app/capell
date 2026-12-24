@@ -277,9 +277,11 @@ final class SiteAccessQueryAllowList
                 // Filament resolves and authorises this page; only whether it has the open language's own translation is read.
                 'canPreviewLanguage|$this->record->translations()->where(\'language_id\', $languageId)->exists()',
                 // Filament resolves and authorises this record; only when its own translations were saved, and by whom, is read.
-                'editorsSince|$this->record->translations()->get()->all()',
-                // Filament resolves and authorises this record; only the save time of its own translations is read.
-                'recordSavedAt|$this->record->translations()->latest(\'updated_at\')->first()?->getAttribute(\'updated_at\')',
+                'savesSince|$this->record->translations()->get()->all()',
+            ],
+            'packages/admin/src/Support/Pages/RecordSaves.php' => [
+                // The editor or its Publish panel has authorised this record; only the save time of its own translations is read.
+                'savedAt|$record->translations()->latest(\'updated_at\')->first()?->getAttribute(\'updated_at\')',
             ],
             'packages/admin/src/Filament/Resources/Pages/Tables/PagesTable.php' => [
                 // The caller supplies the scoped PageResource query; translation predicates stay correlated to those pages.

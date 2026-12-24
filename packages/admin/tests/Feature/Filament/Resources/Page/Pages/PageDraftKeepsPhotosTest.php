@@ -8,15 +8,19 @@ use Capell\Admin\Support\Pages\KeptWords;
 use Capell\Admin\Tests\Feature\Filament\Resources\Page\Pages\Fixtures\EditPageSubclass;
 use Capell\Core\Actions\EditorScratchDrafts\PruneEditorScratchDraftsAction;
 use Capell\Core\Enums\ContentStructure;
+use Capell\Core\Events\PageSaved;
+use Capell\Core\EventSourcing\Models\StoredEvent;
 use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\EditorScratchDraft;
 use Capell\Core\Models\Language;
+use Capell\Core\Models\Media;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Translation;
 use Capell\Core\Support\EditorScratchDrafts\EditorDraftUploads;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Livewire\Features\SupportFileUploads\FileUploadConfiguration;
@@ -335,4 +339,152 @@ it('does not list a kept photo among the words somebody typed', function (): voi
     ];
 
     expect(KeptWords::missingFrom($kept, []))->toBe([['label' => 'Name', 'text' => 'Words']]);
+});
+
+/** @return list<string|null> the names of the photos the page has now */
+function livePhotos(Page $page): array
+{
+    return array_values($page->refresh()->getMedia('image')->pluck('name')->all());
+}
+
+function publishPhoto(Page $page, string $name): void
+{
+    $tab = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->set('data.image', []);
+    addPhoto($tab, $name);
+    $tab->call('saveAndPublish')->assertHasNoErrors();
+}
+
+it('never removes a photo that was published from another tab without a question', function (?string $before, bool $reload): void {
+    $page = draftPhotoPage();
+
+    if ($before !== null) {
+        publishPhoto($page, $before);
+    }
+
+    $first = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
+    $second = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->set('data.image', []);
+    addPhoto($second, 'second.jpg');
+    $second->call('saveAndPublish')->assertHasNoErrors();
+    expect(livePhotos($page))->toBe(['second']);
+
+    $first->set('data.name', 'From the first tab');
+    $tab = $reload
+        ? Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->assertSet('autosaveIsStale', true)
+        : $first;
+    $tab->call('saveAndPublish');
+
+    expect(livePhotos($page))->toBe(['second'])
+        ->and($page->name)->toBe('Harbour tour');
+
+    // "Use the published version" shows that photo and keeps it.
+    $answered = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->callAction(['resolveStaleAutosave', 'useSavedPage']);
+    expect(shownPhotos($answered))->toHaveCount(1);
+    $answered->call('saveAndPublish')->assertHasNoErrors();
+    expect(livePhotos($page))->toBe(['second']);
+})->with([
+    'added, reloaded' => [null, true],
+    'added, not reloaded' => [null, false],
+    'replaced, reloaded' => ['first.jpg', true],
+    'replaced, not reloaded' => ['first.jpg', false],
+]);
+
+it('can be published after "Keep mine" when the photo in the draft was replaced from another tab', function (): void {
+    $page = draftPhotoPage();
+    publishPhoto($page, 'first.jpg');
+    $first = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
+    publishPhoto($page, 'second.jpg');
+    $first->set('data.name', 'From the first tab');
+
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->callAction('resolveStaleAutosave')
+        ->call('saveAndPublish')
+        ->assertHasNoErrors();
+
+    expect(livePhotos($page))->toBe(['second'])
+        ->and($page->name)->toBe('From the first tab');
+});
+
+it('keeps a photo removed when the draft or the same tab removed it', function (bool $savedInThisTab): void {
+    $page = draftPhotoPage();
+    $savedInThisTab || publishPhoto($page, 'first.jpg');
+    $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
+
+    if ($savedInThisTab) {
+        addPhoto($editor, 'first.jpg');
+        $editor->call('saveAndPublish')->assertHasNoErrors();
+    }
+
+    expect(livePhotos($page))->toBe(['first']);
+    $editor->set('data.image', []);
+
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->assertSet('autosaveIsStale', false)
+        ->assertSet('data.image', [])
+        ->call('saveAndPublish')
+        ->assertHasNoErrors();
+
+    expect(livePhotos($page))->toBe([]);
+})->with(['in a draft' => false, 'after saving it in the same tab' => true]);
+
+it('notices another tab’s save of only a photo on a record without versions', function (): void {
+    $page = draftPhotoPage();
+    StoredEvent::query()->toBase()->delete();
+    $first = Livewire::test(EditPageSubclass::class, ['record' => $page->getRouteKey()]);
+
+    $this->travel(5)->minutes();
+    $second = Livewire::test(EditPageSubclass::class, ['record' => $page->getRouteKey()]);
+    addPhoto($second, 'second.jpg');
+    Event::fake([PageSaved::class]);
+    $second->call('save')->assertHasNoErrors();
+    expect(StoredEvent::query()->count())->toBe(0);
+
+    $first->call('save')->assertSet('newerOwnSaveAt', fn (?string $time): bool => $time !== null);
+    expect(livePhotos($page))->toBe(['second']);
+});
+
+it('brings back a photo in a content block from the browser’s own recovery', function (bool $isAutosaved): void {
+    $language = Language::factory()->createOne();
+    $type = Blueprint::factory()->page()->contentStructure(ContentStructure::Blocks)->create();
+    $page = Page::factory()->recycle($language)->type($type)->create(['visible_from' => now()->subDay()]);
+    $translation = Translation::factory()->language($language)->translatable($page)->state(['content' => [
+        ['type' => 'content', 'data' => ['content' => '<p>First</p>']],
+    ]])->create();
+    $content = sprintf('data.translations.record-%d.content', $translation->getKey());
+
+    $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
+    $block = array_key_first(data_get($editor->instance(), $content));
+    $key = addPhoto($editor, 'door.jpg', sprintf('%s.%s.data.media', $content, $block));
+    $browserCopy = $editor->instance()->data;
+    array_walk_recursive($browserCopy, function (mixed &$value): void {
+        $value = $value instanceof TemporaryUploadedFile ? $value->serializeForLivewireResponse() : $value;
+    });
+    $isAutosaved || EditorScratchDraft::query()->delete();
+
+    // Each opening gives the blocks new keys, so Livewire does not know the upload the browser names.
+    $reopened = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->set('data', $browserCopy);
+    $photo = static fn (Testable $tab): mixed => data_get(array_values(data_get($tab->instance(), $content)), '0.data.media.' . $key);
+
+    expect($photo($reopened))->toBeInstanceOf(TemporaryUploadedFile::class)
+        ->and($photo($reopened)->getClientOriginalName())->toBe('door.jpg')
+        ->and($photo(Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])))->toBeInstanceOf(TemporaryUploadedFile::class);
+
+    $reopened->call('saveAndPublish')->assertHasNoErrors();
+    expect(Media::query()->where('name', 'door')->count())->toBe(1);
+})->with(['before the autosave' => false, 'after the autosave' => true]);
+
+it('leaves a page image kept as a plain file alone when its replacement has gone', function (): void {
+    $page = draftPhotoPage();
+    Storage::disk('public')->put('page-images/harbour.jpg', UploadedFile::fake()->image('harbour.jpg', 40, 30)->getContent());
+    $page->update(['meta' => [...($page->meta ?? []), 'image_source' => ['type' => 'upload', 'path' => 'page-images/harbour.jpg']]]);
+
+    $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->set('data.meta.image_source.path', []);
+    addPhoto($editor, 'new.jpg', 'data.meta.image_source.path');
+    loseTemporaryUploads();
+    temporaryUploads()->deleteDirectory(EditorDraftUploads::DIRECTORY);
+
+    $editor->call('saveAndPublish');
+    expect(array_values(data_get($editor->instance(), 'data.meta.image_source.path')))->toBe(['page-images/harbour.jpg']);
+    $editor->call('saveAndPublish')->assertHasNoErrors();
+
+    expect(data_get($page->refresh()->meta, 'image_source.path'))->toBe('page-images/harbour.jpg');
 });

@@ -80,6 +80,7 @@ async function open(
             localDraftOwnOlderMessage: 'Unsaved changes, saved by you since',
             notSavedMessage: 'Not saved: :name is editing now',
             newerSaveMessage: 'Not saved: :name saved',
+            newerOwnSaveMessage: 'Not saved: you saved at :time',
             textCopiedMessage: 'Copied',
             copyTextFailedMessage: 'Copy it here',
         }),
@@ -197,6 +198,12 @@ for (const [label, factory] of [
         assert.equal(page.component.newerSaveMessage(), '')
         page.$wire.newerSaveBy = 'Sam'
         assert.equal(page.component.newerSaveMessage(), 'Not saved: Sam saved')
+        page.$wire.newerSaveBy = null
+        page.$wire.newerOwnSaveAt = '13 Jul 2027, 19:30'
+        assert.equal(
+            page.component.newerSaveMessage(),
+            'Not saved: you saved at 13 Jul 2027, 19:30',
+        )
     })
 
     test(`${label}: words kept twice as the tab closed are offered once`, async (t) => {

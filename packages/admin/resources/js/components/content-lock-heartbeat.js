@@ -44,6 +44,7 @@ export default function capellContentLockHeartbeat(config) {
         notSavedTemplate: config.notSavedMessage ?? '',
         notSavedHelp: config.notSavedHelp ?? '',
         newerSaveTemplate: config.newerSaveMessage ?? '',
+        newerOwnSaveTemplate: config.newerOwnSaveMessage ?? '',
         newerSaveHelp: config.newerSaveHelp ?? '',
         reloadLabel: config.reloadLabel ?? '',
         copyTextLabel: config.copyTextLabel ?? '',
@@ -623,6 +624,9 @@ export default function capellContentLockHeartbeat(config) {
         },
 
         newerSaveMessage() {
+            const ownSaveAt = this.$wire?.newerOwnSaveAt
+            if (ownSaveAt)
+                return this.newerOwnSaveTemplate.replace(':time', ownSaveAt)
             const name = this.$wire?.newerSaveBy
             return name ? this.newerSaveTemplate.replace(':name', name) : ''
         },

@@ -20,6 +20,7 @@ use Capell\Admin\Data\Pages\PublishPanelViewData;
 use Capell\Admin\Data\Pages\PublishVisibilityActionResultData;
 use Capell\Admin\Data\Publishing\PublishReadinessData;
 use Capell\Admin\Filament\Components\Forms\ScheduleDateTimePicker;
+use Capell\Admin\Support\Pages\RecordSaves;
 use Capell\Admin\Support\Publishing\PagesWaitingForReview;
 use Capell\Admin\Support\Publishing\ScheduleTime;
 use Capell\Core\Data\Publishing\PublicationTransitionResultData;
@@ -610,7 +611,15 @@ final class PublishStatusPanel extends Component implements HasActions, HasSchem
             return;
         }
 
-        $this->afterChange($runner($record, $actor), $messageKey, $scheduledFor);
+        $before = $this->inRecordContext(static fn (): int => RecordSaves::latest($record));
+        $result = $runner($record, $actor);
+        $after = $this->inRecordContext(fn (): int => RecordSaves::latest($this->record()));
+
+        $this->afterChange($result, $messageKey, $scheduledFor);
+
+        if ($after !== $before) {
+            $this->dispatch('editor-record-changed-here', recordId: $this->recordId, before: $before, after: $after);
+        }
     }
 
     private function invalidateComputedState(): void

@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Filament\Concerns;
 
+use Capell\Admin\Filament\Components\Forms\SpatieMediaLibraryFileUpload;
 use Capell\Admin\Support\Filament\RestoredUploads;
 use Capell\Core\Support\EditorScratchDrafts\EditorDraftUploads;
+use Filament\Forms\Components\BaseFileUpload;
 use Filament\Notifications\Notification;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Locked;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
@@ -104,13 +107,55 @@ trait KeepsUploadsInDrafts
         foreach (RestoredUploads::uploadsIn($this->getSchema('form')) as $upload) {
             if ($upload->getRawState() === null) {
                 $upload->loadStateFromRelationships();
-                $upload->rawState($upload->getRawState() ?? []);
+                $upload->rawState($upload->getRawState() ?? $this->fileOnRecord($upload));
             }
         }
 
         $this->notifyLostUploads($lost);
 
         return false;
+    }
+
+    /**
+     * A stored file that a draft names may have been replaced or deleted since, and saving would be refused
+     * because of it. A box left with none shows the files the page has now.
+     */
+    protected function leaveOutDeletedFiles(): void
+    {
+        foreach (RestoredUploads::uploadsIn($this->getSchema('form')) as $upload) {
+            if (! $upload instanceof SpatieMediaLibraryFileUpload) {
+                continue;
+            }
+
+            $files = $upload->getRawState();
+
+            if (! is_array($files)) {
+                continue;
+            }
+
+            $stored = $upload->storedFiles();
+            $left = array_filter($files, static fn (mixed $file): bool => ! Str::isUuid($file) || in_array(strtolower((string) $file), $stored, true));
+
+            if (count($left) === count($files)) {
+                continue;
+            }
+
+            $upload->rawState($left);
+
+            if ($left === []) {
+                $upload->loadStateFromRelationships();
+            }
+        }
+    }
+
+    /** @return array<string, string> the file that a box without rows of its own has in the record's own fields */
+    private function fileOnRecord(BaseFileUpload $upload): array
+    {
+        $field = Str::after((string) $upload->getStatePath(), 'data.');
+        $record = $this->getSchema('form')?->getRecord();
+        $path = $record instanceof Model ? data_get($record->attributesToArray(), $field) : null;
+
+        return is_string($path) && $path !== '' ? [(string) Str::uuid() => $path] : [];
     }
 
     /**
@@ -128,6 +173,12 @@ trait KeepsUploadsInDrafts
         $isUploadBox = ! array_any($state, static fn (mixed $value): bool => is_array($value) && $value !== []);
 
         foreach ($state as $key => $value) {
+            // Livewire leaves an upload in a block it has not seen before as the signed text the browser sent.
+            if (is_string($value) && Str::isUuid($key) && TemporaryUploadedFile::canUnserialize($value)) {
+                $value = TemporaryUploadedFile::unserializeFromLivewireRequest($value) ?? [];
+                $state[$key] = $value;
+            }
+
             if (is_array($value) && $value !== []) {
                 $state[$key] = $this->bringUploadsBack($value, is_array($before) ? ($before[$key] ?? null) : null, $known, $lost, $isRecovered);
 

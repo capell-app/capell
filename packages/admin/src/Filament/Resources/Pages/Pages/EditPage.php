@@ -81,6 +81,7 @@ use Capell\Admin\Support\AdminZoneRegistry;
 use Capell\Admin\Support\Pages\KeptWords;
 use Capell\Admin\Support\Pages\PagePreviewDrafts;
 use Capell\Admin\Support\Pages\PageUrlRewritePromptState;
+use Capell\Admin\Support\Pages\RecordSaves;
 use Capell\Admin\Support\Pages\VisitorAccess;
 use Capell\Admin\Support\PageUrlPresenter;
 use Capell\Admin\Support\Publishing\PagesWaitingForReview;
@@ -259,6 +260,10 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     /** Who saved the page after this form was loaded, once a save was refused because of it. */
     #[Locked]
     public ?string $newerSaveBy = null;
+
+    /** When this person saved the page in another tab, once a save was refused because of it. */
+    #[Locked]
+    public ?string $newerOwnSaveAt = null;
 
     /** Set once the form shows the page to somebody who can only read it, so nothing in it is taken for their words. */
     #[Locked]
@@ -585,7 +590,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         $this->restoreRecoveredFormState($this->data ?? []);
 
         // This tab saved the page, so what it autosaves from now on starts from that save.
-        $this->runInRecordContext(fn () => $this->catchUpAutosaveToPage());
+        $this->runInRecordContext(fn () => $this->catchUpAutosaveToPage(RecordSaves::latest($this->record)));
     }
 
     public function saveAsDraft(): void
@@ -693,6 +698,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         if (blank($key) && is_array($this->data)) {
             $this->data = $this->withKeptImages($this->data);
             $this->hasEveryUpload(isRecovered: true);
+            $this->runInRecordContext(fn () => $this->leaveOutDeletedFiles());
         }
 
         // A staged copy's row is only found inside its workspace.
@@ -809,6 +815,8 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             return;
         }
 
+        $this->runInRecordContext(fn () => $this->leaveOutDeletedFiles());
+
         Notification::make('editor-scratch-draft-restored')
             ->success()
             ->title(__('capell-admin::scratch_drafts.restored'))
@@ -826,6 +834,48 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         if ($pageId === (int) $this->record->getKey()) {
             $this->dispatch('page-scratch-draft-updated', pageId: $pageId);
         }
+    }
+
+    /**
+     * The Publish panel beside the form changed the record in this same tab, so the form goes on from there.
+     * A save made elsewhere before or after that is still newer than the form.
+     */
+    #[On('editor-record-changed-here')]
+    public function followChangeInThisTab(int $recordId, int $before, int $after): void
+    {
+        if ($recordId !== (int) $this->record->getKey()) {
+            return;
+        }
+
+        $this->runInRecordContext(function () use ($before, $after): void {
+            if ($before === $this->savedPointOpen() && $after <= RecordSaves::latest($this->record) && $this->otherEditorSinceOpen() === null) {
+                $this->catchUpAutosaveToPage($after);
+            }
+        });
+    }
+
+    /**
+     * An action of this editor, such as Unpublish or one of a package, may save the page. That save was made in
+     * this tab, so the form goes on from it, unless the page had been saved elsewhere before.
+     *
+     * @param  array<string, mixed>  $arguments
+     */
+    #[Override]
+    public function callMountedAction(array $arguments = []): mixed
+    {
+        $before = $this->runInRecordContext(fn (): int => RecordSaves::latest($this->record));
+
+        $result = parent::callMountedAction($arguments);
+
+        $this->runInRecordContext(function () use ($before): void {
+            $after = RecordSaves::latest($this->record);
+
+            if ($after !== $before && $before === $this->savedPointOpen()) {
+                $this->catchUpAutosaveToPage($after);
+            }
+        });
+
+        return $result;
     }
 
     #[Override]
@@ -1041,9 +1091,15 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         return Action::make('resolveStaleAutosave')
             ->modalHeading(__('capell-admin::scratch_drafts.stale_title'))
             ->modalDescription(function (): string {
-                $savedAt = $this->ownAutosave()?->saved_at;
+                $draft = $this->ownAutosave();
+                $time = $draft?->saved_at?->diffForHumans() ?? '';
+                $ownSave = $draft instanceof EditorScratchDraft
+                    ? $this->runInRecordContext(fn (): ?string => $this->ownSaveElsewhere($this->savesSinceAutosave($draft)))
+                    : null;
 
-                return __('capell-admin::scratch_drafts.stale_body', ['time' => $savedAt?->diffForHumans() ?? '']);
+                return $ownSave === null
+                    ? __('capell-admin::scratch_drafts.stale_body', ['time' => $time])
+                    : __('capell-admin::scratch_drafts.stale_body_own', ['time' => $time, 'saved' => $ownSave]);
             })
             ->modalIcon('heroicon-o-exclamation-triangle')
             ->modalIconColor('warning')
@@ -1513,7 +1569,6 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
 
                 $sent = SendPageForReviewAction::run($this->record, $sender);
                 $this->isWaitingForReview = null;
-                $this->catchUpAutosaveToPage();
 
                 Notification::make('page-sent-for-review')
                     ->success()
@@ -2135,24 +2190,29 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     }
 
     /**
-     * Whether somebody else saved the page after this form was loaded, so saving the form
-     * would put older words over theirs. The lock alone does not say: they may have finished
-     * and left. The form is autosaved, and the reloaded editor asks which version to keep.
+     * Whether the page was saved after this form was loaded, by somebody else or by this person in
+     * another tab, so saving the form would put older words over newer ones. The lock alone does not
+     * say: they may have finished and left, and one person's tabs share it. The form is autosaved,
+     * and the reloaded editor asks which version to keep.
      */
     private function isSaveBlockedByNewerSave(): bool
     {
-        $editor = $this->otherEditorSinceOpen();
+        $this->newerSaveBy = $this->otherEditorSinceOpen();
+        $this->newerOwnSaveAt = $this->newerSaveBy === null
+            ? $this->runInRecordContext(fn (): ?string => $this->ownSaveElsewhere($this->savesSinceOpen()))
+            : null;
 
-        if ($editor === null) {
+        if ($this->newerSaveBy === null && $this->newerOwnSaveAt === null) {
             return false;
         }
 
-        $this->newerSaveBy = $editor;
         $this->runInRecordContext(fn () => $this->saveScratchDraft());
 
         Notification::make('page-saved-by-someone-else')
             ->warning()
-            ->title(__('capell-admin::message.newer_save_blocked', ['name' => $editor]))
+            ->title($this->newerSaveBy === null
+                ? __('capell-admin::message.newer_save_blocked_own', ['time' => $this->newerOwnSaveAt])
+                : __('capell-admin::message.newer_save_blocked', ['name' => $this->newerSaveBy]))
             ->body(__('capell-admin::message.newer_save_blocked_body'))
             ->actions([
                 Action::make('reload')
@@ -2169,7 +2229,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     /** The name of somebody else who saved the page after this form was loaded from it. */
     private function otherEditorSinceOpen(): ?string
     {
-        foreach ($this->editorsSince($this->pageVersionOpen ?? 0, $this->recordSavedAtOpen) as $editor) {
+        foreach ($this->runInRecordContext(fn (): array => $this->savesSinceOpen()) as ['editor' => $editor]) {
             // A save nobody was signed in for, such as a scheduled job, is not another editor.
             if ($editor !== null && ! $this->isCurrentUser($editor)) {
                 return ResolveContentLockHolderNameAction::run(Auth::getProvider()->retrieveById($editor));
@@ -2180,39 +2240,79 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     }
 
     /**
-     * Who saved the record after it was at this version, newest first, or after this time for a
-     * record that records no versions. Null stands for a save nobody was signed in for.
+     * When this person last saved the page elsewhere, if nobody else is among these saves.
      *
-     * @return list<int|string|null>
+     * @param  list<array{editor: int|string|null, at: DateTimeInterface}>  $saves
      */
-    private function editorsSince(int $version, ?int $savedAt): array
+    private function ownSaveElsewhere(array $saves): ?string
     {
-        if ($this->pageVersion() > 0) {
-            // Each version holds the whole page, so only who saved it is read.
+        $people = array_values(array_filter($saves, static fn (array $save): bool => $save['editor'] !== null));
+
+        return $people !== [] && array_all($people, fn (array $save): bool => $this->isCurrentUser($save['editor']))
+            ? DisplayDate::dateTime(max(array_column($people, 'at')), ScheduleTime::zoneFor($this->record))
+            : null;
+    }
+
+    /** Where the record stood when this form was loaded from it, or when this tab last saved it. */
+    private function savedPointOpen(): int
+    {
+        return $this->pageVersionOpen ?: ($this->recordSavedAtOpen ?? 0);
+    }
+
+    /** @return list<array{editor: int|string|null, at: DateTimeInterface}> */
+    private function savesSinceOpen(): array
+    {
+        return $this->savesSince($this->pageVersionOpen ?? 0, $this->recordSavedAtOpen ?? 0);
+    }
+
+    /**
+     * An autosave of an earlier version may not say what it started from, so nothing can be told of who saved since.
+     *
+     * @return list<array{editor: int|string|null, at: DateTimeInterface}>
+     */
+    private function savesSinceAutosave(EditorScratchDraft $draft): array
+    {
+        $payload = is_array($draft->payload) ? $draft->payload : [];
+        $version = $payload[self::AUTOSAVE_PAGE_VERSION_KEY] ?? null;
+        $savedAt = $payload[self::AUTOSAVE_RECORD_SAVED_AT_KEY] ?? null;
+
+        return is_int($version) && ($version > 0 || is_int($savedAt)) ? $this->savesSince($version, is_int($savedAt) ? $savedAt : 0) : [];
+    }
+
+    /**
+     * The saves of the record after it was at this version, or after this time for a record that
+     * records no versions. A save nobody was signed in for has no editor.
+     *
+     * @return list<array{editor: int|string|null, at: DateTimeInterface}>
+     */
+    private function savesSince(int $version, int $savedAt): array
+    {
+        if (RecordSaves::version($this->record) > 0) {
+            // Each version holds the whole page, so only who saved it and when is read.
             return array_values(StoredEvent::query()
                 ->where('aggregate_uuid', $this->record->getAttribute('uuid'))
                 ->where('aggregate_version', '>', $version)
                 ->orderByDesc('aggregate_version')
                 ->toBase()
-                ->pluck('meta_data')
-                ->map($this->versionEditor(...))
+                ->get(['meta_data', 'created_at'])
+                ->map(fn (object $version): array => ['editor' => $this->versionEditor($version->meta_data), 'at' => CarbonImmutable::parse($version->created_at)])
                 ->all());
         }
 
         // The words are saved in rows of their own, which name who saved them.
-        $saved = [$this->record, ...($this->record instanceof Translatable ? $this->record->translations()->get()->all() : [])];
-        $editors = [];
+        $rows = [$this->record, ...($this->record instanceof Translatable ? $this->record->translations()->get()->all() : [])];
+        $saves = [];
 
-        foreach ($saved as $model) {
-            $updatedAt = $model->getAttribute('updated_at');
+        foreach ($rows as $row) {
+            $rowSavedAt = $row->getAttribute('updated_at');
 
-            if ($updatedAt instanceof DateTimeInterface && $updatedAt->getTimestamp() > ($savedAt ?? 0)) {
-                $editor = $model->getAttribute('updated_by');
-                $editors[] = is_int($editor) || is_string($editor) ? $editor : null;
+            if ($rowSavedAt instanceof DateTimeInterface && $rowSavedAt->getTimestamp() > $savedAt) {
+                $editor = $row->getAttribute('updated_by');
+                $saves[] = ['editor' => is_int($editor) || is_string($editor) ? $editor : null, 'at' => $rowSavedAt];
             }
         }
 
-        return $editors;
+        return $saves;
     }
 
     private function versionEditor(mixed $metaData): int|string|null
@@ -2522,7 +2622,16 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         });
 
         // The version is recorded when the batch ends, so only now is it known.
-        $this->catchUpAutosaveToPage();
+        if ($this->wasSavedInThisRequest) {
+            $this->runInRecordContext(function (): void {
+                // A save that only changed photos leaves a record without versions as it was, and other tabs would miss it.
+                if (RecordSaves::version($this->record) === 0 && RecordSaves::savedAt($this->record)?->getTimestamp() === $this->recordSavedAtOpen) {
+                    $this->record->touch();
+                }
+
+                $this->catchUpAutosaveToPage(RecordSaves::latest($this->record));
+            });
+        }
 
         return $result;
     }
@@ -2577,7 +2686,6 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
 
         $this->record->refresh();
         $this->publishViewData = null;
-        $this->catchUpAutosaveToPage();
 
         Notification::make()
             ->success()
@@ -2825,6 +2933,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
                     'notSavedMessage' => (string) __('capell-admin::message.content_lock_not_saved'),
                     'notSavedHelp' => (string) __('capell-admin::message.content_lock_save_blocked'),
                     'newerSaveMessage' => (string) __('capell-admin::message.newer_save_blocked'),
+                    'newerOwnSaveMessage' => (string) __('capell-admin::message.newer_save_blocked_own'),
                     'newerSaveHelp' => (string) __('capell-admin::message.newer_save_blocked_body'),
                     'reloadLabel' => (string) __('capell-admin::button.reload_page'),
                     'copyTextLabel' => (string) __('capell-admin::button.copy_my_text'),
@@ -2939,9 +3048,9 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     }
 
     /**
-     * Whether somebody else saved the record after the form this autosave came from was loaded.
-     * One's own save is never newer than one's own changes, whichever button made it. A save
-     * nobody was signed in for is asked about: it may have changed the words.
+     * Whether the record was saved after the form this autosave came from was loaded, by anybody or
+     * by this person in another tab. A save made in the autosave's own tab moved it on to the page
+     * as it then was, so that one never counts.
      *
      * An autosave that did not store what it started from falls back to when it was written.
      */
@@ -2949,30 +3058,24 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     {
         $payload = is_array($draft->payload) ? $draft->payload : [];
         $base = $payload[self::AUTOSAVE_PAGE_VERSION_KEY] ?? null;
-        $version = $this->pageVersion();
-        $savedAt = $this->recordSavedAt();
-        $savedAtOpen = $payload[self::AUTOSAVE_RECORD_SAVED_AT_KEY] ?? null;
+        $version = RecordSaves::version($this->record);
 
         // Only pages record versions. An article or event may have none, so it goes by the time.
         if (is_int($base) && ($base > 0 || $version > 0)) {
-            return $base !== $version && ! $this->onlyThisPersonSavedSince($base, null);
+            return $base !== $version;
         }
+
+        $savedAt = RecordSaves::savedAt($this->record);
+        $savedAtOpen = $payload[self::AUTOSAVE_RECORD_SAVED_AT_KEY] ?? null;
 
         // An editor left open can autosave after someone else's save, so when it was written says nothing.
         if (is_int($savedAtOpen)) {
-            return $savedAtOpen !== $savedAt?->getTimestamp() && ! $this->onlyThisPersonSavedSince(0, $savedAtOpen);
+            return $savedAtOpen !== $savedAt?->getTimestamp();
         }
 
         // Drafts keep their time in UTC, whatever the site's own time zone is.
         return $savedAt instanceof DateTimeInterface
             && $savedAt > CarbonImmutable::parse((string) $draft->getRawOriginal('saved_at'), 'UTC');
-    }
-
-    private function onlyThisPersonSavedSince(int $version, ?int $savedAt): bool
-    {
-        $editors = $this->editorsSince($version, $savedAt);
-
-        return $editors !== [] && array_all($editors, $this->isCurrentUser(...));
     }
 
     /**
@@ -2991,8 +3094,8 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     /** What an autosave written from now on starts from. */
     private function rememberSavedState(): void
     {
-        $this->pageVersionOpen = $this->pageVersion();
-        $this->recordSavedAtOpen = $this->recordSavedAt()?->getTimestamp();
+        $this->pageVersionOpen = RecordSaves::version($this->record);
+        $this->recordSavedAtOpen = RecordSaves::savedAt($this->record)?->getTimestamp();
         $this->otherVersionOpen = $this->newestVersionBySomebodyElse();
     }
 
@@ -3013,20 +3116,6 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         return (int) $versions->first(fn (object $version): bool => ! $this->isCurrentUser($this->versionEditor($version->meta_data)))?->aggregate_version;
     }
 
-    /** When the record or its text was last saved: a change to the text alone leaves the record's own time as it was. */
-    private function recordSavedAt(): ?DateTimeInterface
-    {
-        $times = [$this->record->getAttribute('updated_at')];
-
-        if ($this->record instanceof Translatable) {
-            $times[] = $this->record->translations()->latest('updated_at')->first()?->getAttribute('updated_at');
-        }
-
-        $times = array_filter($times, static fn (mixed $time): bool => $time instanceof DateTimeInterface);
-
-        return $times === [] ? null : max($times);
-    }
-
     /**
      * @param  array<string, mixed>  $payload
      * @return array<string, mixed>
@@ -3043,32 +3132,21 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     }
 
     /**
-     * The page's latest recorded version: every save, publish and schedule
-     * records one, including saves that only change its content.
+     * After a save or publication change made in this tab, the autosave is against the page as that
+     * left it, so reopening it must not ask about it.
+     *
+     * @param  int  $savedPoint  the version this tab's save made, or its time for a record without versions
      */
-    private function pageVersion(): int
+    private function catchUpAutosaveToPage(int $savedPoint): void
     {
-        $uuid = $this->record->getAttribute('uuid');
-
-        if (! is_string($uuid) || $uuid === '') {
-            return 0;
-        }
-
-        return (int) StoredEvent::query()->where('aggregate_uuid', $uuid)->max('aggregate_version');
-    }
-
-    /**
-     * After this person's own save or publication change, their autosave is
-     * against the page as it now is, so reopening it must not ask about it.
-     */
-    private function catchUpAutosaveToPage(): void
-    {
-        // Publishing or unpublishing does not bring somebody else's newer save into this form.
-        if ($this->otherEditorSinceOpen() !== null) {
-            return;
-        }
-
         $this->rememberSavedState();
+
+        // Whatever was saved elsewhere after this tab's own save stays newer than the form.
+        if ($this->pageVersionOpen > 0) {
+            $this->pageVersionOpen = $savedPoint;
+        } else {
+            $this->recordSavedAtOpen = $savedPoint;
+        }
 
         if (! $this->autosaveIsStale && $this->ownAutosave() instanceof EditorScratchDraft) {
             $this->saveScratchDraft();
@@ -3085,6 +3163,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
 
         $this->scratchDraftRevision = $draft->revision;
         $this->autosavedAt = $draft->saved_at?->toIso8601String();
+        $this->leaveOutDeletedFiles();
 
         return true;
     }
@@ -3118,10 +3197,9 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             return false;
         }
 
-        $this->rememberSavedState();
-
         // The answer is stored with their own changes even while a colleague holds the page, when nothing
-        // else autosaves, so it is not asked again.
+        // else autosaves, so it is not asked again. It covers what was saved when the question was asked:
+        // a save made since is asked about in turn.
         $answered = SaveEditorScratchDraftAction::run(
             record: $this->record,
             user: $this->currentUser(),
@@ -3144,13 +3222,10 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
 
         $this->autosaveIsStale = false;
 
-        // Saved again while the question was open: the form still shows the version before that.
-        if ($this->otherEditorSinceOpen() !== null) {
-            $this->record->refresh();
-            $this->fillForm();
-        }
-
-        $this->rememberSavedState();
+        // The page may have been saved again while the question was open, by anybody and in any tab.
+        $this->record->refresh();
+        $this->runInRecordContext(fn () => $this->rememberSavedState());
+        $this->fillForm();
         $this->discardEditorScratchDraft();
     }
 

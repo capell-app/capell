@@ -305,6 +305,7 @@ return [
     'content_lock_not_saved' => 'Not saved: :name is editing now',
     'content_lock_save_blocked' => 'Your text is still on this page. Copy it before you leave, or take over to carry on.',
     'newer_save_blocked' => 'Not saved: :name has saved this page since you opened it',
+    'newer_save_blocked_own' => 'Not saved: you saved this page in another tab at :time',
     'newer_save_blocked_body' => 'Your changes are kept. Reload the page to choose which version to use.',
     'text_copied' => 'Your text is copied.',
     'text_copy_failed' => 'Your browser did not allow copying. Select your text here and copy it.',
