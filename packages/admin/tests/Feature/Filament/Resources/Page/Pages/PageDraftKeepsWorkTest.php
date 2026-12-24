@@ -9,9 +9,11 @@ use Capell\Admin\Tests\Feature\Filament\Resources\Page\Pages\Fixtures\EditPageWi
 use Capell\Core\Actions\EditorScratchDrafts\PruneEditorScratchDraftsAction;
 use Capell\Core\Enums\ContentStructure;
 use Capell\Core\Models\Blueprint;
+use Capell\Core\Models\ContentLock;
 use Capell\Core\Models\EditorScratchDraft;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
+use Capell\Core\Models\PageDraft;
 use Capell\Core\Models\Translation;
 use Capell\Core\Support\EditorScratchDrafts\EditorDraftImages;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
@@ -198,10 +200,10 @@ it('starts no draft when the text editor sends an image back unchanged, and does
     expect($attributes['alt'])->toBe('A red door');
 
     $editor->set($path, ['title' => null, 'width' => null, 'height' => null, ...array_reverse($attributes)]);
-    expect(EditorScratchDraft::query()->count())->toBe(0);
+    expect(PageDraft::query()->count())->toBe(0);
 
     $editor->set($path, [...$attributes, 'alt' => 'A blue door']);
-    expect(EditorScratchDraft::query()->count())->toBe(1);
+    expect(PageDraft::query()->count())->toBe(1);
 });
 
 it('keeps an edit that reaches the server together with an image sent back unchanged', function (): void {
@@ -215,7 +217,7 @@ it('keeps an edit that reaches the server together with an image sent back uncha
         $path => ['title' => null, ...data_get($editor->instance(), $path)],
     ]);
 
-    expect(EditorScratchDraft::query()->sole()->payload['name'])->toBe('Typed name');
+    expect(data_get(PageDraft::query()->sole()->part('form'), 'name'))->toBe('Typed name');
 });
 
 it('keeps an image inside a content block through the draft', function (): void {
@@ -269,7 +271,7 @@ it('deletes the copies of a discarded draft, and keeps those a draft still uses'
     PruneEditorScratchDraftsAction::run();
     Storage::disk('public')->assertExists($copy);
 
-    EditorScratchDraft::query()->delete();
+    PageDraft::query()->delete();
     PruneEditorScratchDraftsAction::run();
     Storage::disk('public')->assertMissing($copy);
 });
@@ -288,6 +290,21 @@ it('refuses to publish an image it no longer has, and names it', function (): vo
         ->assertSee('This image was not kept: A red door. Add it again or delete it, then save.');
 
     expect($translation->refresh()->content)->toBe('<p>Published text</p>');
+});
+
+it('publishes a picture that a colleague added to the shared draft', function (): void {
+    [$page, $translation] = draftImagePage();
+    $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
+    addImageToText($editor, contentPath($translation));
+    $editor->call('autosave');
+
+    ContentLock::query()->delete();
+    test()->actingAs(test()->createUserWithRole('super_admin', ['name' => 'Sam']));
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->call('saveAndPublish')->assertHasNoErrors();
+
+    $published = imagesInText($translation->refresh()->content);
+    expect($published)->toHaveCount(1)->and($published[0]['id'])->not->toStartWith(EditorDraftImages::DIRECTORY);
+    Storage::disk('public')->assertExists($published[0]['id']);
 });
 
 it('never publishes a draft image another person added', function (): void {
@@ -326,7 +343,7 @@ it('keeps no copy for an editor that could not publish it', function (): void {
 
     $key = addImageToText($editor, 'data.meta.plugin_text');
 
-    $payload = EditorScratchDraft::query()->sole()->payload;
+    $payload = PageDraft::query()->sole()->part('form');
 
     expect(imagesInDocument($payload)[0]['id'])->toBe($key)
         ->and($payload)->not->toHaveKey('_capell_draft_images')
@@ -345,7 +362,7 @@ it('does not keep an upload its editor would refuse', function (): void {
     $editor->set($path, $document)->call('autosave');
 
     expect(Storage::disk('public')->allFiles(EditorDraftImages::DIRECTORY))->toBe([])
-        ->and(EditorScratchDraft::query()->count())->toBe(1);
+        ->and(PageDraft::query()->count())->toBe(1);
 });
 
 it('saves text with a stored image whose file is missing, as it did before', function (): void {

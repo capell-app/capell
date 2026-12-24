@@ -169,7 +169,10 @@ final class PublishPageDraftAction
 
         $this->versions->defer($stored::class . ':' . $stored->getKey(), fn (): mixed => $this->parts->whilePublishing(
             $draft,
-            static fn (): mixed => RecordPageVersionAction::run($stored->refresh(), PageVersionSource::Publish),
+            static fn (): mixed => RecordPageVersionAction::run(
+                $stored->refresh(),
+                $stored instanceof Publishable && $stored->publishVisibilityState() === PublishVisibilityStateEnum::published ? PageVersionSource::Publish : PageVersionSource::Edit,
+            ),
         ));
     }
 }

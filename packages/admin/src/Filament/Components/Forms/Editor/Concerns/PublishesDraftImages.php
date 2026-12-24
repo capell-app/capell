@@ -70,9 +70,12 @@ trait PublishesDraftImages
     /** The draft's copy of an image, named either by its upload key or by the copy itself. */
     private function draftImagePath(string $id): ?string
     {
-        $path = data_get($this->getLivewire(), 'draftImages')[$id] ?? $id;
+        $kept = data_get($this->getLivewire(), 'draftImages');
+        $path = $kept[$id] ?? $id;
+        $images = resolve(EditorDraftImages::class);
 
-        return is_string($path) && resolve(EditorDraftImages::class)->has($path, auth()->user()) ? $path : null;
+        // The browser cannot change that list, so a colleague's image in it is one this draft was opened with.
+        return is_string($path) && ($images->has($path, auth()->user()) || (is_array($kept) && in_array($path, $kept, true) && $images->exists($path))) ? $path : null;
     }
 
     private function asUpload(string $draftImage): TemporaryUploadedFile

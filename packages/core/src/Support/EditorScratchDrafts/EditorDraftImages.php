@@ -55,6 +55,13 @@ final class EditorDraftImages
             && $this->disk()->exists($path);
     }
 
+    /** Whether it is the file of a draft's image, whoever added it. Never for a path that comes from the browser. */
+    public function exists(string $path): bool
+    {
+        return preg_match('#^' . preg_quote(self::DIRECTORY, '#') . '/[A-Za-z0-9-]+/[A-Za-z0-9]+\.[A-Za-z0-9]+$#D', $path) === 1
+            && $this->disk()->exists($path);
+    }
+
     public function url(string $path): string
     {
         return $this->disk()->url($path);

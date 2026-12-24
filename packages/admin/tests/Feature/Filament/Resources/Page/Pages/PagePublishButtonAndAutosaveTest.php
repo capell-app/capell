@@ -13,12 +13,15 @@ use Capell\Core\Actions\EditorScratchDrafts\SaveEditorScratchDraftAction;
 use Capell\Core\Actions\PageSavedAction;
 use Capell\Core\Enums\ContentStructure;
 use Capell\Core\Enums\PublishVisibilityStateEnum;
+use Capell\Core\EventSourcing\Actions\RecordPageVersionAction;
+use Capell\Core\EventSourcing\Enums\PageVersionSource;
 use Capell\Core\EventSourcing\Events\PageRevisionRecorded;
 use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\EditorScratchDraft;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Media;
 use Capell\Core\Models\Page;
+use Capell\Core\Models\PageDraft;
 use Capell\Core\Models\Translation;
 use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
@@ -72,10 +75,18 @@ function publishButtonVersions(Page $page): int
 
 function publishButtonAutosaves(Page $page): int
 {
-    return EditorScratchDraft::query()
+    return collect([EditorScratchDraft::class, PageDraft::class])->sum(static fn (string $kept): int => $kept::query()
         ->where('record_type', $page->getMorphClass())
         ->where('record_id', $page->getKey())
-        ->count();
+        ->count());
+}
+
+/** A page made in the admin has its words in its history. One from a factory gets them there on its first save. */
+function publishButtonWithHistory(Page $page): Page
+{
+    RecordPageVersionAction::run($page->refresh(), PageVersionSource::Edit);
+
+    return $page;
 }
 
 /**
@@ -255,7 +266,7 @@ it('leaves the publish actions out of a page publish panel, which the Publish me
         ->assertDontSee(__('capell-admin::publish_panel.publishing_actions'));
 });
 
-it('autosaves into one draft per person, overwritten each time, without saving the page or recording a version', function (): void {
+it('autosaves into the page’s one draft, overwritten each time, without saving the page or recording a version', function (): void {
     $page = publishButtonLivePage();
     $versions = publishButtonVersions($page);
 
@@ -265,11 +276,11 @@ it('autosaves into one draft per person, overwritten each time, without saving t
         $editor->set('data.name', $name)->call('autosave');
     }
 
-    $autosave = EditorScratchDraft::query()->where('record_id', $page->getKey())->sole();
+    $autosave = PageDraft::query()->where('record_id', $page->getKey())->sole();
 
     expect(publishButtonAutosaves($page))->toBe(1)
-        ->and($autosave->payload['name'] ?? null)->toBe('Third')
-        ->and($autosave->user_id)->toBe(auth()->id())
+        ->and(data_get($autosave->part('form'), 'name'))->toBe('Third')
+        ->and($autosave->saved_by)->toEqual(auth()->id())
         ->and($page->refresh()->name)->toBe('Live name')
         ->and(publishButtonVersions($page))->toBe($versions)
         ->and($editor->get('autosavedAt'))->not->toBeNull();
@@ -293,7 +304,7 @@ it('reopens the editor on the autosaved draft and lists it in History', function
 });
 
 it('clears the autosave and records one version when Publish puts the changes live', function (): void {
-    $page = publishButtonLivePage();
+    $page = publishButtonWithHistory(publishButtonLivePage());
     $versions = publishButtonVersions($page);
 
     Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
@@ -308,7 +319,7 @@ it('clears the autosave and records one version when Publish puts the changes li
 });
 
 it('records one version when Publish saves and publishes a draft', function (): void {
-    $page = publishButtonDraftPage();
+    $page = publishButtonWithHistory(publishButtonDraftPage());
     $versions = publishButtonVersions($page);
 
     Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
@@ -387,7 +398,7 @@ it('gives no alt text warning for an image with alt text or one marked decorativ
 ]);
 
 it('keeps Save version beside Send for review for someone who cannot publish, saving one version without publishing', function (): void {
-    $page = publishButtonDraftPage();
+    $page = publishButtonWithHistory(publishButtonDraftPage());
     signInPublishButtonContributor($page);
     $versions = publishButtonVersions($page);
 
@@ -440,9 +451,9 @@ it('asks before reopening on an autosave older than the page, and keeps both cha
         ->call('save')
         ->assertNotified(__('capell-admin::scratch_drafts.stale_unanswered'));
 
-    $payload = EditorScratchDraft::query()->where('record_id', $page->getKey())->sole()->payload;
+    $payload = PageDraft::of($page)?->part('form');
 
-    expect($payload['name'])->toBe('My older name')
+    expect(data_get($payload, 'name'))->toBe('My older name')
         ->and(data_get(['data' => $payload], $title))->toBe('My older title')
         ->and($page->refresh()->name)->toBe('Published since');
 
@@ -527,7 +538,7 @@ it('keeps the older autosave untouched and the question open when Keep mine cann
         ->assertSet('autosaveIsStale', true)
         ->assertSet('data.name', 'Published since');
 
-    expect(EditorScratchDraft::query()->where('record_id', $page->getKey())->sole()->payload)->toBe($stored);
+    expect(PageDraft::of($page)?->part('form'))->toBe($stored);
 
     // The question is still open, so Use the published version still answers it.
     $reopened->callAction('useSavedPage')
@@ -579,7 +590,7 @@ it('leaves the older autosave untouched when any other save path runs while the 
     });
     app()->tag(['tests.autosave-question-extender'], ResourceHeaderActionExtender::TAG);
 
-    $autosave = fn (): array => EditorScratchDraft::query()->where('record_id', $page->getKey())->sole()->only(['payload', 'revision', 'saved_at']);
+    $autosave = fn (): array => PageDraft::query()->where('record_id', $page->getKey())->sole()->only(['parts', 'revision', 'saved_at']);
     $before = $autosave();
     $structure = $page->refresh()->getAttribute('content_structure_override');
 
@@ -643,11 +654,11 @@ it('keeps the autosave when the page is unpublished from the Publish menu', func
         ->callAction('unpublishPage')
         ->assertHasNoActionErrors();
 
-    expect(EditorScratchDraft::query()->where('record_id', $page->getKey())->sole()->payload['name'])->toBe('Unsaved before unpublishing');
+    expect(data_get(PageDraft::of($page)?->part('form'), 'name'))->toBe('Unsaved before unpublishing');
 });
 
 it('records one version when Schedule saves a draft and sets its date', function (): void {
-    $page = publishButtonDraftPage();
+    $page = publishButtonWithHistory(publishButtonDraftPage());
     $versions = publishButtonVersions($page);
 
     Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])

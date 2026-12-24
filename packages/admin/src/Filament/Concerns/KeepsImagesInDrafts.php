@@ -56,14 +56,18 @@ trait KeepsImagesInDrafts
         return $kept;
     }
 
-    /** Takes over the copies a restored draft came with, leaving out any this person did not add. */
-    protected function useDraftImages(mixed $draftImages): void
+    /**
+     * Takes over the copies a restored draft came with, leaving out any this person did not add.
+     *
+     * @param  bool  $isShared  the list comes from the page's draft in the database, so a colleague may have added them
+     */
+    protected function useDraftImages(mixed $draftImages, bool $isShared = false): void
     {
         $images = resolve(EditorDraftImages::class);
         $user = auth()->user();
 
         foreach (is_array($draftImages) ? $draftImages : [] as $key => $path) {
-            if (is_string($key) && is_string($path) && $images->has($path, $user)) {
+            if (is_string($key) && is_string($path) && ($isShared ? $images->exists($path) : $images->has($path, $user))) {
                 $this->draftImages[$key] = $path;
             }
         }
