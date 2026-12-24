@@ -28,8 +28,6 @@ final readonly class AccountLinkAddress
 
     private const int NOTICE_DAYS = 7;
 
-    public function __construct(private UrlGenerator $urls) {}
-
     /** The same link when its address is known, otherwise the link moved to a known address. */
     public function trusted(string $url): string
     {
@@ -200,7 +198,7 @@ final readonly class AccountLinkAddress
      */
     private function forcedRoot(): ?string
     {
-        $root = (fn (): mixed => $this->forcedRoot)->call($this->urls);
+        $root = (fn (): mixed => $this->forcedRoot)->call($this->urls());
 
         if (! is_string($root) || $root === '') {
             return null;
@@ -208,7 +206,7 @@ final readonly class AccountLinkAddress
 
         $host = $this->normalizeHost(parse_url($root, PHP_URL_HOST));
 
-        return $host === $this->normalizeHost($this->urls->getRequest()->getHost()) ? null : $root;
+        return $host === $this->normalizeHost($this->urls()->getRequest()->getHost()) ? null : $root;
     }
 
     private function applicationUrl(): string
@@ -235,7 +233,7 @@ final readonly class AccountLinkAddress
             return $to;
         }
 
-        if (! $this->urls->hasCorrectSignature(Request::create($from))) {
+        if (! $this->urls()->hasCorrectSignature(Request::create($from))) {
             return $to . '?' . $query;
         }
 
@@ -245,10 +243,16 @@ final readonly class AccountLinkAddress
         ));
         $unsigned = rtrim($unsigned, '?');
 
-        $keys = (fn (): mixed => ($this->keyResolver)())->call($this->urls);
+        $keys = (fn (): mixed => ($this->keyResolver)())->call($this->urls());
 
         return $unsigned . (str_contains($unsigned, '?') ? '&' : '?')
             . 'signature=' . hash_hmac('sha256', $unsigned, (string) (is_array($keys) ? $keys[0] : $keys));
+    }
+
+    /** The generator that signs the application's links. Frontend gives the class name another one, without a key. */
+    private function urls(): UrlGenerator
+    {
+        return resolve(\Illuminate\Contracts\Routing\UrlGenerator::class);
     }
 
     private function normalizeHost(mixed $host): ?string

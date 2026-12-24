@@ -27,9 +27,11 @@ use Filament\PanelRegistry;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
 use Illuminate\Mail\Transport\ArrayTransport;
+use Illuminate\Routing\UrlGenerator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Testing\TestResponse;
@@ -352,6 +354,17 @@ it('signs the link for an installation in a sub-folder', function (string $origi
     'asked for outside the folder' => ['https://unlisted.test', ''],
     'at the known address' => ['https://install.test', '/cms'],
 ]);
+
+it('signs the link when the installation serves public pages with a link generator of their own', function (): void {
+    // Frontend gives Laravel's class a second generator, which has no signing key.
+    app()->bind(UrlGenerator::class, static fn (): UrlGenerator => new UrlGenerator(Route::getRoutes(), request()));
+    accountOwner();
+
+    pressAt('https://unlisted.test', '/admin/password-reset/request', 'owner@example.test');
+
+    expect(emailedLink())->toStartWith('https://install.test/admin/');
+    test()->get(emailedLink())->assertSuccessful();
+});
 
 it('does not give a good signature to a link that had none', function (): void {
     $url = resolve(AccountLinkAddress::class)->trusted('https://unlisted.test/admin/password-reset/reset?token=x&signature=wrong');
