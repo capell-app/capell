@@ -178,6 +178,18 @@ it('does not make the person wait a second time for rows that stay locked', func
         ->and(toldToPerson())->toBe([__('capell-admin::message.save_stopped')]);
 });
 
+it('does not save by itself over a page that was saved elsewhere since the form was opened', function (): void {
+    [$edited, , $saved] = editedForm('page');
+    $edited->instance()->record->fresh()->update(['name' => 'Other window']);
+    stopSaves(times: 1);
+
+    $edited->call('save')->assertOk()->assertSet('data.name', 'After')->assertNoRedirect();
+
+    expect($this->attempts)->toBe(1)
+        ->and($saved())->toBe('Other window')
+        ->and(toldToPerson())->toBe([__('capell-admin::message.save_stopped')]);
+});
+
 it('creates one record, not two, when a stopped create is done again', function (): void {
     stopSaves(times: 1);
 

@@ -47,6 +47,13 @@ trait SavesAllOrNothing
         return $this->hasCommittedSave;
     }
 
+    /** Whether what is being edited was saved elsewhere since this form was opened, so saving again would replace that. */
+    #[Unexposed]
+    public function isSavedElsewhere(): bool
+    {
+        return false;
+    }
+
     /**
      * Do several steps as one save, for a form that does more than Filament's own save.
      *

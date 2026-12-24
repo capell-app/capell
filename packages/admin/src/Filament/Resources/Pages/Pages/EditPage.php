@@ -126,6 +126,7 @@ use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
+use Filament\Support\Components\Attributes\Unexposed;
 use Filament\Support\Enums\TextSize;
 use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
@@ -812,6 +813,13 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         if ($pageId === (int) $this->record->getKey()) {
             $this->dispatch('page-scratch-draft-updated', pageId: $pageId);
         }
+    }
+
+    /** Asked after a save was undone. Only pages record versions. */
+    #[Unexposed]
+    public function isSavedElsewhere(): bool
+    {
+        return $this->pageVersion() > ($this->pageVersionOpen ?? 0);
     }
 
     #[Override]

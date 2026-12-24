@@ -66,7 +66,9 @@ final class StoppedSave
                 $isUndone = self::answers($component, 'canSaveAgain');
 
                 // Whoever held the rows for that long may hold them longer: do not make the person wait again.
-                if ($isUndone && $retries < self::RETRIES && count($calls) === 1 && ! ConcurrencyErrors::waitedTooLong($throwable)) {
+                // And whether this version may replace one saved a moment ago is for the person to say.
+                if ($isUndone && $retries < self::RETRIES && count($calls) === 1
+                    && ! ConcurrencyErrors::waitedTooLong($throwable) && ! self::answers($component, 'isSavedElsewhere')) {
                     Sleep::for(random_int(50, 200))->milliseconds();
 
                     continue;
