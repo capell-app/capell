@@ -2,16 +2,27 @@
 
 declare(strict_types=1);
 
+use Capell\Admin\Actions\Extensions\DescribeExtensionAccessAction;
+use Capell\Admin\Actions\SyncAddedExtensionPermissionsAction;
 use Capell\Admin\Actions\SyncCapellPermissionsAction;
 use Capell\Admin\Enums\PermissionSyncMode;
+use Capell\Admin\Tests\Fixtures\Permissions\AuthorWritingPermissions;
+use Capell\Admin\Tests\Fixtures\Permissions\CapellOwnedPermissions;
 use Capell\Admin\Tests\Fixtures\Permissions\DeclaredReportsPermissions;
+use Capell\Core\Data\PackageData;
+use Capell\Core\Data\Permissions\AddedExtensionsData;
+use Capell\Core\Enums\ExtensionStatusEnum;
 use Capell\Core\Facades\CapellCore;
+use Capell\Core\Models\CapellExtension;
 use Capell\Core\Models\Site;
+use Capell\Core\Support\Extensions\ExtensionLifecycleRepository;
 use Capell\Core\Support\Manifest\CapellManifestData;
 use Capell\Core\Support\TableName;
 use Capell\Tests\Support\Fakes\FakeProcessFactory;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Spatie\Permission\Contracts\Role as RoleContract;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
@@ -37,17 +48,39 @@ function keepExtensionRolesPerSite(bool $perSite): void
     $registrar->forgetCachedPermissions();
 }
 
-/** The package names Editor and Administrator for one permission, and Administrator alone for the other. */
-function addReportsExtension(): void
+/**
+ * The package names Editor and Administrator for one permission, and Administrator alone for the other.
+ *
+ * @return array<string, list<string>>
+ */
+function addReportsExtension(): array
+{
+    return addExtensionDeclaring('vendor/declared-reports', DeclaredReportsPermissions::class);
+}
+
+function putExtensionOnSite(string $name, string $permissions): PackageData
 {
     $manifest = CapellManifestData::fromArray(capellManifestV3Array(
-        name: 'vendor/declared-reports',
-        overrides: ['contributes' => [['type' => 'permission', 'class' => DeclaredReportsPermissions::class]]],
+        name: $name,
+        overrides: ['contributes' => [['type' => 'permission', 'class' => $permissions]]],
     ));
     CapellCore::registerManifestPackage($manifest);
-    CapellCore::forcePackageInstalled($manifest->name);
 
-    SyncCapellPermissionsAction::run(PermissionSyncMode::Extension);
+    return CapellCore::getPackage($name);
+}
+
+/**
+ * Installs one extension a minute after whatever came before, then runs the sync that follows an install.
+ *
+ * @return array<string, list<string>>
+ */
+function addExtensionDeclaring(string $name, string $permissions): array
+{
+    Date::setTestNow(now()->addMinute());
+    $added = AddedExtensionsData::before([putExtensionOnSite($name, $permissions)]);
+    CapellCore::forcePackageInstalled($name);
+
+    return SyncAddedExtensionPermissionsAction::run($added);
 }
 
 /** @return list<string> */
@@ -72,12 +105,9 @@ it('gives the default roles what an added extension declares for them, at once',
 it('gives them when the extension is installed from the command line', function (): void {
     // The sync runs in a fresh process; here that process's work runs in this one, against the same database.
     FakeProcessFactory::bind()->push(onRun: static function (): void {
-        Artisan::call('capell:admin-sync-permissions', ['--mode' => 'extension', '--no-interaction' => true]);
+        Artisan::call('capell:admin-sync-permissions', ['--mode' => 'extension', '--added' => ['vendor/declared-reports:' . now()->getTimestamp()]]);
     });
-    CapellCore::registerManifestPackage(CapellManifestData::fromArray(capellManifestV3Array(
-        name: 'vendor/declared-reports',
-        overrides: ['contributes' => [['type' => 'permission', 'class' => DeclaredReportsPermissions::class]]],
-    )));
+    putExtensionOnSite('vendor/declared-reports', DeclaredReportsPermissions::class);
 
     artisanCommand('capell:extension-install', ['extension' => 'vendor/declared-reports'])->assertSuccessful();
 
@@ -139,4 +169,119 @@ it('leaves the roles of a host application alone', function (): void {
 
     expect(reportRightsOf(Role::findByName('editor', 'web')))->toBe([])
         ->and(Permission::query()->where('name', 'like', 'fixture.%')->exists())->toBeFalse();
+});
+
+it('gives out only what the added extension declares, and leaves the others on the site as they were', function (): void {
+    // Another extension is on the site, and no record says what it gave out.
+    putExtensionOnSite('vendor/author-writing', AuthorWritingPermissions::class);
+    CapellCore::forcePackageInstalled('vendor/author-writing');
+    Role::findByName('author', 'web')->givePermissionTo(Permission::findOrCreate('fixture.write-articles', 'web'));
+
+    expect(addReportsExtension())->toBe(['vendor/declared-reports' => ['editor', 'administrator']])
+        ->and(reportRightsOf(Role::findByName('author', 'web')))->toBe(['fixture.write-articles'])
+        ->and(reportRightsOf(Role::findByName('editor', 'web')))->toBe(['fixture.view-reports'])
+        ->and(reportRightsOf(Role::findByName('administrator', 'web')))->toBe(['fixture.publish-reports', 'fixture.view-reports'])
+        ->and(DB::table(TableName::resolve('admin_permission_default_grants'))->where('package', 'vendor/author-writing')->exists())->toBeFalse();
+});
+
+it('leaves a permission with the extension that had it when an added one declares it too', function (): void {
+    putExtensionOnSite('vendor/author-writing', AuthorWritingPermissions::class);
+    CapellCore::forcePackageInstalled('vendor/author-writing');
+
+    expect(addExtensionDeclaring('vendor/also-writing', AuthorWritingPermissions::class))->toBe([])
+        ->and(reportRightsOf(Role::findByName('author', 'web')))->toBe([])
+        ->and(reportRightsOf(Role::findByName('editor', 'web')))->toBe([]);
+});
+
+it('records and gives nothing for an extension added again without a record', function (string $name, string $permissions, array $keys, ?string $held): void {
+    foreach ($keys as $key) {
+        Permission::findOrCreate($key, 'web');
+    }
+
+    if ($held !== null) {
+        Role::findByName('author', 'web')->givePermissionTo($held);
+    }
+
+    expect(addExtensionDeclaring($name, $permissions))->toBe([]);
+
+    // It is on record now, so no later sync gives it out either.
+    SyncCapellPermissionsAction::run(PermissionSyncMode::Upgrade);
+
+    expect(reportRightsOf(Role::findByName('editor', 'web')))->toBe([])
+        ->and(reportRightsOf(Role::findByName('administrator', 'web')))->toBe([])
+        ->and(reportRightsOf(Role::findByName('author', 'web')))->toBe($held === null ? [] : [$held]);
+})->with([
+    'one that names Administrator' => ['vendor/declared-reports', DeclaredReportsPermissions::class, ['fixture.view-reports', 'fixture.publish-reports'], null],
+    'one Administrator follows Author in' => ['vendor/author-writing', AuthorWritingPermissions::class, ['fixture.write-articles'], 'fixture.write-articles'],
+]);
+
+it('gives a default role its permissions under the name this site gave it', function (): void {
+    config(['capell.roles.editor' => 'redakteur']);
+    $renamed = Role::findOrCreate('redakteur', 'web');
+
+    expect(addReportsExtension())->toBe(['vendor/declared-reports' => ['editor', 'administrator']])
+        ->and(reportRightsOf($renamed))->toBe(['fixture.view-reports'])
+        // On this site "editor" is a role the owner made.
+        ->and(reportRightsOf(Role::findByName('editor', 'web')))->toBe([]);
+});
+
+it('keeps the permissions Capell owns out of what an extension gives a role', function (PermissionSyncMode $mode): void {
+    $log = Log::spy();
+    $before = Role::findByName('author', 'web')->permissions()->pluck('name')->all();
+
+    if ($mode === PermissionSyncMode::Extension) {
+        addExtensionDeclaring('vendor/capell-owned', CapellOwnedPermissions::class);
+    } else {
+        putExtensionOnSite('vendor/capell-owned', CapellOwnedPermissions::class);
+        CapellCore::forcePackageInstalled('vendor/capell-owned');
+        SyncCapellPermissionsAction::run($mode);
+    }
+
+    $author = Role::findByName('author', 'web')->permissions()->pluck('name')->all();
+
+    expect(array_values(array_diff($author, $before)))->toContain('fixture.own')
+        ->not->toContain('Publish:Page')->not->toContain('Update:User')->not->toContain('*');
+    $log->shouldHaveReceived('warning')->once()->withArgs(static fn (string $message, array $context): bool => ($context['package'] ?? null) === 'vendor/capell-owned'
+        && $context['permissions'] === ['Publish:Page', 'Update:User', '*']);
+})->with([PermissionSyncMode::Extension, PermissionSyncMode::Upgrade, PermissionSyncMode::Install]);
+
+it('lets a package of Capell name a permission Capell owns', function (): void {
+    addExtensionDeclaring('capell-app/fixture-owned', CapellOwnedPermissions::class);
+
+    expect(Role::findByName('author', 'web')->hasPermissionTo('Publish:Page', 'web'))->toBeTrue();
+});
+
+it('says who can use an added extension, and nothing when nobody gained anything', function (): void {
+    $added = static fn (): array => ['--mode' => 'extension', '--added' => ['vendor/declared-reports:' . now()->getTimestamp()]];
+    $name = putExtensionOnSite('vendor/declared-reports', DeclaredReportsPermissions::class)->getShortName();
+    CapellCore::forcePackageInstalled('vendor/declared-reports');
+    $sentence = 'Editors and Administrators can now use ' . $name . '.';
+
+    artisanCommand('capell:admin-sync-permissions', $added())->expectsOutput($sentence)->assertSuccessful();
+    artisanCommand('capell:admin-sync-permissions', $added())->doesntExpectOutputToContain('can now use')->assertSuccessful();
+
+    expect(DescribeExtensionAccessAction::run(['vendor/declared-reports' => ['author', 'editor', 'administrator']]))
+        ->toBe('Authors, Editors and Administrators can now use ' . $name . '.')
+        ->and(DescribeExtensionAccessAction::run([]))->toBeNull();
+});
+
+it('starts a stopped install at the moment it was recorded, and names the members a bundle brings', function (): void {
+    $pending = putExtensionOnSite('vendor/declared-reports', DeclaredReportsPermissions::class);
+    CapellExtension::query()->create([
+        'composer_name' => $pending->name, 'name' => 'Reports', 'status' => ExtensionStatusEnum::Enabled,
+        'installed_at' => now()->subHour(), 'metadata' => [ExtensionLifecycleRepository::ACTIVATION_PENDING_KEY => true],
+    ]);
+    CapellCore::clearExtensionCache();
+
+    expect(AddedExtensionsData::before([$pending])->startedAt)->toBe([$pending->name => now()->subHour()->getTimestamp()]);
+
+    putExtensionOnSite('vendor/author-writing', AuthorWritingPermissions::class);
+    CapellCore::registerPackage('vendor/on-site');
+    CapellCore::forcePackageInstalled('vendor/on-site');
+    CapellCore::registerManifestPackage(CapellManifestData::fromArray(capellManifestV3Array(
+        name: 'vendor/bundle',
+        overrides: ['kind' => 'bundle', 'dependencies' => ['requires' => ['vendor/author-writing', 'vendor/on-site']]],
+    )));
+
+    expect(array_keys(AddedExtensionsData::before([CapellCore::getPackage('vendor/bundle')])->startedAt))->toBe(['vendor/bundle', 'vendor/author-writing']);
 });

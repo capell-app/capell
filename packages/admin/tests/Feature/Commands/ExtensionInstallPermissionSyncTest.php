@@ -23,6 +23,7 @@ it('creates admin permissions for the super admin only when an installed extensi
     // The screen's permissions do not exist yet, as for a resource a newly installed extension brings.
     Permission::query()->where('name', 'like', '%:Activity')->delete();
     resolve(PermissionRegistrar::class)->forgetCachedPermissions();
+    $this->freezeSecond();
     $superAdmin = $this->createUserWithRole('super_admin');
     $editor = $this->createUserWithRole(Role::findOrCreate('editor', 'web'));
 
@@ -35,7 +36,7 @@ it('creates admin permissions for the super admin only when an installed extensi
     artisanCommand('capell:extension-install', ['extension' => 'vendor/fixture-admin-extension'])->assertSuccessful();
 
     expect(array_map(static fn (array $command): array => array_slice($command, 1), $processes->commands()))
-        ->toBe([['artisan', 'capell:admin-sync-permissions', '--mode=extension', '--no-interaction']]);
+        ->toBe([['artisan', 'capell:admin-sync-permissions', '--mode=extension', '--added=vendor/fixture-admin-extension:' . now()->getTimestamp(), '--json', '--no-interaction']]);
     $this->actingAs($superAdmin)->get(ActivityResource::getUrl('index'))->assertOk();
     $this->actingAs($editor)->get(ActivityResource::getUrl('index'))->assertForbidden();
     expect(Role::findByName('editor', 'web')->permissions()->count())->toBe(0);

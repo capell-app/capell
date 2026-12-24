@@ -73,14 +73,12 @@ class SyncCapellPermissionsAction
 
         EnsureCapellPermissionsAction::run();
 
-        // An extension install seeds and upgrades no role. It gives the default roles what the added extension declares
-        // for them, the first time only, and keeps Administrator up with what Author or Editor was given.
+        // An extension install seeds and upgrades no role. What the added extensions give the default roles is given by
+        // SyncAddedExtensionPermissionsAction, which knows which ones were added.
         if ($mode === PermissionSyncMode::Extension) {
-            GrantDeclaredPermissionRolesAction::run($declared, mode: $mode);
-            $gained = GrantAdministratorPackageDefaultsAction::run($declared);
             resolve(PermissionRegistrar::class)->forgetCachedPermissions();
 
-            return $gained;
+            return [];
         }
 
         if ($mode === PermissionSyncMode::Install) {
@@ -91,8 +89,9 @@ class SyncCapellPermissionsAction
             GrantCapellDefaultRolePermissionsAction::run(PermissionSyncMode::Upgrade);
         }
 
-        GrantDeclaredPermissionRolesAction::run($declared);
-        $gained = GrantAdministratorPackageDefaultsAction::run($declared);
+        $defaults = ResolveRoleDefaultPermissionsAction::run($declared);
+        GrantDeclaredPermissionRolesAction::run($defaults);
+        $gained = GrantAdministratorPackageDefaultsAction::run($defaults);
 
         resolve(PermissionRegistrar::class)->forgetCachedPermissions();
 

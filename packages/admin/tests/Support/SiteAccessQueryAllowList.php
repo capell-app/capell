@@ -122,10 +122,12 @@ final class SiteAccessQueryAllowList
                 'handle|' . DB::class . '::table($table)->where(\'guard_name\', $guard)->pluck(\'package\', \'permission\')->all()',
                 'handle|' . DB::class . '::table($table)->insert([\'package\' => $package, \'permission\' => $permission->key, \'guard_name\' => $guard, \'granted_at\' => now()])',
                 'handle|' . DB::class . '::table($table)->where(\'guard_name\', $guard)->pluck(\'granted_at\', \'permission\')->all()',
+                'handle|' . Utils::class . '::getPermissionModel()::query()->where(\'guard_name\', $guard)->get()->pluck(\'created_at\', \'name\')->all()',
                 'role|' . Utils::class . '::getRoleModel()::query()->where(\'name\', $name)->where(\'guard_name\', $guard)->get()',
                 'recordRoleGrant|' . DB::class . '::table($table)->insertOrIgnore([\'permission\' => $permission, \'guard_name\' => $guard, \'role_name\' => $roleName, \'granted_at\' => now()])',
             ],
             'packages/admin/src/Actions/GrantAdministratorPackageDefaultsAction.php' => [
+                'handle|' . Utils::class . '::getPermissionModel()::query()->where(\'guard_name\', $guard)->whereIn(\'name\', array_keys($shipped))->get()->pluck(\'created_at\', \'name\')->all()',
                 'give|' . DB::class . '::table($recordTable)->where(\'guard_name\', $guard)->where(\'role_name\', $roleName)->pluck(\'permission\')->all()',
                 'give|' . DB::class . '::table($recordTable)->insertOrIgnore([\'permission\' => $permission, \'guard_name\' => $guard, \'role_name\' => $roleName, \'granted_at\' => now()])',
                 'role|' . Utils::class . '::getRoleModel()::query()->where(\'name\', $name)->where(\'guard_name\', $guard)->get()',
