@@ -160,6 +160,8 @@ final class RunMarketplaceInstallAttemptJob extends AbstractMarketplaceOperation
             ]);
         }
 
+        $this->putExtensionFilesInPlace($attempt);
+
         $runtimeNotice = $this->propagateRuntimeState($attempt);
 
         try {

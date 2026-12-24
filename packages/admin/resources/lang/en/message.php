@@ -96,6 +96,8 @@ return [
     'extension_install_failed' => 'Installation for :extension needs attention.',
     'extension_permissions_sync_failed' => 'The admin permissions for :extension could not be created',
     'extension_permissions_sync_failed_body' => 'Its screens stay refused until someone runs :command on the server.',
+    'extension_files_failed' => 'Some files of your extensions are not in place',
+    'extension_files_failed_body' => 'Pages or the admin may look or work wrongly until someone runs :command on the server.',
     'extension_deleted' => ':extension is being removed',
     'extension_deleted_body' => 'Capell has removed the local extension record and Composer package. Reinstall it from Marketplace or Composer if you need it again.',
     'extension_uninstalled' => ':extension uninstalled',

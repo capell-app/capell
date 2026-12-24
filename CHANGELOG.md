@@ -7,6 +7,8 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- An extension's scripts, styles and pictures are in place as soon as you install it, turn it on or update it, from the panel, from the Marketplace or with `capell:extension-install` and `capell:upgrade`. Its pages, and sometimes the whole admin, asked for files that answered 404 until somebody published them by hand. When a file cannot be written, Capell says so and names the command that finishes the work: `php artisan capell:extension-files`.
+- **Site health** names every active extension whose public files are missing or older than the extension.
 - **Deleting a page no longer deletes pages of another site.** Two people who created pages at the same moment could give both pages the same place in the page tree, and deleting, restoring or renaming one page then also reached pages that only looked as if they were under it. These changes now follow each page's own parent and stay on its site.
 - Creating, moving, deleting and restoring pages now take turns, so two pages never get the same place. If another change takes more than ten seconds, the page is not saved, the form keeps your words, and a message asks you to try again.
 - `capell:doctor` and **Site health** say when pages are in the wrong place in the tree, and `php artisan capell:repair-page-tree` puts them right without changing an address, status or date. The upgrade repairs the tree itself when every page has a parent on its own site. The page tree repair in the admin's tools menu, which could stop with an error, uses the same repair.

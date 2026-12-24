@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Capell\Admin\Filament\Pages\ExtensionsPage;
+use Capell\Core\Actions\Extensions\PutExtensionFilesInPlaceAction;
 use Capell\Core\Actions\InstallPackageAction;
 use Capell\Core\Actions\Permissions\SyncAdminPermissionsAfterExtensionInstallAction;
 use Capell\Core\Data\PackageData;
@@ -525,6 +526,7 @@ it('finishes in the browser the install of an extension whose code Composer alre
     SyncAdminPermissionsAfterExtensionInstallAction::mock()->shouldReceive('handle')->once()
         ->withArgs(fn (AddedExtensionsData $added): bool => array_keys($added->startedAt) === ['capell-app/seo-suite'])
         ->andReturn(new ExtensionPermissionSyncData(synced: true, access: ['capell-app/seo-suite' => ['editor']]));
+    PutExtensionFilesInPlaceAction::mock()->shouldReceive('handle')->once()->andReturn(true);
 
     Livewire::test(MarketplaceExtensionDetailPage::class, ['slug' => 'seo-suite'])
         ->assertSuccessful()
