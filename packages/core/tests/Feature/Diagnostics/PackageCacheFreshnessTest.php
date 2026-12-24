@@ -90,6 +90,18 @@ it('fails Doctor and /up in production when Composer changed the packages after 
     $this->get('/up')->assertOk();
 });
 
+it('fails Doctor and /up when a removal was cut off after the files of a listed package were gone', function (): void {
+    expect(Artisan::call('capell:package-cache'))->toBe(0);
+    $list = $this->root . '/bootstrap/cache/' . PackageCacheFreshness::CACHE_FILE;
+    File::put($list, '<?php return ' . var_export([
+        ...(array) require $list,
+        'acme/gone' => ['name' => 'acme/gone', 'installPath' => $this->root . '/vendor/acme/gone'],
+    ], return: true) . ';');
+
+    $this->get('/up')->assertStatus(500);
+    expect(packageCacheDoctorCheck($this->root))->toMatchArray(['passed' => false, 'outcome' => 'failed']);
+});
+
 it('records a failed automatic rebuild after package:discover so Doctor names it and /up fails', function (): void {
     expect(Artisan::call('capell:package-cache'))->toBe(0);
     requireComposerPackage($this->installedPath);

@@ -11,6 +11,7 @@ use Capell\Core\Support\Manifest\Exceptions\InvalidManifestException;
 use Capell\Core\Support\Manifest\ManifestLoader;
 use Capell\Core\Support\PackageRegistry\CapellPackageLoader;
 use Capell\Core\Support\PackageRegistry\CapellPackageRegistry;
+use Capell\Core\Support\PackageRegistry\ListedPackageFiles;
 use Illuminate\Container\Container;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Contracts\Foundation\Application;
@@ -143,7 +144,11 @@ final readonly class PackageRegistryBootstrapper
         try {
             return $this->readCachedManifests($cachePath);
         } catch (Throwable $throwable) {
-            @unlink($cachePath);
+            // Production keeps the file: capell:package-cache writes over it, and until then a visitor's request could
+            // not build another.
+            if (! $this->app->environment('production')) {
+                @unlink($cachePath);
+            }
 
             if ($this->canDiscoverOnDemand()) {
                 return $this->manifestLoader->discover();
@@ -160,10 +165,18 @@ final readonly class PackageRegistryBootstrapper
 
         throw_unless(is_array($cached), InvalidManifestException::class, 'Cached Capell package manifest must return an array.');
 
-        return array_map(
-            $this->normalizeCachedManifest(...),
-            $cached,
-        );
+        $manifests = [];
+
+        foreach ($cached as $name => $entry) {
+            $path = is_array($entry) ? ($entry['installPath'] ?? null) : null;
+
+            // Composer deletes a package seconds before this list is built again. The other packages still load.
+            if (! ListedPackageFiles::areGone((string) $name, is_string($path) ? $path : null)) {
+                $manifests[$name] = $this->normalizeCachedManifest($entry);
+            }
+        }
+
+        return $manifests;
     }
 
     private function normalizeCachedManifest(mixed $manifest): CapellManifestData

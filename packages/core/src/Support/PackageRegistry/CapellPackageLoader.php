@@ -98,7 +98,9 @@ final class CapellPackageLoader
 
             foreach ($this->resolveProviders($manifest, $runtimeProvidersSelected) as $provider) {
                 try {
-                    if (! class_exists($provider)) {
+                    // Composer's class map names a deleted file until it is written again. That is a package being
+                    // removed, not one that failed, so the warning must not put it in quarantine.
+                    if (! @class_exists($provider)) {
                         continue;
                     }
 

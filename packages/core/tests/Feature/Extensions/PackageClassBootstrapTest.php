@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Capell\Admin\Providers\AdminServiceProvider;
 use Capell\Core\Actions\ProjectBuild\CanonicalizeProjectBuildManifestSigningInputAction;
 use Capell\Core\Actions\ResolveExtensionRuntimeGateAction;
 use Capell\Core\Contracts\Marketplace\ExtensionEntitlements;
@@ -27,6 +28,7 @@ use Capell\Core\Tests\Support\ManifestBootstrapFrontendProvider;
 use Capell\Core\Tests\Support\ProtectedReleaseBootstrapFixtureProvider;
 use Composer\Autoload\ClassLoader;
 use Composer\InstalledVersions;
+use Filament\FilamentServiceProvider;
 use Illuminate\Config\Repository;
 use Illuminate\Container\Container;
 use Illuminate\Contracts\Http\Kernel as HttpKernelContract;
@@ -477,11 +479,11 @@ it('preserves empty-key Laravel provider and alias discovery after runtime role 
     $root = $this->packageClassRoot;
     $fixtures = [
         ['name' => 'capell-app/admin', 'extra' => ['laravel' => [
-            'providers' => ['Capell\\Admin\\AdminServiceProvider'],
+            'providers' => [AdminServiceProvider::class],
             'aliases' => ['Admin' => 'Capell\\Admin\\AdminFacade'],
         ]]],
         ['name' => 'capell-app/free-fixture', 'extra' => ['laravel' => [
-            'providers' => [HashServiceProvider::class, 'Filament\\ExampleProvider'],
+            'providers' => [HashServiceProvider::class, FilamentServiceProvider::class],
             'aliases' => ['Free' => 'Vendor\\FreeFacade', 'AdminOnly' => 'Filament\\ExampleFacade'],
         ]]],
         ['name' => 'capell-app/legacy-paid-fixture', 'extra' => ['laravel' => [

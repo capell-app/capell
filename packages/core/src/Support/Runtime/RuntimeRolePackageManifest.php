@@ -58,7 +58,7 @@ final class RuntimeRolePackageManifest extends PackageManifest
             $manifest = $this->files->getRequire($this->runtimeManifestPath);
 
             if (is_array($manifest)) {
-                return $this->manifest = $this->filterManifest($manifest);
+                return $this->manifest = $this->withExistingProviders($this->filterManifest($manifest));
             }
         }
 
@@ -77,14 +77,36 @@ final class RuntimeRolePackageManifest extends PackageManifest
             } catch (Throwable) {
                 // A read-only bootstrap/cache cannot hold the rebuilt source manifest, and the
                 // existing one is known to be stale: derive the current manifest in memory.
-                return $this->manifest = $this->filterManifest($this->buildInMemory());
+                return $this->manifest = $this->withExistingProviders($this->filterManifest($this->buildInMemory()));
             }
         }
 
         $manifest = $this->filteredSourceManifest();
         $this->persistRuntimeManifest($manifest, $snapshot);
 
-        return $this->manifest = $manifest;
+        return $this->manifest = $this->withExistingProviders($manifest);
+    }
+
+    /**
+     * While Composer works, a package can be listed with its files gone, or be there before the new class map names
+     * its classes. Laravel would fail every request over it. The saved manifest keeps the provider, so it is back as
+     * soon as its class can be loaded.
+     *
+     * @param  array<string, mixed>  $manifest
+     * @return array<string, mixed>
+     */
+    private function withExistingProviders(array $manifest): array
+    {
+        foreach ($manifest as $package => $configuration) {
+            if (is_array($configuration) && isset($configuration['providers'])) {
+                $configuration['providers'] = $this->policy->existingProviders(
+                    array_values(array_filter((array) $configuration['providers'], is_string(...))),
+                );
+                $manifest[$package] = $configuration;
+            }
+        }
+
+        return $manifest;
     }
 
     /** @return array<string, mixed> */

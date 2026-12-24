@@ -15,7 +15,7 @@ use Throwable;
  *
  * Production boots from the cache without rediscovering, so a cache built before
  * `composer install` changed the vendor tree hides new packages and, after a
- * removal, registers providers whose classes are gone. The cache build records
+ * removal, lists packages that are gone. The cache build records
  * the identity of `vendor/composer/installed.json`; this class reports when the
  * two no longer match, or when the automatic rebuild after `package:discover`
  * failed, so Doctor, Site Health and `/up` can say so.
@@ -107,7 +107,8 @@ final readonly class PackageCacheFreshness
             return PackageCacheState::RebuildFailed;
         }
 
-        return $this->identity->matches($this->identityPath())
+        // Composer writes its record after it has deleted files, so a removal that was cut off can leave the two alike.
+        return $this->identity->matches($this->identityPath()) && ! $this->listsPackageWithoutFiles()
             ? PackageCacheState::Current
             : PackageCacheState::Stale;
     }
@@ -133,7 +134,7 @@ final readonly class PackageCacheFreshness
         return match ($state) {
             PackageCacheState::Current => 'The Capell package cache matches the installed Composer packages.',
             PackageCacheState::Missing => 'No Capell package cache has been built, so production web requests refuse to boot.',
-            PackageCacheState::Stale => 'The installed Composer packages changed after the Capell package cache was built, so new packages are missing from the site and removed ones can break every request.',
+            PackageCacheState::Stale => 'The installed Composer packages changed after the Capell package cache was built, so new packages are missing from the site and removed ones are left out.',
             PackageCacheState::RebuildFailed => sprintf('The automatic rebuild of the Capell package cache after composer install failed with %s, so the cache may still describe the packages installed before.', $this->rebuildFailure() ?? 'an unknown error'),
         };
     }
@@ -156,6 +157,21 @@ final readonly class PackageCacheFreshness
     public function rebuildFailedPath(): string
     {
         return $this->cacheDirectory . '/' . self::REBUILD_FAILED_FILE;
+    }
+
+    private function listsPackageWithoutFiles(): bool
+    {
+        try {
+            $listed = $this->files->getRequire($this->cachePath());
+        } catch (Throwable) {
+            return false;
+        }
+
+        return is_array($listed) && array_any($listed, static function (mixed $entry, int|string $name): bool {
+            $path = is_array($entry) ? ($entry['installPath'] ?? null) : null;
+
+            return ListedPackageFiles::areGone((string) $name, is_string($path) ? $path : null);
+        });
     }
 
     private function rebuildExpectedPath(): string
