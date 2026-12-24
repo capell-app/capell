@@ -13,7 +13,6 @@ use Capell\Core\Data\PublicPageResolutionData;
 use Capell\Core\Data\RedirectDecisionData;
 use Capell\Core\Enums\PageTypeEnum;
 use Capell\Core\Models\Language;
-use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
@@ -23,6 +22,9 @@ use Capell\Frontend\Support\Cache\PublicUrlMissCache;
 use Capell\Frontend\Support\Loader\PageLoader;
 use Capell\Frontend\Support\Logging\FrontendLogger;
 use Illuminate\Contracts\Database\Eloquent\Builder as BuilderContract;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Http\RedirectResponse;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
@@ -73,9 +75,14 @@ final class ResolvePublicPageRequestAction
         if ($this->pointsAtTrashedPage($input->site, $input->language, $input->url)) {
             $this->logger->info('[Frontend] URL belonged to a trashed page; answering 410');
 
+            $errorPage = $input->abortMissingForBot
+                ? null
+                : ResolveSystemPageAction::run(PageTypeEnum::NotFound->value, $input->site, $input->language);
+
             return new PageResolutionData(
-                page: null,
+                page: $errorPage,
                 attemptedWildcard: $wildcardResolution->attemptedWildcard,
+                isErrorPage: $errorPage instanceof Pageable,
                 gone: true,
             );
         }
@@ -215,21 +222,36 @@ final class ResolvePublicPageRequestAction
     }
 
     /**
-     * A page's URLs are soft-deleted with it, so a trashed page leaves its
-     * URLs behind. Restoring the page restores them, which ends the 410.
+     * A deleted page leaves its URLs behind, trashed with it; other page types, such as
+     * articles, leave them as they were. Restoring the page ends the 410 either way.
      */
     private function pointsAtTrashedPage(Site $site, Language $language, string $url): bool
     {
         $normalizedUrl = $url === '' || $url === '/' ? '/' : '/' . trim($url, '/');
 
-        return PageUrl::onlyTrashed()
+        $types = array_values(array_filter(
+            ResolvePublicPageableMorphTypesAction::run(),
+            static fn (string $type): bool => in_array(
+                SoftDeletes::class,
+                class_uses_recursive(Relation::getMorphedModel($type) ?? $type),
+                true,
+            ),
+        ));
+
+        return $types !== [] && PageUrl::withTrashed()
             ->where('site_id', $site->getKey())
             ->where('language_id', $language->getKey())
             ->where('url', $normalizedUrl)
             ->whereHasMorph(
                 'pageable',
-                [Page::class],
-                fn (BuilderContract $query): BuilderContract => $query->onlyTrashed()->where('site_id', $site->getKey()),
+                $types,
+                fn (BuilderContract $query): BuilderContract => $query->onlyTrashed()
+                    ->where('site_id', $site->getKey())
+                    ->whereHas('blueprint', static fn (Builder $blueprint): Builder => $blueprint->scopes(['accessible']))
+                    // Still a draft or waiting for its date when it was deleted: visitors never saw it.
+                    ->where(fn (BuilderContract $published): BuilderContract => $published
+                        ->whereNull('visible_from')
+                        ->orWhereColumn('visible_from', '<=', 'deleted_at')),
             )
             ->exists();
     }

@@ -35,14 +35,29 @@ class AssignPermissionsToRole
         $guardName ??= Utils::getFilamentAuthGuard();
         $permissions = $this->createPermissions([
             ...$permissions,
-            ...$this->resourcePermissions($resources),
-            ...$this->pageOrWidgetPermissions($pages),
-            ...$this->pageOrWidgetPermissions($widgets),
+            ...$this->names($resources, $pages, $widgets),
         ], $guardName);
 
         if ($permissions !== []) {
             $this->grantSuperAdminPermissions(array_values(array_unique($permissions)), $guardName);
         }
+    }
+
+    /**
+     * The permission names these screens and widgets are checked by.
+     *
+     * @param  array<int, ResourceEnum|class-string>  $resources
+     * @param  array<int, PageEnum|class-string>  $pages
+     * @param  array<int, FilamentWidgetEnum|class-string>  $widgets
+     * @return list<string>
+     */
+    public function names(array $resources = [], array $pages = [], array $widgets = []): array
+    {
+        return [
+            ...$this->resourcePermissions($resources),
+            ...$this->pageOrWidgetPermissions($pages),
+            ...$this->pageOrWidgetPermissions($widgets),
+        ];
     }
 
     /**

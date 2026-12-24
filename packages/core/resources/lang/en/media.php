@@ -26,6 +26,7 @@ return [
     ],
     'upload_refused' => [
         'active_svg' => '":file" was not stored: it has script, embedded HTML, editor data or another active part, or is over 5 MB. Export it as a plain SVG without editing data and upload that.',
+        'not_a_photo' => '":file" was not uploaded: it is damaged or is not a photo. Open it on your computer, save it again as a JPG or PNG and upload that.',
         'type' => '":file" was not stored because this file type cannot be uploaded. Upload one of: :types.',
     ],
 ];

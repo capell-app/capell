@@ -14,6 +14,7 @@ use Capell\Core\Enums\Publishing\PublicationTransitionOutcome;
 use Capell\Core\Events\PublicationTransitioned;
 use Capell\Core\Events\PublicationTransitioning;
 use Capell\Core\Models\Page;
+use Capell\Core\Support\Publishing\PageReviewGuard;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Lorisleiva\Actions\Concerns\AsFake;
@@ -87,7 +88,7 @@ final class TransitionPublicationAction
             DB::transaction(function () use ($request, $result): void {
                 $request->record->setAttribute('visible_from', $result->visibleFrom);
                 $request->record->setAttribute('visible_until', $result->visibleUntil);
-                $request->record->saveOrFail();
+                PageReviewGuard::duringTransition($request->record, fn (): bool => $request->record->saveOrFail());
             });
         } catch (Throwable) {
             return $this->evaluator->unchanged(

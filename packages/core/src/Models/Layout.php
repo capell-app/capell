@@ -6,6 +6,7 @@ namespace Capell\Core\Models;
 
 use Aimeos\Nestedset\Collection;
 use Bkwld\Cloner\Cloneable;
+use Capell\Core\Casts\OrderedAreas;
 use Capell\Core\Concerns\HasCapellMedia;
 use Capell\Core\Concerns\HasCapellTable;
 use Capell\Core\Contracts\Media\HasMediaContract;
@@ -37,6 +38,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as AuthenticatableUser;
+use Illuminate\Support\Collection as SupportCollection;
 use Illuminate\Support\Facades\DB;
 use Override;
 use Spatie\Activitylog\Models\Activity;
@@ -231,6 +233,26 @@ class Layout extends Model implements Defaultable, HasMedia, HasMediaContract, S
         ]);
     }
 
+    /** The log is JSON too, so its copies of the areas keep their positions. Reverting to one then restores the order. */
+    public function tapActivity(Model $activity, string $event): void
+    {
+        foreach (['properties', 'attribute_changes'] as $column) {
+            $changes = $activity->getAttribute($column);
+
+            if (! $changes instanceof SupportCollection) {
+                continue;
+            }
+
+            $activity->setAttribute($column, $changes->map(static function (mixed $values): mixed {
+                if (is_array($values) && is_array($values['containers'] ?? null)) {
+                    $values['containers'] = OrderedAreas::withPositions($values['containers']);
+                }
+
+                return $values;
+            }));
+        }
+    }
+
     /**
      * @param  Builder<self>  $query
      */
@@ -250,7 +272,7 @@ class Layout extends Model implements Defaultable, HasMedia, HasMediaContract, S
     {
         return [
             'admin' => 'json',
-            'containers' => 'array',
+            'containers' => OrderedAreas::class,
             'default' => 'boolean',
             'meta' => 'json',
             'status' => 'boolean',

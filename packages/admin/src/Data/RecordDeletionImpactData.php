@@ -15,5 +15,6 @@ final class RecordDeletionImpactData extends Data
         public readonly ?string $affectedLabel = null,
         public readonly ?string $referencesUrl = null,
         public readonly ?string $reviewLabel = null,
+        public readonly ?string $pagesLabel = null,
     ) {}
 }

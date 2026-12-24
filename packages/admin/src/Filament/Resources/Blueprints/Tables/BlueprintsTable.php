@@ -20,6 +20,7 @@ use Capell\Admin\Filament\Resources\Blueprints\Actions\EditPropertyRulesAction;
 use Capell\Admin\Filament\Resources\Blueprints\Pages\ManageBlueprints;
 use Capell\Admin\Support\AdminSurfaceLookup;
 use Capell\Admin\Support\Blueprints\BlueprintSubjectOptions;
+use Capell\Admin\Support\Media\RestoredPhotosMessage;
 use Capell\Core\Data\Database\SqlFragment;
 use Capell\Core\Data\PageTypeData;
 use Capell\Core\Facades\CapellCore;
@@ -131,7 +132,8 @@ class BlueprintsTable implements TableConfigurator
                                 $action->cancel();
                             }
                         }),
-                    RestoreAction::make(),
+                    RestoreAction::make()
+                        ->successNotification(RestoredPhotosMessage::addTo(...)),
                 ])
                     ->color('gray'),
             ])
@@ -171,6 +173,8 @@ class BlueprintsTable implements TableConfigurator
                     }),
                 ForceDeleteBulkAction::make(),
                 RestoreBulkAction::make()
+                    ->successNotification(RestoredPhotosMessage::addTo(...))
+                    ->failureNotification(RestoredPhotosMessage::addTo(...))
                     ->authorizeIndividualRecords('restore'),
             ])
             // One sentence, as every empty list has; with built-in types hidden it says where they are.

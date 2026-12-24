@@ -5,7 +5,7 @@
 
     <div class="mb-4 flex items-center justify-between gap-3">
         <p class="text-xs text-gray-500 dark:text-gray-400">
-            {{ __('capell-admin::reports.generated_at', ['time' => $snapshot->generatedAt->toDayDateTimeString()]) }}
+            {{ __('capell-admin::reports.generated_at', ['time' => \Capell\Core\Support\Dates\DisplayDate::dateTime($snapshot->generatedAt)]) }}
         </p>
 
         @if (method_exists($this, 'rerun'))

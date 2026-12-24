@@ -44,8 +44,13 @@ class SiteLoader
             : [$resolution->siteDomain, $resolution->relativePath];
     }
 
-    /** @return Collection<int, Site> */
-    public static function getSites(): Collection
+    /**
+     * The sites in reach now, or with $toChooseFrom every site the person works on: where roles are kept
+     * per site only one is in reach at a time, and the header must still offer the others.
+     *
+     * @return Collection<int, Site>
+     */
+    public static function getSites(bool $toChooseFrom = false): Collection
     {
         /** @var class-string<Site> $model */
         $model = Site::class;
@@ -54,7 +59,7 @@ class SiteLoader
             return (new $model)->newCollection();
         }
 
-        return SiteAccess::current()->query($model)
+        return SiteAccess::forActor(auth()->user(), acrossAssignedSites: $toChooseFrom)->query($model)
             ->select(['id', 'name'])
             ->with('defaultDomain')
             ->withWhereHas('siteDomains.language')

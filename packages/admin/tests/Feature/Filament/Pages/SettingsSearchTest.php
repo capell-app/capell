@@ -23,11 +23,11 @@ beforeEach(function (): void {
 
 it('finds a setting by its label and links to the tab it is on', function (): void {
     $search = Livewire::test(SettingsPage::class)
-        ->set('settingsSearch', mb_strtolower((string) __('capell-admin::form.default_locale')))
+        ->set('settingsSearch', mb_strtolower((string) __('capell-admin::form.allowed_image_sources')))
         ->assertSuccessful()
-        ->assertSeeHtml('data-settings-search-result="core.default_locale"');
+        ->assertSeeHtml('data-settings-search-result="core.allowed_image_sources"');
 
-    $result = collect($search->instance()->settingsSearchResults())->firstWhere('key', 'core.default_locale');
+    $result = collect($search->instance()->settingsSearchResults())->firstWhere('key', 'core.allowed_image_sources');
 
     expect(str_starts_with((string) $result->url, SettingsPage::getUrl(['tab' => 'core']) . '#'))->toBeTrue()
         ->and($result->advanced)->toBeFalse();
@@ -69,6 +69,7 @@ it('keeps rarely changed settings in a collapsed Advanced section at the end of 
 
     expect($fields)->toEqualCanonicalizing([
         'allowed_remote_image_domains',
+        'default_locale',
         'allow_relative_image_urls',
         'sidebar_collapsible',
         'form_action_position',

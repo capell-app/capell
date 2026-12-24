@@ -77,10 +77,12 @@ class ExtensionsTable implements TableConfigurator
             ])
             ->filtersFormWidth(Width::FourExtraLarge)
             ->deferFilters(false)
-            // An empty Update available list is good news, not a missing extension.
-            ->emptyStateHeading(fn (ExtensionTableDataSource $livewire): string => self::activeTab($livewire) === 'updates'
-                ? __('capell-admin::generic.extensions_up_to_date_heading')
-                : __('capell-admin::generic.no_extensions_available_heading'))
+            // An empty Update available or Available list is good news, not a missing extension.
+            ->emptyStateHeading(fn (ExtensionTableDataSource $livewire): string => match (self::activeTab($livewire)) {
+                'updates' => __('capell-admin::generic.extensions_up_to_date_heading'),
+                'uninstalled' => __('capell-admin::extension_bundles.nothing_to_add'),
+                default => __('capell-admin::generic.no_extensions_available_heading'),
+            })
             ->emptyStateActions(resolve(ExtensionsPageActionRegistry::class)->tableActions(resolve(ExtensionsPage::class)))
             ->selectable(false)
             ->columnManager(false)

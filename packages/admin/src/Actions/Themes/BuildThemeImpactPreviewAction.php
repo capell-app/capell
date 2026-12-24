@@ -31,11 +31,12 @@ final class BuildThemeImpactPreviewAction
         }
 
         // The theme form re-renders on every live field change; build the list once and reuse it briefly.
-        return Cache::remember(
-            sprintf('capell-admin:theme-impact:%s:%s:%s', $theme->getKey(), $actor->getAuthIdentifier(), $theme->updated_at?->timestamp),
+        // Stored as an array: a new Laravel site does not read objects back from its cache.
+        return EditorImpactPreviewData::from(Cache::remember(
+            sprintf('capell-admin:theme-impact-plan:%s:%s:%s', $theme->getKey(), $actor->getAuthIdentifier(), $theme->updated_at?->timestamp),
             self::CACHE_SECONDS,
-            fn (): EditorImpactPreviewData => $this->build($theme),
-        );
+            fn (): array => $this->build($theme)->toArray(),
+        ));
     }
 
     private function build(Theme $theme): EditorImpactPreviewData

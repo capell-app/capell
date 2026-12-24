@@ -30,3 +30,11 @@ it('names the missing Admin panel instead of promising an edit link when none is
         ->not->toBe(DescribeInstallFirstPageStatusAction::run('present_unverified', hasAdmin: true))
         ->toContain('Admin');
 });
+
+it('does not call a page published when the host application answers visitors itself', function (string $status): void {
+    config(['capell.install.mode' => 'embedded']);
+
+    expect(DescribeInstallFirstPageStatusAction::run($status))
+        ->toBe(__('capell-core::install.handoff.summary.first_page.not_served'))
+        ->not->toContain('Published');
+})->with(['editable', 'present_unverified']);

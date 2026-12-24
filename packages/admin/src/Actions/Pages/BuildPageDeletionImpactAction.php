@@ -7,9 +7,11 @@ namespace Capell\Admin\Actions\Pages;
 use Capell\Admin\Data\Pages\PageRelationshipCountsData;
 use Capell\Admin\Data\RecordDeletionImpactData;
 use Capell\Admin\Data\RecordRelationshipCountData;
+use Capell\Admin\Filament\Pages\RecentlyDeletedPage;
 use Capell\Core\Contracts\Pageable;
 use Capell\Core\Enums\ContentGraph\ContentGraphEdgeKind;
 use Capell\Core\Models\ContentGraphEdge;
+use Capell\Core\Models\Page;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -22,6 +24,9 @@ final class BuildPageDeletionImpactAction
     use AsFake;
     use AsObject;
 
+    /** How many pages the box names before it only counts the rest. */
+    private const int NAMED_PAGES = 5;
+
     /** @param  Model&Pageable<covariant Model>  $page */
     public function handle(Model&Pageable $page): RecordDeletionImpactData
     {
@@ -29,7 +34,7 @@ final class BuildPageDeletionImpactAction
         $urls = $this->relationship($counts, 'urls');
 
         return $this->build(
-            children: $this->relationship($counts, 'children')->count,
+            pagesUnder: $this->namesOfPagesUnder([$page]),
             urls: $urls->count,
             links: $this->incomingLinkCount([$page]),
             referencesUrl: $urls->url,
@@ -39,38 +44,97 @@ final class BuildPageDeletionImpactAction
     /** @param iterable<Model&Pageable<covariant Model>> $pages */
     public function handleMany(iterable $pages): RecordDeletionImpactData
     {
-        $children = 0;
         $urls = 0;
         $selected = [];
 
         foreach ($pages as $page) {
             $counts = PageRelationshipCountsData::fromPage($page);
-            $children += $this->relationship($counts, 'children')->count;
             $urls += $this->relationship($counts, 'urls')->count;
             $selected[] = $page;
         }
 
-        return $this->build($children, $urls, $this->incomingLinkCount($selected));
+        return $this->build($this->namesOfPagesUnder($selected), $urls, $this->incomingLinkCount($selected), severalSelected: count($selected) > 1);
     }
 
-    private function build(int $children, int $urls, int $links, ?string $referencesUrl = null): RecordDeletionImpactData
+    /** @param  list<string>  $pagesUnder */
+    private function build(array $pagesUnder, int $urls, int $links, ?string $referencesUrl = null, bool $severalSelected = false): RecordDeletionImpactData
     {
         $parts = array_filter([
-            $children > 0 ? trans_choice('capell-admin::generic.deletion_impact_child_pages', $children, ['count' => $children]) : null,
             $urls > 0 ? trans_choice('capell-admin::generic.deletion_impact_page_urls', $urls, ['count' => $urls]) : null,
             $links > 0 ? trans_choice('capell-admin::generic.deletion_impact_incoming_links', $links, ['count' => $links]) : null,
         ]);
-        $total = $children + $urls + $links;
 
         return new RecordDeletionImpactData(
-            knownReferenceCount: $total,
+            // The pages that also go are named on their own line.
+            knownReferenceCount: $urls + $links,
             // Links come from tracked content only, so a count is never the full picture.
             authoritative: false,
             noReferencesLabel: (string) __('capell-admin::generic.deletion_impact_no_tracked_uses'),
             affectedLabel: $parts === [] ? null : implode(', ', $parts),
             referencesUrl: $referencesUrl,
             reviewLabel: (string) __('capell-admin::generic.deletion_impact_links_review'),
+            pagesLabel: $this->pagesLabel($pagesUnder, $severalSelected),
         );
+    }
+
+    /** @param  list<string>  $names */
+    private function pagesLabel(array $names, bool $severalSelected): ?string
+    {
+        $count = count($names);
+
+        if ($count === 0) {
+            return null;
+        }
+
+        $named = implode(', ', array_slice($names, 0, self::NAMED_PAGES));
+
+        if ($count > self::NAMED_PAGES) {
+            $named = (string) __('capell-admin::page_deletion.names_and_more', [
+                'names' => $named,
+                'count' => $count - self::NAMED_PAGES,
+            ]);
+        }
+
+        $label = $severalSelected
+            ? trans_choice('capell-admin::page_deletion.also_deletes_selected', $count, ['names' => $named])
+            : trans_choice('capell-admin::page_deletion.also_deletes', $count, ['names' => $named]);
+
+        return RecentlyDeletedPage::canAccess()
+            ? $label . ' ' . trans_choice('capell-admin::page_deletion.bring_back', $count)
+            : $label;
+    }
+
+    /**
+     * Every page below the given ones, at any depth: deleting a page takes them all. A page
+     * that was selected itself is not one of the others that go with it.
+     *
+     * @param  list<Model&Pageable<covariant Model>>  $pages
+     * @return list<string>
+     */
+    private function namesOfPagesUnder(array $pages): array
+    {
+        $names = [];
+        $selected = array_map(static fn (Model $page): int => (int) $page->getKey(), $pages);
+
+        foreach ($pages as $page) {
+            if (! $page instanceof Page) {
+                continue;
+            }
+
+            if (! $page::hasPageHierarchy()) {
+                continue;
+            }
+
+            $names += SiteAccess::current()
+                // By key, so pages added since this one was loaded are named too.
+                ->scope($page::query()->whereDescendantOf($page->getKey()))
+                ->whereNotIn($page->getQualifiedKeyName(), $selected)
+                ->orderBy($page->getLftName())
+                ->pluck('name', $page->getKeyName())
+                ->all();
+        }
+
+        return array_values(array_map(strval(...), $names));
     }
 
     /**

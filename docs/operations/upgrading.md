@@ -10,6 +10,14 @@ Two people who created pages at the same moment could give both pages the same p
 
 Pages that an earlier release deleted by mistake are not brought back by the repair. Open **Pages**, use the **Deleted records** filter and restore the ones you miss.
 
+## A shorter admin menu
+
+Website and Settings in the admin menu show fewer links. Translations, Redirects, Languages, the activity log and other screens people do not need every day are now on the Settings screen, under plain headings. People who may not open Settings see a Settings link to a list of only their own screens.
+
+No address, permission or role changes, and the admin search finds every screen by its old and new name. Dashboard tools is now called **Charts and figures**. Your own screens and menu links keep their place. A package of your own can say where its screen is listed: see [the Settings screen lists the rest](../packages/admin-extensions.md#the-settings-screen-lists-the-rest).
+
+If your site compiles its own admin theme, run `npm run build` after the update.
+
 ## Block Library moves into Layout Builder
 
 Layout Builder 1.0.65 and later include Block Library. A site whose `composer.json` still requires `capell-app/block-library` can stay on Layout Builder 1.0.64.1 and Theme Foundation 1.0.63, even after `composer update`. This happens once the requirements are in alphabetical order, which `composer require` does when `sort-packages` is on. To move on, run this command, leaving out any package your `composer.json` does not already require, because Composer would install it. If your site pins Capell packages to exact versions, raise those pins first.
@@ -69,7 +77,7 @@ This release removes options, screens and roles that overlapped, so people have 
 | --- | --- |
 | `--email`, `--name`, `--password`, `--user`, `--allow-demo-credentials` | `--admin-email`. A new account gets a generated password and the install ends with a one-time sign-in link. Later, `php artisan capell:user <email>` prints a sign-in link. |
 | `--fresh`, `--fresh=force` | `--force`, which deletes all tables and data and is refused when `APP_ENV` is production. |
-| `--customise`, `--sites`, `--languages` | The install asks the site name, site type and email. Sample content is one site and needs `--demo`. |
+| `--customise`, `--sites`, `--languages` | The install asks only for the email. Use `--site-type` and `--site-name` for the rest. Sample content is one site and needs `--demo`. |
 | `--minimal`, `--profile`, `--recommendation`, `--recommendation-action`, `--package-mode`, `--save-profile` | `--site-type`, or an explicit `--packages` list. |
 | `--all-packages` | `--packages=all`. |
 | `--spec`, `--publish` | `php artisan capell:site-spec-import <file> --overwrite-shared` after the install. To publish, run `php artisan capell:site-spec-import <file> --site=<id> --publish` again. |
@@ -397,6 +405,12 @@ The dashboard Capell info widget also links to the Upgrades page so the upgrade 
 
 An earlier upgrade could create the Author role with nothing but the permissions for page addresses, so Authors could not open pages or media. A site without an Author role now gets the full one. The upgrade never changes an Author role that is already there, because it cannot tell whether someone chose those permissions. When yours holds only page addresses, the upgrade output says so. If you did not set it up that way, open **Roles**, edit **Author** and choose **Reset permissions**.
 
+## An Author role that can publish
+
+Authors write, and an editor publishes. An Author role that already has **Publish** ticked for pages keeps it when you upgrade, because someone may have chosen that. Changes made with it to live pages, and to the pictures on them, reach visitors at once. The upgrade output names the role when this is so.
+
+To have an Author's changes wait for an editor, open **Roles**, edit **Author** and untick **Publish** for pages. **Reset permissions** does the same and also puts the rest of the role back to Capell's defaults. A role of your own follows the same tick box.
+
 ## Package permissions for Authors and Editors
 
 A package can add a permission to the Author or Editor role. `php artisan capell:upgrade` gives the same permission to Administrator, so run it whenever you install or update a package. Until it has run, an Administrator may do less than an Editor, and so cannot change an Editor's account. **Reset permissions** on the Roles screen keeps a permission the role holds from a package, and never adds one. Administrator also keeps any package permission that Editor or Author still holds. A permission an owner added by hand goes, unless a package lists it without saying which roles it is for.
@@ -526,7 +540,14 @@ Before you run `php artisan migrate` yourself, run `php artisan capell:doctor`. 
 
 Keep these files on a standalone install, where Capell needs them.
 
-The rule covers Core and Admin only. HTML Cache, Layout Builder, Payments and Publishing Studio have their own migrations that grant permissions in your tables, and those run when you install or upgrade the package. If a migration of this kind has already run, upgrading does not undo it.
+### Your own Users and Roles screens
+
+If your panel has a Users or Roles screen of its own, your policy for its model decides who may use it. Earlier releases put Capell's policy there instead, which let in only Capell's Administrators. While your application has no policy for the model, an upgraded install keeps that rule, so nobody gains access by upgrading. `php artisan capell:upgrade` and `php artisan capell:doctor` name the models this applies to.
+
+- To decide for yourself, add a policy, for example with `php artisan make:policy UserPolicy --model=User`. Capell then steps aside.
+- To have no policy, set `CAPELL_REFUSE_ACCOUNTS_WITHOUT_POLICY=false` in every environment. Filament then opens the screen to everybody who may enter the panel. If you published `config/capell-admin.php` before this setting existed, also add `'refuse_accounts_without_policy' => env('CAPELL_REFUSE_ACCOUNTS_WITHOUT_POLICY', true)` to its `embedded` section.
+
+The rule about migrations covers Core and Admin only. HTML Cache, Layout Builder, Payments and Publishing Studio have their own migrations that grant permissions in your tables, and those run when you install or upgrade the package. If a migration of this kind has already run, upgrading does not undo it.
 
 ## Why this future-proofs installs
 

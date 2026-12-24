@@ -835,7 +835,8 @@ it('filters media by tracked attachment use and links positive usage counts', fu
         'name' => 'Used image',
         'file_name' => 'used.jpg',
     ]);
-    $unusedMedia = CapellMedia::factory()->model($owner)->createOne([
+    $unusedMedia = CapellMedia::factory()->model(Site::factory()->createOne())->createOne([
+        'collection_name' => 'uploads',
         'name' => 'No tracked uses image',
         'file_name' => 'no-tracked-uses.jpg',
     ]);
@@ -975,7 +976,8 @@ it('limits tracked media usage to accessible related records', function (): void
     $livewire = Livewire::test(ListMedia::class)
         ->assertSuccessful()
         ->assertCanSeeTableRecords([$media])
-        ->assertTableColumnStateSet('usage_count', 1, $media)
+        // The shared layout it belongs to and the page on the person's own site, never the hidden page.
+        ->assertTableColumnStateSet('usage_count', 2, $media)
         ->filterTable('tracked_use', 'used')
         ->assertCanSeeTableRecords([$media]);
 
@@ -992,7 +994,7 @@ it('limits tracked media usage to accessible related records', function (): void
     expect($usageColumn->getUrl($usageColumn->getState()))
         ->toBe(MediaResource::getUrl('edit', ['record' => $media]))
         ->and($usageColumn->getTooltip($usageColumn->getState()))
-        ->toBe(trans_choice('capell-admin::table.asset_usage_count_tooltip', 1, ['count' => 1]));
+        ->toBe(trans_choice('capell-admin::table.asset_usage_count_tooltip', 2, ['count' => 2]));
 
     $usageItems = BuildMediaUsageItemsAction::run($media);
 

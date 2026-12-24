@@ -56,6 +56,13 @@ it('detects an unscoped query even with a model alias or an unused access import
         ->and(SiteAccessQueryGuard::violations('<?php use Capell\\Core\\Support\\Permissions\\SiteAccess; use Capell\\Core\\Models\\Page; SiteAccess::current()->query(Page::class)->count();'))->toBe([]);
 });
 
+it('reads a model that is also a page variation as a page', function (): void {
+    $probe = '<?php use Capell\\Core\\Contracts\\Pageable; use Illuminate\\Database\\Eloquent\\Model; class Probe { function read(%s $page) { return $page->translations()->exists(); } }';
+
+    expect(SiteAccessQueryGuard::violations(sprintf($probe, 'Model&Pageable')))->toBe([])
+        ->and(SiteAccessQueryGuard::violations(sprintf($probe, 'Model')))->toHaveCount(1);
+});
+
 it('detects dynamic model queries and resources relying on unscoped inherited queries', function (): void {
     expect(SiteAccessQueryGuard::violations('<?php use Capell\\Core\\Models\\Page; $model = Page::class; $model::query()->get();'))->toHaveCount(1)
         ->and(SiteAccessQueryGuard::violations('<?php use Capell\\Core\\Models\\Page; use Filament\\Resources\\Resource; class Pages extends Resource { protected static ?string $model = Page::class; }'))->toHaveCount(1)

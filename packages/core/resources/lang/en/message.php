@@ -43,6 +43,7 @@ return [
     'redirect_loop_detected' => 'This redirect would create a loop.',
     'redirect_self_redirect' => 'The source and target URLs must be different.',
     'redirect_source_empty' => 'Enter a source URL.',
+    'redirect_source_has_space' => 'The source URL cannot contain a space. Type %20 where the space goes.',
     'redirect_source_must_start_with_slash' => 'The source URL must start with a slash.',
     'redirect_target_empty' => 'Enter a target URL.',
     'redirect_target_invalid' => 'Enter a valid relative URL or full http/https URL.',
@@ -92,6 +93,7 @@ return [
     'site_spec_plan_summary' => 'Plan: :created to create, :updated to update, :skipped unchanged. Nothing was written.',
     'site_spec_site_not_found' => 'No site with the ID :id was found.',
     'page_review_not_allowed' => 'You cannot do this to the page. Ask someone who can publish it.',
+    'media_change_needs_review' => 'This file is on a page or another part of the site that visitors see, so this change needs review. Ask someone who can publish there.',
     'page_change_needs_review' => 'Visitors see this page, or a page beneath it, so this change needs review. Ask someone who can publish it.',
     'page_tree_busy' => 'Someone else is adding, moving or deleting pages at the moment, so this was not saved. Wait a few seconds, then try again.',
 ];

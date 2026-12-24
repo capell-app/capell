@@ -88,6 +88,7 @@ class ContentEditor
                 ->icon('heroicon-m-squares-2x2')
                 ->link()
                 ->visible(fn (mixed $livewire): bool => $livewire instanceof EditPage
+                    && ! $livewire->opensForReading()
                     && $livewire->record->content_structure !== ContentStructure::Blocks)
                 ->action(function (mixed $livewire): void {
                     if ($livewire instanceof EditPage) {

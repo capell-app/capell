@@ -2,6 +2,7 @@
     use Capell\Admin\Data\Activity\ActivityFieldDiffData;
     use Capell\Admin\Enums\RollbackDirection;
     use Capell\Core\EventSourcing\Rollback\RollbackPreviewData;
+    use Capell\Core\Support\Dates\DisplayDate;
 
     /** @var RollbackPreviewData $preview */
     /** @var list<ActivityFieldDiffData> $fieldDiffs */
@@ -17,7 +18,7 @@
             __($direction->previewIntroKey(), [
                 'version' => $targetVersion,
                 'actor' => $targetActor ?? __('capell-admin::event-sourcing.system_actor'),
-                'date' => $targetDate?->translatedFormat('M j, Y \a\t g:ia'),
+                'date' => DisplayDate::dateTime($targetDate),
             ])
         }}
     </p>

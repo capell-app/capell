@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Capell\Admin\Filament\Pages\SettingsPage;
 use Capell\Admin\Http\Middleware\SetSitePermissionScope;
 use Capell\Admin\Livewire\GlobalCommandPalette;
+use Capell\Admin\Support\Pages\PagePublishSentinel;
 use Capell\Admin\Support\PaletteAccess;
 use Capell\Admin\Support\PaletteRequestState;
 use Capell\Admin\Tests\Fixtures\Models\RealSiteScopedAdminResourceUser;
@@ -84,7 +85,7 @@ it('keeps the route bound site through opening and closing on real Livewire upda
     $url = 'href="' . SettingsPage::getUrl() . '"';
     $path = $recordType === 'site'
         ? '/palette-site/' . $recordSite->getKey()
-        : '/palette-record/' . Page::factory()->createOne(['site_id' => $recordSite->getKey()])->getKey();
+        : '/palette-record/' . Page::factory()->createOne(['site_id' => $recordSite->getKey(), 'visible_from' => PagePublishSentinel::draftValue()])->getKey();
     $html = (string) $this->get($path)->assertOk()->assertSee($url, false)
         ->assertSessionHas('capell.current_site_id', $selectedSite->getKey())->getContent();
     $snapshot = paletteSnapshot($html);
@@ -107,7 +108,7 @@ it('performs one bounded permission computation for the shared full page hook an
     $site = Site::factory()->createOne();
     $user = SiteScopedUserFactory::create($site, ['View:SettingsPage']);
     $this->actingAs($user)->withSession(['capell.current_site_id' => $site->getKey()]);
-    $record = Page::factory()->createOne(['site_id' => $site->getKey()]);
+    $record = Page::factory()->createOne(['site_id' => $site->getKey(), 'visible_from' => PagePublishSentinel::draftValue()]);
     resolve(PaletteRequestState::class)->recordTeamId($user, $site->getKey());
     resolve(PaletteAccess::class)->forRender();
     DB::enableQueryLog();
@@ -179,19 +180,19 @@ it('forgets recorded route context between sequential worker requests', function
     $this->actingAs($user);
     $firstState = resolve(PaletteRequestState::class);
     $url = 'href="' . SettingsPage::getUrl() . '"';
-    $this->get('/palette-record/' . Page::factory()->createOne(['site_id' => $allowedSite->getKey()])->getKey())->assertOk()->assertSee($url, false);
+    $this->get('/palette-record/' . Page::factory()->createOne(['site_id' => $allowedSite->getKey(), 'visible_from' => PagePublishSentinel::draftValue()])->getKey())->assertOk()->assertSee($url, false);
 
     app()->forgetScopedInstances();
     Livewire::flushState();
     expect(resolve(PaletteRequestState::class))->not->toBe($firstState);
-    $this->get('/palette-record/' . Page::factory()->createOne(['site_id' => $deniedSite->getKey()])->getKey())->assertOk()->assertDontSee($url, false);
+    $this->get('/palette-record/' . Page::factory()->createOne(['site_id' => $deniedSite->getKey(), 'visible_from' => PagePublishSentinel::draftValue()])->getKey())->assertOk()->assertDontSee($url, false);
 });
 
 it('authorises each actor panel and resolved team independently', function (): void {
     $allowedSite = Site::factory()->createOne();
     $deniedSite = Site::factory()->createOne();
-    $allowedRecord = Page::factory()->createOne(['site_id' => $allowedSite->getKey()]);
-    $deniedRecord = Page::factory()->createOne(['site_id' => $deniedSite->getKey()]);
+    $allowedRecord = Page::factory()->createOne(['site_id' => $allowedSite->getKey(), 'visible_from' => PagePublishSentinel::draftValue()]);
+    $deniedRecord = Page::factory()->createOne(['site_id' => $deniedSite->getKey(), 'visible_from' => PagePublishSentinel::draftValue()]);
     $user = SiteScopedUserFactory::create($allowedSite, ['View:SettingsPage']);
     $deniedUser = SiteScopedUserFactory::create($allowedSite);
     $url = 'href="' . SettingsPage::getUrl() . '"';
@@ -347,7 +348,7 @@ it('preserves the replayed route team after a registrar reset before render', fu
         $user->assignRoleForSite($recordSite, 'record-member');
     }, $user);
     $this->actingAs($user)->withSession(['capell.current_site_id' => $selectedSite->getKey()]);
-    $html = (string) $this->get('/palette-record/' . Page::factory()->createOne(['site_id' => $recordSite->getKey()])->getKey())->assertOk()->getContent();
+    $html = (string) $this->get('/palette-record/' . Page::factory()->createOne(['site_id' => $recordSite->getKey(), 'visible_from' => PagePublishSentinel::draftValue()])->getKey())->assertOk()->getContent();
     app()->forgetScopedInstances();
     Livewire::flushState();
     $stop = resolve(EventBus::class)->on('hydrate', function (Component $component): void {

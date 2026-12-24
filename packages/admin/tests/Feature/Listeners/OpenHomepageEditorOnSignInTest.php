@@ -7,6 +7,7 @@ use Capell\Admin\Actions\EnsureCapellPermissionsAction;
 use Capell\Admin\Actions\SeedDefaultRolesAction;
 use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Filament\Pages\Auth\SignInWithLink;
+use Capell\Admin\Filament\Pages\GuidedSetup;
 use Capell\Admin\Support\Filament\FilamentPanels;
 use Capell\Core\Actions\GetEditPageResourceUrlAction;
 use Capell\Core\Models\Page;
@@ -72,6 +73,23 @@ function signInThroughInstallLink(): string
 it('opens the homepage editor on the first sign-in after install', function (): void {
     firstSignInAdmin();
     $home = firstSignInHome();
+
+    expect(signInThroughInstallLink())->toBe(GetEditPageResourceUrlAction::run($home));
+});
+
+it('opens guided setup while the site is waiting for it, then the homepage editor', function (): void {
+    config()->set('capell-admin.dashboard.guided_setup.redirect', true);
+    firstSignInAdmin();
+    $home = firstSignInHome();
+    $site = $home->site ?? throw new LogicException('The home page has no site.');
+    $site->forceFill(['meta' => [...($site->meta ?? []), 'guided_setup' => ['fresh_install_at' => now()->toIso8601String()]]])->save();
+
+    expect(signInThroughInstallLink())->toBe(GuidedSetup::getUrl());
+
+    $site->forceFill(['meta' => [...($site->meta ?? []), 'guided_setup' => ['fresh_install_at' => now()->toIso8601String(), 'skipped_at' => now()->toIso8601String()]]])->save();
+    app()->forgetScopedInstances();
+    Auth::guard('web')->logout();
+    session()->flush();
 
     expect(signInThroughInstallLink())->toBe(GetEditPageResourceUrlAction::run($home));
 });

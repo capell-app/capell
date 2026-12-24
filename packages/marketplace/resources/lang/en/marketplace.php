@@ -641,7 +641,7 @@ return [
         'timeline_theme_activated' => 'The installed theme was applied to your sites, as requested on the review screen.',
         'timeline_theme_activation_failed' => 'The install completed, but applying the theme to your sites failed.',
         'timeline_permissions_synced' => 'Admin permissions for the extension were created for the super admin.',
-        'timeline_permissions_sync_failed' => 'The install completed, but its admin permissions could not be created, so its screens are refused until someone runs php artisan capell:admin-sync-permissions --mode=extension on the server.',
+        'timeline_permissions_sync_failed' => 'The install completed, but its admin permissions could not be created, so its screens are refused until someone runs :command on the server.',
         'timeline_succeeded_deployment_attention' => 'Local installation completed, but the deployment handoff needs attention.',
         'updated_at' => 'Updated',
         'view' => 'View',

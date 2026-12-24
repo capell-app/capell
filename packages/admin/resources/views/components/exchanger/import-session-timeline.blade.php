@@ -41,7 +41,7 @@
                 </div>
                 <div class="text-xs text-gray-500 dark:text-gray-400">
                     @if ($hasStageValue)
-                        {{ $stageValue->toDayDateTimeString() }}
+                        {{ \Capell\Core\Support\Dates\DisplayDate::dateTime($stageValue) }}
                     @else
                         {{ __('capell-admin::exchanger.timeline_pending') }}
                     @endif

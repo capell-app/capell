@@ -13,6 +13,7 @@ uses(CreatesAdminUser::class);
 
 it('reverts a pending publish to draft, clears future expiry, and preserves past values', function (): void {
     Permission::query()->firstOrCreate(['name' => 'Update:Page', 'guard_name' => 'web']);
+    Permission::query()->firstOrCreate(['name' => 'Publish:Page', 'guard_name' => 'web']);
     $pendingPublish = Page::factory()->createOne([
         'visible_from' => now()->addWeek(),
         'visible_until' => null,
@@ -26,7 +27,7 @@ it('reverts a pending publish to draft, clears future expiry, and preserves past
         'visible_until' => null,
     ]);
 
-    $actor = test()->createUserWithPermission('Update:Page');
+    $actor = test()->createUserWithPermission(['Update:Page', 'Publish:Page']);
     $actor->assignedSiteIds = collect([$pendingPublish->site_id, $pendingUnpublish->site_id, $noSchedule->site_id]);
 
     $result = BulkCancelScheduleAction::run(
@@ -46,6 +47,7 @@ it('reverts a pending publish to draft, clears future expiry, and preserves past
 
 it('skips a page the actor cannot update', function (): void {
     Permission::query()->firstOrCreate(['name' => 'Update:Page', 'guard_name' => 'web']);
+    Permission::query()->firstOrCreate(['name' => 'Publish:Page', 'guard_name' => 'web']);
     $scheduled = Page::factory()->createOne([
         'visible_from' => now()->addWeek(),
         'visible_until' => null,

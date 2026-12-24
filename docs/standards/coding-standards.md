@@ -198,7 +198,7 @@ Use Tailwind utilities in Blade for layout, spacing, typography, colour, borders
 
 Project-authored CSS is limited to these established homes:
 
-- `packages/admin/resources/css/capell-admin.css` for Filament/vendor selectors and admin-wide integration;
+- `packages/admin/resources/css/capell-admin.css` for Capell's own admin elements (every selector starts with a `capell-` class), and `capell-panel.css` beside it for Filament/vendor selectors in Capell's panel; both are served without a build, so they are plain CSS;
 - `packages/frontend/resources/css/base/*.css` for public base tokens, typography, links, interactions, and the default theme;
 - `packages/frontend/resources/css/capell-frontend.css` as the frontend source entry point;
 - `packages/frontend/publishes/build/capell-frontend.css` as a generated/published artifact, never a hand-edited source.

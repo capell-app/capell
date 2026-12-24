@@ -25,6 +25,12 @@ enum RolePreset: string
         return $template instanceof RoleTemplate ? self::from($template->value) : null;
     }
 
+    /** The default role an extension means: it declares `editor`, whatever this site calls its Editor role. */
+    public static function forDeclaredName(string $roleName): ?self
+    {
+        return self::tryFrom($roleName) ?? self::forRoleName($roleName);
+    }
+
     public function template(): RoleTemplate
     {
         return RoleTemplate::from($this->value);
@@ -41,6 +47,16 @@ enum RolePreset: string
             self::Author => (string) __('capell-admin::role_presets.author.label'),
             self::Editor => (string) __('capell-admin::role_presets.editor.label'),
             self::Administrator => (string) __('capell-admin::role_presets.administrator.label'),
+        };
+    }
+
+    /** The people who hold the role, as in "Editors". */
+    public function people(): string
+    {
+        return match ($this) {
+            self::Author => (string) __('capell-admin::role_presets.author.people'),
+            self::Editor => (string) __('capell-admin::role_presets.editor.people'),
+            self::Administrator => (string) __('capell-admin::role_presets.administrator.people'),
         };
     }
 

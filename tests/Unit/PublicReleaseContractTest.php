@@ -371,6 +371,17 @@ it('tells Composer that the retired web installer cannot be installed beside Cap
     }
 });
 
+it('keeps out the Navigation releases that would replace a menu somebody saved', function (): void {
+    $root = dirname(__DIR__, 2);
+
+    foreach (['composer.json', 'packages/core/composer.json'] as $manifestPath) {
+        $manifest = json_decode(file_get_contents($root . '/' . $manifestPath), true, 512, JSON_THROW_ON_ERROR);
+        $refused = $manifest['conflict']['capell-app/navigation'] ?? '';
+
+        expect(Semver::satisfiedBy(['1.0.1', '1.0.64', '1.0.65', '1.1.0'], $refused))->toBe(['1.0.1', '1.0.64']);
+    }
+});
+
 it('documents the verified dual installation paths without exposing a real credential', function (): void {
     $root = dirname(__DIR__, 2);
     $readme = file_get_contents($root . '/README.md');

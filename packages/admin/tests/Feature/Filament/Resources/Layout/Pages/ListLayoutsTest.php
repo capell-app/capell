@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Capell\Admin\Filament\Actions\CreateAction;
 use Capell\Admin\Filament\Components\Tables\Actions\ReplicateAction;
 use Capell\Admin\Filament\Resources\Layouts\Pages\ListLayouts;
 use Capell\Admin\Filament\Resources\Layouts\Tables\LayoutsTable;
@@ -19,6 +20,7 @@ use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\Testing\TestAction;
 use Illuminate\Database\Eloquent\Factories\Sequence;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Livewire\Livewire;
 
 use function Pest\Laravel\assertDatabaseHas;
@@ -87,14 +89,16 @@ it('renders layouts as cards with expandable container metadata', function (): v
         ->assertSee(__('capell-admin::table.last_updated'));
 });
 
-it('labels a layout card without a preview image in plain words', function (): void {
-    Layout::factory()->createOne(['name' => 'Plain layout', 'admin' => []]);
+it('names a layout once on its card and leaves out a picture that does not exist', function (): void {
+    Layout::factory()->createOne(['name' => 'Plain layout', 'key' => 'plain', 'admin' => []]);
 
-    Livewire::test(ListLayouts::class)
-        ->assertSuccessful()
-        ->assertSee('Plain layout')
-        ->assertSee('No preview image yet')
-        ->assertDontSee('Layout preview fallback');
+    $html = Livewire::test(ListLayouts::class)->assertSuccessful()->html();
+    $card = Str::between($html, 'data-capell-layout-card="plain"', '<details');
+
+    expect(mb_substr_count($card, 'Plain layout'))->toBe(1)
+        ->and($card)->not->toContain('<img')
+        ->and($card)->not->toContain('No preview image')
+        ->and($html)->not->toContain(__('capell-admin::form.enabled'));
 });
 
 it('makes disabled and unused layouts obvious in the list', function (): void {
@@ -260,4 +264,37 @@ it('page counts only include assigned sites for non-global users', function (): 
         ->firstOrFail();
 
     expect((int) $layoutWithCount->pages_count)->toBe(2);
+});
+
+it('asks for the name of a new layout first, in a box named after its button', function (): void {
+    $component = Livewire::test(ListLayouts::class)->mountAction('create');
+    $page = $component->instance();
+    assert($page instanceof ListLayouts);
+
+    $create = $page->getMountedAction();
+    assert($create instanceof CreateAction);
+    $fields = array_keys($page->getSchema('mountedActionSchema0')?->getFlatFields() ?? []);
+
+    expect($fields[0] ?? null)->toBe('name')
+        ->and($fields)->not->toContain('meta.master_file')
+        ->and($create->getModalHeading())->toBe($create->getLabel())
+        ->and($create->canCreateAnother())->toBeFalse();
+
+    $component->setActionData(['name' => 'Landing page', 'key' => 'landing-page', 'group' => 'default'])
+        ->callMountedAction()
+        ->assertHasNoActionErrors();
+
+    expect(Layout::query()->where('key', 'landing-page')->sole()->status)->toBeTruthy();
+});
+
+it('gives each field of a new layout the whole width of a phone', function (): void {
+    $page = Livewire::test(ListLayouts::class)->mountAction('create')->instance();
+    assert($page instanceof ListLayouts);
+
+    $nameAndKey = $page->getSchema('mountedActionSchema0')?->getFlatFields()['name']->getContainer()->getParentComponent();
+
+    expect($nameAndKey?->getColumnSpan('default'))->toBe(1)
+        ->and($nameAndKey?->getColumnSpan('lg'))->toBe(2)
+        ->and($nameAndKey?->getColumns('default'))->not->toBe(2)
+        ->and($nameAndKey?->getColumns('lg'))->toBe(2);
 });

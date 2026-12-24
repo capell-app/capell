@@ -60,6 +60,8 @@ class PageObserver
             PageReviewGuard::refuseUnreviewedChange($page);
         }
 
+        PageReviewGuard::refuseUnreviewedDates($page);
+
         ValidatePromotedPropertyValuesAction::run($page);
     }
 

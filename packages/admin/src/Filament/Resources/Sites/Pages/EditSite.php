@@ -23,6 +23,7 @@ use Capell\Admin\Filament\Concerns\SavesAllOrNothing;
 use Capell\Admin\Filament\Resources\Sites\SiteResource;
 use Capell\Admin\Filament\Resources\Sites\Widgets\SiteAlertsWidget;
 use Capell\Admin\Support\AdminSurfaceLookup;
+use Capell\Admin\Support\Media\RestoredPhotosMessage;
 use Capell\Admin\Support\Schemas\AdminSchemaExtensionPipeline;
 use Capell\Core\Actions\DeleteSiteAction;
 use Capell\Core\Actions\PreviewSiteDeletionImpactAction;
@@ -111,6 +112,7 @@ class EditSite extends EditRecord
         return [
             ...$extenderActions,
             RestoreAction::make()
+                ->successNotification(RestoredPhotosMessage::addTo(...))
                 ->failureNotificationTitle(__('capell-admin::message.recently_deleted_restore_cascade_denied'))
                 ->using(fn (Site $record): bool => RestoreSiteAction::run($record)),
             DeleteAction::make()

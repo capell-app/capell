@@ -61,7 +61,13 @@ it('judges a version restore of a record without a parent column by its dates al
     $record = storedRecordWithoutParentColumn();
     $draft = CarbonImmutable::now()->addYears(PublishSentinel::DRAFT_BOUNDARY_YEARS + 1)->toDateTimeString();
 
-    expect(PageReviewGuard::restoreNeedsReview(new User, $record, ['attributes' => ['visible_from' => $draft]]))->toBeFalse();
+    // Visitors see it now, so putting it back to a draft would take it off the site.
+    expect(PageReviewGuard::restoreNeedsReview(new User, $record, ['attributes' => ['visible_from' => $draft]]))->toBeTrue();
+
+    $record->setRawAttributes([...$record->getAttributes(), 'visible_from' => $draft], true);
+
+    expect(PageReviewGuard::restoreNeedsReview(new User, $record, ['attributes' => ['visible_from' => $draft]]))->toBeFalse()
+        ->and(PageReviewGuard::restoreNeedsReview(new User, $record, ['attributes' => ['visible_from' => null]]))->toBeTrue();
 });
 
 it('still treats a new parent as an address change for a page in the tree', function (): void {

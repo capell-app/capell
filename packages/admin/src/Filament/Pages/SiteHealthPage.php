@@ -9,7 +9,6 @@ use Capell\Admin\Actions\Diagnostics\BuildSiteHealthReportAction;
 use Capell\Admin\Contracts\Diagnostics\SiteHealthWidget;
 use Capell\Admin\Contracts\Diagnostics\SiteHealthWidgetWithParameters;
 use Capell\Admin\Data\Diagnostics\DiagnosticCheckData;
-use Capell\Admin\Data\Diagnostics\DiagnosticSectionData;
 use Capell\Admin\Data\Diagnostics\SiteHealthReportData;
 use Capell\Admin\Data\Reports\ReportDefinitionData;
 use Capell\Admin\Data\Reports\ReportFindingData;
@@ -104,12 +103,12 @@ final class SiteHealthPage extends Page
 
         foreach ($this->getReport()->sections() as $section) {
             foreach ($section->checks as $check) {
-                if ($this->passes($check)) {
+                if ($check->passes()) {
                     continue;
                 }
 
                 $findings[] = new ReportFindingData(
-                    severity: $this->fails($check) ? ReportFindingSeverity::Critical : ReportFindingSeverity::Warning,
+                    severity: $check->fails() ? ReportFindingSeverity::Critical : ReportFindingSeverity::Warning,
                     title: $check->label,
                     description: $check->detail,
                     recordLabel: $section->label,
@@ -160,12 +159,12 @@ final class SiteHealthPage extends Page
      */
     public function summary(): array
     {
-        $checks = collect($this->getReport()->sections())->flatMap(fn (DiagnosticSectionData $section): array => $section->checks);
+        $counts = $this->getReport()->counts();
 
         return [
-            new ReportMetricData((string) __('capell-admin::list_kit.health.failing'), $checks->filter(fn (DiagnosticCheckData $check): bool => $this->fails($check))->count()),
-            new ReportMetricData((string) __('capell-admin::list_kit.health.warnings'), $checks->reject(fn (DiagnosticCheckData $check): bool => $this->fails($check) || $this->passes($check))->count()),
-            new ReportMetricData((string) __('capell-admin::list_kit.health.passing'), $checks->filter(fn (DiagnosticCheckData $check): bool => $this->passes($check))->count()),
+            new ReportMetricData((string) __('capell-admin::list_kit.health.failing'), $counts['failing']),
+            new ReportMetricData((string) __('capell-admin::list_kit.health.warnings'), $counts['warnings']),
+            new ReportMetricData((string) __('capell-admin::list_kit.health.passing'), $counts['passing']),
         ];
     }
 
@@ -228,17 +227,7 @@ final class SiteHealthPage extends Page
 
     public function checkPasses(DiagnosticCheckData $check): bool
     {
-        return $this->passes($check);
-    }
-
-    private function passes(DiagnosticCheckData $check): bool
-    {
-        return in_array($check->status, ['green', 'HIT'], true);
-    }
-
-    private function fails(DiagnosticCheckData $check): bool
-    {
-        return in_array($check->status, ['red', 'BYPASS'], true);
+        return $check->passes();
     }
 
     private function siteOptionLabel(Site $site): string

@@ -77,7 +77,7 @@
                                         <p class="font-medium text-gray-950 dark:text-white">{{ data_get($purchase, 'name') }}</p>
                                         @if (data_get($purchase, 'access_ends_at'))
                                             <p class="text-sm text-gray-600 dark:text-gray-300">
-                                                {{ __('capell-marketplace::marketplace.purchases.access_ends', ['date' => \Carbon\CarbonImmutable::parse((string) data_get($purchase, 'access_ends_at'))->translatedFormat('j M Y')]) }}
+                                                {{ __('capell-marketplace::marketplace.purchases.access_ends', ['date' => \Capell\Core\Support\Dates\DisplayDate::date(\Carbon\CarbonImmutable::parse((string) data_get($purchase, 'access_ends_at')))]) }}
                                             </p>
                                         @endif
                                     </div>

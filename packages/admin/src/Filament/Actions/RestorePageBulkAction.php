@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Filament\Actions;
 
 use Capell\Admin\Actions\RestorePageCascadeAction;
+use Capell\Admin\Support\Media\RestoredPhotosMessage;
 use Capell\Core\Models\Page;
 use Filament\Actions\RestoreBulkAction;
 use Filament\Notifications\Notification;
@@ -20,6 +21,8 @@ final class RestorePageBulkAction extends RestoreBulkAction
     protected function setUp(): void
     {
         parent::setUp();
+        $this->successNotification(RestoredPhotosMessage::addTo(...))
+            ->failureNotification(RestoredPhotosMessage::addTo(...));
         $this->missingBulkProcessingFailureNotificationMessage(__('capell-admin::message.restore_cascade_failed_selection'));
 
         $this->action(function (): void {

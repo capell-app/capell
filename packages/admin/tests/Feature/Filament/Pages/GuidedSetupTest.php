@@ -14,6 +14,7 @@ use Capell\Core\Actions\CreateDefaultLanguagesAction;
 use Capell\Core\Actions\FirstRun\MarkFreshInstallSitesAction;
 use Capell\Core\Actions\FirstRun\PublishGuidedSetupSiteAction;
 use Capell\Core\Actions\FirstRun\ReconcileSitePublicationMilestonesAction;
+use Capell\Core\Actions\GetEditPageResourceUrlAction;
 use Capell\Core\Actions\MergeSiteSpecThemeSettingsAction;
 use Capell\Core\Actions\PageSavedAction;
 use Capell\Core\Contracts\Publishing\AuthorizesPublicationTransition;
@@ -31,6 +32,7 @@ use Capell\Core\Models\PageRevision;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Theme;
 use Capell\Core\Support\FirstRun\SitePublicationMilestones;
+use Capell\Core\Support\Install\InstallSiteName;
 use Capell\Core\Support\Publishing\PublishSentinel;
 use Capell\Core\Support\SiteSpec\SiteSpecApplierRegistry;
 use Capell\Tests\Support\ClipboardScriptRunner;
@@ -115,8 +117,8 @@ it('sends one redirect when a checklist restore and guided setup are both due, r
 });
 
 it('keeps the dashboard for a person who may not edit sites', function (): void {
-    $this->actingAsUser();
     guidedSetupSite();
+    $this->actingAsUser();
 
     expect(GuidedSetup::canAccess())->toBeFalse();
 
@@ -197,7 +199,6 @@ it('creates the chosen pages as private drafts and offers to open the homepage o
         ->call('createPages')
         ->assertHasNoFormErrors()
         ->assertSet('created', true)
-        ->assertSet('createdPageCount', 3)
         ->assertSet('draftPageCount', 2)
         ->assertSee(__('capell-admin::setup.open_home'));
 
@@ -263,8 +264,9 @@ it('previews the chosen fonts and colour and stores the pairing where the public
         ->and(data_get($meta, 'editor.tokens.bodyFont'))->toBe('source-sans')
         ->and(data_get($meta, 'editor.preset.active'))->toBe('bold');
 
-    $page = new GuidedSetup;
-    $page->data = ['typePairing' => 'playfair+source-sans', 'primaryColour' => '#0f766e'];
+    $this->actingAsAdmin();
+    guidedSetupSite();
+    $page = Livewire::test(GuidedSetup::class)->set('data.typePairing', 'playfair+source-sans')->set('data.primaryColour', '#0f766e')->instance();
 
     expect($page->lookPreview()['headingFont'])->toContain('Playfair Display')
         ->and($page->lookPreview()['bodyFont'])->toContain('Source Sans 3')
@@ -603,7 +605,6 @@ it('keeps the placeholder live until the person reopens setup and publishes thei
 
     Livewire::test(GuidedSetup::class)
         ->assertSet('created', true)
-        ->assertSet('createdPageCount', 2)
         ->assertSet('siteId', $site->getKey())
         ->assertSee(__('capell-admin::setup.open_home'))
         ->call('publishSite')
@@ -611,7 +612,8 @@ it('keeps the placeholder live until the person reopens setup and publishes thei
 
     $home->refresh()->load('translations');
     expect((string) $home->translations->first()?->content)->not->toBe($placeholder)->not->toBe('')
-        ->and($site->refresh()->pages()->get()->every(fn (Page $page): bool => $page->publishVisibilityState() === PublishVisibilityStateEnum::published))->toBeTrue()
+        // Only the home page goes live: the others hold advice, so they wait for the person.
+        ->and(collect(guidedSetupWrittenPages($site->refresh()))->map(fn (Page $page): PublishVisibilityStateEnum => $page->publishVisibilityState())->unique()->all())->toBe([PublishVisibilityStateEnum::draft])
         ->and(resolve(SitePublicationMilestones::class)->hasPublished((int) $site->getKey()))->toBeTrue();
 
     expect(fn (): int => PublishGuidedSetupSiteAction::run($site->refresh(), $this->authenticatedUser()))
@@ -641,7 +643,7 @@ it('does not trap anyone on setup when the chosen page set is removed after the 
     $this->get(GuidedSetup::getUrl())->assertOk();
 });
 
-it('keeps offering Publish for the untouched pages after the person edits the home page, and keeps their home page', function (): void {
+it('keeps offering Publish after the person edits the home page, and keeps their home page', function (): void {
     $this->actingAsAdmin();
     $site = guidedSetupSite();
     createGuidedSetupPages();
@@ -653,7 +655,7 @@ it('keeps offering Publish for the untouched pages after the person edits the ho
     Livewire::test(GuidedSetup::class)->call('publishSite')->assertSet('sitePublished', true);
 
     expect((string) $home->refresh()->translations()->firstOrFail()->content)->toBe('<p>Written by the person</p>')
-        ->and(collect(guidedSetupWrittenPages($site))->every(fn (Page $page): bool => $page->publishVisibilityState() === PublishVisibilityStateEnum::published))->toBeTrue()
+        ->and(collect(guidedSetupWrittenPages($site))->every(fn (Page $page): bool => $page->publishVisibilityState() === PublishVisibilityStateEnum::draft))->toBeTrue()
         ->and(resolve(SitePublicationMilestones::class)->hasPublished((int) $site->getKey()))->toBeTrue();
 });
 
@@ -834,7 +836,9 @@ it('ticks publish, change a line and restore only after each is done, and enable
         ->and($page->html())->toContain(__('capell-admin::setup.try_it_edit_blocked'))
         ->and(tryItFinishDisabled($page->html()))->toBeNull();
 
+    // Publishing opens the home page editor; the last step is still there for whoever comes back to it.
     $page->call('publishSite')->assertSet('sitePublished', true);
+    $page = Livewire::test(GuidedSetup::class);
     $html = $page->html();
     expect([tryItRowDone($html, 'publish'), tryItRowDone($html, 'edit'), tryItRowDone($html, 'restore')])->toBe([true, false, false])
         ->and($html)->toContain(__('capell-admin::setup.try_it_restore_blocked'))
@@ -982,10 +986,153 @@ it('offers restoring a version only to a person who may restore versions, on the
         ->and($html)->not->toContain('action=versionHistory')
         ->and(collect(ResolveFirstRunStateAction::run($editor)->tasks)->pluck('key')->all())->not->toContain('restore');
 
-    $editor->givePermissionTo(Permission::findOrCreate(CapellPermission::RollbackPage->name(), 'web'));
+    $editor->givePermissionTo([
+        Permission::findOrCreate(CapellPermission::RollbackPage->name(), 'web'),
+        Permission::findOrCreate(CapellPermission::PublishPage->name(), 'web'),
+    ]);
 
     $html = Livewire::test(GuidedSetup::class)->html();
     expect($html)->toContain('action=versionHistory')
         ->and($html)->not->toContain(__('capell-admin::setup.try_it_restore_not_allowed'))
         ->and(collect(ResolveFirstRunStateAction::run($editor)->tasks)->pluck('key')->all())->toContain('restore');
+});
+
+it('asks for the name instead of offering the one the installer stood in with', function (): void {
+    $this->actingAsAdmin();
+    guidedSetupSite()->update(['name' => InstallSiteName::STAND_IN]);
+
+    Livewire::test(GuidedSetup::class)
+        ->assertSet('data.siteName', '')
+        ->fillForm(['presetKey' => 'service-business', 'pageSlugs' => []])
+        ->call('createPages')
+        ->assertHasFormErrors(['siteName' => 'required']);
+});
+
+it('opens the finished home page in the editor once the site is published', function (): void {
+    $this->actingAsAdmin();
+    $site = guidedSetupSite();
+    createGuidedSetupPages();
+
+    Livewire::test(GuidedSetup::class)
+        ->call('publishSite')
+        ->assertRedirect(GetEditPageResourceUrlAction::run($site->pages()->homePage()->firstOrFail()));
+});
+
+it("ticks the home page task after a person's edit, not after setup wrote it", function (): void {
+    $this->actingAsAdmin();
+    $site = guidedSetupSite();
+    createGuidedSetupPages();
+    Livewire::test(GuidedSetup::class)->call('publishSite')->assertSet('sitePublished', true);
+    $ticked = fn (): ?bool => collect(ResolveFirstRunStateAction::run($this->authenticatedUser())->tasks)->firstWhere('key', 'homepage')?->complete;
+
+    expect($ticked())->toBeFalse();
+
+    guidedSetupHistoryRow($site->pages()->homePage()->firstOrFail(), (int) $this->authenticatedUser()->getKey());
+
+    expect($ticked())->toBeTrue();
+});
+
+it('says the same number of new pages before and after making them, without the ones the site has', function (): void {
+    $this->actingAsAdmin();
+    $site = guidedSetupSite();
+    $contact = Page::factory()->site($site)->withTranslations($site->language, ['title' => 'Call Sam', 'meta' => ['slug' => 'contact']])->createOne(['name' => 'Contact']);
+
+    $page = Livewire::test(GuidedSetup::class);
+    expect(array_keys($page->instance()->pageOptions()))->not->toContain('contact');
+    $page->fillForm(['presetKey' => 'service-business', 'siteName' => 'Hartley Bookings']);
+    expect($page->instance()->reviewBody())->toContain('3 new pages');
+
+    $page->call('createPages')->assertHasNoFormErrors()->assertSet('draftPageCount', 3);
+    expect($contact->refresh()->translations()->firstOrFail()->title)->toBe('Call Sam');
+});
+
+it('refuses a main colour that is hard to read on the page', function (string $colour, bool $refused): void {
+    $this->actingAsAdmin();
+    guidedSetupSite();
+
+    $page = Livewire::test(GuidedSetup::class)
+        ->fillForm(['presetKey' => 'service-business', 'siteName' => 'Hartley Bookings', 'primaryColour' => $colour, 'pageSlugs' => []])
+        ->call('createPages');
+
+    $refused
+        ? $page->assertHasFormErrors(['primaryColour'])->assertSee(__('capell-admin::setup.colour_hard_to_read'))
+        : $page->assertHasNoFormErrors();
+})->with(['pale yellow' => ['#fff3a0', true], 'dark teal' => ['#0f766e', false]]);
+
+it('names the fonts and logo in the summary, and says when the theme decides', function (): void {
+    $this->actingAsAdmin();
+    guidedSetupSite();
+    $page = Livewire::test(GuidedSetup::class);
+
+    expect($page->instance()->lookPreview()['themeDecides'])->toBeTrue();
+    $page->assertSee(__('capell-admin::setup.preview_theme_decides'));
+
+    $page->set('data.typePairing', 'fraunces+inter')->set('data.primaryColour', '#0f766e');
+
+    expect($page->instance()->lookPreview()['themeDecides'])->toBeFalse()
+        ->and($page->instance()->reviewSummary())->toHaveKey((string) __('capell-admin::setup.fonts'));
+    $page->assertDontSee(__('capell-admin::setup.preview_theme_decides'));
+});
+
+it('says the home page is offline, and how to put it back, instead of saying the site is live', function (): void {
+    $this->actingAsAdmin();
+    $site = guidedSetupSite();
+    createGuidedSetupPages();
+    $home = $site->pages()->homePage()->firstOrFail();
+    $home->forceFill(['visible_from' => null, 'visible_until' => now()->subMinute()])->save();
+    guidedSetupHistoryRow($home, (int) $this->authenticatedUser()->getKey());
+
+    Livewire::test(GuidedSetup::class)->call('publishSite')->assertSet('sitePublished', false)->assertNoRedirect();
+
+    resolve(NotificationMailbox::class)->flush();
+    $inbox = new Notifications;
+    $inbox->mount();
+    $inbox->pullNotifications();
+
+    $sent = $inbox->notifications->first();
+
+    expect($inbox->notifications->values()->map(fn (Notification $notification): string => (string) $notification->getTitle())->all())->toBe([__('capell-admin::setup.home_offline')])
+        ->and($sent?->getBody())->toBe(__('capell-admin::setup.home_offline_body'))
+        ->and(collect($sent?->getActions())->map(fn (Action $action): ?string => $action->getUrl())->all())->toBe([GetEditPageResourceUrlAction::run($home)]);
+});
+
+it('asks a developer for the name of the site too, and writes it on the home page', function (): void {
+    $this->actingAsAdmin();
+    $site = guidedSetupSite();
+    $site->update(['name' => InstallSiteName::STAND_IN]);
+
+    Livewire::test(GuidedSetup::class)
+        ->set('track', 'developer')
+        ->assertSee(__('capell-admin::setup.site_name'))
+        ->call('createSamplePage')
+        ->assertHasFormErrors(['siteName' => 'required'], 'developerForm')
+        ->assertSet('created', false)
+        ->fillForm(['siteName' => 'Hartley Bookings'], 'developerForm')
+        ->call('createSamplePage')
+        ->assertSet('created', true)
+        ->call('publishSite')
+        ->assertSet('sitePublished', true);
+
+    expect($site->refresh()->name)->toBe('Hartley Bookings')
+        ->and($site->pages()->homePage()->firstOrFail()->translations()->firstOrFail()->title)->toBe('Hartley Bookings');
+});
+
+it('takes one email address or phone number for visitors, and repeats it before anything is created', function (): void {
+    $this->actingAsAdmin();
+    $site = guidedSetupSite();
+    $page = Livewire::test(GuidedSetup::class);
+
+    expect($page->instance()->reviewSummary()[(string) __('capell-admin::setup.public_contact')])->toBe(__('capell-admin::setup.review_not_set'));
+
+    $page->fillForm(['presetKey' => 'service-business', 'siteName' => 'Hartley Bookings', 'pageSlugs' => [], 'publicContact' => 'ask for Sam'])
+        ->call('createPages')
+        ->assertHasFormErrors(['publicContact'])
+        ->assertSee(__('capell-admin::setup.public_contact_invalid'))
+        ->fillForm(['publicContact' => '020 7946 0018']);
+
+    expect($page->instance()->reviewSummary()[(string) __('capell-admin::setup.public_contact')])->toBe('020 7946 0018');
+
+    $page->call('createPages')->assertHasNoFormErrors()->call('publishSite')->assertSet('sitePublished', true);
+
+    expect((string) $site->pages()->homePage()->firstOrFail()->translations()->firstOrFail()->content)->toContain('Call us on <a href="tel:02079460018">020 7946 0018</a>');
 });

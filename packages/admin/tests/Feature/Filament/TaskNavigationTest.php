@@ -13,6 +13,7 @@ use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Filament\Resources\Users\UserResource;
 use Capell\Admin\Support\Filament\FilamentPanels;
 use Capell\Admin\Support\Filament\PlainLabel;
+use Capell\Admin\Support\Navigation\MenuScreens;
 use Filament\Facades\Filament;
 use Filament\Navigation\NavigationGroup;
 use Filament\Navigation\NavigationItem;
@@ -57,6 +58,11 @@ it('keeps administrator destinations reachable', function (): void {
         ->map(fn (NavigationItem $item): string => $item->getKey())->all();
     $actual = collect(flattenTaskNavigation(Filament::getNavigation()))
         ->map(fn (NavigationItem $item): string => $item->getKey())->all();
+    // What the sidebar does not show, the Settings screen lists.
+    foreach (resolve(MenuScreens::class)->onSettingsScreen(expectPresent(Filament::getCurrentPanel())) as [, $item]) {
+        $actual[] = $item->getKey();
+    }
+
     expect($expected)->not->toBeEmpty();
     foreach ($expected as $key) {
         expect($actual)->toContain($key);

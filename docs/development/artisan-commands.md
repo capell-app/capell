@@ -491,17 +491,19 @@ Upgrade summary email recipients come from `CAPELL_UPDATE_NOTIFICATION_EMAILS`. 
 
 ### `capell:admin-sync-permissions`
 
-Re-synchronises Capell's admin permissions with the roles defined in configuration. Run it when an upgrade reports missing permissions. Installing an extension with `capell:extension-install`, the Extensions page or the Marketplace already runs the `extension` mode, so its screens open for the super admin straight away.
+Re-synchronises Capell's admin permissions with the roles defined in configuration. Run it when an upgrade reports missing permissions. Installing an extension with `capell:extension-install`, the Extensions page or the Marketplace already runs the `extension` mode, so its screens open straight away for the super admin, and for the Authors, Editors and Administrators the extension declares them for. Only the extensions just added give anything, and only permissions the site did not hold before, so adding one again gives nothing back. Your own roles never change, and an extension cannot give a default role one of Capell's own permissions. The output and the notification say who can now use the extension.
 
 ```bash
 php artisan capell:admin-sync-permissions
 php artisan capell:admin-sync-permissions --mode=upgrade
-php artisan capell:admin-sync-permissions --mode=extension
+php artisan capell:admin-sync-permissions --mode=extension --added=vendor/package:1766534400
 ```
 
-| Option    | Use it for                                                                                                                                                                    |
-| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--mode=` | `install` (default) for a first sync, `upgrade` when reconciling an existing install, `extension` to create missing permission records and grant them to the super admin only |
+| Option     | Use it for                                                                                                                                                                                                                                  |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--mode=`  | `install` (default) for a first sync, `upgrade` when reconciling an existing install, `extension` to create missing permission records, grant them to the super admin and give the default roles what the added extensions declare for them |
+| `--added=` | With `--mode=extension`: an extension just added and the Unix time its install began, as `package:time`. Repeatable. Without it no default role changes                                                                                     |
+| `--json`   | With `--mode=extension`: also print who gained access as one line of JSON                                                                                                                                                                   |
 
 ## Deployment And Maintenance
 
@@ -651,7 +653,9 @@ Without `--apply` it only lists what it would change. With `--apply` it writes o
 
 ### `capell:purge-soft-deleted-media`
 
-Force-deletes media that has been soft-deleted for longer than the retention window, reclaiming disk space.
+Force-deletes media that has been soft-deleted for longer than the retention window, reclaiming disk space. A file stays while something still needs it: content or a property points at it, its address is in stored text, or the page or layout it belongs to was already in the bin when the file was moved to the trash.
+
+The command reads every text and JSON column of every content table that Capell or a package registers, or that a package lists under `database.requiredTables` in its `capell.json`. Your package's content is covered once it does either. Tokens, and Capell's own logs, event stores and visitor counts, are left out. If a table cannot be read, the error is reported, the command names the table and no file is deleted that night. A value that cannot be decrypted is read as it is stored, so a link inside it is not seen.
 
 ```bash
 php artisan capell:purge-soft-deleted-media --pretend

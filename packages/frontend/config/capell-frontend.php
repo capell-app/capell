@@ -11,7 +11,8 @@ return [
     ],
     // Optional: override default Blade layout file
     'layout_file' => env('CAPELL_FRONTEND_LAYOUT_FILE', 'capell::app'),
-    'date_format' => 'M jS, Y',
+    // Dates on public pages. Null: as everywhere else, `capell.date_formats.date`.
+    'date_format' => null,
     'pagination_limit' => 12,
     'container_width_default' => env('CAPELL_FRONTEND_CONTAINER_WIDTH_DEFAULT'),
 
