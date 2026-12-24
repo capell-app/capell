@@ -4,13 +4,18 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Actions\Users;
 
+use BezhanSalleh\FilamentShield\Support\Utils;
 use Capell\Admin\Enums\RolePreset;
 use Capell\Admin\Filament\Pages\Auth\AcceptInvitation;
 use Capell\Admin\Notifications\UserInvitationNotification;
 use Capell\Admin\Support\Users\AccountEmail;
+use Capell\Admin\Support\Users\AccountQuestionMemo;
 use Capell\Admin\Support\Users\InvitationPasswordBroker;
 use Capell\Admin\Support\Users\RoleGrantGuard;
+use Capell\Admin\Support\Users\UserListState;
+use Capell\Core\Models\Site;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -18,6 +23,7 @@ use Illuminate\Support\Facades\Gate;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
 
 /**
  * Emails a pending invitee a fresh set-password link, replacing the earlier
@@ -40,11 +46,11 @@ final class ResendUserInvitationAction
             return false;
         }
 
-        if (! InviteUserAction::canInvite($actor) || ! Gate::forUser($actor)->allows('update', $user)) {
+        if (! self::mayInvite($actor) || ! Gate::forUser($actor)->allows('update', $user)) {
             return false;
         }
 
-        if (! InvitationPasswordBroker::hasPendingInvitation($user)) {
+        if (! self::mayHoldInvitation($user) || ! InvitationPasswordBroker::hasPendingInvitation($user)) {
             return false;
         }
 
@@ -52,7 +58,7 @@ final class ResendUserInvitationAction
             return false;
         }
 
-        return self::heldRoles($user)->every(static fn (Role $role): bool => resolve(RoleGrantGuard::class)->canGrant($actor, $role));
+        return self::mayGrantHeldRoles($user, $actor);
     }
 
     public function handle(Authenticatable $user, Authenticatable $actor): void
@@ -69,7 +75,67 @@ final class ResendUserInvitationAction
             inviterName: (string) $actor->getAttribute('name'),
             siteName: AccountEmail::siteName($user, $acceptUrl),
             preset: $this->presetFor($user),
+            siteUrl: AccountEmail::siteUrl($user),
         )->locale(AccountEmail::locale($user)));
+    }
+
+    /**
+     * Someone who does not work on every site needs to administer each site the person was invited
+     * to, and to hold there what the person's role on it allows. The panel's own sign-in role is
+     * the one role every invited person holds on the account.
+     */
+    private static function mayGrantHeldRoles(Authenticatable $user, Authenticatable $actor): bool
+    {
+        $guard = resolve(RoleGrantGuard::class);
+        $roles = self::heldRoles($user);
+
+        if (InviteUserAction::reachesEverySite($actor)) {
+            return $roles->every(static fn (Role $role): bool => $guard->canGrant($actor, $role));
+        }
+
+        $roles = $roles->keyBy(static fn (Role $role): int => (int) $role->getKey());
+
+        return self::roleRows($user)->get(['role_id', self::teamColumn() . ' as site_id'])->every(static function (object $row) use ($actor, $roles): bool {
+            $role = $roles->get((int) $row->role_id);
+
+            if (! $role instanceof Role) {
+                return false;
+            }
+
+            if ($row->site_id === null) {
+                return $role->name === Utils::getPanelUserRoleName();
+            }
+
+            return self::mayGrantOnSite($actor, (int) $row->site_id, $role);
+        });
+    }
+
+    /** Asked on every row of the Users list, and the same for all of them. */
+    private static function mayInvite(Authenticatable $actor): bool
+    {
+        return AccountQuestionMemo::remember(
+            'may-invite',
+            [$actor],
+            [resolve(PermissionRegistrar::class)->getPermissionsTeamId()],
+            static fn (): bool => InviteUserAction::canInvite($actor),
+        );
+    }
+
+    /** Reads the open invitations once for the whole Users list. Someone who is among them is still looked up themselves. */
+    private static function mayHoldInvitation(Authenticatable $user): bool
+    {
+        $emails = AccountQuestionMemo::remember('open-invitations', [], [], UserListState::pendingInvitationEmails(...));
+
+        return isset($emails[mb_strtolower($user->getEmailForPasswordReset())]);
+    }
+
+    private static function mayGrantOnSite(Authenticatable $actor, int $siteId, Role $role): bool
+    {
+        return AccountQuestionMemo::remember('may-invite-to-site', [$actor], [$siteId, (int) $role->getKey()], static function () use ($actor, $siteId, $role): bool {
+            $site = InviteUserAction::administeredSites($actor)->first(static fn (Site $site): bool => (int) $site->getKey() === $siteId);
+
+            return $site instanceof Site && resolve(RoleGrantGuard::class)->grantableOnSite($actor, $site, new Collection([$role]))->isNotEmpty();
+        });
     }
 
     /**
@@ -79,12 +145,19 @@ final class ResendUserInvitationAction
      */
     private static function heldRoles(Authenticatable $user): Collection
     {
-        $pivot = (string) config('permission.table_names.model_has_roles', 'model_has_roles');
+        return Role::query()->whereIn('id', self::roleRows($user)->select('role_id'))->get();
+    }
 
-        return Role::query()->whereIn('id', DB::table($pivot)
+    private static function roleRows(Authenticatable $user): Builder
+    {
+        return DB::table((string) config('permission.table_names.model_has_roles', 'model_has_roles'))
             ->whereIn('model_type', array_values(array_unique([$user::class, $user->getMorphClass()])))
-            ->where('model_id', $user->getKey())
-            ->select('role_id'))->get();
+            ->where('model_id', $user->getKey());
+    }
+
+    private static function teamColumn(): string
+    {
+        return (string) config('permission.column_names.team_foreign_key', 'team_id');
     }
 
     /** The one default role they hold, wherever they hold it; none when it differs from site to site. */

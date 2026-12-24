@@ -25,12 +25,12 @@ use Capell\Admin\Filament\Pages\Auth\RequestLoginLink;
 use Capell\Admin\Filament\Pages\Auth\SignInWithLink;
 use Capell\Admin\Filament\Pages\CapellDashboard;
 use Capell\Admin\Filament\Pages\PeoplePage;
-use Capell\Admin\Filament\Pages\RecentlyDeletedPage;
 use Capell\Admin\Filament\Pages\SiteHealthPage;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Filament\Resources\Roles\RoleResource;
 use Capell\Admin\Filament\Resources\Users\UserResource;
+use Capell\Admin\Http\Controllers\RedirectToDeletedPagesController;
 use Capell\Admin\Http\Middleware\ApplyAdminHeaderSettings;
 use Capell\Admin\Http\Middleware\EnforceLockdownAdminAccess;
 use Capell\Admin\Http\Middleware\ProfileAdminRequest;
@@ -278,6 +278,8 @@ class CapellAdminPlugin implements Plugin
         // One-time sign-in links: asking for one by email, and the page each link opens.
         $panel->routes(RequestLoginLink::registerRoute(...));
         $panel->routes(SignInWithLink::registerRoute(...));
+        // A bookmark to the old page of deleted records opens the deleted pages.
+        $panel->authenticatedRoutes(RedirectToDeletedPagesController::registerRoute(...));
         // Someone who signed in with a temporary password chooses their own here before anything else.
         $panel->authenticatedRoutes(ChangeTemporaryPassword::registerRoute(...));
         $panel->renderHook(
@@ -318,13 +320,6 @@ class CapellAdminPlugin implements Plugin
                 throw_unless(resolve(InstalledPanelRuntime::class)->isUnavailable($panel->getId()), $throwable);
             }
         });
-
-        $panel->renderHook(
-            name: PanelsRenderHook::SIDEBAR_FOOTER,
-            hook: fn (): ?View => in_array(RecentlyDeletedPage::class, FilamentFacade::getCurrentPanel()?->getPages() ?? [], true) && RecentlyDeletedPage::canAccess()
-                ? view('capell-admin::components.sidebar-recently-deleted', ['url' => RecentlyDeletedPage::getUrl()])
-                : null,
-        );
 
         $panel->renderHook(
             name: PanelsRenderHook::PAGE_HEADER_HEADING_AFTER,

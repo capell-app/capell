@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Capell\Admin\Actions;
 
 use Capell\Admin\Data\PageRestoreResultData;
+use Capell\Admin\Support\Pages\DeletedPageTypes;
 use Capell\Core\Actions\CollectPageRestoreCascadeIdsAction;
+use Capell\Core\Actions\RestorePageTypesAction;
 use Capell\Core\Exceptions\PageRestoreCancelledException;
 use Capell\Core\Models\Page;
 use Capell\Core\Support\PageTree\PageTreeLock;
@@ -36,6 +38,15 @@ final class RestorePageCascadeAction
                 }
 
                 Gate::authorize('restore', $locked);
+
+                $deletedTypes = DeletedPageTypes::of($locked, CollectPageRestoreCascadeIdsAction::run($locked, lockForUpdate: true));
+                if (! $deletedTypes->mayComeBack()) {
+                    return new PageRestoreResultData(false, refusal: $deletedTypes->refusal());
+                }
+
+                RestorePageTypesAction::run($deletedTypes->ids());
+                $locked->unsetRelation('blueprint');
+
                 if (! CanRestorePageCascadeAction::run($locked, lockForUpdate: true)) {
                     throw PageRestoreCancelledException::membersNotRestorable();
                 }
@@ -47,7 +58,7 @@ final class RestorePageCascadeAction
                     throw PageRestoreCancelledException::membersNotRestorable();
                 }
 
-                return new PageRestoreResultData(true, $notice);
+                return new PageRestoreResultData(true, implode(' ', array_filter([$notice, e($deletedTypes->cameBack())])) ?: null);
             }), attempts: 3);
         } catch (PageRestoreCancelledException) {
             return new PageRestoreResultData(false);

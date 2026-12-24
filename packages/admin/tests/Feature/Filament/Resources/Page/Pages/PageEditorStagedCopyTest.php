@@ -251,6 +251,19 @@ it('does not take a save of the staged copy for one of the page, or the other wa
     expect(storedName(StagedCopies::of($page)))->toBe('Typed on in the copy');
 });
 
+it('saves a staged copy whose words were saved a second after the page itself', function (bool $hasVersions): void {
+    $copy = StagedCopies::of(pageToStage());
+    StoredEvent::query()->toBase()->delete();
+    $hasVersions && RecordPageVersionAction::run($copy, PageVersionSource::Edit);
+    test()->actingAs(test()->createUserWithRole('super_admin', ['name' => 'Sam']));
+
+    openRecord($copy)->set('data.name', 'Saved in the copy')->call('save')
+        ->assertHasNoErrors()
+        ->assertSet('newerSaveBy', null);
+
+    expect(storedName($copy))->toBe('Saved in the copy');
+})->with(['with versions' => true, 'without versions' => false]);
+
 it('still notices when publishing a workspace changed the page, on the page and on the copy that took its place', function (): void {
     $page = pageToStage();
     $staged = StagedCopies::of($page);

@@ -84,6 +84,7 @@ use Capell\Admin\Support\AdminSurfaceLookup;
 use Capell\Admin\Support\AdminZoneRegistry;
 use Capell\Admin\Support\Filament\RenderedStateBindings;
 use Capell\Admin\Support\Livewire\StoredRecord;
+use Capell\Admin\Support\Notifications\DeletedRecordsMessage;
 use Capell\Admin\Support\PageDrafts\KeptPageForm;
 use Capell\Admin\Support\PageDrafts\PageFormDraftPart;
 use Capell\Admin\Support\Pages\HeldNotifications;
@@ -3564,15 +3565,20 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         ];
     }
 
-    /** What an autosave written from now on starts from. */
+    /**
+     * What an autosave written from now on starts from. The words of a staged copy are only found in its
+     * workspace: without them, they would look like a newer save as soon as the form is saved.
+     */
     private function rememberSavedState(): void
     {
-        $this->recordKeyOpen = (string) $this->record->getKey();
-        $this->workspaceOpen = RecordSaves::workspaceOf($this->record);
-        $this->pageVersionOpen = RecordSaves::version($this->record);
-        $this->recordSavedAtOpen = RecordSaves::savedAt($this->record)?->getTimestamp();
-        $this->savedStateOpen = $this->pageVersionOpen === 0 ? RecordSaves::state($this->record) : null;
-        $this->otherVersionOpen = $this->newestVersionBySomebodyElse();
+        $this->runInRecordContext(function (): void {
+            $this->recordKeyOpen = (string) $this->record->getKey();
+            $this->workspaceOpen = RecordSaves::workspaceOf($this->record);
+            $this->pageVersionOpen = RecordSaves::version($this->record);
+            $this->recordSavedAtOpen = RecordSaves::savedAt($this->record)?->getTimestamp();
+            $this->savedStateOpen = $this->pageVersionOpen === 0 ? RecordSaves::state($this->record) : null;
+            $this->otherVersionOpen = $this->newestVersionBySomebodyElse();
+        });
     }
 
     /** Looks back only as far as a browser can still offer the copy it kept. */
@@ -4098,7 +4104,8 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
                 if (! $livewire->validateDelete($this->record)) {
                     $action->halt();
                 }
-            });
+            })
+            ->successNotification(DeletedRecordsMessage::afterOne(...));
     }
 
     /**

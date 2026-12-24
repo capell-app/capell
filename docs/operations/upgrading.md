@@ -415,6 +415,14 @@ The dashboard Capell info widget also links to the Upgrades page so the upgrade 
 
 An earlier upgrade could create the Author role with nothing but the permissions for page addresses, so Authors could not open pages or media. A site without an Author role now gets the full one. The upgrade never changes an Author role that is already there, because it cannot tell whether someone chose those permissions. When yours holds only page addresses, the upgrade output says so. If you did not set it up that way, open **Roles**, edit **Author** and choose **Reset permissions**.
 
+## Recently deleted is gone
+
+Pages, Media, Layouts and Sites now restore from their own lists: choose **Only deleted records** in the list's filter, or follow the link in the message after a delete. There is nothing to do. A bookmark to `/recently-deleted` in the standalone admin opens the deleted pages. Who may restore is still decided by the restore permission of each kind of record, such as `Restore:Page`. The old `View:RecentlyDeletedPage` permission no longer does anything, and a role that still holds it needs no change.
+
+Pages whose type says they may not be deleted, such as **Page not found** and **Maintenance**, can no longer be deleted in the admin. The setting was stored in the type's `meta` but never read there, so this applies to existing sites as well, without a migration. To allow it for a type of your own, set `deletable` to `true` in its `admin` data. A copy of such a page can be deleted as long as an older, published page of the same type serves the site in the same languages; `deletable` set to `false` in `admin` protects copies too. One that was deleted earlier, or together with its site, is in the list of deleted pages: it can be restored, or permanently deleted by somebody who may do that. This also holds for `deletable` set to `false` in `admin`, which used to stop a permanent deletion as well.
+
+Code of your own that uses `RecentlyDeletedPage`, `PageEnum::RecentlyDeleted` or `ListRecentlyDeletedRecordsAction` must stop doing so.
+
 ## An Author role that can publish
 
 Authors write, and an editor publishes. An Author role that already has **Publish** ticked for pages keeps it when you upgrade, because someone may have chosen that. Changes made with it to live pages, and to the pictures on them, reach visitors at once. The upgrade output names the role when this is so.

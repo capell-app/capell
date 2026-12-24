@@ -91,20 +91,14 @@ it("creates a missing preset on upgrade but keeps an owner's changes to an exist
     expect(Role::findByName(RolePreset::Administrator->roleName())->hasPermissionTo(ResourceEnum::Media->permission('delete')))->toBeTrue();
 });
 
-it('gives every role that can restore pages the Recently deleted page on upgrade', function (): void {
+it('no longer gives a default role the removed page of deleted records, and still runs the migration that did', function (): void {
     SeedDefaultRolesAction::run();
     $viewName = 'View:RecentlyDeletedPage';
     $client = Role::findByName(RolePreset::Editor->roleName());
     $admin = Role::findByName(RolePreset::Administrator->roleName());
     $editor = Role::findByName(RolePreset::Author->roleName());
 
-    expect($client->hasPermissionTo($viewName))->toBeTrue()
-        ->and($admin->hasPermissionTo($viewName))->toBeTrue();
-
-    // A role seeded before the grant existed.
-    $client->revokePermissionTo($viewName);
-    $admin->revokePermissionTo($viewName);
-    resolve(PermissionRegistrar::class)->forgetCachedPermissions();
+    expect(Permission::query()->where('name', $viewName)->exists())->toBeFalse();
 
     $migration = require dirname(__DIR__, 4) . '/database/migrations/2026_12_10_000001_grant_recently_deleted_where_restore_page_is_granted.php';
     $migration->up();

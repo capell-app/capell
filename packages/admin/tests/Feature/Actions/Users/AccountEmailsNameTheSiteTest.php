@@ -11,10 +11,12 @@ use Capell\Admin\Actions\Users\SendTwoFactorRemindersAction;
 use Capell\Admin\Data\Users\UserInvitationData;
 use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Enums\RolePreset;
+use Capell\Admin\Notifications\TwoFactorReminderNotification;
 use Capell\Admin\Support\Users\InvitationPasswordBroker;
 use Capell\Admin\Tests\Fixtures\Models\RealSiteScopedAdminResourceUser as Person;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Site;
+use Capell\Core\Models\SiteDomain;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Illuminate\Contracts\Translation\Translator;
 use Illuminate\Database\Schema\Blueprint;
@@ -159,6 +161,33 @@ it('names the site everywhere in the email, and never the app', function (string
             ->and($part)->not->toContain('localhost');
     }
 })->with('emails');
+
+it('leads to the address of the site they work on, not to the address the admin was opened at', function (string $email): void {
+    sitesCalled(['Alpha', 'Beta']);
+    foreach (['Alpha' => 'alpha.example.test', 'Beta' => 'beta.example.test'] as $name => $domain) {
+        $site = Site::query()->where('name', $name)->firstOrFail();
+        SiteDomain::query()->where('site_id', $site->getKey())->delete();
+        SiteDomain::factory()->for($site)->createOne(['domain' => $domain, 'scheme' => 'https', 'path' => null, 'default' => true]);
+    }
+
+    $html = (string) emailReceived($email, ['Beta'])->getHtmlBody();
+
+    expect($html)->toContain('href="https://beta.example.test"')
+        ->not->toContain('alpha.example.test')
+        ->not->toContain('://cms.example.test"')
+        // The button still opens the admin.
+        ->toContain('://cms.example.test/');
+})->with('emails');
+
+it('still sends a reminder that was queued before it carried the address of the site', function (): void {
+    // A property that holds its default is left out, so this is stored exactly as it was before the address was added.
+    $queued = serialize(new TwoFactorReminderNotification('https://cms.example.test/admin', false, 'Olive Owner', 'Alpha'));
+    $notification = unserialize($queued);
+
+    expect($queued)->not->toContain('siteUrl')
+        ->and($notification)->toBeInstanceOf(TwoFactorReminderNotification::class)
+        ->and($notification instanceof TwoFactorReminderNotification ? (string) $notification->toMail(new Person)->render() : '')->toContain('href="https://cms.example.test"');
+});
 
 it('names up to three sites, and counts the rest of a longer list', function (string $email, array $sites, string $named): void {
     $sites = array_values(array_filter($sites, is_string(...)));

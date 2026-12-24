@@ -128,13 +128,13 @@ it('names every page that goes with a deleted page, however deep, and says where
     [$weddings] = pagesUnder($page, 'Weddings');
 
     expect(BuildPageDeletionImpactAction::run($page->refresh())->pagesLabel)
-        ->toBe('This also deletes the page under it: Weddings. You can bring it back from Recently deleted.');
+        ->toBe('This also deletes the page under it: Weddings. You can bring it back from the deleted pages in the list.');
 
     pagesUnder($weddings, 'Prices');
     $impact = BuildPageDeletionImpactAction::run($page->refresh());
 
     expect($impact->pagesLabel)
-        ->toBe('This also deletes the 2 pages under it: Weddings, Prices. You can bring them back from Recently deleted.')
+        ->toBe('This also deletes the 2 pages under it: Weddings, Prices. You can bring them back from the deleted pages in the list.')
         ->and((string) $impact->affectedLabel)->not->toContain('child page');
 });
 

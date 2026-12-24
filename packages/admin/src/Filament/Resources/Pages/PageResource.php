@@ -48,6 +48,7 @@ use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Capell\Core\Support\TableName;
+use Closure;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use Filament\Widgets\Widget;
@@ -97,11 +98,10 @@ class PageResource extends SiteScopedResource implements DeclaresListKit, Valida
     #[Override]
     public static function getEloquentQuery(): Builder
     {
-        $query = parent::getEloquentQuery()
-            ->withoutGlobalScopes([
-                SoftDeletingScope::class,
-            ])
-            ->whereHas('blueprint', static::applyBaseTypeAdminResourceConstraint(...));
+        $query = static::whereType(
+            parent::getEloquentQuery()->withoutGlobalScopes([SoftDeletingScope::class]),
+            static::applyBaseTypeAdminResourceConstraint(...),
+        );
 
         foreach (app()->tagged(PageTableExtender::TAG) as $extender) {
             if ($extender instanceof PageTableExtender) {
@@ -110,6 +110,38 @@ class PageResource extends SiteScopedResource implements DeclaresListKit, Valida
         }
 
         return ScopePageRestoreVisibilityAction::run($query);
+    }
+
+    /** A page whose type is deleted cannot be edited; it is restored from the list, which brings its type back too. */
+    #[Override]
+    public static function getRecordRouteBindingEloquentQuery(): Builder
+    {
+        return parent::getRecordRouteBindingEloquentQuery()->whereHas('blueprint');
+    }
+
+    /**
+     * Limits pages by their type. A deleted page still counts when its type was deleted after it, so the list can
+     * restore both. A package's own page-like records keep to types that are not deleted, because their restore
+     * does not bring a type back.
+     *
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     * @param  Closure(BuilderContract): void  $constraint
+     * @return Builder<TModel>
+     */
+    public static function whereType(Builder $query, Closure $constraint): Builder
+    {
+        if (! $query->getModel() instanceof Page) {
+            return $query->whereHas('blueprint', $constraint);
+        }
+
+        return $query->whereHas('blueprint', static function (BuilderContract $type) use ($query, $constraint): void {
+            $type->withTrashed()->where(static fn (Builder $either): Builder => $either
+                ->whereNull($either->qualifyColumn('deleted_at'))
+                ->orWhereNotNull($query->qualifyColumn('deleted_at')));
+            $constraint($type);
+        });
     }
 
     /**

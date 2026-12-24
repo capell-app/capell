@@ -216,15 +216,20 @@ final class SiteAccessQueryAllowList
             'packages/admin/src/Actions/Notifications/ResolveDefaultPackageOperationRecipientsAction.php' => ['handle|$model->newQuery()->orderBy($model->qualifyColumn($model->getKeyName()))'],
             // Email addresses identify one account across every site, so the invitation
             // duplicate check must see every user.
-            'packages/admin/src/Actions/Users/InviteUserAction.php' => ['emailIsTaken|$userModel::query()->whereRaw(\'LOWER(email) = ?\', [mb_strtolower(trim($email))])->exists()'],
+            'packages/admin/src/Actions/Users/InviteUserAction.php' => [
+                'emailIsTaken|$userModel::query()->whereRaw(\'LOWER(email) = ?\', [mb_strtolower(trim($email))])->exists()',
+                // Handed straight to SiteUserVisibility::scope(), which keeps only the people the inviter can see.
+                'maySeeAccount|$userModel::query()->whereRaw(\'LOWER(email) = ?\', [mb_strtolower(trim($email))])',
+            ],
             // Sign-in link tokens belong to an account, not to a site.
             'packages/admin/src/Actions/Auth/IssueAdminLoginLinkAction.php' => ['handle|' . DB::class . '::table(' . AdminLoginLinks::class . '::table())->upsert([[\'user_id\' => $userId, \'token_hash\' => ' . AdminLoginLinks::class . '::hashToken($token), \'password_fingerprint\' => ' . AdminLoginLinks::class . '::passwordFingerprint($user), \'expires_at\' => $expiresAt, \'created_at\' => now()]], [\'user_id\'], [\'token_hash\', \'password_fingerprint\', \'expires_at\', \'created_at\'])'],
             'packages/admin/src/Actions/Auth/RedeemAdminLoginLinkAction.php' => ['handle|' . DB::class . '::table(' . AdminLoginLinks::class . '::table())', 'forget|' . DB::class . '::table(' . AdminLoginLinks::class . '::table())->where(\'user_id\', $userId)->where(\'token_hash\', $tokenHash)->delete()'],
             // Invitation tokens belong to an account, not to a site.
             'packages/admin/src/Support/Users/InvitationPasswordBroker.php' => ['hasPendingInvitation|' . DB::class . '::table(self::table())->where(\'email\', $user->getEmailForPasswordReset())->exists()', 'revoke|' . DB::class . '::table($table)->where(\'email\', $user->getEmailForPasswordReset())->delete()', 'pendingEmailsQuery|' . DB::class . '::table($table)->selectRaw(\'lower(email) as email\')'],
             'packages/admin/src/Actions/Users/ResendUserInvitationAction.php' => [
-                // One invited person's own role names for their email; the policy check on that person comes first.
-                'heldRoles|' . DB::class . '::table($pivot)->whereIn(\'model_type\', array_values(array_unique([$user::class, $user->getMorphClass()])))->where(\'model_id\', $user->getKey())->select(\'role_id\')',
+                // One invited person's own roles and the sites they hold them on, for their email and to check
+                // that the sender may give each of them; the policy check on that person comes first.
+                'roleRows|' . DB::class . '::table((string) config(\'permission.table_names.model_has_roles\', \'model_has_roles\'))->whereIn(\'model_type\', array_values(array_unique([$user::class, $user->getMorphClass()])))->where(\'model_id\', $user->getKey())',
             ],
             'packages/admin/src/Actions/Users/ResolveAdminLocaleForUserAction.php' => ['handle|$user->newQuery()->whereKey($user->getKey())->value(\'preferred_admin_language_id\')'],
             // The Person filter names only accounts that caused activity the actor can already see:

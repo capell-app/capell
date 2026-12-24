@@ -10,7 +10,6 @@ use Acme\HostPanel\Policies\Shop\OrderPolicy;
 use Capell\Admin\Filament\Pages\ExtensionsPage;
 use Capell\Admin\Filament\Pages\GuidedSetup;
 use Capell\Admin\Filament\Pages\PeoplePage;
-use Capell\Admin\Filament\Pages\RecentlyDeletedPage;
 use Capell\Admin\Filament\Pages\SettingsListPage;
 use Capell\Admin\Filament\Pages\SitemapPage;
 use Capell\Admin\Filament\Resources\Media\MediaResource;
@@ -59,10 +58,10 @@ final class EmbeddedHostRolesTest extends HostPanelTestCase
     public static function people(): Iterator
     {
         $everybodyWrites = [PageResource::class, MediaResource::class, PageUrlResource::class, RedirectResource::class];
-        $administrators = [...$everybodyWrites, RecentlyDeletedPage::class, SiteResource::class, SettingsListPage::class, SitemapPage::class, PeoplePage::class];
+        $administrators = [...$everybodyWrites, SiteResource::class, SettingsListPage::class, SitemapPage::class, PeoplePage::class];
         yield 'an Administrator of one site' => ['administrator', $administrators];
         yield 'an Administrator of every site' => ['administrator everywhere', $administrators];
-        yield 'an Editor' => ['editor', [...$everybodyWrites, RecentlyDeletedPage::class]];
+        yield 'an Editor' => ['editor', $everybodyWrites];
         yield 'an Author' => ['author', $everybodyWrites];
         yield "the application's admin" => ['host admin', []];
         yield "the application's editor" => ['host editor', []];

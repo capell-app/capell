@@ -10,10 +10,12 @@ use Filament\Actions\CreateAction;
 use Filament\Resources\Pages\ListRecords;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Filters\BaseFilter;
+use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
 use Filament\Widgets\Widget;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 
 /**
@@ -48,7 +50,9 @@ final class OneActionEmptyState
             // A plain call to the list's own clear-all method, rather than a table action, so it
             // works on lists that replace their empty-state actions (such as relation managers).
             return [
-                'heading' => (string) __('capell-admin::generic.empty_list_narrowed'),
+                'heading' => self::showsOnlyDeleted($table, $livewire)
+                    ? (string) __('capell-admin::generic.empty_list_deleted', ['label' => Str::lower($table->getPluralModelLabel())])
+                    : (string) __('capell-admin::generic.empty_list_narrowed'),
                 'action' => null,
                 'clears' => true,
             ];
@@ -69,13 +73,43 @@ final class OneActionEmptyState
         ];
     }
 
+    /** The list holds only deleted records and nothing else narrows it, so an empty one means nothing is deleted. */
+    private static function showsOnlyDeleted(Table $table, HasTable $livewire): bool
+    {
+        if (self::isSearched($livewire)) {
+            return false;
+        }
+
+        $narrowing = self::narrowingFilters($table);
+        $filter = Arr::first($narrowing);
+        $value = $filter instanceof TrashedFilter ? ($filter->getState()['value'] ?? null) : null;
+
+        // Filament's "Only deleted records" is the filter's false answer.
+        return count($narrowing) === 1 && filled($value) && ! (bool) $value;
+    }
+
     private static function isNarrowed(Table $table, HasTable $livewire): bool
     {
-        if ($livewire->hasTableSearch() || $livewire->getTableColumnSearchIndicators() !== []) {
+        if (self::isSearched($livewire)) {
             return true;
         }
 
-        return array_any(
+        return self::narrowingFilters($table) !== [];
+    }
+
+    private static function isSearched(HasTable $livewire): bool
+    {
+        if ($livewire->hasTableSearch()) {
+            return true;
+        }
+
+        return $livewire->getTableColumnSearchIndicators() !== [];
+    }
+
+    /** @return array<array-key, BaseFilter> */
+    private static function narrowingFilters(Table $table): array
+    {
+        return array_filter(
             $table->getFilters(),
             static fn (BaseFilter $filter): bool => $filter->getIndicators() !== [] && ! self::isAtDefault($filter),
         );

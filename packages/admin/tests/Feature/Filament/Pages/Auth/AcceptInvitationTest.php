@@ -9,7 +9,6 @@ use Capell\Admin\Enums\PageEnum;
 use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Enums\RolePreset;
 use Capell\Admin\Filament\Pages\Auth\AcceptInvitation;
-use Capell\Admin\Filament\Pages\RecentlyDeletedPage;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Filament\Resources\Users\Pages\ListUsers;
 use Capell\Admin\Notifications\UserInvitationNotification;
@@ -73,18 +72,16 @@ it('invites a client editor from the users list and lets them sign in after choo
     expect(Filament::auth()->id())->toBe($invitee->getKey());
 });
 
-it('shows an invited client editor the Recently deleted link and page, since the invitation says they can bring pages back', function (): void {
+it('lets an invited client editor open the deleted pages, since the invitation says they can bring pages back', function (): void {
     pendingInvitationQuery();
     $invitee = User::query()->where('email', 'client@example.test')->firstOrFail();
     resolve(PermissionRegistrar::class)->forgetCachedPermissions();
 
     test()->actingAs($invitee);
 
-    test()->get(PageResource::getUrl())
+    test()->get(PageResource::getUrl('index', ['filters' => ['trashed' => ['value' => '0']]]))
         ->assertSuccessful()
-        ->assertSee(RecentlyDeletedPage::getUrl(), escape: false);
-
-    test()->get(RecentlyDeletedPage::getUrl())->assertSuccessful();
+        ->assertSee('No deleted pages');
 });
 
 it('rejects an invitation page without a valid signature', function (): void {
@@ -130,6 +127,37 @@ it('shows the invalid-link state when the page opens with a dead token', functio
         ->assertSuccessful()
         ->assertSee(__('capell-admin::invitations.accept.invalid_heading'))
         ->assertDontSee(__('capell-admin::invitations.accept.subheading', ['email' => 'client@example.test']));
+});
+
+it('says that an invitation ran out and whom to ask, and not who was invited', function (): void {
+    $invitation = pendingInvitationQuery();
+    $this->travel(8)->days();
+
+    $page = $this->get($invitation['url'])
+        ->assertSuccessful()
+        ->assertHeader('Referrer-Policy', 'no-referrer')
+        ->assertSee('This invitation has run out')
+        ->assertSee('Ask the person named in the invitation email to send you a new one.')
+        ->assertDontSee('Client Person')
+        ->assertDontSee('type="password"', escape: false);
+
+    // Only the address bar of whoever holds the link has it.
+    expect(str_replace([e($invitation['url']), $invitation['url']], '', (string) $page->getContent()))->not->toContain('client@example.test');
+
+    Livewire::withQueryParams($invitation['query'])->test(AcceptInvitation::class)
+        ->assertSet('linkIsValid', false)
+        ->assertSet('email', null)
+        ->call('accept')
+        ->assertNotified();
+    expect(Filament::auth()->guest())->toBeTrue();
+});
+
+it('refuses a link that ran out and was changed', function (): void {
+    $invitation = pendingInvitationQuery();
+    $this->travel(8)->days();
+
+    $this->get(preg_replace('/expires=\d+/', 'expires=' . now()->addDay()->getTimestamp(), $invitation['url']) ?? '')->assertForbidden();
+    $this->get(str_replace('client%40example.test', 'other%40example.test', $invitation['url']))->assertForbidden();
 });
 
 it('refuses a tampered email or token', function (string $property): void {

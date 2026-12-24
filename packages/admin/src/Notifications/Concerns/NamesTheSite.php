@@ -14,8 +14,11 @@ use Illuminate\Support\HtmlString;
  */
 trait NamesTheSite
 {
-    /** @param  string  $url  The address the button opens, which is also where the header leads. */
-    private function mailFromSite(string $siteName, string $url): MailMessage
+    /**
+     * @param  string  $url  The address the button opens.
+     * @param  string|null  $siteUrl  The site's own address, where the header leads; without one, the start of the button's.
+     */
+    private function mailFromSite(string $siteName, string $url, ?string $siteUrl = null): MailMessage
     {
         $parts = parse_url((string) $url);
         $host = is_array($parts) ? ($parts['host'] ?? null) : null;
@@ -23,7 +26,7 @@ trait NamesTheSite
         return (new MailMessage)->markdown('capell-admin::mail.account-email', [
             'siteName' => $siteName,
             'signOff' => new HtmlString($this->plainText($siteName)),
-            'siteUrl' => $host === null ? $url : ($parts['scheme'] ?? 'https') . '://' . $host . (isset($parts['port']) ? ':' . $parts['port'] : ''),
+            'siteUrl' => $siteUrl ?? ($host === null ? $url : ($parts['scheme'] ?? 'https') . '://' . $host . (isset($parts['port']) ? ':' . $parts['port'] : '')),
         ]);
     }
 

@@ -8,6 +8,7 @@ use Capell\Admin\Actions\Users\ResolveAdminLocaleForUserAction;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Illuminate\Contracts\Translation\HasLocalePreference;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 
 /**
@@ -35,8 +36,7 @@ final class AccountEmail
         $locale = self::locale($user);
 
         /** @var list<string> $names */
-        $names = SiteAccess::forActor($user, acrossAssignedSites: true)->query(Site::class)
-            ->orderBy('name')
+        $names = self::sites($user)
             ->pluck('name')
             ->map(static fn (mixed $name): string => (string) $name)
             ->all();
@@ -57,5 +57,19 @@ final class AccountEmail
         $last = array_pop($names);
 
         return $names === [] ? $last : implode(', ', $names) . __('capell-admin::site_permissions.and', [], $locale) . $last;
+    }
+
+    /** The address of the first of those sites that has one, or null: the email then leads where its button does. */
+    public static function siteUrl(Authenticatable $user): ?string
+    {
+        return self::sites($user)->with('defaultDomain')->get()
+            ->map(static fn (Site $site): ?string => $site->defaultDomain?->full_url)
+            ->first(static fn (?string $url): bool => $url !== null);
+    }
+
+    /** @return Builder<Site> */
+    private static function sites(Authenticatable $user): Builder
+    {
+        return SiteAccess::forActor($user, acrossAssignedSites: true)->query(Site::class)->orderBy('name');
     }
 }

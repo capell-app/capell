@@ -28,6 +28,7 @@ use Capell\Admin\Filament\Resources\Sites\Pages\ListSites;
 use Capell\Admin\Filament\Resources\Themes\Tables\ThemesTable;
 use Capell\Admin\Filament\Resources\Themes\ThemeResource;
 use Capell\Admin\Support\Media\RestoredPhotosMessage;
+use Capell\Admin\Support\Notifications\DeletedRecordsMessage;
 use Capell\Admin\Support\Permissions\CapellAbility;
 use Capell\Core\Actions\DeleteSiteAction;
 use Capell\Core\Actions\PreviewSiteDeletionImpactAction;
@@ -94,6 +95,10 @@ class SitesTable implements TableConfigurator
                 default => null,
             })
             ->recordActions([
+                RestoreAction::make()
+                    ->successNotification(RestoredPhotosMessage::addTo(...))
+                    ->failureNotificationTitle(__('capell-admin::message.restore_cascade_denied'))
+                    ->using(fn (Site $record): bool => RestoreSiteAction::run($record)),
                 EditAction::make(),
                 ActionGroup::make([
                     Action::make('edit-theme')
@@ -135,11 +140,8 @@ class SitesTable implements TableConfigurator
                     ReplicateSiteAction::make(),
                     DeleteAction::make()
                         ->modalDescription(fn (Site $record): string => static::deletionImpactDescription($record))
-                        ->using(fn (Site $record): bool => DeleteSiteAction::run($record)),
-                    RestoreAction::make()
-                        ->successNotification(RestoredPhotosMessage::addTo(...))
-                        ->failureNotificationTitle(__('capell-admin::message.recently_deleted_restore_cascade_denied'))
-                        ->using(fn (Site $record): bool => RestoreSiteAction::run($record)),
+                        ->using(fn (Site $record): bool => DeleteSiteAction::run($record))
+                        ->successNotification(DeletedRecordsMessage::afterOne(...)),
                     ...collect(app()->tagged(SiteRecordActionExtender::TAG))
                         ->flatMap(fn (SiteRecordActionExtender $extender): array => $extender->actions())
                         ->all(),
@@ -151,7 +153,9 @@ class SitesTable implements TableConfigurator
                 DeleteBulkAction::make()
                     ->authorizeIndividualRecords('delete')
                     ->modalDescription(fn (EloquentCollection|Collection|LazyCollection $records): string => static::bulkDeletionImpactDescription($records))
-                    ->using(static::deleteBulk(...)),
+                    ->using(static::deleteBulk(...))
+                    ->successNotification(DeletedRecordsMessage::afterSeveral(...))
+                    ->failureNotification(DeletedRecordsMessage::afterSeveral(...)),
                 RestoreBulkAction::make()
                     ->successNotification(RestoredPhotosMessage::addTo(...))
                     ->failureNotification(RestoredPhotosMessage::addTo(...))

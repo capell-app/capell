@@ -27,9 +27,12 @@ return [
         'sites' => 'Sites they can work on',
         'sites_help' => 'Leave empty for all the sites you have now. Sites you make later are not included.',
         'sites_placeholder' => 'All current sites',
+        'own_sites_help' => 'You can choose the sites you look after.',
+        'own_sites_placeholder' => 'Choose sites',
     ],
     'validation' => [
         'email_taken' => 'Someone already uses this email address. If they have not accepted their invitation yet, use "Send the invitation again" on their row.',
+        'email_unavailable' => 'You cannot invite this address. Ask someone who looks after every site to add this person.',
     ],
     'mail' => [
         'subject' => 'You have been invited to edit :site',
@@ -51,6 +54,8 @@ return [
         'invalid_heading' => 'This invitation link no longer works',
         'invalid_title' => 'We could not use this invitation link',
         'invalid_body' => 'It may have been used already or be more than :days days old. Ask the person who invited you to send a new invitation.',
+        'expired_heading' => 'This invitation has run out',
+        'expired_body' => 'An invitation lasts :days days. Ask the person named in the invitation email to send you a new one.',
         'saved_no_access_title' => 'Your password is saved',
         'saved_no_access_body' => 'Your account cannot open the admin yet. Ask the person who invited you to check what you can do.',
         'throttled' => 'Too many attempts. Try again in :seconds seconds.',

@@ -692,11 +692,14 @@ class Page extends Model implements Blueprintable, DraftableContract, EventSourc
 
     /**
      * Returns true when the given user is allowed to access this page,
-     * based on the role restrictions configured on the page's type.
+     * based on the role restrictions configured on the page's type. They still
+     * count for a deleted page whose type was deleted after it.
      */
     public function isAccessibleByUser(User $user): bool
     {
-        return $this->blueprint->isAccessibleByUser($user, $this->site);
+        $type = $this->getRelationValue('blueprint') ?? $this->blueprint()->withTrashed()->first();
+
+        return $type instanceof Blueprint && $type->isAccessibleByUser($user, $this->site);
     }
 
     public function registerMediaCollections(): void
