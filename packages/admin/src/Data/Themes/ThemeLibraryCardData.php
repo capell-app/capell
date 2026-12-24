@@ -27,6 +27,7 @@ final class ThemeLibraryCardData extends Data
         public ?int $themeId,
         public bool $installed,
         public bool $active,
+        public bool $defaultForNewSites,
         public bool $enabled,
         public int $siteCount,
         public string $package,
@@ -50,6 +51,8 @@ final class ThemeLibraryCardData extends Data
             $definition?->description ?: (string) __('capell-admin::table.theme_no_description'),
         );
 
+        $siteCount = $theme->sites_count ?? SiteAccess::current()->scope($theme->sites()->getQuery(), TableName::resolve('sites') . '.id')->count();
+
         return new self(
             section: 'installed',
             title: $theme->name,
@@ -58,9 +61,11 @@ final class ThemeLibraryCardData extends Data
             imageUrl: $imageUrl,
             themeId: (int) $theme->getKey(),
             installed: true,
-            active: $theme->isDefault(),
+            // Every site names its own theme, so the default flag alone changes no public page.
+            active: $siteCount > 0,
+            defaultForNewSites: $theme->isDefault(),
             enabled: $theme->status,
-            siteCount: $theme->sites_count ?? SiteAccess::current()->scope($theme->sites()->getQuery(), TableName::resolve('sites') . '.id')->count(),
+            siteCount: $siteCount,
             package: self::stringValue($admin['package'] ?? null, $definition?->package ?: $theme->key),
             tags: array_values($definition?->tags ?: self::stringList($admin['tags'] ?? [])),
             bestFit: array_values($definition?->bestFit ?: self::stringList($admin['bestFit'] ?? $admin['best_fit'] ?? [])),
@@ -82,6 +87,7 @@ final class ThemeLibraryCardData extends Data
             themeId: null,
             installed: false,
             active: false,
+            defaultForNewSites: false,
             enabled: false,
             siteCount: 0,
             package: $definition->package,
