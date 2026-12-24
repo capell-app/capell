@@ -88,7 +88,7 @@ Upload under **Media** with **Upload files**, then add **Alt text** for each lan
 
 ## Preview and publish
 
-1. Choose **Preview saved draft**. The signed link shows the unpublished page to you only.
+1. Choose **Preview**. A new tab shows the page with your changes, to you only.
 2. Check the **Publish** panel for blockers and dates, then choose **Publish now**, or the publish action your approval workflow provides. Saving keeps a draft as a draft; on a published page, saving changes the live page.
 3. Open the ordinary public URL in a private browser window. Your text should appear without signing in.
 
