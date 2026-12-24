@@ -104,7 +104,6 @@ use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Translation;
 use Capell\Core\Support\CapellCoreHelper;
-use Capell\Core\Support\Dates\DisplayDate;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Capell\Core\Support\Publishing\PageReviewGuard;
 use Capell\Core\Support\Publishing\PublishAbility;
@@ -2720,10 +2719,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         }
 
         $people = NamePagePublishersAction::run($this->record);
-        $details = [
-            'time' => $newest->saved_at->diffForHumans(),
-            'until' => DisplayDate::date($drafts->min('expires_at')),
-        ];
+        $details = ['time' => $newest->saved_at->diffForHumans()];
 
         return [
             Callout::make(__('capell-admin::scratch_drafts.kept_title'))

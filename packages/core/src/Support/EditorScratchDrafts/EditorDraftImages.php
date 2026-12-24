@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Core\Support\EditorScratchDrafts;
 
 use Capell\Core\Models\EditorScratchDraft;
+use Capell\Core\Models\PageDraft;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Filesystem\Filesystem;
@@ -76,7 +77,12 @@ final class EditorDraftImages
                 continue;
             }
 
-            if (EditorScratchDraft::query()->whereLike('payload', '%' . basename($path) . '%')->exists()) {
+            $name = '%' . basename($path) . '%';
+            if (EditorScratchDraft::query()->whereLike('payload', $name)->exists()) {
+                continue;
+            }
+
+            if (PageDraft::query()->whereLike('parts', $name)->exists()) {
                 continue;
             }
 
