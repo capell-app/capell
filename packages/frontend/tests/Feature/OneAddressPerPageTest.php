@@ -382,19 +382,20 @@ it('takes no stored redirect that leads back to the path asked for', function (s
     $page = $state === 'list'
         ? oneAddressPage($site, $english, '/topics/*', ['slug' => UrlParamTypeEnum::String->value])
         : oneAddressPage($site, $english, $to);
-    // Written by the owner, so it belongs to no page and stays when one is deleted.
-    PageUrl::factory()->site($site)->language($english)->type(UrlTypeEnum::Redirect)->createOne([
-        'url' => $from,
-        'target_url' => $to,
-        'status_code' => 301,
-        'is_manual' => true,
-    ]);
-
     match ($state) {
         'deleted' => $page->delete(),
         'switched off' => $page->pageUrls()->where('url', $to)->update(['status' => false]),
         default => null,
     };
+
+    // Written by the owner, so it belongs to no page. As an import leaves it: on MySQL an
+    // address that differs only in letter case cannot be added on the screen.
+    PageUrl::withoutEvents(static fn (): PageUrl => PageUrl::factory()->site($site)->language($english)->type(UrlTypeEnum::Redirect)->createOne([
+        'url' => $from,
+        'target_url' => $to,
+        'status_code' => 301,
+        'is_manual' => true,
+    ]));
 
     expect(oneAddressVisit($to)->getStatusCode())->toBe($status)
         ->and(oneAddressVisit($to . '?page=2')->getStatusCode())->toBe($status);
