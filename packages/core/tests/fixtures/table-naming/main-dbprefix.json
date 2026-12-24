@@ -676,6 +676,32 @@
             }
         ]
     },
+    "page_drafts": {
+        "indexes": ["page_drafts_record_unique", "primary"],
+        "foreign_keys": [
+            {
+                "name": null,
+                "columns": ["saved_by"],
+                "foreign_schema": "main",
+                "foreign_table": "dbp_users",
+                "foreign_columns": ["id"]
+            },
+            {
+                "name": null,
+                "columns": ["site_id"],
+                "foreign_schema": "main",
+                "foreign_table": "dbp_sites",
+                "foreign_columns": ["id"]
+            },
+            {
+                "name": null,
+                "columns": ["started_by"],
+                "foreign_schema": "main",
+                "foreign_table": "dbp_users",
+                "foreign_columns": ["id"]
+            }
+        ]
+    },
     "page_property_values": {
         "indexes": [
             "page_property_values_identity_unique",

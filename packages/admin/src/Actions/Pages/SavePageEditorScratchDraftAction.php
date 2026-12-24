@@ -66,7 +66,7 @@ final class SavePageEditorScratchDraftAction
                 ->first();
 
             if ($unchanged instanceof EditorScratchDraft) {
-                $unchanged->expires_at = CarbonImmutable::now('UTC')->addMinutes(SaveEditorScratchDraftAction::DEFAULT_TTL_MINUTES);
+                $unchanged->expires_at = CarbonImmutable::now('UTC')->addMinutes(SaveEditorScratchDraftAction::KEPT_TTL_MINUTES);
                 $unchanged->save();
 
                 return new PageEditorScratchDraftResultData(PageEditorScratchDraftStatus::Saved, 0, $input->expectedRevision);
@@ -80,6 +80,7 @@ final class SavePageEditorScratchDraftAction
                 locale: $input->locale,
                 context: $input->context,
                 payload: $input->payload,
+                ttlMinutes: SaveEditorScratchDraftAction::KEPT_TTL_MINUTES,
             );
 
             return new PageEditorScratchDraftResultData(PageEditorScratchDraftStatus::Saved, 1, $draft->revision);
@@ -95,7 +96,7 @@ final class SavePageEditorScratchDraftAction
             'revision' => $revision,
             'previous_revision' => $input->expectedRevision,
             'saved_at' => $now,
-            'expires_at' => $now->addMinutes(SaveEditorScratchDraftAction::DEFAULT_TTL_MINUTES),
+            'expires_at' => $now->addMinutes(SaveEditorScratchDraftAction::KEPT_TTL_MINUTES),
             'updated_at' => $now,
         ];
         if ($input->expectedRevision === null) {
