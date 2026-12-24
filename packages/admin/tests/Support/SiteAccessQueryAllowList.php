@@ -56,6 +56,10 @@ final class SiteAccessQueryAllowList
             // Keep the host model's connection and global scopes, and restrict every
             // read/update to that actor's primary key; available() rejects other models.
             // The shared findings store is keyed by the site ids the calling report or tile already scoped through SiteAccess.
+            'packages/admin/src/Support/Pages/AutomaticPageAddress.php' => [
+                // Only a free number leaves this query. Jobs with nobody signed in use it too, and a scoped read would then offer a taken address.
+                'numbered|' . Translation::class . '::query()->when($languageId !== null, fn($query) => $query->where(\'language_id\', $languageId))->where(\'meta->slug\', \'like\', $word . \'-%\')->toBase()->pluck(\'meta\')->map(static fn(mixed $meta): mixed => data_get(json_decode((string) $meta, true), \'slug\'))->flip()',
+            ],
             'packages/admin/src/Support/Reports/ReportFindingStore.php' => [
                 'replace|' . DB::class . '::table(self::slicesTable())->upsert([[\'slice_key\' => $this->sliceKey($category, $siteId), \'site_id\' => $siteId, \'category\' => $category->value, \'refreshed_at\' => $now]], [\'slice_key\'], [\'refreshed_at\'])',
                 'replace|' . DB::class . '::table(self::table())->where(\'category\', $category->value)->when($siteId === null, fn($query) => $query->whereNull(\'site_id\'), fn($query) => $query->where(\'site_id\', $siteId))->delete()',
@@ -286,8 +290,15 @@ final class SiteAccessQueryAllowList
                 'hydrate|parent::hydrate()',
                 // Filament resolves and authorises this page; only whether it has the open language's own translation is read.
                 'canPreviewLanguage|$this->record->translations()->where(\'language_id\', $languageId)->exists()',
-                // Filament resolves and authorises this record; only the save time of its own translations is read.
-                'recordSavedAt|$this->record->translations()->latest(\'updated_at\')->first()?->getAttribute(\'updated_at\')',
+                // Filament resolves and authorises this record; only when its own translations were saved, and by whom, is read.
+                'savesSince|$this->record->translations()->get()->all()',
+            ],
+            'packages/admin/src/Support/Pages/RecordSaves.php' => [
+                // The editor or its Publish panel has authorised this record; only the save time of its own translations is read.
+                'savedAt|$record->translations()->latest(\'updated_at\')->first()?->getAttribute(\'updated_at\')',
+                // The same authorised record; its own translations and the photos on it and them leave as a hash only.
+                'state|$stored->translations()->orderBy(\'id\')->get()->all()',
+                'state|$owner->media()->orderBy(\'id\')->pluck(\'order_column\', \'uuid\')->all()',
             ],
             'packages/admin/src/Filament/Resources/Pages/Tables/PagesTable.php' => [
                 // Orders the scoped pages by the name of their own parent, which each row already shows; no row is added.

@@ -956,6 +956,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
                 $publishDirectory . '/build/js/filament/rich-content-plugins/highlight.js',
             )->loadedOnRequest(),
             Js::make('text-images', $publishDirectory . '/build/js/filament/text-images.js')->loadedOnRequest(),
+            Js::make('keep-newer-state', $publishDirectory . '/build/js/filament/keep-newer-state.js')->loadedOnRequest(),
             AlpineComponent::make('capell-agent-admin', $publishDirectory . '/build/js/agent/admin-bridge.js'),
             AlpineComponent::make('html-code-editor', $publishDirectory . '/build/js/components/html-code-editor.js'),
             AlpineComponent::make('capell-repeater-tabs', $publishDirectory . '/build/js/components/repeater-tabs.js'),

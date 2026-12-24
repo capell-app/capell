@@ -45,7 +45,7 @@
 >
     <div
         x-cloak
-        x-show="(typeof noticeVersion === 'number' ? noticeVersion : 0) < 1 && (readOnly || localDraftAvailable)"
+        x-show="(typeof noticeVersion === 'number' ? noticeVersion : 0) < 2 && (readOnly || localDraftAvailable)"
         class="mb-8"
         role="alert"
         data-capell-content-lock-outdated
@@ -68,7 +68,7 @@
 
     <div
         x-cloak
-        x-show="(typeof noticeVersion === 'number' ? noticeVersion : 0) >= 1 && (localDraftChanged || localDraftUnavailable || localDraftAvailable || readOnly || refusal())"
+        x-show="(typeof noticeVersion === 'number' ? noticeVersion : 0) >= 2 && (localDraftChanged || localDraftUnavailable || localDraftAvailable || readOnly || refusal())"
         class="mb-8 flex flex-col gap-3"
         data-capell-content-lock-notices
     >
@@ -128,7 +128,7 @@
             aria-live="assertive"
         >
             <x-filament::callout
-                x-show="heartbeatUnavailable && ! signedOut"
+                x-show="heartbeatUnavailable && ! signedOut && ! pageGone"
                 color="warning"
                 :icon="Heroicon::OutlinedSignalSlash"
                 :heading="$config['contentLockUnavailableMessage'] ?? __('capell-admin::message.content_lock_unavailable')"
@@ -139,6 +139,13 @@
                 color="warning"
                 :icon="Heroicon::OutlinedArrowRightStartOnRectangle"
                 :heading="__('capell-admin::message.content_lock_signed_out')"
+            />
+
+            <x-filament::callout
+                x-show="heartbeatUnavailable && ! signedOut && pageGone"
+                color="warning"
+                :icon="Heroicon::OutlinedTrash"
+                :heading="__('capell-admin::message.content_lock_page_gone')"
             />
 
             <x-filament::callout

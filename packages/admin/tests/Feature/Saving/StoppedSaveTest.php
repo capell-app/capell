@@ -187,7 +187,11 @@ it('does not make the person wait a second time for rows that stay locked', func
 
 it('does not save by itself over a page that was saved elsewhere since the form was opened', function (): void {
     [$edited, , $saved] = editedForm('page');
+    // Nobody is signed in for it, as for a scheduled job: a person's own newer save refuses this one before it starts.
+    $person = test()->authenticatedUser();
+    auth()->logout();
     $edited->instance()->record->fresh()->update(['name' => 'Other window']);
+    test()->actingAs($person);
     stopSaves(times: 1);
 
     $edited->call('save')->assertOk()->assertSet('data.name', 'After')->assertNoRedirect();

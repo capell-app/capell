@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Capell\Admin\Filament\Components\Forms\Page;
 
 use Capell\Admin\Actions\Pages\ResolvePageJourneyLanguageAction;
+use Capell\Admin\Filament\Components\Forms\TranslatedFields;
 use Capell\Admin\Filament\Components\Forms\TranslationsRepeater as BaseTranslationsRepeater;
 use Capell\Admin\Support\Filament\RawState;
+use Capell\Admin\Support\Filament\WrittenContent;
 use Capell\Core\Contracts\Pageable;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
@@ -21,10 +23,16 @@ use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Str;
 use Override;
+use Throwable;
 
 class TranslationsRepeater extends BaseTranslationsRepeater
 {
+    /** @var array<string, list<int>> By site and page type, which the form may change. */
+    private array $requiredLanguageIds = [];
+
     #[Override]
     protected function setUp(): void
     {
@@ -164,6 +172,86 @@ class TranslationsRepeater extends BaseTranslationsRepeater
             });
     }
 
+    /**
+     * Whether the language a field belongs to needs a title and address: somebody wrote something in it, it
+     * is on the page already, or it is one the site requires. With nothing written yet, the open tab does.
+     */
+    public static function requiresTitleFor(Component $component): bool
+    {
+        $path = (string) $component->getStatePath();
+
+        for ($parent = $component->getContainer()->getParentComponent(); $parent instanceof Component; $parent = $parent->getContainer()->getParentComponent()) {
+            if ($parent instanceof self) {
+                return $parent->requiresTitle(Str::before(Str::after($path, $parent->getStatePath() . '.'), '.'));
+            }
+        }
+
+        return true;
+    }
+
+    /** The repeater in a page form, wherever the form shows it. */
+    public static function inForm(?Schema $form): ?self
+    {
+        $repeater = $form?->getComponent(fn (Component $component): bool => $component instanceof self, withActions: false, withHidden: true);
+
+        return $repeater instanceof self ? $repeater : null;
+    }
+
+    /**
+     * The form's data without the languages nobody wrote, for what reads the submitted translations.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    public static function withoutUnwritten(?Schema $form, array $data): array
+    {
+        $repeater = self::inForm($form);
+
+        if ($repeater instanceof self && is_array($data['translations'] ?? null)) {
+            $data['translations'] = $repeater->written($data['translations']);
+        }
+
+        return $data;
+    }
+
+    /**
+     * A language nobody wrote is not saved, so it gets no public address.
+     */
+    #[Override]
+    public function saveToRelationship(): void
+    {
+        $state = RawState::array($this->getRawState());
+        $written = $this->written($state);
+
+        if (count($written) === count($state)) {
+            parent::saveToRelationship();
+
+            return;
+        }
+
+        $this->state($written);
+
+        try {
+            parent::saveToRelationship();
+        } catch (Throwable $throwable) {
+            $this->state($state);
+
+            throw $throwable;
+        }
+    }
+
+    public function requiresTitle(string $key): bool
+    {
+        $state = RawState::array($this->getRawState());
+
+        if (! $this->isUnwritten($key, $state[$key] ?? null)) {
+            return true;
+        }
+
+        return array_all($state, fn (mixed $row, int|string $rowKey): bool => $this->isUnwritten($rowKey, $row))
+            && $key === (string) (array_keys($state)[$this->getActiveTab() - 1] ?? '');
+    }
+
     #[Override]
     public function getDefaultTab(): ?int
     {
@@ -214,5 +302,79 @@ class TranslationsRepeater extends BaseTranslationsRepeater
         $ids = $site->translations->pluck('language_id')->unique()->values()->toArray();
 
         return $query->whereIn('id', $ids);
+    }
+
+    /**
+     * The rows somebody wrote something in, or the open tab's when nobody wrote any.
+     *
+     * @param  array<array-key, mixed>  $rows
+     * @return array<array-key, mixed>
+     */
+    private function written(array $rows): array
+    {
+        return array_filter($rows, fn (int|string $key): bool => $this->requiresTitle((string) $key), ARRAY_FILTER_USE_KEY);
+    }
+
+    private function isUnwritten(int|string $key, mixed $row): bool
+    {
+        if (! is_array($row) || filled($row['title'] ?? null) || $this->getCachedExistingRecords()->has($key) || $this->isRequiredLanguage($row['language_id'] ?? null)) {
+            return false;
+        }
+
+        $words = Arr::except($row, ['title', 'language_id', 'slug_auto_update_disabled', 'is_slug_changed_manually']);
+
+        // An address the title gave by itself is nobody's words.
+        if (! (bool) ($row['slug_auto_update_disabled'] ?? false)) {
+            Arr::forget($words, 'meta.slug');
+        }
+
+        if (! WrittenContent::isIn($words)) {
+            return true;
+        }
+
+        foreach ($this->defaultsFor($key) as $path => $default) {
+            if (data_get($words, $path) === $default) {
+                Arr::forget($words, $path);
+            }
+        }
+
+        return ! WrittenContent::isIn($words);
+    }
+
+    /**
+     * What a new language's fields start with, by their path inside the translation.
+     *
+     * @return array<string, mixed>
+     */
+    private function defaultsFor(int|string $key): array
+    {
+        $prefix = $this->getStatePath() . '.' . $key . '.';
+        $schemas = [
+            $this->getChildSchemas()[$key] ?? null,
+            ...array_map(static fn (TranslatedFields $fields): ?Schema => $fields->getChildSchema(), $this->translatedFieldsElsewhere()),
+        ];
+        $defaults = [];
+
+        foreach (array_filter($schemas) as $schema) {
+            foreach ($schema->getFlatFields(withHidden: true) as $field) {
+                $path = (string) $field->getStatePath();
+
+                if (str_starts_with($path, $prefix) && ($default = $field->getDefaultState()) !== null) {
+                    $defaults[substr($path, strlen($prefix))] = $default;
+                }
+            }
+        }
+
+        return $defaults;
+    }
+
+    /** Some page types need a translation in each language the site names. */
+    private function isRequiredLanguage(mixed $languageId): bool
+    {
+        $form = RawState::array($this->getRootContainer()->getRawState());
+        $choice = json_encode([$form['site_id'] ?? null, $form['blueprint_id'] ?? null], JSON_THROW_ON_ERROR);
+        $this->requiredLanguageIds[$choice] ??= $this->resolveRequiredLanguageIds();
+
+        return is_numeric($languageId) && in_array((int) $languageId, $this->requiredLanguageIds[$choice], true);
     }
 }
