@@ -46,7 +46,7 @@ final class PublicLivewireScripts
     public static function missingFrom(string $html): bool
     {
         return str_contains($html, 'wire:snapshot')
-            && preg_match('#<[a-z][^<]*?\\swire:snapshot\\s*=#i', $html) === 1
+            && preg_match('#<[a-z](?:[^<>"\']|"[^"]*+"|\'[^\']*+\')*?\swire:snapshot\s*=#i', $html) !== 0
             && preg_match('#<script\\b[^>]*\\bdata-update-uri\\s*=#i', $html) !== 1
             && preg_match('#<script\\b[^>]*>\\s*window\\.livewireScriptConfig\\s*=#i', $html) !== 1;
     }

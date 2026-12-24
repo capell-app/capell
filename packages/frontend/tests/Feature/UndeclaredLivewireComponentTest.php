@@ -139,6 +139,7 @@ it('leaves HTML alone that starts its own components or is not a whole page', fu
 
     expect($response->getContent())->toBe($html);
 })->with([
+    'a code sample' => ['<html><head></head><body><code>&lt;div wire:snapshot="{}"&gt;</code></body></html>', 'text/html'],
     'its own script tag' => ['<html><body><div wire:snapshot="{}"></div><script src="/livewire.js" data-update-uri="/update"></script></body></html>', 'text/html'],
     'a bundle the host builds' => ['<html><body><div wire:snapshot="{}"></div><script data-navigate-once="true">window.livewireScriptConfig = {};</script></body></html>', 'text/html'],
     'words about Livewire' => ['<html><body><p>Livewire writes wire:snapshot on a component.</p></body></html>', 'text/html'],
