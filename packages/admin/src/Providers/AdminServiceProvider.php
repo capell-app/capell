@@ -229,6 +229,7 @@ use Capell\Admin\Support\DashboardReports\NullActivityTrailQueryProvider;
 use Capell\Admin\Support\Diagnostics\Checks\AdminPanelUserRoleCheck;
 use Capell\Admin\Support\Diagnostics\Checks\AdminRouteOwnershipCheck;
 use Capell\Admin\Support\Diagnostics\Checks\AdminUserAccessCheck;
+use Capell\Admin\Support\Diagnostics\Checks\EarlierUserNameCheck;
 use Capell\Admin\Support\Diagnostics\Checks\HostAccountPolicyCheck;
 use Capell\Admin\Support\Diagnostics\ExtensionHealthSiteHealthWidget;
 use Capell\Admin\Support\Diagnostics\HostLoadSiteHealthReportExtender;
@@ -252,6 +253,7 @@ use Capell\Admin\Support\ImportEntryRegistry;
 use Capell\Admin\Support\Install\AdminInstallState;
 use Capell\Admin\Support\Install\AdminPermissionSynchronizer;
 use Capell\Admin\Support\Install\FilamentAdminPanelUrlResolver;
+use Capell\Admin\Support\Install\FilamentExtensionFiles;
 use Capell\Admin\Support\InstalledPanelRuntime;
 use Capell\Admin\Support\Interceptors\Blueprints\Pages\DefaultPageBlueprintInterceptor;
 use Capell\Admin\Support\Interceptors\Blueprints\Pages\HomePageBlueprintInterceptor;
@@ -284,6 +286,7 @@ use Capell\Admin\Support\Pages\PageUrlRewritePromptState;
 use Capell\Admin\Support\Pages\ResourcePageViewRegistry;
 use Capell\Admin\Support\PaletteRequestState;
 use Capell\Admin\Support\Permissions\AdminRoleTemplatePermissions;
+use Capell\Admin\Support\Permissions\EmbeddedExtensionPermissions;
 use Capell\Admin\Support\Permissions\HostAccountPolicies;
 use Capell\Admin\Support\Properties\PropertyConstraintPageAuthoringValidator;
 use Capell\Admin\Support\ProvenanceRouteCollection;
@@ -311,6 +314,7 @@ use Capell\Admin\Support\Workspace\AdminWorkspaceNavigator;
 use Capell\Admin\Support\Workspace\AdminWorkspacePreferenceStore;
 use Capell\Admin\Support\Workspace\AdminWorkspaceRegistry;
 use Capell\Core\Contracts\ActivitySettingsReader;
+use Capell\Core\Contracts\AdminExtensionFiles;
 use Capell\Core\Contracts\AdminPanelUrlResolver;
 use Capell\Core\Contracts\AdminPermissionSynchronizer as AdminPermissionSynchronizerContract;
 use Capell\Core\Contracts\AdminResourceResolver as AdminResourceResolverContract;
@@ -547,6 +551,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         // which fails for virtual/nested fields. Share our persisted-data resolver.
         $this->app->bindIf(FileUpload::class, AdminFileUpload::class);
         $this->app->bind(RoleTemplatePermissions::class, AdminRoleTemplatePermissions::class);
+        $this->app->scoped(EmbeddedExtensionPermissions::class);
         $this->app->bindIf(SpatieMediaLibraryFileUpload::class, AdminSpatieMediaLibraryFileUpload::class);
 
         // A signed-in person who hits a screen their role lacks, or a deleted record, stays inside the admin.
@@ -598,7 +603,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
             'Capell\\Admin\\Support\\Media\\LegacyAdminMediaFieldFactoryAdapter',
         );
         $this->app->bind(AdminPanelUrlResolver::class, FilamentAdminPanelUrlResolver::class);
-        $this->app->tag([AdminUserAccessCheck::class, AdminRouteOwnershipCheck::class, AdminPanelUserRoleCheck::class, HostAccountPolicyCheck::class], DoctorCheck::TAG);
+        $this->app->tag([AdminUserAccessCheck::class, AdminRouteOwnershipCheck::class, AdminPanelUserRoleCheck::class, HostAccountPolicyCheck::class, EarlierUserNameCheck::class], DoctorCheck::TAG);
         $this->app->singleton(InstalledPanelRuntime::class);
         $this->securePeekPreviews();
         // Each route records who serves it as it is registered, before any route is cached.
@@ -718,6 +723,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         $this->app->tag(AdminFrontendRouteReservationContributor::class, FrontendRouteReservationContributor::TAG);
         $this->app->singleton(AdminResourceResolverContract::class, AdminResourceResolver::class);
         $this->app->singleton(AdminPermissionSynchronizerContract::class, AdminPermissionSynchronizer::class);
+        $this->app->bind(AdminExtensionFiles::class, FilamentExtensionFiles::class);
         $this->app->singleton(AdminSchemaExtensionPipeline::class);
         $this->app->singleton(ImportEntryRegistry::class);
 

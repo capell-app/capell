@@ -12,6 +12,7 @@ use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Enums\RolePreset;
 use Capell\Admin\Support\AdminRuntimeActivator;
 use Capell\Admin\Support\Permissions\HostAccountPolicies;
+use Capell\Admin\Support\Permissions\RowsUnderEarlierUserName;
 use Capell\Core\Contracts\UpgradeTaskContract;
 use Capell\Core\Data\UpgradeContext;
 use Capell\Core\Enums\Install\InstallMode;
@@ -77,6 +78,12 @@ final readonly class RefreshAdminPanelUpgradeTask implements UpgradeTaskContract
 
         if ($accounts !== null) {
             $context->addNote($accounts);
+        }
+
+        $earlierName = RowsUnderEarlierUserName::notice();
+
+        if ($earlierName !== null) {
+            $context->addNote($earlierName);
         }
 
         $this->call('filament:clear-cached-components');

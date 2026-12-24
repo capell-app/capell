@@ -9,6 +9,7 @@ use Capell\Admin\Enums\SettingsSectionEnum;
 use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Filament\Pages\DashboardToolsPage;
 use Capell\Admin\Filament\Pages\ExtensionsPage;
+use Capell\Admin\Filament\Pages\PeoplePage;
 use Capell\Admin\Filament\Pages\SettingsPage;
 use Capell\Admin\Filament\Pages\SiteHealthPage;
 use Capell\Admin\Filament\Pages\TranslationBoardPage;
@@ -26,7 +27,7 @@ use ReflectionClass;
  * The one rule for which screens the Website and Settings groups of the sidebar show, and which are
  * reached from the Settings screen instead.
  *
- * Website holds what an editor uses in a normal week. Settings holds the five screens below. Every
+ * Website holds what an editor uses in a normal week. Settings holds the screens below. Every
  * other screen of those two groups is listed on the Settings screen, under a plain heading. The
  * site's own screens are never moved: its developer chose their place.
  */
@@ -37,6 +38,7 @@ final readonly class SettingsScreens
         SettingsPage::class,
         SiteResource::class,
         UserResource::class,
+        PeoplePage::class,
         ExtensionsPage::class,
         SiteHealthPage::class,
     ];
@@ -123,6 +125,19 @@ final readonly class SettingsScreens
         }
 
         return [$shown, $listed];
+    }
+
+    /**
+     * A whole group's items for the Settings screen, each with its heading.
+     *
+     * @param  list<NavigationItem>  $items
+     * @return list<array{SettingsSectionEnum, NavigationItem}>
+     */
+    public function listed(NavigationGroupEnum $group, array $items): array
+    {
+        $default = $group === NavigationGroupEnum::Design ? SettingsSectionEnum::Content : SettingsSectionEnum::RunningTheSite;
+
+        return array_map(fn (NavigationItem $item): array => [$this->namedSection($item) ?? $default, $item], $items);
     }
 
     /**

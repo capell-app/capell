@@ -66,8 +66,8 @@ final class GrantInstallUserAdminAccessAction
     }
 
     /**
-     * Nobody is a super admin in an embedded install, so the install user is given the Administrator
-     * role on every site, in Capell's own table, and the developer tools.
+     * An embedded install has no super admin role. The install user becomes Capell's owner there: Administrator
+     * on every site, in Capell's own table, with the developer tools.
      */
     private function grantAdministratorRole(Authenticatable $user, ProgressReporter $reporter): void
     {

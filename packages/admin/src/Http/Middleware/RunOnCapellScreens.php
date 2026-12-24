@@ -11,7 +11,7 @@ use Illuminate\Pipeline\Pipeline;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * In a host's panel, Capell's site scope, lockdown, admin locale and request profiling run
+ * In a host's panel, Capell's site scope, role check, lockdown, admin locale and request profiling run
  * only on Capell's own screens. The host's resources and pages keep the host's stack.
  */
 final class RunOnCapellScreens
@@ -19,6 +19,7 @@ final class RunOnCapellScreens
     /** @var list<class-string> */
     public const array MIDDLEWARE = [
         SetSitePermissionScope::class,
+        RequireCapellRole::class,
         EnforceLockdownAdminAccess::class,
         SetAdminLocale::class,
         ProfileAdminRequest::class,
