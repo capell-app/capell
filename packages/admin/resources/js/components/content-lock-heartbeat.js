@@ -982,7 +982,9 @@ export default function capellContentLockHeartbeat(config) {
                 }
                 return
             }
-            this.$wire.$set('data', data)
+            // The page editor's server puts the copy back, so the blocks it replaces leave the screen first.
+            if (this.offersOwnCopy) await this.$wire.restoreBrowserCopy(data)
+            else this.$wire.$set('data', data)
             this.restoredDraft = true
             this.$nextTick(() => {
                 this.queueLocalDraft()

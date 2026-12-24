@@ -64,8 +64,11 @@ async function open(
         autosave() {
             this.autosaves++
         },
-        $set(name, value) {
-            this[name] = value
+        $set() {
+            assert.fail('blocks still on screen would write into the copy')
+        },
+        async restoreBrowserCopy(data) {
+            this.data = data
         },
         $hook: (name, callback) => (commit = callback),
     }

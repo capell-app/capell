@@ -824,6 +824,34 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     }
 
     /**
+     * "Restore browser changes". The copy goes back here and not as an update from the browser: the editors of
+     * the blocks it replaces are still on screen then, and would write blocks without a type into the form.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function restoreBrowserCopy(array $data): void
+    {
+        $user = $this->currentUser();
+
+        if ($this->autosaveIsStale
+            || $this->opensForReading()
+            || ! $user instanceof Authenticatable
+            || ! Gate::forUser($user)->allows('update', $this->record)
+        ) {
+            return;
+        }
+
+        $this->runInRecordContext(function () use ($data): void {
+            $data = $this->withKeptImages($this->withoutAutosaveMeta($data));
+
+            if ($this->restoreRecoveredFormState($this->withUploadsBack($data, $this->data))) {
+                $this->leaveOutDeletedFiles();
+                $this->saveScratchDraft();
+            }
+        });
+    }
+
+    /**
      * Publishing, scheduling or unpublishing changes the page's status, not this
      * person's unsaved edits, so the autosave stays. Publish and Save version
      * clear it themselves, through the save.

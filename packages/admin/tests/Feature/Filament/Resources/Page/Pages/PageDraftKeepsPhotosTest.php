@@ -442,7 +442,7 @@ it('notices another tab’s save of only a photo on a record without versions', 
     expect(livePhotos($page))->toBe(['second']);
 });
 
-it('brings back a photo in a content block from the browser’s own recovery', function (bool $isAutosaved): void {
+it('brings back a photo in a content block from the browser’s own recovery', function (bool $isAutosaved, bool $byThePage): void {
     $language = Language::factory()->createOne();
     $type = Blueprint::factory()->page()->contentStructure(ContentStructure::Blocks)->create();
     $page = Page::factory()->recycle($language)->type($type)->create(['visible_from' => now()->subDay()]);
@@ -461,7 +461,8 @@ it('brings back a photo in a content block from the browser’s own recovery', f
     $isAutosaved || EditorScratchDraft::query()->delete();
 
     // Each opening gives the blocks new keys, so Livewire does not know the upload the browser names.
-    $reopened = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->set('data', $browserCopy);
+    $reopened = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
+    $byThePage ? $reopened->call('restoreBrowserCopy', $browserCopy) : $reopened->set('data', $browserCopy);
     $photo = static fn (Testable $tab): mixed => data_get(array_values(data_get($tab->instance(), $content)), '0.data.media.' . $key);
 
     expect($photo($reopened))->toBeInstanceOf(TemporaryUploadedFile::class)
@@ -470,7 +471,23 @@ it('brings back a photo in a content block from the browser’s own recovery', f
 
     $reopened->call('saveAndPublish')->assertHasNoErrors();
     expect(Media::query()->where('name', 'door')->count())->toBe(1);
-})->with(['before the autosave' => false, 'after the autosave' => true]);
+})->with(['before the autosave' => false, 'after the autosave' => true])->with([
+    'put back by the page' => true,
+    'sent by a script of an earlier version' => false,
+]);
+
+it('puts no browser copy into a page while it asks which version to use', function (): void {
+    $page = draftPhotoPage();
+    $first = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->set('data.name', 'From the first tab');
+    $page->update(['name' => 'Saved in another tab']);
+
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->assertSet('autosaveIsStale', true)
+        ->call('restoreBrowserCopy', ['name' => 'From the browser'] + $first->instance()->data)
+        ->assertSet('data.name', 'Saved in another tab');
+
+    expect(EditorScratchDraft::query()->sole()->payload['name'])->toBe('From the first tab');
+});
 
 it('leaves a page image kept as a plain file alone when its replacement has gone', function (): void {
     $page = draftPhotoPage();
