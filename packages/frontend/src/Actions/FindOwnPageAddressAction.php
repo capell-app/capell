@@ -5,12 +5,13 @@ declare(strict_types=1);
 namespace Capell\Frontend\Actions;
 
 use Capell\Core\Actions\Translations\ResolveLanguageFallbackChainAction;
+use Capell\Core\Enums\Database\DatabaseFamily;
+use Capell\Core\Facades\CapellDatabase;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Url\PageUrlSpelling;
 use Capell\Frontend\Data\OwnPageAddressData;
-use Illuminate\Database\Connection;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
@@ -121,13 +122,10 @@ final class FindOwnPageAddressAction
             return new Collection;
         }
 
-        $query = PageUrl::query();
-        $connection = $query->getConnection();
-
         // MySQL's own comparison ignores case already, and can use the index on the address.
-        $comparesWithoutCase = $connection instanceof Connection && in_array($connection->getDriverName(), ['mysql', 'mariadb'], true);
+        $comparesWithoutCase = in_array(CapellDatabase::for(new PageUrl)->family(), [DatabaseFamily::MySql, DatabaseFamily::MariaDb], true);
 
-        return $query
+        return PageUrl::query()
             ->where('site_id', $site->getKey())
             ->whereIn('language_id', ResolveLanguageFallbackChainAction::run($language))
             ->when(
