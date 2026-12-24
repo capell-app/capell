@@ -27,6 +27,8 @@ the `Update Changelog` workflow.
     - A User model that does not implement Filament's `FilamentUser` works on a local machine, as it does in Filament. The installer's health check counts people with a Capell role, so a new install no longer stops there.
 - Where roles are kept per site, the header and the Tools menu on small screens offer every site a person has a role on.
 - Admin pages recover within five minutes, not an hour, when the notifications table is removed by hand.
+- Turning an extension off also turns off its web addresses on a site that saves its routes with `route:cache`. They kept answering until the next deployment. Capell now clears the saved routes when an extension is uninstalled or disabled, as it already did when one is installed, and says so if it cannot.
+- After `composer remove`, Capell deletes the files a removed package had left for the web server to hand out without PHP, such as stored copies of whole pages, when the package has noted where they are. It names any it cannot delete.
 - "Set up your site" makes its pages on a site where a package has two pages with the same address, such as Blog's archive and author pages. It stopped with an error and made nothing.
 - On MySQL the areas of a layout keep the order you give them. MySQL sorts named entries when it stores them, so a new order was lost on save. Each area now stores its position, and code that reads or writes `containers` sees the same array as before. Reverting a layout from the activity log brings the order back too. Layouts stored earlier keep the order they have now until they are saved.
 - On MySQL an unsaved page draft brings back its blocks and rows in the order they had.

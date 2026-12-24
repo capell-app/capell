@@ -24,6 +24,8 @@ use Capell\Core\Tests\Support\Stubs\FakeMigrationFilesystem;
 use Capell\Core\Tests\Support\UninstallPackageActionDataDeleter;
 use Capell\Core\Tests\Support\UninstallPackageLifecycleAction;
 use Capell\Core\ThemeStudio\Settings\ThemeStudioSettings;
+use Illuminate\Foundation\Console\ClosureCommand;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
@@ -617,4 +619,46 @@ function bindSuccessfulComposerRemoveProcess(string $packageName, ?Closure $befo
         ->andReturn($process);
 
     app()->instance(ProcessFactoryInterface::class, $factory);
+}
+
+it('stops saved routes answering for a package that has been turned off', function (string $way): void {
+    CapellCore::registerPackage('vendor/with-routes', PackageTypeEnum::Plugin, version: '1.0.0');
+    CapellCore::markPackageInstalled('vendor/with-routes');
+    $package = CapellCore::getPackage('vendor/with-routes');
+    $routes = savedRoutesFile();
+
+    try {
+        $way === 'disabled' ? DisablePackageAction::run($package) : UninstallPackageAction::run($package);
+
+        expect($routes)->not->toBeFile();
+    } finally {
+        File::delete($routes);
+    }
+})->with(['disabled', 'uninstalled']);
+
+it('says so when the saved routes cannot be cleared, and still tells everybody the package is off', function (): void {
+    Event::fake([PackageUninstalled::class]);
+    CapellCore::registerPackage('vendor/with-routes', PackageTypeEnum::Plugin, version: '1.0.0');
+    CapellCore::markPackageInstalled('vendor/with-routes');
+    $routes = savedRoutesFile();
+    Artisan::registerCommand(new ClosureCommand('route:clear', static fn (): int => 1));
+
+    try {
+        expect(static fn () => UninstallPackageAction::run(CapellCore::getPackage('vendor/with-routes')))
+            ->toThrow(RuntimeException::class, 'its web addresses still answer')
+            ->and(CapellCore::isPackageInstalled('vendor/with-routes'))->toBeFalse();
+        Event::assertDispatched(PackageUninstalled::class);
+    } finally {
+        File::delete($routes);
+    }
+});
+
+/** A saved route file where this application looks for it. */
+function savedRoutesFile(): string
+{
+    $path = app()->getCachedRoutesPath();
+    File::ensureDirectoryExists(dirname($path));
+    File::put($path, '<?php');
+
+    return $path;
 }

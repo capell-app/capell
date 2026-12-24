@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Core\Actions;
 
+use Capell\Core\Actions\RuntimeRefresh\ForgetRoutesOfInactivePackageAction;
 use Capell\Core\Actions\RuntimeRefresh\RestartQueueWorkersAction;
 use Capell\Core\Data\PackageData;
 use Capell\Core\Enums\ListenerEnum;
@@ -102,8 +103,14 @@ class UninstallPackageAction
     {
         CapellCore::markPackageUninstalled($package->name);
         RestartQueueWorkersAction::run();
-        CapellCore::clearCachedComponents();
-        CapellCore::subscriberManager()->notifySubscribers(ListenerEnum::PackageUninstalled, $package);
-        Event::dispatch(new PackageUninstalled($package));
+
+        try {
+            ForgetRoutesOfInactivePackageAction::run();
+        } finally {
+            // The package is off either way, so everybody who tidies up after it still has to hear.
+            CapellCore::clearCachedComponents();
+            CapellCore::subscriberManager()->notifySubscribers(ListenerEnum::PackageUninstalled, $package);
+            Event::dispatch(new PackageUninstalled($package));
+        }
     }
 }

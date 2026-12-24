@@ -21,6 +21,7 @@ return [
         'install_action' => 'Runs the install Action :action.',
         'nothing_declared' => 'Declares no migrations and no install command or Action.',
     ],
+    'public_files_left' => 'These files of an extension that is no longer installed could not be deleted, and your web server may still show them to visitors: :paths. Check the folder permissions, then delete them.',
     'quarantine' => [
         'unavailable' => 'Quarantine state unavailable. Restore access to the quarantine store before enabling extensions.',
         'doctor' => ':package is quarantined after :failing failed verification; quarantined with it: :set',
