@@ -36,6 +36,7 @@ use Capell\Core\Support\Publishing\PageReviewGuard;
 use Capell\Core\Support\Publishing\PublishAbility;
 use Capell\Core\Support\Publishing\ReviewableRecords;
 use Carbon\CarbonImmutable;
+use Closure;
 use Filament\Actions\Action;
 use Filament\Actions\Concerns\InteractsWithActions;
 use Filament\Actions\Contracts\HasActions;
@@ -116,7 +117,7 @@ final class PublishStatusPanel extends Component implements HasActions, HasSchem
 
         throw_unless($record instanceof Publishable, InvalidArgumentException::class, 'Publish readiness requires a publishable record.');
 
-        return BuildPublishReadinessAction::run($record);
+        return $this->inRecordContext(static fn (): PublishReadinessData => BuildPublishReadinessAction::run($record));
     }
 
     /**
@@ -141,7 +142,7 @@ final class PublishStatusPanel extends Component implements HasActions, HasSchem
             'fix' => $this->blockerFix($check),
         ], $checks));
 
-        $findings = BuildPublishingReadinessReportAction::make()->criticalFindings([$record->getKey()])[$record->getKey()] ?? [];
+        $findings = $this->inRecordContext(static fn (): array => BuildPublishingReadinessReportAction::make()->criticalFindings([$record->getKey()]))[$record->getKey()] ?? [];
 
         foreach ($findings as $finding) {
             $check = (string) ($finding->evidence['check'] ?? '');
@@ -483,6 +484,23 @@ final class PublishStatusPanel extends Component implements HasActions, HasSchem
             'publishing.translation.missing' => __('capell-admin::publish_panel.blocker_next_translation_missing'),
             default => $askEditor,
         };
+    }
+
+    /**
+     * A copy staged for review has its translations and addresses in its workspace, and looks
+     * without any from outside it.
+     *
+     * @template TReturn
+     *
+     * @param  Closure(): TReturn  $callback
+     * @return TReturn
+     */
+    private function inRecordContext(Closure $callback): mixed
+    {
+        /** @var class-string<Model> $class */
+        $class = $this->recordClass;
+
+        return PageReviewGuard::runForRecordKey($class, $this->recordId, $callback);
     }
 
     private function record(): Model
