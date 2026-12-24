@@ -115,7 +115,12 @@ final class PeoplePage extends Page implements HasTable
                     ->description(fn (RoleAssignment $record): ?string => $this->emailOf($this->personFor($record)))
                     ->searchable(query: fn (Builder $query, string $search): Builder => $query->whereIn(
                         'assignable_id',
-                        $this->matching($search)->get()->map(static fn (User $person): string => (string) $person->getKey())->all(),
+                        // Among people with a role only: the application may have any number of accounts that match.
+                        $this->matching($search)
+                            ->whereKey($this->rules()->visibleTo($this->actor())->distinct()->pluck('assignable_id')->all())
+                            ->get()
+                            ->map(static fn (User $person): string => (string) $person->getKey())
+                            ->all(),
                     )),
                 TextColumn::make('template')
                     ->label(__('capell-admin::people.role'))
@@ -223,7 +228,7 @@ final class PeoplePage extends Page implements HasTable
         return Action::make('changeRole')
             ->label(__('capell-admin::people.change'))
             ->icon(Heroicon::OutlinedPencilSquare)
-            ->visible(fn (RoleAssignment $record): bool => $this->personFor($record) instanceof User && $this->rules()->mayTakeAway($this->actor(), $record))
+            ->visible(fn (RoleAssignment $record): bool => $this->personFor($record) instanceof User && $this->rules()->mayChange($this->actor(), $record))
             ->modalHeading(fn (RoleAssignment $record): string => (string) __('capell-admin::people.change_heading', ['name' => $this->nameOf($record)]))
             ->fillForm(static fn (RoleAssignment $record): array => ['role' => $record->template->value])
             ->schema([$this->roleField()])
@@ -356,8 +361,7 @@ final class PeoplePage extends Page implements HasTable
         $columns = array_intersect(['name', 'email'], $person->getConnection()->getSchemaBuilder()->getColumnListing($person->getTable()));
 
         return $person->newQuery()
-            ->whereAny(array_values($columns), 'like', '%' . addcslashes($search, '%_\\') . '%')
-            ->limit(self::PEOPLE_FOUND);
+            ->whereAny(array_values($columns), 'like', '%' . addcslashes($search, '%_\\') . '%');
     }
 
     /**

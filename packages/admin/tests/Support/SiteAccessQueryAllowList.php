@@ -117,7 +117,11 @@ final class SiteAccessQueryAllowList
             // The one origin of the people screen's list, narrowed in the next statement to the actor's own sites.
             'packages/admin/src/Support/Users/CapellRoleRules.php' => ['visibleTo|' . RoleAssignment::class . '::query()->whereIn(\'template\', $known)'],
             // Locks one role the caller was already allowed to change, by its own key.
-            'packages/admin/src/Actions/Embedded/ChangeCapellRoleAction.php' => ['handle|' . RoleAssignment::class . '::query()->lockForUpdate()->find($assignment->getKey())'],
+            // The second asks only whether the same person holds a role on any site at all, to know whether the last one went.
+            'packages/admin/src/Actions/Embedded/ChangeCapellRoleAction.php' => [
+                'handle|' . RoleAssignment::class . '::query()->lockForUpdate()->find($assignment->getKey())',
+                'switchDeveloperToolsOffWithTheLastRole|' . RoleAssignment::class . "::query()->whereIn('assignable_type', " . HostUserType::class . "::namesFor(\$person))->where('assignable_id', (string) \$person->getKey())->lockForUpdate()->first()",
+            ],
             // An installation-wide health check that counts rows and reads none.
             'packages/admin/src/Support/Permissions/RowsUnderEarlierUserName.php' => ['counts|' . DB::class . '::table($table)->where($column, ' . HostUserType::class . '::EARLIER_NAME)->count()'],
             // Accounts are installation-wide. This is the one origin of the picker and

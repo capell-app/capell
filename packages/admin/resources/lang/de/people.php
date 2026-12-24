@@ -25,7 +25,7 @@ return [
     'change_heading' => 'Ändern, was :name tun darf',
     'take_away' => 'Rolle entziehen',
     'take_away_heading' => ':name diese Rolle entziehen?',
-    'take_away_description' => 'Das Konto in dieser Anwendung und alle anderen Rollen bleiben bestehen. Nichts, was die Person geschrieben hat, wird gelöscht.',
+    'take_away_description' => 'Das Konto in dieser Anwendung und alle anderen Rollen bleiben bestehen. Ist dies die letzte Rolle, werden auch die Entwicklerwerkzeuge ausgeschaltet. Nichts, was die Person geschrieben hat, wird gelöscht.',
     'developer_tools_on' => 'Entwicklerwerkzeuge anzeigen',
     'developer_tools_off' => 'Entwicklerwerkzeuge ausblenden',
     'developer_tools_on_description' => 'Die Person kann dann Einstellungen, Erweiterungen, Themes und die anderen gemeinsamen Bereiche öffnen. Mit der Administratorrolle auf allen Websites darf sie alles, was Sie dürfen, auch Websites und Personen hinzufügen.',

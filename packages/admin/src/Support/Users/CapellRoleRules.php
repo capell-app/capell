@@ -88,6 +88,12 @@ final readonly class CapellRoleRules
         return $site instanceof Site && $this->runsWith($actor, RolePreset::from($assignment->template->value), $site);
     }
 
+    /** A role on a site that has been deleted can only be taken away: there is no site to give another one on. */
+    public function mayChange(User $actor, RoleAssignment $assignment): bool
+    {
+        return ($assignment->site_id === null || $assignment->site instanceof Site) && $this->mayTakeAway($actor, $assignment);
+    }
+
     /**
      * The roles somebody may see: all of them for the owner, those on their own sites for an Administrator.
      *

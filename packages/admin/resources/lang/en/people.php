@@ -25,7 +25,7 @@ return [
     'change_heading' => 'Change what :name can do',
     'take_away' => 'Take role away',
     'take_away_heading' => 'Take this role away from :name?',
-    'take_away_description' => 'They keep their account in this application and any other role they have. Nothing they wrote is deleted.',
+    'take_away_description' => 'They keep their account in this application and any other role they have. If this is their last role, their developer tools are switched off too. Nothing they wrote is deleted.',
     'developer_tools_on' => 'Show developer tools',
     'developer_tools_off' => 'Hide developer tools',
     'developer_tools_on_description' => 'They will be able to open Settings, Extensions, Themes and the other screens every site shares. With the Administrator role on every site, they can do everything you can, including adding sites and people.',

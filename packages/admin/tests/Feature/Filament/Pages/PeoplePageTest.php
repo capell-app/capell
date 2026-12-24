@@ -12,11 +12,13 @@ use Capell\Admin\Actions\Embedded\SwitchDeveloperToolsAction;
 use Capell\Admin\Actions\Sites\SyncSitePermissionsAction;
 use Capell\Admin\Data\SitePermissions\SyncSitePermissionsData;
 use Capell\Admin\Enums\RolePreset;
+use Capell\Admin\Filament\Pages\ExtensionsPage;
 use Capell\Admin\Filament\Pages\PeoplePage;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Filament\Resources\Sites\Pages\EditSite;
 use Capell\Admin\Support\Notifications\NotificationBell;
 use Capell\Admin\Tests\Support\HostPanelTestCase;
+use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Enums\Permissions\RoleTemplate;
 use Capell\Core\Models\RoleAssignment;
 use Capell\Core\Models\Site;
@@ -65,6 +67,62 @@ final class PeoplePageTest extends HostPanelTestCase
         Livewire::test(PeoplePage::class)->callTableAction('takeAway', $changed);
         $this->assertTrue($this->rolesOf($newcomer)->isEmpty());
         $this->assertSame($before, $this->hostRoleTables());
+        $this->assertFalse(DeveloperTools::switchedOnFor($newcomer->refresh()));
+        $this->nextRequestAs($newcomer);
+        $this->get(ExtensionsPage::getUrl(panel: 'backoffice'))->assertForbidden();
+    }
+
+    public function test_developer_tools_stay_on_while_another_role_is_held(): void
+    {
+        [$first, $second] = Site::factory()->count(2)->create()->all();
+        $owner = $this->owner();
+        $person = $this->withCapellRole(RoleTemplate::Editor, $first);
+        resolve(UserAccess::class)->assignOnSite($person, $second, RoleTemplate::Author->value);
+        $person->forceFill([DeveloperTools::COLUMN => true])->save();
+        $roles = $this->rolesOf($person);
+
+        ChangeCapellRoleAction::run($owner, $roles->firstOrFail(), RolePreset::Author);
+        ChangeCapellRoleAction::run($owner, $this->rolesOf($person)->firstOrFail(), null);
+        $this->assertTrue(DeveloperTools::switchedOnFor($person->refresh()));
+
+        ChangeCapellRoleAction::run($owner, $this->rolesOf($person)->sole(), null);
+        $this->assertFalse(DeveloperTools::switchedOnFor($person->refresh()));
+    }
+
+    public function test_a_role_on_a_deleted_site_can_only_be_taken_away(): void
+    {
+        $site = Site::factory()->createOne();
+        $person = $this->withCapellRole(RoleTemplate::Author, $site);
+        $owner = $this->owner();
+        $site->delete();
+        $held = $this->rolesOf($person)->sole();
+        $this->actingAs($owner);
+
+        foreach ([RolePreset::Editor, RolePreset::Author] as $role) {
+            $this->assertRefused(static fn () => ChangeCapellRoleAction::run($owner, $held, $role));
+            $this->assertSame([[RoleTemplate::Author, $site->getKey()]], $this->rolesOf($person)->map(static fn (RoleAssignment $row): array => [$row->template, $row->site_id])->all());
+        }
+
+        Livewire::test(PeoplePage::class)
+            ->assertTableActionHidden('changeRole', $held)
+            ->assertTableActionVisible('takeAway', $held)
+            ->callTableAction('takeAway', $held);
+        $this->assertTrue($this->rolesOf($person)->isEmpty());
+    }
+
+    public function test_a_search_finds_somebody_with_a_role_among_many_accounts_without_one(): void
+    {
+        foreach (range(1, 60) as $number) {
+            $this->member('Anna Customer ' . $number);
+        }
+
+        $colleague = $this->withCapellRole(RoleTemplate::Author, Site::factory()->createOne(), 'Anna Colleague');
+        $this->actingAs($this->owner());
+
+        Livewire::test(PeoplePage::class)
+            ->searchTable('anna')
+            ->assertCanSeeTableRecords($this->rolesOf($colleague))
+            ->assertCountTableRecords(1);
     }
 
     public function test_the_owner_gives_a_role_on_every_site(): void

@@ -546,7 +546,7 @@ HTML Cache, Layout Builder, Payments and Publishing Studio have migrations of th
 
 Your application stores its people under the name of their model, such as `App\Models\User`, in columns like `model_has_roles.model_type`. Capell 1.0.98 and 1.0.99 changed that name to `User` while they were in your panel. Capell now leaves the name alone, so the roles your application gave before are found again. Capell still reads its own records under both names.
 
-Roles, notifications or tokens your application stored while one of those releases was installed have the name `User`, and your application no longer finds them. `php artisan capell:upgrade` and `php artisan capell:doctor` name the columns and count the rows. Capell does not change them, because they are yours. If a person got the same role again in the meantime, delete the double first. Then, with a backup, run this for each column the doctor names, with the name of your own model:
+Roles, notifications or tokens your application stored while one of those releases was installed have the name `User`, and your application no longer finds them. Somebody your application made an administrator in that time, for example, does not have that role after the upgrade until you run the statement below. `php artisan capell:upgrade` and `php artisan capell:doctor` name the columns and count the rows. Capell does not change them, because they are yours. If a person got the same role again in the meantime, delete the double first. Then, with a backup, run this for each column the doctor names, with the name of your own model:
 
 ```sql
 UPDATE model_has_roles SET model_type = 'App\\Models\\User' WHERE model_type = 'User';
