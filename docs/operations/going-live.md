@@ -85,6 +85,14 @@ resolve will not serve, and its pages cannot generate URLs.
 Capell assumes HTTPS. `APP_URL` should be `https://` from the start; the installer's
 `--url` flag takes the canonical HTTPS URL.
 
+Links in account emails (password reset, email verification, invitation, sign-in link) use
+the address the person was at when it is `APP_URL`, `CAPELL_ADMIN_DOMAIN`, a panel's own
+domain, an active site domain or the domain your routes give your own `password.reset` or
+`verification.verify` page. At any other address they use `APP_URL`, and a port that none of
+these name is left out. [Site Health](site-health.md) says so under **Server checks**. If
+people open the admin at another address or port, set `APP_URL` to it or add it as a domain
+of a site.
+
 ### On a host you administer
 
 Issue a certificate with Certbot, which edits the nginx configuration and installs a

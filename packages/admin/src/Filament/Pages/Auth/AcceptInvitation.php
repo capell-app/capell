@@ -7,6 +7,7 @@ namespace Capell\Admin\Filament\Pages\Auth;
 use Capell\Admin\Actions\Users\AcceptUserInvitationAction;
 use Capell\Admin\Http\Middleware\RequireUnalteredLink;
 use Capell\Admin\Http\Middleware\SendNoReferrer;
+use Capell\Admin\Support\Auth\AccountLinkAddress;
 use Capell\Admin\Support\Users\InvitationPasswordBroker;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
@@ -69,11 +70,11 @@ class AcceptInvitation extends SimplePage
     {
         $panel = self::panel();
 
-        return URL::temporarySignedRoute(
+        return resolve(AccountLinkAddress::class)->trusted(URL::temporarySignedRoute(
             $panel->generateRouteName(self::ROUTE_NAME),
             now()->addMinutes(InvitationPasswordBroker::expiresInMinutes()),
             ['token' => $token, 'email' => $email],
-        );
+        ));
     }
 
     public function mount(): void

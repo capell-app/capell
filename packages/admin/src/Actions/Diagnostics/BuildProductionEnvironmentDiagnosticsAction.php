@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Actions\Diagnostics;
 
 use Capell\Admin\Data\Diagnostics\DiagnosticCheckData;
+use Capell\Admin\Support\Auth\AccountLinkAddress;
 use Capell\Core\Enums\PackageCacheState;
 use Capell\Core\Enums\SchemaProbeResult;
 use Capell\Core\Models\CapellExtension;
@@ -92,6 +93,15 @@ final class BuildProductionEnvironmentDiagnosticsAction
                 label: (string) __('capell-admin::diagnostics.app_url'),
                 detail: (string) __('capell-admin::diagnostics.app_url_invalid'),
                 remediation: (string) __('capell-admin::diagnostics.app_url_remediation'),
+            );
+        }
+
+        if (resolve(AccountLinkAddress::class)->recentlyMoved()) {
+            return new DiagnosticCheckData(
+                status: 'amber',
+                label: (string) __('capell-admin::diagnostics.app_url'),
+                detail: (string) __('capell-admin::diagnostics.app_url_account_links', ['url' => $appUrl]),
+                remediation: (string) __('capell-admin::diagnostics.app_url_account_links_remediation'),
             );
         }
 
