@@ -38,7 +38,7 @@ Use **Add theme** for all new theme entry points:
 - **Create from installed package** creates a theme from a registered package/local `ThemeDefinitionData`.
 - **Search marketplace** is reserved for Marketplace installs when that package is present.
 
-When you create a theme from a package definition, the first preset is automatically selected as the active preset, so the theme can be customised, previewed, and applied immediately. Creating a theme does not make it the global default; you still use **Apply theme** to activate it. Themes with diagnostics errors stay blocked until the missing parent, renderer, or preset problem is fixed.
+When you create a theme from a package definition, the first preset is automatically selected as the active preset, so the theme can be customised, previewed, and applied immediately. Creating a theme does not change any site; you still use **Apply theme** to activate it. Themes with diagnostics errors stay blocked until the missing parent, renderer, or preset problem is fixed.
 
 ## Customise
 
@@ -64,14 +64,16 @@ Once satisfied, you can return to customise, change the preset, and preview agai
 
 ## Apply
 
-Use **Apply theme** to make a theme live across your site(s). Choose whether to apply the theme to all sites (as the global default) or to specific sites.
+Use **Apply theme** to make a theme live. The dialog opens on **Sites I choose**, and a site that is the only one is already chosen.
 
 Applying a theme makes it live for the selected sites and clears the relevant caches automatically. The change takes effect immediately—visitors will see the new theme on their next page load.
 
-| Scope          | Effect                                                                                            |
-| -------------- | ------------------------------------------------------------------------------------------------- |
-| Global default | Make this theme the default for all sites. Only site admins with global permissions can use this. |
-| Selected sites | Apply this theme to only the selected sites. Other sites keep their current theme.                |
+| Where to use it        | Effect                                                                                                             |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Sites I choose         | Visitors of these sites see the theme. Other sites keep theirs.                                                    |
+| Only sites I add later | New sites start with this theme. No site you already have changes. Only admins who manage every site can use this. |
+
+A card says **Active** when one of your sites uses the theme, and **For new sites** when it is the default.
 
 Site-scoped admins can only apply themes to sites they manage.
 

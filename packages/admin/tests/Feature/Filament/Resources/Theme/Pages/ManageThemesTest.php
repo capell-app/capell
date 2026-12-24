@@ -11,6 +11,7 @@ use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Enums\Themes\ThemeActivationScope;
 use Capell\Admin\Filament\Components\Tables\Actions\ReplicateAction;
 use Capell\Admin\Filament\Resources\Themes\Pages\ManageThemes;
+use Capell\Admin\Support\Themes\ThemeLibraryRuntime;
 use Capell\Core\Actions\CreateThemeAction;
 use Capell\Core\Enums\DefaultColorEnum;
 use Capell\Core\Models\Blueprint;
@@ -904,6 +905,61 @@ it('can apply a theme globally from the theme table actions', function (): void 
 
     expect($selectedTheme->refresh()->default)->toBeTrue()
         ->and($activeTheme->refresh()->default)->toBeFalse();
+});
+
+it("applies a theme to the owner's site when they confirm the dialog as it opens", function (): void {
+    // Bug caught: the first choice only set the theme for new sites, so visitors saw no change.
+    $currentTheme = Theme::factory()->createOne(['default' => true]);
+    $selectedTheme = Theme::factory()->createOne(['default' => false]);
+    registerManageThemesDefinition($selectedTheme);
+    $site = Site::factory()->theme($currentTheme)->create();
+
+    Livewire::test(ManageThemes::class)
+        ->mountAction(TestAction::make('applyTheme')->table($selectedTheme))
+        ->assertSchemaStateSet([
+            'scope' => ThemeActivationScope::SelectedSites->value,
+            'site_ids' => [$site->getKey()],
+        ])
+        ->callMountedAction()
+        ->assertHasNoFormErrors();
+
+    expect($site->refresh()->theme_id)->toBe($selectedTheme->getKey())
+        ->and($currentTheme->refresh()->default)->toBeTrue();
+});
+
+it('asks which site to use when there is more than one', function (): void {
+    $currentTheme = Theme::factory()->createOne(['default' => true]);
+    $selectedTheme = Theme::factory()->createOne(['default' => false]);
+    registerManageThemesDefinition($selectedTheme);
+    $sites = Site::factory()->theme($currentTheme)->count(2)->create();
+
+    Livewire::test(ManageThemes::class)
+        ->callAction(TestAction::make('applyTheme')->table($selectedTheme))
+        ->assertHasFormErrors(['site_ids']);
+
+    expect($sites->map->refresh()->pluck('theme_id')->unique()->all())->toBe([$currentTheme->getKey()]);
+});
+
+it('calls a theme active only when a site uses it', function (): void {
+    // Bug caught: the theme kept for new sites was called "Active" while no visitor saw it.
+    $usedTheme = Theme::factory()->createOne(['name' => 'Used theme', 'default' => false]);
+    $newSitesTheme = Theme::factory()->createOne(['name' => 'New sites theme', 'default' => true]);
+    Site::factory()->theme($usedTheme)->create();
+
+    $cards = [];
+    foreach ([$usedTheme, $newSitesTheme] as $theme) {
+        $card = resolve(ThemeLibraryRuntime::class)->installedCard($theme->refresh());
+        $cards[$theme->name] = ['active' => $card->active, 'defaultForNewSites' => $card->defaultForNewSites];
+    }
+
+    expect($cards)->toBe([
+        'Used theme' => ['active' => true, 'defaultForNewSites' => false],
+        'New sites theme' => ['active' => false, 'defaultForNewSites' => true],
+    ]);
+
+    Livewire::test(ManageThemes::class)
+        ->assertSeeText(__('capell-admin::theme-library.labels.active'))
+        ->assertSeeText(__('capell-admin::theme-library.labels.default_for_new_sites'));
 });
 
 it('tells the editor what visitors will see before a theme is applied', function (): void {
