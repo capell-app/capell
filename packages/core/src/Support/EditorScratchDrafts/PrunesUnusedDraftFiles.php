@@ -5,10 +5,11 @@ declare(strict_types=1);
 namespace Capell\Core\Support\EditorScratchDrafts;
 
 use Capell\Core\Models\EditorScratchDraft;
+use Capell\Core\Models\PageDraft;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Filesystem\Filesystem;
 
-/** Files kept beside editor scratch drafts, each under a name that only its draft holds. */
+/** Files kept beside a person's own drafts and a page's shared one, each under a name that only its drafts hold. */
 trait PrunesUnusedDraftFiles
 {
     abstract private function disk(): Filesystem;
@@ -25,7 +26,13 @@ trait PrunesUnusedDraftFiles
                 continue;
             }
 
-            if (EditorScratchDraft::query()->whereLike('payload', '%' . basename((string) $path) . '%')->exists()) {
+            $name = '%' . basename((string) $path) . '%';
+
+            if (EditorScratchDraft::query()->whereLike('payload', $name)->exists()) {
+                continue;
+            }
+
+            if (PageDraft::query()->whereLike('parts', $name)->exists()) {
                 continue;
             }
 

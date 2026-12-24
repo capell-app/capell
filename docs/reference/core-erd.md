@@ -107,6 +107,7 @@ The extension and marketplace tables intentionally use stable string keys such a
 | `asset_attachments.related_*` / `asset_*`                    | Polymorphic         | Joins an owning record to an attached asset record.                                         |
 | `content_graph_edges.source_*` / `target_*`                  | Logical polymorphic | Derived graph edges for impact analysis, scoped optionally by site/language.                |
 | `content_locks.model_*`                                      | Logical polymorphic | One active lock per model record.                                                           |
+| `page_drafts.record_*`                                       | Logical polymorphic | One draft per page or page-like record; the public site never reads it.                     |
 | `deletion_batches.root_*` / `deletion_batch_records.model_*` | Logical polymorphic | Tracks restore groups without coupling to package tables.                                   |
 
 Page soft deletion records the live subtree in these batch tables before deleting

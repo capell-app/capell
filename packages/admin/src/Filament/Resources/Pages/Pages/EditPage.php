@@ -3128,10 +3128,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         }
 
         $people = NamePagePublishersAction::run($this->record);
-        $details = [
-            'time' => $newest->saved_at->diffForHumans(),
-            'until' => DisplayDate::date($drafts->min('expires_at')),
-        ];
+        $details = ['time' => $newest->saved_at->diffForHumans()];
 
         return [
             Callout::make(__('capell-admin::scratch_drafts.kept_title'))

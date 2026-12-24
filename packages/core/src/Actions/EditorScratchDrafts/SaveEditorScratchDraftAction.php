@@ -20,6 +20,9 @@ final class SaveEditorScratchDraftAction
 
     public const int DEFAULT_TTL_MINUTES = 60 * 24 * 7;
 
+    /** For words somebody typed on a page that exists: they stay until that person uses or deletes them. */
+    public const int KEPT_TTL_MINUTES = 60 * 24 * 365 * 5;
+
     /**
      * @param  array<string, mixed>  $payload
      */
