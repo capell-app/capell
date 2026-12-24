@@ -92,7 +92,7 @@ final class EmbeddedHostRolesTest extends HostPanelTestCase
         $this->assertSame([GuidedSetup::class], array_keys(array_filter($this->answers(), static fn (int $status): bool => $status !== 200)));
     }
 
-    /** The application's own rule lets its super admin do everything. With an Author's role in Capell they are an Author. */
+    /** What somebody may do in Capell follows their role in Capell, whatever their role in the application is. */
     public function test_the_applications_super_admin_does_in_capell_what_their_capell_role_allows(): void
     {
         $site = Site::factory()->createOne();

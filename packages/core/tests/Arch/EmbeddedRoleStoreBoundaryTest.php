@@ -66,8 +66,8 @@ it("asks nobody's user model for a role or a permission directly", function (): 
 });
 
 /*
- * The Gate asks the application's own rules first, and an application may let its super admin do everything. A
- * permission name of Capell's is therefore asked of CapellAbility. A policy question about a record stays with the Gate.
+ * CapellAbility answers for one of Capell's permission names in both kinds of install. A policy question about a
+ * record stays with the Gate.
  */
 const CAPELL_PERMISSION_ASKED_OF_THE_GATE = '/(?:->can(?:Any|not)?|->cannot|->allows|->denies|->authorize|Gate::(?:allows|denies|check|any|none|authorize)|@can(?:any|not)?)\(\s*\[?\s*(?:[\'"][A-Za-z_]+:[A-Z]|\\\\?\w*Permission::|\w+::\w*PERMISSION\b|\$\w*[pP]ermission(?:->value|->name\(\))?\s*\))/';
 
