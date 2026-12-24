@@ -6,6 +6,7 @@ namespace Capell\Core\Support\PackageRegistry;
 
 use Capell\Core\Support\Composer\ComposerAutoloaderReloader;
 use Capell\Core\Support\Composer\ComposerLockPackages;
+use Illuminate\Contracts\Foundation\Application;
 use Throwable;
 
 /**
@@ -39,6 +40,17 @@ final class UnloadablePackages
         private readonly bool $inspecting = false,
     ) {}
 
+    /** One for each application, whoever asks first. With runtime roles that is Laravel's own package list. */
+    public static function of(Application $application): self
+    {
+        $application->singletonIf(self::class, static fn (): self => new self(
+            $application->basePath(),
+            $application->bootstrapPath('cache'),
+        ));
+
+        return $application->make(self::class);
+    }
+
     /**
      * @param  list<string>  $providers  the package's service providers, when it is one of them that cannot be loaded
      * @param  array<array-key, mixed>|null  $savedList  the packages that worked in this folder before; null when none were saved
@@ -71,7 +83,7 @@ final class UnloadablePackages
             return false;
         }
 
-        if (! $this->inspecting && ($savedList === null || isset($savedList[$package]))) {
+        if (! $this->inspecting && ($locked === null || $savedList === null || isset($savedList[$package]))) {
             return false;
         }
 

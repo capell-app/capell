@@ -167,7 +167,7 @@ final readonly class PackageRegistryBootstrapper
         throw_unless(is_array($cached), InvalidManifestException::class, 'Cached Capell package manifest must return an array.');
 
         $manifests = [];
-        $unloadable = $this->app->make(UnloadablePackages::class);
+        $unloadable = UnloadablePackages::of($this->app);
 
         foreach ($cached as $name => $entry) {
             $path = is_array($entry) ? ($entry['installPath'] ?? null) : null;

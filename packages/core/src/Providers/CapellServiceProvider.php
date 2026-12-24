@@ -424,17 +424,12 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
         $this->app->scoped(PublicReadRequestMemo::class);
         // Receipts handed to an install command, held for that command's process only.
         $this->app->scoped(InstallReceipts::class);
-        // An application with runtime roles already has it, because Laravel's own package list asks it first.
-        $this->app->singletonIf(UnloadablePackages::class, static fn (Application $app): UnloadablePackages => new UnloadablePackages(
-            $app->basePath(),
-            $app->bootstrapPath('cache'),
-        ));
         // Resolved each time, so the paths follow the application's current base and bootstrap paths.
         $this->app->bind(PackageCacheFreshness::class, static fn (Application $app): PackageCacheFreshness => new PackageCacheFreshness(
             $app->make(Filesystem::class),
             $app->basePath(),
             $app->bootstrapPath('cache'),
-            $app->make(UnloadablePackages::class),
+            UnloadablePackages::of($app),
         ));
         Event::listen(DiagnosingHealth::class, FailHealthRouteWhenPackageCacheIsStale::class);
         Event::listen(QueryExecuted::class, GlobalAdminRequestState::recordWrite(...));

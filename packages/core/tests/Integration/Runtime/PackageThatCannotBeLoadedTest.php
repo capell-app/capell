@@ -135,6 +135,14 @@ it('stops the request when there is no usable lock file to go by', function (?st
     expect(fn (): array => providersOfOneRequest($this->root))->toThrow(Throwable::class, $this->provider);
 })->with(['none' => null, 'a damaged one' => '{"packages": [', 'one without packages' => '{}']);
 
+it('stops the request over a package that is new to the folder when there is no lock file', function (): void {
+    installedByComposer($this->root, ['vendor/other'], $this->provider);
+    providersOfOneRequest($this->root);
+    installedByComposer($this->root, [CHECKING_PACKAGE, 'vendor/other'], $this->provider);
+
+    expect(fn (): array => providersOfOneRequest($this->root))->toThrow(Throwable::class, $this->provider);
+});
+
 it('keeps stopping requests over a package that worked here before', function (): void {
     installedByComposer($this->root, [CHECKING_PACKAGE], $this->provider);
     lockedByComposer($this->root, ['packages' => [['name' => CHECKING_PACKAGE]]]);

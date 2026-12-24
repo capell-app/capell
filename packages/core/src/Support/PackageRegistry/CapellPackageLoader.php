@@ -167,7 +167,7 @@ final class CapellPackageLoader
             return true;
         }
 
-        if ($this->app->make(UnloadablePackages::class)->mayLeaveOut($package, [$provider])) {
+        if (UnloadablePackages::of($this->app)->mayLeaveOut($package, [$provider])) {
             return false;
         }
 
