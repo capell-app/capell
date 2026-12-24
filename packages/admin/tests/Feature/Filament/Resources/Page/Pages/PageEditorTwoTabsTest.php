@@ -6,6 +6,7 @@ use Capell\Admin\Actions\RestorePageCascadeAction;
 use Capell\Admin\Filament\Livewire\PageScratchDraftPanel;
 use Capell\Admin\Filament\Livewire\PublishStatusPanel;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
+use Capell\Admin\Support\Pages\RecordSaves;
 use Capell\Core\Enums\ContentStructure;
 use Capell\Core\EventSourcing\Models\StoredEvent;
 use Capell\Core\Models\EditorScratchDraft;
@@ -217,6 +218,17 @@ it('does not speak of a newer version after the person deleted and restored thei
         $reopened->assertSet('defaultAction', null)->assertSchemaStateSet(['name' => 'Not saved yet']);
     }
 })->with(['nothing changed' => false, 'words changed since' => true]);
+
+it('records no version when a page with versions is deleted and restored unchanged', function (): void {
+    $page = twoTabsPage();
+    openTab($page)->fillForm(['name' => 'Saved once'])->call('save')->assertHasNoFormErrors();
+    $version = RecordSaves::version($page);
+
+    $page->refresh()->delete();
+    expect(RestorePageCascadeAction::run($page->refresh()))->toBeTrue()
+        ->and($version)->toBeGreaterThan(0)
+        ->and(RecordSaves::version($page))->toBe($version);
+});
 
 it('keeps the refused words when the other tab goes on writing and saves again', function (): void {
     $page = twoTabsPage();

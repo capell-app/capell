@@ -2405,7 +2405,6 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             // Each version holds the whole page, so only who saved it and when is read.
             return array_values(RecordSaves::versionsAfter($this->record, $version, [$this->workspaceOpen])
                 ->orderByDesc('aggregate_version')
-                ->toBase()
                 ->get(['meta_data', 'created_at'])
                 ->map(fn (object $version): array => ['editor' => $this->versionEditor($version->meta_data), 'at' => CarbonImmutable::parse($version->created_at)])
                 ->all());
@@ -3241,7 +3240,6 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         $versions = RecordSaves::versionsAfter($this->record, 0)
             ->where('created_at', '>=', now()->subMinutes(SaveEditorScratchDraftAction::DEFAULT_TTL_MINUTES))
             ->orderByDesc('aggregate_version')
-            ->toBase()
             ->get(['aggregate_version', 'meta_data']);
 
         return (int) $versions->first(fn (object $version): bool => ! $this->isCurrentUser($this->versionEditor($version->meta_data)))?->aggregate_version;

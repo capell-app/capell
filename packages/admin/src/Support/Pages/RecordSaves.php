@@ -9,10 +9,9 @@ use Capell\Core\EventSourcing\Models\StoredEvent;
 use Capell\Core\EventSourcing\Support\EventSourcedRegistry;
 use Capell\Core\Models\Contracts\Translatable;
 use DateTimeInterface;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Arr;
-use Spatie\EventSourcing\StoredEvents\Models\EloquentStoredEventQueryBuilder;
 use Spatie\MediaLibrary\HasMedia;
 
 /**
@@ -38,13 +37,12 @@ final class RecordSaves
      * versions, and those of another copy hold other words. One recorded before versions said whose they are counts.
      *
      * @param  list<int>  $workspaces  other workspaces to count too, with 0 for the page itself
-     * @return EloquentStoredEventQueryBuilder<StoredEvent>
      */
-    public static function versionsAfter(Model $record, int $version, array $workspaces = []): EloquentStoredEventQueryBuilder
+    public static function versionsAfter(Model $record, int $version, array $workspaces = []): Builder
     {
         $workspaceKey = 'meta_data->' . CapellAggregateRoot::META_WORKSPACE_ID;
 
-        return StoredEvent::query()
+        return StoredEvent::query()->toBase()
             ->where('aggregate_uuid', $record->getAttribute('uuid'))
             ->where('aggregate_version', '>', $version)
             ->where(static fn (Builder $query): Builder => $query

@@ -13,9 +13,7 @@ use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageRevision;
 use Capell\Core\Models\Translation;
-use Capell\Tests\Fixtures\Models\User;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Gate;
 
 function pageWithFirstVersion(string $title = 'First'): Page
 {
@@ -107,17 +105,4 @@ it('says whether a version is of the page itself or of a staged copy, however it
 
     ApplyRollbackAction::run($page->refresh(), 1);
     expect($workspaceOfLatest())->toBe(0);
-});
-
-it('records no version when a page that a person deleted is restored unchanged', function (): void {
-    test()->actingAs(User::factory()->createOne());
-    Gate::before(static fn (): bool => true);
-    $page = pageWithFirstVersion();
-    $version = resolve(RollbackService::class)->currentVersion($page->uuid);
-
-    $page->delete();
-    expect($page->refresh()->deleted_by)->not->toBeNull();
-    $page->restore();
-
-    expect(resolve(RollbackService::class)->currentVersion($page->uuid))->toBe($version);
 });
