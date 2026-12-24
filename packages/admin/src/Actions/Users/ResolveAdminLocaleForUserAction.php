@@ -15,9 +15,10 @@ final class ResolveAdminLocaleForUserAction
     use AsFake;
     use AsObject;
 
-    public function handle(?Model $user): string
+    /** @param  string|null  $fallbackLocale  for somebody who chose no language; by default the one in use now, which may be the choice of the person at work */
+    public function handle(?Model $user, ?string $fallbackLocale = null): string
     {
-        $fallbackLocale = config('app.locale', 'en');
+        $fallbackLocale ??= config('app.locale', 'en');
 
         if (! $user instanceof Model) {
             return $fallbackLocale;

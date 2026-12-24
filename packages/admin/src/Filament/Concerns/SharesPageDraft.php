@@ -7,6 +7,7 @@ namespace Capell\Admin\Filament\Concerns;
 use Capell\Admin\Actions\Pages\PublishPageDraftAction;
 use Capell\Admin\Actions\Pages\ResolveContentLockHolderNameAction;
 use Capell\Admin\Actions\Users\ResolveAdminLocaleForUserAction;
+use Capell\Admin\Support\Locale\SiteOwnLocale;
 use Capell\Admin\Support\PageDrafts\KeptPageForm;
 use Capell\Admin\Support\PageDrafts\PageFormDraftPart;
 use Capell\Core\Actions\EditorScratchDrafts\SaveEditorScratchDraftAction;
@@ -388,7 +389,7 @@ trait SharesPageDraft
                 $this->giveReplacedWordsBack($before);
                 $keptBefore = KeptPageForm::shared($before);
                 // Opening somebody's draft and changing nothing does not make it yours.
-                $isUnchanged = $keptBefore !== null && $this->withoutAutosaveMeta($keptBefore->payload) === $this->withoutAutosaveMeta($form);
+                $isUnchanged = $keptBefore !== null && $this->withLanguagesOfRecord($this->withoutAutosaveMeta($keptBefore->payload)) === $this->withoutAutosaveMeta($form);
                 $wrote = $isUnchanged ? [] : [(string) $actor->getAuthIdentifier()];
                 $form[KeptPageForm::WRITERS_KEY] = ! $isUnchanged && ($this->replacesColleaguesWords || $keptBefore === null)
                     ? $wrote
@@ -453,7 +454,7 @@ trait SharesPageDraft
         // Their own words are looked for in the language they use the admin in, which may not be this person's.
         $locale = (string) $writer->getAuthIdentifier() === (string) auth()->id()
             ? app()->getLocale()
-            : ResolveAdminLocaleForUserAction::run($writer instanceof Model ? $writer : null);
+            : ResolveAdminLocaleForUserAction::run($writer instanceof Model ? $writer : null, resolve(SiteOwnLocale::class)->locale);
 
         SaveEditorScratchDraftAction::run(
             record: $this->record,

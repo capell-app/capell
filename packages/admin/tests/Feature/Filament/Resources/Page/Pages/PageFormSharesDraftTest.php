@@ -407,6 +407,60 @@ it('gives words back in the language their writer uses the admin in', function (
     expect(EditorScratchDraft::query()->sole()->locale)->toBe('de');
 });
 
+it('gives words back in the site’s own language when their writer chose none and somebody drops them in German', function (): void {
+    ($this->open)()->set('data.name', 'Ed’s words');
+    ($this->as)($this->colleague);
+    // Cleo works in German. Laravel writes that over the site's own language, and an update of the form does it again.
+    app()->setLocale('de');
+    ($this->open)()->callAction('discardMyChanges');
+    app()->setLocale('en');
+
+    expect(EditorScratchDraft::query()->sole()->locale)->toBe('en');
+});
+
+it('keeps old words that became the draft when their writer’s account is deleted, and says so', function (): void {
+    autosaveFrom($this->editor->id, $this->page, 'Ed’s old words', 5, ($this->open)()->get('data'));
+    ($this->as)($this->colleague);
+    ($this->open)()->assertSet('data.name', 'Ed’s old words');
+    $this->editor->delete();
+
+    ($this->open)()->call('reloadAfterVersionRestore', $this->page->id);
+    expect(PageDraft::query()->count())->toBe(1);
+    ($this->open)()->mountAction('discardMyChanges')->assertMountedActionModalSee('The words of a deleted account are kept for you.')->callMountedAction();
+
+    expect(PageDraft::query()->count())->toBe(0)
+        ->and(EditorScratchDraft::query()->sole()->user_id)->toEqual($this->colleague->id)
+        ->and(EditorScratchDraft::query()->sole()->payload['name'])->toBe('Ed’s old words');
+});
+
+it('publishes the words of every language after the page got new rows for them', function (): void {
+    $german = Language::factory()->createOne(['code' => 'de']);
+    Translation::factory()->language($german)->translatable($this->page)->createOne(['title' => 'Öffnungszeiten']);
+    $form = ($this->open)();
+    foreach ($form->get('data.translations') as $key => $row) {
+        $form->set(sprintf('data.translations.%s.title', $key), (int) $row['language_id'] === $german->id ? 'Winterzeiten' : 'Winter hours');
+    }
+
+    // Publishing a workspace puts its own copy of each language on the page.
+    $this->travel(5)->minutes();
+    $this->page->translations()->get()->each(function (Translation $row): void {
+        $copy = $row->replicate();
+        $row->forceDelete();
+        $copy->save();
+    });
+    $this->page->update(['name' => 'Name from the workspace']);
+    $rows = $this->page->translations()->pluck('id')->sort()->values()->all();
+
+    ($this->open)()->mountAction('resolveStaleAutosave')->callMountedAction()->assertSet('autosaveIsStale', false)
+        ->call('save')->assertHasNoErrors();
+
+    $stored = $this->page->translations()->withTrashed()->get();
+    expect($stored->where('language_id', $german->id)->pluck('title')->all())->toBe(['Winterzeiten'])
+        ->and($stored->where('language_id', '!=', $german->id)->pluck('title')->all())->toBe(['Winter hours'])
+        ->and($stored->pluck('id')->sort()->values()->all())->toBe($rows)
+        ->and(PageDraft::query()->count())->toBe(0);
+});
+
 it('tells an author where their words are, also after an editor saved the draft', function (): void {
     $page = $this->desk->pageNamed('New page', ['visible_from' => now()->addCentury()]);
     ($this->open)($page)->set('data.name', 'Words');

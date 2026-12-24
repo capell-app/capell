@@ -58,7 +58,8 @@ final class AdoptAutosaveAsPageDraftAction
                 'started_by' => $autosave->user_id,
                 'saved_by' => $autosave->user_id,
                 'revision' => (string) Str::uuid(),
-                'parts' => [PageFormDraftPart::KEY => $autosave->payload],
+                // Named in the form too: the columns above forget somebody whose account is deleted.
+                'parts' => [PageFormDraftPart::KEY => [...$autosave->payload, KeptPageForm::WRITERS_KEY => [(string) $autosave->user_id]]],
                 // Autosaves keep their time in UTC, whatever the site's own time zone is.
                 'saved_at' => CarbonImmutable::parse((string) $autosave->getRawOriginal('saved_at'), 'UTC')->setTimezone(now()->getTimezone()),
             ];

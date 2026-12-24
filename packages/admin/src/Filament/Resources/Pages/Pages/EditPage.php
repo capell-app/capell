@@ -896,6 +896,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             : [false, []];
 
         $this->useDraftImages($data[self::AUTOSAVE_IMAGES_KEY] ?? null, $kept?->listsFilesOfEverybody() ?? false);
+        $data = $this->runInRecordContext(fn (): array => $this->withLanguagesOfRecord($data));
 
         if (! $this->restoreRecoveredFormState($this->withUploadsBack($this->withoutAutosaveMeta($data), $this->data, $kept?->listsFilesOfEverybody() ?? false))) {
             return;
@@ -945,7 +946,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         }
 
         return $this->runInRecordContext(function () use ($data): bool {
-            $data = $this->withKeptImages($this->withoutAutosaveMeta($data));
+            $data = $this->withKeptImages($this->withLanguagesOfRecord($this->withoutAutosaveMeta($data)));
 
             if (! $this->restoreRecoveredFormState($this->withUploadsBack($data, $this->data))) {
                 return false;
@@ -3636,7 +3637,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     {
         $this->useDraftImages($draft->payload[self::AUTOSAVE_IMAGES_KEY] ?? null, $draft->listsFilesOfEverybody());
 
-        if (! $this->restoreRecoveredFormState($this->withUploadsBack($this->withoutAutosaveMeta($draft->payload), $this->data, $draft->listsFilesOfEverybody()))) {
+        if (! $this->restoreRecoveredFormState($this->withUploadsBack($this->withLanguagesOfRecord($this->withoutAutosaveMeta($draft->payload)), $this->data, $draft->listsFilesOfEverybody()))) {
             return false;
         }
 
@@ -3709,6 +3710,8 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             return true;
         }
 
+        $payload = $this->withLanguagesOfRecord($draft->payload);
+
         // The form is read-only while the question is open, so it is opened to take the restore.
         $this->autosaveIsStale = false;
 
@@ -3721,7 +3724,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         // The answer is stored with their own changes even while a colleague holds the page, when nothing
         // else autosaves, so it is not asked again. It covers what was saved when the question was asked:
         // a save made since is asked about in turn.
-        $answered = [...$draft->payload, ...$this->autosaveBase()];
+        $answered = [...$payload, ...$this->autosaveBase()];
 
         if ($draft->isShared) {
             $this->savePageDraft($answered);
