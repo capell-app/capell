@@ -125,7 +125,7 @@ it('asks about an older draft of a record that records no versions when its text
     Livewire::test(EditPageSubclass::class, ['record' => $page->getRouteKey()])->assertSet('autosaveIsStale', false);
 
     $this->travel(5)->minutes();
-    DB::table($translation->getTable())->where('id', $translation->getKey())->update(['updated_at' => now(), 'updated_by' => User::factory()->createOne()->getKey()]);
+    DB::table($translation->getTable())->where('id', $translation->getKey())->update(['title' => 'Text a colleague saved', 'updated_at' => now(), 'updated_by' => User::factory()->createOne()->getKey()]);
 
     Livewire::test(EditPageSubclass::class, ['record' => $page->getRouteKey()])->assertSet('autosaveIsStale', true);
 });

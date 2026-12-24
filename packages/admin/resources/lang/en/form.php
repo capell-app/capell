@@ -310,6 +310,7 @@ return [
     'translated_fields_language' => ':language, chosen in the language tabs',
     'page_type' => 'Page type',
     'page_address' => 'Page address',
+    'page_address_too_long' => 'This web address is too long, together with the pages above and beneath it. Shorten it by :count character.|This web address is too long, together with the pages above and beneath it. Shorten it by :count characters.',
     'page_type_access' => 'Access',
     'page_type_behaviour' => 'Behaviour',
     'page_setup' => 'Setup',

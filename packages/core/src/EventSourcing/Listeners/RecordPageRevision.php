@@ -44,7 +44,7 @@ final class RecordPageRevision
         // Restoration changes availability, not the content captured by a revision.
         // Retain revision recording if a normal model listener also changes Page attributes.
         if (($event->formData['_restored'] ?? false) === true && $page instanceof Page && $page->wasChanged('deleted_at') && ! $page->trashed()
-            && array_diff(array_keys($page->getChanges()), ['deleted_at', 'updated_at', 'updated_by']) === []) {
+            && array_diff(array_keys($page->getChanges()), ['deleted_at', 'deleted_by', 'updated_at', 'updated_by']) === []) {
             return;
         }
 
@@ -62,9 +62,9 @@ final class RecordPageRevision
 
         $record = function () use ($aggregateClass, $page, $source, $label): void {
             $persist = function () use ($aggregateClass, $page): void {
-                $aggregateClass::retrieve($page->aggregateUuid())
+                $this->context->recordingFor($page, fn () => $aggregateClass::retrieve($page->aggregateUuid())
                     ->recordRevision($this->registry->serializerFor($page)->capture($page))
-                    ->persist();
+                    ->persist());
             };
 
             // A deferred recording runs after the provenance it was made under has ended.

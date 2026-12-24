@@ -395,13 +395,52 @@ it('can be published after "Keep mine" when the photo in the draft was replaced 
     publishPhoto($page, 'second.jpg');
     $first->set('data.name', 'From the first tab');
 
-    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+    $reopened = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
+    // That photo stays, so the question does not name it.
+    expect((string) $reopened->instance()->resolveStaleAutosaveAction()->getModalDescription())->not->toContain('takes it off the page');
+    $reopened
         ->callAction('resolveStaleAutosave')
         ->call('saveAndPublish')
         ->assertHasNoErrors();
 
     expect(livePhotos($page))->toBe(['second'])
         ->and($page->name)->toBe('From the first tab');
+});
+
+it('names the photo and the language added elsewhere that "Keep mine" takes off the page', function (): void {
+    $page = draftPhotoPage();
+    $first = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
+
+    $language = Language::factory()->createOne(['name' => 'Cornish']);
+    Translation::factory()->language($language)->translatable($page)->create();
+    publishPhoto($page, 'harbour.jpg');
+    $first->set('data.name', 'From the first tab');
+
+    $reopened = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->assertSet('autosaveIsStale', true);
+    expect((string) $reopened->instance()->resolveStaleAutosaveAction()->getModalDescription())
+        ->toContain(__('capell-admin::scratch_drafts.stale_missing', ['items' => 'Cornish, harbour']));
+
+    $reopened->callAction('resolveStaleAutosave')->call('saveAndPublish')->assertHasNoErrors();
+    expect(livePhotos($page))->toBe([])
+        ->and($page->translations()->where('language_id', $language->getKey())->exists())->toBeFalse();
+});
+
+it('names a photo added elsewhere to a content block', function (): void {
+    $language = Language::factory()->createOne();
+    $type = Blueprint::factory()->page()->contentStructure(ContentStructure::Blocks)->create();
+    $page = Page::factory()->recycle($language)->type($type)->create(['visible_from' => now()->subDay()]);
+    $translation = Translation::factory()->language($language)->translatable($page)->state(['content' => [
+        ['type' => 'content', 'data' => ['content' => '<p>First</p>']],
+    ]])->create();
+    $content = sprintf('data.translations.record-%d.content', $translation->getKey());
+    $first = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
+    $second = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
+    addPhoto($second, 'door.jpg', sprintf('%s.%s.data.media', $content, array_key_first($second->get($content))));
+    $second->call('save')->assertHasNoErrors();
+    $first->set('data.name', 'From the first tab');
+
+    $reopened = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->assertSet('autosaveIsStale', true);
+    expect((string) $reopened->instance()->resolveStaleAutosaveAction()->getModalDescription())->toContain(__('capell-admin::scratch_drafts.stale_missing', ['items' => 'door']));
 });
 
 it('keeps a photo removed when the draft or the same tab removed it', function (bool $savedInThisTab): void {

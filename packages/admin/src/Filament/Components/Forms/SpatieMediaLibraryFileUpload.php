@@ -37,6 +37,12 @@ class SpatieMediaLibraryFileUpload extends FilamentSpatieMediaLibraryFileUpload
     /** @return list<string> the files the record has for this box now */
     public function storedFiles(): array
     {
-        return array_values($this->getScopedMedia()->map(static fn (Media $media): string => strtolower((string) $media->uuid))->all());
+        return array_keys($this->storedFileNames());
+    }
+
+    /** @return array<string, string> the names of those files, by the key each has in the box */
+    public function storedFileNames(): array
+    {
+        return $this->getScopedMedia()->mapWithKeys(static fn (Media $media): array => [strtolower((string) $media->uuid) => $media->name])->all();
     }
 }

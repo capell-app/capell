@@ -56,7 +56,7 @@ final class RestoredUploads
      *
      * @param  list<string>  $path
      */
-    private static function recoveredState(array $path, mixed $rebuilt, mixed $recovered): mixed
+    public static function recoveredState(array $path, mixed $rebuilt, mixed $recovered): mixed
     {
         foreach ($path as $segment) {
             if (! is_array($rebuilt) || ! is_array($recovered)) {

@@ -67,8 +67,10 @@ async function open(
         $set() {
             assert.fail('blocks still on screen would write into the copy')
         },
+        takesBrowserCopy: true,
         async restoreBrowserCopy(data) {
-            this.data = data
+            if (this.takesBrowserCopy) this.data = data
+            return this.takesBrowserCopy
         },
         $hook: (name, callback) => (commit = callback),
     }
@@ -127,6 +129,27 @@ for (const [label, factory] of [
     ['source', heartbeatSource],
     ['published', published],
 ]) {
+    test(`${label}: a copy the server could not put back stays in the browser`, async (t) => {
+        const page = await open(t, factory, {
+            stored: {
+                [OWN_KEY]: copy('Typed, then closed', { autosaved: false }),
+            },
+        })
+        const stored = page.map.get(OWN_KEY)
+        page.$wire.takesBrowserCopy = false
+        await page.component.restoreLocalDraft()
+        await settle()
+        await page.autosaved()
+
+        assert.equal(page.map.get(OWN_KEY), stored)
+        assert.equal(page.component.localDraftAvailable, true)
+
+        page.$wire.takesBrowserCopy = true
+        await page.component.restoreLocalDraft()
+        await settle()
+        assert.deepEqual(page.$wire.data, { title: 'Typed, then closed' })
+    })
+
     test(`${label}: words the server never got are offered when the page is opened again`, async (t) => {
         const page = await open(t, factory, {
             stored: {

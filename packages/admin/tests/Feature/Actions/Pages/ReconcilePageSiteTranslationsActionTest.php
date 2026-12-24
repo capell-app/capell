@@ -43,12 +43,25 @@ it('adds missing destination languages once and removes unsupported content only
     expect($pending->translations['draft-key'])->toBe($translations['draft-key'])
         ->and($pending->unsupportedLanguageIds)->toBe([$french->id])
         ->and($pending->unsupportedLanguageNames)->toBe([$french->name])
-        ->and($again->translations)->toBe($pending->translations);
+        ->and($again->translations)->toBe($pending->translations)
+        // French is the one being written, so the name is not put in English.
+        ->and(collect($pending->translations)->firstWhere('language_id', $english->id)['title'])->toBe('');
 
-    $resolved = ReconcilePageSiteTranslationsAction::run($site->id, $pending->translations, removeUnsupported: true);
+    $resolved = ReconcilePageSiteTranslationsAction::run($site->id, $pending->translations, 'Internal name', removeUnsupported: true);
     expect($resolved->translations)->not->toHaveKey('draft-key');
     expect(collect($resolved->translations)->pluck('language_id')->all())->toBe([$english->id]);
     expect(collect($resolved->translations)->sole()['title'])->toBe('Internal name');
+});
+
+it('puts the name in the site language only, while no language has a title', function (): void {
+    test()->actingAsAdmin();
+    $english = Language::factory()->createOne();
+    $french = Language::factory()->createOne(['default' => false]);
+    $site = Site::factory()->language($english)->withTranslations([$english, $french])->createOne();
+
+    $titles = collect(ReconcilePageSiteTranslationsAction::run($site->id, [], 'About us')->translations)->pluck('title', 'language_id')->all();
+
+    expect($titles)->toBe([$english->id => 'About us', $french->id => '']);
 });
 
 it('does not resolve languages for an inaccessible destination site', function (): void {

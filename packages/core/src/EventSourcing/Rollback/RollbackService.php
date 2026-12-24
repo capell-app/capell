@@ -12,6 +12,7 @@ use Capell\Core\EventSourcing\Contracts\EventSourced;
 use Capell\Core\EventSourcing\Exceptions\EventSourcingException;
 use Capell\Core\EventSourcing\Exceptions\RollbackBlocked;
 use Capell\Core\EventSourcing\Rollback\Support\StateDiffer;
+use Capell\Core\EventSourcing\Support\PageVersionContext;
 use Capell\Core\Exceptions\PageUrlCollisionException;
 use Capell\Core\Models\Page;
 use Capell\Core\Support\Publishing\PageReviewGuard;
@@ -76,9 +77,9 @@ final class RollbackService
             DB::transaction(function () use ($model, $aggregateClass, $uuid, $toVersion, $targetState): void {
                 $model->eventSourcedSerializer()->restore($model, $targetState);
 
-                $aggregateClass::retrieve($uuid)
+                resolve(PageVersionContext::class)->recordingFor($model, static fn () => $aggregateClass::retrieve($uuid)
                     ->recordRollback($toVersion, $targetState)
-                    ->persist();
+                    ->persist());
             });
         } catch (PageUrlCollisionException $pageUrlCollisionException) {
             throw new RollbackBlocked([

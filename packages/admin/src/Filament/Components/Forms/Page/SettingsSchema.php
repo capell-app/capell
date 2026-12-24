@@ -122,6 +122,8 @@ class SettingsSchema
             ->label(__('capell-admin::form.order'))
             ->numeric()
             ->minValue(0)
+            // The most every supported database keeps in this column.
+            ->maxValue(2147483647)
             ->step(1);
     }
 

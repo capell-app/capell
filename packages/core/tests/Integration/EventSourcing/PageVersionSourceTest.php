@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Capell\Core\EventSourcing\Actions\RecordPageVersionAction;
 use Capell\Core\EventSourcing\Enums\PageVersionSource;
+use Capell\Core\EventSourcing\Models\StoredEvent;
 use Capell\Core\EventSourcing\Rollback\Actions\ApplyRollbackAction;
 use Capell\Core\EventSourcing\Rollback\RollbackPreviewData;
 use Capell\Core\EventSourcing\Rollback\RollbackService;
@@ -12,7 +13,9 @@ use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageRevision;
 use Capell\Core\Models\Translation;
+use Capell\Tests\Fixtures\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 
 function pageWithFirstVersion(string $title = 'First'): Page
 {
@@ -89,4 +92,32 @@ it('reads versions indexed before provenance existed as edits and rollbacks', fu
 
     expect($legacy->versionSource())->toBe(PageVersionSource::Edit)
         ->and($legacyRollback->versionSource())->toBe(PageVersionSource::Rollback);
+});
+
+it('says whether a version is of the page itself or of a staged copy, however it was recorded', function (): void {
+    $page = pageWithFirstVersion();
+    $workspaceOfLatest = static fn (): mixed => json_decode((string) StoredEvent::query()->where('aggregate_uuid', $page->uuid)
+        ->orderByDesc('aggregate_version')->toBase()->value('meta_data'), true)['workspace_id'] ?? null;
+    expect($workspaceOfLatest())->toBe(0);
+
+    $copy = $page->refresh()->load(['translations', 'pageUrls'])->replicate()->setAttribute('uuid', $page->uuid)->setAttribute('workspace_id', 42);
+    RecordPageVersionAction::run($copy, PageVersionSource::Publish);
+    expect($workspaceOfLatest())->toBe(42)
+        ->and(resolve(PageVersionContext::class)->workspaceId())->toBeNull();
+
+    ApplyRollbackAction::run($page->refresh(), 1);
+    expect($workspaceOfLatest())->toBe(0);
+});
+
+it('records no version when a page that a person deleted is restored unchanged', function (): void {
+    test()->actingAs(User::factory()->createOne());
+    Gate::before(static fn (): bool => true);
+    $page = pageWithFirstVersion();
+    $version = resolve(RollbackService::class)->currentVersion($page->uuid);
+
+    $page->delete();
+    expect($page->refresh()->deleted_by)->not->toBeNull();
+    $page->restore();
+
+    expect(resolve(RollbackService::class)->currentVersion($page->uuid))->toBe($version);
 });

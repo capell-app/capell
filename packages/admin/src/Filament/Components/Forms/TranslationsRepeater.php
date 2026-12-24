@@ -33,6 +33,7 @@ use Filament\Actions\Action;
 use Filament\Forms\Components\Field;
 use Filament\Schemas\Schema;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
@@ -496,6 +497,16 @@ class TranslationsRepeater extends RepeaterTabs
             ->ordered();
     }
 
+    /** @return list<int> */
+    protected function resolveRequiredLanguageIds(): array
+    {
+        $record = $this->getRecord();
+
+        return array_values($this->resolveRequiredLanguages($record instanceof Model ? $record : null)
+            ->map(static fn (Language $language): int => $language->id)
+            ->all());
+    }
+
     /**
      * Names the empty fields for the notice inside the tab, so an editor sees what is left to translate.
      *
@@ -746,41 +757,18 @@ class TranslationsRepeater extends RepeaterTabs
 
     private function getRulesClosure(): Closure
     {
-        return fn (self $component, ?Model $record): Closure => function (string $attribute, mixed $value, Closure $fail) use ($component, $record): void {
-            $type = $this->resolveTypeRecord($record);
+        return fn (?Model $record): Closure => function (string $attribute, mixed $value, Closure $fail) use ($record): void {
+            $requiredLanguages = $this->resolveRequiredLanguages($record);
 
-            $typeAdminRequire = false;
-            if ($type instanceof Blueprint) {
-                $typeAdmin = $type->getAttribute('admin');
-                $typeAdminRequire = is_array($typeAdmin) && (bool) ($typeAdmin['require_translations'] ?? false);
-            }
-
-            if ($typeAdminRequire === false) {
+            if ($requiredLanguages->isEmpty()) {
                 return;
             }
-
-            $rawState = RawState::array($component->getRootContainer()->getRawState());
-            $siteId = $rawState['site_id'] ?? null;
-            $site = SiteAccess::current()->site($siteId, true);
-            if (! $site instanceof Site) {
-                return;
-            }
-
-            $siteAdmin = $site->getAttribute('admin');
-            $siteRequired = is_array($siteAdmin) ? ($siteAdmin['require_translations'] ?? null) : null;
-            if (! is_array($siteRequired) || $siteRequired === []) {
-                return;
-            }
-
-            /** @var array<int, string> $requiredLanguageCodes */
-            $requiredLanguageCodes = $siteRequired;
 
             $providedLanguageIds = array_map(
                 fn (array $item): ?int => $item['language_id'] ?? null,
                 is_array($value) ? $value : [],
             );
 
-            $requiredLanguages = CapellCoreHelper::languagesByCodes($requiredLanguageCodes);
             $requiredLanguageIds = $requiredLanguages->pluck('id')->toArray();
 
             $missingLanguageIds = array_diff($requiredLanguageIds, $providedLanguageIds);
@@ -793,6 +781,26 @@ class TranslationsRepeater extends RepeaterTabs
                 ]));
             }
         };
+    }
+
+    /**
+     * The languages this kind of page must be written in, as the site names them.
+     *
+     * @return Collection<int, Language>
+     */
+    private function resolveRequiredLanguages(?Model $record): Collection
+    {
+        $typeAdmin = $this->resolveTypeRecord($record)?->getAttribute('admin');
+
+        if (! is_array($typeAdmin) || ! (bool) ($typeAdmin['require_translations'] ?? false)) {
+            return new Collection;
+        }
+
+        $rawState = RawState::array($this->getRootContainer()->getRawState());
+        $siteAdmin = SiteAccess::current()->site($rawState['site_id'] ?? null, true)?->getAttribute('admin');
+        $codes = is_array($siteAdmin) ? ($siteAdmin['require_translations'] ?? null) : null;
+
+        return is_array($codes) && $codes !== [] ? CapellCoreHelper::languagesByCodes($codes) : new Collection;
     }
 
     private function getCreateItemsClosure(): Closure

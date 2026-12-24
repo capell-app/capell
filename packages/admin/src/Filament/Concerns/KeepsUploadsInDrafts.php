@@ -148,6 +148,50 @@ trait KeepsUploadsInDrafts
         }
     }
 
+    /**
+     * The photos the open form has from the page and the form of a draft would not have, by name.
+     *
+     * @param  array<string, mixed>  $payload
+     * @return list<string>
+     */
+    protected function filesLeftOutOf(array $payload): array
+    {
+        $uploads = is_array($payload[self::DRAFT_UPLOADS_KEY] ?? null) ? $payload[self::DRAFT_UPLOADS_KEY] : [];
+        $names = [];
+
+        foreach (RestoredUploads::uploadsIn($this->getSchema('form')) as $upload) {
+            if (! $upload instanceof SpatieMediaLibraryFileUpload) {
+                continue;
+            }
+
+            $path = explode('.', Str::after((string) $upload->getStatePath(), 'data.'));
+            $stored = $upload->storedFileNames();
+            $kept = RestoredUploads::recoveredState($path, $this->data, $payload);
+
+            if (! is_array($kept)) {
+                // A box the draft does not know keeps its photos. A whole block it does not have goes, with its photos.
+                $isInBlock = $path[0] === 'translations' && count($path) > 4;
+                $hasLanguage = RestoredUploads::recoveredState(array_slice($path, 0, 3), $this->data, $payload) !== null;
+
+                if ($isInBlock && $hasLanguage && RestoredUploads::recoveredState(array_slice($path, 0, 4), $this->data, $payload) === null) {
+                    $names = [...$names, ...array_values($stored)];
+                }
+
+                continue;
+            }
+
+            $kept = array_filter($kept, is_string(...));
+            $left = array_filter($kept, static fn (string $file): bool => isset($stored[strtolower((string) $file)]) || isset($uploads[$file]));
+
+            // With all of its own photos deleted since, the box shows the page's again: see leaveOutDeletedFiles().
+            if ($kept === [] || $left !== []) {
+                $names = [...$names, ...array_values(array_diff_key($stored, array_flip(array_map(strtolower(...), $left))))];
+            }
+        }
+
+        return $names;
+    }
+
     /** @return array<string, string> the file that a box without rows of its own has in the record's own fields */
     private function fileOnRecord(BaseFileUpload $upload): array
     {

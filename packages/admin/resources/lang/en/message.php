@@ -301,6 +301,7 @@ return [
     'content_lock_permission' => 'Your editing permission is unavailable. Editing remains paused while Capell retries the content lock.',
     'content_lock_unavailable' => 'You are offline. Your text is kept here. We will reconnect.',
     'content_lock_signed_out' => 'You are signed out, so changes here can no longer be saved. Reload the page to sign in again.',
+    'content_lock_page_gone' => 'This page has been deleted, so changes here can no longer be saved. Your text is still on this page: copy it before you leave.',
     'content_lock_outdated' => 'This page did not load fully. Reload it to carry on editing.',
     'content_lock_not_saved' => 'Not saved: :name is editing now',
     'content_lock_save_blocked' => 'Your text is still on this page. Copy it before you leave, or take over to carry on.',

@@ -55,6 +55,7 @@ return [
     'stale_title' => 'A newer version has been saved',
     'stale_body' => 'Your changes were autosaved :time. Someone has saved a newer version since you started them. Keep your changes, or use the published version. Nothing is lost or saved until you choose.',
     'stale_body_own' => 'You saved this page in another tab at :saved. The changes you made here were autosaved :time and began before that save. Keep the changes you made here, or use the published version, which has what you saved in the other tab. Nothing is lost or saved until you choose.',
+    'stale_missing' => 'The page now has this, and your changes do not: :items. If you keep your changes, your next save takes it off the page.',
     'stale_keep_mine' => 'Keep mine',
     'stale_use_published' => 'Use the published version',
     'stale_unanswered' => 'Choose Keep mine or Use the published version first',
