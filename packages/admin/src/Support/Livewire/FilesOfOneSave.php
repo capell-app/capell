@@ -39,7 +39,16 @@ final class FilesOfOneSave
         foreach ($this->uploads as [, $upload]) {
             $path = $this->path($upload);
             // Beside the upload, so Livewire's own cleaning takes it if the server stops before finish().
-            rescue(static fn (): bool => FileUploadConfiguration::storage()->copy($path, $path . self::COPY));
+            $isWhole = rescue(static function () use ($path): bool {
+                $storage = FileUploadConfiguration::storage();
+
+                return $storage->copy($path, $path . self::COPY) && $storage->size($path . self::COPY) === $storage->size($path);
+            }, false);
+
+            if (! $isWhole) {
+                // The disk may be full: half a photo must never be taken for the photo.
+                rescue(static fn (): bool => FileUploadConfiguration::storage()->delete($path . self::COPY));
+            }
         }
     }
 
@@ -73,11 +82,12 @@ final class FilesOfOneSave
             $isBack = rescue(static function () use ($path): bool {
                 $storage = FileUploadConfiguration::storage();
 
-                if ($storage->exists($path)) {
-                    return true;
+                // An empty file can stand in the upload's place by now, and a copy is whole or not there.
+                if ($storage->exists($path . self::COPY)) {
+                    return $storage->move($path . self::COPY, $path);
                 }
 
-                return $storage->move($path . self::COPY, $path);
+                return $storage->exists($path);
             }, false);
 
             if ($isBack) {

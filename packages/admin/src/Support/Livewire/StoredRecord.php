@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Support\Livewire;
 
+use Capell\Core\Models\Page;
 use Illuminate\Database\Eloquent\Model;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
@@ -43,6 +44,15 @@ final class StoredRecord
     /** @return array<string, mixed> */
     private static function row(?object $row, Model $model): array
     {
-        return $model instanceof Media ? array_diff_key((array) $row, self::WRITTEN_BY_SERVER) : (array) $row;
+        $values = (array) $row;
+
+        if ($model instanceof Media) {
+            return array_diff_key($values, self::WRITTEN_BY_SERVER);
+        }
+
+        // Adding or moving one page gives others a new place number too. Its parent is what somebody chose.
+        return $model instanceof Page
+            ? array_diff_key($values, [$model->getLftName() => true, $model->getRgtName() => true, $model->getDepthName() => true])
+            : $values;
     }
 }

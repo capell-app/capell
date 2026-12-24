@@ -27,6 +27,7 @@ use Filament\Resources\Pages\EditRecord;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\Events\TransactionBeginning;
 use Illuminate\Database\QueryException;
+use Illuminate\Filesystem\LocalFilesystemAdapter;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -303,6 +304,71 @@ it('does not save by itself over what somebody else saved during the pause', fun
     expect($saved())->toBe('Theirs')
         ->and(toldToPerson())->toBe([__('capell-admin::message.save_stopped')]);
 })->with(['page', 'site', 'layout', 'media', 'settings']);
+
+/** Does the work once, when the next save has looked at the page and has just started its transaction. */
+function afterTheFirstLook(Closure $work): void
+{
+    $isDone = false;
+    Event::listen(TransactionBeginning::class, static function () use (&$isDone, $work): void {
+        if (! $isDone) {
+            $isDone = true;
+            $work();
+        }
+    });
+}
+
+it('saves a page whose place numbers changed because another page was added or moved', function (): void {
+    $page = Page::factory()->withTranslations()->createOne(['name' => 'Before']);
+    $edited = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->fillForm(['name' => 'After']);
+    $hasMoved = false;
+    afterTheFirstLook(static function () use ($page, &$hasMoved): void {
+        $hasMoved = DB::table('pages')->where('id', $page->getKey())->update(['_lft' => DB::raw('_lft + 2'), '_rgt' => DB::raw('_rgt + 2')]) === 1;
+    });
+
+    $edited->call('save')->assertHasNoFormErrors();
+
+    expect($hasMoved)->toBeTrue()
+        ->and($page->fresh()->name)->toBe('After')
+        ->and(toldToPerson())->not->toContain(__('capell-admin::message.save_stopped'));
+});
+
+it('does not schedule older words over a draft that was saved a moment ago', function (): void {
+    Exceptions::fake();
+    $page = Page::factory()->withTranslations()->createOne(['name' => 'Before', 'visible_from' => now()->addCentury(), 'visible_until' => null]);
+    $edited = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->fillForm(['name' => 'After']);
+    afterTheFirstLook(static function () use ($page): void {
+        DB::table('pages')->where('id', $page->getKey())->update(['name' => 'Theirs']);
+    });
+
+    $edited->callAction('schedulePublish', ['publish_at' => now()->addDays(2)->startOfMinute()->toDateTimeString()]);
+
+    expect(toldToPerson())->toBe([__('capell-admin::message.save_stopped')])
+        ->and($page->fresh()->name)->not->toBe('After')
+        ->and($page->fresh()->visible_from->greaterThan(now()->addYear()))->toBeTrue();
+});
+
+it('does not take half a copy for the photo when the disk is full', function (): void {
+    [$edited, $record] = formWithNewPhoto('page');
+    $uploads = FileUploadConfiguration::storage();
+    // The disk is full halfway through the copy.
+    Storage::set(FileUploadConfiguration::disk(), new class($uploads->getDriver(), $uploads->getAdapter(), $uploads->getConfig()) extends LocalFilesystemAdapter
+    {
+        public function copy($from, $to): bool
+        {
+            $this->put($to, substr((string) $this->get($from), 0, 300));
+
+            return false;
+        }
+    });
+    stopSaves(times: 1);
+
+    $edited->call('save')->assertHasFormErrors(['image']);
+
+    expect($record->refresh()->name)->toBe('Before')
+        ->and(Media::query()->count())->toBe(0)
+        ->and(storedFiles())->toBe([])
+        ->and(array_sum(array_map(static fn (string $path): int => $uploads->size($path), waitingUploads())))->toBe(0);
+});
 
 it('takes its turn in the page tree before it locks the page, and only for a page that moves', function (bool $moves): void {
     $page = Page::factory()->withTranslations()->createOne(['name' => 'Before']);

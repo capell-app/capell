@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Capell\Admin\Support\Livewire;
+namespace Capell\Admin\Exceptions;
 
 use RuntimeException;
 

@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Filament\Concerns;
 
+use Capell\Admin\Exceptions\SavedMeanwhileException;
 use Capell\Admin\Support\Livewire\FilesOfOneSave;
-use Capell\Admin\Support\Livewire\SavedMeanwhileException;
 use Capell\Admin\Support\Livewire\StoppedSave;
 use Capell\Admin\Support\Livewire\StoredRecord;
 use Closure;
@@ -204,7 +204,7 @@ trait SavesAllOrNothing
 
     private function editedRecord(): ?Model
     {
-        $record = method_exists($this, 'getRecord') ? $this->getRecord() : null;
+        $record = data_get($this, 'record');
 
         return $record instanceof Model && $record->exists ? $record : null;
     }

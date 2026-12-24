@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Support\Livewire;
 
+use Capell\Admin\Exceptions\SavedMeanwhileException;
 use Capell\Admin\Filament\Concerns\SavesAllOrNothing;
 use Capell\Core\Support\Database\ConcurrencyErrors;
 use Closure;

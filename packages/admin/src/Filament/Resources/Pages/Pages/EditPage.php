@@ -1541,24 +1541,11 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
                     ->label(__('capell-admin::publish_panel.schedule'))
                     ->zone(fn (): string => $this->publishView()->timezone),
             ])
-            ->action(fn (array $data) => $this->recordingOneVersion(function () use ($data): void {
-                if ($this->isDraftRecord() && ! $this->saveFormOnly()) {
-                    return;
-                }
-
-                // The batch keeps the schedule's recording when the draft did not need saving.
-                $this->wasSavedInThisRequest = true;
-
-                $this->changePublication(
-                    fn (Model&Publishable $record, User $actor): PublicationTransitionResultData => ScheduleRecordPublishAction::run(
-                        $record,
-                        $actor,
-                        CarbonImmutable::parse((string) $data['publish_at']),
-                    ),
-                    __('capell-admin::message.scheduled_publish_notification'),
-                    (string) $data['publish_at'],
-                );
-            }));
+            ->action(function (array $data): void {
+                // The form's own look comes after this save has started its transaction.
+                $this->rememberStored();
+                $this->recordingOneVersion(fn () => $this->saveAndSchedule((string) $data['publish_at']));
+            });
     }
 
     /** Takes a scheduled page back to draft, so it does not go live. */
@@ -1789,6 +1776,26 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         }
 
         StoredRecord::lock($record);
+    }
+
+    private function saveAndSchedule(string $publishAt): void
+    {
+        if ($this->isDraftRecord() && ! $this->saveFormOnly()) {
+            return;
+        }
+
+        // The batch keeps the schedule's recording when the draft did not need saving.
+        $this->wasSavedInThisRequest = true;
+
+        $this->changePublication(
+            fn (Model&Publishable $record, User $actor): PublicationTransitionResultData => ScheduleRecordPublishAction::run(
+                $record,
+                $actor,
+                CarbonImmutable::parse($publishAt),
+            ),
+            __('capell-admin::message.scheduled_publish_notification'),
+            $publishAt,
+        );
     }
 
     /** Saves the form where the page is, leaving its publish dates as they are, and says whether it saved. */
