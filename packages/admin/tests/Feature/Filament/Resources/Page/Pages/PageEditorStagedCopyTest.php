@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
+use Capell\Admin\Tests\Fixtures\StagedCopies;
 use Capell\Core\Enums\ContentStructure;
 use Capell\Core\EventSourcing\Actions\RecordPageVersionAction;
 use Capell\Core\EventSourcing\Enums\PageVersionSource;
@@ -16,7 +17,6 @@ use Capell\Core\Models\Translation;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Support\Exceptions\Halt;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint as TableBlueprint;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -27,73 +27,6 @@ use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 
 uses(CreatesAdminUser::class)->group('page');
-
-/** Holds a page's staged copy as Publishing Studio does: under the page's uuid, and hidden outside its workspace. */
-final class StagedCopies
-{
-    public const int WORKSPACE = 42;
-
-    public static int $workspace = 0;
-
-    public static function of(Page $page): Page
-    {
-        $copy = Page::query()->withoutGlobalScopes()->where('uuid', $page->uuid)->where('workspace_id', self::WORKSPACE)->first();
-
-        if ($copy instanceof Page) {
-            return $copy;
-        }
-
-        $copy = $page->refresh()->replicate()->forceFill(['uuid' => $page->uuid, 'workspace_id' => self::WORKSPACE]);
-        $copy->saveQuietly();
-
-        foreach ($page->translations()->get() as $translation) {
-            $translation->replicate()->forceFill(['translatable_id' => $copy->getKey(), 'workspace_id' => self::WORKSPACE])->saveQuietly();
-        }
-
-        return $copy;
-    }
-
-    public function stageForReview(EditPage $editor): bool
-    {
-        $page = $editor->record;
-        $editor->record = self::of($page);
-        // The form's own words become the copy's.
-        Translation::query()->withoutGlobalScopes()->whereMorphedTo('translatable', $editor->record)->forceDelete();
-
-        try {
-            return $this->runInRecordContext($editor->record, fn (): bool => $editor->saveFormOnly());
-        } finally {
-            $editor->record = $page;
-        }
-    }
-
-    public function saveAsDraftWithLocation(EditPage $editor): void
-    {
-        DB::transaction(fn (): true => $this->stageForReview($editor) ?: throw new Halt);
-    }
-
-    public function runInRecordContext(Model $record, callable $callback): mixed
-    {
-        return $this->in((int) $record->getAttribute('workspace_id'), $callback);
-    }
-
-    public function runForRecordKey(string $modelClass, int|string $key, callable $callback): mixed
-    {
-        return $this->in((int) $modelClass::query()->withoutGlobalScopes()->whereKey($key)->value('workspace_id'), $callback);
-    }
-
-    private function in(int $workspace, callable $callback): mixed
-    {
-        $before = self::$workspace;
-        self::$workspace = $workspace;
-
-        try {
-            return $callback();
-        } finally {
-            self::$workspace = $before;
-        }
-    }
-}
 
 beforeEach(function (): void {
     Storage::fake('public');
