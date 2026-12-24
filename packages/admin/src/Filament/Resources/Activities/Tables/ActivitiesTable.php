@@ -15,6 +15,7 @@ use Capell\Admin\Filament\ListKit\ListKit;
 use Capell\Admin\Support\Activity\ActivityChangeDetailsPresenter;
 use Capell\Admin\Support\Activity\ActivityPageAccess;
 use Capell\Admin\Support\Activity\DefaultActivityDecorator;
+use Capell\Admin\Support\Permissions\CapellAbility;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Filament\Actions\Action;
 use Filament\Forms\Components\CheckboxList;
@@ -346,12 +347,12 @@ final class ActivitiesTable
 
     private static function canRevertActivity(): bool
     {
-        return auth()->user()?->can(CapellPermission::RevertActivityLog->name()) === true;
+        return CapellAbility::allows(CapellPermission::RevertActivityLog->name());
     }
 
     private static function canDeleteActivity(): bool
     {
-        return auth()->user()?->can(CapellPermission::DeleteActivityLog->name()) === true;
+        return CapellAbility::allows(CapellPermission::DeleteActivityLog->name());
     }
 
     /**

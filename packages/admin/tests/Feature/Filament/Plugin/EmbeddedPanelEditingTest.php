@@ -8,6 +8,7 @@ use Acme\HostPanel\HostAccount;
 use Acme\HostPanel\HostPanelProvider;
 use Acme\HostPanel\HostUserResource\ListHostUsers;
 use Capell\Admin\Actions\Dashboard\ResolveFirstRunStateAction;
+use Capell\Admin\Actions\Pages\IssuePagePreviewTokenAction;
 use Capell\Admin\Data\Dashboard\FirstRunStateData;
 use Capell\Admin\Data\Dashboard\FirstRunTaskData;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
@@ -18,10 +19,13 @@ use Capell\Admin\Support\SitePermissionScopeResolver;
 use Capell\Admin\Tests\AdminTestCase;
 use Capell\Admin\Tests\Support\PostsLivewireUpdates;
 use Capell\Core\Contracts\Permissions\UserAccess;
+use Capell\Core\Contracts\Themes\ThemePreviewRendererInterface;
 use Capell\Core\Enums\Permissions\RoleTemplate;
+use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
+use Capell\Core\Models\Theme;
 use Capell\Core\Support\Permissions\DeveloperTools;
 use Capell\Core\Support\Permissions\PermissionTeamContext;
 use Capell\Core\Support\Publishing\PublishSentinel;
@@ -42,6 +46,7 @@ use function Livewire\on;
 use Override;
 use PHPUnit\Framework\Attributes\TestWith;
 use Spatie\Permission\PermissionRegistrar;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Opens and saves through the addresses a browser uses, in a host's own panel and with a host's own User
@@ -93,6 +98,38 @@ final class EmbeddedPanelEditingTest extends AdminTestCase
 
         $this->assertSame('An author wrote this', $page->translations()->sole()->title);
         $this->assertTrue($page->refresh()->isPending());
+    }
+
+    /** The host's own accounts and Capell's roles both count: who may see a draft is asked of each. */
+    #[TestWith(['author', 200])]
+    #[TestWith(['editor', 200])]
+    #[TestWith(['host account without a role in Capell', 403])]
+    #[TestWith(["another site's editor", 403])]
+    #[TestWith(['visitor', 302])]
+    public function test_a_draft_is_previewed_by_the_people_who_write_on_its_site(string $who, int $status): void
+    {
+        $page = $this->pageOn(Site::factory()->theme(Theme::factory()->defaultMeta()->createOne())->withTranslations()->createOne(), live: false);
+        $this->app?->instance(ThemePreviewRendererInterface::class, new class implements ThemePreviewRendererInterface
+        {
+            #[Override]
+            public function render(Theme $theme, Site $site, Page $page, ?Language $language = null, ?SiteDomain $siteDomain = null): Response
+            {
+                return new Response('draft body');
+            }
+        });
+        $address = IssuePagePreviewTokenAction::run($page);
+
+        if ($who !== 'visitor') {
+            $this->actingAs($this->account(match ($who) {
+                'author' => [RoleTemplate::Author->value => $page->site],
+                'editor' => [RoleTemplate::Editor->value => $page->site],
+                "another site's editor" => [RoleTemplate::Editor->value => Site::factory()->createOne()],
+                default => [],
+            }));
+        }
+
+        $response = $this->get($address)->assertStatus($status);
+        $status === 200 ? $response->assertSee('draft body') : $response->assertDontSee('draft body');
     }
 
     public function test_one_sites_editor_cannot_open_or_save_a_page_of_another_site(): void
@@ -272,6 +309,23 @@ final class EmbeddedPanelEditingTest extends AdminTestCase
         $this->assertSame(['M j, Y', 'M j, Y H:i:s'], $formats(Schema::make(new ListHostUsers)));
         // Made first and given its screen later.
         $this->assertSame(['j M Y', 'j M Y, H:i'], $formats(Schema::make()->livewire(new ListPages)));
+    }
+
+    /** An application may start its panel itself, after Filament did. */
+    public function test_a_panel_started_twice_in_one_request_still_opens_its_screens(): void
+    {
+        $page = $this->pageOn(Site::factory()->createOne());
+        $this->actingAs($this->everySiteAccount(RoleTemplate::Administrator));
+        Filament::setCurrentPanel('backoffice');
+        Filament::getCurrentPanel()?->boot();
+        Filament::getCurrentPanel()?->boot();
+
+        // A section makes the schema of its foot before that has a screen.
+        $this->assertSame('M j, Y', Schema::make()->getDefaultDateDisplayFormat());
+        $this->assertSame('M j, Y H:i:s', Schema::make()->getDefaultDateTimeDisplayFormat());
+        $this->assertSame('j M Y', Schema::make(new ListPages)->getDefaultDateDisplayFormat());
+        $this->assertSame('M j, Y', Schema::make(new ListHostUsers)->getDefaultDateDisplayFormat());
+        $this->get(PageResource::getUrl('edit', ['record' => $page], panel: 'backoffice'))->assertOk();
     }
 
     /** A host may call its panel "admin" too; where its sign-in leads is still the host's choice. */

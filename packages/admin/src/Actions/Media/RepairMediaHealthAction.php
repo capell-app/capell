@@ -57,7 +57,7 @@ final class RepairMediaHealthAction
             $permission = $repair === MediaHealthRepairEnum::DeleteUnused ? 'delete' : 'update';
 
             if (! Gate::forUser($actor)->allows($permission, $record)) {
-                $skipped[] = ['id' => (int) $selectedId, 'reason' => 'unauthorized'];
+                $skipped[] = ['id' => (int) $selectedId, 'reason' => Gate::forUser($actor)->allows('awaitsPublisher', $record) ? 'needs_review' : 'unauthorized'];
 
                 continue;
             }

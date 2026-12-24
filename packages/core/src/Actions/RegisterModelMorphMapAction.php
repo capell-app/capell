@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Core\Actions;
 
+use Capell\Core\Support\Permissions\HostUserType;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Lorisleiva\Actions\Concerns\AsFake;
@@ -17,7 +18,7 @@ final class RegisterModelMorphMapAction
     /** @param array<string, class-string<Model>> $aliases */
     public function handle(array $aliases): void
     {
-        $existing = Relation::morphMap();
+        $existing = HostUserType::withoutEarlierName(Relation::morphMap());
 
         // Package aliases retain Laravel's last-registration-wins ownership.
         $registered = $aliases + $existing;
@@ -33,5 +34,6 @@ final class RegisterModelMorphMapAction
         $morphMap = $canonical + $registered;
 
         Relation::morphMap($morphMap, merge: false);
+        HostUserType::keepReadable();
     }
 }

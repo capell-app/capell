@@ -20,10 +20,12 @@ use Capell\Admin\Data\Pages\PublishPanelViewData;
 use Capell\Admin\Data\Pages\PublishVisibilityActionResultData;
 use Capell\Admin\Data\Publishing\PublishReadinessData;
 use Capell\Admin\Filament\Components\Forms\ScheduleDateTimePicker;
+use Capell\Admin\Support\Pages\RecordSaves;
 use Capell\Admin\Support\Publishing\PagesWaitingForReview;
 use Capell\Admin\Support\Publishing\ScheduleTime;
 use Capell\Core\Data\Publishing\PublicationTransitionResultData;
 use Capell\Core\Enums\UrlTypeEnum;
+use Capell\Core\EventSourcing\Contracts\EventSourced;
 use Capell\Core\Models\AssetAttachment;
 use Capell\Core\Models\Contracts\Publishable;
 use Capell\Core\Models\Contracts\Statusable;
@@ -33,7 +35,9 @@ use Capell\Core\Models\PageUrl;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Capell\Core\Support\Publishing\PageReviewGuard;
 use Capell\Core\Support\Publishing\PublishAbility;
+use Capell\Core\Support\Publishing\ReviewableRecords;
 use Carbon\CarbonImmutable;
+use Closure;
 use Filament\Actions\Action;
 use Filament\Actions\Concerns\InteractsWithActions;
 use Filament\Actions\Contracts\HasActions;
@@ -114,7 +118,7 @@ final class PublishStatusPanel extends Component implements HasActions, HasSchem
 
         throw_unless($record instanceof Publishable, InvalidArgumentException::class, 'Publish readiness requires a publishable record.');
 
-        return BuildPublishReadinessAction::run($record);
+        return $this->inRecordContext(static fn (): PublishReadinessData => BuildPublishReadinessAction::run($record));
     }
 
     /**
@@ -139,7 +143,7 @@ final class PublishStatusPanel extends Component implements HasActions, HasSchem
             'fix' => $this->blockerFix($check),
         ], $checks));
 
-        $findings = BuildPublishingReadinessReportAction::make()->criticalFindings([$record->getKey()])[$record->getKey()] ?? [];
+        $findings = $this->inRecordContext(static fn (): array => BuildPublishingReadinessReportAction::make()->criticalFindings([$record->getKey()]))[$record->getKey()] ?? [];
 
         foreach ($findings as $finding) {
             $check = (string) ($finding->evidence['check'] ?? '');
@@ -191,9 +195,7 @@ final class PublishStatusPanel extends Component implements HasActions, HasSchem
     #[Computed]
     public function isWaitingForReview(): bool
     {
-        $record = $this->record();
-
-        return $record instanceof Page && PagesWaitingForReview::includes($record);
+        return PagesWaitingForReview::includes($this->record());
     }
 
     /**
@@ -407,14 +409,14 @@ final class PublishStatusPanel extends Component implements HasActions, HasSchem
     }
 
     /**
-     * The History link opens the page editor's drawer, which only the
-     * page editor offers, so other publishable records show no link.
+     * The History link opens the page editor's drawer, which only the page editor and
+     * the editors built on it offer, so other publishable records show no link.
      */
     public function showsVersionHistoryLink(): bool
     {
         $record = $this->record();
 
-        return $record instanceof Page;
+        return $record instanceof Page || ($record instanceof EventSourced && ReviewableRecords::includes($record));
     }
 
     public function pageUrlRecoveryInstruction(): string
@@ -483,6 +485,23 @@ final class PublishStatusPanel extends Component implements HasActions, HasSchem
             'publishing.translation.missing' => __('capell-admin::publish_panel.blocker_next_translation_missing'),
             default => $askEditor,
         };
+    }
+
+    /**
+     * A copy staged for review has its translations and addresses in its workspace, and looks
+     * without any from outside it.
+     *
+     * @template TReturn
+     *
+     * @param  Closure(): TReturn  $callback
+     * @return TReturn
+     */
+    private function inRecordContext(Closure $callback): mixed
+    {
+        /** @var class-string<Model> $class */
+        $class = $this->recordClass;
+
+        return PageReviewGuard::runForRecordKey($class, $this->recordId, $callback);
     }
 
     private function record(): Model
@@ -592,7 +611,15 @@ final class PublishStatusPanel extends Component implements HasActions, HasSchem
             return;
         }
 
-        $this->afterChange($runner($record, $actor), $messageKey, $scheduledFor);
+        $before = $this->inRecordContext(static fn (): int => RecordSaves::latest($record));
+        $result = $runner($record, $actor);
+        $after = $this->inRecordContext(fn (): int => RecordSaves::latest($this->record()));
+
+        $this->afterChange($result, $messageKey, $scheduledFor);
+
+        if ($after !== $before) {
+            $this->dispatch('editor-record-changed-here', recordId: $this->recordId, before: $before, after: $after);
+        }
     }
 
     private function invalidateComputedState(): void

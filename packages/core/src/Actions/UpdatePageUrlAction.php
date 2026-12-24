@@ -71,6 +71,11 @@ class UpdatePageUrlAction
 
         $url->fill(['url' => $data['url']]);
 
+        // Saving a page checks the address of every page below it. One that stays as it was has nothing to announce.
+        if ($url->exists && ! $url->isDirty()) {
+            return $url;
+        }
+
         if ($quietly) {
             $url->saveQuietly();
         } else {

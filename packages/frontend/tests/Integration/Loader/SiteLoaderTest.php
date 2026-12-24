@@ -389,6 +389,7 @@ it('tracks cached site media theme media and loaded relations while preserving d
         ->create();
     $image = Media::factory()->model($site)->collection(MediaCollectionEnum::Image)->create();
     $logo = Media::factory()->model($site)->collection(MediaCollectionEnum::Logo)->create();
+    $logoInverted = Media::factory()->model($site)->collection(MediaCollectionEnum::LogoInverted)->create();
     $themeMedia = Media::factory()->model($theme)->collection(MediaCollectionEnum::Image)->create();
 
     $cachedSite = $site->fresh(['language', 'media', 'theme.media', 'blueprint', 'translations', 'siteDomains']);
@@ -424,8 +425,9 @@ it('tracks cached site media theme media and loaded relations while preserving d
 
     expect($loadedSite->image?->is($image))->toBeTrue()
         ->and($loadedSite->logo?->is($logo))->toBeTrue()
+        ->and($loadedSite->logoInverted?->is($logoInverted))->toBeTrue()
         ->and($loadedSite->theme?->media->contains('id', $themeMedia->id))->toBeTrue()
         ->and($store->tracked(Site::class))->toBeGreaterThanOrEqual(1)
-        ->and($store->tracked(Media::class))->toBeGreaterThanOrEqual(3)
+        ->and($store->tracked(Media::class))->toBeGreaterThanOrEqual(4)
         ->and($store->tracked(Theme::class))->toBeGreaterThanOrEqual(1);
 });

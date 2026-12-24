@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Core\Support\Runtime;
 
 use Capell\Core\Enums\RuntimeRole;
+use Capell\Core\Support\PackageRegistry\UnloadablePackages;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Foundation\PackageManifest;
 use Override;
@@ -16,6 +17,8 @@ final class RuntimeRolePackageManifest extends PackageManifest
 
     private readonly ComposerInstallIdentity $identity;
 
+    private readonly UnloadablePackages $unloadable;
+
     public function __construct(
         Filesystem $files,
         string $basePath,
@@ -23,15 +26,18 @@ final class RuntimeRolePackageManifest extends PackageManifest
         private readonly string $sourceManifestPath,
         private readonly RuntimeRole $role,
         private readonly RuntimeRoleProviderPolicy $policy,
+        ?UnloadablePackages $unloadable = null,
     ) {
         parent::__construct($files, $basePath, $manifestPath);
         $this->runtimeManifestPath = $manifestPath;
         $this->identity = new ComposerInstallIdentity($files, $basePath);
+        $this->unloadable = $unloadable ?? new UnloadablePackages($basePath, dirname($sourceManifestPath));
     }
 
     #[Override]
     public function build(): void
     {
+        $savedList = $this->savedList();
         $snapshot = $this->identity->snapshot();
 
         new PackageManifest(
@@ -42,8 +48,7 @@ final class RuntimeRolePackageManifest extends PackageManifest
         $this->invalidateOpcache($this->sourceManifestPath);
         $this->identity->record($this->sourceIdentityPath(), $snapshot);
 
-        $this->manifest = $this->filteredSourceManifest();
-        $this->persistRuntimeManifest($this->manifest, $snapshot);
+        $this->manifest = $this->loadableManifest($savedList, $snapshot);
     }
 
     /** @return array<string, mixed> */
@@ -58,9 +63,11 @@ final class RuntimeRolePackageManifest extends PackageManifest
             $manifest = $this->files->getRequire($this->runtimeManifestPath);
 
             if (is_array($manifest)) {
-                return $this->manifest = $this->filterManifest($manifest);
+                return $this->manifest = $this->withoutPackagesOnTheirWay($this->filterManifest($manifest), null);
             }
         }
+
+        $savedList = $this->savedList();
 
         // Taken before any rebuild so a change made meanwhile is caught on the next boot.
         $snapshot = $this->identity->snapshot();
@@ -77,14 +84,67 @@ final class RuntimeRolePackageManifest extends PackageManifest
             } catch (Throwable) {
                 // A read-only bootstrap/cache cannot hold the rebuilt source manifest, and the
                 // existing one is known to be stale: derive the current manifest in memory.
-                return $this->manifest = $this->filterManifest($this->buildInMemory());
+                return $this->manifest = $this->withoutPackagesOnTheirWay($this->filterManifest($this->buildInMemory()), $savedList);
             }
         }
 
-        $manifest = $this->filteredSourceManifest();
-        $this->persistRuntimeManifest($manifest, $snapshot);
+        return $this->manifest = $this->loadableManifest($savedList, $snapshot);
+    }
 
-        return $this->manifest = $manifest;
+    /**
+     * Saved only when nothing is left out. Otherwise a package that is being added would count as one the site already had.
+     *
+     * @param  array<array-key, mixed>|null  $savedList
+     * @param  array{sha256: string, size: int, mtime: int, generated_at: int}|null  $snapshot
+     * @return array<string, mixed>
+     */
+    private function loadableManifest(?array $savedList, ?array $snapshot): array
+    {
+        $manifest = $this->filteredSourceManifest();
+        $this->unloadable->readLeaving();
+        $loadable = $this->withoutPackagesOnTheirWay($manifest, $savedList);
+
+        if ($loadable === $manifest) {
+            $this->persistRuntimeManifest($manifest, $snapshot);
+        }
+
+        return $loadable;
+    }
+
+    /**
+     * While Composer works, a package can be listed with its files gone, or be there before the new class map names
+     * its classes. Such a package is left out while it is being removed or added. Any other provider that cannot be
+     * loaded stays on the list, and Laravel stops the request over it.
+     *
+     * @param  array<string, mixed>  $manifest
+     * @param  array<array-key, mixed>|null  $savedList
+     * @return array<string, mixed>
+     */
+    private function withoutPackagesOnTheirWay(array $manifest, ?array $savedList): array
+    {
+        foreach ($manifest as $package => $configuration) {
+            $providers = is_array($configuration)
+                ? array_values(array_filter((array) ($configuration['providers'] ?? []), is_string(...)))
+                : [];
+
+            if ($this->policy->existingProviders($providers) !== $providers && $this->unloadable->mayLeaveOut($package, $providers, $savedList)) {
+                unset($manifest[$package]);
+            }
+        }
+
+        return array_filter($manifest, fn (string $package): bool => ! $this->unloadable->isLeaving($package), ARRAY_FILTER_USE_KEY);
+    }
+
+    /** @return array<array-key, mixed>|null */
+    private function savedList(): ?array
+    {
+        try {
+            $list = is_file($this->runtimeManifestPath) ? $this->files->getRequire($this->runtimeManifestPath) : null;
+        } catch (Throwable) {
+            return null;
+        }
+
+        return is_array($list) ? $list : null;
     }
 
     /** @return array<string, mixed> */

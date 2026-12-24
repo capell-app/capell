@@ -15,6 +15,7 @@ uses(CreatesAdminUser::class);
 
 it('reverts a published page to draft and reports the existing return shape', function (): void {
     Permission::query()->firstOrCreate(['name' => 'Update:Page', 'guard_name' => 'web']);
+    Permission::query()->firstOrCreate(['name' => 'Publish:Page', 'guard_name' => 'web']);
 
     $publishedPage = Page::factory()->createOne([
         'visible_from' => now()->subMonth(),
@@ -27,7 +28,7 @@ it('reverts a published page to draft and reports the existing return shape', fu
 
     $draftVisibleFromBefore = $alreadyDraftPage->fresh()->visible_from;
 
-    $actor = test()->createUserWithPermission('Update:Page');
+    $actor = test()->createUserWithPermission(['Update:Page', 'Publish:Page']);
     $actor->assignedSiteIds = collect([$publishedPage->site_id, $alreadyDraftPage->site_id]);
 
     $result = BulkRevertPagesToDraftAction::run(
@@ -53,6 +54,7 @@ it('reverts a published page to draft and reports the existing return shape', fu
 
 it('skips a page the actor cannot update and leaves its dates untouched', function (): void {
     Permission::query()->firstOrCreate(['name' => 'Update:Page', 'guard_name' => 'web']);
+    Permission::query()->firstOrCreate(['name' => 'Publish:Page', 'guard_name' => 'web']);
     Permission::query()->firstOrCreate(['name' => 'View:Page', 'guard_name' => 'web']);
 
     $publishedPage = Page::factory()->createOne([
@@ -88,6 +90,7 @@ it('skips a page the actor cannot update and leaves its dates untouched', functi
 
 it('maps a trashed page to the trashed skip reason', function (): void {
     Permission::query()->firstOrCreate(['name' => 'Update:Page', 'guard_name' => 'web']);
+    Permission::query()->firstOrCreate(['name' => 'Publish:Page', 'guard_name' => 'web']);
 
     $trashedPage = Page::factory()->createOne([
         'visible_from' => now()->subMonth(),
@@ -95,7 +98,7 @@ it('maps a trashed page to the trashed skip reason', function (): void {
     ]);
     $trashedPage->delete();
 
-    $actor = test()->createUserWithPermission('Update:Page');
+    $actor = test()->createUserWithPermission(['Update:Page', 'Publish:Page']);
     $actor->assignedSiteIds = collect([$trashedPage->site_id]);
 
     $result = BulkRevertPagesToDraftAction::run(

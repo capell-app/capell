@@ -95,7 +95,7 @@ class SetupPageUrlsAction
     {
         $actor = auth()->user();
 
-        if (! $actor instanceof Authenticatable || PageReviewGuard::handler() === null) {
+        if (! $actor instanceof Authenticatable) {
             return;
         }
 

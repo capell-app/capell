@@ -79,6 +79,22 @@ it('validates declared frontend build source and application input files', funct
     }
 });
 
+it('says the styles still need building when the theme package ships them', function (): void {
+    // Bug caught: the card told an owner that the theme declared no assets, which was untrue and not theirs to mend.
+    $definition = themeDefinitionWithFrontendBuildAssets(new ThemeFrontendBuildAssetsData(
+        cssSource: 'src/Data.php',
+        cssBuildInput: 'resources/css/capell/themes/not-built.css',
+        condition: 'theme-css:validator-test',
+    ));
+
+    $diagnostics = ValidateThemeDefinitionAction::run('validator-test', $definition, Theme::factory()->make());
+
+    expect($diagnostics->missingAssets)->toBe(['frontend build input'])
+        ->and($diagnostics->warnings)->toBe([__('capell-admin::theme-library.diagnostics.styles_not_built')])
+        ->and($diagnostics->fixes)->toBe([__('capell-admin::theme-library.fixes.styles_not_built')])
+        ->and($diagnostics->warnings[0])->not->toContain('frontend build input');
+});
+
 it('keeps legacy public asset URLs valid without build provenance', function (): void {
     $definition = themeDefinitionWithFrontendBuildAssets(new ThemeFrontendBuildAssetsData(
         cssSource: 'resources/css/missing.css',

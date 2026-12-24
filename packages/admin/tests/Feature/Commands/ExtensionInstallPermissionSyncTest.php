@@ -14,7 +14,7 @@ use Spatie\Permission\PermissionRegistrar;
 
 uses(CreatesAdminUser::class);
 
-it('creates admin permissions for the super admin only when an extension is installed from the command line', function (): void {
+it('creates admin permissions for the super admin only when an installed extension declares none for other roles', function (): void {
     // Bug caught: capell:extension-install never created the permissions for the admin screens an extension adds, so a
     // super admin without a Gate bypass got 403 on them until someone ran capell:admin-sync-permissions by hand.
     // An app without Shield's plugin has no super admin Gate bypass, so the super admin needs real permission records.
@@ -23,6 +23,7 @@ it('creates admin permissions for the super admin only when an extension is inst
     // The screen's permissions do not exist yet, as for a resource a newly installed extension brings.
     Permission::query()->where('name', 'like', '%:Activity')->delete();
     resolve(PermissionRegistrar::class)->forgetCachedPermissions();
+    $this->freezeSecond();
     $superAdmin = $this->createUserWithRole('super_admin');
     $editor = $this->createUserWithRole(Role::findOrCreate('editor', 'web'));
 
@@ -35,7 +36,7 @@ it('creates admin permissions for the super admin only when an extension is inst
     artisanCommand('capell:extension-install', ['extension' => 'vendor/fixture-admin-extension'])->assertSuccessful();
 
     expect(array_map(static fn (array $command): array => array_slice($command, 1), $processes->commands()))
-        ->toBe([['artisan', 'capell:admin-sync-permissions', '--mode=extension', '--no-interaction']]);
+        ->toBe([['artisan', 'capell:admin-sync-permissions', '--mode=extension', '--added=vendor/fixture-admin-extension:' . now()->getTimestamp(), '--json', '--no-interaction'], ['artisan', 'capell:extension-files', '--no-interaction']]);
     $this->actingAs($superAdmin)->get(ActivityResource::getUrl('index'))->assertOk();
     $this->actingAs($editor)->get(ActivityResource::getUrl('index'))->assertForbidden();
     expect(Role::findByName('editor', 'web')->permissions()->count())->toBe(0);
@@ -51,13 +52,13 @@ it('keeps the extension installed and names the recovery command when its permis
         ->expectsOutputToContain(SyncAdminPermissionsAfterExtensionInstallAction::RECOVERY_COMMAND)
         ->assertSuccessful();
 
-    expect($processes->commands())->toHaveCount(1)
+    expect($processes->commands())->toHaveCount(2)
         ->and(CapellCore::isPackageInstalled('vendor/fixture-admin-extension'))->toBeTrue();
 });
 
 it('refuses an unknown sync mode instead of running an install sync that grants the default roles', function (): void {
-    // Bug caught: a typo such as --mode=extention fell back to install mode, which also grants permissions to the
-    // default roles, so a super-admin-only sync could hand an editor new access.
+    // Bug caught: a typo such as --mode=extention fell back to install mode, which also seeds the default
+    // roles, so an extension sync could hand an editor more than the extension declares.
     $editor = Role::findOrCreate('editor', 'web');
 
     artisanCommand('capell:admin-sync-permissions', ['--mode' => 'extention'])

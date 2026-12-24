@@ -9,6 +9,7 @@ use Capell\Core\Actions\RuntimeRefresh\RestartQueueWorkersAction;
 use Capell\Core\Data\PackageData;
 use Capell\Core\Enums\ListenerEnum;
 use Capell\Core\Events\PackageUninstalled;
+use Capell\Core\Exceptions\PackageCacheRebuildException;
 use Capell\Core\Exceptions\PackageMigrationCleanupException;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Support\Packages\ActiveThemeUninstallGuard;
@@ -72,18 +73,25 @@ class UninstallPackageAction
         self::runMigrationCleanup($package, $retryCommand, dryRun: false);
 
         if ($delete && $package->getKind() === 'bundle') {
-            RemovePackageAction::run($package->name, requiresServerSideTooling: $requiresServerSideTooling);
-            DeleteExtensionDataAction::run($package);
-            self::finalizeUninstall($package);
+            try {
+                RemovePackageAction::run($package->name, requiresServerSideTooling: $requiresServerSideTooling);
+            } catch (PackageCacheRebuildException $exception) {
+                // The package is gone, so its data and its record go too before this is reported.
+                self::deleteDataAndFinalize($package);
+
+                throw $exception;
+            }
+
+            self::deleteDataAndFinalize($package);
 
             return;
         }
 
         if ($delete || $deleteData) {
-            DeleteExtensionDataAction::run($package);
+            self::deleteDataAndFinalize($package);
+        } else {
+            self::finalizeUninstall($package);
         }
-
-        self::finalizeUninstall($package);
 
         if ($delete) {
             RemovePackageAction::run($package->name, requiresServerSideTooling: $requiresServerSideTooling);
@@ -97,6 +105,12 @@ class UninstallPackageAction
         if ($cleanup['blocked'] > 0) {
             throw new PackageMigrationCleanupException($cleanup['blockedPaths'], $retryCommand);
         }
+    }
+
+    private static function deleteDataAndFinalize(PackageData $package): void
+    {
+        DeleteExtensionDataAction::run($package);
+        self::finalizeUninstall($package);
     }
 
     private static function finalizeUninstall(PackageData $package): void

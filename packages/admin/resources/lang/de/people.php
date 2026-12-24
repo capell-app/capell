@@ -1,0 +1,38 @@
+<?php
+
+declare(strict_types=1);
+
+return [
+    'navigation_label' => 'Personen',
+    'title' => 'Personen und Rollen',
+    'subheading_owner' => 'Wer an Ihren Websites arbeiten kann und was diese Personen tun dürfen. Die Benutzer und Rollen Ihrer Anwendung werden hier nicht geändert.',
+    'subheading_administrator' => 'Wer an Ihren Websites arbeiten kann und was diese Personen tun dürfen. Um jemanden neu hinzuzufügen, fragen Sie die Person, die die Website eingerichtet hat.',
+    'open_from_site' => 'Personen dieser Website',
+    'person' => 'Person',
+    'role' => 'Rolle',
+    'site' => 'Website',
+    'every_site' => 'Alle Websites',
+    'site_gone' => 'Gelöschte Website',
+    'account_gone' => 'Gelöschtes Konto',
+    'developer_tools' => 'Entwicklerwerkzeuge',
+    'on' => 'An',
+    'off' => 'Aus',
+    'empty' => 'Noch niemand hat eine Rolle',
+    'give' => 'Rolle vergeben',
+    'give_description_owner' => 'Wählen Sie eine Person mit einem Konto in dieser Anwendung. Vorhandene Rollen bleiben unverändert.',
+    'give_description_administrator' => 'Wählen Sie eine Person, die bereits an einer Ihrer Websites arbeitet. Vorhandene Rollen bleiben unverändert.',
+    'change' => 'Rolle ändern',
+    'change_heading' => 'Ändern, was :name tun darf',
+    'take_away' => 'Rolle entziehen',
+    'take_away_heading' => ':name diese Rolle entziehen?',
+    'take_away_description' => 'Das Konto in dieser Anwendung und alle anderen Rollen bleiben bestehen. Ist dies die letzte Rolle, werden auch die Entwicklerwerkzeuge ausgeschaltet. Nichts, was die Person geschrieben hat, wird gelöscht.',
+    'developer_tools_on' => 'Entwicklerwerkzeuge anzeigen',
+    'developer_tools_off' => 'Entwicklerwerkzeuge ausblenden',
+    'developer_tools_on_description' => 'Die Person kann dann Einstellungen, Erweiterungen, Themes und die anderen gemeinsamen Bereiche öffnen. Mit der Administratorrolle auf allen Websites darf sie alles, was Sie dürfen, auch Websites und Personen hinzufügen.',
+    'developer_tools_off_description' => 'Die Person kann Einstellungen, Erweiterungen, Themes und die anderen gemeinsamen Bereiche nicht mehr öffnen.',
+    'tools_only' => 'Entwicklerwerkzeuge ohne Rolle',
+    'tools_only_description' => 'Diese Personen haben keine Rolle mehr in Capell, können aber weiterhin Einstellungen, Erweiterungen und die anderen gemeinsamen Bereiche öffnen.',
+    'saved' => 'Gespeichert',
+    'refused' => 'Es wurde nichts geändert',
+    'refused_body' => 'Sie können Rollen nur auf Ihren eigenen Websites ändern, höchstens so weit, wie Sie dort selbst Rechte haben, und nie Ihre eigenen.',
+];

@@ -48,50 +48,42 @@ function runNameUpdaterJsForTest(NameInput $field, array $data, string $operatio
     return $result;
 }
 
-it('seeds only blank page titles and preserves existing and manual slugs on the server', function (string $operation): void {
-    $data = [
-        'name' => 'Internal reference',
-        'translations' => [
-            'english' => ['title' => 'Public English title', 'meta' => ['slug' => 'english-url']],
-            'french' => ['title' => 'Titre français', 'meta' => ['slug' => 'french-url']],
-            'blank' => ['title' => '', 'meta' => []],
-            'manual' => ['title' => null, 'meta' => ['slug' => 'manual-url'], 'slug_auto_update_disabled' => true],
-            'locked-blank' => ['title' => null, 'meta' => [], 'slug_auto_update_disabled' => true],
-        ],
-    ];
+it('fills only the open language, and only while no language has a title, on the server and in the browser', function (string $operation, ?int $openTab, array $translations, array $filled): void {
+    $data = ['name' => 'Internal reference', 'activeTab' => $openTab, 'translations' => $translations];
     $field = mountedNameInputForTest(PageNameInput::make('name')->withTitleUpdater(), $data, $operation);
     $field->callAfterStateUpdated();
 
-    $translations = $field->makeGetUtility()('translations');
+    $server = $field->makeGetUtility()('translations');
+    $browser = runNameUpdaterJsForTest(PageNameInput::make('name')->withTitleUpdater(), $data, $operation)['translations'];
 
-    expect($translations)->toMatchArray([
-        'english' => $data['translations']['english'],
-        'french' => $data['translations']['french'],
-        'blank' => ['title' => 'Internal reference', 'meta' => ['slug' => 'internal-reference']],
-        'manual' => ['title' => 'Internal reference', 'meta' => ['slug' => 'manual-url'], 'slug_auto_update_disabled' => true],
-        'locked-blank' => ['title' => 'Internal reference', 'meta' => [], 'slug_auto_update_disabled' => true],
-    ]);
-})->with(['create', 'createOption', 'replicate']);
+    foreach (array_keys($translations) as $language) {
+        $title = in_array($language, $filled, true) ? 'Internal reference' : $translations[$language]['title'];
 
-it('preserves multilingual public titles and manual slug state in the page client updater', function (string $operation): void {
-    $data = [
-        'name' => 'Internal reference',
-        'translations' => [
-            'english' => ['title' => 'Public English title', 'meta' => ['slug' => 'english-url']],
-            'french' => ['title' => 'Titre français', 'meta' => ['slug' => 'french-url']],
-            'blank' => ['title' => ' ', 'meta' => []],
-            'manual' => ['title' => '', 'meta' => ['slug' => 'manual-url'], 'is_slug_changed_manually' => true],
-        ],
-    ];
-    $result = runNameUpdaterJsForTest(PageNameInput::make('name')->withTitleUpdater(), $data, $operation);
+        expect($server[$language]['title'])->toBe($title)
+            ->and($browser[$language]['title'])->toBe($title);
+    }
+})->with(['create', 'createOption', 'replicate'])->with([
+    'the first language' => [1, ['english' => ['title' => ''], 'french' => ['title' => null]], ['english']],
+    'another open language' => [2, ['english' => ['title' => ''], 'french' => ['title' => ' ']], ['french']],
+    'no open tab known' => [null, ['english' => ['title' => ''], 'french' => ['title' => '']], ['english']],
+    'a title in another language' => [2, ['english' => ['title' => 'Public English title'], 'french' => ['title' => '']], []],
+    'every title written' => [1, ['english' => ['title' => 'Public English title'], 'french' => ['title' => 'Titre français']], []],
+]);
 
-    expect(data_get($result, 'translations.english'))->toBe($data['translations']['english'])
-        ->and(data_get($result, 'translations.french'))->toBe($data['translations']['french'])
-        ->and(data_get($result, 'translations.blank.title'))->toBe('Internal reference')
-        ->and(data_get($result, 'translations.manual.title'))->toBe('Internal reference')
-        ->and(data_get($result, 'translations.manual.meta.slug'))->toBe('manual-url')
-        ->and(data_get($result, 'translations.manual.is_slug_changed_manually'))->toBeTrue();
-})->with(['create', 'createOption', 'replicate']);
+it('gives the title it fills an address, unless somebody chose the address', function (array $translation, array $expected): void {
+    $field = mountedNameInputForTest(PageNameInput::make('name')->withTitleUpdater(), [
+        'name' => 'Internal reference', 'translations' => ['english' => $translation],
+    ], 'create');
+    $field->callAfterStateUpdated();
+
+    expect($field->makeGetUtility()('translations.english'))->toBe($expected);
+})->with([
+    'automatic' => [['title' => '', 'meta' => []], ['title' => 'Internal reference', 'meta' => ['slug' => 'internal-reference']]],
+    'chosen' => [
+        ['title' => null, 'meta' => ['slug' => 'manual-url'], 'slug_auto_update_disabled' => true],
+        ['title' => 'Internal reference', 'meta' => ['slug' => 'manual-url'], 'slug_auto_update_disabled' => true],
+    ],
+]);
 
 it('keeps explicit generic translated titles when an internal name changes', function (string $operation): void {
     $data = ['name' => 'Internal reference', 'translations' => ['english' => ['title' => 'Public title']]];

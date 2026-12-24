@@ -248,6 +248,18 @@ In the CLI, a refusal reports the package, the first failure and the next action
 | `content_hash_unreadable`    | Check that the package contains readable regular files and no symbolic links.                             |
 | `checksum_mismatch`          | Obtain the intended distribution from a trusted source and resolve the checksum mismatch before retrying. |
 
+## Public Files
+
+A package that serves scripts, styles or pictures declares them as any Laravel package does, with `->hasAssets()` or `$this->publishes()`. It needs no publishing code of its own: after an install, an enable or an upgrade, Capell runs `capell:extension-files` in a fresh process, which copies them and runs `filament:assets` for the admin.
+
+Capell copies a file when all of these are true:
+
+- its publish tag ends in `-assets`, such as `example-assets` or `laravel-assets`. Use another tag for files an owner chooses to publish, such as example pictures;
+- it comes from inside the package;
+- it goes below `public/vendor`. Capell never writes elsewhere in `public`, where a file may be the owner's.
+
+A copy that differs from the package's file is replaced, so change such a file in the package, not in `public/vendor`. A failure does not undo the install: Capell names the command to run. Site Health lists every active extension with a file that is missing or older than the package's.
+
 ## Uninstall Flow
 
 Uninstall keeps extension-owned data by default so the package can be reinstalled later with its previous state intact:

@@ -19,6 +19,12 @@ class ValidateRedirectAction
     use AsFake;
     use AsObject;
 
+    /** A browser sends a space as %20, so an address typed with one is never matched. */
+    public static function containsSpace(string $url): bool
+    {
+        return preg_match('/[\s\p{Z}\p{Cc}]/u', $url) !== 0;
+    }
+
     /**
      * @return array{errors: list<string>, warnings: list<string>}
      */
@@ -61,6 +67,10 @@ class ValidateRedirectAction
 
         if (! str_starts_with($sourceUrl, '/')) {
             $errors[] = (string) __('capell::message.redirect_source_must_start_with_slash');
+        }
+
+        if (self::containsSpace($sourceUrl)) {
+            $errors[] = (string) __('capell::message.redirect_source_has_space');
         }
     }
 

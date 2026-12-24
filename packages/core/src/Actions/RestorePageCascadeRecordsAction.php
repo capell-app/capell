@@ -7,6 +7,7 @@ namespace Capell\Core\Actions;
 use Capell\Core\Actions\Properties\AssertRestoredPagePropertyValuesAreUniqueAction;
 use Capell\Core\Exceptions\PageRestoreCancelledException;
 use Capell\Core\Models\Page;
+use Capell\Core\Support\PageTree\PageTreeLock;
 use Closure;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
@@ -20,7 +21,8 @@ final class RestorePageCascadeRecordsAction
     public function handle(Page $page, Closure $restoreMember, bool $pageBatchesOnly = false): bool
     {
         try {
-            return $page->getConnection()->transaction(function () use ($page, $restoreMember, $pageBatchesOnly): bool {
+            // A page cannot be added, moved or deleted beneath these while they come back.
+            return PageTreeLock::run($page->getConnection(), function () use ($page, $restoreMember, $pageBatchesOnly): bool {
                 $current = $page->newQuery()->withTrashed()->whereKey($page->getKey())->lockForUpdate()->first();
                 if (! $current instanceof Page || ! $current->trashed()) {
                     return false;

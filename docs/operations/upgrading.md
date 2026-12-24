@@ -2,6 +2,14 @@
 
 Check the [support window and LTS policy](support-policy.md) for supported Foundation lines, security coverage and stable API deprecation commitments before choosing a target release.
 
+## The page tree is checked, and repaired where that is safe
+
+Two people who created pages at the same moment could give both pages the same place in the page tree. Deleting one page could then also delete pages of another site. This release stops both.
+
+`php artisan capell:upgrade` checks the tree. If pages are in the wrong place and every page has a parent on its own site, it puts them right and says how many. No address, status or date changes. If a page's parent is missing or on another site, only you can say where it belongs, so the upgrade changes nothing and tells you to run `php artisan capell:repair-page-tree`.
+
+Pages that an earlier release deleted by mistake are not brought back by the repair. Open **Pages**, use the **Deleted records** filter and restore the ones you miss.
+
 ## A shorter admin menu
 
 Website and Settings in the admin menu show fewer links. Translations, Redirects, Languages, the activity log and other screens people do not need every day are now on the Settings screen, under plain headings. People who may not open Settings see a Settings link to a list of only their own screens.
@@ -9,6 +17,16 @@ Website and Settings in the admin menu show fewer links. Translations, Redirects
 No address, permission or role changes, and the admin search finds every screen by its old and new name. Dashboard tools is now called **Charts and figures**. Your own screens and menu links keep their place. A package of your own can say where its screen is listed: see [the Settings screen lists the rest](../packages/admin-extensions.md#the-settings-screen-lists-the-rest).
 
 If your site compiles its own admin theme, run `npm run build` after the update.
+
+## Publishing Studio updates together with this release
+
+This release does not install beside Publishing Studio 1.0.68 or earlier. Update all Capell packages in one step:
+
+```bash
+composer update "capell-app/*" --with-all-dependencies
+```
+
+Composer says nothing when it has to stay on the older versions. If Core is still 1.0.99 afterwards, look in your `composer.json` for an exact version of Publishing Studio and raise it.
 
 ## Block Library moves into Layout Builder
 
@@ -95,7 +113,7 @@ The migration runs as part of `capell:upgrade`. Custom roles are not touched, an
 | Embedded: `site_admin` | Administrator. |
 | Embedded: `developer` | The Show developer tools switch, and Administrator on every site. |
 
-Only a super admin can see and change **Show developer tools** on an account. On an embedded install nobody is a super admin, so the host application sets `users.show_developer_tools` itself. An install that sets `CAPELL_ADMIN_ROLE` or `CAPELL_DEVELOPER_ROLE` is mapped only when its published `config/capell.php` still reads them under `capell.roles.admin` and `capell.roles.developer`, so update the published `roles` keys only after `capell:upgrade` has run. Authors and Editors no longer see the Sites screen, and an Administrator sees only the sites they run. A default role created by the upgrade, such as Author, receives once each package permission whose defaults name that role, and never gets back a permission an owner removed.
+Only a super admin can see and change **Show developer tools** on an account. On an embedded install the owner switches it on under **People**, or the host application sets `users.show_developer_tools` itself. An install that sets `CAPELL_ADMIN_ROLE` or `CAPELL_DEVELOPER_ROLE` is mapped only when its published `config/capell.php` still reads them under `capell.roles.admin` and `capell.roles.developer`, so update the published `roles` keys only after `capell:upgrade` has run. Authors and Editors no longer see the Sites screen, and an Administrator sees only the sites they run. A default role created by the upgrade, such as Author, receives once each package permission whose defaults name that role, and never gets back a permission an owner removed.
 
 ## Browser installer removed
 
@@ -397,6 +415,12 @@ The dashboard Capell info widget also links to the Upgrades page so the upgrade 
 
 An earlier upgrade could create the Author role with nothing but the permissions for page addresses, so Authors could not open pages or media. A site without an Author role now gets the full one. The upgrade never changes an Author role that is already there, because it cannot tell whether someone chose those permissions. When yours holds only page addresses, the upgrade output says so. If you did not set it up that way, open **Roles**, edit **Author** and choose **Reset permissions**.
 
+## An Author role that can publish
+
+Authors write, and an editor publishes. An Author role that already has **Publish** ticked for pages keeps it when you upgrade, because someone may have chosen that. Changes made with it to live pages, and to the pictures on them, reach visitors at once. The upgrade output names the role when this is so.
+
+To have an Author's changes wait for an editor, open **Roles**, edit **Author** and untick **Publish** for pages. **Reset permissions** does the same and also puts the rest of the role back to Capell's defaults. A role of your own follows the same tick box.
+
 ## Package permissions for Authors and Editors
 
 A package can add a permission to the Author or Editor role. `php artisan capell:upgrade` gives the same permission to Administrator, so run it whenever you install or update a package. Until it has run, an Administrator may do less than an Editor, and so cannot change an Editor's account. **Reset permissions** on the Roles screen keeps a permission the role holds from a package, and never adds one. Administrator also keeps any package permission that Editor or Author still holds. A permission an owner added by hand goes, unless a package lists it without saying which roles it is for.
@@ -492,11 +516,12 @@ the packaged copy is used by installed split packages.
 ## Standard flow
 
 ```bash
-composer update capell-app/core                    # core
-composer update 'capell-app/*'                     # core + every approved package
+composer update 'capell-app/*' -W                  # core + every approved package
 php artisan capell:upgrade --dry-run               # interactive CLI preview
 php artisan capell:upgrade                         # interactive CLI apply
 ```
+
+Core, Admin and Marketplace move together. Naming Core alone can leave every package at the version you have, without an error.
 
 The admin/manual fallback commands skip confirmations and match what the Upgrades page shows. For unattended runs and automatic requirement reconciliation, also pass `--no-interaction`:
 
@@ -533,7 +558,29 @@ If your panel has a Users or Roles screen of its own, your policy for its model 
 - To decide for yourself, add a policy, for example with `php artisan make:policy UserPolicy --model=User`. Capell then steps aside.
 - To have no policy, set `CAPELL_REFUSE_ACCOUNTS_WITHOUT_POLICY=false` in every environment. Filament then opens the screen to everybody who may enter the panel. If you published `config/capell-admin.php` before this setting existed, also add `'refuse_accounts_without_policy' => env('CAPELL_REFUSE_ACCOUNTS_WITHOUT_POLICY', true)` to its `embedded` section.
 
-The rule about migrations covers Core and Admin only. HTML Cache, Layout Builder, Payments and Publishing Studio have their own migrations that grant permissions in your tables, and those run when you install or upgrade the package. If a migration of this kind has already run, upgrading does not undo it.
+HTML Cache, Layout Builder, Payments and Publishing Studio have migrations of their own that used to grant permissions in your tables. In an embedded install their current releases leave your tables alone. If a migration of this kind has already run, upgrading does not undo it.
+
+### Records your application stored as "User"
+
+Your application stores its people under the name of their model, such as `App\Models\User`, in columns like `model_has_roles.model_type`. Capell 1.0.92 to 1.0.99 changed that name to `User` while they were in your panel. Capell now leaves the name alone, so the roles your application gave before are found again.
+
+`php artisan capell:upgrade` changes the name in Capell's own tables and in those of its extensions, so what they stored about somebody is found again: portal accounts, notes, approvals, comments and access tokens, for example. Run it before people sign in again, because until then extensions do not find those records. It can run again safely, and `php artisan capell:upgrade --dry-run` names the columns and counts the rows first. If something is there twice, once under each name, the older one is kept with its content, everything that belonged to the newer one is moved to it, and the output says so. To go back to the earlier release afterwards, restore the database backup you made before the upgrade.
+
+Your application's own tables are yours, and Capell does not change them. Roles, notifications, tokens, files or activity your application stored while one of those releases was installed have the name `User`, and your application no longer finds them. Somebody your application made an administrator in that time, for example, does not have that role after the upgrade until you run the statement below. `php artisan capell:upgrade` and `php artisan capell:doctor` name the columns and count the rows in Laravel's, Spatie's and Sanctum's tables: roles and permissions, notifications, tokens, `media.model_type`, `activity_log.causer_type`, `activity_log.subject_type` and tags. If you have tables of your own that point to people with a type and an id, look in those as well. If a person got the same role again in the meantime, delete the double first. Then, after the upgrade and with a backup, run this for each column. Use the name your application uses for its people, which the doctor gives: the short name if your application has one in `Relation::morphMap()`, otherwise the class of the model.
+
+```sql
+UPDATE model_has_roles SET model_type = 'App\\Models\\User' WHERE CAST(model_type AS BINARY) = 'User';
+```
+
+That is for MySQL and MariaDB. The cast matters there: without it they take `user`, which can be a correct short name, for `User`. PostgreSQL and SQLite tell the two apart and take single backslashes:
+
+```sql
+UPDATE model_has_roles SET model_type = 'App\Models\User' WHERE model_type = 'User';
+```
+
+### Capell's owner
+
+Somebody with the Administrator role on every site and developer tools switched on is Capell's owner. They now open every Capell screen, add sites, and give roles under **People**. Before you upgrade, check who has both. To keep somebody from this, switch their developer tools off or give them the role on single sites. Somebody who has developer tools on and no role left is listed at the foot of **People**.
 
 ## Why this future-proofs installs
 

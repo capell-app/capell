@@ -22,6 +22,16 @@ return [
         'nothing_declared' => 'Declares no migrations and no install command or Action.',
     ],
     'public_files_left' => 'These files of an extension that is no longer installed could not be deleted, and your web server may still show them to visitors: :paths. Check the folder permissions, then delete them.',
+    'files' => [
+        'copied' => '{0} Every public file of your extensions was in place.|{1} Put :count public file of your extensions in place.|[2,*] Put :count public files of your extensions in place.',
+        'not_copied' => 'Could not put the public files of :extension in place: :reason',
+        'failed' => 'Some of the files that pages or the admin load for your extensions could not be put in place. Run :command on the server.',
+        'upgrade_task' => 'Put the public files of your extensions in place',
+        'healthy' => 'The public files of every active extension are in place.',
+        'out_of_date' => 'Pages or the admin load files that are missing or older than the extension: :extensions.',
+        'unknown' => 'Capell could not find out whether the public files of your extensions are in place.',
+        'remediation' => 'Run :command on the server.',
+    ],
     'quarantine' => [
         'unavailable' => 'Quarantine state unavailable. Restore access to the quarantine store before enabling extensions.',
         'doctor' => ':package is quarantined after :failing failed verification; quarantined with it: :set',

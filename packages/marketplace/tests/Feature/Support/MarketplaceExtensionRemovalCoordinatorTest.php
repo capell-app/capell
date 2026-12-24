@@ -96,6 +96,10 @@ it('queues package-file deletion after the lifecycle is already uninstalled', fu
     expect($outcome->accepted)->toBeTrue()
         ->and($options->runLifecycle)
         ->toBeFalse();
+
+    // Delete is offered only for an extension that is not installed, so the checks before the queue must let it through.
+    expect(MarketplaceInstallAttempt::query()->firstOrFail()->failure_reason)->toBeNull();
+    Queue::assertPushed(RunMarketplaceUninstallAttemptJob::class);
 });
 
 it('discloses manual instructions instead of queueing on a host that cannot automate', function (): void {

@@ -6,6 +6,7 @@ namespace Capell\Admin\Actions\Metrics;
 
 use Capell\Admin\Data\Metrics\SiteAdminMetricSeriesData;
 use Capell\Admin\Data\Metrics\SiteAdminMetricTrendPointData;
+use Capell\Admin\Support\Permissions\CapellAbility;
 use Capell\Core\Actions\Metrics\ReadMetricSeriesAction;
 use Capell\Core\Contracts\Metrics\MetricScopeAuthorizer;
 use Capell\Core\Data\Metrics\MetricDefinitionData;
@@ -25,7 +26,6 @@ use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Number;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
@@ -89,7 +89,7 @@ final class ReadSiteAdminMetricSeriesAction
 
     private function authorizeActor(Authenticatable $actor): void
     {
-        Gate::forUser($actor)->authorize(self::Permission);
+        throw_unless(CapellAbility::allowsFor($actor, self::Permission), AuthorizationException::class);
         throw_unless(
             SiteAccess::forActor($actor)->isGlobal(),
             AuthorizationException::class,

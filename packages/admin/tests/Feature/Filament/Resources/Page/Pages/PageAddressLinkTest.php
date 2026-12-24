@@ -95,11 +95,11 @@ it('does not say people are sent to a page that is still a draft', function (): 
 
 it('leaves the link to Redirects out for someone who cannot open that screen', function (): void {
     [$page] = pageWithAddress('first');
-    foreach (['View:Page', 'Update:Page'] as $permission) {
+    foreach (['View:Page', 'Update:Page', 'Publish:Page'] as $permission) {
         Permission::findOrCreate($permission);
     }
 
-    $user = $this->createUserWithPermission(['View:Page', 'Update:Page']);
+    $user = $this->createUserWithPermission(['View:Page', 'Update:Page', 'Publish:Page']);
     $user->assignedSiteIds = collect([$page->site_id]);
     $this->actingAs($user);
 

@@ -6,13 +6,17 @@ namespace Capell\Admin\Support\Navigation;
 
 use Capell\Admin\Enums\SettingsSectionEnum;
 use Capell\Admin\Filament\Pages\RecentlyDeletedPage;
+use Capell\Admin\Filament\Plugin\CapellAdminPlugin;
+use Capell\Admin\Support\Embedded\CapellScreen;
 use Filament\Navigation\NavigationGroup;
 use Filament\Navigation\NavigationItem;
 use Filament\Pages\Page;
 use Filament\Panel;
 use Filament\Resources\Resource;
+
+use function Filament\Support\original_request;
+
 use ReflectionMethod;
-use Throwable;
 
 /**
  * The screens in the panel's own menu that the signed-in person may open, for the admin search, and the ones that left
@@ -25,6 +29,7 @@ final readonly class MenuScreens
     public function __construct(
         private AdminNavigationOrganiser $organiser,
         private ExtensionPageMenu $extensionPages,
+        private MenuEntryGuard $guard,
     ) {}
 
     /** @return list<NavigationItem> in sidebar order, then those the Settings screen lists, each with a label and an address */
@@ -51,14 +56,36 @@ final readonly class MenuScreens
         }
 
         return array_values(array_filter(
-            $screens,
-            static fn (NavigationItem $item): bool => $item->isVisible() && filled($item->getUrl()),
+            $this->guard->working($screens, drawn: false),
+            static fn (NavigationItem $item): bool => filled($item->getUrl()),
         ));
     }
 
     /**
+     * Capell's screens for its one group in a host's menu, in order. The rest are on the Settings screen.
+     *
+     * @return list<NavigationItem>
+     */
+    public function inHostMenu(Panel $panel): array
+    {
+        $screens = [];
+
+        foreach ($this->arrange($panel)[0] as $group) {
+            foreach (collect($group->getItems()) as $item) {
+                array_push($screens, ...$this->withChildren($item));
+            }
+        }
+
+        if (in_array(RecentlyDeletedPage::class, $panel->getPages(), true) && RecentlyDeletedPage::canAccess()) {
+            $screens[] = $this->item(RecentlyDeletedPage::class);
+        }
+
+        return array_values(array_filter($screens, static fn (NavigationItem $item): bool => $item->isVisible() && filled($item->getUrl())));
+    }
+
+    /**
      * The screens the person reaches from the Settings screen, each with its heading. None when the
-     * panel has a menu of its owner's own making, or when Capell is a guest in a host's panel.
+     * panel has a menu of its owner's own making.
      *
      * @return list<array{SettingsSectionEnum, NavigationItem}>
      */
@@ -70,7 +97,7 @@ final readonly class MenuScreens
 
         return array_values(array_filter(
             $this->arrange($panel)[1],
-            static fn (array $listed): bool => $listed[1]->isVisible() && filled($listed[1]->getUrl()),
+            static fn (array $listed): bool => filled($listed[1]->getUrl()),
         ));
     }
 
@@ -95,24 +122,26 @@ final readonly class MenuScreens
     /** @return list<NavigationItem> */
     private function items(Panel $panel): array
     {
-        $items = array_values(array_filter(
-            $panel->getNavigationItems(),
-            static fn (NavigationItem $item): bool => $item->isVisible(),
-        ));
+        $plugin = $panel->hasPlugin(CapellAdminPlugin::ID) ? $panel->getPlugin(CapellAdminPlugin::ID) : null;
+        $isGuest = $plugin instanceof CapellAdminPlugin && $plugin->isEmbedded();
+        $items = $isGuest ? [] : $panel->getNavigationItems();
 
         /** @var class-string<Page>|class-string<resource> $screen */
         foreach ([...$panel->getPages(), ...$panel->getResources()] as $screen) {
+            // The host's own screens have their place in the host's menu.
+            if ($isGuest && ! CapellScreen::isCapellClass($screen)) {
+                continue;
+            }
+
             // A package screen that fails drops out instead of breaking the search box.
-            try {
+            $this->guard->attempt(function () use ($screen, &$items): void {
                 if ($this->isInMenu($screen)) {
                     array_push($items, ...$this->itemsFor($screen));
                 }
-            } catch (Throwable $exception) {
-                report($exception);
-            }
+            });
         }
 
-        return $items;
+        return $this->guard->working($items, drawn: false);
     }
 
     /**
@@ -162,6 +191,7 @@ final readonly class MenuScreens
             ->group($screen::getNavigationGroup())
             ->parentItem($screen::getNavigationParentItem())
             ->sort($screen::getNavigationSort())
+            ->isActiveWhen(static fn (): bool => original_request()->routeIs($screen::getNavigationItemActiveRoutePattern()))
             ->url($screen::getNavigationUrl());
     }
 }

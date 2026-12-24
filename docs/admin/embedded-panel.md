@@ -18,7 +18,7 @@ If your application already runs a Filament panel, you can add Capell's screens 
     ->plugin(CapellAdminPlugin::make()->embedded())
     ```
 
-    Capell keeps its role assignments in its own `capell_role_assignments` table and never runs Core's or Admin's migrations that change Spatie's permission tables. Some other packages have their own: see [Upgrading an embedded install](../operations/upgrading.md#upgrading-an-embedded-install). `embedded()` throws an error naming `CAPELL_PANEL_MODE` if the panel mode is not `embedded`. If you add the line yourself, give the panel its `->id()` first, because packages register their screens for that ID as the plugin is added.
+    Capell keeps its role assignments in its own `capell_role_assignments` table and changes nothing in Spatie's permission tables. A few packages did in earlier releases: see [Upgrading an embedded install](../operations/upgrading.md#upgrading-an-embedded-install). `embedded()` throws an error naming `CAPELL_PANEL_MODE` if the panel mode is not `embedded`. If you add the line yourself, give the panel its `->id()` first, because packages register their screens for that ID as the plugin is added.
 
 2. Add Capell's views to your panel theme, then run `npm run build`. Without this step Capell's screens open with oversized icons and no spacing. If your panel has no theme yet, make one with `php artisan make:filament-theme` first. In the theme CSS file:
 
@@ -34,13 +34,17 @@ If your application already runs a Filament panel, you can add Capell's screens 
 
 5. Give other people a Capell role. Capell does not read your own roles or permissions. Each role adds to the one before it:
 
-    | Role          | Value           | Can                                                                                                                                                         |
-    | ------------- | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-    | Author        | `author`        | Create and edit pages, page addresses, redirects and media. On a page that is already live, they can also publish their changes, which visitors see at once |
-    | Editor        | `editor`        | Also publish, restore and roll back pages, and open Recently deleted                                                                                        |
-    | Administrator | `administrator` | Also delete pages, media and redirects, and manage menus, its site's settings, page restrictions and the public sitemap                                     |
+    | Role          | Value           | Can                                                                                                                                                            |
+    | ------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+    | Author        | `author`        | Create pages and change those that are not live yet, and upload media. A live page, and a picture on one, opens for reading and names people who can change it |
+    | Editor        | `editor`        | Also publish pages, change live ones, restore and roll back pages, and open Recently deleted                                                                   |
+    | Administrator | `administrator` | Also delete pages and media, add and change redirects, and manage menus, its site's settings, page restrictions and the public sitemap                         |
 
-    There is no screen for this in your panel yet, so give roles from code:
+    The account you named in step 1 is Capell's owner: Administrator on every site, with developer tools on. The owner opens every Capell screen, adds sites, and gives roles under **People** in Capell's group, to anybody with an account in your application. An Administrator of one site opens **People** too, for the people who already work on that site.
+
+    Capell's people are the accounts of one model, the one in `auth.providers.users.model`. If your application has a second kind of account, do not give those a Capell role: **People** does not list them.
+
+    You can also give roles from code:
 
     ```php
     use Capell\Core\Contracts\Permissions\UserAccess;
@@ -49,13 +53,15 @@ If your application already runs a Filament panel, you can add Capell's screens 
     resolve(UserAccess::class)->assignGlobally($user, 'administrator');
     ```
 
-    Settings, Extensions, Layouts, Themes, Blueprints, Languages, Security, Site health, Upgrade and Reports are developer tools. They open for an account whose `show_developer_tools` column is on. The installer switches it on for the account you name.
+    Settings, Extensions, Layouts, Themes, Blueprints, Languages, Security, Site health, Upgrade and Reports are developer tools. They open for the owner, and for an account whose developer tools the owner switches on under **People** (the `show_developer_tools` column).
+
+    A role of your own never counts in Capell, whatever it is called, and a Capell role never counts in your application. Capell writes to neither your roles nor your permissions.
 
 Who may open your panel is still decided by your own `canAccessPanel()`. Capell decides only who may use Capell's screens. Your own policies decide who may manage your users and roles. An install from an earlier release keeps Capell's rule there until you add a policy: see [Your own Users and Roles screens](../operations/upgrading.md#your-own-users-and-roles-screens).
 
 ## Which site people work on
 
-- Somebody with a role on every site sees all sites until they pick one from the switcher.
+- Somebody with a role on every site sees all sites until they pick one from the switcher. **All sites** in the switcher takes them back.
 - Somebody with roles on certain sites works on one at a time. They start on the default site when it is one of theirs, or on their first, and the switcher offers only their own sites.
 - A page, menu or site opened from a link opens in its own site, and only for somebody with a role there. Other records, such as an image, answer "not found" until that person switches to the record's site.
 
@@ -78,11 +84,21 @@ php artisan capell:frontend-after-install --apply
 
 Your application's own routes always win. Capell serves `/` only when you remove your own route for it.
 
-An extension may ask your User model what somebody may do, with methods such as `checkPermissionTo()`. When your model has no such method, Capell answers from the Capell role. When it has one, because it uses Spatie's `HasRoles`, your own roles answer, and an extension's screens stay hidden from people your roles do not give its permissions to.
+An extension's screens follow Capell's roles too. Each extension says which of Author, Editor and Administrator gets each of its permissions, and the owner has them all. To give a role more, name the permissions in `config/capell-admin.php`:
+
+```php
+'embedded' => [
+    'role_permissions' => [
+        'editor' => ['ViewAny:Submission', 'View:Submission'],
+    ],
+],
+```
+
+The three settings are `capell-admin.embedded.role_permissions.author`, `capell-admin.embedded.role_permissions.editor` and `capell-admin.embedded.role_permissions.administrator`. An Administrator also gets what you give the other two. Nobody can be given the right to act as somebody else this way.
 
 ## Name the navigation group
 
-Capell's screens appear under one group, in this order: Pages, Media, Navigation (when the Navigation package is installed), Sites and Extensions. The group is called "Content" unless you name it:
+Capell's screens appear under one group, and each person sees only what they may open: Pages, Media, an extension's own screens such as Navigation and Articles, Settings, Sites, People, Extensions, Site health and Recently deleted. Everything else is listed on Capell's **Settings** screen. The group is called "Content" unless you name it:
 
 ```php
 CapellAdminPlugin::make()->embedded('Website')
@@ -106,25 +122,30 @@ A name passed to `embedded()` wins over the configuration value. If your panel n
 | Its site switcher and lockdown banner, on Capell's screens only                      | Sign-in page; no sign-in links, invitations or temporary passwords |
 | Site scope, lockdown, admin language and request profiling, on Capell's screens only | Dashboard and its widgets                                          |
 | Its default sort, on Capell's own tables only                                        | Navigation groups, order and sidebar layout                        |
-|                                                                                      | Your resources' tables and create actions                          |
+| Filament's notification bell, for people with a Capell role, when you have none      | Your resources' tables and create actions                          |
 |                                                                                      | User menu and avatars                                              |
 
 Capell's own dashboard, its Users and Roles screens and its dashboard widgets are not added.
 
-## Screens that are not in the menu
+If your application keeps files or an activity log in the same `media` and `activity_log` tables as Capell, Capell's screens show only the rows about Capell's own records.
 
-These work, but nothing in your panel links to them. Add a navigation item of your own, or open them by address under your panel's path:
+## Where the other screens are
 
-| Screen                                       | Address                                                  | Opens for                     |
-| -------------------------------------------- | -------------------------------------------------------- | ----------------------------- |
-| Recently deleted pages                       | `/recently-deleted`                                      | Editor, Administrator         |
-| Redirects, page addresses                    | `/redirects`, `/page-urls`                               | Everybody with a role         |
-| Settings                                     | `/settings`                                              | Accounts with developer tools |
-| Layouts, Themes, Blueprints, Block templates | `/layouts`, `/themes`, `/blueprints`, `/block-templates` | Accounts with developer tools |
-| Languages                                    | `/languages`                                             | Accounts with developer tools |
-| Site health, Security, Upgrade, Reports      | `/site-health`, `/security`, `/upgrade`, `/reports`      | Accounts with developer tools |
+These have no place of their own in the menu. **Settings** in Capell's group links to those a person may open, and each has an address under your panel's path:
 
-Capell sends notifications, for example when a page is waiting for review, but your panel shows them only when it has Filament's bell. Add `->databaseNotifications()` to the panel, or those people are told nothing.
+| Screen                                       | Address                                                  | Opens for                         |
+| -------------------------------------------- | -------------------------------------------------------- | --------------------------------- |
+| Redirects, page addresses                    | `/redirects`, `/page-urls`                               | Everybody with a role             |
+| Public sitemap                               | `/sitemap`                                               | Administrator                     |
+| Settings by topic                            | `/settings`                                              | The owner, and developer tools on |
+| Layouts, Themes, Blueprints, Block templates | `/layouts`, `/themes`, `/blueprints`, `/block-templates` | The owner, and developer tools on |
+| Languages                                    | `/languages`                                             | The owner, and developer tools on |
+| Security, Upgrade, Reports                   | `/security`, `/upgrade`, `/reports`                      | The owner, and developer tools on |
+| Activity, translations                       | `/activities`, `/translation-board`                      | The owner                         |
+
+## Notifications
+
+Capell sends notifications, for example when a page is waiting for review. They arrive in Filament's bell. If your panel has no bell, Capell adds one for people with a Capell role and nobody else, as long as your User model uses `Notifiable` and the `notifications` table exists. To decide it yourself, call `->databaseNotifications()` or `->databaseNotifications(false)` after the plugin line.
 
 ## Show the first-run checklist
 
@@ -140,9 +161,6 @@ It shows to anyone with a Capell role, on every site or on the site they are wor
 
 ## Not included yet
 
-- Creating a second site: no role can do it from the panel.
-- Going back to **All sites** in the switcher once a site is picked. Sign out and in again to see every site.
-- A screen for giving people Capell roles.
 - Choosing the admin language, and the Tools menu.
 - Impersonation, invitations, sign-in links and temporary passwords.
 - Activity logging on your User model.

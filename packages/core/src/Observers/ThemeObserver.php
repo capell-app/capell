@@ -16,6 +16,7 @@ use Capell\Core\Events\ThemeColorsUpdated;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Theme;
 use Capell\Core\Support\CapellCoreHelper;
+use Illuminate\Support\Facades\DB;
 
 class ThemeObserver
 {
@@ -104,7 +105,8 @@ class ThemeObserver
         }
 
         InvalidateGeneratedThemeImageAction::run($theme, $signature);
-        GenerateThemeImageAction::dispatch((int) $theme->getKey(), $signature);
+        // A worker must not look for a theme that is not saved yet.
+        DB::afterCommit(static fn () => GenerateThemeImageAction::dispatch((int) $theme->getKey(), $signature));
     }
 
     private function purgeFrontendCdnCache(Theme $theme): void
