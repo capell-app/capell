@@ -265,6 +265,38 @@ it('says who can use an added extension, and nothing when nobody gained anything
         ->and(DescribeExtensionAccessAction::run([]))->toBeNull();
 });
 
+it('gives the default roles their rights when an install that failed after making its permissions is tried again', function (): void {
+    $package = putExtensionOnSite('vendor/declared-reports', DeclaredReportsPermissions::class);
+    CapellCore::markPackageInstalling($package->name);
+    Date::setTestNow(now()->addMinute());
+    Permission::findOrCreate('fixture.view-reports', 'web');
+    CapellCore::markPackageFailed($package->name, 'The last step failed.');
+
+    Date::setTestNow(now()->addMinute());
+    $added = AddedExtensionsData::before([$package]);
+    CapellCore::markPackageInstalled($package->name);
+    SyncAddedExtensionPermissionsAction::run($added);
+
+    expect(reportRightsOf(Role::findByName('editor', 'web')))->toBe(['fixture.view-reports']);
+});
+
+it('never gives back a right an owner took away when an extension that was on the site fails to install again', function (): void {
+    addReportsExtension();
+    CapellCore::markPackageInstalled('vendor/declared-reports');
+    Role::findByName('editor', 'web')->revokePermissionTo('fixture.view-reports');
+    Date::setTestNow(now()->addMinute());
+    CapellCore::markPackageInstalling('vendor/declared-reports');
+    CapellCore::markPackageFailed('vendor/declared-reports', 'The last step failed.');
+
+    Date::setTestNow(now()->addMinute());
+    $added = AddedExtensionsData::before([CapellCore::getPackage('vendor/declared-reports')]);
+    CapellCore::markPackageInstalled('vendor/declared-reports');
+    DB::table(TableName::resolve('admin_permission_default_grants'))->delete();
+    SyncAddedExtensionPermissionsAction::run($added);
+
+    expect(reportRightsOf(Role::findByName('editor', 'web')))->toBe([]);
+});
+
 it('starts a stopped install at the moment it was recorded, and names the members a bundle brings', function (): void {
     $pending = putExtensionOnSite('vendor/declared-reports', DeclaredReportsPermissions::class);
     CapellExtension::query()->create([
