@@ -29,6 +29,10 @@ export default function capellContentLockHeartbeat(config) {
         localDraftStorageKey: config.storageKey ?? '',
         localDraftSession: config.localDraftSession ?? '',
         localDraftRestoreConfirm: config.localDraftRestoreConfirm ?? '',
+        // The page's draft has a colleague's words in it, so the question comes also when nothing was typed here yet.
+        localDraftRestoreAlwaysAsks: Boolean(
+            config.localDraftRestoreAlwaysAsks,
+        ),
         localDraftDiscardConfirm: config.localDraftDiscardConfirm ?? '',
         localDraftUnavailableMessage: config.localDraftUnavailableMessage ?? '',
         localDraftUnavailable: false,
@@ -976,7 +980,8 @@ export default function capellContentLockHeartbeat(config) {
             )
                 return
             if (
-                this.dataHash() !== this.initialDataHash &&
+                (this.localDraftRestoreAlwaysAsks ||
+                    this.dataHash() !== this.initialDataHash) &&
                 !window.confirm(this.localDraftRestoreConfirm)
             )
                 return

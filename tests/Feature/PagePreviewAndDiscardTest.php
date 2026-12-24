@@ -6,8 +6,8 @@ use Capell\Admin\Actions\Pages\ApplyPagePreviewDraftAction;
 use Capell\Admin\Actions\Pages\IssuePagePreviewTokenAction;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Support\Pages\PagePreviewDrafts;
+use Capell\Admin\Tests\Support\KeptPageForms;
 use Capell\Core\Models\Blueprint;
-use Capell\Core\Models\EditorScratchDraft;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Layout;
 use Capell\Core\Models\Page;
@@ -179,11 +179,11 @@ it('brings the live words back when a person discards their changes, after askin
     $editor->assertActionVisible('discardMyChanges')
         ->mountAction('discardMyChanges')
         ->assertMountedActionModalSee('the words visitors see now come back');
-    expect(EditorScratchDraft::query()->count())->toBe(2);
+    expect(KeptPageForms::all()->count())->toBe(2);
 
     $editor->callMountedAction()->assertNotified('Your changes were discarded.')->assertRedirect();
 
-    expect(EditorScratchDraft::query()->count())->toBe(0);
+    expect(KeptPageForms::all()->count())->toBe(0);
     $row = sprintf('data.translations.record-%d', $this->page->translations()->firstOrFail()->getKey());
     Livewire::test(EditPage::class, ['record' => $this->page->getRouteKey()])
         ->assertSet($row . '.title', 'Live title')
@@ -199,5 +199,5 @@ it('keeps no preview once the changes are published', function (): void {
 
     $editor->callAction('save')->assertHasNoFormErrors();
 
-    expect(EditorScratchDraft::query()->count())->toBe(0);
+    expect(KeptPageForms::all()->count())->toBe(0);
 });

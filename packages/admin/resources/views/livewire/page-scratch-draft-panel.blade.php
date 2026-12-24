@@ -35,7 +35,7 @@
             <div class="mt-3 flex flex-wrap gap-2">
                 <x-filament::button
                     wire:click="restore({{ $draft->id }}, '{{ $draft->revision ?? '' }}', '{{ $draft->content_hash }}')"
-                    wire:confirm="{{ __('capell-admin::scratch_drafts.restore_confirm') }}"
+                    wire:confirm="{{ $restoreQuestion }}"
                     size="sm"
                 >
                     {{ __('capell-admin::scratch_drafts.restore') }}

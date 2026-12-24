@@ -7,11 +7,13 @@ use Capell\Admin\Filament\Livewire\PageScratchDraftPanel;
 use Capell\Admin\Filament\Livewire\PublishStatusPanel;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Support\Pages\RecordSaves;
+use Capell\Admin\Tests\Support\KeptPageForms;
 use Capell\Core\Enums\ContentStructure;
 use Capell\Core\EventSourcing\Models\StoredEvent;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\EditorScratchDraft;
 use Capell\Core\Models\Page;
+use Capell\Core\Models\PageDraft;
 use Capell\Core\Support\Subscriber\Contracts\Subscriber;
 use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
@@ -88,7 +90,7 @@ it('refuses older words from one tab after the same person saved newer ones in a
         ->assertSchemaStateSet(['name' => 'Older words']);
 
     expect($page->refresh()->name)->toBe('Newer words')
-        ->and(EditorScratchDraft::query()->sole()->payload['name'])->toBe('Older words');
+        ->and(KeptPageForms::sole()['name'])->toBe('Older words');
 
     // Reloading asks which of the two to keep.
     openTab($page)->assertSet('defaultAction', 'resolveStaleAutosave');
@@ -250,7 +252,7 @@ it('keeps the refused words when the other tab goes on writing and saves again',
 
     $newer->fillForm(['name' => 'Newest words'])->call('autosave');
 
-    expect(EditorScratchDraft::query()->pluck('payload')->pluck('name')->sort()->values()->all())->toBe(['Newest words', 'Refused words']);
+    expect(KeptPageForms::all()->pluck('name')->sort()->values()->all())->toBe(['Newest words', 'Refused words']);
 
     $newer->call('save')->assertHasNoFormErrors();
 
@@ -279,7 +281,7 @@ it('keeps one set of refused words for each tab, however often the tabs take tur
 
     $newer->fillForm(['name' => 'Newer last'])->call('autosave');
 
-    expect(EditorScratchDraft::query()->pluck('payload')->pluck('name')->sort()->values()->all())->toBe(['Newer last', 'Refused three']);
+    expect(KeptPageForms::all()->pluck('name')->sort()->values()->all())->toBe(['Newer last', 'Refused three']);
 });
 
 it('shows the newest words rather than keep an old form when the page is saved again before the question is answered', function (): void {
@@ -310,7 +312,7 @@ it('leaves what the other tab has not published yet alone when this tab is refus
     assertRefusedForOwnNewerSave($older->fillForm(['name' => 'Refused words'])->call('save'));
     $older->fillForm(['name' => 'Refused, typed on'])->call('autosave');
 
-    expect(EditorScratchDraft::query()->pluck('payload')->pluck('name')->sort()->values()->all())
+    expect(KeptPageForms::all()->pluck('name')->sort()->values()->all())
         ->toBe(['Not published yet', 'Refused, typed on']);
 
     // Either tab, reloaded, shows the one and offers the other.
@@ -319,7 +321,7 @@ it('leaves what the other tab has not published yet alone when this tab is refus
         ->assertSee(__('capell-admin::scratch_drafts.restore'));
 
     $newer->call('save')->assertHasNoFormErrors();
-    expect(EditorScratchDraft::query()->sole()->payload['name'])->toBe('Refused, typed on')
+    expect(KeptPageForms::sole()['name'])->toBe('Refused, typed on')
         ->and($page->refresh()->name)->toBe('Not published yet');
 });
 
@@ -332,7 +334,7 @@ it('takes refused words for this tab’s own once it opened with them', function
     openTab($page)->callAction('resolveStaleAutosave')->call('save')->assertHasNoFormErrors();
 
     expect($page->refresh()->name)->toBe('Refused words')
-        ->and(EditorScratchDraft::query()->count())->toBe(0);
+        ->and(KeptPageForms::all()->count())->toBe(0);
 });
 
 it('answers only for the words it asked about when another tab stored others since', function (string $answer): void {
@@ -348,7 +350,7 @@ it('answers only for the words it asked about when another tab stored others sin
         ->assertSet('autosaveIsStale', false)
         ->assertSet('data.name', 'Typed since');
 
-    expect(EditorScratchDraft::query()->pluck('payload')->pluck('name')->sort()->values()->all())->toBe(['Refused words', 'Typed since']);
+    expect(KeptPageForms::all()->pluck('name')->sort()->values()->all())->toBe(['Refused words', 'Typed since']);
 })->with(['resolveStaleAutosave', 'useSavedPage']);
 
 it('asks again when the words another tab stored since are older than the page too', function (string $answer, string $name): void {
@@ -358,10 +360,14 @@ it('asks again when the words another tab stored since are older than the page t
     openTab($page)->fillForm(['name' => 'Newer words'])->call('save')->assertHasNoFormErrors();
     $older->fillForm(['name' => 'One'])->call('autosave');
     $asked = openTab($page)->assertSet('autosaveIsStale', true);
-    $another->fillForm(['name' => 'Two'])->call('autosave');
+    // Words of a third tab are kept beside the draft, so only the tab they came from can change them there.
+    $another->fillForm(['name' => 'Third tab'])->call('autosave');
+    expect(KeptPageForms::all()->pluck('name')->all())->toBe(['One', 'Third tab']);
+    EditorScratchDraft::query()->delete();
+    $older->fillForm(['name' => 'Two'])->call('autosave');
 
     $asked->callAction(answerWith($answer))->assertSet('autosaveIsStale', true)->assertActionMounted('resolveStaleAutosave');
-    expect(EditorScratchDraft::query()->sole()->payload['name'])->toBe('Two');
+    expect(KeptPageForms::sole()['name'])->toBe('Two');
 
     ($answer === 'useSavedPage' ? $asked->callAction(TestAction::make('useSavedPage')) : $asked->callMountedAction())
         ->assertSet('autosaveIsStale', false)
@@ -385,7 +391,7 @@ it('goes on from the page as it is now when another tab saved it before the ques
         ->call('save')->assertHasNoFormErrors()->assertSet('newerOwnSaveAt', null);
 
     expect($page->refresh()->name)->toBe('Typed since')
-        ->and(EditorScratchDraft::query()->sole()->payload['name'])->toBe('Refused words');
+        ->and(KeptPageForms::sole()['name'])->toBe('Refused words');
 })->with(['resolveStaleAutosave', 'useSavedPage']);
 
 it('does not go on from its own save when something undid that save', function (): void {
@@ -422,7 +428,7 @@ it('says so when the words it asked about were set aside meanwhile', function ()
         ->assertNotified(__('capell-admin::scratch_drafts.stale_moved'))
         ->assertSet('autosaveIsStale', false)
         ->assertSet('data.name', 'Published since');
-    expect(EditorScratchDraft::query()->sole()->payload['name'])->toBe('Refused words');
+    expect(KeptPageForms::sole()['name'])->toBe('Refused words');
 
     $asked->fillForm(['name' => 'Goes on'])->call('save')->assertHasNoFormErrors()->assertSet('newerOwnSaveAt', null);
 });
@@ -437,9 +443,9 @@ it('sets refused words aside also when they are stored while this tab waits to s
     DB::connection()->beforeExecuting(function (string $query, array $bindings, Connection $connection) use (&$isWaiting, $level): void {
         if ($isWaiting && $connection->transactionLevel() > $level && preg_match('/^select .* from ["`]pages["`]/', $query) === 1) {
             $isWaiting = false;
-            $draft = EditorScratchDraft::query()->sole();
+            $draft = PageDraft::query()->sole();
             $draft->update([
-                'payload' => [...(array) $draft->payload, 'name' => 'Refused words', '_capell_refused_in' => 'the other tab'],
+                'parts' => ['form' => [...(array) $draft->part('form'), 'name' => 'Refused words', '_capell_refused_in' => 'the other tab']],
                 'revision' => (string) Str::uuid(),
             ]);
         }
@@ -448,5 +454,5 @@ it('sets refused words aside also when they are stored while this tab waits to s
     $tab->set('data.name', 'Mine, typed on')->call($does);
 
     expect($isWaiting)->toBeFalse()
-        ->and(EditorScratchDraft::query()->pluck('payload')->pluck('name'))->toContain('Refused words');
+        ->and(KeptPageForms::all()->pluck('name'))->toContain('Refused words');
 })->with(['autosave', 'save']);

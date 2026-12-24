@@ -34,10 +34,15 @@ final class EditorDraftUploads
         return $this->disk()->copy(FileUploadConfiguration::path($upload->getFilename(), false), $path) ? $path : null;
     }
 
-    /** A new temporary upload of the copy, under the file's own name, or null when this person has no such copy. */
-    public function bringBack(string $path, string $name, ?Authenticatable $user): ?TemporaryUploadedFile
+    /**
+     * A new temporary upload of the copy, under the file's own name, or null when this person has no such copy.
+     *
+     * @param  bool  $isShared  the path comes from a draft that is shared, as the database holds it, so a colleague may have
+     *                          added the file. Never true for a path that comes from the browser.
+     */
+    public function bringBack(string $path, string $name, ?Authenticatable $user, bool $isShared = false): ?TemporaryUploadedFile
     {
-        if (! $this->has($path, $user)) {
+        if (! ($isShared ? $this->exists($path) : $this->has($path, $user))) {
             return null;
         }
 
@@ -58,6 +63,11 @@ final class EditorDraftUploads
         }
 
         return TemporaryUploadedFile::createFromLivewire($filename);
+    }
+
+    private function exists(string $path): bool
+    {
+        return preg_match('#^' . preg_quote(self::DIRECTORY, '#') . '/[A-Za-z0-9-]+/[A-Za-z0-9]{40}$#D', $path) === 1 && $this->disk()->exists($path);
     }
 
     /**

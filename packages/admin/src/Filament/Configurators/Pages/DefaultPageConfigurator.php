@@ -515,6 +515,9 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
             'currentContext' => $schema->getLivewire() instanceof EditPage
                 ? $schema->getLivewire()->scratchDraftContext
                 : null,
+            'restoreQuestion' => $schema->getLivewire() instanceof EditPage
+                ? $schema->getLivewire()->restoreQuestion()
+                : null,
         ]);
     }
 

@@ -149,8 +149,9 @@ final class PublishPageDraftAction
         $version = $this->history->currentVersion($stored->aggregateUuid());
 
         if ($version > 0) {
-            $last = $this->history->targetStateAt($stored->aggregateUuid(), $version);
-            $now = $this->registry->serializerFor($stored)->capture($stored);
+            // Some databases hold the keys of a version in an order of their own, which is no change to the page.
+            $last = $this->withSortedKeys($this->history->targetStateAt($stored->aggregateUuid(), $version));
+            $now = $this->withSortedKeys($this->registry->serializerFor($stored)->capture($stored));
 
             if (array_filter(array_diff_key($now, $last)) === [] && $this->history->diffStates($now, $last) === []) {
                 return;
@@ -158,6 +159,19 @@ final class PublishPageDraftAction
         }
 
         RecordPageVersionAction::run($stored, PageVersionSource::Edit);
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $state
+     * @return array<array-key, mixed>
+     */
+    private function withSortedKeys(array $state): array
+    {
+        if (! array_is_list($state)) {
+            ksort($state);
+        }
+
+        return array_map(fn (mixed $value): mixed => is_array($value) ? $this->withSortedKeys($value) : $value, $state);
     }
 
     /** One version, of the page as it is when every part is written, whatever the parts recorded themselves. */
@@ -169,7 +183,10 @@ final class PublishPageDraftAction
 
         $this->versions->defer($stored::class . ':' . $stored->getKey(), fn (): mixed => $this->parts->whilePublishing(
             $draft,
-            static fn (): mixed => RecordPageVersionAction::run($stored->refresh(), PageVersionSource::Publish),
+            static fn (): mixed => RecordPageVersionAction::run(
+                $stored->refresh(),
+                $stored instanceof Publishable && $stored->publishVisibilityState() === PublishVisibilityStateEnum::published ? PageVersionSource::Publish : PageVersionSource::Edit,
+            ),
         ));
     }
 }

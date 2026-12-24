@@ -8,6 +8,7 @@ use Capell\Core\EventSourcing\Models\StoredEvent;
 use Capell\Core\Models\ContentLock;
 use Capell\Core\Models\EditorScratchDraft;
 use Capell\Core\Models\Page;
+use Capell\Core\Models\PageDraft;
 use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Illuminate\Support\Facades\Auth;
@@ -73,7 +74,7 @@ it('reloads the page after a take-over, so the form starts from the latest saved
         ->assertNotified(__('capell-admin::message.content_lock_taken_over'))
         ->assertRedirect(PageResource::getUrl('edit', ['record' => $page]));
 
-    expect(EditorScratchDraft::query()->count())->toBe(0);
+    expect(PageDraft::query()->count() + EditorScratchDraft::query()->count())->toBe(0);
 });
 
 it('says who is editing when an autosave is refused, and keeps the words in the form', function (): void {
@@ -87,13 +88,13 @@ it('says who is editing when an autosave is refused, and keeps the words in the 
         ->assertSet('autosavedAt', null)
         ->assertSchemaStateSet(['name' => 'Late words']);
 
-    expect(EditorScratchDraft::query()->count())->toBe(0);
+    expect(PageDraft::query()->count() + EditorScratchDraft::query()->count())->toBe(0);
 
     samLeaves();
 
     $editor->call('autosave')->assertSet('notSavedBecauseOf', null);
 
-    expect(EditorScratchDraft::query()->sole()->payload['name'])->toBe('Late words');
+    expect(data_get(PageDraft::query()->sole()->part('form'), 'name'))->toBe('Late words');
 });
 
 it('says a refused save was not saved and who is editing', function (): void {
@@ -121,7 +122,7 @@ it('never puts late words over what the new editor saved, even after they leave'
         ->assertSchemaStateSet(['name' => 'Late words']);
 
     expect($page->refresh()->name)->toBe('Saved by Sam')
-        ->and(EditorScratchDraft::query()->sole()->payload['name'])->toBe('Late words');
+        ->and(data_get(PageDraft::query()->sole()->part('form'), 'name'))->toBe('Late words');
 
     takeOverEditor($page)->assertSet('defaultAction', 'resolveStaleAutosave');
 })->with(['save', 'saveAndPublish', 'saveFormOnly', 'saveAsDraft']);

@@ -7,6 +7,7 @@ namespace Capell\Admin\Filament\Concerns;
 use Capell\Admin\Filament\Components\Forms\TranslationsRepeater;
 use Capell\Admin\Support\Filament\RecoverableSchemaComponents;
 use Filament\Notifications\Notification;
+use Illuminate\Database\Eloquent\Model;
 
 /**
  * Restores form state recovered from a scratch draft or a creation recovery. The
@@ -51,5 +52,35 @@ trait RestoresRecoveredFormState
         }
 
         return true;
+    }
+
+    /**
+     * Kept words name each language by the page's stored row for it. When the page got new rows since, as it does when
+     * a workspace goes live, saving would add those languages a second time. So each language takes the row it has now.
+     *
+     * @param  array<string, mixed>  $state
+     * @return array<string, mixed>
+     */
+    protected function withLanguagesOfRecord(array $state): array
+    {
+        $repeater = $this->getSchema('form')?->getComponentByStatePath('translations', withHidden: true);
+
+        if (! is_array($state['translations'] ?? null) || ! $repeater instanceof TranslationsRepeater || $repeater->getRelationship() === null) {
+            return $state;
+        }
+
+        $rows = $repeater->getCachedExistingRecords();
+        $keys = $rows->mapWithKeys(static fn (Model $row, string $key): array => [(string) $row->getAttribute('language_id') => $key]);
+        $translations = [];
+
+        foreach ($state['translations'] as $key => $words) {
+            $language = is_array($words) ? ($words['language_id'] ?? null) : null;
+            $rowKey = ! $rows->has($key) && is_scalar($language) ? $keys->get((string) $language) : null;
+            // Two tabs for one language both stay, so that nobody's words are dropped here.
+            $isFree = $rowKey !== null && ! isset($state['translations'][$rowKey]) && ! isset($translations[$rowKey]);
+            $translations[$isFree ? $rowKey : $key] = $words;
+        }
+
+        return [...$state, 'translations' => $translations];
     }
 }

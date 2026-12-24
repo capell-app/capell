@@ -14,6 +14,7 @@ use Capell\Core\Exceptions\PageDraftSavedMeanwhileException;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageDraft;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\DB;
 
 /*
  * The live page is what visitors see. Publishing must never put half a draft there, or put it over somebody's newer
@@ -67,6 +68,31 @@ it('publishes every part at once and keeps the page as it was to go back to', fu
 
     $history->apply($this->page, $version - 1);
     expect($this->page->refresh()->only(['name', 'meta']))->toBe(['name' => 'Opening hours', 'meta' => ['note' => 'live']]);
+});
+
+/**
+ * @param  array<array-key, mixed>  $state
+ * @return array<array-key, mixed>
+ */
+function withKeysTurnedRound(array $state): array
+{
+    return array_map(static fn (mixed $value): mixed => is_array($value) ? withKeysTurnedRound($value) : $value, array_is_list($state) ? $state : array_reverse($state, true));
+}
+
+it('adds no version of a page that its history has, when the database holds the keys of that version in another order', function (): void {
+    $publish = fn (string $from, string $to): mixed => PublishPageDraftAction::run($this->page, $this->editor, SavePageDraftAction::run($this->page, $this->editor, ['name' => ['from' => $from, 'to' => $to]], null)?->revision);
+    $publish('Opening hours', 'Winter hours');
+
+    // As MySQL and PostgreSQL do with a JSON column.
+    foreach (DB::table('stored_events')->where('aggregate_uuid', $this->page->uuid)->get() as $event) {
+        DB::table('stored_events')->where('id', $event->id)->update(['event_properties' => json_encode(withKeysTurnedRound(json_decode((string) $event->event_properties, true)))]);
+    }
+
+    $history = resolve(RollbackService::class);
+    $version = $history->currentVersion((string) $this->page->uuid);
+    $publish('Winter hours', 'Spring hours');
+
+    expect($history->currentVersion((string) $this->page->uuid))->toBe($version + 1);
 });
 
 it('publishes nothing when one part cannot be written', function (): void {

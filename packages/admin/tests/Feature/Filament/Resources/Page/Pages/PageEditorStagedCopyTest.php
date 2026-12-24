@@ -9,6 +9,7 @@ use Capell\Admin\Enums\CapellPermission;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Support\Pages\RecordSaves;
 use Capell\Admin\Tests\Fixtures\StagedCopies;
+use Capell\Admin\Tests\Support\KeptPageForms;
 use Capell\Core\Enums\ContentStructure;
 use Capell\Core\EventSourcing\Actions\RecordPageVersionAction;
 use Capell\Core\EventSourcing\Enums\PageVersionSource;
@@ -201,7 +202,7 @@ it('keeps the words when a package cannot stage them over a newer copy', functio
     expect(fn (): Testable => $live->call('saveAsDraftWithLocation', ['location' => 'new']))->toThrow(Halt::class);
 
     expect(storedName(StagedCopies::of($page)))->toBe('Saved in the copy')
-        ->and(EditorScratchDraft::query()->where('record_id', $page->getKey())->sole()->payload['name'])->toBe('From the live page');
+        ->and(KeptPageForms::sole($page->getKey())['name'])->toBe('From the live page');
 });
 
 it('keeps the words and says nothing was saved when a package does not notice the refusal', function (string $way, bool $isStillEdited): void {
@@ -223,7 +224,7 @@ it('keeps the words and says nothing was saved when a package does not notice th
     $live->set('data.name', 'From the live page');
     $way === 'submitPageForReview' ? $live->callAction($way) : $live->call($way, ['location' => 'new']);
 
-    expect(EditorScratchDraft::query()->where('record_id', $page->getKey())->sole()->payload['name'])->toBe('From the live page')
+    expect(KeptPageForms::sole($page->getKey())['name'])->toBe('From the live page')
         ->and(titlesShown())
         ->toBe([$isStillEdited ? __('capell-admin::message.content_lock_not_saved', ['name' => 'Sam']) : __('capell-admin::message.newer_save_blocked', ['name' => 'Sam'])])
         ->and(storedName($page))->toBe('Live name');
@@ -406,5 +407,5 @@ it('no longer offers restored words once a package has staged them', function ()
     stageOneWay($restored, 'saveAsDraftWithLocation');
 
     expect(storedName(StagedCopies::of($page)))->toBe('Refused words')
-        ->and(EditorScratchDraft::query()->count())->toBe(0);
+        ->and(KeptPageForms::all()->count())->toBe(0);
 });

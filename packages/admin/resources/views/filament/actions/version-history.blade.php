@@ -1,6 +1,6 @@
 {{-- The page editor's History drawer: versions with restore, then the page's activity. --}}
 <div class="capell-version-history space-y-6">
-    {{-- This person's one autosaved draft: not a version, and cleared by Publish or Save version. --}}
+    {{-- The page's draft, or this person's own words where changes need a review: not a version. --}}
     @if ($autosavedAt ?? null)
         <div
             class="rounded-lg border border-dashed border-gray-300 px-4 py-3 text-sm dark:border-white/20"
@@ -13,7 +13,7 @@
                 class="mt-0.5 text-xs text-gray-600 dark:text-gray-400"
                 title="{{ \Capell\Core\Support\Dates\DisplayDate::dateTime($autosavedAt, weekday: true) }}"
             >
-                {{ __('capell-admin::scratch_drafts.history_autosave_body', ['time' => $autosavedAt->diffForHumans()]) }}
+                {{ $draftSummary ?? __('capell-admin::scratch_drafts.history_autosave_body', ['time' => $autosavedAt->diffForHumans()]) }}
             </p>
         </div>
     @endif

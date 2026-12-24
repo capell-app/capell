@@ -12,6 +12,7 @@ use Capell\Admin\Support\Pages\PagePublishSentinel;
 use Capell\Core\Actions\EditorScratchDrafts\SaveEditorScratchDraftAction;
 use Capell\Core\Models\EditorScratchDraft;
 use Capell\Core\Models\Page;
+use Capell\Core\Models\PageDraft;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Actions\Action;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -137,11 +138,11 @@ it('saves updated edit data and dispatches the panel refresh event', function ()
     ])->set('data', $payload)
         ->assertDispatched('page-scratch-draft-updated', pageId: $page->getKey());
 
-    $draft = EditorScratchDraft::query()
-        ->forEditor($editor, $page, app()->getLocale(), $component->instance()->scratchDraftContext)
-        ->sole();
+    $draft = PageDraft::query()->sole();
 
-    expect(Arr::except($draft->payload, ['_capell_page_version', '_capell_record_saved_at', '_capell_saved_state']))->toBe($payload)
+    expect($draft->saved_by)->toEqual($editor->getAuthIdentifier())
+        ->and($component->instance()->pageDraftRevision)->toBe($draft->revision)
+        ->and(Arr::except($draft->part('form') ?? [], ['_capell_page_version', '_capell_record_saved_at', '_capell_saved_state', '_capell_made_in', '_capell_admin_locale', '_capell_writers']))->toBe($payload)
         ->and($page->refresh()->name)->toBe('Saved page');
 });
 
@@ -169,9 +170,10 @@ it('only applies a restore event for the current page to an authorized editor', 
 it('refreshes the panel when a recovery changes after the panel dispatched a restore', function (): void {
     $page = Page::factory()->withTranslations()->createOne();
     $editor = test()->authenticatedUser();
+    // Opened first, so these words stay this person's own and do not become the page's draft.
+    $component = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
     $draft = saveEditorScratchDraft($page, $editor, app()->getLocale(), ['name' => 'Before']);
     $panel = Livewire::test(PageScratchDraftPanel::class, ['pageId' => $page->getKey()]);
-    $component = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
     $initialData = $component->instance()->data;
     $panel->call('restore', $draft->id, $draft->revision, $draft->content_hash)
         ->assertDispatched('page-scratch-draft-restored');
@@ -198,9 +200,7 @@ it('preserves the autosave when the matching page publish event is received', fu
         ->dispatch('page-publish-state-changed', pageId: $page->getKey())
         ->assertDispatched('page-scratch-draft-updated', pageId: $page->getKey());
 
-    expect(EditorScratchDraft::query()
-        ->forEditor($editor, $page, app()->getLocale(), 'page-editor')
-        ->exists())->toBeTrue();
+    expect(data_get(PageDraft::of($page)?->part('form'), 'name'))->toBe('Published page');
 });
 
 it('reopens an interrupted editor on its autosave and keeps the new changes in it', function (): void {
@@ -212,8 +212,7 @@ it('reopens an interrupted editor on its autosave and keeps the new changes in i
         ->assertSet('data.name', 'Interrupted changes')
         ->set('data.name', 'New unsaved changes');
 
-    expect(EditorScratchDraft::query()->forEditor($editor, $page, app()->getLocale(), 'page-editor')->sole()->payload['name'])
-        ->toBe('New unsaved changes');
+    expect(data_get(PageDraft::of($page)?->part('form'), 'name'))->toBe('New unsaved changes');
 });
 
 it('rejects stale session writes and deletes even when content changes back', function (): void {
@@ -305,12 +304,14 @@ it('reconciles a lost response only when the exact editor write already committe
         ->and($retry->revision)->toBe($first->revision)->and($different->wasSaved())->toBeFalse();
 });
 
-it('writes the autosave again after its expired row was pruned', function (): void {
+it('keeps the words apart, and does not start the draft again, after somebody threw the draft away', function (): void {
     $page = Page::factory()->withTranslations()->createOne();
     $component = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->set('data.name', 'First');
-    EditorScratchDraft::query()->where('context', 'page-editor')->delete();
-    $component->set('data.name', 'After pruning');
-    expect(EditorScratchDraft::query()->where('context', 'page-editor')->sole()->payload['name'])->toBe('After pruning');
+    PageDraft::query()->delete();
+    $component->set('data.name', 'After it went')->assertNotified(__('capell-admin::page_drafts.gone_meanwhile'));
+
+    expect(PageDraft::query()->count())->toBe(0)
+        ->and(EditorScratchDraft::query()->sole()->payload['name'])->toBe('After it went');
 });
 
 it('sends the acknowledged form data with the editor saved event', function (): void {

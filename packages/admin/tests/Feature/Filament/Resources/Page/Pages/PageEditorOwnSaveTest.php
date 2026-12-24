@@ -6,11 +6,11 @@ use Capell\Admin\Filament\Livewire\PublishStatusPanel;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Support\Publishing\ScheduleTime;
 use Capell\Admin\Tests\Feature\Filament\Resources\Page\Pages\Fixtures\EditPageSubclass;
+use Capell\Admin\Tests\Support\KeptPageForms;
 use Capell\Core\Enums\ContentStructure;
 use Capell\Core\EventSourcing\Models\StoredEvent;
 use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\ContentLock;
-use Capell\Core\Models\EditorScratchDraft;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Translation;
@@ -57,7 +57,7 @@ it('reopens on the changes after "Edit with blocks" and asks nothing', function 
     // The tab saved the page itself, so it goes on from the version it made.
     expect($editor->get('pageVersionOpen'))->toBe($opened + 1);
 
-    $draft = EditorScratchDraft::query()->sole()->payload;
+    $draft = KeptPageForms::sole();
     expect($draft['_capell_page_version'])->toBe($opened + 1)
         ->and(Arr::first($draft['translations']['record-' . $translation->getKey()]['content'])['type'])->toBe('content');
 

@@ -269,6 +269,7 @@ use Capell\Admin\Support\Livewire\ReplaceResourcePageView;
 use Capell\Admin\Support\Livewire\SayPagesAreBusy;
 use Capell\Admin\Support\Livewire\ShortCircuitingPersistentMiddleware;
 use Capell\Admin\Support\Livewire\StoppedSave;
+use Capell\Admin\Support\Locale\SiteOwnLocale;
 use Capell\Admin\Support\Makers\AdminBladeComponentMaker;
 use Capell\Admin\Support\Makers\AdminConfiguratorMaker;
 use Capell\Admin\Support\Makers\FilamentWidgetMaker;
@@ -282,6 +283,7 @@ use Capell\Admin\Support\Navigation\AdminNavigationOrganiser;
 use Capell\Admin\Support\Navigation\NavigationGroupResolver;
 use Capell\Admin\Support\Notifications\AdminNotificationGroupRegistry;
 use Capell\Admin\Support\Notifications\NotificationBell;
+use Capell\Admin\Support\PageDrafts\PageFormDraftPart;
 use Capell\Admin\Support\Pages\DefaultPageTableStatusResolver;
 use Capell\Admin\Support\Pages\PageUrlRewritePromptState;
 use Capell\Admin\Support\Pages\ResourcePageViewRegistry;
@@ -323,6 +325,7 @@ use Capell\Core\Contracts\DoctorCheck;
 use Capell\Core\Contracts\Extensions\PreparesExtensionContributionReceipts;
 use Capell\Core\Contracts\FrontendRouteReservationContributor;
 use Capell\Core\Contracts\Makers\MakerRegistryInterface;
+use Capell\Core\Contracts\PageDrafts\PageDraftPart;
 use Capell\Core\Contracts\Permissions\RoleTemplatePermissions;
 use Capell\Core\Contracts\Redirects\RedirectUrlRecorder;
 use Capell\Core\Enums\BlueprintSubjectEnum;
@@ -607,6 +610,9 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         $this->app->bind(AdminPanelUrlResolver::class, FilamentAdminPanelUrlResolver::class);
         $this->app->tag([AdminUserAccessCheck::class, AdminRouteOwnershipCheck::class, AdminPanelUserRoleCheck::class, HostAccountPolicyCheck::class, EarlierUserNameCheck::class], DoctorCheck::TAG);
         $this->app->singleton(InstalledPanelRuntime::class);
+        // Asked for as soon as the application has started, before a request sets anybody's language.
+        $this->app->singleton(SiteOwnLocale::class, static fn (): SiteOwnLocale => new SiteOwnLocale((string) config('app.locale', 'en')));
+        $this->app->booted(static fn (Application $app): SiteOwnLocale => $app->make(SiteOwnLocale::class));
         $this->securePeekPreviews();
         // Each route records who serves it as it is registered, before any route is cached.
         ProvenanceRouteCollection::install($this->app->make(Router::class));
@@ -722,6 +728,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         $this->app->singleton(AdminBridgeRegistrar::class);
         $this->app->singleton(CapellAdminManager::class);
         $this->app->singleton(AdminFrontendRouteReservationContributor::class);
+        $this->app->tag(PageFormDraftPart::class, PageDraftPart::TAG);
         $this->app->tag(AdminFrontendRouteReservationContributor::class, FrontendRouteReservationContributor::TAG);
         $this->app->singleton(AdminResourceResolverContract::class, AdminResourceResolver::class);
         $this->app->singleton(AdminPermissionSynchronizerContract::class, AdminPermissionSynchronizer::class);

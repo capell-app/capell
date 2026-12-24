@@ -29,6 +29,9 @@ trait KeepsUploadsInDrafts
     #[Locked]
     public array $draftUploads = [];
 
+    /** Set while a draft is reopened whose list of files the database holds, so a colleague may have added them. */
+    private bool $bringsBackFilesOfEverybody = false;
+
     /**
      * The form as a draft can hold it: each upload is named, and its copy listed.
      *
@@ -62,9 +65,10 @@ trait KeepsUploadsInDrafts
      *
      * @param  array<string, mixed>  $payload
      * @param  array<string, mixed>|null  $before
+     * @param  bool  $isShared  the list comes from the page's draft in the database, so a colleague may have added them
      * @return array<string, mixed>
      */
-    protected function withUploadsBack(array $payload, ?array $before = null): array
+    protected function withUploadsBack(array $payload, ?array $before = null, bool $isShared = false): array
     {
         $kept = $payload[self::DRAFT_UPLOADS_KEY] ?? null;
         unset($payload[self::DRAFT_UPLOADS_KEY]);
@@ -78,7 +82,14 @@ trait KeepsUploadsInDrafts
         }
 
         $lost = [];
-        $state = $this->bringUploadsBack($payload, $before, $known, $lost, isRecovered: true) ?? [];
+        $this->bringsBackFilesOfEverybody = $isShared;
+
+        try {
+            $state = $this->bringUploadsBack($payload, $before, $known, $lost, isRecovered: true) ?? [];
+        } finally {
+            $this->bringsBackFilesOfEverybody = false;
+        }
+
         $this->notifyLostUploads($lost);
 
         return $state;
@@ -271,9 +282,17 @@ trait KeepsUploadsInDrafts
     /** @param  array{path: string, name: string}  $copy */
     private function bringUploadBack(string $upload, array $copy): ?TemporaryUploadedFile
     {
-        $file = rescue(static fn (): ?TemporaryUploadedFile => resolve(EditorDraftUploads::class)->bringBack($copy['path'], $copy['name'], auth()->user()));
+        $file = rescue(fn (): ?TemporaryUploadedFile => resolve(EditorDraftUploads::class)->bringBack($copy['path'], $copy['name'], auth()->user(), $this->bringsBackFilesOfEverybody));
 
         if ($file instanceof TemporaryUploadedFile) {
+            $user = auth()->user();
+
+            // A colleague's file is copied, so it is still there when only this person's own words name it.
+            if ($this->bringsBackFilesOfEverybody && $user instanceof Authenticatable && ! str_starts_with($copy['path'], EditorDraftUploads::DIRECTORY . '/' . $user->getAuthIdentifier() . '/')) {
+                $own = rescue(static fn (): ?string => resolve(EditorDraftUploads::class)->keep($file, $user));
+                $copy['path'] = is_string($own) ? $own : $copy['path'];
+            }
+
             // Known by its new name, so the draft makes no second copy, and by the old one, which the
             // browser's own recovery still uses.
             $this->draftUploads[$file->getFilename()] = $copy;

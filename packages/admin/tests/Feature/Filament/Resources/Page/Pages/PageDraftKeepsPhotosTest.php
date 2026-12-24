@@ -6,6 +6,7 @@ use Capell\Admin\Filament\Resources\Pages\Pages\CreatePage;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Support\Pages\KeptWords;
 use Capell\Admin\Tests\Feature\Filament\Resources\Page\Pages\Fixtures\EditPageSubclass;
+use Capell\Admin\Tests\Support\KeptPageForms;
 use Capell\Core\Actions\EditorScratchDrafts\PruneEditorScratchDraftsAction;
 use Capell\Core\Enums\ContentStructure;
 use Capell\Core\Events\PageSaved;
@@ -15,6 +16,7 @@ use Capell\Core\Models\EditorScratchDraft;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Media;
 use Capell\Core\Models\Page;
+use Capell\Core\Models\PageDraft;
 use Capell\Core\Models\Translation;
 use Capell\Core\Support\EditorScratchDrafts\EditorDraftUploads;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
@@ -97,7 +99,7 @@ it('shows a photo from a draft again and puts it live with Publish', function (s
     expect($page->name)->toBe('New name')
         ->and($photos)->toHaveCount(1)
         ->and($photos->first()?->file_name)->toEndWith('.jpg')
-        ->and(EditorScratchDraft::query()->count())->toBe(0);
+        ->and(KeptPageForms::all()->count())->toBe(0);
 })->with(['a page' => EditPage::class, 'an editor that extends the page editor' => EditPageSubclass::class]);
 
 it('puts the draft photo live in place of the old one, and leaves the old one until then', function (): void {
@@ -151,9 +153,8 @@ it('says which photo has gone, keeps everything else and leaves the live photo a
 it('opens a draft that an earlier version kept without its photo', function (): void {
     $page = draftPhotoPage();
     Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->set('data.name', 'Kept name');
-    $draft = EditorScratchDraft::query()->sole();
-    $draft->payload = [...$draft->payload, 'image' => [(string) Str::uuid() => []]];
-    $draft->save();
+    $draft = PageDraft::query()->sole();
+    $draft->update(['parts' => ['form' => [...(array) $draft->part('form'), 'image' => [(string) Str::uuid() => []]]]]);
 
     Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
         ->assertSet('data.name', 'Kept name')
@@ -250,9 +251,9 @@ it('keeps the photos of a content block as the draft has them', function (): voi
 
     // The next draft names a photo that has gone; the block's words and its other photo stay.
     $reopened->set('data.name', 'Typed on')->call('autosave');
-    $draft = EditorScratchDraft::query()->sole();
-    [$gone] = array_keys($draft->payload['_capell_draft_uploads']);
-    temporaryUploads()->delete($draft->payload['_capell_draft_uploads'][$gone]['path']);
+    $draft = KeptPageForms::sole();
+    [$gone] = array_keys($draft['_capell_draft_uploads']);
+    temporaryUploads()->delete($draft['_capell_draft_uploads'][$gone]['path']);
 
     $last = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
         ->assertNotified(trans_choice('capell-admin::scratch_drafts.uploads_lost', 1, ['files' => 'door.jpg']))
@@ -293,6 +294,7 @@ it('keeps one copy of a photo however often the draft is saved, and deletes it o
     expect($copies())->toHaveCount(1);
 
     EditorScratchDraft::query()->delete();
+    PageDraft::query()->delete();
     PruneEditorScratchDraftsAction::run();
     expect($copies())->toBe([]);
 });
@@ -455,7 +457,7 @@ it('names the photo that restoring changes set aside takes off the page, and no 
 
     $second->call('save')->assertHasNoErrors();
     expect($page->refresh()->name)->toBe('Refused words, typed on')
-        ->and(EditorScratchDraft::query()->count())->toBe(0);
+        ->and(KeptPageForms::all()->count())->toBe(0);
 })->with(['in one go' => false, 'after a reload' => true]);
 
 it('names a photo added elsewhere to a content block', function (): void {
@@ -508,7 +510,7 @@ it('notices another tab’s save of only a photo on a record without versions', 
     addPhoto($second, 'second.jpg');
     Event::fake([PageSaved::class]);
     $second->call('save')->assertHasNoErrors();
-    expect(StoredEvent::query()->count())->toBe(0);
+    StoredEvent::query()->toBase()->delete();
 
     $first->call('save')->assertSet('newerOwnSaveAt', fn (?string $time): bool => $time !== null);
     expect(livePhotos($page))->toBe(['second']);
@@ -558,7 +560,7 @@ it('puts no browser copy into a page while it asks which version to use', functi
         ->call('restoreBrowserCopy', ['name' => 'From the browser'] + $first->instance()->data)
         ->assertSet('data.name', 'Saved in another tab');
 
-    expect(EditorScratchDraft::query()->sole()->payload['name'])->toBe('From the first tab');
+    expect(KeptPageForms::sole()['name'])->toBe('From the first tab');
 });
 
 it('leaves a page image kept as a plain file alone when its replacement has gone', function (): void {

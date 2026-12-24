@@ -11,9 +11,11 @@ use Capell\Core\Actions\Upgrade\ResolveInstalledComposerVersionsAction;
 use Capell\Core\Enums\ExtensionHealthAlertSeverity;
 use Capell\Core\Enums\UrlTypeEnum;
 use Capell\Core\Facades\CapellCore;
+use Capell\Core\Models\EditorScratchDraft;
 use Capell\Core\Models\ExtensionHealthAlert;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Media;
+use Capell\Core\Models\PageDraft;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\RoleAssignment;
 use Capell\Core\Models\Site;
@@ -39,6 +41,16 @@ final class SiteAccessQueryAllowList
     public static function entries(): array
     {
         return [
+            'packages/admin/src/Actions/Pages/AdoptAutosaveAsPageDraftAction.php' => [
+                // The page form has authorised this page; only drafts of this one record are read or moved.
+                'handle|$record->newQueryWithoutScopes()->whereKey($record->getKey())->lockForUpdate()->value($record->getKeyName())',
+                'handle|' . PageDraft::class . '::query()->create($draft)',
+                'autosaves|' . EditorScratchDraft::class . '::query()->where(\'record_type\', $record->getMorphClass())->where(\'record_id\', $record->getKey())->where(\'context\', \'page-editor\')->where(\'expires_at\', \'>\', now(\'UTC\'))',
+            ],
+            'packages/admin/src/Support/PageDrafts/PageFormDraftPart.php' => [
+                // Publishing has locked this page after checking the person may update it; its translations belong only to that page morph/key.
+                'savedAt|$record->translations()->latest(\'updated_at\')->lockForUpdate()->first()?->getAttribute(\'updated_at\')',
+            ],
             // Livewire's own request handler, which happens to be called update. No model is involved.
             'packages/admin/src/Support/Livewire/ContainedHandleComponents.php' => [
                 'update|parent::update($snapshot, $updates, $calls)',

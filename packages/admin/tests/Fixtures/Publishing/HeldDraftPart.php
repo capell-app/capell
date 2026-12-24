@@ -14,8 +14,11 @@ use Override;
 /** A package's part of a draft that writes one column of the page, and fails when a test asks for that. */
 final class HeldDraftPart implements PageDraftPart
 {
-    /** @param  (Closure(): void)|null  $before */
-    public function __construct(private readonly string $column, public ?Closure $before = null) {}
+    /**
+     * @param  (Closure(): void)|null  $before
+     * @param  list<string>  $otherPages
+     */
+    public function __construct(private readonly string $column, public ?Closure $before = null, public array $otherPages = []) {}
 
     #[Override]
     public function key(): string
@@ -40,7 +43,7 @@ final class HeldDraftPart implements PageDraftPart
     #[Override]
     public function otherPages(Model $record, array $part): array
     {
-        return [];
+        return $this->otherPages;
     }
 
     #[Override]
