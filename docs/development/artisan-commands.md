@@ -491,17 +491,19 @@ Upgrade summary email recipients come from `CAPELL_UPDATE_NOTIFICATION_EMAILS`. 
 
 ### `capell:admin-sync-permissions`
 
-Re-synchronises Capell's admin permissions with the roles defined in configuration. Run it when an upgrade reports missing permissions. Installing an extension with `capell:extension-install`, the Extensions page or the Marketplace already runs the `extension` mode, so its screens open for the super admin straight away.
+Re-synchronises Capell's admin permissions with the roles defined in configuration. Run it when an upgrade reports missing permissions. Installing an extension with `capell:extension-install`, the Extensions page or the Marketplace already runs the `extension` mode, so its screens open straight away for the super admin, and for the Authors, Editors and Administrators the extension declares them for. Only the extensions just added give anything, and only permissions the site did not hold before, so adding one again gives nothing back. Your own roles never change, and an extension cannot give a default role one of Capell's own permissions. The output and the notification say who can now use the extension.
 
 ```bash
 php artisan capell:admin-sync-permissions
 php artisan capell:admin-sync-permissions --mode=upgrade
-php artisan capell:admin-sync-permissions --mode=extension
+php artisan capell:admin-sync-permissions --mode=extension --added=vendor/package:1766534400
 ```
 
-| Option    | Use it for                                                                                                                                                                    |
-| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--mode=` | `install` (default) for a first sync, `upgrade` when reconciling an existing install, `extension` to create missing permission records and grant them to the super admin only |
+| Option     | Use it for                                                                                                                                                                                                                                  |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--mode=`  | `install` (default) for a first sync, `upgrade` when reconciling an existing install, `extension` to create missing permission records, grant them to the super admin and give the default roles what the added extensions declare for them |
+| `--added=` | With `--mode=extension`: an extension just added and the Unix time its install began, as `package:time`. Repeatable. Without it no default role changes                                                                                     |
+| `--json`   | With `--mode=extension`: also print who gained access as one line of JSON                                                                                                                                                                   |
 
 ## Deployment And Maintenance
 
