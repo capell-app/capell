@@ -224,6 +224,9 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     /** Stored with an autosave whose own save was refused for a newer one: the tab it came from. */
     private const string AUTOSAVE_REFUSED_KEY = '_capell_refused_in';
 
+    /** Stored with an autosave a package could not stage, because its copy of the page was refused: the workspace of that copy. */
+    private const string AUTOSAVE_REFUSED_COPY_KEY = '_capell_refused_copy';
+
     /** Stored with an autosave whose form took back changes that were set aside: which ones. */
     private const string AUTOSAVE_RESTORED_KEY = '_capell_restored';
 
@@ -300,6 +303,10 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
      */
     #[Locked]
     public ?array $restoredDraft = null;
+
+    /** The workspace of a staged copy that refused this form. What is saved in that copy is asked about before the form replaces it. */
+    #[Locked]
+    public ?int $refusedByCopy = null;
 
     /** Set once the form shows the page to somebody who can only read it, so nothing in it is taken for their words. */
     #[Locked]
@@ -587,7 +594,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         // neither may someone whose changes to this page go to review.
         $this->authorizeAccess();
 
-        if ($this->isSaveBlockedByUnansweredAutosave() || $this->isSaveBlockedByContentLock() || $this->isSaveBlockedByNewerSave() || $this->isSaveRefusedForReview()) {
+        if ($this->isFormRefused()) {
             return;
         }
 
@@ -876,6 +883,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         $this->restoredDraft = $draft instanceof EditorScratchDraft && $draft->context !== $this->scratchDraftContext
             ? ['id' => $draft->id, 'revision' => $draft->revision]
             : null;
+        $this->refusedByCopy = $draft instanceof EditorScratchDraft ? $this->copyThatRefused($draft) : $this->refusedByCopy;
         $this->runInRecordContext(fn () => $this->leaveOutDeletedFiles());
 
         if ($isOlder) {
@@ -990,7 +998,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         $this->authorizeAccess();
         $this->formWasSaved = false;
 
-        if ($this->isSaveBlockedByUnansweredAutosave() || $this->isSaveBlockedByContentLock() || $this->isSaveBlockedByNewerSave() || $this->isSaveRefusedForReview()) {
+        if ($this->isFormRefused()) {
             return;
         }
 
@@ -1153,7 +1161,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         $this->authorizeAccess();
         $this->formWasSaved = false;
 
-        if ($this->isSaveBlockedByUnansweredAutosave() || $this->isSaveBlockedByContentLock() || $this->isSaveBlockedByNewerSave() || $this->isSaveRefusedForReview()) {
+        if ($this->isFormRefused()) {
             return false;
         }
 
@@ -1206,9 +1214,14 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
                     ? $this->runInRecordContext(fn (): ?string => $this->ownSaveElsewhere($this->savesSinceAutosave($draft)))
                     : null;
 
-                $question = $ownSave === null
-                    ? __('capell-admin::scratch_drafts.stale_body', ['time' => $time])
-                    : __('capell-admin::scratch_drafts.stale_body_own', ['time' => $time, 'saved' => $ownSave]);
+                $isAboutCopy = $draft instanceof EditorScratchDraft && $this->copyThatRefused($draft) !== null
+                    && $this->runInRecordContext(fn (): bool => $this->savesSinceAutosave($draft, withCopy: false) === []);
+
+                $question = match (true) {
+                    $isAboutCopy => __('capell-admin::scratch_drafts.stale_body_copy', ['time' => $time]),
+                    $ownSave === null => __('capell-admin::scratch_drafts.stale_body', ['time' => $time]),
+                    default => __('capell-admin::scratch_drafts.stale_body_own', ['time' => $time, 'saved' => $ownSave]),
+                };
                 $missing = $draft instanceof EditorScratchDraft ? $this->runInRecordContext(fn (): array => $this->leftOutOfAutosave($draft)) : [];
 
                 return $missing === []
@@ -2288,6 +2301,10 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         $this->urlChanges = [];
         $this->descendantUrlChanges = [];
 
+        if ($staged) {
+            $this->forgetRestoredDraft();
+        }
+
         return $staged;
     }
 
@@ -2309,6 +2326,17 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         }
 
         return $callback();
+    }
+
+    private function isFormRefused(): bool
+    {
+        $isRefused = $this->isSaveBlockedByUnansweredAutosave() || $this->isSaveBlockedByContentLock() || $this->isSaveBlockedByNewerSave() || $this->isSaveRefusedForReview();
+
+        if ($isRefused && $this->isStandInRecord()) {
+            $this->refusedByCopy = RecordSaves::workspaceOf($this->record);
+        }
+
+        return $isRefused;
     }
 
     private function isSaveBlockedByContentLock(): bool
@@ -2359,7 +2387,8 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
                 Action::make('reload')
                     ->label(__('capell-admin::button.reload_page'))
                     ->button()
-                    ->url(static::getResource()::getUrl('edit', ['record' => $this->record])),
+                    // The person's own words are on the page their form came from, not in the copy a package made of it.
+                    ->url(static::getResource()::getUrl('edit', ['record' => $this->isStandInRecord() ? $this->recordKeyOpen : $this->record])),
             ])
             ->persistent()
             ->send();
@@ -2432,15 +2461,26 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     /**
      * An autosave of an earlier version may not say what it started from, so nothing can be told of who saved since.
      *
+     * @param  bool  $withCopy  count the staged copy that refused these words too
      * @return list<array{editor: int|string|null, at: DateTimeInterface}>
      */
-    private function savesSinceAutosave(EditorScratchDraft $draft): array
+    private function savesSinceAutosave(EditorScratchDraft $draft, bool $withCopy = true): array
     {
         $payload = is_array($draft->payload) ? $draft->payload : [];
         $version = $payload[self::AUTOSAVE_PAGE_VERSION_KEY] ?? null;
         $savedAt = $payload[self::AUTOSAVE_RECORD_SAVED_AT_KEY] ?? null;
 
-        return is_int($version) && ($version > 0 || is_int($savedAt)) ? $this->savesSince($version, is_int($savedAt) ? $savedAt : 0) : [];
+        return is_int($version) && ($version > 0 || is_int($savedAt))
+            ? $this->savesSince($version, is_int($savedAt) ? $savedAt : 0, $withCopy ? $this->copyThatRefused($draft) : null)
+            : [];
+    }
+
+    /** The workspace of the staged copy that refused these words. */
+    private function copyThatRefused(EditorScratchDraft $draft): ?int
+    {
+        $workspace = is_array($draft->payload) ? ($draft->payload[self::AUTOSAVE_REFUSED_COPY_KEY] ?? null) : null;
+
+        return is_int($workspace) ? $workspace : null;
     }
 
     /**
@@ -2450,13 +2490,14 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
      * A page and its staged copies share one line of versions, so only those of the row that is open count, and
      * those of the row this form was loaded from: publishing a workspace puts its copy in the page's place.
      *
+     * @param  int|null  $refusedByCopy  the workspace of a staged copy these words would replace
      * @return list<array{editor: int|string|null, at: DateTimeInterface}>
      */
-    private function savesSince(int $version, int $savedAt): array
+    private function savesSince(int $version, int $savedAt, ?int $refusedByCopy = null): array
     {
         if (RecordSaves::version($this->record) > 0) {
             // Each version holds the whole page, so only who saved it and when is read.
-            return array_values(RecordSaves::versionsAfter($this->record, $version, [$this->workspaceOpen])
+            return array_values(RecordSaves::versionsAfter($this->record, $version, array_values(array_filter([$this->workspaceOpen, $refusedByCopy], is_int(...))))
                 ->orderByDesc('aggregate_version')
                 ->get(['meta_data', 'created_at'])
                 ->map(fn (object $version): array => ['editor' => $this->versionEditor($version->meta_data), 'at' => CarbonImmutable::parse($version->created_at)])
@@ -3235,7 +3276,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
 
         // Only pages record versions. An article or event may have none, so it goes by the time.
         if (is_int($base) && ($base > 0 || $version > 0)) {
-            return $this->savesSince($base, 0) !== [];
+            return $this->savesSince($base, 0, $this->copyThatRefused($draft)) !== [];
         }
 
         if ($this->stillHolds($payload[self::AUTOSAVE_SAVED_STATE_KEY] ?? null)) {
@@ -3269,6 +3310,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
                 self::AUTOSAVE_SAVED_STATE_KEY => $this->savedStateOpen,
             ] : []),
             ...($this->isRefusedForNewerSave() ? [self::AUTOSAVE_REFUSED_KEY => $this->getId()] : []),
+            ...($this->refusedByCopy !== null ? [self::AUTOSAVE_REFUSED_COPY_KEY => $this->refusedByCopy] : []),
             ...($this->restoredDraft !== null ? [self::AUTOSAVE_RESTORED_KEY => $this->restoredDraft] : []),
         ];
     }
@@ -3311,6 +3353,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             $payload[self::AUTOSAVE_SAVED_STATE_KEY],
             $payload[self::AUTOSAVE_IMAGES_KEY],
             $payload[self::AUTOSAVE_REFUSED_KEY],
+            $payload[self::AUTOSAVE_REFUSED_COPY_KEY],
             $payload[self::AUTOSAVE_RESTORED_KEY],
         );
 
@@ -3351,6 +3394,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         $this->restoredDraft = is_array($restored) && is_int($restored['id'] ?? null) && is_string($restored['revision'] ?? null)
             ? ['id' => $restored['id'], 'revision' => $restored['revision']]
             : null;
+        $this->refusedByCopy = $this->copyThatRefused($draft);
         $this->scratchDraftRevision = $draft->revision;
         $this->autosavedAt = $draft->saved_at?->toIso8601String();
         $this->leaveOutDeletedFiles();
@@ -3376,10 +3420,17 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             }
 
             Notification::make('editor-scratch-draft-changed')->warning()->title(__('capell-admin::scratch_drafts.stale_changed'))->send();
+            // That tab may have saved the page too, so the form goes on from the page as it is now.
+            $this->openPageAsSaved();
             $this->scratchDraftRevision = $draft->revision;
             $this->autosaveIsStale = $this->autosaveIsOlderThanPage($draft);
 
-            return ! $this->autosaveIsStale && $this->applyOwnAutosave($draft);
+            if (! $this->autosaveIsStale && ! $this->applyOwnAutosave($draft)) {
+                // The form cannot take these words, so they stay as they are and the question stays open.
+                $this->autosaveIsStale = true;
+            }
+
+            return ! $this->autosaveIsStale;
         }));
     }
 
@@ -3397,8 +3448,13 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
 
         $draft = $this->ownAutosave();
 
+        // Another tab saved the page meanwhile, or settled the question itself.
         if (! $draft instanceof EditorScratchDraft || ! is_array($draft->payload)) {
-            $this->autosaveIsStale = false;
+            $this->openPageAsSaved();
+            Notification::make('editor-scratch-draft-moved')->warning()
+                ->title(__('capell-admin::scratch_drafts.stale_moved'))
+                ->body(__('capell-admin::scratch_drafts.stale_moved_body'))
+                ->persistent()->send();
 
             return true;
         }
@@ -3461,14 +3517,18 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             return;
         }
 
-        $this->autosaveIsStale = false;
+        $this->openPageAsSaved();
+        $this->discardEditorScratchDraft();
+    }
 
-        // The page may have been saved again while the question was open, by anybody and in any tab.
+    /** The page may have been saved again while the question was open, by anybody and in any tab. */
+    private function openPageAsSaved(): void
+    {
+        $this->autosaveIsStale = false;
         $this->record->refresh();
         $this->runInRecordContext(fn () => $this->rememberSavedState());
         $this->fillForm();
         $this->restoredDraft = null;
-        $this->discardEditorScratchDraft();
     }
 
     /** Nothing saves while the changed-page question waits for an answer. */
@@ -3635,6 +3695,11 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             return;
         }
 
+        // A page sent for review keeps its draft, and what is saved in the copy from then on still counts for it.
+        if (! $this->isStandInRecord()) {
+            $this->refusedByCopy = null;
+        }
+
         $user = $this->currentUser();
 
         if (ReviewableRecords::includes($this->record) && $user instanceof Authenticatable) {
@@ -3670,7 +3735,8 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     /** The changes that were put back are saved now, so they are no longer on offer. Typed on in their own tab since, they stay. */
     private function forgetRestoredDraft(): void
     {
-        if ($this->restoredDraft === null || $this->autosaveIsStale) {
+        // A copy was saved then, and the draft belongs to the page: it goes once the package says the copy is staged.
+        if ($this->restoredDraft === null || $this->autosaveIsStale || $this->isStandInRecord()) {
             return;
         }
 

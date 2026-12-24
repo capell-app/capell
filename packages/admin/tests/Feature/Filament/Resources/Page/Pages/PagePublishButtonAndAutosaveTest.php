@@ -26,6 +26,7 @@ use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
 
@@ -546,6 +547,29 @@ it('keeps the older autosave untouched and the question open when Keep mine cann
         ->assertSet('autosaveIsStale', false);
 
     expect(publishButtonAutosaves($page))->toBe(0);
+});
+
+it('keeps the question open when the form cannot take what another tab stored since', function (): void {
+    $language = Language::factory()->createOne();
+    $type = Blueprint::factory()->page()->contentStructure(ContentStructure::Html)->create();
+    $page = Page::factory()->recycle($language)->type($type)->create(['name' => 'Saved name', 'visible_from' => now()->subDay()]);
+    $translation = Translation::factory()->language($language)->translatable($page)->state(['content' => '<p>Saved</p>'])->create();
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->set('data.name', 'My older autosave')->call('autosave');
+    $this->travel(5)->minutes();
+    publishButtonColleagueSaves(fn (): bool => $page->update(['name' => 'Published since']));
+    $asked = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->assertSet('autosaveIsStale', true);
+
+    // Another tab began after that save, and typed blocks that this HTML form cannot hold.
+    $draft = EditorScratchDraft::query()->where('record_id', $page->getKey())->sole();
+    $payload = [...(array) $draft->payload, 'name' => 'Typed since', '_capell_page_version' => $asked->get('pageVersionOpen')];
+    data_set($payload, sprintf('translations.record-%d.content', $translation->getKey()), [['type' => 'cards', 'data' => ['title' => 'A card']]]);
+    $draft->update(['payload' => $payload, 'revision' => (string) Str::uuid()]);
+
+    $asked->callAction('resolveStaleAutosave')
+        ->assertNotified(__('capell-admin::scratch_drafts.restore_incompatible'))
+        ->assertSet('autosaveIsStale', true)
+        ->assertActionMounted('resolveStaleAutosave');
+    expect(EditorScratchDraft::query()->where('record_id', $page->getKey())->sole()->payload)->toBe($payload);
 });
 
 it('leaves the older autosave untouched when any other save path runs while the question is open', function (): void {

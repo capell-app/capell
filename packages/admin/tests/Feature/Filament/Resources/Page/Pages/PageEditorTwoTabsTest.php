@@ -368,6 +368,41 @@ it('asks again when the words another tab stored since are older than the page t
     'use the published version' => ['useSavedPage', 'Newer words'],
 ]);
 
+it('goes on from the page as it is now when another tab saved it before the question was answered', function (string $answer): void {
+    $page = twoTabsPage();
+    $older = openTab($page);
+    $newer = openTab($page)->fillForm(['name' => 'Newer words'])->call('save')->assertHasNoFormErrors();
+    $older->fillForm(['name' => 'Refused words'])->call('save');
+    $asked = openTab($page)->assertSet('autosaveIsStale', true);
+    Date::setTestNow(now()->addMinute());
+    $newer->fillForm(['name' => 'Published since'])->call('save')->assertHasNoFormErrors();
+    $newer->fillForm(['name' => 'Typed since'])->call('autosave');
+
+    $asked->callAction(answerWith($answer))->assertSet('data.name', 'Typed since')
+        ->call('save')->assertHasNoFormErrors()->assertSet('newerOwnSaveAt', null);
+
+    expect($page->refresh()->name)->toBe('Typed since')
+        ->and(EditorScratchDraft::query()->sole()->payload['name'])->toBe('Refused words');
+})->with(['resolveStaleAutosave', 'useSavedPage']);
+
+it('says so when the words it asked about were set aside meanwhile', function (): void {
+    $page = twoTabsPage();
+    $older = openTab($page);
+    $newer = openTab($page)->fillForm(['name' => 'Newer words'])->call('save')->assertHasNoFormErrors();
+    $older->fillForm(['name' => 'Refused words'])->call('save');
+    $asked = openTab($page)->assertSet('autosaveIsStale', true);
+    Date::setTestNow(now()->addMinute());
+    $newer->fillForm(['name' => 'Published since'])->call('save')->assertHasNoFormErrors();
+
+    $asked->callAction('resolveStaleAutosave')
+        ->assertNotified(__('capell-admin::scratch_drafts.stale_moved'))
+        ->assertSet('autosaveIsStale', false)
+        ->assertSet('data.name', 'Published since');
+    expect(EditorScratchDraft::query()->sole()->payload['name'])->toBe('Refused words');
+
+    $asked->fillForm(['name' => 'Goes on'])->call('save')->assertHasNoFormErrors()->assertSet('newerOwnSaveAt', null);
+});
+
 it('sets refused words aside also when they are stored while this tab waits to store its own', function (string $does): void {
     $page = twoTabsPage();
     $tab = openTab($page)->fillForm(['name' => 'Mine'])->call('autosave');

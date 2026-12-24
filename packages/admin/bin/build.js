@@ -64,7 +64,7 @@ richContentPlugins.forEach((plugin) => {
     })
 })
 
-// Plain scripts: the text box loads the first once itself, and every admin page loads the second.
+// Plain scripts: the text box loads the first once itself, and Capell's own screens load the second in their head.
 const plainScripts = ['text-images', 'keep-newer-state']
 
 plainScripts.forEach((script) => {

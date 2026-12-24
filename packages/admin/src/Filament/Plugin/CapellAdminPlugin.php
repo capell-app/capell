@@ -343,6 +343,7 @@ class CapellAdminPlugin implements Plugin
         );
 
         $this->autosavePageEditor($panel);
+        $this->loadFormScript($panel);
 
         $panel->renderHook(
             name: PanelsRenderHook::BODY_END,
@@ -636,6 +637,31 @@ class CapellAdminPlugin implements Plugin
                 hook: fn (): mixed => CapellScreen::isCurrent() ? EditRecordAfterHeading::render() : null,
             );
         $this->autosavePageEditor($panel);
+        $this->loadFormScript($panel);
+    }
+
+    /**
+     * The script that keeps an upload box from undoing newer changes, on every screen that can hold a Capell form.
+     * In the head, so it is there before Livewire starts, and moving on without a reload waits for it.
+     */
+    private function loadFormScript(Panel $panel): void
+    {
+        $panel->renderHook(
+            name: PanelsRenderHook::HEAD_END,
+            hook: function (): string {
+                if (! FilamentFacade::auth()->check() || ($this->embedded && ! CapellScreen::isCurrent())) {
+                    return '';
+                }
+
+                foreach (FilamentAsset::getScripts(['capell-admin']) as $script) {
+                    if ($script->getId() === 'keep-newer-state') {
+                        return $script->getHtml()->toHtml();
+                    }
+                }
+
+                return '';
+            },
+        );
     }
 
     /** The page editor's quiet "Saved", and the timer that autosaves a few seconds after typing stops. */

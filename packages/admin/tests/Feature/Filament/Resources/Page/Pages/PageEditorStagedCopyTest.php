@@ -88,15 +88,30 @@ function storedName(Page $record): string
     return (string) Page::query()->withoutGlobalScopes()->whereKey($record->getKey())->sole()->name;
 }
 
-/** @return list<mixed> what the person is told, in order */
-function titlesShown(): array
+/** @return list<Notification> what the person is told, in order */
+function notificationsShown(): array
 {
     resolve(NotificationMailbox::class)->flush();
     $shown = new Notifications;
     $shown->mount();
     $shown->pullNotifications();
 
-    return array_values($shown->notifications->map(fn (Notification $notification): mixed => $notification->getTitle())->all());
+    return array_values($shown->notifications->all());
+}
+
+/** @return list<mixed> */
+function titlesShown(): array
+{
+    return array_map(fn (Notification $notification): mixed => $notification->getTitle(), notificationsShown());
+}
+
+/** Stages the form one way or the other. A package that notices the refusal stops there. */
+function stageOneWay(Testable $editor, string $way): void
+{
+    try {
+        $way === 'submitPageForReview' ? $editor->callAction($way) : $editor->call($way, ['location' => 'new']);
+    } catch (Halt) {
+    }
 }
 
 /** Somebody who may edit the page but not publish it, with the button that Publishing Studio adds for them. */
@@ -254,4 +269,91 @@ it('keeps the words and the block photo of a staged copy with "Keep mine"', func
     $reopened->call('save')->assertHasNoErrors();
     expect(storedName($copy))->toBe('Mine')
         ->and($photos(openRecord($copy)))->toBe($photos($first));
+});
+
+it('asks before words that a staged copy refused replace what a colleague saved in it', function (string $way, bool $isStillEdited, bool $noticesRefusal): void {
+    $page = pageToStage();
+    $copy = StagedCopies::of($page);
+    app()->instance('capell.workspace.page-draft-handler', new StagedCopies($noticesRefusal));
+    $colleague = test()->createUserWithRole('super_admin', ['name' => 'Sam']);
+
+    $way === 'submitPageForReview' && signInAuthorWhoSubmits($page);
+    $live = openRecord($page);
+    $person = Auth::user();
+    test()->actingAs($colleague);
+    openRecord($copy)->set('data.name', 'Saved in the copy')->call('save')->assertHasNoErrors();
+    assert($person instanceof User);
+    test()->actingAs($person);
+    $isStillEdited || ContentLock::query()->delete();
+
+    stageOneWay($live->set('data.name', 'From the live page'), $way);
+    ContentLock::query()->delete();
+
+    $reloaded = openRecord($page)->assertSet('autosaveIsStale', true)->assertSet('defaultAction', 'resolveStaleAutosave');
+    $way === 'submitPageForReview' ? $reloaded->assertActionDisabled($way) : stageOneWay($reloaded, $way);
+    expect(storedName($copy))->toBe('Saved in the copy');
+
+    $reloaded->mountAction('resolveStaleAutosave')->assertMountedActionModalSee('copy of this page that is waiting in a workspace');
+    $reloaded->callMountedAction()->assertSet('autosaveIsStale', false)->assertSet('data.name', 'From the live page');
+    $way === 'submitPageForReview' && $reloaded->assertActionEnabled($way);
+    // These copies cannot take the form from the review button, which loaded the page's own translations first.
+    stageOneWay($reloaded, $way === 'submitPageForReview' ? 'saveAsDraftWithLocation' : $way);
+    expect(storedName($copy))->toBe('From the live page')
+        ->and(storedName($page))->toBe('Live name');
+})->with([
+    'to a workspace' => ['saveAsDraft', false, false],
+    'to a chosen workspace, still being edited' => ['saveAsDraftWithLocation', true, false],
+    'for review' => ['submitPageForReview', false, false],
+    'for review, with a package that notices' => ['submitPageForReview', true, true],
+]);
+
+it('goes on asking about the copy when the words are typed on after a reload', function (): void {
+    $page = pageToStage();
+    $copy = StagedCopies::of($page);
+    $colleague = test()->createUserWithRole('super_admin', ['name' => 'Sam']);
+    $person = Auth::user();
+    $live = openRecord($page);
+    test()->actingAs($colleague);
+    $theirs = openRecord($copy);
+    assert($person instanceof User);
+    test()->actingAs($person);
+    stageOneWay($live->set('data.name', 'From the live page'), 'saveAsDraftWithLocation');
+
+    openRecord($page)->assertSet('autosaveIsStale', false)->assertSet('data.name', 'From the live page')
+        ->set('data.name', 'Typed on')->call('autosave');
+    test()->actingAs($colleague);
+    $theirs->set('data.name', 'Saved in the copy')->call('save')->assertHasNoErrors();
+    test()->actingAs($person);
+
+    openRecord($page)->assertSet('autosaveIsStale', true);
+});
+
+it('opens the page the words are on from the message that a staged copy refused them', function (): void {
+    $page = pageToStage();
+    $live = openRecord($page);
+    openRecord(StagedCopies::of($page))->set('data.name', 'Saved in the copy')->call('save')->assertHasNoErrors();
+    titlesShown();
+
+    stageOneWay($live->set('data.name', 'From the live page'), 'saveAsDraftWithLocation');
+
+    $button = notificationsShown()[0]->getActions()[0];
+    assert($button instanceof Action);
+    expect($button->getUrl())->toBe(EditPage::getUrl(['record' => $page->getKey()]));
+});
+
+it('no longer offers restored words once a package has staged them', function (): void {
+    $page = pageToStage();
+    $older = openRecord($page);
+    $newer = openRecord($page)->set('data.name', 'Newer words')->call('save')->assertHasNoErrors();
+    $older->set('data.name', 'Refused words')->call('save');
+    $newer->set('data.name', 'Newest words')->call('save')->assertHasNoErrors();
+    $kept = EditorScratchDraft::query()->sole();
+
+    $restored = openRecord($page)
+        ->call('restoreEditorScratchDraft', $page->getKey(), $kept->payload, $kept->getKey(), $kept->revision, $kept->content_hash)
+        ->assertSet('data.name', 'Refused words');
+    stageOneWay($restored, 'saveAsDraftWithLocation');
+
+    expect(storedName(StagedCopies::of($page)))->toBe('Refused words')
+        ->and(EditorScratchDraft::query()->count())->toBe(0);
 });
