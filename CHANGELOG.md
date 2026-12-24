@@ -7,6 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- A form, calendar or other live part works for every visitor to a stored page. When a theme section, a block or an extension placed the part without telling Capell, the first visitor got the Livewire script and the stored copy went without it, so the next visitor saw a form that did nothing. Capell now adds the script and its styles to any page that holds such a part, before the page can be stored. Pages without one get nothing extra.
 - An extension you add works at once for the people it is for. Author, Editor and Administrator receive the permissions it declares for them when it is installed, not at the next upgrade, and Capell tells you who can now use it. Adding an extension changes nothing for your other extensions, gives nothing back when you add the same one again, and never changes your own roles. A default role you renamed in `capell.roles` is served too. An extension cannot give a default role one of Capell's own permissions.
 - A first install asks only for your email. The sign-in link then opens **Set up your site**, which asks for the site's name once and writes it on the home page, in the browser tab and in search results. `--site-name` and `--site-type` still work, and so does an install without questions.
 - **Publish site** in setup puts only the home page live and opens it in the editor. Its text is finished and claims nothing you have not said. The other pages stay private drafts with advice in them, and each joins the menu when you publish it.

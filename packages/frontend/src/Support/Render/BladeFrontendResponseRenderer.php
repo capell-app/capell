@@ -14,6 +14,7 @@ use Capell\Core\Support\Media\ImageUrlPolicy;
 use Capell\Core\ThemeStudio\Contracts\ThemeRuntimeSettings;
 use Capell\Frontend\Actions\AssertPublicRenderContractAction;
 use Capell\Frontend\Actions\AssertStoredPublicViewSelectorsAction;
+use Capell\Frontend\Actions\CompleteLivewireRuntimeAction;
 use Capell\Frontend\Actions\RenderPageRecordDataAction;
 use Capell\Frontend\Actions\ResolveLayoutFileAction;
 use Capell\Frontend\Contracts\FrontendContextReader;
@@ -111,6 +112,7 @@ final class BladeFrontendResponseRenderer implements FrontendResponseRenderer
             );
         }));
 
+        CompleteLivewireRuntimeAction::run($response);
         AssertPublicRenderContractAction::run($response);
 
         return $response;

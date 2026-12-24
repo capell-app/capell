@@ -10,6 +10,7 @@ use Capell\Core\Enums\FrontendRuntime;
 use Capell\Core\Enums\LivewirePageComponentEnum;
 use Capell\Core\Enums\RenderableTypeEnum;
 use Capell\Frontend\Actions\AssertPublicRenderContractAction;
+use Capell\Frontend\Actions\CompleteLivewireRuntimeAction;
 use Capell\Frontend\Contracts\FrontendResponseRenderer;
 use Capell\Frontend\Data\FrontendRenderContextData;
 use Capell\Frontend\Support\Loader\PageCachePolicy;
@@ -61,6 +62,7 @@ final class LivewireFrontendResponseRenderer implements FrontendResponseRenderer
             SupportDisablingBackButtonCache::$disableBackButtonCache = false;
         }
 
+        CompleteLivewireRuntimeAction::run($response);
         AssertPublicRenderContractAction::run($response);
 
         return $response;
