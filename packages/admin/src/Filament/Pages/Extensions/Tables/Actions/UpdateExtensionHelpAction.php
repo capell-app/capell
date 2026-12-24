@@ -45,6 +45,6 @@ final class UpdateExtensionHelpAction
     /** @param array<string, mixed> $record */
     public static function command(array $record): string
     {
-        return 'composer update ' . ($record['packageName'] ?? '') . ' --with-dependencies && php artisan migrate';
+        return 'composer update ' . ($record['packageName'] ?? '') . ' --with-all-dependencies && php artisan migrate';
     }
 }

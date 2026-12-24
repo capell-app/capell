@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Frontend\Support\Loader;
 
 use Capell\Core\Contracts\Pageable;
+use Capell\Core\Enums\MediaCollectionEnum;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Site;
@@ -282,12 +283,18 @@ class SiteLoader
             }
         }
 
-        foreach (['image', 'logo', 'logoInverted'] as $relation) {
+        $mediaCollections = [
+            'image' => MediaCollectionEnum::Image,
+            'logo' => MediaCollectionEnum::Logo,
+            'logoInverted' => MediaCollectionEnum::LogoInverted,
+        ];
+
+        foreach ($mediaCollections as $relation => $collection) {
             if ($site->relationLoaded($relation)) {
                 continue;
             }
 
-            $site->setRelation($relation, $site->media->firstWhere('collection_name', $relation));
+            $site->setRelation($relation, $site->media->firstWhere('collection_name', $collection->value));
 
             if ($site->{$relation} !== null) {
                 resolve(RenderedModelTracker::class)->track($site->{$relation});
