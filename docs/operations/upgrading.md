@@ -69,7 +69,7 @@ This release removes options, screens and roles that overlapped, so people have 
 | --- | --- |
 | `--email`, `--name`, `--password`, `--user`, `--allow-demo-credentials` | `--admin-email`. A new account gets a generated password and the install ends with a one-time sign-in link. Later, `php artisan capell:user <email>` prints a sign-in link. |
 | `--fresh`, `--fresh=force` | `--force`, which deletes all tables and data and is refused when `APP_ENV` is production. |
-| `--customise`, `--sites`, `--languages` | The install asks the site name, site type and email. Sample content is one site and needs `--demo`. |
+| `--customise`, `--sites`, `--languages` | The install asks only for the email. Use `--site-type` and `--site-name` for the rest. Sample content is one site and needs `--demo`. |
 | `--minimal`, `--profile`, `--recommendation`, `--recommendation-action`, `--package-mode`, `--save-profile` | `--site-type`, or an explicit `--packages` list. |
 | `--all-packages` | `--packages=all`. |
 | `--spec`, `--publish` | `php artisan capell:site-spec-import <file> --overwrite-shared` after the install. To publish, run `php artisan capell:site-spec-import <file> --site=<id> --publish` again. |

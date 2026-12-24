@@ -653,12 +653,15 @@ class CapellAdminPlugin implements Plugin
 
         $this->wrapHostNavigationManager();
 
-        // Capell's table defaults apply to Capell's own tables, never to the host's.
+        // Capell's defaults apply to Capell's own tables and detail views, never to the host's.
         Table::configureUsing(function (Table $table): void {
             if (CapellScreen::isCapellObject($table->getLivewire())) {
                 $this->applyDefaultSort($table);
                 $this->applyDateFormats($table);
             }
+        });
+        Schema::configureUsing(function (Schema $schema): void {
+            $this->applyDateFormats($schema, onlyOnCapellScreens: true);
         });
 
         $this->configureCreateActions();
@@ -773,14 +776,20 @@ class CapellAdminPlugin implements Plugin
      * Tables and detail views write dates as the rest of Capell does. Filament's own formats
      * are replaced; an application that set a format of its own keeps it.
      */
-    private function applyDateFormats(Table|Schema $container): void
+    private function applyDateFormats(Table|Schema $container, bool $onlyOnCapellScreens = false): void
     {
+        // A detail view may be made before it is given its screen, so whose screen it is on is asked
+        // when a date is written.
+        $format = static fn (string $capell, string $filament): string|Closure => $onlyOnCapellScreens
+            ? static fn (object $livewire): string => CapellScreen::isCapellObject($livewire) ? $capell : $filament
+            : $capell;
+
         if ($container->getDefaultDateDisplayFormat() === 'M j, Y') {
-            $container->defaultDateDisplayFormat(DisplayDate::dateFormat());
+            $container->defaultDateDisplayFormat($format(DisplayDate::dateFormat(), 'M j, Y'));
         }
 
         if ($container->getDefaultDateTimeDisplayFormat() === 'M j, Y H:i:s') {
-            $container->defaultDateTimeDisplayFormat(DisplayDate::dateTimeFormat());
+            $container->defaultDateTimeDisplayFormat($format(DisplayDate::dateTimeFormat(), 'M j, Y H:i:s'));
         }
     }
 

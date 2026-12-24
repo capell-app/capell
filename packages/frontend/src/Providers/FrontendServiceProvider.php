@@ -249,7 +249,8 @@ final class FrontendServiceProvider extends AbstractPackageServiceProvider
     public function packageRegistered(): void
     {
         $this->registerRenderedModelChanges();
-        (new FillPublicDateFormatAction)();
+        // After every provider has started, so a format the application sets in its own provider counts too.
+        $this->app->booted(new FillPublicDateFormatAction);
 
         $this
             ->registerLoggingChannel()
