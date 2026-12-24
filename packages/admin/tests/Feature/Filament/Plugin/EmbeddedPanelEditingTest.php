@@ -274,6 +274,23 @@ final class EmbeddedPanelEditingTest extends AdminTestCase
         $this->assertSame(['j M Y', 'j M Y, H:i'], $formats(Schema::make()->livewire(new ListPages)));
     }
 
+    /** An application may start its panel itself, after Filament did. */
+    public function test_a_panel_started_twice_in_one_request_still_opens_its_screens(): void
+    {
+        $page = $this->pageOn(Site::factory()->createOne());
+        $this->actingAs($this->everySiteAccount(RoleTemplate::Administrator));
+        Filament::setCurrentPanel('backoffice');
+        Filament::getCurrentPanel()?->boot();
+        Filament::getCurrentPanel()?->boot();
+
+        // A section makes the schema of its foot before that has a screen.
+        $this->assertSame('M j, Y', Schema::make()->getDefaultDateDisplayFormat());
+        $this->assertSame('M j, Y H:i:s', Schema::make()->getDefaultDateTimeDisplayFormat());
+        $this->assertSame('j M Y', Schema::make(new ListPages)->getDefaultDateDisplayFormat());
+        $this->assertSame('M j, Y', Schema::make(new ListHostUsers)->getDefaultDateDisplayFormat());
+        $this->get(PageResource::getUrl('edit', ['record' => $page], panel: 'backoffice'))->assertOk();
+    }
+
     /** A host may call its panel "admin" too; where its sign-in leads is still the host's choice. */
     public function test_signing_in_leads_where_the_host_sends_people(): void
     {
