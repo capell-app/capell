@@ -31,7 +31,7 @@ final readonly class AccountLinkAddress
     private const int NOTICE_DAYS = 7;
 
     /** A link that PHP and every browser read the same way: only a host and a port before the path. */
-    private const string PLAIN_LINK = '~^(?<scheme>[Hh][Tt][Tt][Pp][Ss]?)://(?<host>\[[0-9A-Fa-f:.]+\]|[\p{L}\p{M}\p{N}._-]+)(?::(?<port>[0-9]{1,5}))?(?<path>(?:/[^\x00-\x1f\x7f\\\\?#]*)?)(?:\?(?<query>[^\x00-\x1f\x7f#]*))?(?:#[^\x00-\x1f\x7f]*)?$~uD';
+    private const string PLAIN_LINK = '~^(?<scheme>[Hh][Tt][Tt][Pp][Ss]?)://(?<host>\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9._-]+)(?::(?<port>[0-9]{1,5}))?(?<path>(?:/[^\x00-\x1f\x7f\\\\?#]*)?)(?:\?(?<query>[^\x00-\x1f\x7f#]*))?(?:#[^\x00-\x1f\x7f]*)?$~uD';
 
     /** The same link when its address is known, otherwise the link moved to a known address. */
     public function trusted(string $url): string

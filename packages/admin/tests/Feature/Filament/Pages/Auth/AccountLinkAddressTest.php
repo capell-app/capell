@@ -335,6 +335,12 @@ it('uses APP_URL for a link it cannot read', function (string $url, string $expe
     'a fragment without a path' => ['https://person@unlisted.test#/admin', 'https://install.test'],
 ]);
 
+it('uses APP_URL for a host with a letter outside the plain alphabet', function (): void {
+    siteAt('first.test');
+
+    expect(resolve(AccountLinkAddress::class)->trusted('https://fírst.test/x?token=x'))->toBe('https://install.test/x?token=x');
+});
+
 it('reads an unusual but plain link as a browser does', function (string $url, string $expected): void {
     expect(resolve(AccountLinkAddress::class)->trusted($url))->toBe($expected);
 })->with([
