@@ -98,11 +98,15 @@ final class StagedCopies
 beforeEach(function (): void {
     Storage::fake('public');
     Storage::fake('media');
-    test()->actingAsAdmin();
 
     foreach (['pages', 'translations'] as $table) {
-        Schema::table($table, fn (TableBlueprint $table) => $table->unsignedBigInteger('workspace_id')->default(0));
+        Schema::hasColumn($table, 'workspace_id')
+            || Schema::table($table, fn (TableBlueprint $table) => $table->unsignedBigInteger('workspace_id')->default(0));
     }
+
+    // MySQL ends the test's transaction when a column is added.
+    DB::getPdo()->inTransaction() || DB::getPdo()->beginTransaction();
+    test()->actingAsAdmin();
 
     // A copy's own addresses are Publishing Studio's work; here both rows would claim the same one.
     PageUrl::flushEventListeners();
