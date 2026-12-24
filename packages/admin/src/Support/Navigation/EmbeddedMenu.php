@@ -19,7 +19,7 @@ use UnitEnum;
  */
 final readonly class EmbeddedMenu
 {
-    public function __construct(private MenuScreens $screens) {}
+    public function __construct(private MenuScreens $screens, private MenuEntryGuard $guard) {}
 
     /** @return list<NavigationItem> */
     public function items(Panel $panel, string|UnitEnum $group): array
@@ -39,11 +39,15 @@ final readonly class EmbeddedMenu
             return [];
         }
 
-        return array_map(
-            fn (NavigationItem $item, int $position): NavigationItem => $this->inGroup($item, $group, $position + 1),
-            $screens,
-            array_keys($screens),
-        );
+        $links = [];
+
+        foreach ($screens as $position => $item) {
+            $this->guard->attempt(function () use ($item, $group, $position, &$links): void {
+                $links[] = $this->inGroup($item, $group, $position + 1);
+            });
+        }
+
+        return $links;
     }
 
     private function inGroup(NavigationItem $item, string|UnitEnum $group, int $sort): NavigationItem
