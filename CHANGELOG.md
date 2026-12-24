@@ -18,7 +18,7 @@ the `Update Changelog` workflow.
 - Setup leaves a page your site already has as it is, says the same number of new pages before and after making them, and no longer ticks "Make the homepage yours" for text it wrote itself.
 - **Apply theme** opens on the sites you choose, so visitors see the new design. A site that is the only one is already chosen. The first choice used to set the theme for sites added later and changed nothing on the site you have. The card says "Active" only when a site uses the theme, and "For new sites" when it is the default.
 - A site's inverted logo reaches its public pages, so a theme can show it on a dark header. It was stored and never shown.
-- The update command on the Extensions page also updates the packages the new version needs. Before, Composer could change nothing and not say why.
+- The update command on the Extensions page also updates the packages the new version needs, and ends with `capell:upgrade`, so visitors see the result. Composer could change nothing before, and stored pages stayed as they were.
 - A theme card whose styles are not built yet says so. It used to say that the theme declares no assets.
 - **Customise** on a theme opens a second time. On a new Laravel 13 site it ended in a server error, because the list of affected pages was cached in a form the site does not read back.
 - When Capell runs inside an existing Filament panel:
