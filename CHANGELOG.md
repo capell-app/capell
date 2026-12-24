@@ -7,18 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
-- The admin and public pages of Capell's own packages work on PostgreSQL 16 and later. Before:
-    - Every admin page and the home page stopped with an error, because the query for a site's default domain has no meaning there.
-    - The media list, and pages that use media, failed for the same kind of reason.
-    - Searching a list for a word failed wherever the list also shows record numbers.
-    - Visits after the first in five minutes were not counted, and the dashboard could not add up earlier days.
-    - The notifications table was created with a column the notification bell cannot read.
-    - Searches in the admin found a name only in the exact case it was typed.
-
-    `php artisan capell:upgrade`, or the ordinary `migrate`, changes five column types on an existing PostgreSQL site; there is nothing to run by hand. The other databases keep their columns and results. The default theme also installs companion packages, and public pages that use them can still fail on PostgreSQL until those packages are corrected.
-
-- When several requests claim one idempotency key at the same moment, one gets it and the others are told it is in progress, on every database. They often got a deadlock or "database is locked" error instead. A claim made inside your own transaction still passes such an error on, because the database may have undone your work too.
-- The language filter on the Pages list offers every language on the **All** tab. With more than one site it was empty there.
+- Unsaved changes in the page form no longer disappear after seven days. They stay until they are published or deleted.
 - Articles can be edited while one of them is deleted. Every article's edit page ended in a server error until the deleted one was removed for good.
 - Removing an extension with `capell:extension-uninstall --delete-package`, the Delete button, a queued removal or `composer remove` no longer takes a production site down, not even when the removal is undone, or cut off after Composer has begun to delete files. A page request never deletes the list of installed packages, and it leaves out a package that is being removed. Capell builds the list again after its own removals and replaces the old one in one step. If it cannot be built, the command says so, names `php artisan capell:package-cache` and ends with an error. A request that is already running at the moment the files are deleted can still fail. In production, Composer's `package:discover` step and `capell:package-cache:clear` now also build a list that is missing.
 - A package that cannot be loaded stops the request unless it is being removed or was only just added. When Composer is cut off while it adds a package, `/up`, `capell:doctor` and Site health name the package and the command that puts it back, the log says it once, and no list of packages is built without it. When Composer itself fails halfway through a removal, the site stops until `composer install` has put the package back.
@@ -35,7 +24,7 @@ the `Update Changelog` workflow.
 - **Authors' changes wait for an editor.** Somebody who can write pages but not publish them, such as an Author, can no longer change a page that is on the site or due to go live: not by saving, moving back to draft, unpublishing, scheduling, moving, renaming, restoring or deleting. When a package holds changes for review, theirs wait there. Otherwise the page opens for reading and names people who can change it. To let a role change live pages, open **Roles**, edit it and tick **Publish** for pages.
 - **Pictures on live pages follow the same review.** A picture or other file shown on a live page, or by the site's own settings, a layout or a shared part of a live page, is replaced, described, moved or deleted by somebody who can publish there. The file opens for reading for everybody else and names people to ask. Authors go on uploading pictures and changing those that only drafts use.
 - **Upgrade note:** an Author role that already has **Publish** ticked for pages keeps it, so its changes do not wait for an editor. `capell:upgrade` says so. To take the right away, open **Roles**, edit **Author** and untick **Publish** for pages.
-- When somebody publishes a page while its author is still typing, the author's words are kept for seven days. The page shows them the words that are not on it, with a button to copy each, and says who can add them.
+- When somebody publishes a page while its author is still typing, the author's words are kept until the author deletes them. The page shows them the words that are not on it, with a button to copy each, and says who can add them.
 - Adding, changing and importing redirects needs the permission to delete them, which of the roles Capell creates only Administrators have. A role of your own that manages redirects without it needs **Delete** ticked for page URLs. Editors can still redirect a page's old address when they change it.
 - A redirect's source address with a space in it is refused, because no visitor's browser asks for it that way. Type `%20` where the space goes.
 - An extension you add works at once for the people it is for. Author, Editor and Administrator receive the permissions it declares for them when it is installed, not at the next upgrade, and Capell tells you who can now use it. Adding an extension changes nothing for your other extensions, gives nothing back when you add the same one again, and never changes your own roles. A default role you renamed in `capell.roles` is served too. An extension cannot give a default role one of Capell's own permissions.
@@ -152,6 +141,19 @@ the `Update Changelog` workflow.
 - Saving a package's settings refreshes the stored public pages when its `capell.json` lists the settings class under `performance.cacheSafety.invalidationSources`. A new full extension lists its settings class from the start.
 - A new extension or theme installs and passes its own tests with the printed `composer install` and `composer test`.
 - **Check before you upgrade a standalone site with its own impersonation button.** If your User model does not have the `HasImpersonation` trait, staff who use that button to act as a user now need the **Impersonate Users** permission (`impersonate_users`), given through a role in their **Roles** field so that it is held for the whole account. Staff who sign in with another model and have no roles cannot hold it, and need an account of your User model. The [upgrade guide](docs/operations/upgrading.md#impersonation-needs-a-permission) has the steps.
+- The admin and public pages of Capell's own packages work on PostgreSQL 16 and later. Before:
+    - Every admin page and the home page stopped with an error, because the query for a site's default domain has no meaning there.
+    - The media list, and pages that use media, failed for the same kind of reason.
+    - Searching a list for a word failed wherever the list also shows record numbers.
+    - Visits after the first in five minutes were not counted, and the dashboard could not add up earlier days.
+    - The notifications table was created with a column the notification bell cannot read.
+    - Searches in the admin found a name only in the exact case it was typed.
+
+    `php artisan capell:upgrade`, or the ordinary `migrate`, changes five column types on an existing PostgreSQL site; there is nothing to run by hand. The other databases keep their columns and results. The default theme also installs companion packages, and public pages that use them can still fail on PostgreSQL until those packages are corrected.
+
+- When several requests claim one idempotency key at the same moment, one gets it and the others are told it is in progress, on every database. They often got a deadlock or "database is locked" error instead. A claim made inside your own transaction still passes such an error on, because the database may have undone your work too.
+- The language filter on the Pages list offers every language on the **All** tab. With more than one site it was empty there.
+
 - The screen of a standard role no longer offers "Save changes", because what the role can do is fixed. It offers to reset the role only when the role holds something else than it should.
 - Every impersonation button of a standalone site that signs in a user asks both Capell's rule and your own, and your rule is told who is asking. A button for people of another model, such as customers, follows only your own rule when it names their guard. A model with the trait keeps its own answers, but a `canBeImpersonated()` that favours some people who ask is now given the person who is signed in. An embedded install's own panel is not changed.
 - Installing into an existing Laravel application:

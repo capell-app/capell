@@ -667,6 +667,35 @@
             }
         ]
     },
+    "page_drafts": {
+        "indexes": [
+            "page_drafts_record_unique",
+            "page_drafts_saved_by_foreign",
+            "page_drafts_site_id_foreign",
+            "page_drafts_started_by_foreign",
+            "primary"
+        ],
+        "foreign_keys": [
+            {
+                "name": "page_drafts_saved_by_foreign",
+                "columns": ["saved_by"],
+                "foreign_table": "users",
+                "foreign_columns": ["id"]
+            },
+            {
+                "name": "page_drafts_site_id_foreign",
+                "columns": ["site_id"],
+                "foreign_table": "sites",
+                "foreign_columns": ["id"]
+            },
+            {
+                "name": "page_drafts_started_by_foreign",
+                "columns": ["started_by"],
+                "foreign_table": "users",
+                "foreign_columns": ["id"]
+            }
+        ]
+    },
     "page_property_values": {
         "indexes": [
             "page_property_values_identity_unique",

@@ -170,6 +170,7 @@ use Capell\Core\Models\MetricCollectionRun;
 use Capell\Core\Models\MetricDailyRollup;
 use Capell\Core\Models\MetricEvent;
 use Capell\Core\Models\Page;
+use Capell\Core\Models\PageDraft;
 use Capell\Core\Models\PageRoleRestriction;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\PropertyDefinition;
@@ -800,7 +801,8 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
     private function registerMorphMap(): self
     {
         // Role activity already stores FQCNs; subject queries must use that same type.
-        $morphMap = [Role::class => Role::class];
+        // A picture of a draft is a file of the draft.
+        $morphMap = [Role::class => Role::class, 'page_draft' => PageDraft::class];
 
         foreach (CapellCore::getModels() as $name => $modelClass) {
             $morphMap[Str::snake($name)] = $modelClass;

@@ -122,6 +122,7 @@ trait HasMigrations
             '2026_12_19_000010_clear_saved_page_editing_modes',
             '2026_12_21_000010_drop_stale_permission_pivot_primary_keys',
             '2026_12_23_000010_store_short_text_without_padding_on_postgresql',
+            '2026_12_24_000010_create_page_drafts_table',
         ]);
     }
 

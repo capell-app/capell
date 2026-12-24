@@ -13,7 +13,7 @@ use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 
 /**
  * Files added to an upload box of a form whose draft is kept. Livewire deletes a
- * temporary upload after a day and a draft lives for a week, so the draft keeps a
+ * temporary upload after a day and a draft stays for longer, so the draft keeps a
  * copy, under the name of the person who added it.
  *
  * Nothing has checked these files yet: their field does that when the form is saved.
