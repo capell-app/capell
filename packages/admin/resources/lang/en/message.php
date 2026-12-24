@@ -91,6 +91,8 @@ return [
     'extension_enabled_body' => 'Capell has re-enabled the extension and its runtime contributions.',
     'extension_installed' => ':extension installed',
     'extension_installed_body' => 'The extension is installed in Capell and ready to configure.',
+    'extension_access_gained' => ':people can now use :extension.',
+    'extension_access_and' => 'and',
     'extension_install_failed' => 'Installation for :extension needs attention.',
     'extension_permissions_sync_failed' => 'The admin permissions for :extension could not be created',
     'extension_permissions_sync_failed_body' => 'Its screens stay refused until someone runs :command on the server.',
