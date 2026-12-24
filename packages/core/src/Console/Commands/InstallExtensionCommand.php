@@ -10,6 +10,7 @@ use Capell\Core\Actions\Permissions\SyncAdminPermissionsAfterExtensionInstallAct
 use Capell\Core\Console\Commands\Concerns\DescribesCommandOptions;
 use Capell\Core\Console\Commands\Concerns\HoldsInstallReceipts;
 use Capell\Core\Data\PackageData;
+use Capell\Core\Data\Permissions\AddedExtensionsData;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Providers\CapellServiceProvider;
 use Capell\Core\Support\Install\ConsoleProgressReporter;
@@ -72,6 +73,7 @@ class InstallExtensionCommand extends Command
         }
 
         $reporter = new ConsoleProgressReporter($this);
+        $added = $this->option('dry-run') ? new AddedExtensionsData : AddedExtensionsData::before($packages);
 
         $packages->each(function (PackageData $package) use ($dynamicParams, $reporter): void {
             $arguments = $this->argumentsForPackage($package, $dynamicParams);
@@ -96,12 +98,12 @@ class InstallExtensionCommand extends Command
         });
 
         if (! $this->option('dry-run')) {
-            $synced = SyncAdminPermissionsAfterExtensionInstallAction::run(function (string $line): void {
+            $sync = SyncAdminPermissionsAfterExtensionInstallAction::run($added, function (string $line): void {
                 $this->line($line);
             });
 
-            if (! $synced) {
-                $this->warn('The extension is installed, but its admin permissions could not be created, so its screens are refused until you run: ' . SyncAdminPermissionsAfterExtensionInstallAction::RECOVERY_COMMAND);
+            if (! $sync->synced) {
+                $this->warn('The extension is installed, but its admin permissions could not be created, so its screens are refused until you run: ' . SyncAdminPermissionsAfterExtensionInstallAction::recoveryCommand($added));
             }
         }
 

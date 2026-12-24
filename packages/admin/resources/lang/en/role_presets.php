@@ -13,6 +13,7 @@ return [
 
     'author' => [
         'label' => 'Author',
+        'people' => 'Authors',
         'description' => 'Writes and edits pages and adds images and files. Someone else puts them live.',
         'can' => [
             'write' => 'Write, edit and preview pages',
@@ -26,6 +27,7 @@ return [
     ],
     'editor' => [
         'label' => 'Editor',
+        'people' => 'Editors',
         'description' => 'Everything an Author does, and puts pages live.',
         'can' => [
             'author' => 'Everything an author can do',
@@ -39,6 +41,7 @@ return [
     ],
     'administrator' => [
         'label' => 'Administrator',
+        'people' => 'Administrators',
         'description' => 'Everything an Editor does, and runs the site and the people on it.',
         'can' => [
             'editor' => 'Everything an editor can do',
