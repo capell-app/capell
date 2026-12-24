@@ -14,6 +14,8 @@ use Capell\Admin\Enums\MediaHealthIssueEnum;
 use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Enums\TableLayoutEnum;
 use Capell\Admin\Filament\Actions\EditAction;
+use Capell\Admin\Filament\Actions\ForceDeleteAction;
+use Capell\Admin\Filament\Actions\RestoreRecordAction;
 use Capell\Admin\Filament\Components\Forms\FileUpload;
 use Capell\Admin\Filament\Components\Tables\Columns\DateColumn;
 use Capell\Admin\Filament\Components\Tables\Columns\IdentifierColumn;
@@ -34,6 +36,7 @@ use Capell\Admin\Support\AdminSurfaceLookup;
 use Capell\Admin\Support\Media\LibraryUploadRule;
 use Capell\Admin\Support\Media\MediaDisplay;
 use Capell\Admin\Support\Media\MediaOwnerUsage;
+use Capell\Admin\Support\Media\RestoredPhotosMessage;
 use Capell\Admin\Support\Permissions\CapellAbility;
 use Capell\Admin\Support\Users\AccountQuestionMemo;
 use Capell\Core\Contracts\Pageable;
@@ -56,6 +59,7 @@ use Capell\Core\Support\Permissions\SiteAccess;
 use Capell\Core\Support\Properties\PropertyMediaUsage;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
+use Filament\Actions\RestoreBulkAction;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Text;
@@ -162,12 +166,14 @@ class MediaTable implements TableConfigurator
                 TrashedFilter::make()
                     ->native(false),
             ])
-            ->recordUrl(fn (Media $record): string => AdminSurfaceLookup::resource(ResourceEnum::Media)::getUrl('edit', ['record' => $record]))
+            ->recordUrl(fn (Media $record): ?string => $record->trashed() ? null : AdminSurfaceLookup::resource(ResourceEnum::Media)::getUrl('edit', ['record' => $record]))
             ->emptyStateHeading(__('capell-admin::media.empty_heading'))
             ->recordActions([
+                RestoreRecordAction::make(),
                 self::previewAction(),
                 EditAction::make()
-                    ->label(__('capell-admin::media.edit')),
+                    ->label(__('capell-admin::media.edit'))
+                    ->hidden(fn (Media $record): bool => $record->trashed()),
                 ActionGroup::make([
                     Action::make('open-owner')
                         ->label(__('capell-admin::media.open_owner'))
@@ -201,6 +207,7 @@ class MediaTable implements TableConfigurator
                             ? (string) __('capell-admin::media_links.private_help')
                             : null),
                     self::replaceFileAction(),
+                    ForceDeleteAction::make(),
                 ])
                     ->label(__('capell-admin::media.more_actions'))
                     ->iconButton()
@@ -223,6 +230,10 @@ class MediaTable implements TableConfigurator
                 SetMediaDetailsBulkAction::make(),
                 RepairMediaHealthBulkAction::markDecorative(),
                 RepairMediaHealthBulkAction::deleteUnused(),
+                RestoreBulkAction::make()
+                    ->successNotification(RestoredPhotosMessage::addTo(...))
+                    ->failureNotification(RestoredPhotosMessage::addTo(...))
+                    ->authorizeIndividualRecords('restore'),
             ])
             ->defaultSort('id', 'desc');
 
@@ -375,7 +386,7 @@ class MediaTable implements TableConfigurator
                     ->weight(FontWeight::Medium)
                     ->searchable(['name', 'file_name'])
                     ->sortable()
-                    ->url(fn (Media $record): string => AdminSurfaceLookup::resource(ResourceEnum::Media)::getUrl('edit', ['record' => $record])),
+                    ->url(fn (Media $record): ?string => $record->trashed() ? null : AdminSurfaceLookup::resource(ResourceEnum::Media)::getUrl('edit', ['record' => $record])),
                 TextColumn::make('card_type')
                     ->label(__('capell-admin::table.type'))
                     ->state(fn (Media $record): string => MediaDisplay::typeLabel($record))

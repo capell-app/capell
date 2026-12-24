@@ -42,7 +42,9 @@ final class RestorePageBulkAction extends RestoreBulkAction
                         }
 
                         $result = RestorePageCascadeAction::make()->restoreWithResult($record);
-                        if (! $result->restored) {
+                        if ($result->refusal !== null) {
+                            $this->reportBulkProcessingFailure('page-type-' . $result->refusal, e($result->refusal));
+                        } elseif (! $result->restored) {
                             $this->reportBulkProcessingFailure();
                         } elseif ($result->notice !== null) {
                             $notices[] = $result->notice;
@@ -57,7 +59,7 @@ final class RestorePageBulkAction extends RestoreBulkAction
                 }
 
                 if ($notices !== []) {
-                    Notification::make()->title(__('capell-admin::message.recently_deleted_restored'))
+                    Notification::make()->title(__('capell-admin::message.record_restored'))
                         ->body(implode("\n", array_unique($notices)))->warning()->send();
                 }
             });

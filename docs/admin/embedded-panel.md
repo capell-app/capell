@@ -37,7 +37,7 @@ If your application already runs a Filament panel, you can add Capell's screens 
     | Role          | Value           | Can                                                                                                                                                            |
     | ------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
     | Author        | `author`        | Create pages and change those that are not live yet, and upload media. A live page, and a picture on one, opens for reading and names people who can change it |
-    | Editor        | `editor`        | Also publish pages, change live ones, restore and roll back pages, and open Recently deleted                                                                   |
+    | Editor        | `editor`        | Also publish pages, change live ones, and restore and roll back pages                                                                                          |
     | Administrator | `administrator` | Also delete pages and media, add and change redirects, and manage menus, its site's settings, page restrictions and the public sitemap                         |
 
     The account you named in step 1 is Capell's owner: Administrator on every site, with developer tools on. The owner opens every Capell screen, adds sites, and gives roles under **People** in Capell's group, to anybody with an account in your application. An Administrator of one site opens **People** too, for the people who already work on that site.
@@ -98,7 +98,7 @@ The three settings are `capell-admin.embedded.role_permissions.author`, `capell-
 
 ## Name the navigation group
 
-Capell's screens appear under one group, and each person sees only what they may open: Pages, Media, an extension's own screens such as Navigation and Articles, Settings, Sites, People, Extensions, Site health and Recently deleted. Everything else is listed on Capell's **Settings** screen. The group is called "Content" unless you name it:
+Capell's screens appear under one group, and each person sees only what they may open: Pages, Media, an extension's own screens such as Navigation and Articles, Settings, Sites, People, Extensions and Site health. Everything else is listed on Capell's **Settings** screen. The group is called "Content" unless you name it:
 
 ```php
 CapellAdminPlugin::make()->embedded('Website')

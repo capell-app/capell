@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Capell\Admin\Filament\Pages\Auth;
 
 use Capell\Admin\Actions\Users\AcceptUserInvitationAction;
+use Capell\Admin\Http\Middleware\RequireUnalteredLink;
 use Capell\Admin\Http\Middleware\SendNoReferrer;
+use Capell\Admin\Support\Auth\AccountLinkAddress;
 use Capell\Admin\Support\Users\InvitationPasswordBroker;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
@@ -50,6 +52,9 @@ class AcceptInvitation extends SimplePage
     #[Locked]
     public bool $linkIsValid = false;
 
+    #[Locked]
+    public bool $linkHasExpired = false;
+
     public ?string $password = '';
 
     public ?string $passwordConfirmation = '';
@@ -57,7 +62,7 @@ class AcceptInvitation extends SimplePage
     public static function registerInvitationRoute(Panel $panel): void
     {
         Route::get('/invitation/accept', static::class)
-            ->middleware(['signed', SendNoReferrer::class])
+            ->middleware([RequireUnalteredLink::class, SendNoReferrer::class])
             ->name(self::ROUTE_NAME);
     }
 
@@ -65,11 +70,11 @@ class AcceptInvitation extends SimplePage
     {
         $panel = self::panel();
 
-        return URL::temporarySignedRoute(
+        return resolve(AccountLinkAddress::class)->trusted(URL::temporarySignedRoute(
             $panel->generateRouteName(self::ROUTE_NAME),
             now()->addMinutes(InvitationPasswordBroker::expiresInMinutes()),
             ['token' => $token, 'email' => $email],
-        );
+        ));
     }
 
     public function mount(): void
@@ -80,9 +85,17 @@ class AcceptInvitation extends SimplePage
             return;
         }
 
-        $this->token = (string) request()->query('token');
-        $this->email = (string) request()->query('email');
-        $this->linkIsValid = InvitationPasswordBroker::isValid($this->email, $this->token);
+        $token = (string) request()->query('token');
+        $email = (string) request()->query('email');
+
+        $this->linkHasExpired = ! URL::signatureHasNotExpired(request());
+        $this->linkIsValid = ! $this->linkHasExpired && InvitationPasswordBroker::isValid($email, $token);
+
+        // A link that lets nobody in says nothing about who was invited.
+        if ($this->linkIsValid) {
+            $this->token = $token;
+            $this->email = $email;
+        }
 
         $this->form->fill();
     }
@@ -153,9 +166,11 @@ class AcceptInvitation extends SimplePage
     #[Override]
     public function getHeading(): string|Htmlable|null
     {
-        return $this->linkIsValid
-            ? __('capell-admin::invitations.accept.heading')
-            : __('capell-admin::invitations.accept.invalid_heading');
+        return match (true) {
+            $this->linkIsValid => __('capell-admin::invitations.accept.heading'),
+            $this->linkHasExpired => __('capell-admin::invitations.accept.expired_heading'),
+            default => __('capell-admin::invitations.accept.invalid_heading'),
+        };
     }
 
     #[Override]
@@ -163,7 +178,7 @@ class AcceptInvitation extends SimplePage
     {
         return $this->linkIsValid
             ? __('capell-admin::invitations.accept.subheading', ['email' => (string) $this->email])
-            : __('capell-admin::invitations.accept.invalid_body', ['days' => InvitationPasswordBroker::expiresInDays()]);
+            : $this->invalidLinkBody();
     }
 
     public function form(Schema $schema): Schema
@@ -217,11 +232,20 @@ class AcceptInvitation extends SimplePage
         return $panel;
     }
 
+    private function invalidLinkBody(): string
+    {
+        $days = InvitationPasswordBroker::expiresInDays();
+
+        return (string) ($this->linkHasExpired
+            ? __('capell-admin::invitations.accept.expired_body', ['days' => $days])
+            : __('capell-admin::invitations.accept.invalid_body', ['days' => $days]));
+    }
+
     private function sendInvalidLinkNotification(): void
     {
         Notification::make()
             ->title(__('capell-admin::invitations.accept.invalid_title'))
-            ->body(__('capell-admin::invitations.accept.invalid_body', ['days' => InvitationPasswordBroker::expiresInDays()]))
+            ->body($this->invalidLinkBody())
             ->danger()
             ->persistent()
             ->send();

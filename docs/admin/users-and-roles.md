@@ -14,9 +14,11 @@ Use **Invite someone** at the top of the Users list to send a link instead of se
 
 Leave **Sites they can work on** empty to give the role on every site you have now, or choose the sites to give it on. The sites are fixed when you send the invitation. If you make another site later, open the person from the Users list and choose **Give site access** to add it.
 
-The person opens the link from their email and chooses their own password.
+An administrator of certain sites can invite people too. They choose from the sites they look after, and only roles that allow no more than they may do on that site themselves. An address that already has an account elsewhere cannot be invited from there: someone who works on every site adds that person.
 
-The subject and the message name the site they will work on. For someone on two or three sites they name each one; for more, the first two and how many others, such as "Alpha, Beta and 3 more sites". A super admin works on every site, so all of them count. Someone with no site yet sees the address of your admin instead. The same goes for **Resend invitation** and for the reminder to turn on two-factor sign-in. Each email is in the admin language the person chose, where that language has the text, and otherwise in the language of whoever sends it.
+The person opens the link from their email and chooses their own password. After seven days the link opens a page saying that the invitation ran out and to ask the person who sent it for a new one. The page does not say who was invited.
+
+The subject and the message name the site they will work on. For someone on two or three sites they name each one; for more, the first two and how many others, such as "Alpha, Beta and 3 more sites". A super admin works on every site, so all of them count. The heading of the email leads to the address of the first site named, and the button to your admin. Someone with no site yet sees the address of your admin instead. The same goes for **Resend invitation** and for the reminder to turn on two-factor sign-in. Each email is in the admin language the person chose, where that language has the text, and otherwise in the language of whoever sends it.
 
 ![The page where an invited person chooses a password](../images/generated/admin/action-accept-invitation.png)
 
@@ -47,7 +49,7 @@ People join by invitation, so nobody sets or shares a password for someone else.
 2. Click **Invite someone**.
 3. Fill **Name** and **Email address**.
 4. Choose what they can do. Each role is one line; **See what they can do** opens the full list.
-5. Choose the sites they can work on, or leave the field empty for all the sites you have now. Sites you make later are not included.
+5. Choose the sites they can work on. If you work on every site, you can leave the field empty for all the sites you have now. Sites you make later are not included.
 6. Click **Send invitation**. They get an email with a link to choose their own password.
 
 ### The first person, and getting back in

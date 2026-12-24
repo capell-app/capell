@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use Capell\Admin\Actions\RestorePageCascadeAction;
-use Capell\Admin\Filament\Pages\RecentlyDeletedPage;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Filament\Resources\Pages\Pages\ListPages;
@@ -14,6 +13,7 @@ use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Tests\Support\FilamentNotificationSnapshots;
+use Filament\Actions\Testing\TestAction;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
@@ -43,16 +43,18 @@ it('refuses every restore entry point when a callback revokes an earlier member'
     $this->actingAsUser();
     $actor = $this->authenticatedUser();
     $actor->assignedSiteIds = collect([$parent->site_id]);
-    foreach (['ViewAny:Page', 'View:Page', 'Update:Page', 'Publish:Page', 'Restore:Page', 'RestoreAny:Page', 'View:RecentlyDeletedPage'] as $name) {
+    foreach (['ViewAny:Page', 'View:Page', 'Update:Page', 'Publish:Page', 'Restore:Page', 'RestoreAny:Page'] as $name) {
         $actor->givePermissionTo(Permission::findOrCreate($name, 'web'));
     }
 
-    Gate::before(static function (mixed $user, string $ability, array $arguments) use ($first, $last, $foreign, $type, $role, $revocation, $phase): ?bool {
+    // A list asks who may restore each row while it draws; access has to change during the restore itself.
+    $idle = DB::transactionLevel();
+    Gate::before(static function (mixed $user, string $ability, array $arguments) use ($first, $last, $foreign, $type, $role, $revocation, $phase, $idle): ?bool {
         if (($arguments[0] ?? null) instanceof Page) {
             $arguments[0]->loadMissing(['blueprint.roleRestrictions', 'site']);
         }
 
-        if ($phase === 'ability' && $ability === 'restore' && ($arguments[0] ?? null) instanceof Page && $arguments[0]->is($last)) {
+        if ($phase === 'ability' && DB::transactionLevel() > $idle && $ability === 'restore' && ($arguments[0] ?? null) instanceof Page && $arguments[0]->is($last)) {
             if ($revocation === 'site') {
                 Page::withTrashed()->whereKey($first->id)->update(['site_id' => $foreign->id]);
             } else {
@@ -78,7 +80,7 @@ it('refuses every restore entry point when a callback revokes an earlier member'
     match ($surface) {
         'edit' => Livewire::test(EditPage::class, ['record' => $parent->getRouteKey()])->callAction('restore'),
         'list bulk' => Livewire::test(ListPages::class)->filterTable('trashed', true)->callTableBulkAction('restore', [$parent]),
-        'recently deleted' => (new RecentlyDeletedPage)->restoreRecord('page', $parent->id),
+        'list row' => Livewire::test(ListPages::class)->filterTable('trashed', false)->callAction(TestAction::make('restore')->table($parent)),
         'admin action' => RestorePageCascadeAction::run($parent->refresh()),
         'model' => $parent->refresh()->restore(),
         'quiet model' => $parent->refresh()->restoreQuietly(),
@@ -95,7 +97,7 @@ it('refuses every restore entry point when a callback revokes an earlier member'
     }
 })->with((static function (): array {
     $scenarios = [];
-    foreach (['edit', 'list bulk', 'recently deleted', 'admin action', 'model', 'quiet model', 'site'] as $surface) {
+    foreach (['edit', 'list bulk', 'list row', 'admin action', 'model', 'quiet model', 'site'] as $surface) {
         foreach (['site', 'role'] as $revocation) {
             foreach (['ability', 'listener'] as $phase) {
                 // Quiet restore intentionally does not run the restoring listener.
@@ -111,7 +113,7 @@ it('refuses every restore entry point when a callback revokes an earlier member'
     return $scenarios;
 })())->group('restore-final');
 
-it('withholds restricted historical titles and existence from restore notices and recently deleted', function (): void {
+it('withholds restricted historical titles and existence from restore notices and the list', function (): void {
     $parent = Page::factory()->createOne(['name' => 'Accessible parent']);
     $type = Blueprint::factory()->page()->createOne();
     $type->roleRestrictions()->create(['role_id' => Role::findOrCreate('private-history', 'web')->id]);
@@ -120,18 +122,17 @@ it('withholds restricted historical titles and existence from restore notices an
     $this->actingAsUser();
     $actor = $this->authenticatedUser();
     $actor->assignedSiteIds = collect([$parent->site_id]);
-    foreach (['ViewAny:Page', 'View:Page', 'Update:Page', 'Publish:Page', 'Restore:Page', 'View:RecentlyDeletedPage'] as $name) {
+    foreach (['ViewAny:Page', 'View:Page', 'Update:Page', 'Publish:Page', 'Restore:Page'] as $name) {
         $actor->givePermissionTo(Permission::findOrCreate($name, 'web'));
     }
 
     expect(Gate::allows('view', $child->fresh()))->toBeFalse()
         ->and(Gate::allows('restore', $child->fresh()))->toBeFalse();
-    (new RecentlyDeletedPage)->restoreRecord('page', $parent->id);
+    Livewire::test(ListPages::class)->filterTable('trashed', false)->callAction(TestAction::make('restore')->table($parent));
     $notification = FilamentNotificationSnapshots::pull()->firstOrFail();
     expect($notification->getBody())->toBeNull()
         ->and($parent->fresh()->trashed())->toBeFalse()
         ->and($child->fresh()->trashed())->toBeTrue();
-    Livewire::test(RecentlyDeletedPage::class)->assertDontSee('Confidential acquisition plan');
     Gate::before(static function (mixed $user, string $ability, array $arguments): ?bool {
         if (($arguments[0] ?? null) instanceof Page) {
             $arguments[0]->loadMissing(['blueprint.roleRestrictions', 'site']);

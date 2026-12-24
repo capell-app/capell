@@ -83,6 +83,7 @@ use Capell\Admin\Support\AdminSurfaceLookup;
 use Capell\Admin\Support\AdminZoneRegistry;
 use Capell\Admin\Support\Filament\RenderedStateBindings;
 use Capell\Admin\Support\Livewire\StoredRecord;
+use Capell\Admin\Support\Notifications\DeletedRecordsMessage;
 use Capell\Admin\Support\Pages\HeldNotifications;
 use Capell\Admin\Support\Pages\KeptWords;
 use Capell\Admin\Support\Pages\PagePreviewDrafts;
@@ -3859,7 +3860,8 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
                 if (! $livewire->validateDelete($this->record)) {
                     $action->halt();
                 }
-            });
+            })
+            ->successNotification(DeletedRecordsMessage::afterOne(...));
     }
 
     /**

@@ -7,7 +7,6 @@ namespace Capell\Admin\Actions\Pages;
 use Capell\Admin\Data\Pages\PageRelationshipCountsData;
 use Capell\Admin\Data\RecordDeletionImpactData;
 use Capell\Admin\Data\RecordRelationshipCountData;
-use Capell\Admin\Filament\Pages\RecentlyDeletedPage;
 use Capell\Core\Contracts\Pageable;
 use Capell\Core\Enums\ContentGraph\ContentGraphEdgeKind;
 use Capell\Core\Models\ContentGraphEdge;
@@ -15,6 +14,7 @@ use Capell\Core\Models\Page;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Gate;
 use LogicException;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
@@ -37,6 +37,7 @@ final class BuildPageDeletionImpactAction
             pagesUnder: $this->namesOfPagesUnder([$page]),
             urls: $urls->count,
             links: $this->incomingLinkCount([$page]),
+            canBringBack: Gate::allows('restore', $page),
             referencesUrl: $urls->url,
         );
     }
@@ -53,11 +54,11 @@ final class BuildPageDeletionImpactAction
             $selected[] = $page;
         }
 
-        return $this->build($this->namesOfPagesUnder($selected), $urls, $this->incomingLinkCount($selected), severalSelected: count($selected) > 1);
+        return $this->build($this->namesOfPagesUnder($selected), $urls, $this->incomingLinkCount($selected), canBringBack: $selected !== [] && array_all($selected, static fn (Model $page): bool => Gate::allows('restore', $page)), severalSelected: count($selected) > 1);
     }
 
     /** @param  list<string>  $pagesUnder */
-    private function build(array $pagesUnder, int $urls, int $links, ?string $referencesUrl = null, bool $severalSelected = false): RecordDeletionImpactData
+    private function build(array $pagesUnder, int $urls, int $links, bool $canBringBack, ?string $referencesUrl = null, bool $severalSelected = false): RecordDeletionImpactData
     {
         $parts = array_filter([
             $urls > 0 ? trans_choice('capell-admin::generic.deletion_impact_page_urls', $urls, ['count' => $urls]) : null,
@@ -73,12 +74,12 @@ final class BuildPageDeletionImpactAction
             affectedLabel: $parts === [] ? null : implode(', ', $parts),
             referencesUrl: $referencesUrl,
             reviewLabel: (string) __('capell-admin::generic.deletion_impact_links_review'),
-            pagesLabel: $this->pagesLabel($pagesUnder, $severalSelected),
+            pagesLabel: $this->pagesLabel($pagesUnder, $severalSelected, $canBringBack),
         );
     }
 
     /** @param  list<string>  $names */
-    private function pagesLabel(array $names, bool $severalSelected): ?string
+    private function pagesLabel(array $names, bool $severalSelected, bool $canBringBack): ?string
     {
         $count = count($names);
 
@@ -99,7 +100,7 @@ final class BuildPageDeletionImpactAction
             ? trans_choice('capell-admin::page_deletion.also_deletes_selected', $count, ['names' => $named])
             : trans_choice('capell-admin::page_deletion.also_deletes', $count, ['names' => $named]);
 
-        return RecentlyDeletedPage::canAccess()
+        return $canBringBack
             ? $label . ' ' . trans_choice('capell-admin::page_deletion.bring_back', $count)
             : $label;
     }

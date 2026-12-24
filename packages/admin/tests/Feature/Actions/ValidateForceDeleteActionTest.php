@@ -5,7 +5,7 @@ declare(strict_types=1);
 use Capell\Admin\Actions\ValidateForceDeleteAction;
 use Capell\Admin\Filament\Actions\ForceDeleteAction;
 use Capell\Admin\Filament\Contracts\ValidatesDelete;
-use Capell\Admin\Filament\Pages\RecentlyDeletedPage;
+use Capell\Admin\Filament\Resources\Pages\Pages\ListPages;
 use Capell\Admin\Filament\Resources\Sites\Pages\ListSites;
 use Capell\Admin\Tests\Fixtures\RetainedDraftSubclassPage;
 use Capell\Core\Actions\EditorScratchDrafts\SaveEditorScratchDraftAction;
@@ -131,8 +131,8 @@ it('explains that descendants must be removed before permanently deleting their 
     $child->appendToNode($parent)->save();
     $parent->delete();
 
-    Livewire::test(RecentlyDeletedPage::class)
-        ->call('forceDeleteRecord', 'page', (int) $parent->id)
+    Livewire::test(ListPages::class)->filterTable('trashed', false)
+        ->callAction(TestAction::make('forceDelete')->table($parent))
         ->assertNotified(Notification::make('page_descendants_not_deletable')->warning()
             ->title(__('capell-admin::message.page_not_deletable'))
             ->body(__('capell-admin::message.page_descendants_not_deletable_info')));

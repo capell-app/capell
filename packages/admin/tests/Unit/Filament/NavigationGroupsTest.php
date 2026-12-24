@@ -7,7 +7,6 @@ use Capell\Admin\Filament\Pages\AnalyticsDashboard;
 use Capell\Admin\Filament\Pages\CapellDashboard;
 use Capell\Admin\Filament\Pages\DashboardToolsPage;
 use Capell\Admin\Filament\Pages\ExtensionsPage;
-use Capell\Admin\Filament\Pages\RecentlyDeletedPage;
 use Capell\Admin\Filament\Pages\SecurityPage;
 use Capell\Admin\Filament\Pages\SettingsListPage;
 use Capell\Admin\Filament\Pages\SettingsPage;
@@ -96,15 +95,6 @@ it('nests roles under users in the settings group', function (): void {
     assert($users instanceof NavigationGroup);
     $userItem = collect($users->getItems())->first(fn (NavigationItem $item): bool => $item->getKey() === UserResource::class);
     expect(collect($userItem?->getChildItems())->map(fn (NavigationItem $item): string => $item->getKey())->all())->toContain(RoleResource::class);
-});
-
-it('moves recently deleted from the groups to the sidebar footer', function (): void {
-    test()->actingAsAdmin();
-    $keys = bootAdminNavigation()->flatMap(fn (NavigationGroup $group): Collection => collect($group->getItems()))
-        ->map(fn (NavigationItem $item): string => $item->getKey())->all();
-
-    expect(RecentlyDeletedPage::shouldRegisterNavigation())->toBeFalse()
-        ->and($keys)->not->toContain(RecentlyDeletedPage::class);
 });
 
 it('keeps the core sidebar within the agreed limits', function (): void {

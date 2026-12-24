@@ -3,8 +3,6 @@
 declare(strict_types=1);
 
 return [
-    'recently_deleted_search' => 'Search deleted records',
-    'recently_deleted_open_resource' => 'Open deleted :resource',
     'shared_role_permissions_notice' => 'Choose a role to edit its shared permissions. Changes affect everyone with that role; use Edit user to change only this user’s assignments.',
     'role_scope_global' => 'Shared across sites',
     'role_scope_site' => 'Site :site',
@@ -471,9 +469,6 @@ return [
     'page_type' => 'Page type',
     'pages' => 'Pages',
     'pages_card' => 'Page cards',
-    'recently_deleted' => 'Recently deleted',
-    'recently_deleted_none' => 'Nothing in this section.',
-    'recently_deleted_force_confirm' => 'Permanently delete this item? This cannot be undone.',
     'deleted' => 'Deleted',
     'permalink_action_cancel' => 'Cancel',
     'permalink_action_edit' => 'Edit',
@@ -845,5 +840,6 @@ return [
     'site_health_reports' => 'Reports',
     'site_health_reports_description' => 'Checks across the whole site. Page reports open from the Pages list.',
     'empty_list' => 'No :label yet',
+    'empty_list_deleted' => 'No deleted :label',
     'empty_list_narrowed' => 'Nothing matches your search or filters',
 ];

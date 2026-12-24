@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Notifications;
 
+use Capell\Admin\Support\Auth\AccountLinkAddress;
 use Capell\Admin\Support\Auth\AdminLoginLinks;
 use Capell\Core\Support\Dates\DisplayDate;
 use Illuminate\Bus\Queueable;
@@ -47,7 +48,9 @@ final class PasswordChangedNotification extends Notification
         try {
             $panel = AdminLoginLinks::panel();
 
-            return $panel->hasPasswordReset() ? $panel->getRequestPasswordResetUrl() : null;
+            return $panel->hasPasswordReset()
+                ? resolve(AccountLinkAddress::class)->trusted((string) $panel->getRequestPasswordResetUrl())
+                : null;
         } catch (Throwable) {
             return null;
         }

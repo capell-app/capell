@@ -9,6 +9,8 @@ return [
     'optimizer_worker_context' => 'Check the queue worker environment, tools and job progress; web-host runtime checks do not show worker readiness. Normal stylesheet delivery is unaffected.',
     'optimizer_optional' => 'Not configured: the optional generated-asset pipeline is unused and normal stylesheet delivery is unaffected. If you configure generation, check Node, Playwright and profiles in the worker environment, not just the web host.',
     'app_url' => 'App URL',
+    'app_url_account_links' => 'APP_URL is :url. In the last week an account email was asked for at an address this installation is not set up for, so its link led to another one.',
+    'app_url_account_links_remediation' => 'If people open the admin at another address, set APP_URL to it, with its port, or add it as a domain of a site. Otherwise there is nothing to do.',
     'app_url_detail' => 'APP_URL is :url.',
     'app_url_invalid' => 'APP_URL is missing or not an HTTP URL.',
     'app_url_remediation' => 'Set APP_URL to the canonical production URL.',

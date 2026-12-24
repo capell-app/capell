@@ -135,5 +135,5 @@ Historical trash without a recorded page batch must be restored explicitly; its
 trashed ancestors are restored too, while descendant membership is never guessed
 from `deleted_at`. Admin recovery names only descendants allowed by the page view
 policy and explains separate recovery. Inaccessible descendants are neither named
-nor counted. Recently Deleted applies the same view policy before rendering names
-or totals and displays the recovery guidance before any action.
+nor counted. The Pages list applies the same view policy before rendering names
+or totals, and its Restore action shows the recovery guidance before it runs.

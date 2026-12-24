@@ -6,6 +6,7 @@ namespace Capell\Admin\Filament\Pages\Auth;
 
 use Capell\Admin\Actions\Auth\RedeemAdminLoginLinkAction;
 use Capell\Admin\Enums\AdminLoginLinkRefusal;
+use Capell\Admin\Http\Middleware\RequireUnalteredLink;
 use Capell\Admin\Http\Middleware\SendNoReferrer;
 use Capell\Admin\Support\Auth\AdminLoginLinks;
 use Filament\Actions\Action;
@@ -45,7 +46,7 @@ class SignInWithLink extends SimplePage
     public static function registerRoute(Panel $panel): void
     {
         Route::get('/sign-in-link', static::class)
-            ->middleware(['signed', SendNoReferrer::class])
+            ->middleware([RequireUnalteredLink::class, SendNoReferrer::class])
             ->name(self::ROUTE_NAME);
     }
 

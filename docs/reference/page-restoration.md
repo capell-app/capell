@@ -16,10 +16,29 @@ excluded descendants with instructions for separate recovery. Notices and trash
 pagination use the page view policy and disclose neither inaccessible titles nor
 counts. Visibility is evaluated afresh rather than retained across actions.
 
+## Page types
+
+A page cannot be shown or edited without its page type, and a type can be deleted
+while its only pages are deleted ones. Such a page stays in the deleted list.
+Restoring it brings back its type as well, and the types of the pages that come
+back with it, in the same transaction; the question before the restore and the
+message after it name them, but only to somebody who may see the pages of that
+type; otherwise the question says that a page type was deleted too. This needs
+the restore permission for page types. Without it nothing is restored, and the
+message says who can help. Restoring a site follows
+the same rule. A type that comes back does not become the default again when
+another type is the default by then. The type's role restrictions apply while it
+is deleted: a page of a restricted type stays hidden from people outside its roles.
+Until its type is back, the page has no editor.
+
+This covers pages. A package's own page-like records, such as articles, are
+restored by their own `restore()` method and policy.
+
 ## Entry points and authorisation
 
-The edit action, list bulk action and Recently Deleted use the Admin restore
-action. There is no separate list row restore action. The Core model boundary
+The edit action, the list row action and the list bulk action use the Admin
+restore action. The row action asks for `Restore:Page`; the bulk action asks for
+`RestoreAny:Page` as well. The Core model boundary
 also checks every member, so direct `Page::restore()` and `restoreQuietly()` do
 not bypass the acting user's policy or site scope. Unauthenticated console
 maintenance is trusted; an unauthenticated web request is refused. Query-builder

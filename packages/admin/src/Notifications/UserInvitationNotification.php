@@ -23,6 +23,7 @@ final class UserInvitationNotification extends Notification
         private readonly string $inviterName,
         private readonly string $siteName,
         private readonly ?RolePreset $preset,
+        private readonly ?string $siteUrl = null,
     ) {}
 
     /**
@@ -35,7 +36,7 @@ final class UserInvitationNotification extends Notification
 
     public function toMail(object $notifiable): MailMessage
     {
-        $message = $this->mailFromSite($this->siteName, $this->acceptUrl)
+        $message = $this->mailFromSite($this->siteName, $this->acceptUrl, $this->siteUrl)
             ->subject((string) __('capell-admin::invitations.mail.subject', ['site' => $this->siteName]))
             ->greeting((string) __('capell-admin::invitations.mail.greeting'));
 
