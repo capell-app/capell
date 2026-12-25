@@ -82,10 +82,10 @@ it('prepares an isolated cache-enabled consumer and dispatches the public lifecy
             static fn (string $line): array => json_decode($line, true, flags: JSON_THROW_ON_ERROR),
             file($fixture->files->root . '/evidence/journeys.jsonl', FILE_IGNORE_NEW_LINES) ?: [],
         );
-        expect($journeys)->toHaveCount(2);
-        foreach (['editor-public-golden-path', 'admin-phone-width'] as $index => $spec) {
+        expect($journeys)->toHaveCount(3);
+        foreach (['tests/Browser/editor-public-golden-path', 'tests/Browser/admin-phone-width', 'packages/admin/tests/Browser/rich-editor-stored-html'] as $index => $spec) {
             expect($journeys[$index]['url'])->toBe('http://127.0.0.1:8765')
-                ->and($journeys[$index]['arguments'])->toContain($fixture->files->root . '/tests/Browser/' . $spec . '.spec.js', '--project=chromium', '--output=' . $consumer . '/playwright-output/' . $spec);
+                ->and($journeys[$index]['arguments'])->toContain($fixture->files->root . '/' . $spec . '.spec.js', '--project=chromium', '--output=' . $consumer . '/playwright-output/' . basename($spec));
         }
 
         $repositories = array_values(array_filter($fixture->calls('composer'), static fn (array $call): bool => ($call['arguments'][0] ?? '') === 'config' && ($call['arguments'][2] ?? '') === '--json'));

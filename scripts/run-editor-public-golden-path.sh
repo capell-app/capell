@@ -289,11 +289,16 @@ fi
 # One after the other: the server answers one request at a time. Every journey runs, so one that
 # fails does not hide what the next would have found.
 failed_journeys=()
-for journey in editor-public-golden-path admin-phone-width; do
+for spec in \
+    tests/Browser/editor-public-golden-path.spec.js \
+    tests/Browser/admin-phone-width.spec.js \
+    packages/admin/tests/Browser/rich-editor-stored-html.spec.js; do
+    journey="$(basename "${spec}" .spec.js)"
     if CAPELL_GOLDEN_PATH_URL="${base_url}" \
         CAPELL_GOLDEN_PATH_ARTIFACT_DIR="${artifact_dir}" \
+        CAPELL_CONSUMER_VENDOR="${consumer_root}/vendor" \
         "${repository_root}/node_modules/.bin/playwright" test \
-        "${repository_root}/tests/Browser/${journey}.spec.js" \
+        "${repository_root}/${spec}" \
         --config="${repository_root}/playwright.config.js" \
         --project=chromium \
         --output="${consumer_root}/playwright-output/${journey}" \

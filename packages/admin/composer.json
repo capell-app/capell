@@ -47,7 +47,8 @@
         "spatie/laravel-activitylog": "^4.0 || ^5.0",
         "spatie/laravel-package-tools": "^1.15",
         "stechstudio/filament-impersonate": "^5.3",
-        "tanmuhittin/laravel-google-translate": "^2.4"
+        "tanmuhittin/laravel-google-translate": "^2.4",
+        "ueberdosis/tiptap-php": "^2.2"
     },
     "conflict": {
         "capell-app/publishing-studio": "<=1.0.68",

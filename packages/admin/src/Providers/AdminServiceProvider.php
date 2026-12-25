@@ -972,6 +972,10 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
                 'rich-content-plugins/highlight',
                 $publishDirectory . '/build/js/filament/rich-content-plugins/highlight.js',
             )->loadedOnRequest(),
+            Js::make(
+                'rich-content-plugins/stored-html',
+                $publishDirectory . '/build/js/filament/rich-content-plugins/stored-html.js',
+            )->loadedOnRequest(),
             Js::make('text-images', $publishDirectory . '/build/js/filament/text-images.js')->loadedOnRequest(),
             Js::make('keep-newer-state', $publishDirectory . '/build/js/filament/keep-newer-state.js')->loadedOnRequest(),
             AlpineComponent::make('capell-agent-admin', $publishDirectory . '/build/js/agent/admin-bridge.js'),

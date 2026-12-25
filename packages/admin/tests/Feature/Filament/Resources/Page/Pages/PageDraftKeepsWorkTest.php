@@ -200,7 +200,7 @@ it('starts no draft when the text editor sends an image back unchanged, and does
     [$page, $translation] = draftImagePage();
     $translation->update(['content' => '<p>Text</p><img src="https://example.test/door.jpg" alt="A red door">']);
     $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
-    $path = contentPath($translation) . '.content.1.attrs';
+    $path = contentPath($translation) . '.content.1.content.0.attrs';
     $attributes = data_get($editor->instance(), $path);
     expect($attributes['alt'])->toBe('A red door');
 
@@ -215,7 +215,7 @@ it('keeps an edit that reaches the server together with an image sent back uncha
     [$page, $translation] = draftImagePage();
     $translation->update(['content' => '<p>Text</p><img src="https://example.test/door.jpg" alt="A red door">']);
     $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
-    $path = contentPath($translation) . '.content.1.attrs';
+    $path = contentPath($translation) . '.content.1.content.0.attrs';
 
     $editor->update(updates: [
         'data.name' => 'Typed name',

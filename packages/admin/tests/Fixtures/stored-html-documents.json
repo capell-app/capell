@@ -1,0 +1,730 @@
+{
+    "table": {
+        "html": "<h3>Bread</h3><table><tbody><tr><th>Item</th><th>Price</th></tr><tr><td>Sourdough</td><td>£4.20</td></tr></tbody></table>",
+        "from": "£4.20",
+        "to": "£4.50",
+        "document": {
+            "type": "doc",
+            "content": [
+                {
+                    "type": "heading",
+                    "attrs": {
+                        "level": 3,
+                        "textAlign": "start"
+                    },
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Bread"
+                        }
+                    ]
+                },
+                {
+                    "type": "table",
+                    "content": [
+                        {
+                            "type": "tableRow",
+                            "content": [
+                                {
+                                    "type": "tableHeader",
+                                    "content": [
+                                        {
+                                            "type": "paragraph",
+                                            "attrs": {
+                                                "bareIn": "tableHeader"
+                                            },
+                                            "content": [
+                                                {
+                                                    "type": "text",
+                                                    "text": "Item"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "type": "tableHeader",
+                                    "content": [
+                                        {
+                                            "type": "paragraph",
+                                            "attrs": {
+                                                "bareIn": "tableHeader"
+                                            },
+                                            "content": [
+                                                {
+                                                    "type": "text",
+                                                    "text": "Price"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "type": "tableRow",
+                            "content": [
+                                {
+                                    "type": "tableCell",
+                                    "content": [
+                                        {
+                                            "type": "paragraph",
+                                            "attrs": {
+                                                "bareIn": "tableCell"
+                                            },
+                                            "content": [
+                                                {
+                                                    "type": "text",
+                                                    "text": "Sourdough"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "type": "tableCell",
+                                    "content": [
+                                        {
+                                            "type": "paragraph",
+                                            "attrs": {
+                                                "bareIn": "tableCell"
+                                            },
+                                            "content": [
+                                                {
+                                                    "type": "text",
+                                                    "text": "£4.20"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        "edited": {
+            "type": "doc",
+            "content": [
+                {
+                    "type": "heading",
+                    "attrs": {
+                        "level": 3
+                    },
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Bread"
+                        }
+                    ]
+                },
+                {
+                    "type": "table",
+                    "attrs": {},
+                    "content": [
+                        {
+                            "type": "tableRow",
+                            "content": [
+                                {
+                                    "type": "tableHeader",
+                                    "attrs": {
+                                        "colspan": 1,
+                                        "rowspan": 1
+                                    },
+                                    "content": [
+                                        {
+                                            "type": "paragraph",
+                                            "attrs": {
+                                                "bareIn": "tableHeader"
+                                            },
+                                            "content": [
+                                                {
+                                                    "type": "text",
+                                                    "text": "Item"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "type": "tableHeader",
+                                    "attrs": {
+                                        "colspan": 1,
+                                        "rowspan": 1
+                                    },
+                                    "content": [
+                                        {
+                                            "type": "paragraph",
+                                            "attrs": {
+                                                "bareIn": "tableHeader"
+                                            },
+                                            "content": [
+                                                {
+                                                    "type": "text",
+                                                    "text": "Price"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "type": "tableRow",
+                            "content": [
+                                {
+                                    "type": "tableCell",
+                                    "attrs": {
+                                        "colspan": 1,
+                                        "rowspan": 1
+                                    },
+                                    "content": [
+                                        {
+                                            "type": "paragraph",
+                                            "attrs": {
+                                                "bareIn": "tableCell"
+                                            },
+                                            "content": [
+                                                {
+                                                    "type": "text",
+                                                    "text": "Sourdough"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "type": "tableCell",
+                                    "attrs": {
+                                        "colspan": 1,
+                                        "rowspan": 1
+                                    },
+                                    "content": [
+                                        {
+                                            "type": "paragraph",
+                                            "attrs": {
+                                                "bareIn": "tableCell"
+                                            },
+                                            "content": [
+                                                {
+                                                    "type": "text",
+                                                    "text": "£4.50"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        }
+    },
+    "list": {
+        "html": "<p>Open</p><ul><li>Monday<ul><li>Morning</li></ul></li><li>Tuesday</li></ul>",
+        "from": "Morning",
+        "to": "Evening",
+        "document": {
+            "type": "doc",
+            "content": [
+                {
+                    "type": "paragraph",
+                    "attrs": {
+                        "textAlign": "start"
+                    },
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Open"
+                        }
+                    ]
+                },
+                {
+                    "type": "bulletList",
+                    "content": [
+                        {
+                            "type": "listItem",
+                            "content": [
+                                {
+                                    "type": "paragraph",
+                                    "attrs": {
+                                        "bareIn": "listItem"
+                                    },
+                                    "content": [
+                                        {
+                                            "type": "text",
+                                            "text": "Monday"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "type": "bulletList",
+                                    "content": [
+                                        {
+                                            "type": "listItem",
+                                            "content": [
+                                                {
+                                                    "type": "paragraph",
+                                                    "attrs": {
+                                                        "bareIn": "listItem"
+                                                    },
+                                                    "content": [
+                                                        {
+                                                            "type": "text",
+                                                            "text": "Morning"
+                                                        }
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "type": "listItem",
+                            "content": [
+                                {
+                                    "type": "paragraph",
+                                    "attrs": {
+                                        "bareIn": "listItem"
+                                    },
+                                    "content": [
+                                        {
+                                            "type": "text",
+                                            "text": "Tuesday"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        "edited": {
+            "type": "doc",
+            "content": [
+                {
+                    "type": "paragraph",
+                    "attrs": {},
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Open"
+                        }
+                    ]
+                },
+                {
+                    "type": "bulletList",
+                    "attrs": {},
+                    "content": [
+                        {
+                            "type": "listItem",
+                            "attrs": {},
+                            "content": [
+                                {
+                                    "type": "paragraph",
+                                    "attrs": {
+                                        "bareIn": "listItem"
+                                    },
+                                    "content": [
+                                        {
+                                            "type": "text",
+                                            "text": "Monday"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "type": "bulletList",
+                                    "attrs": {},
+                                    "content": [
+                                        {
+                                            "type": "listItem",
+                                            "attrs": {},
+                                            "content": [
+                                                {
+                                                    "type": "paragraph",
+                                                    "attrs": {
+                                                        "bareIn": "listItem"
+                                                    },
+                                                    "content": [
+                                                        {
+                                                            "type": "text",
+                                                            "text": "Evening"
+                                                        }
+                                                    ]
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "type": "listItem",
+                            "attrs": {},
+                            "content": [
+                                {
+                                    "type": "paragraph",
+                                    "attrs": {
+                                        "bareIn": "listItem"
+                                    },
+                                    "content": [
+                                        {
+                                            "type": "text",
+                                            "text": "Tuesday"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        }
+    },
+    "caption": {
+        "html": "<table><caption>Prices of May</caption><tbody><tr><td>Bun</td></tr></tbody></table>",
+        "from": "Prices of May",
+        "to": "Prices of June",
+        "document": {
+            "type": "doc",
+            "content": [
+                {
+                    "type": "paragraph",
+                    "attrs": {
+                        "bareIn": "table"
+                    },
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Prices of May"
+                        }
+                    ]
+                },
+                {
+                    "type": "table",
+                    "content": [
+                        {
+                            "type": "tableRow",
+                            "content": [
+                                {
+                                    "type": "tableCell",
+                                    "content": [
+                                        {
+                                            "type": "paragraph",
+                                            "attrs": {
+                                                "bareIn": "tableCell"
+                                            },
+                                            "content": [
+                                                {
+                                                    "type": "text",
+                                                    "text": "Bun"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        "edited": {
+            "type": "doc",
+            "content": [
+                {
+                    "type": "paragraph",
+                    "attrs": {
+                        "bareIn": "table"
+                    },
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Prices of June"
+                        }
+                    ]
+                },
+                {
+                    "type": "table",
+                    "attrs": {},
+                    "content": [
+                        {
+                            "type": "tableRow",
+                            "content": [
+                                {
+                                    "type": "tableCell",
+                                    "attrs": {
+                                        "colspan": 1,
+                                        "rowspan": 1
+                                    },
+                                    "content": [
+                                        {
+                                            "type": "paragraph",
+                                            "attrs": {
+                                                "bareIn": "tableCell"
+                                            },
+                                            "content": [
+                                                {
+                                                    "type": "text",
+                                                    "text": "Bun"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        }
+    },
+    "question": {
+        "html": "<details><summary>Do you deliver?</summary>Yes, daily</details>",
+        "from": "Yes, daily",
+        "to": "On Fridays",
+        "document": {
+            "type": "doc",
+            "content": [
+                {
+                    "type": "details",
+                    "content": [
+                        {
+                            "type": "detailsSummary",
+                            "content": [
+                                {
+                                    "type": "text",
+                                    "text": "Do you deliver?"
+                                }
+                            ]
+                        },
+                        {
+                            "type": "detailsContent",
+                            "attrs": {
+                                "bareIn": "details"
+                            },
+                            "content": [
+                                {
+                                    "type": "paragraph",
+                                    "attrs": {
+                                        "bareIn": "detailsContent"
+                                    },
+                                    "content": [
+                                        {
+                                            "type": "text",
+                                            "text": "Yes, daily"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        "edited": {
+            "type": "doc",
+            "content": [
+                {
+                    "type": "details",
+                    "attrs": {},
+                    "content": [
+                        {
+                            "type": "detailsSummary",
+                            "attrs": {},
+                            "content": [
+                                {
+                                    "type": "text",
+                                    "text": "Do you deliver?"
+                                }
+                            ]
+                        },
+                        {
+                            "type": "detailsContent",
+                            "attrs": {
+                                "bareIn": "details"
+                            },
+                            "content": [
+                                {
+                                    "type": "paragraph",
+                                    "attrs": {
+                                        "bareIn": "detailsContent"
+                                    },
+                                    "content": [
+                                        {
+                                            "type": "text",
+                                            "text": "On Fridays"
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        }
+    },
+    "quote": {
+        "html": "<p>They said:</p><blockquote>Good bread</blockquote>",
+        "from": "Good bread",
+        "to": "Lovely bread",
+        "document": {
+            "type": "doc",
+            "content": [
+                {
+                    "type": "paragraph",
+                    "attrs": {
+                        "textAlign": "start"
+                    },
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "They said:"
+                        }
+                    ]
+                },
+                {
+                    "type": "blockquote",
+                    "content": [
+                        {
+                            "type": "paragraph",
+                            "attrs": {
+                                "bareIn": "blockquote"
+                            },
+                            "content": [
+                                {
+                                    "type": "text",
+                                    "text": "Good bread"
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        "edited": {
+            "type": "doc",
+            "content": [
+                {
+                    "type": "paragraph",
+                    "attrs": {},
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "They said:"
+                        }
+                    ]
+                },
+                {
+                    "type": "blockquote",
+                    "attrs": {},
+                    "content": [
+                        {
+                            "type": "paragraph",
+                            "attrs": {
+                                "bareIn": "blockquote"
+                            },
+                            "content": [
+                                {
+                                    "type": "text",
+                                    "text": "Lovely bread"
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        }
+    },
+    "page": {
+        "html": "Baked daily<h2>Bread</h2><p>More</p>",
+        "from": "Baked daily",
+        "to": "Baked at night",
+        "document": {
+            "type": "doc",
+            "content": [
+                {
+                    "type": "paragraph",
+                    "attrs": {
+                        "bareIn": "doc"
+                    },
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Baked daily"
+                        }
+                    ]
+                },
+                {
+                    "type": "heading",
+                    "attrs": {
+                        "level": 2,
+                        "textAlign": "start"
+                    },
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Bread"
+                        }
+                    ]
+                },
+                {
+                    "type": "paragraph",
+                    "attrs": {
+                        "textAlign": "start"
+                    },
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "More"
+                        }
+                    ]
+                }
+            ]
+        },
+        "edited": {
+            "type": "doc",
+            "content": [
+                {
+                    "type": "paragraph",
+                    "attrs": {
+                        "bareIn": "doc"
+                    },
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Baked at night"
+                        }
+                    ]
+                },
+                {
+                    "type": "heading",
+                    "attrs": {
+                        "level": 2
+                    },
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Bread"
+                        }
+                    ]
+                },
+                {
+                    "type": "paragraph",
+                    "attrs": {},
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "More"
+                        }
+                    ]
+                }
+            ]
+        }
+    }
+}

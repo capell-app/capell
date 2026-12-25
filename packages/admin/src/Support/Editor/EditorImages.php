@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Support\Editor;
 
+use Capell\Admin\Support\Editor\StoredHtml\StoredHtmlDocument;
 use Closure;
 
 /**
@@ -39,7 +40,12 @@ final class EditorImages
             return $state;
         }
 
-        return array_map(static fn (mixed $value): mixed => self::replace($value, $replace), $state);
+        foreach ($state as $key => $value) {
+            // The stored text a document keeps beside it is a copy. Its images are the document's own.
+            $state[$key] = $key === StoredHtmlDocument::STORED ? $value : self::replace($value, $replace);
+        }
+
+        return $state;
     }
 
     private static function replaceInHtml(string $html, Closure $replace): string

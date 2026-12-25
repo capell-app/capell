@@ -52,7 +52,7 @@ formComponents.forEach((component) => {
     })
 })
 
-const richContentPlugins = ['highlight']
+const richContentPlugins = ['highlight', 'stored-html']
 
 richContentPlugins.forEach((plugin) => {
     compile({
