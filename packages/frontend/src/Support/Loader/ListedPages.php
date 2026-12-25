@@ -50,15 +50,21 @@ final class ListedPages
             return '';
         }
 
-        $isShownOnClosedPage = $this->isShownOnClosedPage();
-
-        if ($isShownOnClosedPage && $this->eligibility->answersForVisitors()) {
+        if ($this->areMadeForVisitor()) {
             return null;
         }
 
         $stamp = $this->state->stamp($siteId);
 
-        return $stamp instanceof PublicReadStampData ? 'readable-' . $stamp->key() . ($isShownOnClosedPage ? '-closed' : '') : null;
+        return $stamp instanceof PublicReadStampData ? 'readable-' . $stamp->key() . ($this->isShownOnClosedPage() ? '-closed' : '') : null;
+    }
+
+    /**
+     * Whether the lists on this page are made for the visitor who is asking, so that nothing that holds one may be stored.
+     */
+    public function areMadeForVisitor(): bool
+    {
+        return $this->eligibility->answersForVisitors() && $this->isShownOnClosedPage();
     }
 
     /**

@@ -6,12 +6,18 @@ use Capell\Core\Contracts\PublicRead\EvaluatesPageReadsForVisitor;
 use Capell\Core\Contracts\PublicRead\EvaluatesPublicPageReadCandidatesIndividually;
 use Capell\Core\Contracts\PublicRead\PublicPageReadEligibility;
 use Capell\Core\Data\PublicRead\PublicPageReadCandidateData;
+use Capell\Core\Data\Rendering\FrontendRuntimeManifestData;
+use Capell\Core\Enums\Rendering\RenderingStrategyEnum;
 use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\PublicRead\PublicPageReadEligibilityRegistry;
+use Capell\Frontend\Data\Assets\FrontendResourcePlanData;
+use Capell\Frontend\Data\FrontendRenderContextData;
 use Capell\Frontend\Data\PageListingRequestData;
+use Capell\Frontend\Data\PublicPageRenderData;
+use Capell\Frontend\Support\Cache\PublicPageRenderDataCache;
 use Capell\Frontend\Support\Loader\PageLoader;
 use Capell\Frontend\Support\State\FrontendState;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -256,6 +262,45 @@ it('names no page in a list on a closed page while its rule cannot be read', fun
     showListsOnPage($members, ['first']);
 
     expect(readableListNames())->toBe([]);
+});
+
+it('asks a rule that cannot answer for one visitor as for everybody, in a list on a closed page', function (): void {
+    $members = readableListPage('First', 1);
+    $other = readableListPage('Kept by another rule', 2);
+    readableListPage('Open', 3);
+    $this->rule->closed = [$other->id];
+    visitorAreaRule([$members->id => 'first']);
+    showListsOnPage($members, ['first']);
+
+    expect(readableListNames())->toBe(['First', 'Open']);
+});
+
+it('keeps no render data of a closed page for the next visitor, and keeps that of an open page', function (): void {
+    config(['capell-frontend.public_render_data_cache' => true]);
+    $members = readableListPage('First', 1);
+    $other = readableListPage('Second', 2);
+    $open = readableListPage('Open', 3);
+    visitorAreaRule([$members->id => 'first', $other->id => 'second']);
+    $runtime = FrontendRuntimeManifestData::forRenderingStrategy(RenderingStrategyEnum::BladeOnly);
+    // A payload that holds a list of pages, as an extension can build one.
+    $visit = static function (Page $page, array $areas) use ($runtime): array {
+        showListsOnPage($page, $areas);
+
+        return resolve(PublicPageRenderDataCache::class)->remember(
+            new FrontendRenderContextData(page: $page, site: test()->site, language: test()->site->language, layout: null, theme: null, runtimeManifest: $runtime),
+            static fn (): PublicPageRenderData => new PublicPageRenderData(
+                layoutGraph: null,
+                runtimeManifest: $runtime,
+                resourcePlan: new FrontendResourcePlanData([], [], [], [], [], [], [], hash('sha256', 'empty')),
+                surrogateKeys: [...readableListNames(), ...array_map(static fn (string $area): string => 'made for ' . $area, $areas)],
+            ),
+        )->surrogateKeys;
+    };
+
+    expect($visit($members, ['first', 'second']))->toContain('Second')
+        ->and($visit($members, ['first']))->toBe(['First', 'Open', 'made for first'])
+        ->and($visit($open, ['first', 'second']))->toBe(['Open', 'made for first', 'made for second'])
+        ->and($visit($open, []))->toBe(['Open', 'made for first', 'made for second']);
 });
 
 it('asks once for a list on a closed page, however many pages it holds', function (): void {

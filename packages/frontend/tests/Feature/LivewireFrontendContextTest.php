@@ -71,6 +71,11 @@ it('rehydrates frontend context for livewire requests from an encrypted locked c
             'layout_id' => $layout->getKey(),
             'theme_id' => $theme->getKey(),
         ]);
+
+    // The page comes back with its address, so its lists still know whether it is closed.
+    $restored = resolve(FrontendState::class)->page();
+
+    expect($restored instanceof Page && $restored->relationLoaded('pageUrl'))->toBeTrue();
 });
 
 it('does not restore frontend context from a stale disabled public url', function (): void {

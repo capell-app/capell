@@ -103,7 +103,8 @@ final class PublicPageReadEligibilityRegistry extends AbstractKeyedRegistry
      * Which entries a list on a page that is itself closed to strangers may
      * hold: those this visitor may open and that do not stay out of lists.
      * Asks the contributors that can answer for a visitor. While there is one
-     * (answersForVisitors()), the answer may not be stored.
+     * (answersForVisitors()), the answer may not be stored, and a contributor
+     * that cannot answer for a visitor is asked as for everybody.
      *
      * @param  list<PublicPageReadCandidateData>  $candidates
      * @return list<bool> one decision per candidate, in order
@@ -117,8 +118,10 @@ final class PublicPageReadEligibilityRegistry extends AbstractKeyedRegistry
             static fn (bool $mayBeRead, bool $mayBeListed): bool => $mayBeRead && $mayBeListed,
             $this->decide(
                 $candidates,
-                $this->visitorContributors(),
-                static fn (EvaluatesPageReadsForVisitor $contributor, array $evaluated): array => $contributor->areReadableBy($visitor, $evaluated),
+                $this->answersForVisitors() ? array_values($this->allItems()) : [],
+                static fn (PublicPageReadEligibility $contributor, array $evaluated): array => $contributor instanceof EvaluatesPageReadsForVisitor
+                    ? $contributor->areReadableBy($visitor, $evaluated)
+                    : $contributor->arePubliclyReadable($evaluated),
             ),
             $listed,
         );
