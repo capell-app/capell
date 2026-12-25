@@ -175,7 +175,7 @@ it('accepts in-product docs links that resolve and links to other documentation 
     }
 });
 
-it('reports a link into the private packages repository', function (string $line, string $address): void {
+it('reports a link into the private packages repository', function (string $line, string $address, int $lineNumber = 2): void {
     $root = documentationLinksFixture([
         'README.md' => "[Public package](https://github.com/capell-app/layout-builder/blob/main/README.md)\n" . $line,
     ]);
@@ -186,7 +186,7 @@ it('reports a link into the private packages repository', function (string $line
         $process->run();
 
         expect($process->getExitCode())->toBe(1)
-            ->and($process->getErrorOutput())->toContain('README.md:2 -> ' . $address . ' (readers cannot open that repository')
+            ->and($process->getErrorOutput())->toContain('README.md:' . $lineNumber . ' -> ' . $address . ' (readers cannot open that repository')
             ->and($process->getErrorOutput())->not->toContain('README.md:1')
             ->and($process->getOutput())->toContain('1 broken');
     } finally {
@@ -197,6 +197,8 @@ it('reports a link into the private packages repository', function (string $line
     'a bare address' => ['See https://github.com/capell-app/capell-packages for the source.', 'https://github.com/capell-app/capell-packages'],
     'a reference definition' => ['[packages]: http://www.github.com/capell-app/capell-packages/issues', 'http://www.github.com/capell-app/capell-packages/issues'],
     'a clone address' => ['Clone <https://github.com/capell-app/capell-packages.git> first.', 'https://github.com/capell-app/capell-packages.git'],
+    'a clone command' => ['Run `git clone git@github.com:capell-app/capell-packages.git` first.', 'git@github.com:capell-app/capell-packages.git'],
+    'a command in a fenced block' => ["```sh\ngit clone git@github.com:capell-app/capell-packages.git\n```", 'git@github.com:capell-app/capell-packages.git', 3],
 ]);
 
 /**

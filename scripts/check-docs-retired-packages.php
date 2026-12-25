@@ -32,7 +32,7 @@ $retiredNames = [
     'block-library' => 'Block Library',
 ];
 
-// Tells a site that still has the old package what to do with it.
+// Tells a site that still has the old package what to do with it, so it may name one. It never adds one.
 $upgradeGuide = $repositoryRoot . '/docs/operations/upgrading.md';
 
 $manifest = json_decode((string) file_get_contents($repositoryRoot . '/composer.json'), true);
@@ -73,10 +73,6 @@ foreach ($files as $path) {
         continue;
     }
 
-    if ($path === $upgradeGuide) {
-        continue;
-    }
-
     foreach (file($path) ?: [] as $index => $line) {
         foreach ($retiredPackages as $slug => $movedTo) {
             $quoted = preg_quote($slug, '#');
@@ -84,9 +80,12 @@ foreach ($files as $path) {
             $isNamed = (isset($retiredNames[$slug]) && str_contains($line, $retiredNames[$slug]))
                 || preg_match('#\b' . str_replace('-', '[ -]', $slug) . ' (?:package|extension)\b#i', $line) === 1;
             // "Block Library is part of Layout Builder" helps whoever still looks for the old name.
-            $saysWhereItWent = preg_match('#Layout ?Builder|upgrading\.md#', $line) === 1;
+            $saysWhereItWent = preg_match('#(?:part of|moved into|merged into|included in|comes with) Layout ?Builder|upgrading\.md#', $line) === 1;
+            $isRefused = $path === $upgradeGuide
+                ? preg_match('#(?:composer require [^`]*|^\s+["\']?)capell-app/' . $quoted . '(?![\w-])#', $line) === 1
+                : $isLinked || ($isNamed && ! $saysWhereItWent);
 
-            if ($isLinked || ($isNamed && ! $saysWhereItWent)) {
+            if ($isRefused) {
                 $failures[] = sprintf(
                     '%s:%d references retired package "%s" (now part of %s)',
                     ltrim(substr((string) $path, strlen($repositoryRoot)), '/'),

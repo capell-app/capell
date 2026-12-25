@@ -25,17 +25,18 @@ Add the following to your `composer.json` under the `repositories` key:
 }
 ```
 
-- This example assumes your Laravel app sits beside `capell-4`. Adjust the `url` so it points from the app root to this repository's `packages/*` directory.
+- This example assumes your Laravel app sits beside `capell-4`, a clone of this repository: `git clone https://github.com/capell-app/capell.git capell-4`. Adjust the `url` so it points from the app root to this repository's `packages/*` directory.
 - After updating `composer.json`, run:
 
 ```sh
 composer update
 ```
 
+- To see that Composer uses your checkout, run `composer show capell-app/core -P`. It prints the path inside your checkout.
+
 ## Path and symlink notes
 
 - Ensure your local paths are correct relative to your Laravel project root.
-- If you are setting up the host and add-on repositories from scratch, follow [Creating the Capell 1.x Monorepo Branches](monorepo-1x-branch.md) first.
 - Symlinks allow instant reflection of code changes without reinstalling packages.
 - For VCS repositories and other dependencies, see the main install guide in [README.md](../README.md).
 

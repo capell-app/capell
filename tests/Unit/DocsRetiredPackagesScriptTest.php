@@ -66,6 +66,7 @@ it('refuses a guide that offers a package merged into Layout Builder', function 
     'as an extension in any case' => ['Install the content sections extension first.', 'content-sections'],
     'by its folder at the end of a sentence' => ['The widgets are in packages/block-library.', 'block-library'],
     'by a link into its repository' => ['See https://github.com/capell-app/hero#install.', 'hero'],
+    'beside the package it is part of' => ['Use the Layout Builder widgets and Block Library blocks.', 'block-library'],
 ]);
 
 it('lets a guide use ordinary words and say where a merged package went', function (string $line): void {
@@ -88,6 +89,16 @@ it('lets the upgrade guide say what to do with a merged package', function (): v
     expect($exitCode)->toBe(0)
         ->and($output)->toContain('No document references a retired package.');
 });
+
+it('refuses an upgrade guide that adds a merged package', function (string $command): void {
+    [$exitCode, $output] = runDocsRetiredPackagesCheck(['docs/operations/upgrading.md' => $command]);
+
+    expect($exitCode)->toBe(1)
+        ->and($output)->toContain('references retired package "content-sections" (now part of Layout Builder)');
+})->with([
+    'on one line' => ['Run `composer require capell-app/admin capell-app/content-sections`.'],
+    'on a line of its own' => ["composer require capell-app/admin \\\n    capell-app/content-sections"],
+]);
 
 it('accepts a Boost skill that names the class Layout Builder still ships', function (): void {
     [$exitCode, $output] = runDocsRetiredPackagesCheck([

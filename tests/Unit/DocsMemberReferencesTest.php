@@ -66,11 +66,11 @@ function docsMemberExists(ReflectionClass $class, string $member): bool
     return $class->hasMethod('hasMacro') && $class->getMethod('hasMacro')->invoke(null, $member) === true;
 }
 
-/** "the removed X::y()" and "X::y() was removed" name what is gone on purpose. */
+/** "the removed X::y()", "X::y() and X::z() were removed" and "X::y(), which was removed" name what is gone on purpose. */
 function docsSaysRemoved(string $before, string $after): bool
 {
     return preg_match('/\bremoved `\\\\?$/', $before) === 1
-        || preg_match('/^[^.]*\b(?:was|were|has been|have been) removed\b/', $after) === 1;
+        || preg_match('/^[^`]*`(?:(?:,| and| or|, and|, or) `[^`]*`)*(?:, which)? (?:was|were|has been|have been) removed\b/', $after) === 1;
 }
 
 /**
@@ -150,6 +150,7 @@ it('names what a guide invents with its file and line', function (string $line, 
     'a method that moved' => ['`CloudBootstrapCommand::forceAdminPasswordChange()`', 'CloudBootstrapCommand::forceAdminPasswordChange'],
     'a line about removing something else' => ['When the package is removed, call `RenderHookLocation::AssetTags`.', 'RenderHookLocation::AssetTags'],
     'the sentence before a removal' => ['Call `CapellCore::thisDoesNotExist()`. The old call was removed.', 'CapellCore::thisDoesNotExist'],
+    'what replaces something removed' => ['`CapellCore::thisDoesNotExist()` replaces `CapellCore::registerWidget()`, which was removed.', 'CapellCore::thisDoesNotExist'],
 ]);
 
 it('lets a guide name what exists, what another package owns and what is gone on purpose', function (string $line): void {
@@ -163,3 +164,11 @@ it('lets a guide name what exists, what another package owns and what is gone on
     'what was removed' => ['Never use the removed `CapellCore::registerWidget()`.'],
     'what a release removed' => ['`VendorAssetData::buildAsset()` and `VendorAssetData::npmDependency()` were removed.'],
 ]);
+
+it('shows no test helper in the AI skills that only this monorepo has', function (): void {
+    $skills = glob(dirname(__DIR__, 2) . '/packages/*/resources/boost/{,*/,*/*/,*/*/*/}*.{md,php}', GLOB_BRACE) ?: [];
+
+    // pestphp/pest-plugin-livewire is a development package of this repository. Every install has Livewire::test().
+    expect($skills)->not->toBeEmpty()
+        ->and(array_filter($skills, static fn (string $skill): bool => str_contains((string) file_get_contents($skill), 'Pest\Livewire')))->toBe([]);
+});

@@ -13,7 +13,7 @@
 
 ## Core Database Schema
 
-An install can give Capell's tables a prefix or another name. Read a table's name from the model (`$page->getTable()`) or from `TableName::resolve('pages')` instead of writing it out in a query.
+An install can give Capell's tables a prefix or another name. Read a table's name from the model (`$page->getTable()`) or from `TableName::resolve('pages')` instead of writing it out in a query. `media`, `stored_events` and `activity_log` are made by other packages and keep the names those packages give them: read those from their models, never from `TableName::resolve()`.
 
 ### Primary Tables
 
@@ -104,7 +104,7 @@ Frontend authoring must not add markers to this rendered HTML. If `capell-app/fr
 
 ### AdminEventRegistry
 
-Runs a handler when a Livewire event reaches an admin page or component. Packages register a handler class with `AdminEventRegistry::register($className, $event, $handlerClass)`; the handler implements `AdminEventHandlerInterface`.
+Runs a handler when a Livewire event reaches an admin page or component. Packages register a handler class with `app(AdminEventRegistry::class)->register($className, $event, $handlerClass)`; the handler implements `AdminEventHandlerInterface`.
 
 ### EventSubscriber Interface
 

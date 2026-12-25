@@ -70,6 +70,7 @@ Page::factory()->expired()->createOne(); // no longer on the site
 
 - A page keeps its words in `translations` and its address in `page_urls`. Without `withTranslations()` it has no title and no address.
 - The factories pick a random domain, and at times a path in front of the page's address. Request `$page->pageUrl->full_url`, or name the scheme, domain and path yourself.
+- Before a test requests a page, call `$this->withoutVite()` and turn the HTML store off, as the first example under [Public Pages](#public-pages) does. The test then needs no built assets and never gets a page an earlier test stored.
 
 ## Examples
 
@@ -99,6 +100,14 @@ describe('Service pages', function (): void {
 ### Public Pages
 
 ```php
+beforeEach(function (): void {
+    $this->withoutVite(); // no built assets needed
+
+    // Ask for the page as it is now, never for one an earlier test stored
+    config()->set('capell-frontend.html_cache', false);
+    config()->set('capell-frontend.write_html_cache', false);
+});
+
 it('shows the services page', function (): void {
     $page = Page::factory()
         ->published()
@@ -142,11 +151,13 @@ use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Filament\Resources\Pages\Pages\CreatePage;
 use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Layout;
-
-use function Pest\Livewire\livewire;
+use Livewire\Livewire;
 
 beforeEach(function (): void {
+    $this->withoutVite(); // no built assets needed
+
     $admin = User::factory()->createOne();
+    // From HasSitePermissions, which the install adds to your User model
     $admin->assignGlobalRole(config('capell.roles.super_admin'));
 
     $this->actingAs($admin);
@@ -161,7 +172,7 @@ it('creates a page', function (): void {
     $layout = Layout::factory()->createOne();
     Blueprint::factory()->page()->default()->createOne();
 
-    livewire(CreatePage::class)
+    Livewire::test(CreatePage::class)
         ->set('data.site_id', $site->id)
         ->set('data.translations', [
             'first' => ['language_id' => $site->language_id, 'title' => 'New page', 'meta' => ['slug' => 'new-page']],
