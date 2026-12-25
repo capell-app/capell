@@ -18,7 +18,6 @@ use Capell\Core\Exceptions\SiteSpecPublishRefusedException;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\FirstRun\GuidedSetupStateMemo;
-use Capell\Core\Support\Install\InstallSiteName;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Arr;
@@ -60,7 +59,7 @@ final class PublishGuidedSetupSiteAction
             $homeSlug = $this->homeSlug($spec, $locked);
             $this->ensureMayGoLive($locked, $actor);
             LiftGuidedSetupHiddenMarksAction::run($locked);
-            $this->nameTitles($locked);
+            NameGuidedSetupTitlesAction::run($locked);
 
             // Setup writes this text, not the person, so page history does not count it as their edit.
             $published = resolve(PageVersionContext::class)->run(
@@ -110,14 +109,6 @@ final class PublishGuidedSetupSiteAction
         }
 
         return CapellSiteSpecData::from($stored);
-    }
-
-    /** Setup used to leave the installer's stand-in name in the browser tab and search results. */
-    private function nameTitles(Site $site): void
-    {
-        foreach ($site->translations()->where('title', InstallSiteName::STAND_IN)->get() as $translation) {
-            $translation->update(['title' => $site->name]);
-        }
     }
 
     /** Whoever wrote the home page, only a person who may publish it opens the site, and only with a home page visitors can see. */

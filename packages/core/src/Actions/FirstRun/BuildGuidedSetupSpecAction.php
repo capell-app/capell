@@ -92,8 +92,8 @@ final class BuildGuidedSetupSpecAction
             return 'mailto:' . $contact;
         }
 
-        // "+44 (0)20 …" is dialled without the zero in brackets.
-        $number = (string) preg_replace(['/^(\+\d+\s*)\(0\)/', '/[\s().\/-]/'], ['$1', ''], $contact);
+        // "+44 (0)20 …" is dialled without the zero in brackets. A slash often stands between two numbers.
+        $number = (string) preg_replace(['/^(\+\d+\s*)\(0\)/', '/[\s().-]/'], ['$1', ''], $contact);
 
         return preg_match('/^\+?\d{6,15}$/', $number) === 1 ? 'tel:' . $number : null;
     }

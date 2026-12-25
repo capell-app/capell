@@ -1272,6 +1272,50 @@ it('lets the pages of a setup begun on 1.0.99 be found when they are published b
         ->and(ResolveGuidedSetupStateAction::hasExistingWork($site))->toBeFalse();
 });
 
+it('lifts the mark on the words of a page whose own mark is gone, and leaves a page somebody still hides', function (): void {
+    $site = siteSetUpOn1099();
+    // Somebody cleared the box on the page: its own mark goes, and the one on its words has no box.
+    $about = createdPage($site, 'about');
+    $about->forceFill(['meta' => [...Arr::except($about->meta ?? [], ['robots']), 'noindex' => false]])->save();
+    $services = createdPage($site, 'services');
+    $services->forceFill(['meta' => [...Arr::except($services->meta ?? [], ['robots']), 'noindex' => true]])->save();
+
+    expect(isFindable($about))->toBeFalse();
+
+    (new LiftGuidedSetupHiddenMarksUpgradeStep)->run(new UpgradeContext([], [], []));
+
+    expect(isFindable($about))->toBeTrue()
+        ->and(isFindable($services))->toBeFalse()
+        ->and($services->meta['noindex'] ?? null)->toBeTrue();
+});
+
+it('gives a site that setup named on 1.0.99 its own name in the browser tab, and leaves other titles', function (): void {
+    $site = siteSetUpOn1099();
+    $french = Language::factory()->createOne(['code' => 'fr']);
+    $site->translations()->create(['language_id' => $french->getKey(), 'title' => 'Chez Marlow']);
+
+    (new LiftGuidedSetupHiddenMarksUpgradeStep)->run(new UpgradeContext([], [], []));
+
+    expect($site->translations()->where('language_id', $site->language_id)->value('title'))->toBe('Marlow & Finch')
+        ->and($site->translations()->where('language_id', $french->getKey())->value('title'))->toBe('Chez Marlow');
+});
+
+it('keeps the name somebody gave the home page when Publish site writes its text', function (): void {
+    $site = installedSite();
+    allowPublishing();
+    CompleteGuidedSetupAction::run(guidedInput('about'), $site);
+    $home = $site->pages()->homePage()->firstOrFail();
+    CarbonImmutable::setTestNow(now()->addMinute());
+    test()->actingAs(guidedSetupAdmin());
+    $home->update(['name' => 'Front desk']);
+    PageSavedAction::run($home->refresh());
+
+    PublishGuidedSetupSiteAction::run($site->refresh(), guidedSetupAdmin());
+
+    expect($home->refresh()->name)->toBe('Front desk')
+        ->and((string) homeTranslation($site)->content)->toContain('Hartley Bookings');
+});
+
 it('has nothing to lift on a site setup never made pages for', function (): void {
     installedSite();
 
@@ -1358,4 +1402,4 @@ it('ends the home page with the way to reach the business, only when the person 
 it('refuses a way to reach the business that is neither an email address nor a phone number', function (string $contact): void {
     expect(fn (): mixed => BuildGuidedSetupSpecAction::run(new GuidedSetupInputData(presetKey: 'service-business', siteName: 'Hartley Bookings', publicContact: $contact)))
         ->toThrow(ValidationException::class);
-})->with(['call Sam', '12', 'hello@', 'javascript:alert(1)', 'hello@hartley.test, 020 7946 0018']);
+})->with(['call Sam', '12', 'hello@', 'javascript:alert(1)', 'hello@hartley.test, 020 7946 0018', '020 7946 0018 / 0019']);
