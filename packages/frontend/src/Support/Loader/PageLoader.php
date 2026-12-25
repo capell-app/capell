@@ -19,6 +19,7 @@ use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Translation;
 use Capell\Core\Support\Cache\PublicReadRequestMemo;
+use Capell\Core\Support\PublicRead\PublicPageReadEligibilityRegistry;
 use Capell\Core\Support\PublicRead\PublicPageTextRegistry;
 use Capell\Frontend\Actions\ListPagesAction;
 use Capell\Frontend\Contracts\RenderedModelTracker;
@@ -75,6 +76,9 @@ class PageLoader
             $page->pageUrl?->setRelation('language', $language);
             $page->translation?->setRelation('language', $language);
         });
+
+        $listed = array_flip(self::listed($pages->modelKeys(), $language));
+        $pages = $pages->filter(static fn (Page $page): bool => isset($listed[$page->id]))->values();
 
         if ($fromCache) {
             self::trackModelOrCollection($pages);
@@ -452,6 +456,8 @@ class PageLoader
 
         /** @var Collection<int, Page> $ancestors */
         $ancestors = $ancestorQuery->get();
+        $listed = array_flip(self::listed($ancestors->modelKeys(), $language));
+        $ancestors = $ancestors->filter(static fn (Page $ancestor): bool => isset($listed[$ancestor->id]))->values();
         self::loadAncestorBlueprints($ancestors, $page);
 
         /** @var Collection<int, Page> $pages */
@@ -464,6 +470,15 @@ class PageLoader
         $pages->each(fn (Pageable $page) => self::setPageRelations($page, $site, $language));
 
         return $pages;
+    }
+
+    /**
+     * @param  array<array-key, int>  $ids
+     * @return list<int>
+     */
+    private static function listed(array $ids, Language $language): array
+    {
+        return resolve(ListedPages::class)->among(Page::class, array_values($ids), $language);
     }
 
     /**
@@ -506,8 +521,7 @@ class PageLoader
             ? CacheEnum::pageNext($page->getMorphClass(), $page->getKey(), $site->id, $language->id)
             : CacheEnum::pagePrevious($page->getMorphClass(), $page->getKey(), $site->id, $language->id);
 
-        // Only the neighbour's ID is kept, so its text, layout and URL are as fresh as anywhere else it is listed.
-        $siblingId = CapellCore::rememberCache($cacheKey, function () use ($page, $site, $language, $direction, $siblingMethod): ?int {
+        $siblings = static function () use ($page, $site, $language, $direction, $siblingMethod): Builder {
             $builder = $page->{$siblingMethod}();
 
             $siblingQuery = $builder
@@ -528,17 +542,35 @@ class PageLoader
                         // @phpstan-ignore method.notFound (The local Page scope is unavailable on the generic Builder contract.)
                         ->notHomePage()
                         ->ordered($direction === 'next' ? 'asc' : 'desc'),
-                )
-                ->limit(1);
+                );
 
             // The neighbour the language can serve, from its fallback chain when it has no
             // translation of its own; PageModelCache picks the served translation and URL.
             ConstrainToServedTranslationAction::run($siblingQuery, $language);
 
-            $siblingId = $siblingQuery->value('id');
+            return $siblingQuery;
+        };
 
-            return $siblingId === null ? null : (int) $siblingId;
-        });
+        if (resolve(PublicPageReadEligibilityRegistry::class)->filtersLists()) {
+            // The nearest one a visitor can open. Its rules can change without a page being saved, so it is kept for
+            // this request only.
+            $siblingId = resolve(PublicReadRequestMemo::class)->remember(
+                'page-neighbour:' . $cacheKey,
+                static fn (): ?int => resolve(ListedPages::class)->among(
+                    $page::class,
+                    array_values($siblings()->pluck('id')->map(static fn (mixed $id): int => (int) $id)->all()),
+                    $language,
+                    limit: 1,
+                )[0] ?? null,
+            );
+        } else {
+            // Only the neighbour's ID is kept, so its text, layout and URL are as fresh as anywhere else it is listed.
+            $siblingId = CapellCore::rememberCache($cacheKey, static function () use ($siblings): ?int {
+                $siblingId = $siblings()->limit(1)->value('id');
+
+                return $siblingId === null ? null : (int) $siblingId;
+            });
+        }
 
         if ($siblingId === null) {
             return null;
