@@ -7,6 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- Without a worker on the Marketplace queue, one waiting check stays in the `jobs` table. It grew by a row a minute.
 - **Capell looks for new versions only when you ask it to.** Every site used to send its address and its list of packages to capell.app once a week. That request is gone. Turn on **Look for new versions of Capell** in **Settings** and the site reads the newest versions from Packagist, the public list Composer uses, without naming itself. `CAPELL_UPDATE_API_ENABLED=true` keeps the check on, and so does a published `config/capell-admin.php` with `true` in it. `CAPELL_UPDATE_API_URL` and `CAPELL_UPDATE_API_ENFORCE_HTTPS` no longer do anything.
 - A check for new versions that gets no answer says so. It used to report that no newer version was found.
 - `capell:extension-uninstall` names the extensions that still need the one you asked for, or the sites that still use its theme, in one sentence. It printed a stack trace and logged an error.

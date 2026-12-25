@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace Capell\Marketplace\Jobs;
 
+use Capell\Marketplace\Support\MarketplaceQueueWorkerCommand;
 use Capell\Marketplace\Support\MarketplaceWorkerHeartbeat;
 use DateTimeInterface;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -34,6 +37,32 @@ final class RecordMarketplaceWorkerHeartbeatJob implements ShouldBeUnique, Shoul
     {
         $this->onConnection((string) config('capell-marketplace.marketplace.operations_queue_connection', 'database'));
         $this->onQueue((string) config('capell-marketplace.marketplace.operations_queue', 'capell-marketplace'));
+    }
+
+    /**
+     * Whether a probe already waits for a worker. The one that waits answers the question as well as a new one, and
+     * without a worker the table would grow by a row a minute. Only the database queue can be looked into; elsewhere
+     * a probe is unique for a minute.
+     */
+    public static function isWaiting(): bool
+    {
+        $connection = 'queue.connections.' . MarketplaceQueueWorkerCommand::connectionName();
+
+        if (config($connection . '.driver') !== 'database') {
+            return false;
+        }
+
+        try {
+            return DB::connection(config($connection . '.connection'))
+                ->table((string) config($connection . '.table', 'jobs'))
+                ->where('queue', MarketplaceQueueWorkerCommand::queueName())
+                ->whereNull('reserved_at')
+                ->where('payload', 'like', '%' . class_basename(self::class) . '%')
+                ->exists();
+        } catch (QueryException) {
+            // A missing table is what the readiness report is for, and dispatching says so.
+            return false;
+        }
     }
 
     /**
