@@ -3,7 +3,9 @@
 declare(strict_types=1);
 
 use Capell\Admin\Actions\Upgrade\BuildUpgradeSummaryAction;
+use Capell\Admin\Actions\Upgrade\ReadLatestUpgradeSnapshotAction;
 use Capell\Admin\Tests\Support\MarketplaceUpdateAdvisorySnapshotTable;
+use Capell\Core\Actions\Upgrade\ResolveInstalledComposerVersionsAction;
 use Illuminate\Support\Facades\DB;
 
 beforeEach(function (): void {
@@ -121,3 +123,31 @@ it('infers a major update when the payload omits its release type', function ():
     expect($summary->majorCount)->toBe(1)
         ->and($summary->featureCount)->toBe(0);
 });
+
+it('drops a stored notice once the site has the version it names', function (string $installed, int $notices): void {
+    ResolveInstalledComposerVersionsAction::mock()->shouldReceive('handle')->andReturn(['capell-app/core' => $installed]);
+    DB::table('marketplace_update_advisory_snapshots')->insert([
+        'source' => 'capell-api',
+        'checked_at' => now(),
+        'capell_version' => '1.0.99',
+        'updates' => json_encode([[
+            'notice_id' => 'core-1-0-100',
+            'composer_name' => 'capell-app/core',
+            'installed_version' => '1.0.99',
+            'recommended_version' => '1.0.100',
+            'severity' => 'low',
+            'type' => 'feature',
+        ]], JSON_THROW_ON_ERROR),
+        'advisories' => json_encode([], JSON_THROW_ON_ERROR),
+        'metadata' => json_encode([], JSON_THROW_ON_ERROR),
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    expect(ReadLatestUpgradeSnapshotAction::run()->updates)->toHaveCount($notices)
+        ->and(BuildUpgradeSummaryAction::run()->hasNotifications())->toBe($notices > 0);
+})->with([
+    'passed' => ['v1.0.105', 0],
+    'reached' => ['1.0.100', 0],
+    'still older' => ['v1.0.99', 1],
+]);

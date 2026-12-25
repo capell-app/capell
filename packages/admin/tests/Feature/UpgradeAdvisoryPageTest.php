@@ -98,6 +98,20 @@ it('shows update and advisory notices in the upgrade center', function (): void 
         ->assertSeeText(__('capell-admin::generic.upgrade_guide'));
 });
 
+it('offers no check when the server configuration turns it off, and says so', function (): void {
+    MarketplaceUpdateAdvisorySnapshotTable::ensure();
+    ensureUpdateNoticeDismissalTable();
+    Permission::create(['name' => 'View:UpgradePage', 'guard_name' => 'web']);
+    test()->actingAsAdmin();
+    test()->authenticatedUser()->givePermissionTo('View:UpgradePage');
+    config(['capell-admin.upgrades.api_enabled' => false]);
+
+    Livewire::test(UpgradePage::class)
+        ->assertActionHidden('checkForUpdates')
+        ->assertSee(__('capell-admin::generic.update_check_off_configured'))
+        ->assertDontSee(__('capell-admin::button.check_now'));
+});
+
 it('renders no link for a stored snapshot URL that is not an absolute https URL', function (string $url): void {
     MarketplaceUpdateAdvisorySnapshotTable::ensure();
     ensureUpdateNoticeDismissalTable();

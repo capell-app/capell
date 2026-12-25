@@ -164,6 +164,19 @@ class UpgradePage extends Page
         return CheckForUpdatesAction::isTurnedOn();
     }
 
+    /** Whether the page has the Check now button. */
+    public function offersCheck(): bool
+    {
+        return CheckForUpdatesAction::configuredChoice() !== false;
+    }
+
+    public function updateCheckOffNote(): string
+    {
+        return $this->offersCheck()
+            ? (string) __('capell-admin::generic.update_check_off')
+            : (string) __('capell-admin::generic.update_check_off_configured');
+    }
+
     public function updateDistanceLabel(): string
     {
         $versionsBehind = collect($this->updateNotices())
@@ -172,7 +185,7 @@ class UpgradePage extends Page
             ->max();
 
         if (! is_int($versionsBehind)) {
-            return (string) __('capell-admin::generic.update_distance_unknown');
+            return $this->offersCheck() ? (string) __('capell-admin::generic.update_distance_unknown') : '';
         }
 
         if ($versionsBehind === 0) {
@@ -547,6 +560,7 @@ class UpgradePage extends Page
                 ->label(__('capell-admin::button.check_now'))
                 ->icon('heroicon-o-arrow-path')
                 ->color('gray')
+                ->visible(fn (): bool => $this->offersCheck())
                 ->requiresConfirmation(fn (): bool => ! $this->looksForUpdates())
                 ->modalDescription(fn (): ?string => $this->looksForUpdates() ? null : (string) __('capell-admin::generic.update_check_consent'))
                 ->action(fn (): null => $this->checkForUpdates()),

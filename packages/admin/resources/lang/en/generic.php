@@ -654,6 +654,7 @@ return [
     'update_status_available' => 'You are on Capell :current. Capell :target is available.',
     'update_status_available_unknown_installed' => 'Capell :target is available.',
     'update_check_off' => 'Capell does not look for new versions by itself. You can turn that on in Settings, or press Check now.',
+    'update_check_off_configured' => 'Capell does not look for new versions here: the server configuration turns that off, with CAPELL_UPDATE_API_ENABLED.',
     'update_check_consent' => "Capell will ask Packagist, the public list Composer uses, for the newest version of each Capell package you have. Packagist sees the names of those packages and your server's IP address, not your site's address or content.",
     'update_notice_title' => ':package :version is available',
     'update_status_not_checked' => 'Capell has not checked for updates yet.',

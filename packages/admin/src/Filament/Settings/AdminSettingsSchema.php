@@ -38,6 +38,7 @@ class AdminSettingsSchema implements HasSchema
                         ->helperText(fn (): string => CheckForUpdatesAction::configuredChoice() === null
                             ? __('capell-admin::form.check_for_updates_helper')
                             : __('capell-admin::form.check_for_updates_configured'))
+                        ->formatStateUsing(fn (?bool $state): bool => CheckForUpdatesAction::configuredChoice() ?? (bool) $state)
                         ->disabled(fn (): bool => CheckForUpdatesAction::configuredChoice() !== null),
                 ]),
             Section::make(__('capell-admin::form.header_items'))

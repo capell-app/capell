@@ -43,6 +43,16 @@ it('sends nothing at all until the owner has agreed, and claims nothing', functi
     expect(DB::table('marketplace_update_advisory_snapshots')->exists())->toBeFalse();
 });
 
+it('sends nothing when the server configuration says off, also when somebody presses the button', function (): void {
+    config(['capell-admin.upgrades.api_enabled' => false]);
+    resolve(AdminSettings::class)->check_for_updates = true;
+
+    expect(CheckForUpdatesAction::run(askedByPerson: true))->toBeFalse();
+
+    Http::assertNothingSent();
+    expect(DB::table('marketplace_update_advisory_snapshots')->exists())->toBeFalse();
+});
+
 it('keeps a choice made in the configuration', function (mixed $configured, bool $setting, bool $expected): void {
     config(['capell-admin.upgrades.api_enabled' => $configured]);
     resolve(AdminSettings::class)->check_for_updates = $setting;

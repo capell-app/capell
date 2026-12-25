@@ -470,7 +470,7 @@ Site `logo_blade_view` metadata also requires `ThemeChromeRegistry::registerLogo
 
 Open **System → Upgrade** in the Capell admin when you want the most visible upgrade path. The page shows the installed Capell version, links to these docs, explains the upgrade safety rails, and exposes three actions:
 
-- **Check now** reads the newest version of each installed Capell package from Packagist, the public list Composer uses, and stores the answer locally. It asks first when the weekly check is off.
+- **Check now** reads the newest version of each installed Capell package from Packagist, the public list Composer uses, and stores the answer locally. It asks first when the weekly check is off. With `CAPELL_UPDATE_API_ENABLED=false` the button is not there and nothing is sent.
 - **Preview changes** creates a dry-run upgrade operation. If the server can run queue jobs safely, Capell queues it. If not, Capell records a manual-required operation and shows the exact command.
 - **Run safe update** creates a production upgrade operation. It follows the same queue-first/manual-fallback path.
 

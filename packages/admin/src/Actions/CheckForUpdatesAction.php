@@ -47,7 +47,9 @@ class CheckForUpdatesAction
 
     public function handle(bool $askedByPerson = false): bool
     {
-        if (! $askedByPerson && ! self::isTurnedOn()) {
+        // "Off" in the server configuration holds for the button as well: the button stands in for the setting,
+        // not for whoever runs the server.
+        if (self::configuredChoice() === false || (! $askedByPerson && ! self::isTurnedOn())) {
             return false;
         }
 
