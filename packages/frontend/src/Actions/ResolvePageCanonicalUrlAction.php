@@ -70,7 +70,8 @@ final class ResolvePageCanonicalUrlAction
     /** Whether visitors can open the page that an editor chose, so that search engines are sent to an address that answers. */
     private function isOpen(Page $page, PageUrl $address): bool
     {
-        $blueprint = $page->relationLoaded('blueprint') ? $page->blueprint : null;
+        // A caller may have loaded only the addresses of the page.
+        $blueprint = $page->loadMissing('blueprint')->blueprint;
 
         return $page->publishVisibilityState() === PublishVisibilityStateEnum::published
             && $blueprint instanceof Blueprint
