@@ -27,6 +27,15 @@ beforeEach(function (): void {
     Blueprint::factory()->page()->default()->createOne();
 });
 
+it('offers the unsaved words in a box that can be read in dark mode', function (): void {
+    $site = Site::factory()->withTranslations()->createOne();
+    Livewire::test(CreatePage::class)->set('data.site_id', $site->id)->set('data.name', 'Unfinished');
+
+    Livewire::test(CreatePage::class)
+        ->assertSee(__('capell-admin::scratch_drafts.title'))
+        ->assertSeeHtml('dark:bg-gray-900');
+});
+
 it('recovers incomplete creation data after a reload without creating a page', function (): void {
     $site = Site::factory()->withTranslations()->createOne();
     $first = Livewire::test(CreatePage::class)->set('data.site_id', $site->id)->set('data.name', 'Unfinished');
