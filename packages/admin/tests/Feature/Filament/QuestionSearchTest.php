@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Capell\Admin\Actions\Users\SeedRolePresetRolesAction;
 use Capell\Admin\Filament\Pages\SettingsPage;
 use Capell\Admin\Filament\Resources\Media\MediaResource;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
@@ -16,6 +17,8 @@ use Spatie\Permission\Models\Permission;
 
 beforeEach(function (): void {
     test()->actingAsAdmin();
+    // An install creates the default roles, and drawing a screen does not.
+    SeedRolePresetRolesAction::run();
 
     Filament::setCurrentPanel(Filament::getPanel('admin'));
     Filament::bootCurrentPanel();

@@ -7,6 +7,7 @@ namespace Capell\Admin\Actions\Users;
 use Capell\Admin\Actions\Shield\ResolveDefaultRolePermissionsAction;
 use Capell\Admin\Actions\Shield\ResolvePackagePermissionsHeldByRoleAction;
 use Capell\Admin\Enums\RolePreset;
+use Capell\Core\Support\Permissions\PermissionTeamContext;
 use Illuminate\Database\Eloquent\Builder;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
@@ -16,7 +17,7 @@ use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
 
 /**
- * Creates a role for every shipped preset.
+ * Creates a role for every shipped preset, or for the one that is asked for.
  *
  * On install the preset's permissions are synced, and what the role holds from packages stays.
  * On upgrade only a missing role is created, so an owner's own changes to an existing
@@ -27,12 +28,19 @@ final class SeedRolePresetRolesAction
     use AsFake;
     use AsObject;
 
-    public function handle(bool $syncExisting = true): void
+    public function handle(bool $syncExisting = true, ?RolePreset $only = null): void
+    {
+        // A default role belongs to every site, whichever site is selected while it is made.
+        PermissionTeamContext::run(null, fn () => $this->seed($syncExisting, $only instanceof RolePreset ? [$only] : RolePreset::cases()));
+    }
+
+    /** @param  array<array-key, RolePreset>  $presets */
+    private function seed(bool $syncExisting, array $presets): void
     {
         $guardName = (string) config('auth.defaults.guard', 'web');
         $registrar = resolve(PermissionRegistrar::class);
 
-        foreach (RolePreset::cases() as $preset) {
+        foreach ($presets as $preset) {
             $exists = Role::query()
                 ->where('name', $preset->roleName())
                 ->where('guard_name', $guardName)
