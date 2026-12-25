@@ -109,7 +109,11 @@ final class PublishSiteSpecSiteAction
                 // A first install's untouched placeholder home page was kept public while the spec was private;
                 // publishing writes the spec's home page over it. A home page whose words anyone has changed is left as it is.
                 if ($target['home'] && ResolveGuidedSetupStateAction::holdsInstallWords($site, $target['page'])) {
-                    $target['page']->update(['name' => $target['spec']->name]);
+                    // The name shows in the admin only; one that somebody gave the page is theirs.
+                    if ($target['page']->name === __('capell::generic.home')) {
+                        $target['page']->update(['name' => $target['spec']->name]);
+                    }
+
                     SiteSpecPageContent::matchContentStructure($target['page'], $target['spec']);
                     // The install's own hero line and search description go with its text.
                     $target['translation']->update([

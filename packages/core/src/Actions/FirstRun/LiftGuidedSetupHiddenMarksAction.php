@@ -32,24 +32,36 @@ final class LiftGuidedSetupHiddenMarksAction
             ->where('site_id', $site->getKey())
             ->whereIn('uuid', ResolveGuidedSetupStateAction::setupPageUuids($site))
             ->with('translations')
-            ->get()
-            ->filter(fn (Page $page): bool => ($page->meta['robots'] ?? null) === self::MARK);
+            ->get();
 
         // Setup's own mark, not the person's edit, so page history does not count it as one.
-        resolve(PageVersionContext::class)->run(PageVersionSource::Import, null, fn () => DB::transaction(function () use ($pages): void {
-            foreach ($pages as $page) {
-                $meta = $page->meta ?? [];
-                unset($meta['robots']);
-                $page->forceFill(['meta' => [...$meta, 'noindex' => false]])->save();
+        return resolve(PageVersionContext::class)->run(PageVersionSource::Import, null, fn (): int => DB::transaction(
+            fn (): int => $pages->filter($this->lift(...))->count(),
+        ));
+    }
 
-                foreach ($page->translations as $translation) {
-                    if (($translation->meta['robots'] ?? null) === self::MARK) {
-                        $translation->forceFill(['meta' => [...$translation->meta, 'robots' => 'index,follow']])->save();
-                    }
-                }
+    /**
+     * Lifts the mark on the page and on each of its texts by itself: no form shows the one on a text, so it
+     * would stay when a person clears the page's own. A page they still hide stays hidden by its own choice.
+     */
+    private function lift(Page $page): bool
+    {
+        $lifted = false;
+
+        if (($page->meta['robots'] ?? null) === self::MARK) {
+            $meta = $page->meta ?? [];
+            unset($meta['robots']);
+            $page->forceFill(['meta' => [...$meta, 'noindex' => false]])->save();
+            $lifted = true;
+        }
+
+        foreach ($page->translations as $translation) {
+            if (($translation->meta['robots'] ?? null) === self::MARK) {
+                $translation->forceFill(['meta' => [...$translation->meta, 'robots' => 'index,follow']])->save();
+                $lifted = true;
             }
-        }));
+        }
 
-        return $pages->count();
+        return $lifted;
     }
 }

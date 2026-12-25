@@ -25,7 +25,9 @@ if [[ "$MODE" == "staged" ]]; then
     CHANGED_FILES+=("$file")
   done < <(git diff --cached --name-only --diff-filter=ACMRTUXB)
 elif [[ -n "${GITHUB_BASE_REF:-}" ]]; then
-  if git rev-parse --verify --quiet HEAD^2 >/dev/null; then
+  # Only GitHub's own checkout of a pull request has the base branch as its first parent. A branch
+  # that merged the base branch in has its own work there.
+  if [[ "${GITHUB_REF:-}" == refs/pull/*/merge ]] && git rev-parse --verify --quiet HEAD^2 >/dev/null; then
     BASE_COMMIT="$(git rev-parse HEAD^1)"
   else
     git fetch --no-tags origin "$GITHUB_BASE_REF"

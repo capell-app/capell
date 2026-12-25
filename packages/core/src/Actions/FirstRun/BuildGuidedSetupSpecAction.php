@@ -92,8 +92,15 @@ final class BuildGuidedSetupSpecAction
             return 'mailto:' . $contact;
         }
 
+        // A slash after a dialling code ("030/1234567") parts the code from the number, so it is read as a space.
+        // After a whole number it often stands between two numbers: that one stays and the line is refused.
+        if (preg_match('/^(\s*(?:\+|\(?0)[\d\s().-]*)\/([^\/]+)$/', $contact, $parts) === 1
+            && strlen((string) preg_replace('/\D/', '', $parts[1])) <= 6) {
+            $contact = $parts[1] . ' ' . $parts[2];
+        }
+
         // "+44 (0)20 …" is dialled without the zero in brackets.
-        $number = (string) preg_replace(['/^(\+\d+\s*)\(0\)/', '/[\s().\/-]/'], ['$1', ''], $contact);
+        $number = (string) preg_replace(['/^(\+\d+\s*)\(0\)/', '/[\s().-]/'], ['$1', ''], $contact);
 
         return preg_match('/^\+?\d{6,15}$/', $number) === 1 ? 'tel:' . $number : null;
     }
