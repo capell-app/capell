@@ -19,6 +19,7 @@ use Capell\Admin\Support\Bridges\AdminBridgeRegistry;
 use Capell\Admin\Support\CapellAdminManager;
 use Capell\Admin\Support\Dashboard\DashboardFilamentWidgetRegistry;
 use Capell\Admin\Support\Dashboard\OverviewStatRegistry;
+use Capell\Admin\Support\Editor\StoredHtml\StoredHtmlStateCast;
 use Capell\Admin\Support\Extensions\ExtensionManagementSurfaceRegistry;
 use Capell\Admin\Support\Extensions\ExtensionPageRegistry;
 use Capell\Admin\Support\Extensions\ExtensionsPageActionRegistry;
@@ -311,6 +312,7 @@ final class SingletonLifetimeInventory
             StaticPageArtifactStore::class => 'Ownership lock files this process holds, set only while their flock is held and removed in finally, so a nested write re-enters its own lock and nothing outlives the write.',
             ApplyAdminHeaderSettings::class => 'Keyed weakly by the panel object: the global search provider class and position the panel was built with, captured on its first request before any header setting changes them. The value comes from panel configuration alone, never from a request, tenant or user, and a rebuilt panel starts afresh, so one request never answers for another.',
             ContainWidgetRenderFailure::class => 'Failed widgets and the method each widget is running are held in WeakMaps keyed by the Livewire component object, so an entry goes with its component at the end of the request; the render depth is incremented and decremented in finally. Livewire flush-state clears all three, so nothing carries from one request, tenant or user to the next.',
+            StoredHtmlStateCast::class => 'The text a rich text box wrote last, held in a WeakMap keyed by the form field object, so an entry goes with its form at the end of the request. A field never reads what another field wrote.',
             LivewireRouteComponentClass::class => 'Caches the class name of a compiled Livewire route component by its source path, so a process stops redeclaring the same anonymous class. An entry is reused only while the class is still declared and the source and compiled file modification times are unchanged; the name depends on that file alone, never on a request, tenant or user, so it carries no operation data and a changed file is recompiled.',
             VoltRouteComponent::class => 'Caches the class name of a Volt route component by its source path, so a process stops redeclaring the same anonymous class. An entry is reused only while the source file modification time is unchanged; the name depends on that file alone, never on a request, tenant or user, so it carries no operation data.',
             TableName::class => 'Holds the config repository of the current container only, behind a weak reference; a different container, or a rebind of config on that container, replaces it before the next read, and every value is still read live from it, so nothing from one request answers for another.',
