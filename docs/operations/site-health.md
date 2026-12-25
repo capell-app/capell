@@ -4,7 +4,7 @@ Use Site Health before serving a Capell site from production domains and after a
 
 ## Admin diagnostics
 
-Open **Insights & health → Site Health** in the Capell admin before launch and after deployments that change public rendering, queues, cache, static output, or frontend assets.
+Open **Settings → Site health** in the Capell admin before launch and after deployments that change public rendering, queues, cache, static output, or frontend assets.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../../packages/admin/docs/images/screenshots/site-health-page-dark.png">

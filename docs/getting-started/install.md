@@ -15,7 +15,7 @@ Create a Laravel application with the free Capell 1.x CMS packages and sign in t
 | Laravel     | 13.x                                               |
 | Filament    | `^5.12.1`, installed by the selected Admin package |
 | Database    | MySQL 8+, MariaDB 10.5+, PostgreSQL 16+, or SQLite |
-| Node.js     | 20+                                                |
+| Node.js     | 20.19+ or 22.12+                                   |
 | Composer    | 2.7+                                               |
 
 Required PHP extensions: `fileinfo`, `intl`, `mbstring`, `openssl`, `curl`, `simplexml`, `PDO`, and either `gd` or `imagick`. Enable the PDO driver for the database you selected: `pdo_sqlite` for SQLite, `pdo_mysql` for MySQL or MariaDB, or `pdo_pgsql` for PostgreSQL.
@@ -32,7 +32,7 @@ Run this one command. It creates a Laravel application that uses SQLite, adds Ca
 composer create-project laravel/laravel capell-site && cd capell-site && composer require capell-app/capell && php artisan capell:install --open
 ```
 
-The install asks what the site is called, what you are building and your email. It then sets up everything else, including the frontend build.
+The install asks one question: your email. It then sets up everything else, including the frontend build.
 
 To use another database, or to stop between steps, run the parts yourself. Set `APP_URL` and the database, cache, session and queue values in `.env` before the last command:
 
@@ -55,6 +55,7 @@ A successful install prints this summary, then your next steps. Your packages an
 ```text
 Installation complete
 
+  Preset     Brochure
   Installed  capell-app/admin, capell-app/frontend, capell-app/html-cache,
              capell-app/navigation, capell-app/site-discovery,
              capell-app/theme-foundation
@@ -66,7 +67,7 @@ Installation complete
 ```
 
 1. With `--open`, the site starts and your browser opens the sign-in link. Without it, run `php artisan serve` and open the link yourself. Press **Sign in**. The link works once; `php artisan capell:user owner@example.test` prints a new one.
-2. You land in the editor for your home page. **Pages** in the sidebar lists every page.
+2. You land on **Set up your site**, where you name the site and say what it is for. **Pages** in the sidebar lists every page.
 3. Open `http://localhost:8000` in a private window. You see your home page without signing in.
 
 <picture>

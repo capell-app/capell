@@ -23,7 +23,7 @@ rerun also passed. Site-content reconciliation and the complete migration remain
 
 For a source and destination in the same database, first prepare a private
 configuration cache using the importer's
-[dedicated process requirements](https://github.com/capell-app/capell-packages/blob/main/packages/voyager-importer/docs/migration-guide.md#dedicated-restricted-cli-process).
+[dedicated process requirements](https://docs.capell.app/packages/voyager-importer/migration-guide/#dedicated-restricted-cli-process).
 The default must already be the restricted writer. Keep administrative credentials
 out of this cache and the command environment. The installed packages must contain
 the in-place process implementation; an older released command may not support it.

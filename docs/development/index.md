@@ -79,7 +79,6 @@ Optional-package commands such as `capell:static-site` and `capell:xml-sitemap` 
 | Decide host vs package vs app ownership | [Host, package, or app code](package-boundaries.md)             |
 | Pick an install path                    | [Install matrix](../getting-started/install-matrix.md)          |
 | Configure local repo work               | [Local development](local-development.md)                       |
-| Work with the 1.x monorepo branch       | [Monorepo 1.x branch](monorepo-1x-branch.md)                    |
 | Run Capell in containers                | [Container development](container-development.md)               |
 | Install or repair admin setup           | [Admin install setup](admin-install-setup.md)                   |
 | Seed content safely                     | [Seeding content](seeding-content.md)                           |

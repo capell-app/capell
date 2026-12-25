@@ -3827,8 +3827,12 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
      */
     private function withAutosavesLocked(Closure $callback): mixed
     {
-        return $this->record->getConnection()->transaction(function () use ($callback): mixed {
-            SiteAccess::current()->query($this->record::class)->whereKey($this->record->getKey())->lockForUpdate()->first();
+        // Asked before the transaction starts: its first read fixes what it sees, and MariaDB from 11.6.2 on refuses to lock
+        // a row that somebody changed since. The words typed here would then be kept nowhere.
+        $record = SiteAccess::current()->query($this->record::class)->whereKey($this->record->getKey())->lockForUpdate();
+
+        return $this->record->getConnection()->transaction(function () use ($callback, $record): mixed {
+            $record->first();
 
             return $callback();
         });

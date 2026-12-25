@@ -33,7 +33,7 @@ The point of the static HTML cache is to answer anonymous requests from disk wit
 booting PHP. That only happens if the web server checks for a cached file _before_
 falling through to `index.php`. This page is the maintained serving contract; the
 [performance guide](making-capell-fast.md#serve-generated-html-before-php) and the
-package's own [cache invalidation guide](https://github.com/capell-app/capell-packages/blob/main/packages/html-cache/docs/cache-invalidation.md#cache-root-layout)
+package's own [cache invalidation guide](https://docs.capell.app/packages/html-cache/cache-invalidation/#cache-root-layout)
 describe the same layout and point back here for the web-server rules.
 
 ### Where the files are

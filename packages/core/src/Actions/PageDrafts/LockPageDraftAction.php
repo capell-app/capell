@@ -33,6 +33,10 @@ final class LockPageDraftAction
      */
     public function handle(Model $record, Authenticatable $actor, ?string $openedRevision): array
     {
+        // The lock comes first. Reading who may do this fixes what the transaction sees, and MariaDB from 11.6.2 on refuses
+        // to lock a row that somebody changed since.
+        $record::query()->withoutGlobalScopes()->whereKey($record->getKey())->toBase()->lockForUpdate()->value($record->getKeyName());
+
         $stored = SiteAccess::forActor($actor)->query($record::class)->whereKey($record->getKey())->lockForUpdate()->firstOrFail();
 
         Gate::forUser($actor)->authorize('update', $stored);

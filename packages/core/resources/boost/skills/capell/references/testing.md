@@ -5,12 +5,13 @@
 - [Test Infrastructure](#test-infrastructure)
 - [Running Tests](#running-tests)
 - [Pest Conventions in Capell](#pest-conventions-in-capell)
-- [Test Helpers & Traits](#test-helpers--traits)
-- [Code Quality](#code-quality)
+- [Factories](#factories)
+- [Examples](#examples)
+- [Before Committing](#before-committing)
 
 ## Test Infrastructure
 
-Test your application's Capell pages, page types, widgets and Actions with your own Pest or PHPUnit suite under `tests/`. Capell's models ship factories, so tests can seed sites, languages, pages and layouts without fixtures.
+Test your application's Capell pages, page types, widgets and Actions with your own Pest or PHPUnit suite under `tests/`. Capell's models ship factories, so tests can seed sites, languages, pages and layouts without fixtures. Use Laravel's `RefreshDatabase` for tests that write to the database.
 
 ## Running Tests
 
@@ -37,233 +38,154 @@ MyAction::shouldRun()
     ->withArgs(fn (InputData $input): bool => $input->siteUrl === 'https://example.test')
     ->andReturn($result);
 
-artisanCommand('capell:example')
+$this->artisan('capell:example')
     ->assertExitCode(Command::SUCCESS);
 ```
 
 Use `shouldNotRun()` for early exits and `allowToRun()` when the test needs a spy while allowing the real implementation. Prefer these helpers over local fake classes and manual call counters unless the test needs a richer domain-specific double.
 
-### Basic Test Structure
-
-```php
-<?php
-
-declare(strict_types=1);
-
-use Capell\Core\Models\Page;
-use Capell\Core\Models\Site;
-
-// Group related tests
-describe('Page creation', function () {
-    beforeEach(function () {
-        $this->site = Site::factory()->createOne();
-    });
-
-    it('creates a page with valid data', function () {
-        $page = Page::factory()
-            ->for($this->site)
-            ->create(['title' => 'Test Page']);
-
-        expect($page)
-            ->title->toBe('Test Page')
-            ->site_id->toBe($this->site->id);
-    });
-
-    it('requires a title', function () {
-        Page::factory()->createOne(['title' => null]);
-    })->throws(\Exception::class);
-});
-```
-
-### Using Factories
-
-```php
-// Core factories are in vendor/capell-app/core/database/factories/
-$site = Site::factory()->createOne();
-$language = Language::factory()->for($site)->create();
-$page = Page::factory()->for($site)->create();
-
-// With states
-$page = Page::factory()->published()->create();
-$page = Page::factory()->draft()->create();
-```
-
-### Feature Tests (HTTP)
-
-```php
-it('renders the home page', function () {
-    $site = Site::factory()->withDomain('example.com')->create();
-    $page = Page::factory()->home()->for($site)->create();
-
-    $response = $this->get('/');
-
-    $response->assertOk()
-             ->assertViewIs('frontend::page');
-});
-
-it('redirects to 404 for missing pages', function () {
-    $response = $this->get('/non-existent-page');
-
-    $response->assertNotFound();
-});
-```
-
-### Admin/Filament Tests
-
-```php
-use Filament\Actions\DeleteAction;
-use function Pest\Livewire\livewire;
-
-it('can list pages in admin', function () {
-    $admin = User::factory()->admin()->create();
-    $pages = Page::factory()->count(3)->create();
-
-    $this->actingAs($admin)
-         ->get(route('filament.admin.resources.pages.index'))
-         ->assertOk();
-});
-
-it('can create a page via Filament resource', function () {
-    $admin = User::factory()->admin()->create();
-    $site = Site::factory()->createOne();
-
-    livewire(\Capell\Admin\Filament\Resources\Pages\Pages\CreatePage::class)
-        ->actingAs($admin)
-        ->fillForm([
-            'title' => 'New Page',
-            'site_id' => $site->id,
-        ])
-        ->call('create')
-        ->assertHasNoFormErrors();
-
-    expect(Page::where('title', 'New Page')->exists())->toBeTrue();
-});
-```
-
-### Livewire Component Tests
-
-```php
-use function Pest\Livewire\livewire;
-
-it('renders the blog page component', function () {
-    $articles = Article::factory()->published()->count(5)->create();
-
-    livewire(\Capell\Blog\Livewire\BlogPage::class)
-        ->assertSee($articles->first()->title)
-        ->assertSeeHtml('<article');
-});
-```
-
 ### Architecture Tests
 
 ```php
-// Ensure all models extend correct base
-arch('models extend Eloquent Model')
-    ->expect('Capell\Core\Models')
-    ->toExtend('Illuminate\Database\Eloquent\Model');
-
-// Ensure strict types in all files
-arch('strict types everywhere')
-    ->expect('Capell')
-    ->toUseStrictTypes();
-
-// Actions follow convention
-arch('actions use AsAction trait')
+arch('actions use AsAction')
     ->expect('App\Actions')
     ->toUseTrait('Lorisleiva\Actions\Concerns\AsAction');
 ```
 
-### Testing with Datasets
+## Factories
+
+Core's factories are in `vendor/capell-app/core/database/factories/`.
 
 ```php
-// Test multiple scenarios without duplication
-it('validates page status', function (string $status, bool $valid) {
-    $data = ['status' => $status, 'title' => 'Test'];
-    $validator = validator($data, ['status' => 'in:draft,published,scheduled']);
+$french = Language::factory()->french()->createOne();
+$site = Site::factory()->withTranslations($french)->createOne(); // a title and a domain in each language
 
-    expect($validator->passes())->toBe($valid);
-})->with([
-    'draft is valid' => ['draft', true],
-    'published is valid' => ['published', true],
-    'invalid status' => ['deleted', false],
-]);
+$page = Page::factory()->site($site)->withTranslations()->createOne(); // a title and an address in each language
+$child = Page::factory()->parent($page)->withTranslations()->createOne();
+
+Page::factory()->published()->createOne(); // on the site now
+Page::factory()->pending()->createOne(); // on the site from a later date
+Page::factory()->expired()->createOne(); // no longer on the site
 ```
 
-### Testing HTML Cache
+- A page keeps its words in `translations` and its address in `page_urls`. Without `withTranslations()` it has no title and no address.
+- The factories pick a random domain, and at times a path in front of the page's address. Request `$page->pageUrl->full_url`, or name the scheme, domain and path yourself.
+- Before a test requests a page, call `$this->withoutVite()` and turn the HTML store off, as the first example under [Public Pages](#public-pages) does. The test then needs no built assets and never gets a page an earlier test stored.
+
+## Examples
+
+### Pages and Their Addresses
 
 ```php
-it('caches the page HTML', function () {
-    $page = Page::factory()->published()->create();
+use Capell\Core\Models\Page;
+use Capell\Core\Models\Site;
 
-    // Disable cache for test setup
-    config(['capell-frontend.html_cache' => true]);
+describe('Service pages', function (): void {
+    beforeEach(function (): void {
+        $this->site = Site::factory()->withTranslations()->createOne();
+    });
 
-    $this->get($page->url)
-         ->assertOk();
+    it('puts a page at its own address', function (): void {
+        $page = Page::factory()
+            ->site($this->site)
+            ->withTranslations(data: ['title' => 'Our services'], slug: 'our-services')
+            ->createOne();
 
-    // Check cache file was created
-    expect(Storage::disk('public')->exists("cache/{$page->url}.html"))
-        ->toBeTrue();
-});
-
-it('purges cache when page is updated', function () {
-    $page = Page::factory()->published()->create();
-    // ... create cache file
-
-    $page->update(['title' => 'Updated Title']);
-
-    // Cache should be gone
-    expect(Storage::disk('public')->exists("cache/{$page->url}.html"))
-        ->toBeFalse();
-});
-```
-
-### Mocking / Faking Services
-
-```php
-use Illuminate\Support\Facades\Queue;
-use Illuminate\Support\Facades\Cache;
-
-it('dispatches cache generation job', function () {
-    Queue::fake();
-
-    $page = Page::factory()->published()->create();
-    event(new PagePublished($page));
-
-    Queue::assertDispatched(\Capell\Frontend\Jobs\GeneratePageHtml::class, function ($job) use ($page) {
-        return $job->page->id === $page->id;
+        expect($page->translation->title)->toBe('Our services')
+            ->and($page->pageUrl->url)->toBe('/our-services');
     });
 });
 ```
 
-### Testing Multi-Site
+### Public Pages
 
 ```php
-it('resolves correct site from domain', function () {
-    $site1 = Site::factory()->withDomain('site1.com')->create();
-    $site2 = Site::factory()->withDomain('site2.com')->create();
+beforeEach(function (): void {
+    $this->withoutVite(); // no built assets needed
 
-    // Simulate request from site1.com
-    $this->withServerVariables(['HTTP_HOST' => 'site1.com'])
-         ->get('/')
-         ->assertOk();
+    // Ask for the page as it is now, never for one an earlier test stored
+    config()->set('capell-frontend.html_cache', false);
+    config()->set('capell-frontend.write_html_cache', false);
+});
 
-    // The resolved site should be site1
-    expect(app('capell.current_site')->id)->toBe($site1->id);
+it('shows the services page', function (): void {
+    $page = Page::factory()
+        ->published()
+        ->withTranslations(data: ['title' => 'Our services'])
+        ->createOne();
+
+    $this->get($page->pageUrl->full_url)
+        ->assertOk()
+        ->assertSee('Our services');
+});
+
+it('hides a page outside its publish dates', function (string $state): void {
+    $page = Page::factory()->{$state}()->withTranslations()->createOne();
+
+    $this->get($page->pageUrl->full_url)->assertNotFound();
+})->with(['pending', 'expired']);
+```
+
+### Several Sites
+
+```php
+it('keeps each site on its own domain', function (): void {
+    foreach (['bakery.test' => 'Bread', 'garage.test' => 'Tyres'] as $domain => $title) {
+        $site = Site::factory()
+            ->withTranslations(siteDomainData: ['scheme' => 'https', 'domain' => $domain, 'path' => null, 'default' => true])
+            ->createOne();
+
+        Page::factory()->site($site)->published()->withTranslations(data: ['title' => $title], slug: 'offers')->createOne();
+    }
+
+    $this->get('https://bakery.test/offers')->assertSee('Bread')->assertDontSee('Tyres');
+    $this->get('https://garage.test/offers')->assertSee('Tyres')->assertDontSee('Bread');
 });
 ```
 
-## Test Helpers & Traits
+### Admin Pages
 
-Check `tests/Support/` for shared test utilities. Common patterns:
+```php
+use App\Models\User;
+use Capell\Admin\Filament\Resources\Pages\PageResource;
+use Capell\Admin\Filament\Resources\Pages\Pages\CreatePage;
+use Capell\Core\Models\Blueprint;
+use Capell\Core\Models\Layout;
+use Livewire\Livewire;
 
-- `RefreshDatabase` is required for most tests
-- `actingAs($admin)` for authenticated admin tests
-- Factory states (`.published()`, `.draft()`, `.home()`) are in core factories
+beforeEach(function (): void {
+    $this->withoutVite(); // no built assets needed
 
-## Code Quality
+    $admin = User::factory()->createOne();
+    // From HasSitePermissions, which the install adds to your User model
+    $admin->assignGlobalRole(config('capell.roles.super_admin'));
 
-Before committing:
+    $this->actingAs($admin);
+});
+
+it('opens the page list', function (): void {
+    $this->get(PageResource::getUrl('index'))->assertOk();
+});
+
+it('creates a page', function (): void {
+    $site = Site::factory()->withTranslations()->createOne();
+    $layout = Layout::factory()->createOne();
+    Blueprint::factory()->page()->default()->createOne();
+
+    Livewire::test(CreatePage::class)
+        ->set('data.site_id', $site->id)
+        ->set('data.translations', [
+            'first' => ['language_id' => $site->language_id, 'title' => 'New page', 'meta' => ['slug' => 'new-page']],
+        ])
+        ->fillForm(['name' => 'New page', 'layout_id' => $layout->id])
+        ->call('create')
+        ->assertHasNoFormErrors();
+
+    expect(Page::query()->where('name', 'New page')->sole()->pageUrl->url)->toBe('/new-page');
+});
+```
+
+## Before Committing
 
 ```bash
 vendor/bin/pint --dirty

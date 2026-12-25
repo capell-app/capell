@@ -1,6 +1,6 @@
 ---
 name: capell-site-building
-description: 'Builds a website in a Capell application from what Capell already provides: site settings and branding, themes, page types, layouts, Layout Builder widgets, Block Library blocks, Marketplace packages and page content. Use when asked to build, restyle, extend or fill a Capell site, before writing any one-off Blade, HTML or CSS.'
+description: 'Builds a website in a Capell application from what Capell already provides: site settings and branding, themes, page types, layouts, Layout Builder widgets and content blocks, Marketplace packages and page content. Use when asked to build, restyle, extend or fill a Capell site, before writing any one-off Blade, HTML or CSS.'
 ---
 
 # Building a site with Capell
@@ -45,7 +45,7 @@ php artisan list --raw | grep '^capell'
 
 ## 5. Widgets and blocks
 
-- Use the Layout Builder widgets and Block Library blocks already installed before creating a widget. List them with `php artisan capell:widgets:list --json` and `php artisan capell:blocks:list --json`. Editors can then change the copy, images and settings without a deploy.
+- Use the Layout Builder widgets and content blocks already installed before creating a widget. List them with `php artisan capell:widgets:list --json` and `php artisan capell:blocks:list --json`. Editors can then change the copy, images and settings without a deploy.
 - A new widget gets a blueprint for its editable fields, a view that renders hydrated data, and a test: `php artisan capell:make:widget <Name>` writes the view and the test and prints the seeder snippet that registers it. Never use the removed `CapellCore::registerWidget()`.
 - Public Blade receives hydrated render data: no database queries or lazy loading in views, and no editor IDs, field paths or permissions in public HTML.
 
