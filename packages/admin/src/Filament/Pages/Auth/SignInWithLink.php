@@ -40,6 +40,10 @@ class SignInWithLink extends SimplePage
     #[Locked]
     public ?string $token = null;
 
+    /** Whether this browser stays signed in, which only the link printed at the end of an install asks for. */
+    #[Locked]
+    public bool $remember = false;
+
     #[Locked]
     public string $state = 'invalid';
 
@@ -60,6 +64,8 @@ class SignInWithLink extends SimplePage
 
         $this->user = (string) request()->query('user');
         $this->token = (string) request()->query('token');
+        // Part of the signed address, so nobody can add it to a link they were sent.
+        $this->remember = request()->boolean('remember');
         $this->state = $this->stateFor(RedeemAdminLoginLinkAction::run($this->user, $this->token, AdminLoginLinks::panel(), consume: false));
     }
 
@@ -87,7 +93,7 @@ class SignInWithLink extends SimplePage
             return;
         }
 
-        Filament::auth()->login($result);
+        Filament::auth()->login($result, $this->remember);
         session()->regenerate();
 
         // Sign-in listeners may point the session at a page, such as the homepage editor on first run.

@@ -96,7 +96,6 @@ return [
             'blade-ui-kit/blade-heroicons',
             'capell-app/core',
             'guzzlehttp/guzzle',
-            'intervention/image',
             'michaloravec/laravel-paginateroute',
             'spatie/laravel-permission',
             'spatie/laravel-translatable',

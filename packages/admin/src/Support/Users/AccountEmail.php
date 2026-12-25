@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace Capell\Admin\Support\Users;
 
 use Capell\Admin\Actions\Users\ResolveAdminLocaleForUserAction;
+use Capell\Admin\Support\Locale\SiteOwnLocale;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Illuminate\Contracts\Translation\HasLocalePreference;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 
 /**
@@ -19,12 +21,15 @@ final class AccountEmail
     /** Longer lists are counted, so a subject line stays readable. */
     private const int MOST_SITES_NAMED = 3;
 
-    /** A model with its own locale preference keeps it; otherwise the admin language the person chose. */
-    public static function locale(Authenticatable $user): string
+    /**
+     * A model with its own locale preference keeps it; otherwise the admin language the person chose, or the
+     * site's own when they chose none. Never the language in use now: that is the sender's.
+     */
+    public static function locale(Model $user): string
     {
         $preferred = $user instanceof HasLocalePreference ? $user->preferredLocale() : null;
 
-        return $preferred ?? ResolveAdminLocaleForUserAction::run($user);
+        return $preferred ?? ResolveAdminLocaleForUserAction::run($user, resolve(SiteOwnLocale::class)->locale);
     }
 
     /**

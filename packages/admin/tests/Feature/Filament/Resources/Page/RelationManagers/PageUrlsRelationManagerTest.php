@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Filament\Resources\Pages\RelationManagers\UrlsRelationManager;
+use Capell\Admin\Support\Pages\PagePublishSentinel;
 use Capell\Core\Enums\UrlTypeEnum;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
@@ -38,6 +39,21 @@ it('can list page URLs', function (): void {
         ->assertCanSeeTableRecords($page->pageUrls)
         ->assertTableColumnStateSet('url', $pageUrl->full_url, record: $pageUrl);
 });
+
+it('links to an address only while visitors can open it', function (array $dates, bool $status, bool $isLinked): void {
+    $page = Page::factory()->createOne($dates);
+    $pageUrl = PageUrl::factory()->page($page)->site($page->site)->createOne(['status' => $status]);
+
+    $table = Livewire::test(UrlsRelationManager::class, ['ownerRecord' => $page, 'pageClass' => EditPage::class])
+        ->assertCanSeeTableRecords([$pageUrl]);
+    $link = 'href="' . e($pageUrl->load('siteDomain')->full_url) . '"';
+
+    $isLinked ? $table->assertSeeHtml($link) : $table->assertDontSeeHtml($link);
+})->with([
+    'a live page' => [fn (): array => ['visible_from' => now()->subDay(), 'visible_until' => null], true, true],
+    'a draft' => [fn (): array => ['visible_from' => PagePublishSentinel::draftValue()], true, false],
+    'an address that is switched off' => [fn (): array => ['visible_from' => now()->subDay(), 'visible_until' => null], false, false],
+]);
 
 it('shows URL guidance when the page has no URLs', function (): void {
     $page = Page::factory()->createOne();

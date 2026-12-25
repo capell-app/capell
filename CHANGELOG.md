@@ -7,6 +7,18 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- On a local site, the sign-in link at the end of an install keeps you signed in on the browser that opens it (`capell:user --remember`), and the login page says how to print a new link.
+- Capell no longer asks for `intervention/image`, which it did not use. It kept packages that need another version from being installed.
+- Links in page text have the theme's link colour, the focus ring its brand colour, and the small line on an error page is dark enough to read.
+- The list of a page's addresses no longer links to a draft, or to an address that is switched off.
+- Cleaning up old page drafts leaves records alone whose key is not a number, which PostgreSQL refused to compare.
+- The search in the admin finds Themes by "color" too, and says which field a result shows ("Site: Barn") when it lists screens above it.
+- A social link of a kind that Capell does not know, or a new one that is still empty, no longer stops the site's form with an error.
+- A page that was taken off the site can be given a day to come back: Schedule is offered for it again, in the editor and in the publishing panel.
+- On MySQL 8, the page types that never had a "hidden" setting are offered again. A fresh site left out 11 of its 44 page types, the home page's among them.
+- A copied layout, theme or page type can be saved. Its key became "default (2)", which the form refuses; it is now "default-2".
+- An email about somebody's account (invitation, two-factor reminder, sign-in link, password reset, password changed) goes out in the site's own language when the reader has chosen none. It used the language of the person who sent it.
+- Saving a theme keeps the stored settings that the theme form does not show: header and footer colours, dividers, the sticky header, the dark mode switch, the colour list and the fonts chosen in setup. One save used to delete them.
 - Unsaved changes in the page form no longer disappear after seven days. They stay until they are published or deleted.
 - **A page has one draft, shared by the people who may publish it.** The page form opens on it, says that it is a draft and not the live page, and names who saved it. Publishing puts everything in the draft live at once, or nothing. When two people change the same draft, both keep their words, and nothing replaces a newer live page before you agree to it. When somebody drops the draft, or restores older words of their own over it, everybody else who wrote in it keeps a copy of the words. Somebody whose changes wait for a review still keeps their own.
 - **Upgrade note:** publish or copy unpublished page changes before you go back to an earlier release. That release does not show the shared drafts, and its nightly clean-up deletes pictures that only a draft uses.

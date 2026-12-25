@@ -31,9 +31,9 @@ use Override;
 /**
  * A package's own page-like record: not a page, but published and reviewed like one.
  *
- * @implements Pageable<Model>
+ * @implements Pageable<$this>
  */
-final class ReviewableStory extends Model implements Blueprintable, Pageable, Publishable
+class ReviewableStory extends Model implements Blueprintable, Pageable, Publishable
 {
     use HasBlueprint;
     use HasMetaData;
@@ -71,13 +71,10 @@ final class ReviewableStory extends Model implements Blueprintable, Pageable, Pu
         return '/';
     }
 
-    /** @return BelongsTo<Site, Model> */
+    /** @return BelongsTo<Site, $this> */
     public function site(): BelongsTo
     {
-        /** @var BelongsTo<Site, Model> $relation */
-        $relation = $this->belongsTo(Site::class);
-
-        return $relation;
+        return $this->belongsTo(Site::class);
     }
 
     /** @return BelongsTo<Layout, $this> */
@@ -86,49 +83,34 @@ final class ReviewableStory extends Model implements Blueprintable, Pageable, Pu
         return $this->belongsTo(Layout::class);
     }
 
-    /** @return MorphOne<Translation, Model> */
+    /** @return MorphOne<Translation, $this> */
     public function translation(): MorphOne
     {
-        /** @var MorphOne<Translation, Model> $relation */
-        $relation = $this->morphOne(Translation::class, 'translatable');
-
-        return $relation;
+        return $this->morphOne(Translation::class, 'translatable');
     }
 
-    /** @return MorphOne<PageUrl, Model> */
+    /** @return MorphOne<PageUrl, $this> */
     public function pageUrl(): MorphOne
     {
-        /** @var MorphOne<PageUrl, Model> $relation */
-        $relation = $this->morphOne(PageUrl::class, 'pageable');
-
-        return $relation;
+        return $this->morphOne(PageUrl::class, 'pageable');
     }
 
-    /** @return MorphMany<PageUrl, Model> */
+    /** @return MorphMany<PageUrl, $this> */
     public function pageUrls(): MorphMany
     {
-        /** @var MorphMany<PageUrl, Model> $relation */
-        $relation = $this->morphMany(PageUrl::class, 'pageable');
-
-        return $relation;
+        return $this->morphMany(PageUrl::class, 'pageable');
     }
 
-    /** @return MorphMany<Page, Model> */
+    /** @return MorphMany<Page, $this> */
     public function canonicalPages(): MorphMany
     {
-        /** @var MorphMany<Page, Model> $relation */
-        $relation = $this->morphMany(Page::class, 'canonical_pageable', 'meta->canonical_pageable_type', 'meta->canonical_pageable_id');
-
-        return $relation;
+        return $this->morphMany(Page::class, 'canonical_pageable', 'meta->canonical_pageable_type', 'meta->canonical_pageable_id');
     }
 
-    /** @return MorphTo<Model, Model> */
+    /** @return MorphTo<Model, $this> */
     public function canonicalPage(): MorphTo
     {
-        /** @var MorphTo<Model, Model> $relation */
-        $relation = $this->morphTo('canonical_pageable', 'meta->canonical_pageable_type', 'meta->canonical_pageable_id');
-
-        return $relation;
+        return $this->morphTo('canonical_pageable', 'meta->canonical_pageable_type', 'meta->canonical_pageable_id');
     }
 
     /** @return array<string, string> */

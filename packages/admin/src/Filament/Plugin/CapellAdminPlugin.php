@@ -41,6 +41,7 @@ use Capell\Admin\Http\Middleware\ShowInstallCommandWhenCapellIsNotInstalled;
 use Capell\Admin\Providers\AdminServiceProvider;
 use Capell\Admin\Support\AdminPanelEntrypoint;
 use Capell\Admin\Support\AdminRuntimeActivator;
+use Capell\Admin\Support\Auth\AdminLoginLinks;
 use Capell\Admin\Support\Embedded\CapellScreen;
 use Capell\Admin\Support\Install\AdminInstallState;
 use Capell\Admin\Support\InstalledPanelRuntime;
@@ -289,6 +290,11 @@ class CapellAdminPlugin implements Plugin
 
                 return $url === null ? null : view('capell-admin::components.auth.login-link', ['url' => $url]);
             },
+        );
+        // The install chose a password nobody saw, so a developer needs the way back in. Never on a site others can reach.
+        $panel->renderHook(
+            name: PanelsRenderHook::AUTH_LOGIN_FORM_AFTER,
+            hook: fn (): ?View => app()->isLocal() && AdminLoginLinks::enabled() ? view('capell-admin::components.auth.local-sign-in-hint') : null,
         );
 
         $panel->renderHook(

@@ -22,6 +22,7 @@ use Capell\Admin\Support\Navigation\MenuScreens;
 use Capell\Admin\Tests\Fixtures\Metrics\SiteAdminMetricsTestCollector;
 use Capell\Admin\Tests\Fixtures\Models\RealSiteScopedAdminResourceUser;
 use Capell\Admin\Tests\Fixtures\Search\BarnStoriesResource;
+use Capell\Admin\Tests\Fixtures\Search\ClusteredLedgerScreen;
 use Capell\Admin\Tests\Fixtures\Search\DeveloperLedgerScreen;
 use Capell\Admin\Tests\Fixtures\Search\FailingLedgerScreen;
 use Capell\Admin\Tests\Fixtures\Search\FarmOrdersScreen;
@@ -34,6 +35,7 @@ use Capell\Admin\Tests\Support\SiteScopedUserFactory;
 use Capell\Admin\Tests\Support\StoredWebhookEvent;
 use Capell\Core\Contracts\Permissions\RoleTemplatePermissions;
 use Capell\Core\Enums\Permissions\RoleTemplate;
+use Capell\Core\Models\Layout;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Metrics\MetricCollectorRegistry;
@@ -150,6 +152,19 @@ it('finds a Core screen by everyday words and says what it is for', function ():
         ->set('search', 'old address')
         ->assertSee('Screens')
         ->assertSee('Send visitors from an old address to a new one');
+});
+
+it('finds Themes by the American spelling as well', function (string $search): void {
+    expect(screensFoundFor($search))->toHaveKey('Themes');
+})->with(['colour', 'color', 'colors']);
+
+it('names the field of a record result when a screen matches too', function (): void {
+    Layout::factory()->createOne(['name' => 'Layouts for barns', 'site_id' => Site::factory()->createOne(['name' => 'Barn & sites'])->getKey()]);
+
+    Livewire::test(GlobalSearch::class)
+        ->set('search', 'layouts')
+        ->assertSee('Screens')
+        ->assertSeeText('Site: Barn & sites');
 });
 
 it('has everyday words for every admin screen in the menu', function (): void {
@@ -279,6 +294,7 @@ it('covers a package screen because it is in the menu, and never one that is hid
         FailingLedgerScreen::class,
         DeveloperLedgerScreen::class,
         OwnMenuItemsScreen::class,
+        ClusteredLedgerScreen::class,
     ]);
     actAsPersonWith(['ViewAny:Page']);
 

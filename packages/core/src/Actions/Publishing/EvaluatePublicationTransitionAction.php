@@ -182,6 +182,11 @@ final class EvaluatePublicationTransitionAction
             return [null, $visibleUntil, 'publication.transition.requested-time-not-future'];
         }
 
+        // An end that has passed belongs to the last time the record was public, as for Publish.
+        if ($visibleUntil?->lessThanOrEqualTo($request->now) === true) {
+            return [$requestedTime, null, null];
+        }
+
         if ($visibleUntil instanceof CarbonImmutable && $requestedTime->greaterThanOrEqualTo($visibleUntil)) {
             return [null, $visibleUntil, 'publication.transition.publish-not-before-unpublish'];
         }

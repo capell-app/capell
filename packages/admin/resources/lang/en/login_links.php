@@ -5,6 +5,7 @@ declare(strict_types=1);
 return [
     'login_page' => [
         'link' => 'Email me a sign-in link instead',
+        'local_hint' => 'Lost your password on this local site? Print a new sign-in link:',
     ],
     'request' => [
         'title' => 'Get a sign-in link',

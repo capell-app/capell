@@ -37,6 +37,7 @@ use Capell\Core\Support\Publishing\PublishSentinel;
 use Capell\Core\Support\SiteSpec\SiteSpecApplierRegistry;
 use Capell\Tests\Support\ClipboardScriptRunner;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Notifications\Livewire\Notifications;
 use Filament\Notifications\Notification;
@@ -628,6 +629,9 @@ function createGuidedSetupPages(): void
         ->fillForm(['presetKey' => 'service-business', 'siteName' => 'Hartley Bookings', 'pageSlugs' => ['about']])
         ->call('createPages')
         ->assertSet('created', true);
+
+    // Save times are whole seconds, and nobody edits a page within the second of the install.
+    CarbonImmutable::setTestNow(CarbonImmutable::now()->addMinute());
 }
 
 it('does not trap anyone on setup when the chosen page set is removed after the pages are created', function (): void {
