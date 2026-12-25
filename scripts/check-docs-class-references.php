@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Every class a Core author guide names must exist. Only namespaces the monorepo owns are judged:
+ * Every class a Core author guide or AI skill names must exist. Only namespaces the monorepo owns are judged:
  * the optional packages' namespaces, vendor examples and placeholder namespaces are left alone.
  *
  * @return list<string> "file:line Fully\Qualified\Name" for each reference that does not resolve
@@ -24,16 +24,19 @@ function capellDocsMissingClassReferences(string $root): array
     }
 
     $files = [
+        ...(glob($root . '/README.md') ?: []),
         ...(glob($root . '/docs/{,*/,*/*/}*.md', GLOB_BRACE) ?: []),
         ...(glob($root . '/packages/*/{docs/,docs/*/,}*.md', GLOB_BRACE) ?: []),
+        // The AI skills and guidelines ship to every install and send its coding agents to these classes.
+        ...(glob($root . '/packages/*/resources/boost/{,*/,*/*/,*/*/*/}*.{md,php}', GLOB_BRACE) ?: []),
     ];
     $missing = [];
 
     foreach (array_unique($files) as $file) {
         foreach (explode("\n", (string) file_get_contents($file)) as $index => $line) {
-            preg_match_all('/(?<![A-Za-z0-9_\\\\])Capell(?:\\\\{1,2}[A-Za-z]\w*)+/', $line, $matches);
+            preg_match_all('/(?<![A-Za-z0-9_\\\\])\\\\{0,2}(Capell(?:\\\\{1,2}[A-Za-z]\w*)+)/', $line, $matches);
 
-            foreach ($matches[0] as $reference) {
+            foreach ($matches[1] as $reference) {
                 $name = str_replace('\\\\', '\\', $reference);
 
                 if (! capellDocsReferenceResolves($name, $prefixes)) {

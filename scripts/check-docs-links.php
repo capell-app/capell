@@ -22,6 +22,18 @@ foreach ($markdownFiles as $markdownFile) {
     $lines = preg_split('/\r\n|\r|\n/', $contents) ?: [];
 
     foreach (linesWithoutCode($lines) as $lineIndex => $lineContents) {
+        // A bare address and a reference definition are links too, so look at the whole line.
+        preg_match_all('#https?://(?:www\.)?github\.com/capell-app/capell-packages(?:\.git)?(?![\w-])[^\s)\]>"\']*#i', $lineContents, $privateLinks);
+
+        foreach ($privateLinks[0] as $privateLink) {
+            $brokenLinks[] = sprintf(
+                '%s:%d -> %s (readers cannot open that repository; link to https://github.com/capell-app/<package> or docs.capell.app)',
+                relativeToRoot($markdownFile, $repositoryRoot),
+                $lineIndex + 1,
+                $privateLink,
+            );
+        }
+
         if (preg_match_all('/\]\(([^)]+)\)/', $lineContents, $matches) === false) {
             continue;
         }
