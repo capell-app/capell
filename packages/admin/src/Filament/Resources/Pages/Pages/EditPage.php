@@ -716,7 +716,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         // the content paths, as a fresh mount would (uuid-keyed builder items,
         // field formatters run). A full fill() would reload the translations
         // from the database and discard the editor's unsaved edits.
-        $this->restoreRecoveredFormState($this->data ?? []);
+        $this->restoreRecoveredFormState($this->data ?? [], isReadByThisForm: true);
 
         // This tab saved the page, so what it autosaves from now on starts from that save.
         $this->runInRecordContext(fn () => $this->catchUpAutosaveToPage(RecordSaves::latest($this->record)));

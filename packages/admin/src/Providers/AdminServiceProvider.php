@@ -238,6 +238,7 @@ use Capell\Admin\Support\Diagnostics\PageTreeSiteHealthReportExtender;
 use Capell\Admin\Support\Diagnostics\RegisteredChecksSiteHealthReportExtender;
 use Capell\Admin\Support\Diagnostics\RegistryInspector;
 use Capell\Admin\Support\Diagnostics\ServerSettingsSiteHealthReportExtender;
+use Capell\Admin\Support\Editor\StoredHtml\TypedText;
 use Capell\Admin\Support\Embedded\CapellScreen;
 use Capell\Admin\Support\Enums\CoreEnumPresentationContributor;
 use Capell\Admin\Support\Enums\EnumPresentationRegistry;
@@ -904,6 +905,8 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         }
 
         on('call', static fn (mixed $component, mixed $method): ?Closure => ContainWidgetRenderFailure::calling($component, $method));
+        // Text put into an open form is typed text, whether it lands in a text box or in anything above one.
+        on('update', TypedText::arriving(...));
         on('flush-state', ContainWidgetRenderFailure::flush(...));
         on('exception', static function (mixed $component, Throwable $throwable, callable $stopPropagation): void {
             StoppedSave::note($component, $throwable);

@@ -6,6 +6,8 @@ namespace Capell\Admin\Filament\Components\Forms;
 
 use Capell\Admin\Actions\TranslateTextAction;
 use Capell\Admin\Enums\TranslationTabsOrientation;
+use Capell\Admin\Filament\Components\Forms\Editor\RichEditor;
+use Capell\Admin\Support\Editor\StoredHtml\StoredHtmlDocument;
 use Capell\Admin\Support\Filament\RenderedStateBindings;
 use Capell\Admin\Support\Pages\AutomaticPageAddress;
 use Capell\Core\Models\Language;
@@ -333,6 +335,7 @@ class RepeaterTabs extends Repeater
 
                 if ($data !== []) {
                     $childContainer->fill($data);
+                    $component->writeGivenText($childContainer, $arguments);
                 }
 
                 $component->collapsed(false, shouldMakeComponentCollapsible: false);
@@ -780,6 +783,27 @@ class RepeaterTabs extends Repeater
     public function getAfterStateHydrated(): ?Closure
     {
         return $this->afterStateHydrated;
+    }
+
+    /**
+     * What an action is asked to add says which tab to make. Text that comes with it was not loaded from the
+     * store, so a text box that takes it writes it by the rules of the editor.
+     *
+     * @param  array<array-key, mixed>  $given
+     */
+    protected function writeGivenText(Schema $item, array $given): void
+    {
+        $notes = StoredHtmlDocument::notesIn($given);
+        $prefix = $item->getStatePath() . '.';
+
+        foreach ($item->getFlatFields(withHidden: true) as $field) {
+            $name = Str::before(Str::after((string) $field->getStatePath(), $prefix), '.');
+            $document = $field instanceof RichEditor && array_key_exists($name, $given) ? $field->getRawState() : null;
+
+            if (is_array($document)) {
+                $field->rawState(StoredHtmlDocument::withOnlyNotes($document, $notes));
+            }
+        }
     }
 
     private function canCreateLanguage(mixed $languageId): bool
