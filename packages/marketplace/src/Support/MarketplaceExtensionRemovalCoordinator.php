@@ -13,6 +13,7 @@ use Capell\Marketplace\Actions\QueueMarketplaceUninstallAttemptAction;
 use Capell\Marketplace\Data\MarketplaceInstallActorData;
 use Capell\Marketplace\Data\MarketplaceUninstallOptionsData;
 use Capell\Marketplace\Enums\MarketplaceInstallCapability;
+use Capell\Marketplace\Enums\MarketplaceInstallIntentStatus;
 use Capell\Marketplace\Enums\MarketplaceInstallSource;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Validation\ValidationException;
@@ -75,7 +76,7 @@ final class MarketplaceExtensionRemovalCoordinator implements ExtensionRemovalCo
         $user = auth()->user();
 
         try {
-            QueueMarketplaceUninstallAttemptAction::run(
+            $attempt = QueueMarketplaceUninstallAttemptAction::run(
                 composerName: $request->composerName,
                 extensionSlug: $request->extensionSlug !== '' ? $request->extensionSlug : $request->composerName,
                 extensionName: $request->extensionName !== '' ? $request->extensionName : $request->composerName,
@@ -104,6 +105,14 @@ final class MarketplaceExtensionRemovalCoordinator implements ExtensionRemovalCo
             return ExtensionRemovalOutcomeData::refused(
                 title: (string) __('capell-marketplace::marketplace.uninstalls.not_queued'),
                 body: $throwable->getMessage(),
+            );
+        }
+
+        // The last checks run once the attempt is on record, so a check that fails comes back as a failed attempt.
+        if ($attempt->status === MarketplaceInstallIntentStatus::Failed) {
+            return ExtensionRemovalOutcomeData::refused(
+                title: (string) __('capell-marketplace::marketplace.uninstalls.not_queued'),
+                body: $attempt->failure_reason ?? (string) __('capell-marketplace::marketplace.operations.preflight_failed'),
             );
         }
 

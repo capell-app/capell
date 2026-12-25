@@ -72,7 +72,7 @@ final readonly class ContractOptOutRecords
 
     private static function sectionBody(string $markdown, string $heading): string
     {
-        if (preg_match('/^##[ \t]+' . preg_quote($heading, '/') . '[ \t]*\R(.*?)(?=^#{1,2}[ \t]|\z)/ms', $markdown, $match) !== 1) {
+        if (preg_match('/^##[ \t]+' . preg_quote($heading, '/') . '[ \t]*\r?\n(.*?)(?=^#{1,2}[ \t]|\z)/ms', $markdown, $match) !== 1) {
             return '';
         }
 

@@ -56,6 +56,32 @@ final readonly class MenuScreens
     }
 
     /**
+     * The screens extensions registered that the menu leaves out. People open them from the Extensions screen, or find
+     * them by name.
+     *
+     * @return list<NavigationItem>
+     */
+    public function ofExtensions(Panel $panel): array
+    {
+        $screens = [];
+
+        /** @var class-string<Page> $screen */
+        foreach ($panel->getPages() as $screen) {
+            // An extension screen that fails drops out instead of breaking the search box.
+            $this->guard->attempt(function () use ($screen, &$screens): void {
+                if ($this->extensionPages->isExtensionPage($screen) && $screen::canAccess()) {
+                    $screens[] = $this->item($screen);
+                }
+            });
+        }
+
+        return array_values(array_filter(
+            $this->guard->working($screens, drawn: false),
+            static fn (NavigationItem $item): bool => filled($item->getUrl()),
+        ));
+    }
+
+    /**
      * Capell's screens for its one group in a host's menu, in order. The rest are on the Settings screen.
      *
      * @return list<NavigationItem>
