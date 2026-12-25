@@ -6,6 +6,7 @@ namespace Capell\Core\EventSourcing\Rollback\Support;
 
 use Capell\Core\EventSourcing\Rollback\RollbackIssueData;
 use Capell\Core\Models\Translation;
+use Capell\Core\Support\Publishing\PageReviewGuard;
 use Illuminate\Support\Arr;
 
 /**
@@ -25,28 +26,40 @@ final readonly class RestorableState
      * @param  array<string, mixed>  $state
      * @param  list<RollbackIssueData>  $notes
      * @param  bool  $isPartial  the version is of another copy or has no words, so the record would not be as it was then
+     * @param  bool  $mayBeOfStagedCopy  the version does not say whose it is, so its words may never have been published
      */
     private function __construct(
         public array $state,
         public array $notes,
         public bool $isPartial,
+        public bool $mayBeOfStagedCopy,
     ) {}
 
     /**
      * @param  array<string, mixed>  $recorded  what the version holds
      * @param  array<string, mixed>  $current  what the record holds now
+     * @param  ?int  $recordedIn  the workspace of the version: 0 for the page itself, null when it does not say
+     * @param  int  $ownWorkspace  the workspace of the record: 0 for the page itself
      */
-    public static function of(array $recorded, array $current, bool $isOwnVersion): self
+    public static function of(array $recorded, array $current, ?int $recordedIn, int $ownWorkspace): self
     {
         $hasWords = ! self::lacks($recorded, $current, 'translations');
-        $isPartial = ! $isOwnVersion || ! $hasWords;
+        // Versions did not always say whose they are. Most of those are of the page itself, so they count as such.
+        $isPartial = ($recordedIn ?? 0) !== $ownWorkspace || ! $hasWords;
+        $mayBeOfStagedCopy = ! $isPartial && $recordedIn === null && PageReviewGuard::handler() !== null;
         $state = $isPartial ? self::partOf($recorded, $current, $hasWords) : $recorded;
         $notes = [];
+
+        if ($mayBeOfStagedCopy) {
+            $notes[] = RollbackIssueData::warning('version_of_unknown_copy', (string) __('capell::message.version_of_unknown_copy'), 'translations');
+        }
 
         if (! $hasWords) {
             $notes[] = RollbackIssueData::warning('version_without_words', (string) __('capell::message.version_without_words'), 'translations');
         } elseif ($isPartial) {
-            $notes[] = RollbackIssueData::warning('version_of_another_copy', (string) __('capell::message.version_of_another_copy'), 'attributes');
+            $notes[] = RollbackIssueData::warning('version_of_another_copy', (string) ($ownWorkspace === 0
+                ? __('capell::message.version_of_staged_copy')
+                : __('capell::message.version_of_another_copy')), 'attributes');
         } elseif (self::lacks($recorded, $current, 'pageUrls')) {
             unset($state['pageUrls']);
             $notes[] = RollbackIssueData::warning('version_without_addresses', (string) __('capell::message.version_without_addresses'), 'pageUrls');
@@ -61,7 +74,7 @@ final readonly class RestorableState
             }
         }
 
-        return new self($state, $notes, $isPartial);
+        return new self($state, $notes, $isPartial, $mayBeOfStagedCopy);
     }
 
     /**

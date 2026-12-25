@@ -19,6 +19,7 @@ use Capell\Core\Exceptions\PageUrlCollisionException;
 use Capell\Core\Models\Page;
 use Capell\Core\Support\Publishing\PageReviewGuard;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Support\Facades\DB;
 use Spatie\EventSourcing\StoredEvents\Models\EloquentStoredEvent;
 use Spatie\EventSourcing\StoredEvents\Repositories\StoredEventRepository;
@@ -50,7 +51,8 @@ final class RollbackService
             $restorable = RestorableState::of(
                 $recorded['state'],
                 $currentState,
-                isOwnVersion: $recorded['workspaceId'] === (int) ($model->getAttributes()['workspace_id'] ?? 0),
+                recordedIn: $recorded['workspaceId'],
+                ownWorkspace: (int) ($model->getAttributes()['workspace_id'] ?? 0),
             );
 
             return new RollbackPreviewData(
@@ -60,6 +62,7 @@ final class RollbackService
                 issues: [...$restorable->notes, ...$this->validate($model, $restorable->state)],
                 targetState: $restorable->state,
                 isPartial: $restorable->isPartial,
+                mayBeOfStagedCopy: $restorable->mayBeOfStagedCopy,
             );
         });
     }
@@ -68,8 +71,9 @@ final class RollbackService
      * Apply a rollback. Re-validates first, then in a single transaction
      * restores owned relations and appends a rollback marker event.
      *
-     * @param  bool  $acceptPartial  the person was shown that the version brings back only part of the record. Without
-     *                               that it is refused: it can hold words of a staged copy that nobody has reviewed.
+     * @param  bool  $acceptPartial  the person was shown that the version brings back only part of the record, or that
+     *                               it may be of a staged copy. Without that such a version is refused: it can hold
+     *                               words that nobody has reviewed.
      */
     public function apply(Model&EventSourced $model, int $toVersion, bool $acceptPartial = false): RollbackPreviewData
     {
@@ -189,7 +193,7 @@ final class RollbackService
             throw new RollbackBlocked($preview->blockingIssues());
         }
 
-        if ($preview->isPartial && ! $acceptPartial) {
+        if (($preview->isPartial || $preview->mayBeOfStagedCopy) && ! $acceptPartial) {
             throw new RollbackBlocked([
                 RollbackIssueData::blocking('partial_version', (string) __('capell::message.partial_version'), 'attributes'),
             ]);
@@ -225,7 +229,7 @@ final class RollbackService
     }
 
     /**
-     * @return array{version: int, state: array<string, mixed>, workspaceId: int}
+     * @return array{version: int, state: array<string, mixed>, workspaceId: ?int}
      */
     private function recordedStateAt(string $uuid, int $version): array
     {
@@ -238,13 +242,13 @@ final class RollbackService
 
     /**
      * The newest state-bearing version before the given one, or at it, and the workspace it was recorded in: 0 for the
-     * page itself, and for one from before versions said so.
+     * page itself, null for one from before versions said so.
      *
      * Every revision and rollback event carries full state, so this resolves on the first row in the common case (the
      * version is itself state-bearing) instead of deserialising the entire, possibly large, event stream.
      *
      * @param  '<'|'<='  $operator
-     * @return array{version: int, state: array<string, mixed>, workspaceId: int}|null
+     * @return array{version: int, state: array<string, mixed>, workspaceId: ?int}|null
      */
     private function recordedState(string $uuid, string $operator, int $version): ?array
     {
@@ -261,10 +265,12 @@ final class RollbackService
             $event = $this->eventFrom($record);
 
             if ($event instanceof CarriesAggregateState) {
+                $workspaceId = $record->meta_data->get(CapellAggregateRoot::META_WORKSPACE_ID);
+
                 return [
                     'version' => (int) $record->getAttribute('aggregate_version'),
                     'state' => $event->state(),
-                    'workspaceId' => (int) $record->meta_data->get(CapellAggregateRoot::META_WORKSPACE_ID, 0),
+                    'workspaceId' => $workspaceId === null ? null : (int) $workspaceId,
                 ];
             }
         }
@@ -278,6 +284,10 @@ final class RollbackService
      */
     private function validate(Model&EventSourced $model, array $targetState): array
     {
+        if ($this->isOutOfReach($model)) {
+            return [RollbackIssueData::blocking('copy_out_of_reach', (string) __('capell::message.copy_out_of_reach'), 'attributes')];
+        }
+
         $issues = [];
 
         foreach ($this->validatorRegistry->for($model) as $validator) {
@@ -287,6 +297,16 @@ final class RollbackService
         }
 
         return $issues;
+    }
+
+    /**
+     * Whether the record is a staged copy whose workspace could not be entered, because nobody is signed in or they may
+     * not use it. Its words and addresses cannot be found there, so a restore would add them a second time.
+     */
+    private function isOutOfReach(Model $model): bool
+    {
+        return PageReviewGuard::isStagedCopy($model)
+            && $model->newQueryWithoutScope(SoftDeletingScope::class)->whereKey($model->getKey())->doesntExist();
     }
 
     /**

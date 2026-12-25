@@ -128,6 +128,10 @@ A version without words does not say that the page had none, and a version of a 
 
 The first two are partial versions: the page would not be as it was then, and the words can be ones that nobody has reviewed. `ApplyRollbackAction` refuses them unless it is called with `acceptPartial: true`, which says that the person has seen the warnings. Code that restores without asking, such as the revert in the activity log, leaves that out.
 
+A version recorded before an event's metadata had a `workspace_id` does not say whose it is. It counts as one of the page itself, so the live page gets everything in it, with its addresses, parent page and dates. Where a package can stage copies (`PageReviewGuard::handler()` returns its handler), it can be one of a copy all the same. The preview then warns about that, and `ApplyRollbackAction` refuses the version without `acceptPartial: true`.
+
+A staged copy can only be restored where its workspace is entered. The preview is blocked when the person may not use the workspace, or when nobody is signed in, as in a queued job or a console command. A copy saved there still gets a version without words.
+
 ## Contributing Package-Owned Page State
 
 A page revision captures the page's attributes, translations, URLs, property values and taxonomy terms. State an optional package owns for a page, such as a page layout, joins the revision through a tagged `PageStateContributor`:

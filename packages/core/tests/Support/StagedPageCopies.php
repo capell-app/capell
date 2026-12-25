@@ -23,6 +23,9 @@ final class StagedPageCopies
     /** The rows of a page, and the column that names it. */
     private const array ROWS = [Page::class => 'id', Translation::class => 'translatable_id', PageUrl::class => 'pageable_id'];
 
+    /** Whether a workspace can be entered, which Publishing Studio only does for someone who may use it. */
+    public bool $canBeEntered = true;
+
     private int $workspace = 0;
 
     /** @var array<int, list<int>> the live pages with a copy, by workspace */
@@ -105,7 +108,7 @@ final class StagedPageCopies
     public function runInRecordContext(Model $record, callable $callback): mixed
     {
         $before = $this->workspace;
-        $this->workspace = (int) $record->getAttribute('workspace_id');
+        $this->workspace = $this->canBeEntered ? (int) $record->getAttribute('workspace_id') : $before;
 
         try {
             return $callback();

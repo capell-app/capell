@@ -509,7 +509,7 @@ final class EventSourcedHistoryRelationManager extends RelationManager
                 }
 
                 try {
-                    // The modal showed what a partial version leaves as it is.
+                    // The modal showed what the version leaves as it is, and when its words may never have been published.
                     ApplyRollbackAction::run($page, $record->version, acceptPartial: true);
 
                     // The page editor reloads on this, so its form holds the

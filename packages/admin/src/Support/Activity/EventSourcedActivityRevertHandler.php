@@ -87,8 +87,11 @@ final class EventSourcedActivityRevertHandler implements ActivityRevertHandler
 
         try {
             ApplyRollbackAction::run($model, $version);
-        } catch (RollbackBlocked) {
-            return ActivityRevertResultData::failed('capell-admin::event-sourcing.rollback_blocked');
+        } catch (RollbackBlocked $rollbackBlocked) {
+            // Nobody is asked here, so a version that someone has to see first is left to History.
+            return ActivityRevertResultData::failed(array_column($rollbackBlocked->issues, 'code') === ['partial_version']
+                ? 'capell::message.partial_version'
+                : 'capell-admin::event-sourcing.rollback_blocked');
         }
 
         return ActivityRevertResultData::success('capell-admin::event-sourcing.rollback_done');

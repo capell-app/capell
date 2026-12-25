@@ -96,6 +96,7 @@ it('does not restore part of a page from a version without words, since nobody i
     $result = resolve(EventSourcedActivityRevertHandler::class)->revert(selectionForPage($page, expectPresent($activity)->id));
 
     expect($result->successful)->toBeFalse()
+        ->and(__($result->messageKey))->toBe('This version may hold only part of the page, or words that were never published. Open History on the page to see what it brings back, and restore it there.')
         ->and($page->refresh()->name)->toBe('About us');
 });
 
