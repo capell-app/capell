@@ -233,7 +233,9 @@ A package model with its own `visible_from` and `visible_until` columns, such as
 
 A page type with `url_params` also answers addresses below its own, such as `/events/open-day/2027-05-01`. A model that knows which of those exist implements `Capell\Core\Contracts\AnswersPathsBelow`: Core passes it what follows the record's own address, and answers 404 when it returns false.
 
-A record can be open and stay out of lists: it answers at its address, and no site map, search, sitemap, feed or list of pages names it. The package registers a `Capell\Core\Contracts\PublicRead\KeepsRecordsOutOfLists` for the record's type with `PublicListingRegistry`. Core passes it the ids of a whole list and leaves out the ones it returns.
+A record can be open and stay out of lists: it answers at its address, and no site map, search, sitemap, feed or list of pages names it. The package registers a `Capell\Core\Contracts\PublicRead\KeepsRecordsOutOfLists` for the record's type with `PublicListingRegistry`. Core passes it the ids of a whole list and leaves out the ones it returns. Let it implement `KnowsWhetherRecordsStayOutOfLists` as well, so that search keeps its total and page numbers while no record stays out.
+
+A list on a page that is itself closed to strangers follows the same access check as the page. A package that closes pages with a `Capell\Core\Contracts\PublicRead\PublicPageReadEligibility` adds `EvaluatesPageReadsForVisitor` to it: Core passes the request and a batch of pages, and does not store the list.
 
 ## Naming
 

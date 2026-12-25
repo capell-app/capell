@@ -553,6 +553,16 @@
             "contractTestId": null
         },
         {
+            "id": "core.contract.evaluates-page-reads-for-visitor",
+            "kind": "contract",
+            "identifier": "Capell\\Core\\Contracts\\PublicRead\\EvaluatesPageReadsForVisitor",
+            "ownerPackage": "capell-app/core",
+            "stability": "experimental",
+            "introducedVersion": "1.0.0",
+            "summary": "Optional answer of an eligibility contributor for the visitor who is asking, for lists on a closed page.",
+            "contractTestId": null
+        },
+        {
             "id": "core.contract.evaluates-public-page-read-candidates-individually",
             "kind": "contract",
             "identifier": "Capell\\Core\\Contracts\\PublicRead\\EvaluatesPublicPageReadCandidatesIndividually",
@@ -660,6 +670,16 @@
             "stability": "experimental",
             "introducedVersion": "1.0.0",
             "summary": "Package-owned answer to which open records stay out of public lists.",
+            "contractTestId": null
+        },
+        {
+            "id": "core.contract.knows-whether-records-stay-out-of-lists",
+            "kind": "contract",
+            "identifier": "Capell\\Core\\Contracts\\PublicRead\\KnowsWhetherRecordsStayOutOfLists",
+            "ownerPackage": "capell-app/core",
+            "stability": "experimental",
+            "introducedVersion": "1.0.0",
+            "summary": "Optional cheap answer to whether any record stays out of public lists.",
             "contractTestId": null
         },
         {

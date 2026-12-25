@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace Capell\Core\Support\PublicRead;
 
+use Capell\Core\Contracts\PublicRead\EvaluatesPageReadsForVisitor;
 use Capell\Core\Contracts\PublicRead\FingerprintsPublicReadRules;
 use Capell\Core\Contracts\PublicRead\PublicPageReadEligibility;
 use Capell\Core\Contracts\PublicRead\SchedulesPublicReadTransitions;
 use Capell\Core\Data\PublicRead\PublicPageReadCandidateData;
 use Capell\Core\Support\Registries\AbstractKeyedRegistry;
 use Carbon\CarbonImmutable;
+use Closure;
+use Illuminate\Http\Request;
 use Throwable;
 
 /**
@@ -28,6 +31,9 @@ use Throwable;
  * A list asks allowsMany(), which also leaves out the records that are open
  * but stay out of lists (PublicListingRegistry). Whoever opens one page, at
  * its own address, asks allows() or mayBeRead(), which do not.
+ *
+ * A list on a page that is itself closed to strangers asks allowsManyFor():
+ * what the visitor who is asking may open.
  *
  * @experimental
  *
@@ -87,6 +93,40 @@ final class PublicPageReadEligibilityRegistry extends AbstractKeyedRegistry
         );
     }
 
+    /** Whether a package can answer for one visitor, so that the answer may not be kept for another. */
+    public function answersForVisitors(): bool
+    {
+        return $this->visitorContributors() !== [];
+    }
+
+    /**
+     * Which entries a list on a page that is itself closed to strangers may
+     * hold: those this visitor may open and that do not stay out of lists.
+     * Asks the contributors that can answer for a visitor. While there is one
+     * (answersForVisitors()), the answer may not be stored, and a contributor
+     * that cannot answer for a visitor is asked as for everybody.
+     *
+     * @param  list<PublicPageReadCandidateData>  $candidates
+     * @return list<bool> one decision per candidate, in order
+     */
+    public function allowsManyFor(Request $visitor, array $candidates): array
+    {
+        $candidates = array_values($candidates);
+        $listed = resolve(PublicListingRegistry::class)->mayBeListed($candidates);
+
+        return array_map(
+            static fn (bool $mayBeRead, bool $mayBeListed): bool => $mayBeRead && $mayBeListed,
+            $this->decide(
+                $candidates,
+                $this->answersForVisitors() ? array_values($this->allItems()) : [],
+                static fn (PublicPageReadEligibility $contributor, array $evaluated): array => $contributor instanceof EvaluatesPageReadsForVisitor
+                    ? $contributor->areReadableBy($visitor, $evaluated)
+                    : $contributor->arePubliclyReadable($evaluated),
+            ),
+            $listed,
+        );
+    }
+
     /**
      * Whether each page may be opened at its address, in a list or not.
      *
@@ -95,60 +135,11 @@ final class PublicPageReadEligibilityRegistry extends AbstractKeyedRegistry
      */
     public function mayBeRead(array $candidates): array
     {
-        $candidates = array_values($candidates);
-
-        if ($candidates === []) {
-            return [];
-        }
-
-        if (! $this->hasContributors()) {
-            return array_fill(0, count($candidates), true);
-        }
-
-        // Whatever is built from these decisions may be cached only while they hold.
-        $consulted = resolve(PublicReadResponseStamps::class);
-
-        foreach ($candidates as $candidate) {
-            $consulted->record($candidate->siteId);
-        }
-
-        // Rules whose revision cannot be read cannot be trusted to be current.
-        if (resolve(PublicReadEligibilityRevision::class)->current() === null) {
-            return array_fill(0, count($candidates), false);
-        }
-
-        $absolute = $this->absoluteCandidates($candidates);
-        $decisions = array_map(static fn (?PublicPageReadCandidateData $candidate): bool => $candidate instanceof PublicPageReadCandidateData, $absolute);
-        $indexes = array_keys(array_filter($absolute, static fn (?PublicPageReadCandidateData $candidate): bool => $candidate instanceof PublicPageReadCandidateData));
-
-        if ($indexes === []) {
-            return $decisions;
-        }
-
-        /** @var list<PublicPageReadCandidateData> $evaluated */
-        $evaluated = array_values(array_filter($absolute, static fn (?PublicPageReadCandidateData $candidate): bool => $candidate instanceof PublicPageReadCandidateData));
-
-        foreach ($this->allItems() as $eligibility) {
-            try {
-                $answers = $eligibility->arePubliclyReadable($evaluated);
-            } catch (Throwable $throwable) {
-                report($throwable);
-
-                return array_fill(0, count($candidates), false);
-            }
-
-            if (count($answers) !== count($evaluated)) {
-                return array_fill(0, count($candidates), false);
-            }
-
-            foreach (array_values($answers) as $position => $answer) {
-                if ($answer !== true) {
-                    $decisions[$indexes[$position]] = false;
-                }
-            }
-        }
-
-        return array_values($decisions);
+        return $this->decide(
+            array_values($candidates),
+            array_values($this->allItems()),
+            static fn (PublicPageReadEligibility $eligibility, array $evaluated): array => $eligibility->arePubliclyReadable($evaluated),
+        );
     }
 
     /**
@@ -199,6 +190,79 @@ final class PublicPageReadEligibilityRegistry extends AbstractKeyedRegistry
         }
 
         return $next;
+    }
+
+    /** @return list<EvaluatesPageReadsForVisitor> */
+    private function visitorContributors(): array
+    {
+        return array_values(array_filter(
+            $this->allItems(),
+            static fn (PublicPageReadEligibility $eligibility): bool => $eligibility instanceof EvaluatesPageReadsForVisitor,
+        ));
+    }
+
+    /**
+     * @template TContributor of object
+     *
+     * @param  list<PublicPageReadCandidateData>  $candidates
+     * @param  list<TContributor>  $contributors
+     * @param  Closure(TContributor, list<PublicPageReadCandidateData>): list<bool>  $ask
+     * @return list<bool> one decision per candidate, in order
+     */
+    private function decide(array $candidates, array $contributors, Closure $ask): array
+    {
+        if ($candidates === []) {
+            return [];
+        }
+
+        if ($contributors === []) {
+            return array_fill(0, count($candidates), true);
+        }
+
+        // Whatever is built from these decisions may be cached only while they hold.
+        $consulted = resolve(PublicReadResponseStamps::class);
+
+        foreach ($candidates as $candidate) {
+            $consulted->record($candidate->siteId);
+        }
+
+        // Rules whose revision cannot be read cannot be trusted to be current.
+        if (resolve(PublicReadEligibilityRevision::class)->current() === null) {
+            return array_fill(0, count($candidates), false);
+        }
+
+        $absolute = $this->absoluteCandidates($candidates);
+        $decisions = array_map(static fn (?PublicPageReadCandidateData $candidate): bool => $candidate instanceof PublicPageReadCandidateData, $absolute);
+        $indexes = array_keys(array_filter($absolute, static fn (?PublicPageReadCandidateData $candidate): bool => $candidate instanceof PublicPageReadCandidateData));
+
+        if ($indexes === []) {
+            return $decisions;
+        }
+
+        /** @var list<PublicPageReadCandidateData> $evaluated */
+        $evaluated = array_values(array_filter($absolute, static fn (?PublicPageReadCandidateData $candidate): bool => $candidate instanceof PublicPageReadCandidateData));
+
+        foreach ($contributors as $contributor) {
+            try {
+                $answers = $ask($contributor, $evaluated);
+            } catch (Throwable $throwable) {
+                report($throwable);
+
+                return array_fill(0, count($candidates), false);
+            }
+
+            if (count($answers) !== count($evaluated)) {
+                return array_fill(0, count($candidates), false);
+            }
+
+            foreach (array_values($answers) as $position => $answer) {
+                if ($answer !== true) {
+                    $decisions[$indexes[$position]] = false;
+                }
+            }
+        }
+
+        return array_values($decisions);
     }
 
     /**

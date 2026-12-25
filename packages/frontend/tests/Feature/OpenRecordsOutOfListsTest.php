@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Capell\Core\Actions\PublicRead\PageUrlIsPubliclyReadableAction;
 use Capell\Core\Contracts\Agent\AgentPageSearch;
 use Capell\Core\Contracts\PublicRead\KeepsRecordsOutOfLists;
+use Capell\Core\Contracts\PublicRead\KnowsWhetherRecordsStayOutOfLists;
 use Capell\Core\Data\Agent\AgentSearchResultData;
 use Capell\Core\Data\PublicRead\PublicPageReadCandidateData;
 use Capell\Core\Models\Page;
@@ -71,6 +72,52 @@ function keepOutOfLists(array $kept, bool $fails = false, string $type = 'page')
 
     return $records;
 }
+
+it('says whether any record stays out of lists, and says yes when a type cannot tell', function (): void {
+    $any = static function (?int $siteId = null): bool {
+        app()->forgetScopedInstances();
+
+        return resolve(PublicListingRegistry::class)->anyStayOutOfLists($siteId);
+    };
+    expect($any())->toBeFalse();
+
+    $records = new class implements KeepsRecordsOutOfLists, KnowsWhetherRecordsStayOutOfLists
+    {
+        /** @var list<int> */
+        public array $sites = [];
+
+        public bool $fails = false;
+
+        public function pageableType(): string
+        {
+            return 'test-record';
+        }
+
+        public function keptOutOfLists(array $ids): array
+        {
+            return [];
+        }
+
+        public function anyStayOutOfLists(?int $siteId = null): bool
+        {
+            throw_if($this->fails, RuntimeException::class, 'The answer cannot be read.');
+
+            return $siteId === null ? $this->sites !== [] : in_array($siteId, $this->sites, true);
+        }
+    };
+    resolve(PublicListingRegistry::class)->register($records);
+    expect($any())->toBeFalse();
+
+    $records->sites = [7];
+    expect([$any(), $any(7), $any(8)])->toBe([true, true, false]);
+
+    $records->fails = true;
+    expect($any(8))->toBeTrue();
+
+    $records->fails = false;
+    keepOutOfLists([]);
+    expect($any(8))->toBeTrue();
+});
 
 it('opens a record that stays out of lists at its own address, and names it in none', function (): void {
     ['domain' => $domain, 'quiet' => $quiet] = siteWithAPageOutOfLists();
