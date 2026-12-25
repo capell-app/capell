@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Filament\Components\Forms\Page;
 
+use Capell\Admin\Actions\Pages\BuildPageRelationshipCountsAction;
 use Capell\Admin\Contracts\Extenders\PageTableExtender;
 use Capell\Admin\Data\Configurators\ConfiguratorContextData;
 use Capell\Admin\Filament\Components\Forms\SlugInput;
@@ -11,6 +12,7 @@ use Capell\Admin\Filament\Components\Forms\TitleWithSlugInput as BaseTitleWithSl
 use Capell\Admin\Filament\Components\Forms\TranslationLanguageSelect;
 use Capell\Admin\Filament\Contracts\HasPageResource;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
+use Capell\Admin\Filament\Resources\PageUrls\PageUrlResource;
 use Capell\Admin\Support\Filament\RawState;
 use Capell\Admin\Support\Pages\AutomaticPageAddress;
 use Capell\Admin\Support\Pages\VisitorAccess;
@@ -245,6 +247,7 @@ class TitleWithSlugInput
                     urlVisitLinkVisible: fn (?Translation $record, LivewireComponent $livewire): bool => self::visitorsCanOpen($record, $livewire),
                     // urlVisitLinkIcon: 'heroicon-o-eye'
                     required: fn (Component $component): bool => TranslationsRepeater::requiresTitleFor($component),
+                    otherAddresses: fn (?Translation $record): ?array => self::otherAddresses($record),
                 )
                     ->label(__('capell-admin::form.title'))
                     ->extraFieldWrapperAttributes([
@@ -312,6 +315,26 @@ class TitleWithSlugInput
     private static function resolveExtenderActions(): array
     {
         return resolve(AdminSchemaExtensionPipeline::class)->pageTitleActions();
+    }
+
+    /**
+     * The address in this box is one of the page's. The others are those of its other languages and the old ones that lead here.
+     *
+     * @return array{count: int, url: string}|null
+     */
+    private static function otherAddresses(?Translation $translation): ?array
+    {
+        $page = $translation?->translatable;
+
+        if (! $page instanceof Model || ! $page instanceof Pageable || ! PageUrlResource::canAccess()) {
+            return null;
+        }
+
+        $addresses = BuildPageRelationshipCountsAction::run($page);
+
+        return $addresses->urlCount > 1 && $addresses->pageUrlsUrl !== null
+            ? ['count' => $addresses->urlCount - 1, 'url' => $addresses->pageUrlsUrl]
+            : null;
     }
 
     private static function visitorsCanOpen(?Translation $translation, LivewireComponent $livewire): bool

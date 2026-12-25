@@ -27,7 +27,7 @@ Plain-English definitions for everyday content work.
 | Layout | The template a page renders into. Changing a layout changes every page that uses it. |
 | Theme | The look of a site: templates, styles and assets. Chosen on the **Themes** screen. |
 | Theme Library | The table of installed themes, on **Themes** under **For developers**. See [Theme Library](../admin/theme-library.md). |
-| Page history | The recorded versions of a page. Compare any two, preview a rollback, then roll backward or forward without erasing history. Not a backup. See [Page history and rollback](../development/page-event-history.md). |
+| Page history | The recorded versions of a page, under **More**, **History** in the page editor. See what each one changed and what a restore would change, then restore an earlier or a later one without erasing history. Not a backup. See [Page history and rollback](../development/page-event-history.md). |
 | Clear all site caches | The action in the admin top bar's **Tools** menu (shown to global administrators) that refreshes cached pages and settings after a change that did not appear on the public site. |
 | Peek | An optional package that previews an unsaved snapshot of the editor through the real theme. |
 | Scratch recovery | Restoring an editor form from the last unsaved draft the admin kept for you. |

@@ -502,7 +502,9 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
         return Livewire::make(PublishStatusPanel::class, [
             'recordClass' => Page::class,
             'recordId' => (int) ($record instanceof Model ? $record->getKey() : 0),
-        ]);
+        ])
+            // A page in the bin has nothing to publish: it is restored first. The panel does not find it.
+            ->visible(static fn (?Model $record): bool => ! $record instanceof Model || ! method_exists($record, 'trashed') || ! $record->trashed());
     }
 
     protected function scratchDraftPanel(Schema $schema): Livewire

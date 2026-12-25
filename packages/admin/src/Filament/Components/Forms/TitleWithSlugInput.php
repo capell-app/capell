@@ -71,6 +71,9 @@ class TitleWithSlugInput
 
         // Whether the title and slug are required, when that depends on the form
         ?Closure $required = null,
+
+        // How many more addresses there are, and where they are listed
+        ?Closure $otherAddresses = null,
     ): FusedGroup {
         $fieldTitle ??= 'title';
         $fieldSlug ??= 'slug';
@@ -172,6 +175,7 @@ class TitleWithSlugInput
             ->slugInputBaseUrl($urlHost)
             ->slugInputShowUrl($urlHostVisible)
             ->slugInputSlugLabelPostfix($slugLabelPostfix)
+            ->slugInputOtherAddresses($otherAddresses)
             ->slugInputHelperText(fn (SlugInput $component): ?string => $component->getReadOnly() ? (string) __('capell-admin::form.slug_lock_helper') : null)
 
             // Default TextInput methods

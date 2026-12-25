@@ -19,6 +19,9 @@ use Livewire\Component;
  */
 final class ArrangeHeaderActions
 {
+    /** A long menu scrolls inside itself, so its last entry is never below the bottom of the window. */
+    public const string MENU_MAX_HEIGHT = 'max(12rem, calc(100dvh - 14rem))';
+
     /** Actions that are the main job of the page when they are offered. */
     private const array PRIMARY_NAMES = ['save', 'create'];
 
@@ -49,7 +52,13 @@ final class ArrangeHeaderActions
             array_filter($visible, static fn (Action|ActionGroup $action): bool => $action !== $primary),
         ));
 
-        usort($menu, static fn (Action|ActionGroup $a, Action|ActionGroup $b): int => self::isDanger($a) <=> self::isDanger($b));
+        // Delete last, and apart from the rest: a group of its own draws a line above it.
+        $dangerous = array_values(array_filter($menu, self::isDanger(...)));
+        $others = array_values(array_filter($menu, static fn (Action|ActionGroup $action): bool => ! self::isDanger($action)));
+
+        if ($others !== [] && $dangerous !== []) {
+            $menu = [...$others, ActionGroup::make($dangerous)->dropdown(false)];
+        }
 
         $group = ActionGroup::make($menu)
             ->label(__('capell-admin::button.more'))
@@ -58,6 +67,7 @@ final class ArrangeHeaderActions
             ->icon(Heroicon::ChevronDown)
             ->iconPosition(IconPosition::After)
             ->dropdownPlacement('bottom-end')
+            ->dropdownMaxHeight(self::MENU_MAX_HEIGHT)
             ->livewire($livewire);
 
         return $primary instanceof Action ? [$primary, $group] : [$group];

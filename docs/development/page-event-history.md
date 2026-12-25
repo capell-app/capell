@@ -149,6 +149,29 @@ The contributor names its snapshot section with `key()`, captures its rows from 
 
 Revisions recorded before a contributor was installed have no section for it. Rolling back to one leaves that contributor's current state as it is, and the preview does not list it as removed. A contributor that changes the shape of its section must keep restoring every shape it has written.
 
+### Naming the fields of a package
+
+History shows each changed field under its label in the form. Core knows its own labels. A field without a name is read from its key, so `hero_text` becomes "Hero text", and a setting that only appeared goes under **Technical details**. To give your fields their own labels, tag a `NamesChangedFields`:
+
+```php
+use Capell\Admin\Contracts\Activity\NamesChangedFields;
+use Capell\Core\Models\Page;
+
+final class PackageFieldNames implements NamesChangedFields
+{
+    public function changedFieldNames(string $modelClass): array
+    {
+        return $modelClass === Page::class
+            ? ['translations.meta.hero' => __('package::form.hero_text'), 'meta.show_hero' => __('package::form.show_hero')]
+            : [];
+    }
+}
+
+$this->app->tag([PackageFieldNames::class], NamesChangedFields::TAG);
+```
+
+A path that starts with `translations.` is a field each language has, and is shown with the words of the page. Any other path is a setting. The same names are used for the activity of sites, layouts and other records.
+
 ## Adding a Rollback Validator
 
 Packages should validate relationships they own without changing `RollbackService`:
