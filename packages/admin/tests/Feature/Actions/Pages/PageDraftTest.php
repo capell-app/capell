@@ -19,6 +19,8 @@ use Capell\Core\Support\TableName;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Notifications\DatabaseNotification;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Features\SupportFileUploads\FileUploadConfiguration;
@@ -129,6 +131,19 @@ it('cleans up a draft whose page went without a word, and keeps one whose extens
     PruneEditorScratchDraftsAction::run();
 
     expect(PageDraft::query()->pluck('record_type')->all())->toBe(['switched_off_record']);
+});
+
+it('leaves the drafts of records whose key is not a number alone, because PostgreSQL refuses to compare them', function (): void {
+    PageDraft::query()->create([
+        'site_id' => $this->desk->site->id, 'record_type' => DatabaseNotification::class, 'record_id' => 7,
+        'revision' => fake()->uuid(), 'parts' => $this->desk->twoParts(), 'saved_at' => now(),
+    ]);
+    DB::enableQueryLog();
+
+    PruneEditorScratchDraftsAction::run();
+
+    expect(collect(DB::getQueryLog())->pluck('query')->filter(static fn (string $query): bool => str_contains($query, 'from "notifications"'))->all())->toBe([])
+        ->and(PageDraft::query()->count())->toBe(1);
 });
 
 it('keeps the copy of a picture in the text for as long as a draft uses it', function (): void {

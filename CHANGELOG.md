@@ -7,6 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- Cleaning up old page drafts leaves records alone whose key is not a number, which PostgreSQL refused to compare.
 - The search in the admin finds Themes by "color" too, and says which field a result shows ("Site: Barn") when it lists screens above it.
 - A social link of a kind that Capell does not know, or a new one that is still empty, no longer stops the site's form with an error.
 - A page that was taken off the site can be given a day to come back: Schedule is offered for it again, in the editor and in the publishing panel.
