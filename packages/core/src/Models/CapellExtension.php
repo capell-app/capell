@@ -84,6 +84,16 @@ class CapellExtension extends Model
         'provider_recovery_events',
     ];
 
+    /**
+     * Whether the extension waits to be turned on again after a provider failed. A row read from a table that does not
+     * have the column yet has no answer, and that holds nothing back. Any recorded answer but healthy does.
+     */
+    public function heldBackByRecovery(): bool
+    {
+        return array_key_exists('provider_recovery_state', $this->getAttributes())
+            && $this->provider_recovery_state !== ExtensionProviderRecoveryStateEnum::Healthy;
+    }
+
     #[Override]
     protected static function booted(): void
     {

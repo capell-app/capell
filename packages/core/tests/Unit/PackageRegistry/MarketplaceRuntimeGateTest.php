@@ -212,13 +212,13 @@ it('still stops an install whose receipt was altered or revoked', function (?str
     'revoked status' => ['revoked', validInstalledReceipt(...), 'revoked'],
 ]);
 
-it('stops an extension for a recorded quarantine only, not for a table from before the column', function (?ExtensionProviderRecoveryStateEnum $state, bool $allowed): void {
-    $extension = new CapellExtension(['composer_name' => 'acme/reports', 'name' => 'Reports', 'status' => ExtensionStatusEnum::Enabled]);
-    $extension->setAttribute('provider_recovery_state', $state);
+it('lets a table from before the recovery column pass, and nothing else that is not recorded as healthy', function (array $recorded, bool $allowed): void {
+    $extension = (new CapellExtension)->newFromBuilder(['composer_name' => 'acme/reports', 'name' => 'Reports', 'status' => ExtensionStatusEnum::Enabled->value, 'is_paid_marketplace_extension' => 0, 'marketplace_runtime_status' => null, 'marketplace_runtime_allowed' => 1, 'marketplace_runtime_reason' => null, ...$recorded]);
 
     expect(ResolveExtensionRuntimeGateAction::run($extension)->allowed)->toBe($allowed);
 })->with([
-    'no column yet' => [null, true],
-    'healthy' => [ExtensionProviderRecoveryStateEnum::Healthy, true],
-    'quarantined' => [ExtensionProviderRecoveryStateEnum::Quarantined, false],
+    'no column yet' => [[], true],
+    'healthy' => [['provider_recovery_state' => ExtensionProviderRecoveryStateEnum::Healthy->value], true],
+    'quarantined' => [['provider_recovery_state' => ExtensionProviderRecoveryStateEnum::Quarantined->value], false],
+    'an empty answer' => [['provider_recovery_state' => null], false],
 ]);

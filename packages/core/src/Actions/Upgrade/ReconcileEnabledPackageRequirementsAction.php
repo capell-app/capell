@@ -10,7 +10,6 @@ use Capell\Core\Actions\InstallPackageAction;
 use Capell\Core\Data\PackageData;
 use Capell\Core\Data\PackageRequirementData;
 use Capell\Core\Data\UpgradeRunOptions;
-use Capell\Core\Enums\ExtensionProviderRecoveryStateEnum;
 use Capell\Core\Enums\ExtensionStatusEnum;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\CapellExtension;
@@ -122,7 +121,7 @@ final class ReconcileEnabledPackageRequirementsAction
 
                 $extension = $this->extension($requirement);
                 if ($extension instanceof CapellExtension && (in_array($extension->status, [ExtensionStatusEnum::Failed, ExtensionStatusEnum::Installing], true)
-                    || $extension->provider_recovery_state === ExtensionProviderRecoveryStateEnum::Quarantined
+                    || $extension->heldBackByRecovery()
                     || resolve(ExtensionLifecycleRepository::class)->runtimeGateAllows($requirement, CapellCore::getPackages(withoutCore: false)) === false)) {
                     throw new RuntimeException(__('capell-core::package-requirements.manual_required', $repair->toArray()));
                 }

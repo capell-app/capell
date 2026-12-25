@@ -7,7 +7,6 @@ namespace Capell\Core\Actions;
 use Capell\Core\Actions\Marketplace\VerifyExtensionActivationAction;
 use Capell\Core\Contracts\Marketplace\ExtensionEntitlements;
 use Capell\Core\Data\ExtensionRuntimeGateData;
-use Capell\Core\Enums\ExtensionProviderRecoveryStateEnum;
 use Capell\Core\Models\CapellExtension;
 use Capell\Core\Support\Marketplace\ExtensionCommercialPolicy;
 use Lorisleiva\Actions\Concerns\AsFake;
@@ -29,8 +28,7 @@ final class ResolveExtensionRuntimeGateAction
         $status = $extension->marketplace_runtime_status;
         $protected = $this->policy->requiresAuthorisation($extension->composer_name, $extension);
 
-        // A table from before this column has no answer. Only a recorded quarantine stops an extension.
-        if ($extension->provider_recovery_state === ExtensionProviderRecoveryStateEnum::Quarantined) {
+        if ($extension->heldBackByRecovery()) {
             return ExtensionRuntimeGateData::blocked('provider_quarantined');
         }
 
