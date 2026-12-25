@@ -178,7 +178,9 @@ it('lets the nearest page that takes parameters answer, and passes over one that
 it('404s a path below a draft, a closed page or a page of a disabled type', function (Closure $close): void {
     [$site, $language] = failClosedSite();
     $page = failClosedPage($site, $language, '/events/talk', ['date' => UrlParamTypeEnum::String->value]);
-    $close($page);
+    // Opened once, so that the page is remembered from when visitors could read it.
+    expect(failClosedResolve($site, $language, '/events/talk/2027-05-02')->isErrorPage)->toBeFalse();
+    Page::withoutEvents(fn (): bool => $close($page));
 
     expect(failClosedResolve($site, $language, '/events/talk/2027-05-01')->isErrorPage)->toBeTrue();
 })->with([

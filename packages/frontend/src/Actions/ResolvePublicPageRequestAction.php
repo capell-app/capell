@@ -652,7 +652,9 @@ final class ResolvePublicPageRequestAction
                 'pageable',
                 $publicPageableMorphTypes,
                 fn (BuilderContract $pageableQuery): BuilderContract => $pageableQuery
-                    ->whereHas('blueprint', fn (BuilderContract $blueprintQuery): BuilderContract => $blueprintQuery->enabled()),
+                    ->whereHas('blueprint', fn (BuilderContract $blueprintQuery): BuilderContract => $blueprintQuery->enabled())
+                    // Asked here as well as on loading, because a page that was open a moment ago can still be remembered as open.
+                    ->publishedDate(),
             )
             ->first();
 
