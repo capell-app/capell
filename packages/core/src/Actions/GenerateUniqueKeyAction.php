@@ -24,9 +24,17 @@ class GenerateUniqueKeyAction
         $key = $base;
 
         while ($model->newQuery()->where('key', $key)->exists()) {
-            $key = IncrementNameAction::run($key, '-');
+            $key = $this->next($key);
         }
 
         return $key;
+    }
+
+    /** "default", "default-2", "default-3": letters, numbers and dashes only, as the forms ask of a key. */
+    private function next(string $key): string
+    {
+        return preg_match('/^(.+)-(\d{1,9})$/', $key, $matches) === 1
+            ? sprintf('%s-%d', $matches[1], (int) $matches[2] + 1)
+            : $key . '-2';
     }
 }

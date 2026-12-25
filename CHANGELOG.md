@@ -7,6 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- A copied layout, theme or page type can be saved. Its key became "default (2)", which the form refuses; it is now "default-2".
 - An email about somebody's account (invitation, two-factor reminder, sign-in link, password reset, password changed) goes out in the site's own language when the reader has chosen none. It used the language of the person who sent it.
 - Saving a theme keeps the stored settings that the theme form does not show: header and footer colours, dividers, the sticky header, the dark mode switch, the colour list and the fonts chosen in setup. One save used to delete them.
 - Unsaved changes in the page form no longer disappear after seven days. They stay until they are published or deleted.
