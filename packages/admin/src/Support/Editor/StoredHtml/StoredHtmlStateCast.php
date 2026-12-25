@@ -23,22 +23,30 @@ final class StoredHtmlStateCast extends RichEditorStateCast
     #[Override]
     public function set(mixed $state): array
     {
-        if ($state instanceof Htmlable) {
-            $state = $state->toHtml();
-        }
+        $state = $state instanceof Htmlable ? $state->toHtml() : $state;
 
         if (! is_string($state) || json_validate($state)) {
-            return StoredHtmlDocument::fit(parent::set($state));
+            return $this->read($state);
         }
 
         // PHP's HTML reader puts text that starts a page in a paragraph of its own, unless something is around it.
-        $document = StoredHtmlDocument::fit(parent::set('<div>' . $state . '</div>'));
+        $document = $this->read('<div>' . $state . '</div>');
 
         if ($this->richEditor->isJson()) {
             return $document;
         }
 
         return StoredHtmlDocument::remember($document, $state, $this->html($document));
+    }
+
+    /**
+     * The text in the form the editor asks for, without a note of how it was written.
+     *
+     * @return array<string, mixed>
+     */
+    public function read(mixed $state): array
+    {
+        return StoredHtmlDocument::fit(parent::set($state));
     }
 
     /** @return string|array<string, mixed> */

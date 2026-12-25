@@ -42,6 +42,19 @@ class RichEditor extends Forms\Components\RichEditor
         );
     }
 
+    /** Text that arrives while the form is open is not stored text, so the editor writes it. */
+    #[Override]
+    public function callAfterStateUpdated(bool $shouldBubbleToParents = true): static
+    {
+        $state = $this->getRawState();
+
+        if (is_string($state)) {
+            $this->rawState(new StoredHtmlStateCast($this)->read($state));
+        }
+
+        return parent::callAfterStateUpdated($shouldBubbleToParents);
+    }
+
     /** The largest photo that would really arrive, whichever of the site's limits is the smallest. */
     #[Override]
     public function getFileAttachmentsMaxSize(): int

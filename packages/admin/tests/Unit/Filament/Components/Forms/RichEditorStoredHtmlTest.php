@@ -162,6 +162,23 @@ it('keeps stored text when a form reads its text box twice on save', function ()
         ->and(array_values($editor->getStateToDehydrate('<p class="made-up">Hello</p>'))[0])->toBe('<p>Hello</p>');
 });
 
+it('writes text that arrives while the form is open by the rules of the editor', function (): void {
+    $editor = storedHtmlEditor();
+    $editor->rawState('<p class="intro">Hello <span data-made-up="1">there</span></p>');
+    $editor->callAfterStateUpdated();
+
+    $document = $editor->getRawState();
+
+    expect($document)->toBeArray()
+        ->and(json_encode($document))->not->toContain('"stored"')
+        ->and(saveStoredHtml($document))->toBe('<p>Hello there</p>');
+
+    $editor->rawState('Fish & chips');
+    $editor->callAfterStateUpdated();
+
+    expect(saveStoredHtml($editor->getRawState()))->toBe('<p>Fish &amp; chips</p>');
+});
+
 it('does not run the words of two blocks together', function (): void {
     $document = openStoredHtml('<div>One</div><div>Two</div>');
 
