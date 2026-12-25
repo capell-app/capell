@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Actions\Themes;
 
+use Capell\Admin\Data\Themes\ThemeChangeNoteData;
 use Capell\Admin\Data\Themes\ThemeLibraryCardData;
 use Capell\Admin\Data\Themes\ThemesScreenData;
 use Capell\Admin\Filament\Resources\Themes\Tables\ThemesTable;
@@ -57,6 +58,12 @@ final class ResolveThemesScreenAction
             others: array_values($others),
             homePictureUrl: $this->homePictureUrl($site, $current),
             canSwitch: $canSwitch,
+            notes: $site instanceof Site && $current instanceof ThemeLibraryCardData
+                ? array_values(array_filter(
+                    ResolveThemeChangeNotesAction::run($current->themeKey, [(int) $site->getKey()]),
+                    static fn (ThemeChangeNoteData $note): bool => $note->remains,
+                ))
+                : [],
         );
     }
 

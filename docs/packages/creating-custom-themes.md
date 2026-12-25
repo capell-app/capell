@@ -227,6 +227,15 @@ Register it from the package service provider:
 $this->app->tag(AgencyLaunchThemeEditorExtension::class, ThemeEditorExtension::TAG);
 ```
 
+## Notes About A Change Of Theme
+
+A package that knows what a change of theme does to somebody's pages can say so on
+the Themes screen. Implement `Capell\Admin\Contracts\Themes\ThemeChangeNoteProvider`
+and tag it with `ThemeChangeNoteProvider::TAG`. The window that asks whether to switch
+shows each `ThemeChangeNoteData`: a sentence, and one line for each thing it is about.
+A note with `remains: true` also stands under the theme in use, for as long as the
+provider returns it for that theme.
+
 ## Public Theme Views
 
 While a theme is live, its `resources/views` directory is read for every

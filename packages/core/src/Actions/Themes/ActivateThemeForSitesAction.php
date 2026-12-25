@@ -43,9 +43,11 @@ final class ActivateThemeForSitesAction
             $theme->forceFill(['status' => true])->save();
 
             if ($siteIds !== []) {
+                // One by one, so that everything that follows a site's theme hears of the change.
                 Site::query()
                     ->whereKey($siteIds)
-                    ->update(['theme_id' => $theme->getKey()]);
+                    ->get()
+                    ->each(static fn (Site $site): bool => $site->forceFill(['theme_id' => $theme->getKey()])->save());
 
                 event(new FrontendSurrogateKeysInvalidated(
                     array_map(fn (int $siteId): string => 'site-' . $siteId, $siteIds),

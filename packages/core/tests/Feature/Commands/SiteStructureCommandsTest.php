@@ -107,6 +107,21 @@ it('activates an installed theme for the only site', function (): void {
         ->and($theme->refresh()->status)->toBeTrue();
 });
 
+it('saves each site, so that what follows the theme of a site hears of the change', function (): void {
+    $site = Site::factory()->create();
+    $theme = Theme::factory()->create(['key' => 'aurora', 'name' => 'Aurora']);
+    $heard = [];
+    Event::listen('eloquent.saved: ' . Site::class, function (Site $saved) use (&$heard): void {
+        if ($saved->wasChanged('theme_id')) {
+            $heard[$saved->getKey()] = $saved->theme_id;
+        }
+    });
+
+    artisanCommand('capell:theme:activate', ['theme' => 'aurora'])->assertExitCode(Command::SUCCESS);
+
+    expect($heard)->toBe([$site->getKey() => $theme->getKey()]);
+});
+
 it('keeps the colours and header settings of a theme that already exists', function (): void {
     Site::factory()->default()->create();
     $theme = Theme::factory()->create(['key' => 'aurora', 'name' => 'Aurora']);
