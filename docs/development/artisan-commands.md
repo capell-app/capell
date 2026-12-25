@@ -181,7 +181,7 @@ php artisan capell:theme:doctor equidynamics --json
 
 ### `capell:extension-install`
 
-Runs install workflows for extension packages that are already present in Composer.
+Runs install workflows for extension packages that are already present in Composer, then the setup each one declares, such as Blog's article type and pages. The setup runs once, for an extension that is new to the site. If it does not finish, the command says so and exits non-zero, Site Health names the extension (`core.extension-setup`), and running the same command again finishes it. An extension that was removed earlier and left its content keeps that content as it is; to run its setup on purpose, add `--include-installed --setup`. That can change pages, layouts and menus.
 
 ```bash
 php artisan capell:extension-install
@@ -194,6 +194,7 @@ php artisan capell:extension-install --all --dry-run
 | `extension`           | Package name to install; omit to choose interactively                            |
 | `--all`               | Install every extension not already marked installed                             |
 | `--include-installed` | Re-run install workflow for an installed extension                               |
+| `--setup`             | Run the setup also for an extension that was here before                         |
 | `--dry-run`           | Show the install plan without running commands                                   |
 | `--url=`              | Forward a site URL to packages that declare a URL install param                  |
 | `--languages=*`       | Forward language values to packages that declare language params                 |
@@ -553,7 +554,7 @@ Five of those relate directly to hosting:
 | `core.backup.database-binaries` | Backups are enabled but `mysqldump`/`pg_dump` cannot be found for the active connection                                                                                                                        |
 | `core.cache.shared-store`       | The cache store is `file`, `array`, or `null` — fine on one server, unsafe behind a load balancer                                                                                                              |
 | `core.hosting.platform`         | Reports the detected platform and release-root mode; warns on a `mutable` release root on Laravel Cloud, `QUEUE_CONNECTION=sync` in production, or no scheduler heartbeat in the last 15 minutes in production |
-| `core.queue.worker`             | In production, no worker has taken Capell's heartbeat job from a monitored queue in the last 15 minutes while the scheduler is running, or, on the `database` driver, a job has waited more than 15 minutes    |
+| `core.queue.worker`             | In production, no worker has taken Capell's heartbeat job from a monitored queue in the last 15 minutes while the scheduler is running, or, on the `database` driver, a job has waited more than 15 minutes. Also warns when a worker is within 32 MB of its `--memory` limit |
 
 `core.cache.shared-store` is a warning by design: single-node installs on the file driver are fully supported. See [web server configuration](../operations/web-server.md#multiple-nodes). `core.hosting.platform` and `core.queue.worker` are also warnings, because each hazard stops background work rather than page rendering. The scheduler sends the queue heartbeat jobs every five minutes to each queue in `CAPELL_HEALTH_QUEUES` (comma-separated, `queue` or `connection:queue`; empty means the default connection's queue), so a stopped scheduler is reported by `core.hosting.platform` alone. See [Deploy on Laravel Cloud](../operations/deploy-on-laravel-cloud.md).
 

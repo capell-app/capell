@@ -123,7 +123,7 @@ Start with the affected row in **Package Operations**. Copy its redacted diagnos
 Marketplace jobs use a named queue. Run the exact command reported by readiness; the default is:
 
 ```bash
-php artisan queue:work --queue=capell-marketplace
+php artisan queue:work --queue=capell-marketplace --memory=512
 ```
 
 Keep the worker supervised. Confirm its heartbeat appears and that the queue connection's `retry_after` is greater than the Marketplace job timeout. See [Marketplace hosting](marketplace-hosting.md#queue-worker).

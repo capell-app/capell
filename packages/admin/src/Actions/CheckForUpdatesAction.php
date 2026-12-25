@@ -4,51 +4,55 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Actions;
 
-use Capell\Admin\Actions\Upgrade\CheckCapellApiForUpdatesAction;
-use Capell\Core\Actions\Upgrade\ResolveInstalledComposerVersionsAction;
-use Capell\Core\Facades\CapellCore;
-use Capell\Core\Support\Json\JsonCodec;
-use Capell\Core\Support\TableName;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
+use Capell\Admin\Actions\Upgrade\CheckPackagistForUpdatesAction;
+use Capell\Admin\Settings\AdminSettings;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
+use Throwable;
 
+/**
+ * Nothing leaves the site until its owner has agreed: in Settings, in the configuration, or by pressing the button
+ * that says what is asked.
+ */
 class CheckForUpdatesAction
 {
     use AsFake;
     use AsObject;
 
-    private const string UPDATE_ADVISORY_SNAPSHOTS_TABLE = 'marketplace_update_advisory_snapshots';
-
-    public function handle(): bool
+    public static function isTurnedOn(): bool
     {
-        if (CheckCapellApiForUpdatesAction::run()) {
-            return true;
+        $configured = self::configuredChoice();
+
+        if ($configured !== null) {
+            return $configured;
         }
 
-        $this->recordLocalUpdateCheck();
-
-        return true;
+        try {
+            return AdminSettings::instance()->check_for_updates;
+        } catch (Throwable) {
+            // The setting is not stored until capell:upgrade has run.
+            return false;
+        }
     }
 
-    private function recordLocalUpdateCheck(): void
+    /** What the configuration decides, or null when the setting does. */
+    public static function configuredChoice(): ?bool
     {
-        if (! Schema::hasTable(TableName::resolve(self::UPDATE_ADVISORY_SNAPSHOTS_TABLE))) {
-            return;
+        $configured = config('capell-admin.upgrades.api_enabled');
+
+        return $configured === null || $configured === ''
+            ? null
+            : filter_var($configured, FILTER_VALIDATE_BOOL, FILTER_NULL_ON_FAILURE);
+    }
+
+    public function handle(bool $askedByPerson = false): bool
+    {
+        // "Off" in the server configuration holds for the button as well: the button stands in for the setting,
+        // not for whoever runs the server.
+        if (self::configuredChoice() === false || (! $askedByPerson && ! self::isTurnedOn())) {
+            return false;
         }
 
-        DB::table(TableName::resolve(self::UPDATE_ADVISORY_SNAPSHOTS_TABLE))->insert([
-            'source' => 'admin',
-            'checked_at' => now(),
-            'capell_version' => CapellCore::getInstalledPrettyVersion('capell-app/capell'),
-            'updates' => JsonCodec::encode([]),
-            'advisories' => JsonCodec::encode([]),
-            'metadata' => JsonCodec::encode([
-                'installed_packages' => ResolveInstalledComposerVersionsAction::run(),
-            ]),
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
+        return CheckPackagistForUpdatesAction::run() === true;
     }
 }

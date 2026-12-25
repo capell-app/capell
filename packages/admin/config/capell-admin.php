@@ -212,10 +212,9 @@ return [
 
     'upgrades' => [
         'danger_threshold' => $dangerThreshold,
-        'api_enabled' => env('CAPELL_UPDATE_API_ENABLED', true),
-        'api_url' => env('CAPELL_UPDATE_API_URL', 'https://capell.app/api/updates/check'),
+        // Empty: "Look for new versions of Capell" in Settings decides, and it starts switched off.
+        'api_enabled' => env('CAPELL_UPDATE_API_ENABLED'),
         'api_timeout_seconds' => $apiTimeoutSeconds,
-        'enforce_https' => env('CAPELL_UPDATE_API_ENFORCE_HTTPS', true),
         'notifications' => [
             'enabled' => env('CAPELL_UPDATE_NOTIFICATIONS_ENABLED', true),
             'frequency' => env('CAPELL_UPDATE_NOTIFICATION_FREQUENCY', 'weekly'),

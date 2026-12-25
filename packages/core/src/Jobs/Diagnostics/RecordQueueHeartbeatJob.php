@@ -9,6 +9,7 @@ use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Log;
+use Symfony\Component\Console\Input\ArgvInput;
 use Throwable;
 
 /**
@@ -48,9 +49,20 @@ final class RecordQueueHeartbeatJob implements ShouldBeUnique, ShouldQueue
         return $this->heartbeatConnection . ':' . $this->heartbeatQueue;
     }
 
-    public function handle(QueueHeartbeat $heartbeat): void
+    public function handle(QueueHeartbeat $heartbeat, ?ArgvInput $input = null): void
     {
         $heartbeat->record($this->heartbeatConnection, $this->heartbeatQueue);
+
+        $limit = QueueHeartbeat::workerMemoryLimit($input ?? new ArgvInput);
+
+        if ($limit === null) {
+            // A figure left by an earlier worker says nothing about this one, whose limit cannot be read.
+            $heartbeat->forgetMemory($this->heartbeatConnection, $this->heartbeatQueue);
+
+            return;
+        }
+
+        $heartbeat->recordMemory($this->heartbeatConnection, $this->heartbeatQueue, intdiv(memory_get_usage(true), 1024 * 1024), $limit);
     }
 
     /**

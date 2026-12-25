@@ -38,7 +38,7 @@ final class MarketplaceSetupGuideAction
                 // The worker reads its settings when it starts, so the .env line and the settings reload come first.
                 self::command('marketplace_setup_server_tooling', __('capell-admin::generic.marketplace_setup_server_tooling'), 'CAPELL_SERVER_SIDE_TOOLING=true'),
                 self::command('marketplace_setup_reload', __('capell-admin::generic.marketplace_setup_reload'), 'php artisan config:clear'),
-                self::command('marketplace_setup_worker', __('capell-admin::generic.marketplace_setup_worker'), 'php artisan queue:work --queue=capell-marketplace'),
+                self::command('marketplace_setup_worker', __('capell-admin::generic.marketplace_setup_worker'), 'php artisan queue:work --queue=capell-marketplace --memory=512'),
                 TextEntry::make('marketplace_setup_after')
                     ->hiddenLabel()
                     ->state(__('capell-admin::generic.marketplace_setup_guide_after')),

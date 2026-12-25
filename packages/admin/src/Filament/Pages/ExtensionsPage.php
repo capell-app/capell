@@ -276,6 +276,11 @@ class ExtensionsPage extends Dashboard implements ExtensionTableDataSource, HasA
                     $body[] = e($access);
                 }
 
+                if ($installed->unfinished !== []) {
+                    $body = [...$body, ...array_map(e(...), $installed->unfinished)];
+                    $notification->warning()->persistent();
+                }
+
                 if ($bundle->downloadCommand() !== null) {
                     $body[] = __('capell-admin::extension_bundles.not_downloaded');
                     $notification->persistent();

@@ -11,7 +11,7 @@ return [
         'adopt_unknown' => 'No Capell migration creates a table named :table.',
         'adopt_missing' => 'The table :table does not exist, so there is nothing to adopt.',
         'adopt_recorded' => 'The creating migration :migration is already recorded; nothing to do.',
-        'adopt_mismatch' => 'The table :table does not match the table that migration :migration creates, so it is not adopted. Use the prefix or alias route instead.',
+        'adopt_mismatch' => 'The table :table does not match the table that migration :migration creates, so it is not adopted. If the table belongs to another application, set a table prefix or alias in the capell.database configuration. If it is left over from an earlier Capell upgrade or restore, put the database backup back into an empty database and run the upgrade again.',
         'adopt_confirm' => 'The table :table matches migration :migration. Run again with --confirm to record that migration.',
         'adopt_done' => 'Recorded migration :migration for :table.',
         'invalid_prefix' => 'A table prefix may only contain letters, numbers and underscores, and must not start with a number.',

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Core\Console\Commands;
 
+use Capell\Core\Actions\Extensions\InstallAndSetUpExtensionAction;
 use Capell\Core\Actions\Extensions\PutExtensionFilesInPlaceAction;
 use Capell\Core\Actions\Install\DescribePackageInstallPlanAction;
 use Capell\Core\Actions\InstallPackageAction;
@@ -14,6 +15,7 @@ use Capell\Core\Data\PackageData;
 use Capell\Core\Data\Permissions\AddedExtensionsData;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Providers\CapellServiceProvider;
+use Capell\Core\Support\Extensions\ExtensionLifecycleRepository;
 use Capell\Core\Support\Install\ConsoleProgressReporter;
 use Capell\Core\Support\Install\PackageWorkflowPlanner;
 use Capell\Core\Support\Json\JsonCodec;
@@ -35,6 +37,7 @@ class InstallExtensionCommand extends Command
         {extension? : Extension package name. Omit to choose from extensions that are not already installed}
         {--all : Install all extensions that are not already installed}
         {--include-installed : Re-run install workflow for an extension already marked installed}
+        {--setup : Run the setup also for an extension that was on this site before. It can change pages, layouts and menus}
         {--dry-run : Show the install plan without running extension install commands}
         {--url= : Value forwarded to extensions that declare the url install param}
         {--languages=* : Values forwarded to extensions that declare the languages install param}
@@ -50,6 +53,18 @@ class InstallExtensionCommand extends Command
     public function handle(): int
     {
         $this->writeCommandIntro('install Capell extensions', $this->installExtensionIntroDetails());
+
+        $extension = $this->extensionName();
+
+        if ($extension !== null
+            && ! $this->option('all')
+            && ! $this->option('include-installed')
+            && ! $this->availableExtensions(false)->has($extension)
+            && $this->availableExtensions(true)->has($extension)) {
+            $this->line((string) __('capell-core::extensions.already_installed', ['extension' => $extension]));
+
+            return CommandAlias::SUCCESS;
+        }
 
         try {
             $packages = $this->selectedPackages();
@@ -76,8 +91,10 @@ class InstallExtensionCommand extends Command
         $reporter = new ConsoleProgressReporter($this);
         $added = $this->option('dry-run') ? new AddedExtensionsData : AddedExtensionsData::before($packages);
 
-        $packages->each(function (PackageData $package) use ($dynamicParams, $reporter): void {
-            $arguments = $this->argumentsForPackage($package, $dynamicParams);
+        $unfinished = [];
+
+        $packages->each(function (PackageData $package) use ($dynamicParams, $reporter, &$unfinished): void {
+            $arguments = $this->argumentsForPackage($package, $package->getInstallParams(), $dynamicParams);
 
             if ($this->option('dry-run')) {
                 $this->line(sprintf(
@@ -95,7 +112,13 @@ class InstallExtensionCommand extends Command
 
             $this->line(sprintf('Installing extension: %s', $package->name));
 
-            InstallPackageAction::run($package, $arguments, $reporter);
+            $unfinished[] = InstallAndSetUpExtensionAction::run(
+                $package,
+                $arguments,
+                $this->argumentsForPackage($package, $package->getSetupParams(), $dynamicParams),
+                $reporter,
+                alwaysSetUp: $this->option('setup') && ($this->extensionName() === null || $this->extensionName() === $package->name),
+            );
         });
 
         if (! $this->option('dry-run')) {
@@ -116,7 +139,13 @@ class InstallExtensionCommand extends Command
             }
         }
 
-        return CommandAlias::SUCCESS;
+        $unfinished = array_filter($unfinished);
+
+        foreach ($unfinished as $sentence) {
+            $this->error($sentence);
+        }
+
+        return $unfinished === [] ? CommandAlias::SUCCESS : CommandAlias::FAILURE;
     }
 
     /**
@@ -127,6 +156,7 @@ class InstallExtensionCommand extends Command
         $details = $this->enabledOptionDetails([
             'all' => 'all available extensions',
             'include-installed' => 'installed extensions included',
+            'setup' => 'the setup included',
             'dry-run' => 'a dry run',
         ]);
 
@@ -177,7 +207,7 @@ class InstallExtensionCommand extends Command
 
         if (! $packages->has($extensionName)) {
             throw new InvalidArgumentException(sprintf(
-                'Extension [%s] is unknown, core, or already installed.',
+                'Extension [%s] is unknown or part of Capell itself. If it was removed, put its files back first: composer require %1$s',
                 $extensionName,
             ));
         }
@@ -199,7 +229,9 @@ class InstallExtensionCommand extends Command
             ->unless(
                 $includeInstalled,
                 fn (Collection $packages): Collection => $packages->reject(
-                    fn (PackageData $package): bool => CapellCore::isPackageInstalled($package->name) && ! InstallPackageAction::activationPending($package),
+                    fn (PackageData $package): bool => CapellCore::isPackageInstalled($package->name)
+                        && ! InstallPackageAction::activationPending($package)
+                        && ! resolve(ExtensionLifecycleRepository::class)->isSetupPending($package->name),
                 ),
             );
     }
@@ -301,14 +333,15 @@ class InstallExtensionCommand extends Command
     }
 
     /**
+     * @param  array<array-key, string>  $declared
      * @param  array<string, array<string, mixed>>  $dynamicParams
      * @return array<string, mixed>
      */
-    private function argumentsForPackage(PackageData $package, array $dynamicParams): array
+    private function argumentsForPackage(PackageData $package, array $declared, array $dynamicParams): array
     {
         $arguments = [];
 
-        foreach ($package->getInstallParams() as $param) {
+        foreach ($declared as $param) {
             if ($param === '') {
                 continue;
             }

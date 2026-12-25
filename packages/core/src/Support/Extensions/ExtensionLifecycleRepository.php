@@ -22,6 +22,13 @@ final class ExtensionLifecycleRepository
 {
     public const string ACTIVATION_PENDING_KEY = 'activation_pending';
 
+    public const string SETUP_PENDING_KEY = 'setup_pending';
+
+    /** On Core's own record: the extensions that were in use here and have been removed. */
+    private const string REMOVED_KEY = 'removed_extensions';
+
+    private const string CORE = 'capell-app/core';
+
     /** @var array<string, ExtensionStatusEnum|null> */
     private array $statusCache = [];
 
@@ -131,7 +138,10 @@ final class ExtensionLifecycleRepository
                 'disabled_at' => null,
                 'failed_at' => null,
                 'installed_at' => $existingInstalledAt ?? now(),
-                'metadata' => $this->packageMetadata($package),
+                'metadata' => [
+                    ...array_intersect_key(is_array($existing?->metadata) ? $existing->metadata : [], [self::REMOVED_KEY => true]),
+                    ...$this->packageMetadata($package),
+                ],
                 'provider_recovery_state' => ExtensionProviderRecoveryStateEnum::Healthy,
                 'provider_recovery_provider' => null,
                 'provider_recovery_reason' => null,
@@ -229,26 +239,13 @@ final class ExtensionLifecycleRepository
      */
     public function markActivationPending(string $name, bool $pending): void
     {
-        if (! $this->writableTableExists()) {
-            return;
-        }
+        $this->mark($name, self::ACTIVATION_PENDING_KEY, $pending);
+    }
 
-        $extension = CapellExtension::query()->where('composer_name', $name)->first();
-
-        if (! $extension instanceof CapellExtension) {
-            return;
-        }
-
-        $metadata = is_array($extension->metadata) ? $extension->metadata : [];
-
-        if ($pending) {
-            $metadata[self::ACTIVATION_PENDING_KEY] = true;
-        } else {
-            unset($metadata[self::ACTIVATION_PENDING_KEY]);
-        }
-
-        $extension->forceFill(['metadata' => $metadata])->save();
-        unset($this->recordCache[$name]);
+    /** Records that an installed extension still has to run the setup it declares. */
+    public function markSetupPending(string $name, bool $pending): void
+    {
+        $this->mark($name, self::SETUP_PENDING_KEY, $pending);
     }
 
     /**
@@ -275,17 +272,28 @@ final class ExtensionLifecycleRepository
 
     public function isActivationPending(string $name): bool
     {
+        return $this->isMarked($name, self::ACTIVATION_PENDING_KEY);
+    }
+
+    public function isSetupPending(string $name): bool
+    {
+        return $this->isMarked($name, self::SETUP_PENDING_KEY);
+    }
+
+    /** @return list<string> */
+    public function enabledWithSetupPending(): array
+    {
         if (! $this->tableExists()) {
-            return false;
+            return [];
         }
 
-        $metadata = CapellExtension::query()->where('composer_name', $name)->value('metadata');
-
-        if (is_string($metadata)) {
-            $metadata = json_decode($metadata, true);
-        }
-
-        return is_array($metadata) && ($metadata[self::ACTIVATION_PENDING_KEY] ?? false) === true;
+        return array_values(CapellExtension::query()
+            ->where('status', ExtensionStatusEnum::Enabled)
+            ->orderBy('composer_name')
+            ->get(['composer_name', 'metadata'])
+            ->filter(static fn (CapellExtension $extension): bool => ($extension->metadata[self::SETUP_PENDING_KEY] ?? false) === true)
+            ->map(static fn (CapellExtension $extension): string => $extension->composer_name)
+            ->all());
     }
 
     public function delete(string $name): void
@@ -295,7 +303,18 @@ final class ExtensionLifecycleRepository
         }
 
         $extension = CapellExtension::query()->where('composer_name', $name)->first();
+
+        if ($extension instanceof CapellExtension && in_array($extension->status, [ExtensionStatusEnum::Enabled, ExtensionStatusEnum::Disabled], true)) {
+            $this->rememberRemoved($name);
+        }
+
         $extension?->delete();
+    }
+
+    /** Whether the extension was in use on this site and has been removed. Its content can still be there. */
+    public function wasRemoved(string $name): bool
+    {
+        return $this->tableExists() && in_array($name, $this->removedNames($this->coreRecord()), true);
     }
 
     /**
@@ -490,5 +509,72 @@ final class ExtensionLifecycleRepository
     private function limitRecoveryEvents(array $events): array
     {
         return array_slice($events, -20);
+    }
+
+    private function rememberRemoved(string $name): void
+    {
+        $core = $this->coreRecord();
+
+        if (! $core instanceof CapellExtension || $name === self::CORE) {
+            return;
+        }
+
+        $core->forceFill(['metadata' => [
+            ...(is_array($core->metadata) ? $core->metadata : []),
+            self::REMOVED_KEY => array_values(array_unique([...$this->removedNames($core), $name])),
+        ]])->save();
+        unset($this->recordCache[self::CORE]);
+    }
+
+    private function coreRecord(): ?CapellExtension
+    {
+        return CapellExtension::query()->where('composer_name', self::CORE)->first();
+    }
+
+    /** @return list<string> */
+    private function removedNames(?CapellExtension $core): array
+    {
+        $names = is_array($core?->metadata) ? ($core->metadata[self::REMOVED_KEY] ?? []) : [];
+
+        return is_array($names) ? array_values(array_filter($names, is_string(...))) : [];
+    }
+
+    private function mark(string $name, string $key, bool $pending): void
+    {
+        if (! $this->writableTableExists()) {
+            return;
+        }
+
+        $extension = CapellExtension::query()->where('composer_name', $name)->first();
+
+        if (! $extension instanceof CapellExtension) {
+            return;
+        }
+
+        $metadata = is_array($extension->metadata) ? $extension->metadata : [];
+
+        if ($pending) {
+            $metadata[$key] = true;
+        } else {
+            unset($metadata[$key]);
+        }
+
+        $extension->forceFill(['metadata' => $metadata])->save();
+        unset($this->recordCache[$name]);
+    }
+
+    private function isMarked(string $name, string $key): bool
+    {
+        if (! $this->tableExists()) {
+            return false;
+        }
+
+        $metadata = CapellExtension::query()->where('composer_name', $name)->value('metadata');
+
+        if (is_string($metadata)) {
+            $metadata = json_decode($metadata, true);
+        }
+
+        return is_array($metadata) && ($metadata[$key] ?? false) === true;
     }
 }

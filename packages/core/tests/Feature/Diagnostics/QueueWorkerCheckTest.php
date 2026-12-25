@@ -20,6 +20,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Schema;
+use Symfony\Component\Console\Input\ArgvInput;
 
 beforeEach(function (): void {
     $this->originalEnvironment = app()->environment();
@@ -31,6 +32,7 @@ beforeEach(function (): void {
     Config::set('capell.health.queues', []);
     Cache::forget(SchedulerHeartbeat::CACHE_KEY);
     Cache::forget(QueueHeartbeat::cacheKey('redis', 'default'));
+    Cache::forget(QueueHeartbeat::MEMORY_KEY_PREFIX . 'redis:default');
 });
 
 afterEach(function (): void {
@@ -250,4 +252,56 @@ it('schedules a heartbeat job onto every monitored queue except sync ones, and t
     new RecordQueueHeartbeatJob('marketplace', 'installs')->handle(resolve(QueueHeartbeat::class));
 
     expect(resolve(QueueHeartbeat::class)->lastBeatAt('marketplace', 'installs'))->not->toBeNull();
+});
+
+it('warns when a worker holds nearly all the memory it may use', function (int $used, int $limit, bool $passed): void {
+    resolve(SchedulerHeartbeat::class)->record();
+    resolve(QueueHeartbeat::class)->record('redis', 'default');
+    resolve(QueueHeartbeat::class)->recordMemory('redis', 'default', $used, $limit);
+
+    $result = queueWorkerResult();
+
+    expect($result->passed)->toBe($passed)
+        ->and($result->evidence['state'])->toBe($passed ? QueueWorkerCheck::STATE_HEALTHY : QueueWorkerCheck::STATE_SHORT_OF_MEMORY)
+        ->and($result->remediation === null)->toBe($passed);
+
+    if (! $passed) {
+        expect($result->message)->toContain(sprintf('default (%d of %d MB)', $used, $limit))
+            ->and($result->remediation)->toContain('--memory=512')
+            ->and($result->isCriticalFailure())->toBeFalse();
+    }
+})->with([
+    "many extensions and Laravel's own limit" => [110, 128, false],
+    'past the limit' => [140, 128, false],
+    'the limit the guide prints' => [110, 512, true],
+]);
+
+it('reads the limit a worker was started with', function (array $arguments, ?int $limit): void {
+    expect(QueueHeartbeat::workerMemoryLimit(new ArgvInput($arguments)))->toBe($limit);
+})->with([
+    'none given' => [['artisan', 'queue:work', '--tries=3'], 128],
+    'with an equals sign' => [['artisan', 'queue:work', '--memory=512'], 512],
+    'as the next word' => [['artisan', 'queue:work', '--memory', '256'], 256],
+    "a share of PHP's limit" => [['artisan', 'queue:work', '--memory=80%'], null],
+    'another process' => [['artisan', 'horizon:work', '--memory=512'], null],
+    'no limit' => [['artisan', 'queue:work', '--memory=0'], null],
+]);
+
+it('lets the heartbeat job record what its worker holds', function (): void {
+    new RecordQueueHeartbeatJob('redis', 'default')->handle(resolve(QueueHeartbeat::class), new ArgvInput(['artisan', 'queue:work', '--memory=512']));
+
+    $memory = resolve(QueueHeartbeat::class)->memory('redis', 'default');
+
+    assert($memory !== null);
+
+    expect($memory['limit'])->toBe(512)->and($memory['used'])->toBeGreaterThan(0);
+});
+
+it('forgets the figure of an earlier worker when the limit of this one cannot be read', function (): void {
+    $heartbeat = resolve(QueueHeartbeat::class);
+    $heartbeat->recordMemory('redis', 'default', 110, 128);
+
+    new RecordQueueHeartbeatJob('redis', 'default')->handle($heartbeat, new ArgvInput(['artisan', 'horizon:work']));
+
+    expect($heartbeat->memory('redis', 'default'))->toBeNull();
 });

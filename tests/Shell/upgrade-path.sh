@@ -249,41 +249,48 @@ check 'the demo site step passes' 0 $?
 contains 'the demo site is given the sample pages an upgrade could break' "$scratch/sample-calls" 'capell:theme-foundation-demo --no-interaction --site=Upgrade Path Check'
 contains 'the demo site has the name its sample pages are added to' "$scratch/sample-calls" '--site-name=Upgrade Path Check'
 
-# A site made from the published skeleton still requires the installer, which this Core retired.
-# The upgrade must remove it as the upgrade guide says, or Composer cannot install this Core.
-mkdir -p "$scratch/retired-core/packages/core" "$scratch/retired-app/storage/logs" "$scratch/retired-bin"
-echo '{"name": "capell-app/core", "conflict": {"capell-app/installer": "*", "capell-app/legacy": "<1.0"}}' >"$scratch/retired-core/packages/core/composer.json"
-echo '{"require": {"capell-app/core": "1.0.91", "capell-app/installer": "^1.0", "capell-app/legacy": "^1.0"}}' >"$scratch/retired-app/composer.json"
-cat >"$scratch/retired-bin/composer" <<'COMPOSER'
+# The upgrade runs the Composer commands the upgrade guide prints, read from the guide itself.
+mkdir -p "$scratch/guide-app/storage/logs" "$scratch/guide-bin"
+echo '{"require": {"capell-app/core": "1.0.91", "capell-app/installer": "^1.0"}}' >"$scratch/guide-app/composer.json"
+cat >"$scratch/guide-bin/composer" <<'COMPOSER'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >>"$COMPOSER_CALLS"
 [[ "$1" == "show" ]] && echo '{"versions": ["1.999.0"]}'
 exit 0
 COMPOSER
-chmod +x "$scratch/retired-bin/composer"
-(
-    # shellcheck source=/dev/null
-    source "$script"
-    parse_args --core-path "$root" --workdir "$scratch/retired-work"
-    prepare_workdir
-    APP_DIR="$scratch/retired-app"
-    # shellcheck disable=SC2329 # replaces the real one so the fake Core's conflicts are read
-    retired_requirements() {
-        php "$root/scripts/retired-requirements.php" "$scratch/retired-core" "$APP_DIR/composer.json"
-    }
-    export COMPOSER_CALLS="$scratch/retired-calls.txt"
-    PATH="$scratch/retired-bin:$PATH"
-    step_update_composer
-) >"$scratch/retired.out" 2>&1
-check 'a site that still requires a retired package upgrades' 0 $?
-check 'the retired package is removed before Core is required' 'remove --no-update --no-interaction capell-app/installer' "$(head -n 1 "$scratch/retired-calls.txt")"
-contains 'the removal is reported' "$scratch/retired.out" 'removing what this Core retired, as the upgrade guide says: capell-app/installer'
-if grep -q 'capell-app/legacy' "$scratch/retired-calls.txt"; then
-    printf 'FAIL a package Core conflicts with only below a version was removed\n'
-    failures=$((failures + 1))
-else
-    printf 'ok   a package Core conflicts with only below a version is kept\n'
-fi
+chmod +x "$scratch/guide-bin/composer"
+follow_guide() { # name, guide
+    (
+        # shellcheck source=/dev/null
+        source "$script"
+        parse_args --core-path "$root" --workdir "$scratch/guide-work-$1"
+        prepare_workdir
+        APP_DIR="$scratch/guide-app"
+        mkdir -p "$scratch/guide-core-$1/docs/operations"
+        printf '%s\n' "$2" >"$scratch/guide-core-$1/docs/operations/upgrading.md"
+        # shellcheck disable=SC2329 # only the guide of the fake Core is read
+        path_repository_json() { echo '{}'; }
+        # shellcheck disable=SC2329
+        foundation_packages() { echo capell-app/core; }
+        # shellcheck disable=SC2034 # read by the sourced script
+        CORE_PATH="$scratch/guide-core-$1"
+        export COMPOSER_CALLS="$scratch/guide-calls-$1.txt"
+        PATH="$scratch/guide-bin:$PATH"
+        step_update_composer
+    ) >"$scratch/guide-$1.out" 2>&1
+}
+follow_guide real "$(cat "$root/docs/operations/upgrading.md")"
+check 'the commands of the upgrade guide run' 0 $?
+check 'the guide removes the retired installer, then updates every Capell package in one step' \
+    "remove capell-app/installer --no-update update capell-app/* --with-all-dependencies" \
+    "$(grep -E '^(remove|update) ' "$scratch/guide-calls-real.txt" | tr '\n' ' ' | sed 's/ $//')"
+follow_guide other $'## Standard flow\n\n```bash\ncomposer update acme/one\nphp artisan up\n```\n\n## Later\n\n```bash\ncomposer update acme/two\n```'
+check 'another command in the guide is the one that runs' 'update acme/one' "$(grep -E '^(remove|update) ' "$scratch/guide-calls-other.txt")"
+follow_guide empty $'## Standard flow\n\nNothing here.'
+check 'a guide without a Composer command fails the upgrade' 1 $?
+for command in 'php artisan down' 'php artisan capell:upgrade --force' 'npm ci' 'php artisan capell:frontend-after-install --apply' 'php artisan up' 'php artisan capell:runtime-refresh'; do
+    contains "the standard flow prints $command" <(sed -n '/^## Standard flow/,/^## Going back/p' "$root/docs/operations/upgrading.md") "$command"
+done
 
 # The published site was made from the skeleton's development branch. Once that branch dropped the
 # installer the published release depends on, the published release no longer installed at all.

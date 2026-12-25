@@ -246,7 +246,9 @@ class MarketplaceServiceProvider extends AbstractPackageServiceProvider
         }
 
         $this->callAfterResolving(Schedule::class, static function (Schedule $schedule): void {
-            $schedule->job(new RecordMarketplaceWorkerHeartbeatJob)->everyMinute();
+            $schedule->job(new RecordMarketplaceWorkerHeartbeatJob)
+                ->everyMinute()
+                ->skip(static fn (): bool => RecordMarketplaceWorkerHeartbeatJob::isWaiting());
         });
     }
 }

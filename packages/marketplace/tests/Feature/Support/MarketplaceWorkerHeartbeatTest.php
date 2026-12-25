@@ -63,7 +63,7 @@ it('prints the queue worker command for this installation', function (): void {
     config()->set('capell-marketplace.marketplace.operations_queue', 'capell-operations');
 
     expect(MarketplaceQueueWorkerCommand::forInstallation())
-        ->toBe('php artisan queue:work redis --queue=capell-operations');
+        ->toBe('php artisan queue:work redis --queue=capell-operations --memory=512');
 });
 
 it('knows when the marketplace queue runs synchronously', function (): void {

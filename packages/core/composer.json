@@ -63,6 +63,7 @@
     },
     "autoload": {
         "files": [
+            "src/Support/Activity/EarlierActivityLogNames.php",
             "src/Support/Activity/LogOptions.php",
             "src/Support/Activity/VendorLogsActivity.php"
         ],

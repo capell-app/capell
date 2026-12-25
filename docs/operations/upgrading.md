@@ -2,6 +2,75 @@
 
 Check the [support window and LTS policy](support-policy.md) for supported Foundation lines, security coverage and stable API deprecation commitments before choosing a target release.
 
+## Standard flow
+
+Do this on a copy of the site first. On the live site, run the steps in this order.
+
+**1. Make a backup you can go back to.** Keep the database, `storage/`, `.env`, `composer.json` and `composer.lock` from the same moment. [Going back](#going-back) needs all of them. See [Backups and restore](backups.md).
+
+**2. Put the site in maintenance mode.**
+
+```bash
+php artisan down --retry=60
+```
+
+Until step 6 visitors see your maintenance page, or a plain "Service Unavailable" page if the site has none, both with status 503. Nobody can use the admin. If your web server serves [stored pages](web-server.md) itself, visitors keep seeing those pages, because such a request does not reach Laravel. Queued jobs and scheduled tasks wait. If you skip this step, a visitor who comes while Composer replaces files can get an error page.
+
+**3. Update every Capell package in one step.** The first line does nothing on a site that does not have the old browser installer.
+
+```bash
+composer remove capell-app/installer --no-update
+composer update 'capell-app/*' --with-all-dependencies
+```
+
+Core, Admin and Marketplace move together. Naming one package alone can leave every package at the version you have, without an error. Name an extension of another maker in the same command: `composer update 'capell-app/*' acme/reports --with-all-dependencies`.
+
+If Composer is stopped before it finishes, files are missing and `php artisan` may not start. Run `composer install` first: it puts in place what `composer.lock` names. Then go on.
+
+**4. Upgrade the database.** The first line only shows what will happen.
+
+```bash
+php artisan capell:upgrade --dry-run
+php artisan capell:upgrade --force --no-interaction
+```
+
+`--force` skips the question Laravel asks on a production site, where the answer already chosen is **No**. Without it, pressing Enter stops the upgrade.
+
+**5. Build the styles and scripts.** Without this, pages can show without their styles.
+
+```bash
+npm ci --no-audit --no-fund
+php artisan capell:frontend-after-install --apply --no-interaction
+```
+
+**6. Open the site again and refresh it.** The refresh opens your home pages to check them, so it has to come after `up`. It also rebuilds the caches, runs Capell Doctor and restarts the queue workers, so they run the new code.
+
+```bash
+php artisan up
+php artisan capell:runtime-refresh --no-interaction
+```
+
+Then open a few public pages and the admin.
+
+The upgrade walks every installed package, core and approved add-ons alike. You don't need a separate command per package. The Upgrades page in the admin shows the same commands with `--no-clear-cache`; see [CI / automated deploys](#ci--automated-deploys) for a deploy that runs them.
+
+## Going back
+
+Going back means putting the files, the database and Composer's lock file back together. Any one of them alone leaves a site that does not start or loses content. Everything written since the backup is lost.
+
+1. Run `php artisan down`. If `php artisan` no longer starts, stop the site at the web server.
+2. Put `composer.json`, `composer.lock`, `database/migrations`, `database/settings` and the rest of your application's files back from version control or the backup, and copy `storage/` from the backup over the one that is there. Replacing the whole folder would end maintenance mode too early. The upgrade adds files to the two `database` folders, so remove the ones that were not there before.
+3. Delete what Capell cached for the newer version. The older one cannot read it and may not start:
+
+    ```bash
+    rm -rf bootstrap/cache/capell-*
+    ```
+
+4. Install the versions the old lock file names: `composer install`.
+5. Restore the database backup into an **empty** database. Restoring over the upgraded one keeps the newer tables, and the next upgrade stops at them.
+6. If you use HTML Cache, empty `public/page-cache`. Its pages were made by the newer version.
+7. Finish with steps 5 and 6 of the [standard flow](#standard-flow).
+
 ## The page tree is checked, and repaired where that is safe
 
 Two people who created pages at the same moment could give both pages the same place in the page tree. Deleting one page could then also delete pages of another site. This release stops both.
@@ -23,7 +92,7 @@ If your site compiles its own admin theme, run `npm run build` after the update.
 This release does not install beside Publishing Studio 1.0.68 or earlier. Update all Capell packages in one step:
 
 ```bash
-composer update "capell-app/*" --with-all-dependencies
+composer update 'capell-app/*' --with-all-dependencies
 ```
 
 Composer says nothing when it has to stay on the older versions. If Core is still 1.0.99 afterwards, look in your `composer.json` for an exact version of Publishing Studio and raise it.
@@ -70,7 +139,7 @@ This release removes options, screens and roles that overlapped, so people have 
 | What changed | What happens on upgrade | What you do |
 | --- | --- | --- |
 | `capell:admin-upgrade` is removed. | `capell:upgrade` now generates Shield permissions, syncs Capell permissions, and rebuilds Filament's cached components and assets. A failing step fails the upgrade with its output. | Replace `capell:admin-upgrade` in deploy scripts with `capell:upgrade`. |
-| The browser installer (`capell-app/installer`) is removed. | Core conflicts with it, so Composer refuses to install this release while it is required. | Run `composer remove capell-app/installer` first. See [Browser installer removed](#browser-installer-removed). |
+| The browser installer (`capell-app/installer`) is removed. | Core conflicts with it, so Composer refuses to install this release while it is required. | Run `composer remove capell-app/installer --no-update`, then `composer update 'capell-app/*' --with-all-dependencies`. See [Browser installer removed](#browser-installer-removed). |
 | `capell:install` takes ten options: `--site-type`, `--packages`, `--theme`, `--site-name`, `--url`, `--admin-email`, `--demo`, `--force`, `--plan` and `--panel` (install into an existing Filament panel). Every other option is rejected. | Nothing changes on an installed site. Run over one, an interactive install asks first and an unattended one refuses and points at `capell:upgrade`. | Update scripts. The table below maps each removed option to its replacement. |
 | Roles: Developer is no longer a role. Every site has three default roles, Author, Editor and Administrator, and `capell.roles` is `super_admin`, `administrator`, `editor` and `author`. | A migration moves people (details below). | Check the roles table below. People who held the developer role get Show developer tools automatically; a super admin can switch it on for anyone else. |
 | The classic dashboard and `CAPELL_WORK_FIRST_DASHBOARD` are removed. | Every person starts on widgets chosen by what they may do. A layout saved with Edit dashboard keeps the status strip and headline figures until the person hides them. | Delete `CAPELL_WORK_FIRST_DASHBOARD` from your environment. People add the traffic chart and headline figures from **Add widget**. |
@@ -119,11 +188,14 @@ Only a super admin can see and change **Show developer tools** on an account. On
 
 ## Browser installer removed
 
-The browser installer (`capell-app/installer`, the `/install` pages) has been removed. `php artisan capell:install` is the only install route. If your `composer.json` still requires `capell-app/installer`, remove it before upgrading:
+The browser installer (`capell-app/installer`, the `/install` pages) has been removed. `php artisan capell:install` is the only install route. If your `composer.json` still requires `capell-app/installer`, remove the line and update in one go:
 
 ```bash
-composer remove capell-app/installer
+composer remove capell-app/installer --no-update
+composer update 'capell-app/*' --with-all-dependencies
 ```
+
+`--no-update` matters: without it Composer tries to update for the removal alone, with every other package held at its old version.
 
 ## Admin route ownership, export downloads and Livewire snapshots
 
@@ -400,7 +472,7 @@ Site `logo_blade_view` metadata also requires `ThemeChromeRegistry::registerLogo
 
 Open **System → Upgrade** in the Capell admin when you want the most visible upgrade path. The page shows the installed Capell version, links to these docs, explains the upgrade safety rails, and exposes three actions:
 
-- **Check now** sends the installed Capell package snapshot to the Capell Marketplace heartbeat API and stores the returned update/security advisory snapshot locally.
+- **Check now** reads the newest version of each installed Capell package from Packagist, the public list Composer uses, and stores the answer locally. It asks first when the weekly check is off. With `CAPELL_UPDATE_API_ENABLED=false` the button is not there and nothing is sent.
 - **Preview changes** creates a dry-run upgrade operation. If the server can run queue jobs safely, Capell queues it. If not, Capell records a manual-required operation and shows the exact command.
 - **Run safe update** creates a production upgrade operation. It follows the same queue-first/manual-fallback path.
 
@@ -482,9 +554,16 @@ php artisan capell:upgrade --force --no-clear-cache
 
 See [Security weakness scans](security-weaknesses.md) for scheduled posture checks, findings and approved automatic remediation.
 
-Capell shows WordPress-style notices without letting the browser run Composer. The installed site phones home to the marketplace, stores the latest response in `marketplace_update_advisory_snapshots`, and renders that local snapshot in the Upgrades page.
+Capell shows WordPress-style notices without letting the browser run Composer. The site stores the latest answer in `marketplace_update_advisory_snapshots`, and renders that local snapshot in the Upgrades page.
 
-The heartbeat sends:
+An answer comes from one of two places. Neither is asked until you have agreed:
+
+- **Packagist**, the public list Composer uses, once a week when **Look for new versions of Capell** is on in **Settings**. It is off on a new site. Packagist sees the names of your Capell packages and your server's IP address, not your site's address. It knows versions, not advisories.
+- **The Capell Marketplace**, once a day, on a site you have connected to a Capell account.
+
+[What a site sends by itself](outgoing-requests.md) lists every such request.
+
+The Marketplace heartbeat sends:
 
 - the verified marketplace `instance_id`;
 - the local `webhook_url` and `app_url`;
@@ -505,9 +584,11 @@ Normal update notices may be dismissed temporarily. High and critical security n
 Composer remains manual in Capell 1.x on purpose. Capell tells owners what needs upgrading and gives the suggested Composer command, but package updates still happen through your normal deploy workflow:
 
 ```bash
-composer update capell-app/blog
-php artisan capell:upgrade
+composer update 'capell-app/*' --with-all-dependencies
+php artisan capell:upgrade --force
 ```
+
+For an extension of another maker, the command names that extension beside `'capell-app/*'`, because the newer extension can need a newer Capell.
 
 ## Version-specific steps
 
@@ -522,25 +603,6 @@ the packaged copy is used by installed split packages.
 
 - Back up the database, environment and storage, and test the restore before deployment.
 - Update the foundation packages together, then run `php artisan capell:upgrade --dry-run` and `php artisan capell:upgrade`.
-
-## Standard flow
-
-```bash
-composer update 'capell-app/*' -W                  # core + every approved package
-php artisan capell:upgrade --dry-run               # interactive CLI preview
-php artisan capell:upgrade                         # interactive CLI apply
-```
-
-Core, Admin and Marketplace move together. Naming Core alone can leave every package at the version you have, without an error.
-
-The admin/manual fallback commands skip confirmations and match what the Upgrades page shows. For unattended runs and automatic requirement reconciliation, also pass `--no-interaction`:
-
-```bash
-php artisan capell:upgrade --force --no-clear-cache --dry-run
-php artisan capell:upgrade --force --no-clear-cache
-```
-
-The upgrade pipeline runs once and walks every installed package — core and approved add-ons alike. You don't need a separate command per package.
 
 ## Upgrading an embedded install
 
@@ -693,8 +755,7 @@ Exit code is `0` on success, `1` on failure (including lock contention and downg
 
 ## Pre-upgrade checklist
 
-- Back up the database, `.env`, and `storage/`. See [Backups and restore](backups.md).
-- Run `php artisan down` before Composer, and `php artisan up` when the upgrade has finished.
+- Steps 1 and 2 of the [standard flow](#standard-flow): a backup you can go back to, and maintenance mode.
 - Run in staging first.
 - Use `--dry-run` in CI before applying.
 
@@ -708,6 +769,8 @@ do not delete a lock while an upgrade could still be active.
 **Admin shows manual required** — check the readiness timeline on the Upgrades page. Common causes are `QUEUE_CONNECTION=sync`, a missing `jobs` table for the database queue driver, or an unwritable `storage/framework/cache` directory.
 
 **A step failed mid-run** — find it with `SELECT * FROM capell_upgrade_log WHERE type='step' AND status='failed';`. Re-running `capell:upgrade` retries it — failures are not considered "applied".
+
+**"Duplicate column" or "already exists" after an upgrade that was stopped** — MySQL and MariaDB keep what a migration had made before it was stopped, so running it again meets its own work. Do not delete the column or table by hand. Restore the database backup you made before the upgrade into an empty database and run `capell:upgrade` again.
 
 **"Downgrade detected"** — Composer has an older version than the log. Usually a deployment mistake. Restore the newer version, or pass `--force-downgrade` if truly intentional.
 
