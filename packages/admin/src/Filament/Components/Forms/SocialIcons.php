@@ -27,11 +27,10 @@ class SocialIcons extends Fieldset
                     ->grid(['md' => 2, 'lg' => 3])
                     ->collapsed()
                     ->itemLabel(function (array $state): ?string {
-                        if (! array_key_exists('type', $state) || $state['type'] === '') {
-                            return null;
-                        }
+                        // A new item has no type yet, and a person may type a kind of their own.
+                        $type = $state['type'] ?? null;
 
-                        return config('capell-admin.social_types')[$state['type']]['name'];
+                        return blank($type) ? null : config('capell-admin.social_types')[$type]['name'] ?? $type;
                     })
                     ->schema([
                         CustomSelectGroup::make(
@@ -60,7 +59,11 @@ class SocialIcons extends Fieldset
                                         return;
                                     }
 
-                                    $social_type = config('capell-admin.social_types')[$state];
+                                    $social_type = config('capell-admin.social_types')[$state] ?? null;
+                                    if ($social_type === null) {
+                                        return;
+                                    }
+
                                     $set('url', $social_type['url']);
                                     $set('icon', $social_type['icon'] ?? null);
                                 }),

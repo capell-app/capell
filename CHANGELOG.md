@@ -7,6 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- - A social link of a kind that Capell does not know, or a new one that is still empty, no longer stops the site's form with an error.
 - - A page that was taken off the site can be given a day to come back: Schedule is offered for it again, in the editor and in the publishing panel.
 - On MySQL 8, the page types that never had a "hidden" setting are offered again. A fresh site left out 11 of its 44 page types, the home page's among them.
 - A copied layout, theme or page type can be saved. Its key became "default (2)", which the form refuses; it is now "default-2".
