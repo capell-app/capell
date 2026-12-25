@@ -50,9 +50,9 @@ final class StoredHtmlDocument
      * @param  EditorNode  $document
      * @return EditorNode
      */
-    public static function loosen(array $document): array
+    public static function loosen(array $document, bool $keepsDefaults = false): array
     {
-        return self::loosenNode($document);
+        return self::loosenNode($document, $keepsDefaults);
     }
 
     /**
@@ -92,6 +92,60 @@ final class StoredHtmlDocument
         }
 
         return hash_equals(self::signature($stored['html'], $written), $stored['signature']) ? $stored['html'] : null;
+    }
+
+    /**
+     * The notes that a form's state holds, wherever they stand in it, each named by its signature.
+     *
+     * @param  array<array-key, mixed>  $state
+     * @return list<string>
+     */
+    public static function notesIn(array $state): array
+    {
+        $notes = [];
+
+        array_walk_recursive($state, static function (mixed $value, int|string $key) use (&$notes): void {
+            if ($key === 'signature' && is_string($value)) {
+                $notes[] = $value;
+            }
+        });
+
+        return $notes;
+    }
+
+    /**
+     * The document without its note, unless the note is one of those named. Text that came back as plain text
+     * and not as a document was not loaded from the store, so the editor writes it.
+     *
+     * @param  EditorNode  $document
+     * @param  list<string>  $notes
+     * @return EditorNode
+     */
+    public static function withOnlyNotes(array $document, array $notes): array
+    {
+        $note = self::attributes(self::children($document)[0] ?? [])[self::STORED] ?? null;
+
+        if (! is_array($note) || in_array($note['signature'] ?? null, $notes, true)) {
+            return $document;
+        }
+
+        return self::typed($document);
+    }
+
+    /**
+     * The document as the editor would have made it from typed text: nothing in it says that it was read from
+     * stored text, so every paragraph that was added for the editor stays when it is saved.
+     *
+     * @param  EditorNode  $node
+     * @return EditorNode
+     */
+    public static function typed(array $node): array
+    {
+        $attributes = array_diff_key(self::attributes($node), [self::STORED => true, self::BARE_IN => true]);
+
+        $node = self::withAttributes($node, $attributes);
+
+        return array_key_exists('content', $node) ? [...$node, 'content' => array_map(self::typed(...), self::children($node))] : $node;
     }
 
     /**
@@ -276,10 +330,10 @@ final class StoredHtmlDocument
      * @param  EditorNode  $node
      * @return EditorNode
      */
-    private static function loosenNode(array $node): array
+    private static function loosenNode(array $node, bool $keepsDefaults): array
     {
         $type = $node['type'] ?? null;
-        $children = array_map(self::loosenNode(...), self::children($node));
+        $children = array_map(static fn (array $child): array => self::loosenNode($child, $keepsDefaults), self::children($node));
         $loosened = [];
 
         foreach ($children as $index => $child) {
@@ -310,27 +364,43 @@ final class StoredHtmlDocument
             };
         }
 
-        return self::withoutNotes(self::withChildren($node, $loosened));
+        return self::withoutNotes(self::withChildren($node, $loosened), $keepsDefaults);
+    }
+
+    /**
+     * In place, so that a stored document keeps the order it had.
+     *
+     * @param  EditorNode  $node
+     * @param  array<string, mixed>  $attributes
+     * @return EditorNode
+     */
+    private static function withAttributes(array $node, array $attributes): array
+    {
+        $node['attrs'] = $attributes;
+
+        if ($attributes === []) {
+            unset($node['attrs']);
+        }
+
+        return $node;
     }
 
     /**
      * @param  EditorNode  $node
      * @return EditorNode
      */
-    private static function withoutNotes(array $node): array
+    private static function withoutNotes(array $node, bool $keepsDefaults): array
     {
         // The parent still has to read where this node was added; nothing else needs these.
         $attributes = array_diff_key(self::attributes($node), [self::STORED => true]);
 
-        foreach (self::DEFAULTS[$node['type'] ?? ''] ?? [] as $name => $default) {
+        foreach ($keepsDefaults ? [] : self::DEFAULTS[$node['type'] ?? ''] ?? [] as $name => $default) {
             if (in_array($attributes[$name] ?? null, [$default, (string) $default], true)) {
                 unset($attributes[$name]);
             }
         }
 
-        unset($node['attrs']);
-
-        return $attributes === [] ? $node : [...$node, 'attrs' => $attributes];
+        return self::withAttributes($node, $attributes);
     }
 
     /** @param  EditorNode  $node */

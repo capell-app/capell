@@ -11,6 +11,8 @@ use Capell\Admin\Actions\PrepareTranslationRelationshipDataForSaveAction;
 use Capell\Admin\Actions\RestoreDeletedTranslationForLanguageAction;
 use Capell\Admin\Enums\TranslationTabsOrientation;
 use Capell\Admin\Filament\Components\Forms\Editor\ContentBuilder;
+use Capell\Admin\Filament\Components\Forms\Editor\RichEditor;
+use Capell\Admin\Support\Editor\StoredHtml\StoredHtmlDocument;
 use Capell\Admin\Support\Filament\RawState;
 use Capell\Admin\Support\Filament\RecoverableSchemaComponents;
 use Capell\Admin\Support\Filament\RestoredUploads;
@@ -279,14 +281,19 @@ class TranslationsRepeater extends RepeaterTabs
      * Returns false, leaving the content unhydrated, when an HTML editor cannot
      * hold a row's blocks: extraction keeps only content blocks, so restoring
      * would silently drop the text of every other block.
+     *
+     * Recovered text that is an editor's document keeps the note it carries. Recovered text that is plain text
+     * was not loaded from the store, so the editor writes it, unless the form itself has just read it there.
      */
-    public function hydrateRestoredContent(): bool
+    public function hydrateRestoredContent(bool $isReadByThisForm = false): bool
     {
         $state = $this->getRawState();
 
         if (! is_array($state) || $state === []) {
             return true;
         }
+
+        $notes = StoredHtmlDocument::notesIn($state);
 
         // Item schemas cannot be built over a rich editor document: a builder would
         // treat it as a list of blocks. HTML is valid for either editor.
@@ -334,6 +341,10 @@ class TranslationsRepeater extends RepeaterTabs
         $this->getRootContainer()->hydrateStatePartially(array_keys($editors));
 
         foreach ($editors as [$editor, $content]) {
+            if (! $isReadByThisForm) {
+                $this->keepOnlyNotes($editor, $notes);
+            }
+
             RestoredUploads::putBack($editor, $content);
         }
 
@@ -505,6 +516,26 @@ class TranslationsRepeater extends RepeaterTabs
         return array_values($this->resolveRequiredLanguages($record instanceof Model ? $record : null)
             ->map(static fn (Language $language): int => $language->id)
             ->all());
+    }
+
+    /**
+     * @param  list<string>  $notes
+     */
+    private function keepOnlyNotes(Field $editor, array $notes): void
+    {
+        $textBoxes = [$editor];
+
+        foreach ($editor->getChildSchemas(withHidden: true) as $schema) {
+            $textBoxes = [...$textBoxes, ...array_values($schema->getFlatFields(withHidden: true))];
+        }
+
+        foreach ($textBoxes as $textBox) {
+            $document = $textBox instanceof RichEditor ? $textBox->getRawState() : null;
+
+            if (is_array($document)) {
+                $textBox->rawState(StoredHtmlDocument::withOnlyNotes($document, $notes));
+            }
+        }
     }
 
     /**
