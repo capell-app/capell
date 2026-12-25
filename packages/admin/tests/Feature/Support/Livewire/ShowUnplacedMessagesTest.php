@@ -77,6 +77,21 @@ it('sends no notice outside a panel, where it would wait for another screen', fu
     $component->assertNotNotified();
 });
 
+it('shows a message named after a setting of the page itself, or after nothing', function (): void {
+    $component = Livewire::test(ListUsers::class);
+
+    // Every page of the panel has a `title` of its own that nobody types into. The second line has no name.
+    ShowUnplacedMessages::handle($component->instance(), ValidationException::withMessages(['title' => 'That title is taken.', 'No name.']));
+
+    $component->assertNotified(
+        Notification::make()
+            ->title(__('capell-admin::message.action_refused'))
+            ->body('That title is taken. No name.')
+            ->danger()
+            ->persistent(),
+    );
+});
+
 it('leaves a message that already has its place alone', function (): void {
     Livewire::test(ListUsers::class)
         ->mountAction('inviteUser')

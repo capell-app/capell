@@ -427,6 +427,30 @@ Files under `resources/themes/<theme key>` count only for sites whose live theme
 
 A view inside a Composer package counts as that package's, even when the package lives in your repository, so it comes below the theme. To override a theme's view, keep the file in your application or in a [child theme](../packages/creating-custom-themes.md#public-theme-views).
 
+## Descriptions and summaries are plain text
+
+`summary` and `meta_description` of a page's translation used to hold coded characters when Capell made them from the text of the page, such as `&amp;` for `&`. They now hold the characters themselves. So does `ExtractTextContentAction` when it is called with `decode: true`.
+
+**If your theme or application prints either of them raw, with `{!! !!}`, change that to `{{ }}` before you upgrade.** Words that a writer typed as text can spell out a tag, and a raw print would hand that tag to the browser. Look in your theme, your application and your published views:
+
+```bash
+grep -rnE '\{!!.*(summary|meta_description|metaDescription)' resources
+```
+
+If you maintain a theme package, search its `resources/views` as well. In JavaScript or a JSON block, use `@json` or `Js::from()`. Remove an extra `html_entity_decode()` around either value. The themes and extensions that come from Capell already print them with `{{ }}`.
+
+## The footer line follows the name of the site
+
+The installer used to write the name itself into the line at the bottom of every page. The upgrade puts `:name` in its place, and only in a line that is exactly the one the installer wrote. Visitors then read the business name from the Site screen, or the title of the site when there is no business name. A line that somebody wrote stays as it is. To use other words, change **Footer copy** on the Site screen.
+
+Update every Capell package in one step, as in the [standard flow](#standard-flow), so that the theme knows which name to print. A theme that has its own footer view must fill in `:name` and `:year` itself, and escape the name.
+
+If the site keeps [stored pages](web-server.md), clear them after the upgrade, because they still hold the old line:
+
+```bash
+php artisan capell:html-cache:clear --process
+```
+
 ## Admin view escaping fixes
 
 If your application overrides Capell Admin Blade views under

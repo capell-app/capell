@@ -40,6 +40,15 @@ it('puts a name that follows the business into the footer line the installer wro
         ->and(storedFooterMeta($renamed))->toBe(['footer_copy' => '© :year :name']);
 });
 
+it('follows the title of the site in a line that holds its internal name', function (): void {
+    $site = siteWithFooterMeta('Hollin', ['footer_copy' => '<p>&copy; :year Hollin</p>']);
+    $site->translation?->update(['title' => 'Hollin | Stoves']);
+
+    runFooterLineMigration();
+
+    expect(storedFooterMeta($site))->toBe(['footer_copy' => '© :year :name']);
+});
+
 it('leaves a footer line somebody wrote as it is', function (string $line): void {
     $site = siteWithFooterMeta('Tideway Pottery', ['footer_copy' => $line]);
 

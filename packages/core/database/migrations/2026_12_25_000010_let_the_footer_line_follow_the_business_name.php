@@ -13,11 +13,17 @@ use Illuminate\Support\Facades\Schema;
  * The installer used to write the business name itself into the footer line, so a later change of
  * name never reached visitors. This puts the stand-in `:name` in its place, and only in a line that
  * is exactly the one the installer wrote for a name the site has or had. Every other line, and every
- * other meta key, stays as it is. Running it again changes nothing. down() has nothing to restore:
- * the new line prints the same sentence.
+ * other meta key, stays as it is. Running it again changes nothing.
+ *
+ * `:name` prints the business name, else the title of the site in that language, else the internal
+ * name. Where one of those differs from the name that was in the line, visitors read the new one from
+ * then on. down() leaves the lines as they are: the name that was in them is not kept.
  */
 return new class extends Migration
 {
+    /** @var list<string>|null asked once, however many sites there are */
+    private ?array $historyColumns = null;
+
     public function up(): void
     {
         if (! TableName::existsAndIsOwned('sites', '2026_05_10_190832_05_create_sites_table')
@@ -72,15 +78,11 @@ return new class extends Migration
         $table = $activity instanceof Model ? $activity->getTable() : Config::get('activitylog.table_name', 'activity_log');
         $connection = is_string($connection) ? $connection : null;
 
-        if (! is_string($table) || ! Schema::connection($connection)->hasTable($table)) {
+        if (! is_string($table)) {
             return [];
         }
 
-        // Version 5 of the activity log keeps the old values in attribute_changes, version 4 in properties.
-        $columns = array_values(array_filter(
-            ['attribute_changes', 'properties'],
-            static fn (string $column): bool => Schema::connection($connection)->hasColumn($table, $column),
-        ));
+        $columns = $this->historyColumns ??= $this->historyColumns($connection, $table);
 
         if ($columns === []) {
             return [];
@@ -107,5 +109,18 @@ return new class extends Migration
         }
 
         return $names;
+    }
+
+    /** @return list<string> version 5 of the activity log keeps the old values in attribute_changes, version 4 in properties */
+    private function historyColumns(?string $connection, string $table): array
+    {
+        if (! Schema::connection($connection)->hasTable($table)) {
+            return [];
+        }
+
+        return array_values(array_filter(
+            ['attribute_changes', 'properties'],
+            static fn (string $column): bool => Schema::connection($connection)->hasColumn($table, $column),
+        ));
     }
 };

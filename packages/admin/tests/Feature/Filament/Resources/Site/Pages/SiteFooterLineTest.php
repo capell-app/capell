@@ -6,6 +6,7 @@ use Capell\Admin\Filament\Resources\Sites\Pages\EditSite;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Site;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Filament\Actions\Testing\TestAction;
 use Livewire\Livewire;
 
 uses(CreatesAdminUser::class)->group('site');
@@ -49,4 +50,21 @@ it('keeps what the form has no box for, and says that visitors never saw the wor
 
     expect($site->refresh()->meta)->toMatchArray(['phone' => '0123456789', 'footer_content' => 'Open since 1987', 'guided_setup' => ['completed_at' => '2026-12-01']])
         ->and($site->translation->getMeta('footer_copy'))->not->toBe('Open since 1987');
+});
+
+it('forgets the words of the old box when a person asks for that', function (): void {
+    $language = Language::factory()->english()->create();
+    $site = Site::factory()->language($language)->withTranslations($language)->create(['meta' => ['footer_content' => 'Open since 1987', 'phone' => '0123456789']]);
+    $said = __('capell-admin::generic.footer_copy_never_shown', ['words' => 'Open since 1987']);
+
+    $form = Livewire::test(EditSite::class, ['record' => $site->getRouteKey()])->assertSee($said);
+    $box = sprintf('translations.%s.meta.footer_copy', array_key_first($form->get('data.translations')));
+
+    $form->callAction(TestAction::make('forgetEarlierFooterWords')->schemaComponent($box))
+        ->assertDontSee($said)
+        ->assertDontSee(__('capell-admin::button.forget_these_words'))
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect($site->refresh()->meta)->not->toHaveKey('footer_content')->toHaveKey('phone', '0123456789');
 });

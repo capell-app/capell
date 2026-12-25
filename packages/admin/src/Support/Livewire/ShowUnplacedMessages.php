@@ -14,7 +14,7 @@ use Filament\Schemas\Contracts\HasSchemas;
 use Filament\Schemas\Schema;
 use Illuminate\Validation\ValidationException;
 use Livewire\Component;
-use Livewire\Drawer\Utils;
+use ReflectionProperty;
 use Throwable;
 
 /**
@@ -36,8 +36,11 @@ final class ShowUnplacedMessages
         $homeless = [];
 
         foreach ($messages->getMessages() as $key => $lines) {
-            // A path that starts at one of the screen's own properties is a field's own path.
-            if (Utils::hasProperty($component, $key)) {
+            // A message without a name of its own is kept under a number.
+            $key = (string) $key;
+
+            // A path that starts at something a person can type into is a field's own path.
+            if (self::startsAtState($component, $key)) {
                 continue;
             }
 
@@ -66,6 +69,23 @@ final class ShowUnplacedMessages
             ->danger()
             ->persistent()
             ->send();
+    }
+
+    /**
+     * Only a public property that is not static holds what a person typed. Every page also has settings of
+     * its own, such as `title`, `slug` and `layout`, and a message of that name is not about them.
+     */
+    private static function startsAtState(Component $component, string $key): bool
+    {
+        $name = explode('.', $key, 2)[0];
+
+        if (! property_exists($component, $name)) {
+            return false;
+        }
+
+        $property = new ReflectionProperty($component, $name);
+
+        return $property->isPublic() && ! $property->isStatic();
     }
 
     private static function fieldPath(Component&HasSchemas $component, string $key): ?string
