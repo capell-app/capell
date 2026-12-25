@@ -318,13 +318,10 @@ it('shows page state and a switched-off page url as plain text in the edit page 
     expect($subheading)->toBeInstanceOf(Htmlable::class);
     assert($subheading instanceof Htmlable);
 
-    // Site, Page type, and Layout remain in the form; the header surfaces state
-    // and the URL, which is a link only while visitors can open the page.
+    // Site, Page type, Layout and the address remain in the form; the header says only what is wrong.
     expect($subheading->toHtml())
         ->toContain(__('capell-admin::table.page_availability_no_active_url'))
-        ->toContain(__('capell-admin::table.url'))
-        ->toContain('https://example.test/context-page')
-        ->not->toContain('<a href="https://example.test/context-page"')
+        ->not->toContain('https://example.test/context-page')
         ->not->toContain(__('capell-admin::table.site'))
         ->not->toContain(__('capell-admin::generic.page_type'))
         ->not->toContain(__('capell-admin::table.layout'))
@@ -332,7 +329,7 @@ it('shows page state and a switched-off page url as plain text in the edit page 
         ->not->toContain('/layouts/' . $layout->getKey());
 });
 
-it('uses the canonical page url in the edit page subheading when redirects exist', function (): void {
+it('links the canonical address under the title when redirects exist', function (): void {
     $site = Site::factory()
         ->withTranslations(siteDomainData: [
             'scheme' => 'https',
@@ -344,27 +341,13 @@ it('uses the canonical page url in the edit page subheading when redirects exist
         ->site($site)
         ->withTranslations()
         ->createOne();
-    $urls = createPageUrlHistory($page);
+    createPageUrlHistory($page);
+    $page->update(['visible_from' => now()->subDay(), 'visible_until' => null]);
 
-    $component = Livewire::test(EditPage::class, [
-        'record' => $page->getRouteKey(),
-    ])
-        ->assertSuccessful()
-        ->instance();
+    $component = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->assertSuccessful();
 
-    throw_unless($component instanceof EditPage, RuntimeException::class, 'Expected EditPage Livewire component instance.');
-
-    arrangePageUrlHistory($component, $urls['canonical'], $urls['redirect']);
-
-    $subheading = $component->getSubheading();
-
-    expect($subheading)->toBeInstanceOf(Htmlable::class);
-    assert($subheading instanceof Htmlable);
-
-    expect($subheading->toHtml())
-        ->toContain('https://example.test/current-page')
-        ->toContain('<a href="https://example.test/current-page"')
-        ->not->toContain('https://example.test/old-page');
+    expect(preg_match('/<a\s+href="([^"]+)"[^>]*page-title-with-slug-link/', $component->html(), $match))->toBe(1)
+        ->and($match[1] ?? null)->toBe('https://example.test/current-page');
 });
 
 it('renders the edit page without a canonical page url', function (): void {
@@ -381,7 +364,7 @@ it('renders the edit page without a canonical page url', function (): void {
     ])
         ->assertSuccessful();
 
-    $component->assertSee(__('capell-admin::table.page_health_missing_url'));
+    $component->assertSee(__('capell-admin::table.page_availability_no_active_url'));
 
     $method = new ReflectionMethod(EditPage::class, 'getSavedNotification');
     $notification = $method->invoke($component->instance());

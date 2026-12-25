@@ -89,15 +89,15 @@ class EditLayout extends EditRecord implements ValidatesDelete
         );
     }
 
+    /** Only what somebody has to act on: a layout that is switched off, or that no page uses. The Pages tab has the pages. */
     #[Override]
     public function getSubheading(): string|Htmlable|null
     {
-        $card = LayoutCardData::fromLayout($this->record);
+        $states = LayoutCardData::fromLayout($this->record)->states();
 
-        return new HtmlString(view('capell-admin::components.record-state-summary', [
-            'states' => $card->states(),
-            'relationships' => $card->relationships(),
-        ])->render());
+        return $states === []
+            ? null
+            : new HtmlString(view('capell-admin::components.record-state-summary', ['states' => $states])->render());
     }
 
     protected function afterSave(): void
