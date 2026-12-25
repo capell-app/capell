@@ -349,7 +349,7 @@ it('summarises mixed upgrade notices and derives operator commands', function ()
             'capell-app/media',
         ])
         ->and($page->noticeComposerNamesLabel($packageFeatureNotice))->toBe('capell-app/blog, capell-app/media')
-        ->and($page->noticeComposerCommand($packageFeatureNotice))->toBe('composer update capell-app/blog capell-app/media')
+        ->and($page->noticeComposerCommand($packageFeatureNotice))->toBe("composer update 'capell-app/*' --with-all-dependencies")
         ->and($page->noticeVersionLine($packageFeatureNotice))->toBe(__('capell-admin::generic.current_to_target_version', [
             'current' => '1.4.0',
             'target' => '1.6.0',
@@ -544,8 +544,10 @@ it('gives one command that moves Core and the packages released beside it togeth
 
     expect((new UpgradePage)->noticeComposerCommand($notice))->toBe($command);
 })->with([
-    'Core' => [['capell-app/core'], "composer update 'capell-app/*' -W"],
-    'Admin' => [['capell-app/admin'], "composer update 'capell-app/*' -W"],
-    'Core and an extension of another maker' => [['capell-app/core', 'vendor/reports'], "composer update 'capell-app/*' vendor/reports -W"],
-    'an extension' => [['capell-app/blog'], 'composer update capell-app/blog'],
+    'Core' => [['capell-app/core'], "composer update 'capell-app/*' --with-all-dependencies"],
+    'Admin' => [['capell-app/admin'], "composer update 'capell-app/*' --with-all-dependencies"],
+    'Core and an extension of another maker' => [['capell-app/core', 'vendor/reports'], "composer update 'capell-app/*' vendor/reports --with-all-dependencies"],
+    'an extension' => [['capell-app/blog'], "composer update 'capell-app/*' --with-all-dependencies"],
+    'an extension of another maker' => [['vendor/reports'], "composer update 'capell-app/*' vendor/reports --with-all-dependencies"],
+    'a name that is no package name' => [['vendor/reports; reboot'], "composer update 'capell-app/*' --with-all-dependencies"],
 ]);

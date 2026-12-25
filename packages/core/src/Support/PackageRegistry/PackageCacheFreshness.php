@@ -28,7 +28,7 @@ final readonly class PackageCacheFreshness
 
     public const string REBUILD_FAILED_FILE = 'capell-package-cache.stale';
 
-    public const string REMEDIATION = 'Run php artisan capell:package-cache in the release, then reload PHP-FPM or restart Octane and the queue workers.';
+    public const string REMEDIATION = 'If Composer was stopped before it finished, run composer install first. Then run php artisan capell:package-cache in the release and reload PHP-FPM or restart Octane and the queue workers.';
 
     private ComposerInstallIdentity $identity;
 

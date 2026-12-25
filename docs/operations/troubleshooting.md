@@ -51,7 +51,7 @@ Regression coverage must start with only `capell-app/core` installed and discove
 ```bash
 php artisan config:show queue.default
 php artisan queue:failed
-php artisan queue:work
+php artisan queue:work --memory=512
 ```
 
 `queue:work` is a useful immediate check. In production, configure the host's process manager to keep the worker running and restart workers during deployment with `php artisan queue:restart`. If the database queue is selected but its table is missing, run `php artisan queue:table && php artisan migrate` once.
@@ -61,7 +61,7 @@ When the Marketplace package is installed, its installs and updates run on their
 ```bash
 php artisan config:show capell-marketplace.marketplace.operations_queue_connection
 php artisan config:show capell-marketplace.marketplace.operations_queue
-php artisan queue:work database --queue=capell-marketplace
+php artisan queue:work database --queue=capell-marketplace --memory=512
 ```
 
 The last line shows the defaults (`database` and `capell-marketplace`). Substitute the two values the first commands print. The Marketplace readiness panel prints the same command with your values filled in. With `QUEUE_CONNECTION=sync` there is no worker to start, because the work runs inside the request.
@@ -155,11 +155,12 @@ Replace `you@example.com` with the owner's email address and `<id>` with the ID 
 
 ### A package is missing after `composer install`, or every page fails after a removal
 
-**Why:** Production boots from the Capell package cache and never rediscovers packages. A cache built before Composer changed the vendor tree (for example `composer install --no-scripts`, or a vendor directory unpacked after `capell:package-cache`) hides new packages and still loads the providers of removed ones. When the automatic rebuild after `composer install` fails, Capell leaves `bootstrap/cache/capell-package-cache.stale` naming the exception.
+**Why:** Production boots from the Capell package cache and never rediscovers packages. A cache built before Composer changed the vendor tree (for example `composer install --no-scripts`, or a vendor directory unpacked after `capell:package-cache`) hides new packages and still loads the providers of removed ones. When the automatic rebuild after `composer install` fails, Capell leaves `bootstrap/cache/capell-package-cache.stale` naming the exception. If Composer was stopped before it finished, files are missing as well, and rebuilding the cache cannot help until `composer install` has put them back.
 
 **Run:**
 
 ```bash
+composer install
 php artisan capell:doctor
 php artisan capell:package-cache
 ```
@@ -264,7 +265,7 @@ QUEUE_CONNECTION=sync
 **For database or Redis queues, run a worker on your default connection:**
 
 ```bash
-php artisan queue:work
+php artisan queue:work --memory=512
 ```
 
 **You should see:** New or changed pages appear in the cache package's configured static artifact path.
@@ -507,7 +508,7 @@ The report's `status` is `passed`, `failed` or `unverified`; each check names wh
 **Fix:**
 
 ```bash
-composer update 'capell-app/*' -W
+composer update 'capell-app/*' --with-all-dependencies
 php artisan optimize:clear
 php artisan cache:clear
 ```
@@ -617,7 +618,7 @@ php artisan test
 If this happens in package tests, update to the latest Capell 1.x packages and clear Testbench state:
 
 ```bash
-composer update 'capell-app/*' -W
+composer update 'capell-app/*' --with-all-dependencies
 composer clear
 composer prepare
 composer test

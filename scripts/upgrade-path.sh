@@ -31,7 +31,8 @@
 #
 # What it does: creates a skeleton app pinned to the published release, installs Capell with
 # demo content, records every table, every public page and every admin page, switches Composer
-# to the Core packages in --core-path, then follows the documented deploy order (capell:upgrade,
+# to the Core packages in --core-path with the Composer commands printed in the upgrade guide
+# (docs/operations/upgrading.md, Standard flow), then follows its order (capell:upgrade,
 # capell:frontend-after-install, capell:runtime-refresh). It passes only when the upgrade and
 # every upgrade step succeed, a second upgrade has nothing left to do, no table, column, row or
 # value has gone, every public page that rendered still renders with the title it had, every
@@ -164,6 +165,7 @@ build_steps() {
         "Admin pages render as before|step_admin_pages_render"
         "Nothing was logged as an error|step_no_errors_logged"
         "The administrator signs in as before|step_sign_in_as_before"
+        "A User model from an earlier starter kit still works|step_earlier_user_model"
     )
 
     # A seeded fault already ends the run red, so the closing proofs would never be reached.
@@ -600,26 +602,34 @@ step_record_before() {
     snapshot_site before
 }
 
-# Packages the site requires that this Core retired. Core conflicts with them, so the upgrade
-# guide's first step is `composer remove`; a site that skips it cannot install this Core.
-retired_requirements() {
-    php "$CORE_PATH/scripts/retired-requirements.php" "$CORE_PATH" "$APP_DIR/composer.json"
+# The Composer commands of the upgrade guide's Standard flow, one per line, read from the guide so
+# that a site owner's own commands are what this check runs.
+guide_composer_commands() {
+    local commands
+    commands="$(awk '
+        /^## /   { flow = ($0 == "## Standard flow") }
+        /^```/   { code = ($0 == "```bash"); next }
+        flow && code && /^composer / { print }
+    ' "$CORE_PATH/docs/operations/upgrading.md")"
+    [[ -n "$commands" ]] || {
+        echo "the upgrade guide prints no Composer command under \"Standard flow\"" >&2
+        return 1
+    }
+    printf '%s\n' "$commands"
 }
 
 step_update_composer() {
-    local retired
+    local commands
+    commands="$(guide_composer_commands)"
     cd "$APP_DIR"
     : >"$LOG_DIR/composer-upgrade.log"
-    retired="$(retired_requirements)"
-    if [[ -n "$retired" ]]; then
-        echo "removing what this Core retired, as the upgrade guide says: $(echo "$retired" | tr '\n' ' ')"
-        # shellcheck disable=SC2086 # one argument per retired package
-        composer remove --no-update --no-interaction $retired >>"$LOG_DIR/composer-upgrade.log" 2>&1
-    fi
+    # Only for this check: the site was pinned to one release, and the newer Core is not on Packagist.
     composer config --json repositories.capell-core "$(path_repository_json)"
     # shellcheck disable=SC2046 # one argument per foundation package
     composer require --no-update --no-interaction $(foundation_packages | sed 's/$/:^1.0/') >>"$LOG_DIR/composer-upgrade.log" 2>&1
-    composer update --with-all-dependencies --no-interaction --no-progress >>"$LOG_DIR/composer-upgrade.log" 2>&1
+    echo "running the upgrade guide's commands:"
+    printf '%s\n' "$commands"
+    COMPOSER_NO_INTERACTION=1 bash -ec "$commands" >>"$LOG_DIR/composer-upgrade.log" 2>&1
     [[ "$(installed_core_version)" == "$PATH_VERSION" ]] || {
         echo "Composer did not install Core from $CORE_PATH (found $(installed_core_version))"
         return 1
@@ -721,6 +731,28 @@ step_sign_in_as_before() {
         echo "administrator sign-in already fails on the published release (status $before) and still does (status $after); see $(basename "$LOG_DIR")/before-upgrade for the error"
         return 1
     fi
+}
+
+# An application keeps the User model its starter kit made. The one of July 2026 names two classes
+# that a later activity log dropped; Composer brings that version with the upgrade.
+step_earlier_user_model() {
+    local model="$APP_DIR/app/Models/User.php" status
+    cp "$model" "$WORKDIR/User.php.before"
+    cp "$HELPERS/fixtures/earlier-starter-user.txt" "$model"
+    artisan about >"$LOG_DIR/earlier-user-model.log" 2>&1 || {
+        cp "$WORKDIR/User.php.before" "$model"
+        echo "artisan does not start with that User model"
+        return 1
+    }
+    start_server
+    status="$(sign_in_status)"
+    stop_server
+    cp "$WORKDIR/User.php.before" "$model"
+    [[ "$status" == "200" ]] || {
+        echo "with that User model the administrator's sign-in gets status $status"
+        return 1
+    }
+    echo "artisan starts and the administrator signs in"
 }
 
 step_proof_broken_step() {

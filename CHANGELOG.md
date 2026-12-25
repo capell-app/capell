@@ -7,6 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- The upgrade guide starts with the whole order: backup, maintenance mode, one Composer command that updates every Capell package, the upgrade, the build, and how to go back. Its commands for the retired browser installer and for one extension could stop or change nothing. The admin shows the same command, for extensions of other makers too, with `capell:upgrade --force`. When a package is missing, the advice names `composer install` first.
 - A site made with an earlier starter kit starts again after `composer update`. Its User model imports two names that version 5 of the activity log dropped, and Capell now keeps them working, so nobody has to edit the file.
 - Without a worker on the Marketplace queue, one waiting check stays in the `jobs` table. It grew by a row a minute.
 - **Capell looks for new versions only when you ask it to.** Every site used to send its address and its list of packages to capell.app once a week. That request is gone. Turn on **Look for new versions of Capell** in **Settings** and the site reads the newest versions from Packagist, the public list Composer uses, without naming itself. `CAPELL_UPDATE_API_ENABLED=true` keeps the check on, and so does a published `config/capell-admin.php` with `true` in it. `CAPELL_UPDATE_API_URL` and `CAPELL_UPDATE_API_ENFORCE_HTTPS` no longer do anything.
