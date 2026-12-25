@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Capell\Admin\Actions\Dashboard\ResolveFirstRunStateAction;
 use Capell\Admin\Actions\SyncDashboardFilamentWidgetSettingsAction;
+use Capell\Admin\Actions\Users\SeedRolePresetRolesAction;
 use Capell\Admin\Contracts\Dashboard\DashboardAnalyticsDataProvider;
 use Capell\Admin\Contracts\Dashboard\FirstRunTaskContributor;
 use Capell\Admin\Data\Dashboard\DashboardScopePreferenceData;
@@ -51,6 +52,9 @@ use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
 
 uses(CreatesAdminUser::class)->group('widget');
+
+// An install creates the default roles, and drawing a screen does not.
+beforeEach(fn (): mixed => SeedRolePresetRolesAction::run());
 
 /** @return array{0: Site, 1: Page} */
 function unpublishedDashboardSite(): array

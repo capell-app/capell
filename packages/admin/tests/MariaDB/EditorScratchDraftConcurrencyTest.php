@@ -152,19 +152,36 @@ it('sees a colleague’s newer draft of a page even when this save began reading
     onTwoConnections(function (Page $page, User $user): void {
         $opened = SavePageDraftAction::run($page, $user, ['form' => ['name' => 'Opened']], null);
 
-        // The database shows a transaction everything as it was at its first read.
-        DB::beginTransaction();
-        PageDraft::query()->count();
+        // The database shows a transaction everything as it was at its first read. MariaDB from 11.6.2 on refuses to lock
+        // what somebody changed since, and ends the transaction; work that is tried again then meets the newer draft.
+        $afterItRead = static function (Closure $colleague, Closure $work): mixed {
+            $saved = false;
 
-        DB::setDefaultConnection('draft_second');
-        $newer = SavePageDraftAction::run($page->fresh(), $user, ['form' => ['name' => 'Newer']], $opened->revision);
-        DB::setDefaultConnection('draft_first');
+            return DB::transaction(static function () use ($colleague, $work, &$saved): mixed {
+                PageDraft::query()->count();
 
-        expect(fn (): mixed => SavePageDraftAction::run($page, $user, ['form' => ['name' => 'Older']], $opened->revision))->toThrow(PageDraftSavedMeanwhileException::class)
-            ->and(fn (): mixed => PublishPageDraftAction::run($page, $user, $opened->revision))->toThrow(PageDraftSavedMeanwhileException::class);
-        DB::rollBack(0);
+                if (! $saved) {
+                    DB::setDefaultConnection('draft_second');
+                    $colleague();
+                    DB::setDefaultConnection('draft_first');
+                    $saved = true;
+                }
 
-        expect(PageDraft::of($page)?->revision)->toBe($newer->revision);
+                return $work();
+            }, 2);
+        };
+
+        $colleagueSaves = static fn (string $name, string $revision): Closure => static fn (): mixed => SavePageDraftAction::run($page->fresh(), $user, ['form' => ['name' => $name]], $revision);
+        $save = static fn (): mixed => SavePageDraftAction::run($page, $user, ['form' => ['name' => 'Older']], $opened->revision);
+
+        expect(fn (): mixed => $afterItRead($colleagueSaves('Newer', $opened->revision), $save))->toThrow(PageDraftSavedMeanwhileException::class);
+
+        $newer = PageDraft::query()->sole();
+        $publish = static fn (): mixed => PublishPageDraftAction::run($page, $user, $newer->revision);
+
+        expect($newer->parts)->toBe(['form' => ['name' => 'Newer']])
+            ->and(fn (): mixed => $afterItRead($colleagueSaves('Newest', $newer->revision), $publish))->toThrow(PageDraftSavedMeanwhileException::class)
+            ->and(PageDraft::of($page)?->parts)->toBe(['form' => ['name' => 'Newest']]);
     });
 });
 

@@ -35,8 +35,11 @@ final class SavePageEditorScratchDraftAction
             return new PageEditorScratchDraftResultData(PageEditorScratchDraftStatus::Unauthorized);
         }
 
-        return $input->page->getConnection()->transaction(function () use ($input): PageEditorScratchDraftResultData {
-            SiteAccess::forActor($input->user)->query($input->page::class)->whereKey($input->page->getKey())->lockForUpdate()->firstOrFail();
+        // Asked before the transaction starts, so that the lock is the first thing in it: see LockPageDraftAction.
+        $page = SiteAccess::forActor($input->user)->query($input->page::class)->whereKey($input->page->getKey())->lockForUpdate();
+
+        return $input->page->getConnection()->transaction(function () use ($input, $page): PageEditorScratchDraftResultData {
+            $page->firstOrFail();
 
             return $this->saveLocked($input);
         });

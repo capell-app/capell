@@ -171,10 +171,12 @@ This release removes options, screens and roles that overlapped, so people have 
 
 The migration runs as part of `capell:upgrade`. Custom roles are not touched, and rolling back and migrating again moves nobody twice.
 
+In earlier releases, opening **Users** between the Composer update and `capell:upgrade` made the Author and Administrator roles at that moment. The upgrade removes such a role when nobody holds it, no page is restricted to it and its permissions are as Capell set them, and makes a missing default role again at the end. One that people already hold stays, with its people, and an Author role among them stays without **Publish**. A role of one of these names that you made yourself before this release is never removed. Until `capell:upgrade` has finished, **Invite user** offers only the default roles the site has.
+
 <!-- prettier-ignore -->
 | Before | After |
 | --- | --- |
-| Standalone: the role named by `capell.roles.admin` (default `admin`) | Administrator. If both exist they are merged, and the role keeps what it held. |
+| Standalone: the role named by `capell.roles.admin` (default `admin`) | Administrator, with the permissions you left it. If an Administrator role is already there and somebody holds it, a page is restricted to it or its permissions were changed, the two are merged and the role keeps what both held. |
 | Standalone: `editor` | Editor, unchanged. |
 | Standalone: the role named by `capell.roles.developer` | Stays as a custom role with everything it held, and each person holding it gets the Show developer tools switch. |
 | Embedded: `editor` | Author. |
@@ -613,7 +615,9 @@ Before you run `php artisan migrate` yourself, run `php artisan capell:doctor`. 
 - `2026_05_10_190832_22_add_preferred_admin_language_to_users_table.php`
 - `2026_07_23_000002_enforce_global_permission_team_uniqueness.php`
 - `2026_10_29_000002_repair_ancillary_user_columns.php`
+- `2026_11_13_000002_clear_unused_default_roles.php`
 - `2026_11_14_000001_grant_publish_page_where_update_page_is_granted.php`
+- `2026_11_14_000002_keep_a_new_author_role_without_publish.php`
 - `2026_12_02_000010_add_first_sign_in_columns_to_users_table.php`
 - `2026_12_10_000001_grant_recently_deleted_where_restore_page_is_granted.php`
 - `2026_12_10_000030_move_standalone_roles_to_the_three_default_roles.php`

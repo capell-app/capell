@@ -14,6 +14,7 @@ use Capell\Admin\Support\Activity\ActivityChangeDetailsPresenter;
 use Capell\Admin\Support\EventSourcing\EventSourcedRestoreAccess;
 use Capell\Admin\Support\EventSourcing\PageVersionChangeSummary;
 use Capell\Admin\Support\EventSourcing\RollbackChangeSetMapper;
+use Capell\Admin\Support\Pages\RecordSaves;
 use Capell\Core\EventSourcing\Contracts\EventSourced;
 use Capell\Core\EventSourcing\Enums\PageVersionSource;
 use Capell\Core\EventSourcing\Exceptions\EventSourcingException;
@@ -32,7 +33,9 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\HtmlString;
 use LogicException;
@@ -81,12 +84,12 @@ final class EventSourcedHistoryRelationManager extends RelationManager
     public function table(Table $table): Table
     {
         $headVersion = $this->headVersion();
-        $activeContentVersion = $this->activeContentVersion();
+        $activeContentVersion = $this->activeContentVersion($headVersion);
 
         return $table
             ->recordTitleAttribute('summary')
             // Eager-load the actor so the "Changed by" column does not N+1.
-            ->modifyQueryUsing(fn ($query) => $query->with('actor'))
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with('actor')->whereNotIn('version', $this->unlistedVersions()))
             ->columns([
                 // Phones keep the summary, when and the live marker; the rest pushed those off the right edge.
                 TextColumn::make('version')
@@ -146,25 +149,33 @@ final class EventSourcedHistoryRelationManager extends RelationManager
     }
 
     /**
-     * The latest event version — the row that represents the live state and so
-     * carries the "Current" badge with no restore action.
+     * A page and its staged copies share one line of versions. The page leaves
+     * out those of a copy, whose words may never have been published. A copy
+     * lists those of the page beside its own, because it was made from it.
+     */
+    private function unlistedVersions(): QueryBuilder
+    {
+        return RecordSaves::versionsOfOtherCopies($this->getOwnerRecord())->select('aggregate_version');
+    }
+
+    /**
+     * The latest version of the record itself — the row that represents the
+     * live state and so carries the "Current" badge with no restore action. 0
+     * for a staged copy of which nothing was recorded yet: it can hold words
+     * that no version has, so none of the page's is marked.
      */
     private function headVersion(): int
     {
-        $page = $this->getOwnerRecord();
-
-        if (! $page instanceof EventSourced) {
-            return 0;
-        }
-
-        return resolve(RollbackService::class)->currentVersion($page->aggregateUuid());
+        return (int) $this->getRelationship()
+            ->whereIn('version', RecordSaves::versionsOf($this->getOwnerRecord())->select('aggregate_version'))
+            ->max('version');
     }
 
     /**
      * The version whose content is live right now (head, or the rollback origin
      * when the head event is itself a rollback). Drives Back vs Forward framing.
      */
-    private function activeContentVersion(): int
+    private function activeContentVersion(int $headVersion): int
     {
         $page = $this->getOwnerRecord();
 
@@ -172,7 +183,8 @@ final class EventSourcedHistoryRelationManager extends RelationManager
             return 0;
         }
 
-        return resolve(RollbackService::class)->activeContentVersion($page->aggregateUuid());
+        // Every version is one to go back to while nothing was recorded of the record itself.
+        return $headVersion === 0 ? PHP_INT_MAX : resolve(RollbackService::class)->activeContentVersion($page->aggregateUuid(), $headVersion);
     }
 
     private function summaryFor(PageRevision $record): string
@@ -207,7 +219,8 @@ final class EventSourcedHistoryRelationManager extends RelationManager
     /**
      * The changed field names of one version. A version never changes once
      * recorded, so the result is cached per revision row: a long history
-     * rebuilds each version's state once, not on every render. Returns null
+     * rebuilds each version's state once, not on every render. Raise the number
+     * in the key when versions are compared in another way. Returns null
      * for a version whose stored events cannot be read, which degrades that
      * row alone and is not cached, so a repaired history recovers.
      *
@@ -215,7 +228,7 @@ final class EventSourcedHistoryRelationManager extends RelationManager
      */
     private function changedFieldsFor(PageRevision $record): ?array
     {
-        $key = sprintf('capell:page-version-changes:%s:%d:%d', $record->page_uuid, $record->getKey(), $record->version);
+        $key = sprintf('capell:page-version-changes:2:%s:%d:%d', $record->page_uuid, $record->getKey(), $record->version);
 
         // The cache only saves work: when the store is unavailable the summary
         // is computed uncached rather than failing the tab.

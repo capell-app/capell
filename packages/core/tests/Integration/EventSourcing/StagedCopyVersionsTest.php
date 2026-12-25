@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 use Capell\Core\Actions\ResolvePublicPageByUrlAction;
 use Capell\Core\EventSourcing\Aggregates\CapellAggregateRoot;
+use Capell\Core\EventSourcing\Aggregates\PageAggregate;
 use Capell\Core\EventSourcing\Exceptions\RollbackBlocked;
 use Capell\Core\EventSourcing\Models\StoredEvent;
 use Capell\Core\EventSourcing\Rollback\Actions\ApplyRollbackAction;
 use Capell\Core\EventSourcing\Rollback\Actions\BuildRollbackPreviewAction;
+use Capell\Core\EventSourcing\Rollback\Actions\CompareWithPreviousVersionAction;
 use Capell\Core\EventSourcing\Rollback\RollbackService;
+use Capell\Core\EventSourcing\Rollback\VersionComparisonData;
 use Capell\Core\EventSourcing\Support\PageRevisionBatch;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
@@ -73,6 +76,14 @@ function saveCopy(StagedPageCopies $copies, Page $copy, string $title, string $s
     }));
 
     return resolve(RollbackService::class)->currentVersion($copy->uuid);
+}
+
+/** Makes the version one that an earlier release recorded, which did not say whose it is. */
+function forgetWhoseItIs(Page $page, int $version): void
+{
+    $recorded = StoredEvent::query()->where('aggregate_uuid', $page->uuid)->where('aggregate_version', $version)->sole();
+    $recorded->meta_data->forget(CapellAggregateRoot::META_WORKSPACE_ID);
+    $recorded->save();
 }
 
 function setPropertyValue(Page $page, PropertyDefinition $definition, string $value, ?Translation $translation = null): void
@@ -194,6 +205,42 @@ it('brings the words of the live page back into a staged copy, which keeps its o
         ->and($this->copies->stateOf($page))->toEqual($live);
 });
 
+it('keeps the words of a staged copy that nobody recorded yet when another version is restored in it', function (bool $savedBefore): void {
+    $page = publishedPage();
+    $first = resolve(RollbackService::class)->currentVersion($page->uuid);
+    $copy = $this->copies->stage($page, STAGED_IN);
+    $last = $savedBefore ? saveCopy($this->copies, $copy, 'Older words', 'about-new') : $first;
+    // As a package stages them: without a version.
+    $this->copies->runInRecordContext($copy, fn (): bool => $copy->translations()->sole()->forceFill(['title' => 'New words'])->saveQuietly());
+
+    ApplyRollbackAction::run($copy, $first, acceptPartial: true);
+    expect(array_column($this->copies->stateOf($copy)['translations'], 'title'))->toBe(['About'])
+        ->and(resolve(RollbackService::class)->currentVersion($page->uuid))->toBe($last + 2);
+
+    ApplyRollbackAction::run($copy, $last + 1);
+    expect(array_column($this->copies->stateOf($copy)['translations'], 'title'))->toBe(['New words'])
+        // Its last version holds it by now.
+        ->and(resolve(RollbackService::class)->currentVersion($page->uuid))->toBe($last + 3);
+})->with(['never saved' => [false], 'saved before' => [true]]);
+
+it('asks the last version of the page itself, or of the copy, whether it holds what is there now', function (): void {
+    $page = publishedPage();
+    $first = resolve(RollbackService::class)->currentVersion($page->uuid);
+    $copy = $this->copies->stage($page, STAGED_IN);
+    $recorded = fn (): array => [resolve(RollbackService::class)->isRecorded($page), resolve(RollbackService::class)->isRecorded($copy)];
+
+    expect($recorded())->toBe([true, false]);
+
+    saveCopy($this->copies, $copy, 'New words', 'about-new');
+    // A review step is a version without words.
+    PageAggregate::retrieve($page->uuid)->submitForReview()->persist();
+    forgetWhoseItIs($page, $first);
+    expect($recorded())->toBe([true, true]);
+
+    $page->translations()->sole()->forceFill(['title' => 'Changed on the page'])->saveQuietly();
+    expect($recorded())->toBe([false, true]);
+});
+
 it('leaves the property values of the live page alone when some are for one language, and says so first', function (): void {
     $page = publishedPage();
     $words = $page->translations()->sole();
@@ -218,16 +265,13 @@ it('says that a version may be of a staged copy when it does not say whose it is
     $page = publishedPage();
     $copy = $this->copies->stage($page, STAGED_IN);
     $version = saveCopy($this->copies, $copy, 'New words', 'about-new', ['visible_from' => now()->addYear()]);
-    // As an earlier release recorded it.
-    $recorded = StoredEvent::query()->where('aggregate_uuid', $page->uuid)->where('aggregate_version', $version)->sole();
-    $recorded->meta_data->forget(CapellAggregateRoot::META_WORKSPACE_ID);
-    $recorded->save();
+    forgetWhoseItIs($page, $version);
 
     [$live, $staged] = [$this->copies->stateOf($page), $this->copies->stateOf($copy)];
     $preview = BuildRollbackPreviewAction::run($page, $version);
 
     expect(array_column($preview->issues, 'code'))->toBe(['version_of_unknown_copy'])
-        ->and($preview->issues[0]->message)->toBe('It is not known whether this version was saved for the page itself or for a copy in a workspace, so its words may never have been published. Check the changes before you restore it.')
+        ->and($preview->issues[0]->message)->toBe('It is not known whether this version was saved for the page itself or for a copy in a workspace, so its words may never have been published. If it was saved without terms or property values, the page keeps its own. Check the changes before you restore it.')
         ->and(fn (): mixed => ApplyRollbackAction::run($page, $version))->toThrow(RollbackBlocked::class)
         ->and($this->copies->stateOf($page))->toEqual($live);
 
@@ -236,6 +280,49 @@ it('says that a version may be of a staged copy when it does not say whose it is
 
     expect(wordsAndAddresses($this->copies->stateOf($page)))->toBe(wordsAndAddresses($staged))
         ->and($this->copies->stateOf($copy))->toEqual($staged);
+});
+
+it('takes nothing off the page that a version has nothing of when it does not say whose it is', function (): void {
+    $page = publishedPage();
+    $page->terms()->attach(Term::factory()->createOne(), ['position' => 0]);
+    setPropertyValue($page, PropertyDefinition::factory()->createOne(), 'Headline');
+    $copy = $this->copies->stage($page, STAGED_IN);
+    $version = saveCopy($this->copies, $copy, 'New words', 'about-new');
+    forgetWhoseItIs($page, $version);
+    $live = $this->copies->stateOf($page);
+
+    $preview = BuildRollbackPreviewAction::run($page, $version);
+    ApplyRollbackAction::run($page, $version, acceptPartial: true);
+
+    $restored = $this->copies->stateOf($page);
+
+    expect(resolve(RollbackService::class)->targetStateAt($page->uuid, $version))->toMatchArray(['propertyValues' => [], 'terms' => []])
+        ->and($restored['terms'])->toEqual($live['terms'])->toHaveCount(1)
+        ->and($restored['propertyValues'])->toEqual($live['propertyValues'])->toHaveCount(1)
+        ->and(array_column($restored['translations'], 'title'))->toBe(['New words'])
+        ->and(array_column($preview->fields, 'path'))->toEqualCanonicalizing(['translations', 'pageUrls']);
+});
+
+it('compares a version with the one before it of the same copy, and the first of a copy with the page', function (): void {
+    $page = publishedPage();
+    $first = resolve(RollbackService::class)->currentVersion($page->uuid);
+    $copy = $this->copies->stage($page, STAGED_IN);
+    $staged = saveCopy($this->copies, $copy, 'New words', 'about-new');
+    $page->translations()->sole()->forceFill(['title' => 'Who we are'])->save();
+    $page->refresh()->load(['translations', 'pageUrls'])->save();
+    $second = resolve(RollbackService::class)->currentVersion($page->uuid);
+    $stagedLater = saveCopy($this->copies, $copy, 'Newer words', 'about-new');
+    $compare = fn (int $version): VersionComparisonData => CompareWithPreviousVersionAction::run($page, $version);
+
+    expect($compare($staged)->previousVersion)->toBe($first)
+        ->and($compare($second)->previousVersion)->toBe($first)
+        ->and(json_encode($compare($second)->fields))->toContain('Who we are')->not->toContain('New words')
+        ->and($compare($stagedLater)->previousVersion)->toBe($staged);
+
+    // One that does not say whose it is counts as the page's.
+    forgetWhoseItIs($page, $first);
+    expect($compare($second)->previousVersion)->toBe($first)
+        ->and($compare($staged)->previousVersion)->toBe($first);
 });
 
 it('refuses to restore a staged copy where its workspace cannot be entered', function (): void {
