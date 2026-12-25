@@ -29,6 +29,8 @@ use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
 
 beforeEach(function (): void {
+    // Install times are whole seconds, and a test reads the clock more than once.
+    Date::setTestNow(now());
     foreach (['author', 'editor', 'administrator'] as $name) {
         Role::findOrCreate($name, 'web');
     }

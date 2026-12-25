@@ -159,7 +159,8 @@ it('saves the page while somebody else holds a counter it raises, and raises the
 
     pcntl_waitpid($process, $status);
 
-    expect(Page::query()->orderBy('id')->pluck('name')->all())->toBe(['After', 'Also saved'])
+    // Only this test's own pages: an earlier test may have left some of its own.
+    expect(Page::query()->where('site_id', $page->site_id)->orderBy('id')->pluck('name')->all())->toBe(['After', 'Also saved'])
         ->and(DB::table('counter_cache')->where('key', $counter)->value('value'))->toBe(serialize(6))
         ->and(DB::transactionLevel())->toBe(0);
 
