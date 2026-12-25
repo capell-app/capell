@@ -78,6 +78,18 @@ final class ConcurrencyErrors
         return false;
     }
 
+    /** Whether the error is SQLite's, which is the same after a long wait and when it refuses at once. */
+    public static function mayHaveRefusedAtOnce(Throwable $throwable): bool
+    {
+        for ($error = $throwable; $error instanceof Throwable; $error = $error->getPrevious()) {
+            if (Str::contains($error->getMessage(), 'database is locked', ignoreCase: true)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public static function inTransaction(): bool
     {
         return array_any(DB::getConnections(), static fn (mixed $connection): bool => $connection->transactionLevel() > 0);

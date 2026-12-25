@@ -10,12 +10,20 @@
     TinyMCE types inside its own frame, where no event reaches this page, so its text is
     noticed when it reaches the form.
 
+    When a busy database refuses the draft, the words are only in this window. The status says so
+    and the draft is tried again a little later.
+
+    "Published" is only true for what was typed before it. The message goes once something newer is
+    typed, also when it arrives late. A message that something was not saved stays until it is.
+
     On a phone the status has a line of its own, so the buttons beside it stay in one row.
 --}}
 <div
     x-data="{
         saving: false,
         unsaved: false,
+        isNewer: false,
+        stopListening: null,
         timer: null,
         before: null,
         ignores(event) {
@@ -57,10 +65,33 @@
                 this.saveSoon()
             }
         },
-        saveSoon() {
+        saveSoon(wait = 3000) {
             this.before = null
+            this.isNewer = true
+            this.closeOldNews()
             clearTimeout(this.timer)
-            this.timer = setTimeout(() => this.flush(), 3000)
+            this.timer = setTimeout(() => this.flush(), wait)
+        },
+        closeOldNews() {
+            if (this.isNewer) {
+                this.closeMessage('page-published')
+            }
+        },
+        closeMessage(id) {
+            window.dispatchEvent(
+                new CustomEvent('close-notification', { detail: { id } }),
+            )
+        },
+        pageWasSaved() {
+            this.closeMessage('save-stopped')
+            this.closeMessage('page-save-undone')
+            this.closeMessage('words-not-kept')
+            this.isNewer =
+                JSON.stringify($wire.__instance?.canonical?.data) !==
+                JSON.stringify($wire.data)
+        },
+        destroy() {
+            this.stopListening?.()
         },
         flush() {
             if (this.timer === null) {
@@ -81,7 +112,15 @@
             $wire
                 .autosave()
                 .then(
-                    () => (this.unsaved = Boolean($wire.notSavedBecauseOf)),
+                    () => {
+                        this.unsaved = Boolean(
+                            $wire.notSavedBecauseOf || $wire.wordsAreNotKept,
+                        )
+
+                        if ($wire.wordsAreNotKept) {
+                            this.saveSoon(15000)
+                        }
+                    },
                     () => {},
                 )
                 .finally(() => (this.saving = false))
@@ -101,9 +140,17 @@
             () => document.visibilityState === 'hidden' && flush(),
         )
         $wire.$watch('data', () => queueFrameText(page))
+        $wire.$watch('wordsAreNotKept', (areNotKept) => {
+            unsaved = areNotKept
+            areNotKept ? saveSoon(15000) : closeMessage('words-not-kept')
+        })
+        stopListening = window.Livewire?.interceptMessage?.(({ onSuccess }) =>
+            onSuccess(({ onRender }) => onRender(() => closeOldNews())),
+        )
     "
     x-on:run-rich-editor-commands.window="$event.detail.livewireId === $wire.id && saveSoon()"
     x-on:content-lock-free.window="unsaved && save()"
+    x-on:page-editor-saved.window="pageWasSaved()"
     class="flex items-center text-xs text-gray-500 max-sm:w-full max-sm:[.fi-header-actions-ctn:has(&)]:flex-wrap max-sm:[.fi-header-actions-ctn:has(&)]:gap-y-1 dark:text-gray-400"
     role="status"
     aria-live="polite"

@@ -7,6 +7,8 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- What you type in the page editor is kept while the database is busy. The save is tried again a few times. If that does not help, the editor says that the page was not published, your words stay in the box and in your draft, and it goes on trying to keep them. "Published" is said only for what visitors see, and the message goes once you type on.
+- Words typed in a language you just added stay when the first save of that language comes back. The ones typed during that save were lost.
 - When an extension needs another one that is turned off, its screens leave the admin until both are on again. They stayed, and opening one ended in an error page.
 - On MariaDB 11.6.2 and newer, what you type in the page form is kept when a colleague saves the same draft at the same moment, and the form names the colleague. It only said that the page may not be saved completely. Deleting a recovered copy at such a moment no longer ends in an error page.
 - **Upgrade docs** on the Upgrade page opens the steps for upgrading a site. It opened a page that described the feature.

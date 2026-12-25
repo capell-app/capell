@@ -23,6 +23,13 @@ it("knows an error that came from two changes in each other's way, wrapped or no
         ->and(ConcurrencyErrors::waitedTooLong(queryStoppedBy('Lock wait timeout exceeded; try restarting transaction')))->toBeTrue();
 });
 
+it('knows that SQLite says the same after a wait and when it refuses at once', function (): void {
+    $locked = queryStoppedBy('SQLSTATE[HY000]: General error: 5 database is locked');
+
+    expect(ConcurrencyErrors::mayHaveRefusedAtOnce(new RuntimeException('Clearing failed', previous: $locked)))->toBeTrue()
+        ->and(ConcurrencyErrors::mayHaveRefusedAtOnce(queryStoppedBy('Lock wait timeout exceeded; try restarting transaction')))->toBeFalse();
+});
+
 it('stops a save, but not a request that saves nothing', function (): void {
     $deadlock = queryStoppedBy('Deadlock found when trying to get lock; try restarting transaction');
 

@@ -70,6 +70,12 @@ trait SavesAllOrNothing
         return $this->storedBeforeUndoneSave;
     }
 
+    /** Something this form does beside its save was undone by the database, all of it, so it can be done again. */
+    protected function wasUndoneByDatabase(): void
+    {
+        $this->hasUndoneSave = true;
+    }
+
     /**
      * Do several steps as one save, for a form that does more than Filament's own save.
      *
