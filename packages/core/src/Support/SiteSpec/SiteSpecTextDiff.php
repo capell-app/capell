@@ -74,6 +74,7 @@ final class SiteSpecTextDiff
             return [];
         }
 
-        return preg_split('/\R/', (string) preg_replace('/>\s*</', ">\n<", $value)) ?: [$value];
+        // Without the `u` flag \R takes half of a letter such as "х" for a line end; with it, one broken byte loses the text.
+        return preg_split('/\r\n|\n|\r/', (string) preg_replace('/>\s*</', ">\n<", $value)) ?: [$value];
     }
 }

@@ -26,7 +26,7 @@ final class SelectUpgradeGuideSectionsAction
         }
 
         $guide ??= @file_get_contents(dirname(__DIR__, 3) . '/resources/upgrade-guide.md') ?: null;
-        if ($guide === null || ! preg_match_all('/^## v(\d+\.\d+\.\d+)\s*\R(.*?)(?=^## |\z)/ms', $guide, $matches, PREG_SET_ORDER)) {
+        if ($guide === null || ! preg_match_all('/^## v(\d+\.\d+\.\d+)\s*\r?\n(.*?)(?=^## |\z)/ms', $guide, $matches, PREG_SET_ORDER)) {
             return null;
         }
 
