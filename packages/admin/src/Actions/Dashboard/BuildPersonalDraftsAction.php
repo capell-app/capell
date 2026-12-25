@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Actions\Dashboard;
 
+use Capell\Admin\Actions\Pages\ResolvePageEditorProviderAction;
 use Capell\Admin\Data\Dashboard\DashboardWorkData;
 use Capell\Admin\Data\Dashboard\DashboardWorkItemData;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Filament\Resources\Pages\Tables\PagesTable;
 use Capell\Admin\Support\Dashboard\DashboardSiteEvaluator;
-use Capell\Core\Actions\GetEditPageResourceUrlAction;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
 use Capell\Core\Support\Permissions\SiteAccess;
@@ -77,7 +77,7 @@ final class BuildPersonalDraftsAction
             ->latest('updated_at')
             ->lazy();
 
-        $items = [];
+        $listed = [];
         $total = 0;
         foreach ($pages as $page) {
             if (! Gate::forUser($actor)->allows('view', $page)) {
@@ -85,10 +85,17 @@ final class BuildPersonalDraftsAction
             }
 
             $total++;
-            if (count($items) >= max(0, $limit) && ! in_array((int) $page->getKey(), $retainedPageIds, true)) {
+            if (count($listed) >= max(0, $limit) && ! in_array((int) $page->getKey(), $retainedPageIds, true)) {
                 continue;
             }
 
+            $listed[] = $page;
+        }
+
+        resolve(ResolvePageEditorProviderAction::class)->prepare($listed);
+        $items = [];
+
+        foreach ($listed as $page) {
             $items[] = new DashboardWorkItemData(
                 pageId: (int) $page->getKey(),
                 siteId: (int) $page->site_id,
@@ -97,7 +104,7 @@ final class BuildPersonalDraftsAction
                 reason: 'draft',
                 deadline: null,
                 updatedAt: $page->updated_at?->toIso8601String(),
-                editUrl: Gate::forUser($actor)->allows('update', $page) ? GetEditPageResourceUrlAction::run($page) : null,
+                editUrl: Gate::forUser($actor)->allows('update', $page) ? ResolvePageEditorProviderAction::run($page)['url'] : null,
             );
         }
 

@@ -8,6 +8,7 @@ use BackedEnum;
 use Capell\Admin\Actions\Pages\BuildPageLayoutOptionsQueryAction;
 use Capell\Admin\Actions\Pages\BuildPageRelationshipCountsAction;
 use Capell\Admin\Actions\Pages\ResolvePageAvailabilityStateAction;
+use Capell\Admin\Actions\Pages\ResolvePageEditorProviderAction;
 use Capell\Admin\Actions\Pages\ScopePagesNeedingAttentionAction;
 use Capell\Admin\Actions\ScopePageRestoreVisibilityAction;
 use Capell\Admin\Contracts\Extenders\PageResourcePageExtender;
@@ -208,7 +209,8 @@ class PageResource extends SiteScopedResource implements DeclaresListKit, Valida
             ->with([
                 'site:id,name,default,language_id',
                 'translations',
-                'blueprint:id,name',
+                'blueprint',
+                'layout',
                 'pageUrls',
             ])
             ->withCount('pageUrls')
@@ -216,6 +218,15 @@ class PageResource extends SiteScopedResource implements DeclaresListKit, Valida
             ->when(static::hasPageHierarchy(), fn (Builder $query): Builder => $query
                 ->with('ancestors')
                 ->withCount(['children' => fn (Builder $query): Builder => SiteAccess::current()->scope($query)]));
+    }
+
+    /** A result opens where a click on the page in the list does. */
+    #[Override]
+    public static function getGlobalSearchResultUrl(Model $record): ?string
+    {
+        return $record instanceof Page && static::canEdit($record)
+            ? ResolvePageEditorProviderAction::run($record)['url']
+            : parent::getGlobalSearchResultUrl($record);
     }
 
     /**

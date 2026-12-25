@@ -16,7 +16,7 @@ final class DashboardActivityItemData extends Data
         public readonly string $actor,
         public readonly string $event,
         public readonly string $occurredAt,
-        public readonly ?string $url,
+        public ?string $url,
         public int $changes = 1,
         public readonly ?int $pageId = null,
         public readonly ?string $eventLabel = null,
