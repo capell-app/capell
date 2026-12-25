@@ -6,6 +6,7 @@ namespace Capell\Admin\Filament\Resources\Themes\Schemas;
 
 use Capell\Admin\Data\Configurators\ConfiguratorContextData;
 use Capell\Admin\Enums\ConfiguratorTypeEnum;
+use Capell\Admin\Filament\Components\Forms\Theme\KeepsUnshownValues;
 use Capell\Admin\Filament\Configurators\Themes\FoundationThemeConfigurator;
 use Capell\Admin\Filament\Contracts\FormConfigurator;
 use Capell\Admin\Support\Configurators\ConfiguratorResolver;
@@ -22,10 +23,14 @@ class ThemeForm implements FormConfigurator
         if ($record instanceof Model && $record->exists) {
             $configurator = $resolver->resolveForRecord($record, ConfiguratorTypeEnum::Theme, FoundationThemeConfigurator::getKey());
 
-            return $configurator::configure($schema, ConfiguratorContextData::forEdit(
+            $form = $configurator::configure($schema, ConfiguratorContextData::forEdit(
                 ConfiguratorTypeEnum::Theme,
                 $context?->resourceName,
-            ))->columns();
+            ));
+
+            return $form
+                ->components([...$form->getComponents(withHidden: true), KeepsUnshownValues::make()])
+                ->columns();
         }
 
         $type = filled($context?->typeKey)
