@@ -151,7 +151,7 @@ final class InstallUserPrompter
     public function existingUserOptions(string $userModel, string $search): array
     {
         return $userModel::query()
-            ->when(mb_strlen($search) > 0, fn (Builder $query) => $query->whereAny(['name', 'email'], 'like', $search . '%'))
+            ->when(mb_strlen($search) > 0, fn (Builder $query) => $query->where(fn (Builder $matching): Builder => $matching->whereLike('name', $search . '%')->orWhereLike('email', $search . '%')))
             ->limit(10)
             ->select(['id', 'name', 'email'])
             ->get()

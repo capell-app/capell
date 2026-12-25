@@ -922,10 +922,10 @@ class PagesTable implements TableConfigurator
             ->queryDialect()
             ->textRelevance(SqlFragment::raw($query->getQuery()->getGrammar()->wrap(TableName::resolve('pages') . '.name')), $search);
 
-        $query->where('name', 'like', sprintf('%%%s%%', $search))
+        $query->whereLike('name', sprintf('%%%s%%', $search))
             ->orWhereHas(
                 'translations',
-                fn (BuilderContract $query): BuilderContract => $query->where('title', 'like', sprintf('%%%s%%', $search)),
+                fn (BuilderContract $query): BuilderContract => $query->whereLike('title', sprintf('%%%s%%', $search)),
             );
         $relevance->applyOrder($query->getQuery());
 
@@ -940,7 +940,7 @@ class PagesTable implements TableConfigurator
     {
         return $query->whereHas(
             'pageUrl',
-            fn (BuilderContract $query): BuilderContract => $query->where('url', 'like', sprintf('%%%s%%', $search))
+            fn (BuilderContract $query): BuilderContract => $query->whereLike('url', sprintf('%%%s%%', $search))
                 ->orWhereHas(
                     'site',
                     fn (BuilderContract $query): BuilderContract => $query->whereHas(
@@ -950,7 +950,7 @@ class PagesTable implements TableConfigurator
                 )
                 ->orWhereHas(
                     'pageable',
-                    fn (BuilderContract $query): BuilderContract => $query->where('name', 'like', sprintf('%%%s%%', $search)),
+                    fn (BuilderContract $query): BuilderContract => $query->whereLike('name', sprintf('%%%s%%', $search)),
                 ),
         );
     }
@@ -965,8 +965,7 @@ class PagesTable implements TableConfigurator
 
         $query->whereColumn(TableName::resolve('site_domains') . '.language_id', TableName::resolve('page_urls') . '.language_id');
 
-        new SqlFragment($url->sql . ' LIKE ?', [...$url->bindings, sprintf('%%%s%%', $search)])
-            ->applyWhere($query->getQuery());
+        $url->applyWhereLike($query->getQuery(), sprintf('%%%s%%', $search));
 
         return $query;
     }
@@ -1100,7 +1099,8 @@ class PagesTable implements TableConfigurator
         /** @var class-string<Language> $model */
         $model = Language::class;
 
-        $activeTabSiteId = $livewire instanceof ListRecords ? $livewire->activeTab : null;
+        // The "all" and "none" tabs are not sites, so they do not narrow the languages.
+        $activeTabSiteId = $livewire instanceof ListRecords && is_numeric($livewire->activeTab) ? (int) $livewire->activeTab : null;
 
         $query = $model::query();
 
@@ -1113,8 +1113,8 @@ class PagesTable implements TableConfigurator
 
         if ($search !== null && $search !== '') {
             $query
-                ->where('name', 'like', sprintf('%%%s%%', $search))
-                ->orWhere('code', 'like', sprintf('%%%s%%', $search));
+                ->whereLike('name', sprintf('%%%s%%', $search))
+                ->orWhereLike('code', sprintf('%%%s%%', $search));
         }
 
         return $query

@@ -18,7 +18,6 @@ use Capell\Admin\Filament\Resources\PageUrls\Schemas\PageUrlForm;
 use Capell\Admin\Support\AdminSurfaceLookup;
 use Capell\Admin\Support\DatabaseUrlExpression;
 use Capell\Admin\Support\PageUrlPresenter;
-use Capell\Core\Data\Database\SqlFragment;
 use Capell\Core\Data\PageVariationData;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\PageUrl;
@@ -184,7 +183,7 @@ class PageUrlsTable implements TableConfigurator
     protected static function applyUrlSearch(Builder $query, string $search): Builder
     {
         $query->where(
-            fn (Builder $query): Builder => $query->where('url', 'like', sprintf('%%%s%%', $search))
+            fn (Builder $query): Builder => $query->whereLike('url', sprintf('%%%s%%', $search))
                 ->orWhereHas(
                     'site',
                     fn (BuilderContract $query): BuilderContract => $query->whereHas(
@@ -194,7 +193,7 @@ class PageUrlsTable implements TableConfigurator
                 )
                 ->orWhereHas(
                     'pageable',
-                    fn (BuilderContract $query): BuilderContract => $query->where('name', 'like', sprintf('%%%s%%', $search)),
+                    fn (BuilderContract $query): BuilderContract => $query->whereLike('name', sprintf('%%%s%%', $search)),
                 ),
         );
 
@@ -211,8 +210,7 @@ class PageUrlsTable implements TableConfigurator
 
         $query->whereColumn(TableName::resolve('site_domains') . '.language_id', TableName::resolve('page_urls') . '.language_id');
 
-        new SqlFragment($url->sql . ' LIKE ?', [...$url->bindings, sprintf('%s%%', $search)])
-            ->applyWhere($query->getQuery());
+        $url->applyWhereLike($query->getQuery(), sprintf('%s%%', $search));
 
         return $query;
     }

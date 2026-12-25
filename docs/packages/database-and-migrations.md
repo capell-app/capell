@@ -76,6 +76,8 @@ DB_HOST=127.0.0.1 DB_PORT=3306 DB_USERNAME=root DB_PASSWORD=secret \
 CAPELL_MARIADB_CONNECTION=mariadb vendor/bin/pest --configuration=phpunit.mariadb.xml --testsuite=MariaDBAssetAttachmentKeys
 ```
 
+On PostgreSQL a `CHAR` column hands back the blanks it is padded with, so a key shorter than the column never matches. Use `string('owner_id', 36)` there, and compare it with a numeric key through a cast: PostgreSQL has no comparison between text and a number. Core migration `2026_12_23_000010_store_short_text_without_padding_on_postgresql` changes the padded columns on PostgreSQL only; `packages/core/tests/Feature/Database/DatabaseFamilyQueriesTest.php` is its proof.
+
 Hosted CI runs the whole of `phpunit.mariadb.xml` against MariaDB 11.8 in the merge queue, on `main` and nightly (`.github/workflows/mariadb-suite.yml`). When a migration adds a table, record it in both `main-default.json` and `main-mariadb-default.json` under `packages/core/tests/fixtures/table-naming/`; the ordinary suite fails while the two list different tables.
 
 ## Extension Lifecycle Ledger

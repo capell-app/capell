@@ -199,6 +199,19 @@ the `Update Changelog` workflow.
 - `capell:upgrade` now records each installed extension's new Composer version, so updated extensions are no longer listed under Extensions as "Needs attention" with files that no longer match their record. Sites already showing this clear it on their next upgrade.
 - With a package installed that can stage page edits, an editor who can update a live, scheduled or expired page but not publish it can no longer delete, restore, force delete or move it from the Pages list, change its properties or terms through the agent tools, or edit, delete or point a URL at it from the URLs manager, including the automatic redirect a slug change leaves behind (which could otherwise be turned into one of its web addresses). Deleting, moving or renaming (a new slug) a never-published page is refused too while a page visitors see sits beneath it, because that takes the live page down or changes its address. The check now sits where addresses are rewritten (the URL rewrite and the page's delete, restore and parent hooks roll back or refuse), not only at each form, so a route that does not know about the review guard is still refused; the page editor shows a message instead. Restoring an earlier version from the History drawer or the activity log is refused too when it would put the page back on the web, or give it a slug or parent that would move the live pages beneath it. The page policy and the move and agent checks now ask the same review guard as the page editor. Without such a package nothing changes.
 - For extension developers: a page, article or event now has one draft that packages can share. Implement `PageDraftPart` to keep changes in it and put them live. Everything in a draft goes live in one transaction, or nothing does.
+- The admin and public pages of Capell's own packages work on PostgreSQL 16 and later. Before:
+    - Every admin page and the home page stopped with an error, because the query for a site's default domain has no meaning there.
+    - The media list, and pages that use media, failed for the same kind of reason.
+    - Searching a list for a word failed wherever the list also shows record numbers.
+    - Visits after the first in five minutes were not counted, and the dashboard could not add up earlier days.
+    - The notifications table was created with a column the notification bell cannot read.
+    - Searches in the admin found a name only in the exact case it was typed.
+
+    `php artisan capell:upgrade`, or the ordinary `migrate`, changes five column types on an existing PostgreSQL site; there is nothing to run by hand. The other databases keep their columns and results. The default theme also installs companion packages, and public pages that use them can still fail on PostgreSQL until those packages are corrected.
+
+- When several requests claim one idempotency key at the same moment, one gets it and the others are told it is in progress, on every database. They often got a deadlock or "database is locked" error instead. A claim made inside your own transaction still passes such an error on, because the database may have undone your work too.
+- The language filter on the Pages list offers every language on the **All** tab. With more than one site it was empty there.
+
 - An erasure receipt's retained records accept a lower-case canonical UUID as well as a positive integer id, so packages whose records use UUID keys can report what they kept. Any other string, including upper-case, braced or nil UUIDs, is refused.
 - Permanently deleting a site is refused while a package holds records that must be kept, such as form submissions under legal hold, which the database would otherwise delete with the site. Packages report such records by tagging a `Capell\Core\Contracts\Privacy\RetainsSiteRecords` implementation with `RetainsSiteRecords::TAG`. The site policy also denies `forceDelete` in that case.
 
