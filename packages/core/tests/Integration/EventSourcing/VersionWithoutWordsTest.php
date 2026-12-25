@@ -8,6 +8,7 @@ use Capell\Core\Enums\ContentStructure;
 use Capell\Core\Enums\UrlTypeEnum;
 use Capell\Core\EventSourcing\Aggregates\PageAggregate;
 use Capell\Core\EventSourcing\Exceptions\RollbackBlocked;
+use Capell\Core\EventSourcing\Models\StoredEvent;
 use Capell\Core\EventSourcing\Rollback\Actions\ApplyRollbackAction;
 use Capell\Core\EventSourcing\Rollback\Actions\BuildRollbackPreviewAction;
 use Capell\Core\EventSourcing\Rollback\RollbackPreviewData;
@@ -19,6 +20,7 @@ use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Term;
 use Capell\Core\Models\Translation;
+use Capell\Core\Support\Publishing\PageReviewGuard;
 use Illuminate\Database\Eloquent\Model;
 
 /** A page beneath another one, at /company/about, that also answers at /about-alias. */
@@ -102,6 +104,19 @@ it('keeps what a page has and the version has nothing of when that has no words,
 
     ApplyRollbackAction::run($page, $restored);
     expect(heldByPage($page))->toEqual($after);
+});
+
+it('takes off what a version has nothing of when it does not say whose it is and no package makes copies of a page', function (): void {
+    $page = pageBeneathCompany();
+    $version = recordVersionHolding($page, heldByPage($page));
+    $page->terms()->attach(Term::factory()->createOne(), ['position' => 0]);
+
+    expect(StoredEvent::query()->where('aggregate_uuid', $page->uuid)->where('aggregate_version', $version)->sole()->meta_data->get('workspace_id'))->toBeNull()
+        ->and(PageReviewGuard::handler())->toBeNull();
+
+    ApplyRollbackAction::run($page, $version);
+
+    expect($page->terms()->count())->toBe(0);
 });
 
 it('keeps the other addresses of a page when the version has words but no addresses, and says so first', function (): void {

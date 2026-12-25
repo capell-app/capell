@@ -8,6 +8,7 @@ use Capell\Core\Enums\Publishing\PublicationTransition;
 use Capell\Core\Events\PublicationTransitioned;
 use Capell\Core\EventSourcing\Aggregates\PageAggregate;
 use Capell\Core\EventSourcing\Enums\PageWorkflowStatus;
+use Capell\Core\EventSourcing\Support\PageVersionContext;
 use Capell\Core\Models\PageWorkflowState;
 use Capell\Core\Support\Publishing\ReviewableRecords;
 
@@ -17,6 +18,10 @@ use Capell\Core\Support\Publishing\ReviewableRecords;
  */
 final class ApproveReviewOnPublication
 {
+    public function __construct(
+        private readonly PageVersionContext $versions,
+    ) {}
+
     public function handle(PublicationTransitioned $event): void
     {
         $record = $event->request->record;
@@ -27,6 +32,6 @@ final class ApproveReviewOnPublication
             return;
         }
 
-        PageAggregate::retrieve((string) $record->getAttribute('uuid'))->approve()->persist();
+        $this->versions->recordingFor($record, static fn (): PageAggregate => PageAggregate::retrieve((string) $record->getAttribute('uuid'))->approve()->persist());
     }
 }

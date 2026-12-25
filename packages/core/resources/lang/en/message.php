@@ -103,7 +103,7 @@ return [
     'page_change_needs_review' => 'Visitors see this page, or a page beneath it, so this change needs review. Ask someone who can publish it.',
     'version_of_staged_copy' => 'This version was saved for a copy of the page in a workspace, so its words may never have been published. The web address, parent page and publication dates stay as they are now.',
     'version_of_another_copy' => 'This version may be of the page itself or of another copy, so the web address, parent page and publication dates of this copy stay as they are now.',
-    'version_of_unknown_copy' => 'It is not known whether this version was saved for the page itself or for a copy in a workspace, so its words may never have been published. Check the changes before you restore it.',
+    'version_of_unknown_copy' => 'It is not known whether this version was saved for the page itself or for a copy in a workspace, so its words may never have been published. If it was saved without terms or property values, the page keeps its own. Check the changes before you restore it.',
     'version_without_words' => 'No words were saved with this version. The words, web addresses, parent page and publication dates stay as they are now.',
     'version_without_addresses' => 'No web addresses were saved with this version, so the ones there are now stay. If the slug or parent page is different in this version, the main address changes with it.',
     'version_property_values_stay' => 'The property values stay as they are now, because some of them belong to one language and cannot be brought back with this version.',

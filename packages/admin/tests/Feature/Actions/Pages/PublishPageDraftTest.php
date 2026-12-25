@@ -8,11 +8,15 @@ use Capell\Admin\Tests\Support\PageDraftDesk;
 use Capell\Core\Actions\PageDrafts\SavePageDraftAction;
 use Capell\Core\Contracts\PageDrafts\PageDraftPart;
 use Capell\Core\Enums\PublishVisibilityStateEnum;
+use Capell\Core\Enums\UrlTypeEnum;
+use Capell\Core\EventSourcing\Actions\RecordPageVersionAction;
+use Capell\Core\EventSourcing\Enums\PageVersionSource;
 use Capell\Core\EventSourcing\Rollback\RollbackService;
 use Capell\Core\Exceptions\PageDraftNotPublishedException;
 use Capell\Core\Exceptions\PageDraftSavedMeanwhileException;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageDraft;
+use Capell\Core\Models\PageUrl;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 
@@ -94,6 +98,25 @@ it('adds no version of a page that its history has, when the database holds the 
 
     expect($history->currentVersion((string) $this->page->uuid))->toBe($version + 1);
 });
+
+it('adds no version of a page that is as its last version was', function (Closure $meanwhile): void {
+    $publish = fn (string $from, string $to): mixed => PublishPageDraftAction::run($this->page, $this->editor, SavePageDraftAction::run($this->page, $this->editor, ['name' => ['from' => $from, 'to' => $to]], null)?->revision);
+    PageUrl::factory()->page($this->page)->type(UrlTypeEnum::Redirect)->createOne(['site_id' => $this->page->site_id, 'language_id' => $this->page->site->language_id, 'url' => '/hours']);
+    $publish('Opening hours', 'Winter hours');
+    $meanwhile($this->page->refresh());
+
+    $history = resolve(RollbackService::class);
+    $version = $history->currentVersion((string) $this->page->uuid);
+    $publish('Winter hours', 'Spring hours');
+
+    expect($history->currentVersion((string) $this->page->uuid))->toBe($version + 1);
+})->with([
+    'after a copy of it was saved in a workspace' => [static fn (Page $page): mixed => RecordPageVersionAction::run(
+        $page->replicate()->forceFill(['uuid' => $page->uuid, 'workspace_id' => 42, 'name' => 'Holiday hours']),
+        PageVersionSource::Edit,
+    )],
+    'after a visitor followed a redirect to it' => [static fn (Page $page): mixed => $page->pageUrls()->where('type', UrlTypeEnum::Redirect)->sole()->forceFill(['hit_count' => 3, 'last_hit_at' => now()])->saveQuietly()],
+]);
 
 it('publishes nothing when one part cannot be written', function (): void {
     $draft = SavePageDraftAction::run($this->page, $this->editor, $this->desk->twoParts(), null);
