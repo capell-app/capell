@@ -107,7 +107,7 @@ final class BuildProductionEnvironmentDiagnosticsAction
 
         if (str_contains($appUrl, 'localhost') || str_contains($appUrl, '127.0.0.1')) {
             return new DiagnosticCheckData(
-                status: 'amber',
+                status: $this->runsOnThisComputerOnly() ? DiagnosticCheckData::NOTE : 'amber',
                 label: (string) __('capell-admin::diagnostics.app_url'),
                 detail: (string) __('capell-admin::diagnostics.app_url_detail', ['url' => $appUrl]),
                 remediation: (string) __('capell-admin::diagnostics.app_url_local_remediation'),
@@ -139,10 +139,14 @@ final class BuildProductionEnvironmentDiagnosticsAction
     private function appEnvironmentCheck(): DiagnosticCheckData
     {
         $environment = $this->stringConfig('app.env', 'production');
-        $productionLike = in_array($environment, ['production', 'prod'], true);
+        $productionLike = $this->isProduction();
 
         return new DiagnosticCheckData(
-            status: $productionLike ? 'green' : 'amber',
+            status: match (true) {
+                $productionLike => 'green',
+                $this->runsOnThisComputerOnly() => DiagnosticCheckData::NOTE,
+                default => 'amber',
+            },
             label: (string) __('capell-admin::diagnostics.app_environment'),
             detail: (string) __('capell-admin::diagnostics.app_environment_detail', ['environment' => $environment]),
             remediation: $productionLike ? null : (string) __('capell-admin::diagnostics.app_environment_remediation'),
@@ -214,7 +218,11 @@ final class BuildProductionEnvironmentDiagnosticsAction
         $connection = $this->stringConfig('queue.default', 'sync');
 
         return new DiagnosticCheckData(
-            status: $connection === 'sync' ? 'amber' : 'green',
+            status: match (true) {
+                $connection !== 'sync' => 'green',
+                $this->runsOnThisComputerOnly() => DiagnosticCheckData::NOTE,
+                default => 'amber',
+            },
             label: (string) __('capell-admin::diagnostics.queue_connection'),
             detail: (string) __('capell-admin::diagnostics.queue_connection_detail', ['connection' => $connection]),
             remediation: $connection === 'sync' ? (string) __('capell-admin::diagnostics.queue_connection_remediation') : null,
@@ -294,7 +302,7 @@ final class BuildProductionEnvironmentDiagnosticsAction
 
     /**
      * The same result as the doctor's queue worker check: red when a monitored queue has no worker,
-     * amber while the scheduler that sends the heartbeat jobs is stopped.
+     * not measured while the scheduler that sends the heartbeat jobs is stopped, which the scheduler row reports.
      */
     private function queueWorkerCheck(): DiagnosticCheckData
     {
@@ -303,7 +311,7 @@ final class BuildProductionEnvironmentDiagnosticsAction
         return new DiagnosticCheckData(
             status: match (true) {
                 ! $result->passed => 'red',
-                ($result->evidence['state'] ?? null) === QueueWorkerCheck::STATE_SCHEDULER_STOPPED => 'amber',
+                ($result->evidence['state'] ?? null) === QueueWorkerCheck::STATE_SCHEDULER_STOPPED => DiagnosticCheckData::NOT_MEASURED,
                 default => 'green',
             },
             label: (string) __('capell-admin::diagnostics.queue_worker'),
@@ -373,21 +381,66 @@ final class BuildProductionEnvironmentDiagnosticsAction
         );
     }
 
+    /**
+     * Only a site that is served through a proxy needs this. A request that a proxy passed on says so in its
+     * headers, and Laravel says whether it trusts the sender, wherever the application lists its proxies.
+     */
     private function trustedProxiesCheck(): DiagnosticCheckData
     {
         $trustedProxies = config('trustedproxy.proxies', config('app.trusted_proxies'));
         $configured = is_array($trustedProxies)
             ? $trustedProxies !== []
             : is_string($trustedProxies) && $trustedProxies !== '';
+        $configured = $configured || request()->isFromTrustedProxy();
+
+        $behindProxy = $this->cameThroughProxy();
 
         return new DiagnosticCheckData(
-            status: $configured ? 'green' : 'amber',
+            status: match (true) {
+                $configured => 'green',
+                $behindProxy => 'amber',
+                default => DiagnosticCheckData::NOT_CONFIGURED,
+            },
             label: (string) __('capell-admin::diagnostics.trusted_proxies'),
-            detail: $configured
-                ? (string) __('capell-admin::diagnostics.trusted_proxies_configured')
-                : (string) __('capell-admin::diagnostics.trusted_proxies_missing'),
+            detail: match (true) {
+                $configured => (string) __('capell-admin::diagnostics.trusted_proxies_configured'),
+                $behindProxy => (string) __('capell-admin::diagnostics.trusted_proxies_missing'),
+                default => (string) __('capell-admin::diagnostics.trusted_proxies_not_used'),
+            },
             remediation: $configured ? null : (string) __('capell-admin::diagnostics.trusted_proxies_remediation'),
         );
+    }
+
+    private function cameThroughProxy(): bool
+    {
+        return array_any(
+            ['Forwarded', 'X-Forwarded-For', 'X-Forwarded-Host', 'X-Forwarded-Proto', 'X-Real-IP', 'CF-Connecting-IP'],
+            static fn (string $header): bool => request()->headers->has($header),
+        );
+    }
+
+    /**
+     * A copy on somebody's own computer. The address in the settings is not enough: a public site that was left on
+     * localhost has a real fault, so the address this request came in on has to be local too, with no proxy between.
+     */
+    private function runsOnThisComputerOnly(): bool
+    {
+        return ! $this->isProduction()
+            && $this->isLocalHost((string) parse_url($this->stringConfig('app.url', ''), PHP_URL_HOST))
+            && $this->isLocalHost(request()->getHost())
+            && ! $this->cameThroughProxy();
+    }
+
+    private function isLocalHost(string $host): bool
+    {
+        return in_array($host, ['localhost', '127.0.0.1', '::1', '[::1]'], true)
+            || str_ends_with($host, '.localhost')
+            || str_ends_with($host, '.test');
+    }
+
+    private function isProduction(): bool
+    {
+        return in_array($this->stringConfig('app.env', 'production'), ['production', 'prod'], true);
     }
 
     private function writablePathCheck(string $label, string $path, string $relativePath): DiagnosticCheckData

@@ -117,13 +117,14 @@ it('shows the queue worker red naming the queue when its heartbeat is stale whil
         ->remediation->toContain('queue:work');
 });
 
-it('shows the queue worker amber while the scheduler that sends the heartbeat jobs is stopped', function (): void {
+it('leaves a stopped scheduler to its own row, and only notes that the queue worker could not be measured', function (): void {
     runSiteHealthInProduction();
     resolve(SchedulerHeartbeat::class)->record();
     resolve(QueueHeartbeat::class)->record('redis', 'default');
     $this->travel(20)->minutes();
 
     expect(siteHealthRow('Queue worker'))
-        ->status->toBe('amber')
-        ->detail->toContain('scheduler is stopped');
+        ->status->toBe(DiagnosticCheckData::NOT_MEASURED)
+        ->detail->toContain('scheduler is stopped')
+        ->and(siteHealthRow('Scheduler')->status)->toBe('red');
 });

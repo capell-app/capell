@@ -10,6 +10,7 @@ use Capell\Core\Actions\Upgrade\ReadLatestInstalledVersionsAction;
 use Capell\Core\Actions\Upgrade\ResolveAdminViewDirectoryAction;
 use Capell\Core\Actions\Upgrade\ResolveInstalledComposerVersionsAction;
 use Capell\Core\Enums\ExtensionStatusEnum;
+use Capell\Core\Enums\Upgrade\UpgradeRunStatus;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\CapellExtension;
 use Capell\Core\Models\Page;
@@ -395,6 +396,59 @@ it('skips an installed package that has no manifest and still reports one it can
     'no manifest' => [null, 0],
     'broken manifest' => ['{', 1],
 ]);
+
+it('passes a strict dry run on a site that was never upgraded, and fails it once a recorded site does not match', function (): void {
+    ResolveInstalledComposerVersionsAction::mock()->shouldReceive('handle')->andReturn(['capell-app/core' => '1.2.0', 'capell-app/admin' => '1.2.0']);
+    UpgradeLogEntry::query()->delete();
+
+    artisanCommand('capell:upgrade', ['--dry-run' => true, '--strict' => true])
+        ->expectsOutputToContain('No version is recorded yet.')
+        ->doesntExpectOutputToContain('no ledger entry')
+        ->assertSuccessful();
+
+    UpgradeLogEntry::query()->create([
+        'type' => 'version_snapshot', 'key' => 'capell-app/core', 'package' => 'capell-app/core',
+        'status' => 'recorded', 'ran_at' => now()->subDay(), 'meta' => ['to_version' => '1.2.0'],
+    ]);
+
+    artisanCommand('capell:upgrade', ['--dry-run' => true, '--strict' => true])
+        ->expectsOutputToContain('capell-app/admin => 1.2.0 — Composer package has no ledger entry.')
+        ->assertFailed();
+});
+
+it('fails a strict dry run when an upgrade started on the site and recorded no version', function (string $leftBehind): void {
+    ResolveInstalledComposerVersionsAction::mock()->shouldReceive('handle')->andReturn(['capell-app/core' => '1.2.0', 'capell-app/admin' => '1.2.0']);
+    UpgradeLogEntry::query()->delete();
+
+    if ($leftBehind === 'step') {
+        UpgradeLogEntry::query()->create([
+            'type' => 'step', 'key' => 'tests.step-that-failed', 'package' => 'capell-app/core',
+            'status' => 'failed', 'ran_at' => now()->subHour(), 'meta' => ['output' => 'Stopped part-way.'],
+        ]);
+    } else {
+        UpgradeRun::query()->create(['status' => UpgradeRunStatus::Failed, 'dry_run' => false, 'started_at' => now()->subHour(), 'finished_at' => now()->subHour()]);
+    }
+
+    artisanCommand('capell:upgrade', ['--dry-run' => true, '--strict' => true])
+        ->expectsOutputToContain('capell-app/core => 1.2.0 — Composer package has no ledger entry.')
+        ->doesntExpectOutputToContain('No version is recorded yet.')
+        ->assertFailed();
+})->with([
+    'a step that failed' => ['step'],
+    'a run that stopped before it recorded versions' => ['run'],
+]);
+
+it('still passes a strict dry run on a new site after a preview or an upgrade that never started', function (): void {
+    ResolveInstalledComposerVersionsAction::mock()->shouldReceive('handle')->andReturn(['capell-app/core' => '1.2.0']);
+    UpgradeLogEntry::query()->delete();
+    UpgradeRun::query()->create(['status' => UpgradeRunStatus::Succeeded, 'dry_run' => true, 'started_at' => now()->subHour(), 'finished_at' => now()->subHour()]);
+    UpgradeRun::query()->create(['status' => UpgradeRunStatus::ManualRequired, 'dry_run' => false, 'finished_at' => now()->subHour()]);
+    UpgradeRun::query()->create(['status' => UpgradeRunStatus::Queued, 'dry_run' => false, 'queued_at' => now()->subHour()]);
+
+    artisanCommand('capell:upgrade', ['--dry-run' => true, '--strict' => true])
+        ->expectsOutputToContain('No version is recorded yet.')
+        ->assertSuccessful();
+});
 
 it('reports unknown version compatibility when the upgrade ledger is unavailable', function (): void {
     Schema::dropIfExists('capell_upgrade_log');

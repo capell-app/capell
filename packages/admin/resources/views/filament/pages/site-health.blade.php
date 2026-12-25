@@ -75,58 +75,65 @@
             <x-capell-admin::list-kit.report
                 :metrics="$this->summary()"
                 :findings="$this->findings()"
-                :empty-state="__('capell-admin::list_kit.health.all_passing')"
-                :empty-description="__('capell-admin::list_kit.health.all_passing_checked')"
+                :empty-state="__('capell-admin::list_kit.health.nothing_to_do')"
+                :empty-description="__('capell-admin::list_kit.health.nothing_to_do_checked')"
                 :generated-at="now()"
             />
 
             <x-filament::section
                 class="mt-6"
-                :heading="__('capell-admin::list_kit.health.passing_heading')"
+                data-site-health-quiet
+                :heading="__('capell-admin::list_kit.health.quiet_heading', ['count' => $this->quietCount()])"
+                :description="__('capell-admin::list_kit.health.quiet_description')"
                 collapsible
                 collapsed
             >
-                @foreach ($this->getReport()->sections() as $section)
-                    @php($passing = array_filter($section->checks, fn ($check) => $this->checkPasses($check)))
-                    @if ($passing !== [])
-                        <h3
-                            class="mb-2 text-sm font-semibold text-gray-950 dark:text-white"
-                        >
-                            {{ $section->label }}
-                        </h3>
-                        <ul class="mb-4 space-y-3">
-                            @foreach ($passing as $check)
-                                <li
-                                    class="rounded-lg border border-gray-200 p-3 dark:border-gray-700"
+                @foreach ($this->quietSections() as $section)
+                    <h3
+                        class="mb-2 text-sm font-semibold text-gray-950 dark:text-white"
+                    >
+                        {{ $section->label }}
+                    </h3>
+                    <ul class="mb-4 space-y-3">
+                        @foreach ($section->checks as $check)
+                            <li
+                                class="rounded-lg border border-gray-200 p-3 dark:border-gray-700"
+                            >
+                                <div
+                                    class="flex flex-wrap items-center gap-2 font-medium text-gray-900 dark:text-gray-100"
                                 >
-                                    <div
-                                        class="font-medium text-gray-900 dark:text-gray-100"
-                                    >
-                                        {{ $check->label }}
-                                    </div>
-                                    <div
-                                        class="mt-1 text-sm break-words text-gray-600 dark:text-gray-400"
-                                    >
-                                        {{ $check->detail }}
-                                    </div>
-                                    @if ($check->path)
-                                        <div
-                                            class="mt-2 overflow-x-auto font-mono text-xs break-all text-gray-500 dark:text-gray-400"
+                                    {{ $check->label }}
+                                    @if ($check->isNote())
+                                        <x-filament::badge
+                                            color="gray"
+                                            size="sm"
                                         >
-                                            {{ $check->path }}
-                                        </div>
+                                            {{ __('capell-admin::list_kit.health.note') }}
+                                        </x-filament::badge>
                                     @endif
-                                    @if ($check->generatedAt)
-                                        <div
-                                            class="mt-1 text-xs text-gray-500 dark:text-gray-400"
-                                        >
-                                            {{ __('capell-admin::generic.generated') }}: {{ $check->generatedAt }}
-                                        </div>
-                                    @endif
-                                </li>
-                            @endforeach
-                        </ul>
-                    @endif
+                                </div>
+                                <div
+                                    class="mt-1 text-sm break-words text-gray-600 dark:text-gray-400"
+                                >
+                                    {{ $check->detail }} {{ $check->isNote() ? $check->remediation : null }}
+                                </div>
+                                @if ($check->path)
+                                    <div
+                                        class="mt-2 overflow-x-auto font-mono text-xs break-all text-gray-500 dark:text-gray-400"
+                                    >
+                                        {{ $check->path }}
+                                    </div>
+                                @endif
+                                @if ($check->generatedAt)
+                                    <div
+                                        class="mt-1 text-xs text-gray-500 dark:text-gray-400"
+                                    >
+                                        {{ __('capell-admin::generic.generated') }}: {{ $check->generatedAt }}
+                                    </div>
+                                @endif
+                            </li>
+                        @endforeach
+                    </ul>
                 @endforeach
             </x-filament::section>
         </div>

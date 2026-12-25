@@ -9,5 +9,5 @@ it('can access core settings via CapellCoreManager::settings()', function (): vo
     $settings = CapellCore::settings();
 
     expect($settings)->toBeInstanceOf(CoreSettings::class)
-        ->and($settings->default_locale)->not()->toBeEmpty();
+        ->and($settings->allowed_image_sources)->toBe('all');
 });

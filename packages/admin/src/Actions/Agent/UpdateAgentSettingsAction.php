@@ -23,7 +23,6 @@ final class UpdateAgentSettingsAction
     /** @var array<string, array<string, string>> */
     private const array RULES = [
         'core' => [
-            'default_locale' => 'sometimes|string|max:16',
             'default_image_source' => 'sometimes|string|in:url,upload,media',
             'allowed_image_sources' => 'sometimes|string|max:32',
             'allowed_remote_image_domains' => 'sometimes|array|max:50',

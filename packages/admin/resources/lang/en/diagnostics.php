@@ -87,6 +87,7 @@ return [
     'table_unavailable_optimizer_remediation' => 'Run queue failed table migrations to inspect optimiser job errors.',
     'trusted_proxies' => 'Trusted proxies',
     'trusted_proxies_configured' => 'Trusted proxies are configured.',
-    'trusted_proxies_missing' => 'Trusted proxies are not configured.',
+    'trusted_proxies_missing' => 'This page came through a proxy the site does not trust, so it may see the wrong visitor address or build http links.',
+    'trusted_proxies_not_used' => 'This page did not come through a proxy, so there is nothing to set.',
     'trusted_proxies_remediation' => 'Configure trusted proxies when serving through a load balancer, CDN, or reverse proxy.',
 ];
