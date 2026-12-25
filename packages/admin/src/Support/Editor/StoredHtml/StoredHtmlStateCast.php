@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Support\Editor\StoredHtml;
 
+use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\RichEditor\StateCasts\RichEditorStateCast;
 use Illuminate\Contracts\Support\Htmlable;
 use Override;
+use WeakMap;
 
 /**
  * Where every text box reads stored HTML and hands it back. What is read always
@@ -14,6 +16,9 @@ use Override;
  */
 final class StoredHtmlStateCast extends RichEditorStateCast
 {
+    /** @var WeakMap<RichEditor, string>|null What each text box wrote last in this request. Never anything a browser sent. */
+    private static ?WeakMap $written = null;
+
     /** @return array<string, mixed> */
     #[Override]
     public function set(mixed $state): array
@@ -40,7 +45,15 @@ final class StoredHtmlStateCast extends RichEditorStateCast
     #[Override]
     public function get(mixed $state): string|array
     {
+        $written = self::$written ??= new WeakMap;
+
         if (! is_array($state)) {
+            // A form reads a plain field twice on save. The second time it holds what was written just
+            // before, and reading that again would drop what the editor cannot hold.
+            if (is_string($state) && $state !== '' && ($written[$this->richEditor] ?? null) === $state) {
+                return $state;
+            }
+
             return parent::get($state);
         }
 
@@ -50,7 +63,7 @@ final class StoredHtmlStateCast extends RichEditorStateCast
 
         $html = $this->html($state);
 
-        return StoredHtmlDocument::recall($state, $html) ?? $html;
+        return $written[$this->richEditor] = StoredHtmlDocument::recall($state, $html) ?? $html;
     }
 
     /** @param  array<string, mixed>  $document */

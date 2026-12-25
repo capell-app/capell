@@ -258,6 +258,21 @@ it('starts no draft when the text editor sends an imported table and list back w
     expect(PageDraft::query()->count())->toBe(1);
 });
 
+it('starts no draft when the text editor sends an empty cell back without its empty list of words', function (): void {
+    [$page, $translation] = draftImagePage();
+    $translation->update(['content' => '<table><tbody><tr><td></td><td>Bun</td></tr></tbody></table>']);
+    $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
+    $paragraph = contentPath($translation) . '.content.0.content.0.content.0.content.0';
+    expect(data_get($editor->instance(), $paragraph . '.content'))->toBe([]);
+
+    // What the browser sends for a key its own copy of the text no longer has.
+    $editor->set($paragraph . '.content', '__rm__');
+    expect(PageDraft::query()->count())->toBe(0);
+
+    $editor->set($paragraph . '.content', [['type' => 'text', 'text' => 'Roll']]);
+    expect(PageDraft::query()->count())->toBe(1);
+});
+
 it('keeps an edit that reaches the server together with an image sent back unchanged', function (): void {
     [$page, $translation] = draftImagePage();
     $translation->update(['content' => '<p>Text</p><img src="https://example.test/door.jpg" alt="A red door">']);

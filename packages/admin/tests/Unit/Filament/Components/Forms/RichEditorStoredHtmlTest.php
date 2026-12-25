@@ -138,6 +138,30 @@ it('keeps what the editor cannot hold when nobody changes the text', function (s
     'indented' => ["<ul>\n    <li>One</li>\n    <li>Two</li>\n</ul>\n"],
 ]);
 
+it('leaves no block in the text that the browser does not know', function (string $html): void {
+    $document = json_encode(openStoredHtml($html), JSON_THROW_ON_ERROR);
+
+    expect($document)->not->toContain('looseBlock')
+        ->and($document)->not->toContain('tableCaption')
+        ->and($document)->toContain('WORD')
+        ->and(saveStoredHtml(openStoredHtml($html)))->toBe($html);
+})->with([
+    'lines of code' => ['<pre><div class="line">WORD</div><div class="line">two</div></pre>'],
+    'a block in a row' => ['<table><tbody><tr><div>WORD</div><td>One</td></tr></tbody></table>'],
+    'a caption outside a table' => ['<p>Text</p><caption>WORD</caption>'],
+]);
+
+it('keeps stored text when a form reads its text box twice on save', function (): void {
+    $editor = storedHtmlEditor();
+    $html = '<p class="intro">Hello</p>';
+    $once = array_values($editor->getStateToDehydrate(openStoredHtml($html)))[0];
+
+    expect($once)->toBe($html)
+        ->and(array_values($editor->getStateToDehydrate($once))[0])->toBe($html)
+        // Text that this text box did not write itself is still read by the editor's rules.
+        ->and(array_values($editor->getStateToDehydrate('<p class="made-up">Hello</p>'))[0])->toBe('<p>Hello</p>');
+});
+
 it('does not run the words of two blocks together', function (): void {
     $document = openStoredHtml('<div>One</div><div>Two</div>');
 

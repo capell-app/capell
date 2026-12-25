@@ -160,7 +160,8 @@ final class StoredHtmlDocument
             return [[...$node, 'content' => self::fitBlocks($children, $type)]];
         }
 
-        return [self::withChildren($node, $children)];
+        // Code, a row or a block of a package: the browser knows no loose block there either.
+        return [self::withChildren($node, self::withoutLooseBlocks($children))];
     }
 
     /**
@@ -187,7 +188,9 @@ final class StoredHtmlDocument
             }
 
             $endLine();
-            $blocks = [...$blocks, ...(($child['type'] ?? null) === LooseBlock::$name ? self::fitBlocks(self::children($child), $parent) : [$child])];
+            // A caption that stands outside a table is opened up like any other loose block.
+            $isLoose = in_array($child['type'] ?? null, [LooseBlock::$name, TableCaption::$name], true);
+            $blocks = [...$blocks, ...($isLoose ? self::fitBlocks(self::children($child), $parent) : [$child])];
         }
 
         $endLine();
@@ -257,7 +260,7 @@ final class StoredHtmlDocument
 
         foreach (self::withoutLooseBlocks(self::children($table)) as $child) {
             if (($child['type'] ?? null) === 'tableRow') {
-                $rows[] = self::withChildren($child, array_merge(...array_map(self::fitNode(...), self::children($child))));
+                $rows[] = self::withChildren($child, self::withoutLooseBlocks(array_merge(...array_map(self::fitNode(...), self::children($child)))));
             } elseif (($child['type'] ?? null) === TableCaption::$name) {
                 $above[] = self::added('paragraph', 'table', self::inlineNodes(self::children($child)));
             } elseif (! self::isBlankText($child)) {

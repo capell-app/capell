@@ -809,6 +809,13 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             return;
         }
 
+        // The text editor leaves out an empty list of words, as in an empty cell. Taking away nothing is no edit.
+        if ($value === '__rm__' && blank(data_get($this->data, $key))) {
+            $this->unchangedFields[$key] = true;
+
+            return;
+        }
+
         // Looked at inside a block, so that the settings of one block compare as they do in a whole text.
         $inBlock = fn (mixed $sent): mixed => $this->withoutEmptySettings([Str::afterLast($key, '.') => $sent]);
 
