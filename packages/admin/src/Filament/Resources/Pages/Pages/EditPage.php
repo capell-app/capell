@@ -1549,9 +1549,14 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         // that is not installed, or an import). Keys a field owns stay as the form leaves them, so
         // clearing a field that skips saving when empty still removes its value.
         foreach (['meta', 'admin'] as $attribute) {
+            // Articles, events and other kinds of page need not have both.
+            if (! is_array($data[$attribute] ?? null)) {
+                continue;
+            }
+
             $stored = $this->record->getAttribute($attribute);
 
-            if (is_array($data[$attribute] ?? null) && is_array($stored)) {
+            if (is_array($stored)) {
                 $data[$attribute] = array_replace(
                     array_diff_key($stored, $this->formOwnedKeys($attribute)),
                     $data[$attribute],
