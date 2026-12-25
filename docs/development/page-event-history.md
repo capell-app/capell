@@ -169,7 +169,7 @@ Keep validators deterministic and read-only. They inspect the proposed historica
 
 ## Replay and Operations
 
-Capell registers projectors and reactors explicitly and disables application-path auto-discovery. Stored events are ordered by `aggregate_version` for aggregate replay and rollback reads.
+Capell registers projectors and reactors explicitly and disables application-path auto-discovery. Stored events are ordered by `aggregate_version` for aggregate replay and rollback reads. `PageAggregate` passes over the events that hold a whole record when it is loaded, so a save does not get slower with every version a page has. An aggregate of your own does the same for the events it names in `versionEvents()`.
 
 Before replaying projections in an application:
 
