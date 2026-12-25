@@ -7,6 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- Capell no longer asks for `intervention/image`, which it did not use. It kept packages that need another version from being installed.
 - Links in page text have the theme's link colour, the focus ring its brand colour, and the small line on an error page is dark enough to read.
 - The list of a page's addresses no longer links to a draft, or to an address that is switched off.
 - Cleaning up old page drafts leaves records alone whose key is not a number, which PostgreSQL refused to compare.
