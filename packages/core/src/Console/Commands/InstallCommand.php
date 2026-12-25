@@ -1701,7 +1701,7 @@ class InstallCommand extends Command implements InstallOrchestrationHost
 
         try {
             $exitCode = resolve(ArtisanSubprocessRunner::class)->run(
-                [self::SIGN_IN_LINK_COMMAND, $this->signInLinkEmail, '--no-interaction'],
+                [self::SIGN_IN_LINK_COMMAND, $this->signInLinkEmail, '--remember', '--no-interaction'],
                 function (string $line) use (&$lines): void {
                     $lines[] = trim($line);
                 },

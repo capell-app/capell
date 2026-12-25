@@ -2681,6 +2681,9 @@ function bindInstallCommandSignInLink(int $exitCode = 0): object
 
         /** @var list<string|false|null> */
         public array $appUrls = [];
+
+        /** @var list<bool> */
+        public array $remembers = [];
     };
 
     app()->instance(ArtisanSubprocessRunner::class, new ArtisanSubprocessRunner(new readonly class($issued, $exitCode) implements ProcessFactoryInterface
@@ -2698,6 +2701,7 @@ function bindInstallCommandSignInLink(int $exitCode = 0): object
 
             $this->issued->emails[] = (string) ($argv[$position + 1] ?? '');
             $this->issued->appUrls[] = $environment['APP_URL'] ?? null;
+            $this->issued->remembers[] = in_array('--remember', $argv, true);
 
             return new FakeProcess($argv, $this->exitCode, "Sign-in link created. It works once and expires in 15 minutes.\nhttps://hartley.test/admin/sign-in-link?user=1&signature=one-time\n");
         }
@@ -2735,6 +2739,8 @@ it('asks only for the email on the default path, then ends with the site and a s
     expect($fake->callCount)->toBe(1)
         ->and($build->calls)->toBe(1)
         ->and($signIn->emails)->toBe(['ben.hartley@example.test'])
+        // Whoever installed the site stays signed in: nobody saw the password it was given.
+        ->and($signIn->remembers)->toBe([true])
         // Guided setup asks for the name once, so the install leaves it to the application's own.
         ->and($fake->capturedInput->siteName)->toBeNull()
         ->and($fake->capturedInput->suiteKey)->toBe('marketing')
