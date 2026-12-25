@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Collection;
 use Override;
+use Spatie\MediaLibrary\HasMedia;
 
 class MediaLibraryImageColumn extends ImageColumn
 {
@@ -150,7 +151,7 @@ class MediaLibraryImageColumn extends ImageColumn
 
     protected function resolveStateFromOwner(mixed $owner): mixed
     {
-        if ($owner instanceof HasMediaContract) {
+        if ($owner instanceof HasMediaContract || $owner instanceof HasMedia) {
             $url = $owner->getFirstMediaUrl($this->getCollectionName(), $this->getConversionName());
 
             return filled($url) ? $url : null;
@@ -175,6 +176,11 @@ class MediaLibraryImageColumn extends ImageColumn
 
         if ($state instanceof Model && $state->hasAttribute('original_url')) {
             return $state->getAttribute('original_url');
+        }
+
+        // A record is not a picture: handing it on draws a broken image in every row.
+        if ($state instanceof Model) {
+            return null;
         }
 
         return $state;
