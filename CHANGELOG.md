@@ -7,7 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
-- Schibsted Grotesk, the heading font of the Foundation theme, can be chosen wherever a theme offers fonts.
+- The box that offers unsaved words on a new page can be read in dark mode. It was white on white.
 - An address below a page that takes parameters, such as `/events/open-day/2027-05-01`, opens at any depth. It answered "Page not found" unless the page was at the top level. A page without parameters still answers 404 there, and so does a draft or a page that is no longer published.
 - A package's page-like record can say which addresses below its own exist, with the new `Capell\Core\Contracts\AnswersPathsBelow`. Any other address below it is not found.
 - A package's page-like record without a featured image no longer ends a request in a server error.
@@ -159,6 +159,7 @@ the `Update Changelog` workflow.
 - Upgrading a site that has no Author role now creates it with everything an Author does by default. It used to get only the permissions for page addresses, so Authors could not open pages or media. An Author role you already have is left exactly as it is. If yours can only change page addresses, the upgrade says so: if you did not set it up that way, open **Roles**, edit Author and choose **Reset permissions**. An embedded install's own roles are not touched.
 - A person's page says what they can do on each site, such as "Editor on all 3 sites". A super admin can change the role on all their sites in one step, change one site, or take them off, and is asked to confirm each time. The two steps for all sites also clear roles left on sites in the bin or deleted and, where roles are shared by every site, the person's account-wide roles except Super admin; the box names them first. You cannot use these buttons on your own account.
 - Working with the keyboard, you can see which menu link, tab, row link or button you are on. They had no mark, or one too pale to see.
+- Schibsted Grotesk, the heading font of the Foundation theme, can be chosen wherever a theme offers fonts.
 - The **Roles** field on a person's page is now **Account-wide roles**. Only a super admin sees it, it is folded away when the person has none, and saving it no longer takes anyone off their sites.
 - Invitations and two-factor reminders name the sites the person works on, in the subject and throughout the email, instead of the application's name. They are in the admin language the person chose, where it is translated.
 - Typing or pasting a page's title straight after its name no longer leaves both in the title. Leaving the name fills an empty title with the same words; clicking into the title now selects them, so what you write replaces them. The same goes for the other forms that copy a name into a title.
