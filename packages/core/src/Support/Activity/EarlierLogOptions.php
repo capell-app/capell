@@ -18,13 +18,11 @@ final class EarlierLogOptions extends LogOptions
         return new self;
     }
 
-    #[Override]
     public function dontSubmitEmptyLogs(): static
     {
         return $this->named('dontLogEmptyChanges');
     }
 
-    #[Override]
     public function submitEmptyLogs(): static
     {
         return $this->named('logEmptyChanges');
