@@ -170,7 +170,7 @@ it('scopes page translation defaults and addable languages to the current site',
         ->pluck('language_id')
         ->all();
 
-    expect($defaultLanguageIds)->toContain($english->getKey(), $welsh->getKey(), $german->getKey())
+    expect($defaultLanguageIds)->toBe([$english->getKey(), $welsh->getKey()])
         ->and($component->getCreateItems())->toBe([
             [
                 'id' => $welsh->getKey(),
