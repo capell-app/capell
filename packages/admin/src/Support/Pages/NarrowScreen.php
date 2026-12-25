@@ -8,7 +8,8 @@ use Illuminate\Cookie\Middleware\EncryptCookies;
 
 /**
  * Whether the person's window is as narrow as a phone. Only the browser knows, so a small script on
- * the admin's screens keeps the answer in a cookie for as long as the browser is open. Without the
+ * the admin's screens keeps the answer in a cookie, written again on every screen. It lasts a year,
+ * because a phone forgets a cookie without an end long before the person is signed out. Without the
  * cookie the window counts as wide.
  */
 final class NarrowScreen

@@ -23,6 +23,51 @@ use Filament\Schemas\Components\Section;
  */
 final class TextBoxesFold
 {
+    /**
+     * Whether a value of the form holds words, asked in the browser: the same answer as TextBoxWords gives on the
+     * server. No double quote may stand in it, because it is printed inside an attribute.
+     */
+    public const string HOLDS_WORDS = <<<'JS'
+        function holdsWords(value) {
+            if (typeof value === 'string') {
+                return /<(img|picture|video|audio|iframe|embed|object|svg|hr|table|form|input|button)\b/i.test(value)
+                    || value.replace(/<[^>]*>/g, '').replace(/&(nbsp|#160|#xA0);|[\s\u00A0\u200B\uFEFF]/gi, '') !== '';
+            }
+
+            if (value === null || typeof value !== 'object' || Object.keys(value).length === 0) {
+                return false;
+            }
+
+            if (value.type === 'doc' || value.type === 'paragraph') {
+                return Array.isArray(value.content) && value.content.some((part) => holdsWords(part));
+            }
+
+            if (value.type === 'text') {
+                return holdsWords(value.text ?? null);
+            }
+
+            return value.type !== 'hardBreak';
+        }
+        JS;
+
+    /**
+     * Opens the boxes when words arrive in one of them. Filament prints a section's extra attributes on the wrapper
+     * around the section, and the section keeps whether it is closed in an element of its own inside that wrapper,
+     * so the wrapper asks that element to open with the event it listens for. A watch on the form's data also runs
+     * when the server sends the same data back, so only a value that holds words opens anything.
+     */
+    public const string OPEN_ON_WORDS = <<<'JS'
+        (() => {
+            __HOLDS_WORDS__
+            const boxes = $el;
+            [__PATHS__].forEach((path) => $wire.$watch(path, (value) => {
+                if (holdsWords(value)) {
+                    boxes.querySelector('section')?.dispatchEvent(new CustomEvent('expand'));
+                }
+            }));
+        })()
+        JS;
+
     /** Fields that hold a choice, not words. */
     private const array CHOICES = [Checkbox::class, Hidden::class, Radio::class, Select::class, Toggle::class, ToggleButtons::class];
 
@@ -61,10 +106,13 @@ final class TextBoxesFold
 
     private static function openOnWords(Section $section): string
     {
-        return implode(' ', array_map(
-            static fn (Field $field): string => sprintf('$wire.$watch(%s, () => { isCollapsed = false });', json_encode($field->getStatePath(), JSON_THROW_ON_ERROR | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP)),
+        $paths = implode(', ', array_map(
+            // In single quotes: a double quote would end the attribute this is printed in.
+            static fn (Field $field): string => "'" . addcslashes((string) $field->getStatePath(), "'\\") . "'",
             self::textFields($section),
         ));
+
+        return strtr(self::OPEN_ON_WORDS, ['__HOLDS_WORDS__' => self::HOLDS_WORDS, '__PATHS__' => $paths]);
     }
 
     /** @return list<Field> */

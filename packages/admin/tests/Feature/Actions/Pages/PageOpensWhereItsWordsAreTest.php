@@ -244,6 +244,8 @@ it('tells the server how wide the window is, in a cookie Laravel can read', func
 
     $this->get(ListPages::getUrl())->assertOk()
         ->assertSee(NarrowScreen::COOKIE . '=', escape: false)
+        // A phone drops a cookie without an end when the browser is put away, while the person stays signed in.
+        ->assertSee('Max-Age=31536000', escape: false)
         ->assertSee(partsUrl($page), escape: false);
     $this->withUnencryptedCookie(NarrowScreen::COOKIE, '1')->get(ListPages::getUrl())->assertOk()
         ->assertDontSee(partsUrl($page), escape: false);

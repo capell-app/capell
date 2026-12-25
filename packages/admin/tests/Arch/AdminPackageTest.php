@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Capell\Admin\Contracts\ConfiguratorInterface;
 use Capell\Admin\Data\AdminZoneContextData;
 use Capell\Admin\Data\AdminZoneContributionData;
+use Capell\Admin\Data\Pages\OfferedPageEditorData;
 use Capell\Tests\Support\ArchitectureDependencies;
 use Illuminate\Console\Command;
 use Spatie\LaravelData\Data;
@@ -62,6 +63,8 @@ arch()
     ->ignoring([
         AdminZoneContributionData::class,
         AdminZoneContextData::class,
+        // Carries the package's editor itself, a live service, beside its address.
+        OfferedPageEditorData::class,
     ]);
 
 arch()

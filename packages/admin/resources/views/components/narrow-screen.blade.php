@@ -9,7 +9,7 @@
         const narrow = window.matchMedia('(max-width: {{ NarrowScreen::WIDE_FROM - 1 }}px)');
         const remember = () => {
             document.cookie = '{{ NarrowScreen::COOKIE }}=' + (narrow.matches ? '1' : '0')
-                + '; Path=/; SameSite=Lax' + (window.location.protocol === 'https:' ? '; Secure' : '');
+                + '; Path=/; Max-Age=31536000; SameSite=Lax' + (window.location.protocol === 'https:' ? '; Secure' : '');
         };
 
         remember();
