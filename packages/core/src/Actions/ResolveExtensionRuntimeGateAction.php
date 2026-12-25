@@ -29,7 +29,8 @@ final class ResolveExtensionRuntimeGateAction
         $status = $extension->marketplace_runtime_status;
         $protected = $this->policy->requiresAuthorisation($extension->composer_name, $extension);
 
-        if ($extension->provider_recovery_state !== ExtensionProviderRecoveryStateEnum::Healthy) {
+        // A table from before this column has no answer. Only a recorded quarantine stops an extension.
+        if ($extension->provider_recovery_state === ExtensionProviderRecoveryStateEnum::Quarantined) {
             return ExtensionRuntimeGateData::blocked('provider_quarantined');
         }
 

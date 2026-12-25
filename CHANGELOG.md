@@ -7,6 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- An upgrade from an early release no longer stops at an extension the site already has, because the database had no word yet on whether it was held back. When `capell:tables:adopt` refuses a table, it says what to do for a table left over from an upgrade or restore.
 - The upgrade guide starts with the whole order: backup, maintenance mode, one Composer command that updates every Capell package, the upgrade, the build, and how to go back. Its commands for the retired browser installer and for one extension could stop or change nothing. The admin shows the same command, for extensions of other makers too, with `capell:upgrade --force`. When a package is missing, the advice names `composer install` first.
 - A site made with an earlier starter kit starts again after `composer update`. Its User model imports two names that version 5 of the activity log dropped, and Capell now keeps them working, so nobody has to edit the file.
 - Without a worker on the Marketplace queue, one waiting check stays in the `jobs` table. It grew by a row a minute.

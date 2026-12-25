@@ -122,7 +122,7 @@ final class ReconcileEnabledPackageRequirementsAction
 
                 $extension = $this->extension($requirement);
                 if ($extension instanceof CapellExtension && (in_array($extension->status, [ExtensionStatusEnum::Failed, ExtensionStatusEnum::Installing], true)
-                    || $extension->provider_recovery_state !== ExtensionProviderRecoveryStateEnum::Healthy
+                    || $extension->provider_recovery_state === ExtensionProviderRecoveryStateEnum::Quarantined
                     || resolve(ExtensionLifecycleRepository::class)->runtimeGateAllows($requirement, CapellCore::getPackages(withoutCore: false)) === false)) {
                     throw new RuntimeException(__('capell-core::package-requirements.manual_required', $repair->toArray()));
                 }

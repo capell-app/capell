@@ -766,6 +766,8 @@ do not delete a lock while an upgrade could still be active.
 
 **A step failed mid-run** — find it with `SELECT * FROM capell_upgrade_log WHERE type='step' AND status='failed';`. Re-running `capell:upgrade` retries it — failures are not considered "applied".
 
+**"Duplicate column" or "already exists" after an upgrade that was stopped** — MySQL and MariaDB keep what a migration had made before it was stopped, so running it again meets its own work. Do not delete the column or table by hand. Restore the database backup you made before the upgrade into an empty database and run `capell:upgrade` again.
+
 **"Downgrade detected"** — Composer has an older version than the log. Usually a deployment mistake. Restore the newer version, or pass `--force-downgrade` if truly intentional.
 
 **MySQL refuses `2026_12_21_000010_drop_stale_permission_pivot_primary_keys`** — a MySQL server with `sql_require_primary_key` switched on does not let the upgrade drop the old primary key on the permission tables (error 3750); switch the setting off, run `capell:upgrade` again, then switch it back on.
