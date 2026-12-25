@@ -25,6 +25,10 @@ use Throwable;
  * any contributor sees it; one without that domain is denied. While packages
  * restrict reads, a revision that cannot be read denies everything.
  *
+ * A list asks allowsMany(), which also leaves out the records that are open
+ * but stay out of lists (PublicListingRegistry). Whoever opens one page, at
+ * its own address, asks allows() or mayBeRead(), which do not.
+ *
  * @experimental
  *
  * @extends AbstractKeyedRegistry<PublicPageReadEligibility>
@@ -43,16 +47,48 @@ final class PublicPageReadEligibilityRegistry extends AbstractKeyedRegistry
         return $this->allItems() !== [];
     }
 
+    /** Whether a list can come out shorter than what is published: a rule restricts reads, or a record may stay out of lists. */
+    public function filtersLists(): bool
+    {
+        if ($this->hasContributors()) {
+            return true;
+        }
+
+        return resolve(PublicListingRegistry::class)->hasContributors();
+    }
+
+    /** Whether one page may be opened at its address. */
     public function allows(PublicPageReadCandidateData $candidate): bool
     {
-        return $this->allowsMany([$candidate])[0];
+        return $this->mayBeRead([$candidate])[0];
     }
 
     /**
+     * Which entries a public list may hold: those a visitor may open and that
+     * do not stay out of lists.
+     *
      * @param  list<PublicPageReadCandidateData>  $candidates
      * @return list<bool> one decision per candidate, in order
      */
     public function allowsMany(array $candidates): array
+    {
+        $candidates = array_values($candidates);
+        $listed = resolve(PublicListingRegistry::class)->mayBeListed($candidates);
+
+        return array_map(
+            static fn (bool $mayBeRead, bool $mayBeListed): bool => $mayBeRead && $mayBeListed,
+            $this->mayBeRead($candidates),
+            $listed,
+        );
+    }
+
+    /**
+     * Whether each page may be opened at its address, in a list or not.
+     *
+     * @param  list<PublicPageReadCandidateData>  $candidates
+     * @return list<bool> one decision per candidate, in order
+     */
+    public function mayBeRead(array $candidates): array
     {
         $candidates = array_values($candidates);
 

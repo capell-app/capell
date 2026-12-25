@@ -16,7 +16,10 @@ use Throwable;
  * addresses in one batch. An address whose absolute URL cannot be built is
  * treated as not readable. Load siteDomain on the URLs to avoid one query each.
  *
- * @method static list<bool> run(iterable<PageUrl> $pageUrls)
+ * Made for lists, so a record that is open but stays out of lists is refused
+ * too. Pass forList: false to ask only whether the addresses open.
+ *
+ * @method static list<bool> run(iterable<PageUrl> $pageUrls, bool $forList = true)
  */
 final class PageUrlsArePubliclyReadableAction
 {
@@ -29,11 +32,11 @@ final class PageUrlsArePubliclyReadableAction
      * @param  iterable<PageUrl>  $pageUrls
      * @return list<bool>
      */
-    public function handle(iterable $pageUrls): array
+    public function handle(iterable $pageUrls, bool $forList = true): array
     {
         $pageUrls = is_array($pageUrls) ? array_values($pageUrls) : iterator_to_array($pageUrls, false);
 
-        if (! $this->registry->hasContributors()) {
+        if (! ($forList ? $this->registry->filtersLists() : $this->registry->hasContributors())) {
             return array_fill(0, count($pageUrls), true);
         }
 
@@ -56,6 +59,6 @@ final class PageUrlsArePubliclyReadableAction
         }
 
         // An empty URL is denied by the registry before any contributor sees it.
-        return $this->registry->allowsMany($candidates);
+        return $forList ? $this->registry->allowsMany($candidates) : $this->registry->mayBeRead($candidates);
     }
 }

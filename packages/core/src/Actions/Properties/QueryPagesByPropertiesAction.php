@@ -113,7 +113,7 @@ final class QueryPagesByPropertiesAction
 
         $query->orderBy(TableName::resolve('pages') . '.id');
 
-        if (! $input->publicUrlRequired || ! $this->eligibility->hasContributors()) {
+        if (! $input->publicUrlRequired || ! $this->eligibility->filtersLists()) {
             return $this->paginator(
                 array_values($query->select(TableName::resolve('pages') . '.*')->offset((max(1, $input->page) - 1) * $input->size)->limit($input->size + 1)->get()->all()),
                 $input,
