@@ -179,6 +179,17 @@ it('writes text that arrives while the form is open by the rules of the editor',
     expect(saveStoredHtml($editor->getRawState()))->toBe('<p>Fish &amp; chips</p>');
 });
 
+it('keeps the paragraphs the editor needs when the text arrived while the form was open', function (): void {
+    $editor = storedHtmlEditor();
+    $editor->rawState('<ul><li>Fish</li><li>Chips</li></ul><table><tr><td>£4.20</td></tr></table>');
+    $editor->callAfterStateUpdated();
+
+    $document = $editor->getRawState();
+
+    expect(json_encode($document))->not->toContain('"bareIn"')
+        ->and(saveStoredHtml($document))->toContain('<li><p>Fish</p></li>')->toContain('<p>£4.20</p></td>');
+});
+
 it('does not run the words of two blocks together', function (): void {
     $document = openStoredHtml('<div>One</div><div>Two</div>');
 

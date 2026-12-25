@@ -6,6 +6,7 @@ namespace Capell\Admin\Filament\Components\Forms\Editor;
 
 use Capell\Admin\Actions\GetTextImageLimitAction;
 use Capell\Admin\Filament\Components\Forms\Editor\Concerns\PublishesDraftImages;
+use Capell\Admin\Support\Editor\StoredHtml\StoredHtmlDocument;
 use Capell\Admin\Support\Editor\StoredHtml\StoredHtmlPlugin;
 use Capell\Admin\Support\Editor\StoredHtml\StoredHtmlStateCast;
 use Filament\Actions\Action;
@@ -46,13 +47,21 @@ class RichEditor extends Forms\Components\RichEditor
     #[Override]
     public function callAfterStateUpdated(bool $shouldBubbleToParents = true): static
     {
+        $this->readTypedText();
+
+        return parent::callAfterStateUpdated($shouldBubbleToParents);
+    }
+
+    /** Text that is not yet a document of the editor becomes one, without a note of how it was written. */
+    public function readTypedText(): static
+    {
         $state = $this->getRawState();
 
         if (is_string($state)) {
-            $this->rawState(new StoredHtmlStateCast($this)->read($state));
+            $this->rawState(StoredHtmlDocument::typed(new StoredHtmlStateCast($this)->read($state)));
         }
 
-        return parent::callAfterStateUpdated($shouldBubbleToParents);
+        return $this;
     }
 
     /** The largest photo that would really arrive, whichever of the site's limits is the smallest. */

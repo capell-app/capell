@@ -7,6 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- Text that is put into an open form above a text box, such as a whole row at once, or that comes back with a kept copy as plain text, is written the way the editor writes typed text too. Text that comes back as it was loaded keeps its own markup. A plain line that is put in gets its paragraph on every server, and a list or a table that is put in keeps the paragraphs the editor gives it.
 - The text box writes text that is put in while a form is open the way it writes typed text. Since text from an import keeps its own markup, such text kept its own markup too.
 - The top of a page's edit screen is calm: the name, one small badge that says where the page stands (Draft, Published, "Scheduled for 14 Mar 2031, 09:30" or "Unpublished changes"), and at most four buttons. Publish has its arrow, Preview is an icon with its name as a hint, and Visual editor and More follow. Save version is behind the arrow when there is another main button. Everything rarer is in More, in groups, with Delete last and apart. The same goes for sites, layouts and records that packages add.
 - The address of a page is shown once, under its title. "2 more addresses" beside it opens the others. It used to stand under the page's name too, next to a count of addresses.

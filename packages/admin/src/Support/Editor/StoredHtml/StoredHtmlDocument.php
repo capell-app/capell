@@ -95,6 +95,64 @@ final class StoredHtmlDocument
     }
 
     /**
+     * The notes that a form's state holds, wherever they stand in it, each named by its signature.
+     *
+     * @param  array<array-key, mixed>  $state
+     * @return list<string>
+     */
+    public static function notesIn(array $state): array
+    {
+        $notes = [];
+
+        array_walk_recursive($state, static function (mixed $value, int|string $key) use (&$notes): void {
+            if ($key === 'signature' && is_string($value)) {
+                $notes[] = $value;
+            }
+        });
+
+        return $notes;
+    }
+
+    /**
+     * The document without its note, unless the note is one of those named. Text that came back as plain text
+     * and not as a document was not loaded from the store, so the editor writes it.
+     *
+     * @param  EditorNode  $document
+     * @param  list<string>  $notes
+     * @return EditorNode
+     */
+    public static function withOnlyNotes(array $document, array $notes): array
+    {
+        $note = self::attributes(self::children($document)[0] ?? [])[self::STORED] ?? null;
+
+        if (! is_array($note) || in_array($note['signature'] ?? null, $notes, true)) {
+            return $document;
+        }
+
+        return self::typed($document);
+    }
+
+    /**
+     * The document as the editor would have made it from typed text: nothing in it says that it was read from
+     * stored text, so every paragraph that was added for the editor stays when it is saved.
+     *
+     * @param  EditorNode  $node
+     * @return EditorNode
+     */
+    public static function typed(array $node): array
+    {
+        $attributes = array_diff_key(self::attributes($node), [self::STORED => true, self::BARE_IN => true]);
+
+        unset($node['attrs']);
+
+        if ($attributes !== []) {
+            $node['attrs'] = $attributes;
+        }
+
+        return array_key_exists('content', $node) ? [...$node, 'content' => array_map(self::typed(...), self::children($node))] : $node;
+    }
+
+    /**
      * For an editor's document read outside its form, such as a kept draft.
      *
      * @param  EditorNode  $document

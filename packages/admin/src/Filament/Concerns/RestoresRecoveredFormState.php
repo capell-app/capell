@@ -23,8 +23,9 @@ trait RestoresRecoveredFormState
      * the current editor cannot hold the recovered content.
      *
      * @param  array<string, mixed>  $state
+     * @param  bool  $isReadByThisForm  whether the form has just read this state itself, and not got it back from a kept copy
      */
-    protected function restoreRecoveredFormState(array $state): bool
+    protected function restoreRecoveredFormState(array $state, bool $isReadByThisForm = false): bool
     {
         $current = $this->data;
         $this->data = $state;
@@ -38,7 +39,7 @@ trait RestoresRecoveredFormState
         }
 
         foreach (RecoverableSchemaComponents::in($form) as $component) {
-            if ($component instanceof TranslationsRepeater && ! $component->hydrateRestoredContent()) {
+            if ($component instanceof TranslationsRepeater && ! $component->hydrateRestoredContent($isReadByThisForm)) {
                 $this->data = $current;
                 unset($this->cachedSchemas['form']);
 
