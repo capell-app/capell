@@ -313,3 +313,24 @@ it('leaves the content of an extension that was on the site before as it is', fu
 
     expect($calls)->toBe(0)->and(CapellCore::isPackageInstalled('vendor/articles'))->toBeTrue();
 });
+
+it('accepts an extension that is already installed, and says how to get the files of one that is gone', function (): void {
+    $installs = 0;
+    Artisan::command('test:tags-install', function () use (&$installs): int {
+        $installs++;
+
+        return 0;
+    });
+    CapellCore::registerPackage('vendor/tags');
+    CapellCore::getPackage('vendor/tags')->installCommand = 'test:tags-install';
+    CapellCore::forcePackageInstalled('vendor/tags');
+
+    artisanCommand('capell:extension-install', ['extension' => 'vendor/tags'])
+        ->expectsOutputToContain('vendor/tags is already installed and on, with its data.')
+        ->assertSuccessful();
+    artisanCommand('capell:extension-install', ['extension' => 'vendor/gone'])
+        ->expectsOutputToContain('composer require vendor/gone')
+        ->assertFailed();
+
+    expect($installs)->toBe(0);
+});

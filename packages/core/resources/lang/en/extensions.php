@@ -24,6 +24,7 @@ return [
     ],
     'public_files_left' => 'These files of an extension that is no longer installed could not be deleted, and your web server may still show them to visitors: :paths. Check the folder permissions, then delete them.',
     'uninstall_needed_by' => ':package cannot be uninstalled because these installed extensions need it: :dependents. Uninstall those first, then run this again.',
+    'already_installed' => ':extension is already installed and on, with its data. Nothing to do. To run its install steps again, add --include-installed.',
     'setup' => [
         'failed' => 'Installed, but not ready to use yet: the setup of :extensions did not finish, so pages, page types or menus can be missing. Run :command to finish it. The reason is in the site log.',
         'healthy' => 'Every active extension has finished its setup.',

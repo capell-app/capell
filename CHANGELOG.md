@@ -7,6 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- `capell:extension-install` accepts an extension that is already installed, for example when its files were removed with another extension and came back. It says there is nothing to do and exits with success. For a package without files it names the `composer require` command.
 - An extension you add to a site is set up as well as installed, so Blog has its article type and its pages at once. If the setup does not finish, Capell says so instead of reporting success, Site Health names the extension, and the same command finishes it. An extension that was on the site before keeps its content as you left it.
 - Every queue worker command in the guides and the admin has `--memory=512`. With many extensions a worker could reach Laravel's own limit of 128 MB before its first job and stop after each one. `capell:doctor` warns when a worker is close to its limit.
 - An upgrade from an early release no longer stops at an extension the site already has, because the database had no word yet on whether it was held back. When `capell:tables:adopt` refuses a table, it says what to do for a table left over from an upgrade or restore.

@@ -53,6 +53,18 @@ class InstallExtensionCommand extends Command
     {
         $this->writeCommandIntro('install Capell extensions', $this->installExtensionIntroDetails());
 
+        $extension = $this->extensionName();
+
+        if ($extension !== null
+            && ! $this->option('all')
+            && ! $this->option('include-installed')
+            && ! $this->availableExtensions(false)->has($extension)
+            && $this->availableExtensions(true)->has($extension)) {
+            $this->line((string) __('capell-core::extensions.already_installed', ['extension' => $extension]));
+
+            return CommandAlias::SUCCESS;
+        }
+
         try {
             $packages = $this->selectedPackages();
             $dynamicParams = $this->dynamicParams();
@@ -192,7 +204,7 @@ class InstallExtensionCommand extends Command
 
         if (! $packages->has($extensionName)) {
             throw new InvalidArgumentException(sprintf(
-                'Extension [%s] is unknown, core, or already installed.',
+                'Extension [%s] is unknown or part of Capell itself. If it was removed, put its files back first: composer require %1$s',
                 $extensionName,
             ));
         }
