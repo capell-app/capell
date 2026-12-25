@@ -41,7 +41,7 @@ it('displays registered first-party settings groups as tabs', function (): void 
         ->assertSee(__('capell-admin::form.theme_studio_presentation_defaults'))
         ->assertSee(__('capell-admin::generic.theme_studio_presentation_defaults_info'))
         ->assertSee(__('capell-admin::form.theme_studio_radius_helper'))
-        ->assertFormFieldExists('core.default_locale')
+        ->assertFormFieldExists('core.allowed_image_sources')
         ->assertFormFieldExists('admin.html_editor')
         ->assertFormFieldExists('theme_studio.brandProfile.surfaceColor')
         ->assertFormFieldExists('theme_studio.brandProfile.radius');
@@ -50,7 +50,7 @@ it('displays registered first-party settings groups as tabs', function (): void 
 it('loads settings form data from registered first-party groups', function (): void {
     Livewire::test(SettingsPage::class)
         ->assertSuccessful()
-        ->assertSet('data.core.default_locale', 'en')
+        ->assertSet('data.core.allowed_image_sources', 'all')
         ->assertSet('data.admin.html_editor', EditorEnum::RichEditor->value);
 });
 
@@ -58,13 +58,13 @@ it('saves settings to their respective group settings classes', function (): voi
     Livewire::test(SettingsPage::class)
         ->assertSuccessful()
         ->fillForm([
-            'core' => ['default_locale' => 'de'],
+            'core' => ['allow_relative_image_urls' => false],
             'admin' => ['html_editor' => EditorEnum::TinyMCE],
         ])
         ->call('save')
         ->assertHasNoFormErrors();
 
-    expect(decodedSettingPayload('core', 'default_locale'))->toBe('de')
+    expect(decodedSettingPayload('core', 'allow_relative_image_urls'))->toBeFalse()
         ->and(decodedSettingPayload('admin', 'html_editor'))->toBe(EditorEnum::TinyMCE->value);
 });
 

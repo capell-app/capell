@@ -76,13 +76,6 @@ final class DashboardSettingsSchema implements HasSchema
                         ->minValue(5)
                         ->maxValue(3600)
                         ->suffix(__('capell-admin::form.seconds')),
-                    TextInput::make('ai_orchestrator_spend_window_days')
-                        ->label(__('capell-admin::form.ai_orchestrator_spend_window_days'))
-                        ->helperText(__('capell-admin::form.ai_orchestrator_spend_window_days_helper'))
-                        ->numeric()
-                        ->minValue(1)
-                        ->maxValue(365)
-                        ->suffix(__('capell-admin::form.days')),
                     Toggle::make('analytics_collection_enabled')
                         ->label(__('capell-admin::form.analytics_collection_enabled'))
                         ->helperText(__('capell-admin::form.analytics_collection_enabled_helper')),

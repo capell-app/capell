@@ -23,9 +23,9 @@ Settings preserve saved dashboard visibility, including an intentionally empty m
 
 The default image source must belong to the allowed image-source preset. Older inconsistent configuration still falls back to an allowed source at runtime, and individual fields can impose narrower restrictions.
 
-The stored Core `default_locale` property remains available for host integrations. Foundation admin language follows the enabled user preference, falling back to `app.locale`; public language follows the resolved site and route. The language setup section links to authorised user and site settings without changing that precedence. Host applications must document any additional consumers of `default_locale`.
+The admin language follows the enabled user preference, falling back to `app.locale`; public language follows the resolved site and route. The language setup section links to authorised user and site settings without changing that precedence.
 
-Site Health marks unused optimiser tool/profile prerequisites **Not configured**. Optimiser capability registration, pipeline configuration, generated artefacts and outstanding database queue work keep active readiness checks applicable. Failed and in-flight critical-CSS diagnostics remain visible independently. Tools must be available to the worker running generation; a web-host check does not prove worker readiness. Normal stylesheet delivery remains available.
+Site Health lists only what fails or needs somebody to act. Passing checks, and notes about parts the site does not use or that could not be measured, are in one closed part. Unused optimiser tool/profile prerequisites are such a note. Optimiser capability registration, pipeline configuration, generated artefacts and outstanding database queue work keep active readiness checks applicable. Failed and in-flight critical-CSS diagnostics remain visible independently. Tools must be available to the worker running generation; a web-host check does not prove worker readiness. Normal stylesheet delivery remains available.
 
 ## What Admin gives developers and teams
 

@@ -60,8 +60,6 @@ class AdminSettings extends Settings implements SettingsContract, SettingsSchema
 
     public int $cache_health_refresh_interval_seconds = 60;
 
-    public int $ai_orchestrator_spend_window_days = 30;
-
     public bool $analytics_collection_enabled = true;
 
     public bool $analytics_search_collection_enabled = false;

@@ -68,16 +68,12 @@ it('saves core settings via the settings page', function (): void {
     test()->actingAsAdmin();
     test()->authenticatedUser()->givePermissionTo('View:SettingsPage');
 
-    expect(resolve(CoreSettings::class)->default_locale)->toBe('en');
-
     Livewire::test(SettingsPage::class)
         ->assertSuccessful()
-        ->assertSchemaComponentStateSet('core.default_locale', 'en')
         ->assertSchemaComponentStateSet('core.allowed_image_sources', 'all')
         ->assertSchemaComponentStateSet('core.default_image_source', ImageSourceType::Media->value)
         ->fillForm([
             'core' => [
-                'default_locale' => 'fr',
                 'allowed_image_sources' => 'upload_media',
                 'default_image_source' => ImageSourceType::Upload->value,
                 'allowed_remote_image_domains' => ['cdn.example.com'],
@@ -91,14 +87,12 @@ it('saves core settings via the settings page', function (): void {
 
     $settings = resolve(CoreSettings::class);
 
-    expect($settings->default_locale)->toBe('fr')
-        ->and($settings->allowed_image_sources)->toBe('upload_media')
+    expect($settings->allowed_image_sources)->toBe('upload_media')
         ->and($settings->default_image_source)->toBe(ImageSourceType::Upload->value)
         ->and($settings->allowed_remote_image_domains)->toBe(['cdn.example.com'])
         ->and($settings->allow_relative_image_urls)->toBeFalse();
 
-    expect(decodedSettingPayload('core', 'default_locale'))->toBe('fr')
-        ->and(decodedSettingPayload('core', 'allowed_image_sources'))->toBe('upload_media');
+    expect(decodedSettingPayload('core', 'allowed_image_sources'))->toBe('upload_media');
 });
 
 it('uses form actions below the settings form by default', function (): void {
@@ -281,16 +275,12 @@ it('shows effective language controls without changing locale precedence', funct
     test()->actingAsAdmin();
     test()->authenticatedUser()->givePermissionTo('View:SettingsPage');
     config()->set('app.locale', 'en_GB');
-    $settings = resolve(CoreSettings::class);
-    $settings->default_locale = 'fr';
-    $settings->save();
 
     Livewire::test(SettingsPage::class)
         ->assertSee('data-capell-language-setup', false)
         ->assertSee(__('capell-admin::generic.settings_core_language_info'))
         ->assertSee(__('capell-admin::form.language_learn_more'))
-        ->assertSee(LanguageSetupData::DOCS_URL, false)
-        ->assertSchemaComponentStateSet('core.default_locale', 'fr');
+        ->assertSee(LanguageSetupData::DOCS_URL, false);
 
     expect(ResolveAdminLocaleForUserAction::run(test()->authenticatedUser()))->toBe('en_GB');
 });

@@ -30,10 +30,10 @@ it('visit settings page', function (): void {
         ->assertSuccessful();
 });
 
-it('visit settings page when frontend cache setting is missing', function (): void {
+it('visit settings page when a frontend setting is missing', function (): void {
     DB::table('settings')
         ->where('group', 'frontend')
-        ->where('name', 'cache_enabled')
+        ->where('name', 'minify_html')
         ->delete();
 
     Livewire::test(SettingsPage::class)
@@ -42,29 +42,29 @@ it('visit settings page when frontend cache setting is missing', function (): vo
 
 it('first-party settings schemas appear on the main settings page', function (): void {
     expect(CapellAdmin::settings()->html_editor)->toBe(EditorEnum::RichEditor)
-        ->and(CapellCore::settings()->default_locale)->toBe('en')
-        ->and(resolve(FrontendSettingsReaderInterface::class)->settings()->cache_enabled)->toBeTrue();
+        ->and(CapellCore::settings()->allowed_image_sources)->toBe('all')
+        ->and(resolve(FrontendSettingsReaderInterface::class)->settings()->minify_html)->toBeTrue();
 
     Livewire::test(SettingsPage::class)
         ->assertSuccessful()
-        ->assertFormFieldExists('core.default_locale')
+        ->assertFormFieldExists('core.allowed_image_sources')
         ->assertFormFieldExists('admin.html_editor')
-        ->assertFormFieldExists('frontend.cache_enabled');
+        ->assertFormFieldExists('frontend.minify_html');
 });
 
 it('saves frontend settings through the main settings page', function (): void {
     Livewire::test(SettingsPage::class)
         ->assertSuccessful()
-        ->assertSchemaComponentStateSet('frontend.cache_ttl', 3600)
+        ->assertSchemaComponentStateSet('frontend.minify_html', true)
         ->fillForm([
-            'frontend' => ['cache_ttl' => 7200],
+            'frontend' => ['minify_html' => false],
         ])
         ->call('save')
         ->assertHasNoFormErrors();
 
     assertDatabaseHas('settings', [
         'group' => 'frontend',
-        'name' => 'cache_ttl',
+        'name' => 'minify_html',
     ]);
-    expect(decodedSettingPayload('frontend', 'cache_ttl'))->toBe(7200);
+    expect(decodedSettingPayload('frontend', 'minify_html'))->toBeFalse();
 });

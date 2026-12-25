@@ -6,7 +6,7 @@ return [
     'section' => 'Recommended settings',
     'healthy' => 'No changes recommended. The measured PHP, opcache, queue and memory settings fit this server.',
     'healthy_label' => 'Server settings',
-    'not_measured' => ':setting: not measured. PHP-FPM could not be read from this process, so Capell makes no recommendation for it.',
+    'not_measured' => 'Not measured: :setting could not be read from here, so Capell makes no recommendation for it.',
     'measured_detail' => 'Measured: :measured.',
     'change_validate_timestamps' => 'Set opcache.validate_timestamps=:recommended in php.ini and reload PHP-FPM after every release so workers pick up new code. Checking file dates on every request slows production.',
     'change_opcache_memory' => 'Raise opcache.memory_consumption to :recommended (MB) in php.ini and reload PHP-FPM. A full cache evicts and recompiles scripts.',

@@ -15,7 +15,7 @@ final class SettingsGetCommand extends Command
     protected $hidden = true;
 
     protected $signature = 'capell:settings:get
-        {setting? : A group (for example core) or one setting (for example core.default_locale)}
+        {setting? : A group (for example core) or one setting (for example core.allowed_image_sources)}
         {--json : Print JSON}';
 
     public function handle(): int

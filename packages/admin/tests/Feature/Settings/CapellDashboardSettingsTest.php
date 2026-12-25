@@ -69,7 +69,6 @@ it('exposes numeric tuning defaults', function (): void {
     expect($settings->my_work_queue_limit)->toBe(15);
     expect($settings->recently_published_limit)->toBe(10);
     expect($settings->cache_health_refresh_interval_seconds)->toBe(60);
-    expect($settings->{'ai_orchestrator_spend_window_days'})->toBe(30);
     expect($settings->enable_header_navigation_tree)->toBeTrue();
 });
 
@@ -79,7 +78,6 @@ it('publishes admin settings migrations', function (): void {
     expect($settings)
         ->toHaveProperties([
             'form_action_position',
-            'ai_orchestrator_spend_window_days',
             'enable_header_navigation_tree',
             'show_configurator_path_hints',
             'enabled_reports_by_role',

@@ -123,14 +123,14 @@ it('updates only registered non-secret settings after confirmation', function ()
     $user = test()->actingAsAdmin()->authenticatedUser();
     $siteId = Page::factory()->create()->site_id;
     $settings = resolve(CoreSettings::class);
-    $before = $settings->default_locale;
+    $before = $settings->allowed_image_sources;
     $registry = new AgentAdminToolRegistry;
     $service = new AgentAdminToolInvocationService($registry, new AgentAdminConfirmationStore);
 
     try {
         $preview = $service->invoke(
             'admin.settings.write',
-            ['group' => 'core', 'values' => ['default_locale' => 'fr']],
+            ['group' => 'core', 'values' => ['allowed_image_sources' => 'upload_media']],
             $user,
             $siteId,
             sessionId: 'settings-session',
@@ -148,9 +148,9 @@ it('updates only registered non-secret settings after confirmation', function ()
         );
 
         expect($executed->ok)->toBeTrue()
-            ->and(resolve(CoreSettings::class)->refresh()->default_locale)->toBe('fr');
+            ->and(resolve(CoreSettings::class)->refresh()->allowed_image_sources)->toBe('upload_media');
     } finally {
-        $settings->default_locale = $before;
+        $settings->allowed_image_sources = $before;
         $settings->save();
     }
 });

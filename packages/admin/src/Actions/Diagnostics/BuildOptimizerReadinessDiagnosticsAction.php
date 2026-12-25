@@ -54,7 +54,7 @@ final class BuildOptimizerReadinessDiagnosticsAction
     private function optionalCheck(string $label): DiagnosticCheckData
     {
         return new DiagnosticCheckData(
-            status: 'not_configured',
+            status: DiagnosticCheckData::NOT_CONFIGURED,
             label: $label,
             detail: (string) __('capell-admin::diagnostics.optimizer_optional'),
         );
@@ -170,7 +170,7 @@ final class BuildOptimizerReadinessDiagnosticsAction
         $count = $this->pendingCriticalCssJobsQuery()?->count();
 
         return new DiagnosticCheckData(
-            status: $count === null ? 'not_configured' : ($count > 0 ? 'amber' : 'green'),
+            status: $count === null ? DiagnosticCheckData::NOT_CONFIGURED : ($count > 0 ? 'amber' : 'green'),
             label: (string) __('capell-admin::diagnostics.pending_critical_css_jobs'),
             detail: $count === null ? (string) __('capell-admin::diagnostics.optimizer_queue_unavailable') : trans_choice('capell-admin::diagnostics.optimizer_queue_pending', $count, ['count' => $count]),
             remediation: $count > 0 ? (string) __('capell-admin::diagnostics.optimizer_worker_context') : null,

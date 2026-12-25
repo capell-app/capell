@@ -9,8 +9,6 @@ use Spatie\LaravelSettings\Settings;
 
 class CoreSettings extends Settings implements SettingsContract
 {
-    public string $default_locale;
-
     public string $default_image_source = 'media';
 
     public string $allowed_image_sources = 'all';

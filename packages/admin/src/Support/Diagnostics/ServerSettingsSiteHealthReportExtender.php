@@ -36,7 +36,7 @@ final readonly class ServerSettingsSiteHealthReportExtender implements SiteHealt
 
         foreach ($result->unmeasured as $setting) {
             $checks[] = new DiagnosticCheckData(
-                status: 'amber',
+                status: DiagnosticCheckData::NOT_MEASURED,
                 label: $setting,
                 detail: (string) __('capell-admin::server-settings.not_measured', ['setting' => $setting]),
             );
@@ -80,7 +80,11 @@ final readonly class ServerSettingsSiteHealthReportExtender implements SiteHealt
         ];
 
         return new DiagnosticCheckData(
-            status: 'amber',
+            status: match ($recommendation->flag) {
+                // Tips: PHP does a little more work or keeps a worker too many. The others mean the server runs out of room.
+                ServerSettingFlag::ValidateTimestamps, ServerSettingFlag::OpcacheInternedStrings, ServerSettingFlag::IdleQueueWorkers => DiagnosticCheckData::NOTE,
+                default => 'amber',
+            },
             label: $recommendation->setting,
             detail: (string) __('capell-admin::server-settings.measured_detail', $values),
             remediation: match ($recommendation->flag) {

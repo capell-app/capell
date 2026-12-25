@@ -55,6 +55,7 @@ it('builds environment readiness checks', function (): void {
 
 it('flags unsafe Laravel environment settings for production hosting', function (): void {
     config()->set('app.key', '');
+    config()->set('app.url', 'https://example.test.com');
     config()->set('app.env', 'local');
     config()->set('app.debug', true);
     config()->set('cache.default', 'database');
