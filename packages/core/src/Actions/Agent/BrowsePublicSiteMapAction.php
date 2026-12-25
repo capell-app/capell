@@ -75,7 +75,7 @@ final class BrowsePublicSiteMapAction
             ->orderBy('url')
             ->orderBy('id');
 
-        if (! $this->eligibility->hasContributors()) {
+        if (! $this->eligibility->filtersLists()) {
             return $this->paginator(
                 array_values($query->with(['translation'])->offset(($page - 1) * self::PER_PAGE)->limit(self::PER_PAGE + 1)->get()->map(static fn (PageUrl $pageUrl): array => self::project($pageUrl))->all()),
                 $page,

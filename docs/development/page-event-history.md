@@ -8,7 +8,9 @@ Capell Core records page revisions as stored events while pages remain ordinary 
 
 The captured state includes the page and its owned content relationships. `PageProjector` maintains the queryable `page_revisions` index from those events. Revision replay does not restore historical page fields or translations. The same projector also handles explicit workflow events and can update `visible_from` or `visible_until` while replaying them, so replay still needs an operational window.
 
-A copy of a page staged in a workspace has the page's `uuid`, so both are in one stream of versions. The `workspace_id` in an event's metadata says whose version it is: the workspace of the copy, or 0 for the page itself. The words and addresses of a copy can only be read inside its workspace, so Core captures and restores a copy through `PageReviewGuard::runInRecordContext()`. A package that stages copies puts `runInRecordContext(Model $record, callable $callback)` on the handler it binds, and enters the workspace of the record there.
+A copy of a page staged in a workspace has the page's `uuid`, so both are in one stream of versions. The `workspace_id` in an event's metadata says whose version it is: the workspace of the copy, or 0 for the page itself. Review steps have it too. The words and addresses of a copy can only be read inside its workspace, so Core captures and restores a copy through `PageReviewGuard::runInRecordContext()`. A package that stages copies puts `runInRecordContext(Model $record, callable $callback)` on the handler it binds, and enters the workspace of the record there.
+
+The History drawer of a page lists the page's own versions. On a copy it lists the copy's versions and those of the page, never those of another copy. `CompareWithPreviousVersionAction` compares a version with the one before it of the same copy, and the first version of a copy with the page.
 
 `Page` is the only model registered by Core:
 
@@ -109,7 +111,7 @@ function rollbackPage(Page $page, int $targetVersion): void
 
 The preview reconstructs the target state, compares it with current content, and runs every validator registered for the model. Core registers URL uniqueness and page referential-integrity validators.
 
-Apply performs the validation again inside the recovery path, restores the page and owned relationships, and appends `PageRolledBack` with the page as it is afterwards. Existing events remain unchanged. `activeContentVersion()` reports the restored origin while `currentVersion()` continues to report the newer stream head, which allows a later roll-forward.
+Apply performs the validation again inside the recovery path, restores the page and owned relationships, and appends `PageRolledBack` with the page as it is afterwards. A record can hold something its last version does not, such as words that a package staged in a copy without a version. Apply first records that as a version, so nothing is lost. `RollbackService::isRecorded()` tells whether the last version holds the record as it is now. Existing events remain unchanged. `activeContentVersion()` reports the restored origin while `currentVersion()` continues to report the newer stream head, which allows a later roll-forward. Both look at the whole stream. Where a page has staged copies, give `activeContentVersion()` the newest version of the record you ask about.
 
 The admin History drawer refuses a restore while another editor holds the page's content lock, the same rule that blocks their Save, so the restore cannot replace work they have not saved yet. The editor holding the lock, or anyone who takes it over, can restore.
 
@@ -125,6 +127,7 @@ A version without words does not say that the page had none, and a version of a 
 | Holds no words | The same, and its words and editing mode |
 | Is one of the two above, or from before a publish replaced the page's translations, and there are property values for one language | All its property values |
 | Holds words but no addresses | Its addresses. The main one changes with the slug or parent page of the version |
+| Does not say whose it is, where a package can stage copies | Its terms, property values and other sections of which the version has none |
 
 The first two are partial versions: the page would not be as it was then, and the words can be ones that nobody has reviewed. `ApplyRollbackAction` refuses them unless it is called with `acceptPartial: true`, which says that the person has seen the warnings. Code that restores without asking, such as the revert in the activity log, leaves that out.
 
@@ -166,7 +169,7 @@ Keep validators deterministic and read-only. They inspect the proposed historica
 
 ## Replay and Operations
 
-Capell registers projectors and reactors explicitly and disables application-path auto-discovery. Stored events are ordered by `aggregate_version` for aggregate replay and rollback reads.
+Capell registers projectors and reactors explicitly and disables application-path auto-discovery. Stored events are ordered by `aggregate_version` for aggregate replay and rollback reads. `PageAggregate` passes over the events that hold a whole record when it is loaded, so a save does not get slower with every version a page has. An aggregate of your own does the same for the events it names in `versionEvents()`. Name an event there only while the aggregate has no method that takes it: that method would run when the event is recorded and not when the aggregate is loaded again.
 
 Before replaying projections in an application:
 

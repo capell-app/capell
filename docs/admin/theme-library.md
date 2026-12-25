@@ -2,6 +2,12 @@
 
 The admin theme workflow is **Theme Library -> Customise -> Preview -> Apply**. It replaces the generic theme-record editing habit with one owner/admin flow for installed theme instances, catalogue/local definitions, pending installs, and diagnostics.
 
+**Themes** opens on the theme your visitors see now, shown with your own home page. **Change colours and fonts** opens its editor. Below it are the other themes you can use, each with **Use this theme** and **Preview**. With several websites you first choose which one the screen shows.
+
+**For developers**, at the foot of the screen, opens everything this guide calls the theme library: the counts, the checks, the table with every theme and its actions, **Create custom theme** and **Add installed package**.
+
+Only people who may change themes see the screen.
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../images/generated/admin/theme-library-admin-flow-dark.png">
   <img alt="Theme Library admin workflow" src="../images/generated/admin/theme-library-admin-flow.png">
@@ -16,7 +22,7 @@ _The full workflow keeps discovery, customisation, preview, and activation in on
 | Section          | Source                                                                          | What admins do                                                                                           |
 | ---------------- | ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
 | Installed themes | `themes` records plus registered package definitions                            | Customise, preview, and apply a theme instance.                                                          |
-| Available themes | registered `ThemeDefinitionData` entries without a matching `themes.key` record | Create the missing theme with **New theme → Add installed package**.                                     |
+| Available themes | registered `ThemeDefinitionData` entries without a matching `themes.key` record | Use it from the Themes screen, or create it with **For developers → Add installed package**.             |
 | Pending installs | Marketplace install intents when the Marketplace table exists                   | See that a theme install is still waiting for Composer/deployment work.                                  |
 | Diagnostics      | `ValidateThemeDefinitionAction` output                                          | Find missing renderer, preset, section, asset, preview image, and parent-theme problems before applying. |
 
@@ -32,7 +38,7 @@ Theme table images prefer package definition data. The admin card image fallback
 
 ## Add Themes
 
-Use **New theme**. It offers two ways:
+To use a theme that is already there, choose **Use this theme** or **Preview**: Capell sets it up for you. **For developers** offers two more ways:
 
 - **Create custom theme** creates a theme of your own.
 - **Add installed package** creates a theme from a package that is already installed, or from a local `ThemeDefinitionData`. For a theme that is not installed yet, the same panel points to the Marketplace.
@@ -55,15 +61,17 @@ Core sections in the editor:
 
 ## Preview
 
-Use **Preview** to see how the theme (and selected preset) will look on your site before saving or applying it. You choose a site, page, and preset to preview.
+Use **Preview** beside a theme to walk through your own site in it. The site's own links stay in the preview, and a bar at the foot of the page says that only you see it. **Use this theme** in that bar takes you back to the question before a switch; the link itself changes nothing. To choose the page or the preset yourself, use the preview action in the table under **For developers**.
 
-The preview is an authenticated admin surface—only logged-in admins can access preview links, and site-scoped admins can only preview sites assigned to them. The preview does not include admin labels or editing tools, so you see the theme as live visitors will.
+Nobody else gets the preview. The link works only for the person it was made for, only while that person may change themes and see the page, and for one hour. Visitors, search engines and stored pages keep the theme in use. The preview has no admin labels or editing tools apart from the bar.
 
 Once satisfied, you can return to customise, change the preset, and preview again—or proceed to **Apply** when ready.
 
 ## Apply
 
-Use **Apply theme** to make a theme live. The dialog opens on **Sites I choose**, and a site that is the only one is already chosen.
+**Use this theme** asks first, then switches the website at once. Words, pictures and pages stay, and you can switch back to the theme you had. With several websites it asks which.
+
+**Apply theme** in the table under **For developers** does the same and can also set the theme for new websites. The dialog opens on **Sites I choose**, and a site that is the only one is already chosen.
 
 Applying a theme makes it live for the selected sites and clears the relevant caches automatically. The change takes effect immediately—visitors will see the new theme on their next page load.
 
@@ -103,7 +111,9 @@ Blueprint/default/status groups exist in the schema but are not exposed in the m
 
 ### Preview generation and signing
 
-Preview URLs are generated by `CreateThemePreviewUrlAction` and signed through the admin preview route. When a preset is selected, the URL includes a `ThemePreviewSigner` token that resolves only inside the theme runtime for the preview request, allowing preset changes to be checked before saving/applying broadly.
+Preview URLs are generated by `CreateThemePreviewUrlAction` and signed through the admin preview route. The preview keeps no state: no session flag, cookie or setting says that a preview is on, so the public routes cannot show one. `ThemePreviewController` checks the signature, the person the link names, the right to change the theme, and access to the site and the page on every request. It answers with `Cache-Control: no-store, private` and `X-Robots-Tag: noindex, nofollow`, and the renderer marks the request as a preview, which keeps it out of the render data and fragment caches. `DressThemePreviewAction` adds the bar and keeps links to pages of the site in the preview.
+
+The picture of the home page on the Themes screen is the same preview without the bar, in a frame that cannot run scripts. The browser asks for it once the screen has loaded. If the page cannot be shown, the theme's own picture stays. When a preset is selected, the URL includes a `ThemePreviewSigner` token that resolves only inside the theme runtime for the preview request, allowing preset changes to be checked before saving/applying broadly.
 
 ### Apply and caching
 

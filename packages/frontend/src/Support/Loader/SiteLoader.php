@@ -8,6 +8,7 @@ use Capell\Core\Contracts\Pageable;
 use Capell\Core\Enums\MediaCollectionEnum;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\Language;
+use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
 use Capell\Core\Models\Translation;
@@ -184,7 +185,8 @@ class SiteLoader
                     $url = null;
 
                     if (! isset($page->blueprint->meta['accessible']) || $page->blueprint->meta['accessible'] !== false) {
-                        $url = $page->pageUrls->firstWhere('language_id', $siteLanguage->id);
+                        // Only an address that answers: not a redirect row, not one that is switched off.
+                        $url = $page->pageUrls->first(static fn (PageUrl $address): bool => (int) $address->language_id === (int) $siteLanguage->id && $address->type === null && $address->status);
                         $url = $url?->full_url;
                     }
 

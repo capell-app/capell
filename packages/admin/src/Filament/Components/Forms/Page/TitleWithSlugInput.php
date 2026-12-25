@@ -236,7 +236,6 @@ class TitleWithSlugInput
                         },
                         'ignorable' => fn (?Model $record, string $operation): Model|null|false => in_array($operation, ['edit', 'editOption'], true) ? $record : false,
                     ],
-                    slugIsReadonly: fn (?Translation $record): bool => (bool) ($record?->translatable->blueprint?->meta['accessible'] ?? false),
                     slugAfterStateUpdated: function (Get $get, Set $set, mixed $state, ?Translation $record) use ($schema): void {
                         if (blank($state) && filled($get('title'))) {
                             self::completeAddress($schema, $get, $set, $record);

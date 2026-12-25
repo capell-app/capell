@@ -57,7 +57,7 @@ final class InvalidateCachedLivewireSnapshotsStepTest extends AdminTestCase
             $this->fail('The upgrade step succeeded while a stored page was still stale.');
         } catch (RuntimeException $runtimeException) {
             $this->assertStringContainsString('1 failed', $runtimeException->getMessage());
-            $this->assertStringContainsString('php artisan capell:html-cache:process-stale', $runtimeException->getMessage());
+            $this->assertStringContainsString('php artisan capell:html-cache:clear --process', $runtimeException->getMessage());
             $this->assertStringContainsString('php artisan capell:html-cache:edge-purge:verify', $runtimeException->getMessage());
         }
 
@@ -74,7 +74,7 @@ final class InvalidateCachedLivewireSnapshotsStepTest extends AdminTestCase
 
         $this->assertSame(UpgradeStepStatus::Failed->value, $result->status);
         $this->assertStringContainsString('1 failed', (string) $result->output);
-        $this->assertStringContainsString('php artisan capell:html-cache:process-stale', (string) $result->output);
+        $this->assertStringContainsString('php artisan capell:html-cache:clear --process', (string) $result->output);
     }
 
     public function test_the_step_does_not_regenerate_pages_the_edge_would_keep_serving(): void

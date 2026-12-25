@@ -85,6 +85,7 @@ use Capell\Core\Support\Packages\PackageSurfaceRegistrar;
 use Capell\Core\Support\PageTree\PageTreeLock;
 use Capell\Core\Support\Presentation\PresentationPresetRegistry;
 use Capell\Core\Support\Privacy\PrivacySubjectRegistry;
+use Capell\Core\Support\PublicRead\PublicListingRegistry;
 use Capell\Core\Support\PublicRead\PublicPageReadEligibilityRegistry;
 use Capell\Core\Support\PublicRead\PublicPageTextRegistry;
 use Capell\Core\Support\PublicRead\PublicReadWithdrawalSteps;
@@ -212,6 +213,7 @@ final class SingletonLifetimeInventory
             RollbackValidatorRegistry::class => self::boot('Rollback validators are package boot registrations.'),
             SettingsSchemaRegistry::class => self::boot('Settings schemas and metadata are package boot registrations.'),
             SiteAccessPolicyRegistry::class => self::boot('Site access policy providers are package boot registrations.'),
+            PublicListingRegistry::class => self::boot('Record types that can stay out of lists are package registrations; answers are read per call, never cached.'),
             PublicPageReadEligibilityRegistry::class => self::boot('Public-read eligibility contributors are package registrations; decisions are read per call, never cached.'),
             PublicPageTextRegistry::class => self::boot("Packages that can hide a page's own text are package registrations; the answer is read per call, never cached."),
             PublicReadWithdrawalSteps::class => self::boot('Public-read withdrawal steps are package boot registrations; each run reads the affected site from its caller.'),

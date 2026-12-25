@@ -47,7 +47,7 @@ function actAsThemeSiteScopedUser(Site $site): void
 {
     $user = User::factory()->createOne();
     $user->assignedSiteIds = collect([(int) $site->getKey()]);
-    foreach (['view_any', 'view'] as $affix) {
+    foreach (['view_any', 'view', 'update'] as $affix) {
         $user->givePermissionTo(Permission::findOrCreate(ResourceEnum::Theme->permission($affix), 'web'));
     }
 

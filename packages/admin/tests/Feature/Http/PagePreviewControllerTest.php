@@ -201,16 +201,23 @@ it('refuses a signed draft preview to a site editor who may not edit its pages',
         }
     });
 
-    test()->actingAsAdmin();
-    $url = $preview === 'page'
-        ? IssuePagePreviewTokenAction::run($page)
-        : CreateThemePreviewUrlAction::run($theme, $site, $page);
+    // Both may change themes, so only the right to the page tells them apart. A theme link is made for the person who opens it.
+    $changeThemes = Permission::findOrCreate('Update:Theme', 'web');
+    $link = function (TeamScopedPanelUser $viewer) use ($preview, $theme, $site, $page): string {
+        test()->actingAs($viewer);
 
-    test()->actingAs(createPagePreviewSiteEditor([$site], canEditPages: true))
-        ->get($url)->assertOk()->assertSee('draft body');
+        return $preview === 'page'
+            ? IssuePagePreviewTokenAction::run($page)
+            : CreateThemePreviewUrlAction::run($theme, $site, $page);
+    };
+
+    $editor = createPagePreviewSiteEditor([$site], canEditPages: true);
+    Role::query()->where('name', 'page-preview-viewer')->firstOrFail()->givePermissionTo($changeThemes);
+    test()->get($link($editor))->assertOk()->assertSee('draft body');
     session()->flush();
-    test()->actingAs(createPagePreviewSiteEditor([$site], canEditPages: false))
-        ->get($url)->assertForbidden()->assertDontSee('draft body');
+    $outsider = createPagePreviewSiteEditor([$site], canEditPages: false);
+    Role::query()->where('name', 'page-preview-outsider')->firstOrFail()->givePermissionTo($changeThemes);
+    test()->get($link($outsider))->assertForbidden()->assertDontSee('draft body');
 })->with(['page', 'theme']);
 
 it('refuses a page preview to somebody who may only look at the page', function (): void {

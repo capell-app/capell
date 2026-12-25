@@ -142,36 +142,9 @@ final class PublishPageDraftAction
     /** The live page may hold something its last version does not, such as a layout that versions did not keep before. */
     private function keepVersionToGoBackTo(Model $stored): void
     {
-        if (! $stored instanceof EventSourced || ! $this->registry->isRegistered($stored)) {
-            return;
+        if ($stored instanceof EventSourced && $this->registry->isRegistered($stored) && ! $this->history->isRecorded($stored)) {
+            RecordPageVersionAction::run($stored, PageVersionSource::Edit);
         }
-
-        $version = $this->history->currentVersion($stored->aggregateUuid());
-
-        if ($version > 0) {
-            // Some databases hold the keys of a version in an order of their own, which is no change to the page.
-            $last = $this->withSortedKeys($this->history->targetStateAt($stored->aggregateUuid(), $version));
-            $now = $this->withSortedKeys($this->registry->serializerFor($stored)->capture($stored));
-
-            if (array_filter(array_diff_key($now, $last)) === [] && $this->history->diffStates($now, $last) === []) {
-                return;
-            }
-        }
-
-        RecordPageVersionAction::run($stored, PageVersionSource::Edit);
-    }
-
-    /**
-     * @param  array<array-key, mixed>  $state
-     * @return array<array-key, mixed>
-     */
-    private function withSortedKeys(array $state): array
-    {
-        if (! array_is_list($state)) {
-            ksort($state);
-        }
-
-        return array_map(fn (mixed $value): mixed => is_array($value) ? $this->withSortedKeys($value) : $value, $state);
     }
 
     /** One version, of the page as it is when every part is written, whatever the parts recorded themselves. */

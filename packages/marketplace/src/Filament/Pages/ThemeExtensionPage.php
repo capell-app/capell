@@ -172,6 +172,15 @@ final class ThemeExtensionPage extends Page
             return null;
         }
 
+        if (! CreateThemePreviewUrlAction::mayPreviewOn($site)) {
+            Notification::make()
+                ->title(__('capell-marketplace::marketplace.theme_extension.preview_not_allowed'))
+                ->warning()
+                ->send();
+
+            return null;
+        }
+
         $page = $this->previewPage($site);
 
         if (! $page instanceof PageModel) {

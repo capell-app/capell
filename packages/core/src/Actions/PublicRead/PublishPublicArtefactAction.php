@@ -77,7 +77,7 @@ final class PublishPublicArtefactAction
             return true;
         }
 
-        return ! in_array(false, PageUrlsArePubliclyReadableAction::run($pageUrls), true);
+        return ! in_array(false, PageUrlsArePubliclyReadableAction::run($pageUrls, forList: false), true);
     }
 
     /**

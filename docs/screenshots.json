@@ -379,7 +379,7 @@
             "docsPage": "docs/admin/theme-library.md",
             "output": "docs/images/generated/admin/theme-library-admin-flow.png",
             "required": true,
-            "notes": "Shows installed, available, pending, diagnostics, and row actions for the Theme Library workflow."
+            "notes": "Shows the theme in use with the home page of the site, and the other themes below it."
         },
         {
             "id": "theme-customize-preview-apply",
@@ -394,7 +394,7 @@
             "beforeWait": [
                 {
                     "type": "click",
-                    "selector": ".capell-theme-card-record:has(h3:has-text('Foundation')) button[aria-label='Customise']"
+                    "selector": ".capell-themes__current:has(h2:has-text('Foundation')) button:has-text('Change colours and fonts')"
                 }
             ],
             "interactions": [

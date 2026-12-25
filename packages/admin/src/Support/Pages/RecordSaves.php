@@ -20,6 +20,9 @@ use Spatie\MediaLibrary\HasMedia;
  */
 final class RecordSaves
 {
+    /** Where a version says whose it is. */
+    private const string WORKSPACE = 'meta_data->' . CapellAggregateRoot::META_WORKSPACE_ID;
+
     /** Every save, publish and schedule of a page records a version, including saves that only change its content. */
     public static function version(Model $record): int
     {
@@ -40,14 +43,34 @@ final class RecordSaves
      */
     public static function versionsAfter(Model $record, int $version, array $workspaces = []): Builder
     {
-        $workspaceKey = 'meta_data->' . CapellAggregateRoot::META_WORKSPACE_ID;
-
         return StoredEvent::query()->toBase()
             ->where('aggregate_uuid', $record->getAttribute('uuid'))
             ->where('aggregate_version', '>', $version)
             ->where(static fn (Builder $query): Builder => $query
-                ->whereNull($workspaceKey)
-                ->orWhereIn($workspaceKey, array_values(array_unique([self::workspaceOf($record), ...$workspaces]))));
+                ->whereNull(self::WORKSPACE)
+                ->orWhereIn(self::WORKSPACE, array_values(array_unique([self::workspaceOf($record), ...$workspaces]))));
+    }
+
+    /** The versions of this record alone. One that does not say whose it is counts as the page's. */
+    public static function versionsOf(Model $record): Builder
+    {
+        $workspace = self::workspaceOf($record);
+
+        return StoredEvent::query()->toBase()
+            ->where('aggregate_uuid', $record->getAttribute('uuid'))
+            ->where(static fn (Builder $query): Builder => $query
+                ->where(self::WORKSPACE, $workspace)
+                ->when($workspace === 0, static fn (Builder $ofPage): Builder => $ofPage->orWhereNull(self::WORKSPACE)));
+    }
+
+    /** The versions in the same line that are of another staged copy than this record. */
+    public static function versionsOfOtherCopies(Model $record): Builder
+    {
+        return StoredEvent::query()->toBase()
+            ->where('aggregate_uuid', $record->getAttribute('uuid'))
+            ->whereNotNull('aggregate_version')
+            ->whereNotNull(self::WORKSPACE)
+            ->whereNotIn(self::WORKSPACE, [0, self::workspaceOf($record)]);
     }
 
     /** The workspace this record is staged in, or 0 for the page itself. */

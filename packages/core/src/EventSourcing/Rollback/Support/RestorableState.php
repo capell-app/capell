@@ -16,6 +16,7 @@ use Illuminate\Support\Arr;
  * A page and its staged copies share one line of versions. One recorded for another copy brings its words, never that
  * copy's address, place or dates, and it empties nothing. A version without words does not say there were none: a staged
  * copy's words used to be out of reach when its versions were recorded. So it is taken as part of a version as well.
+ * One that does not say whose it is may be such a version too, so what it has nothing of does not count as removed.
  */
 final readonly class RestorableState
 {
@@ -47,7 +48,11 @@ final readonly class RestorableState
         // Versions did not always say whose they are. Most of those are of the page itself, so they count as such.
         $isPartial = ($recordedIn ?? 0) !== $ownWorkspace || ! $hasWords;
         $mayBeOfStagedCopy = ! $isPartial && $recordedIn === null && PageReviewGuard::handler() !== null;
-        $state = $isPartial ? self::partOf($recorded, $current, $hasWords) : $recorded;
+        $state = match (true) {
+            $isPartial => self::partOf($recorded, $current, $hasWords),
+            $mayBeOfStagedCopy => self::withoutEmptySections($recorded),
+            default => $recorded,
+        };
         $notes = [];
 
         if ($mayBeOfStagedCopy) {
@@ -84,7 +89,7 @@ final readonly class RestorableState
      */
     private static function partOf(array $recorded, array $current, bool $hasWords): array
     {
-        $state = array_filter(Arr::except($recorded, ['pageUrls']), static fn (mixed $section): bool => $section !== []);
+        $state = self::withoutEmptySections(Arr::except($recorded, ['pageUrls']));
         // Words are written in one editing mode, so that stays with them.
         $own = $hasWords ? self::OWN_ATTRIBUTES : [...self::OWN_ATTRIBUTES, 'content_structure_override'];
 
@@ -98,6 +103,15 @@ final readonly class RestorableState
         }
 
         return $state;
+    }
+
+    /**
+     * @param  array<string, mixed>  $state
+     * @return array<string, mixed>
+     */
+    private static function withoutEmptySections(array $state): array
+    {
+        return array_filter($state, static fn (mixed $section): bool => $section !== []);
     }
 
     /**

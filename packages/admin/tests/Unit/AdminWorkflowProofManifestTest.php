@@ -67,7 +67,7 @@ it('requires the theme customize capture to open the installed Foundation theme 
         ->and($entry['beforeWait'])->toBe([
             [
                 'type' => 'click',
-                'selector' => ".capell-theme-card-record:has(h3:has-text('Foundation')) button[aria-label='" . __('capell-admin::theme-library.actions.customize') . "']",
+                'selector' => ".capell-themes__current:has(h2:has-text('Foundation')) button:has-text('" . __('capell-admin::themes_screen.change_look') . "')",
             ],
         ])
         ->and($entry['interactions'])->toBe([

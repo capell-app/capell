@@ -1040,6 +1040,7 @@ return [
         'no_sites' => 'There are no sites yet. Create a site before applying this theme.',
         'no_theme' => 'No theme',
         'preview_button' => 'Preview :theme',
+        'preview_not_allowed' => 'Only people who may change themes can preview this theme. Ask an administrator for that right.',
         'preview_page_required' => 'Create at least one page before previewing this theme.',
         'preview_site_required' => 'Create at least one site before previewing this theme.',
         'scope_all_description' => '{0} There are no sites to change yet, but this becomes the default theme.|{1} Change :count site and make this the default theme.|[2,*] Change all :count sites and make this the default theme.',

@@ -163,6 +163,7 @@ use Capell\Frontend\Support\Error\ErrorPageManifestStore;
 use Capell\Frontend\Support\Error\ErrorPagePathResolver;
 use Capell\Frontend\Support\Error\ErrorPageRegenerationQueue;
 use Capell\Frontend\Support\Error\ErrorPageRegenerationScope;
+use Capell\Frontend\Support\Error\RedirectOldFileAddress;
 use Capell\Frontend\Support\Font\FontMimeTypeResolver;
 use Capell\Frontend\Support\Fragments\EncryptedPublicFragmentReferenceCodec;
 use Capell\Frontend\Support\Fragments\FrontendInteractionTargetCapabilityContributor;
@@ -216,12 +217,14 @@ use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Cache\Repository;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Container\Container as LaravelContainer;
+use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Contracts\View\Factory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Filesystem\Filesystem;
+use Illuminate\Foundation\Exceptions\Handler;
 use Illuminate\Http\Request;
 use Illuminate\Pipeline\Pipeline;
 use Illuminate\Routing\Router;
@@ -420,6 +423,12 @@ final class FrontendServiceProvider extends AbstractPackageServiceProvider
                 $registry->registerClass(FrontendRuntime::Livewire, LivewireFrontendResponseRenderer::class);
             },
         );
+
+        $this->callAfterResolving(ExceptionHandler::class, static function (ExceptionHandler $handler): void {
+            if ($handler instanceof Handler) {
+                $handler->renderable(new RedirectOldFileAddress);
+            }
+        });
 
         $this->app->bind(LaravelUrlGenerator::class, function (Application $application): LaravelUrlGenerator {
             $routes = $application->make(Router::class)->getRoutes();

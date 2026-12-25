@@ -14,6 +14,7 @@ use Capell\Marketplace\Actions\ApplyMarketplaceThemeToSitesAction;
 use Capell\Marketplace\Filament\Pages\ThemeExtensionPage;
 use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Filament\Notifications\Notification;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Event;
 use Livewire\Livewire;
@@ -109,6 +110,7 @@ it('clears stale selected sites when switching back to all sites', function (): 
 
 it('creates a signed preview url without assigning the marketplace theme to a site', function (): void {
     registerThemeExtensionManifest('previewable', 'Previewable Theme');
+    test()->authenticatedUser()->givePermissionTo(Permission::findOrCreate('Update:Theme', 'web'));
 
     $previousTheme = Theme::factory()->create([
         'default' => true,
@@ -128,6 +130,20 @@ it('creates a signed preview url without assigning the marketplace theme to a si
         ->and($response?->getTargetUrl())->toContain('signature=')
         ->and($theme->default)->toBeFalse()
         ->and($site->refresh()->theme_id)->toBe($previousTheme->getKey());
+});
+
+it('says who may preview instead of opening a page that is refused', function (): void {
+    registerThemeExtensionManifest('previewable', 'Previewable Theme');
+    $site = Site::factory()->theme(Theme::factory()->create(['default' => true]))->withTranslations()->create();
+    Page::factory()->site($site)->home()->create();
+
+    $page = resolve(ThemeExtensionPage::class);
+    $page->mount('previewable');
+    $page->siteId = (int) $site->getKey();
+
+    expect($page->previewTheme())->toBeNull()
+        ->and(Theme::query()->where('key', 'previewable')->exists())->toBeFalse();
+    Notification::assertNotified(__('capell-marketplace::marketplace.theme_extension.preview_not_allowed'));
 });
 
 it('requires a selected site before applying a marketplace theme with site scope', function (): void {

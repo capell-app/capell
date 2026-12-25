@@ -21,7 +21,7 @@ function themeCreatorForOneSite(): User
     $user = User::factory()->createOne();
     $user->assignedSiteIds = collect([(int) Site::factory()->createOne()->getKey()]);
 
-    foreach (['view_any', 'view', 'create'] as $affix) {
+    foreach (['view_any', 'view', 'create', 'update'] as $affix) {
         $user->givePermissionTo(Permission::findOrCreate(ResourceEnum::Theme->permission($affix), 'web'));
     }
 

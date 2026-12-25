@@ -132,6 +132,10 @@ class RedirectForm implements FormConfigurator
                                 if (ValidateRedirectAction::containsSpace($value)) {
                                     $fail(__('capell::message.redirect_source_has_space'));
                                 }
+
+                                if (str_contains($value, '?')) {
+                                    $fail(__('capell::message.redirect_source_has_question_mark'));
+                                }
                             },
                         ])
                         ->unique(

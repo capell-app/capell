@@ -56,7 +56,7 @@ return [
     'rollback_done' => 'The page was rolled back.',
     'rollback_blocked' => "Can't restore this version yet",
     'rollback_forbidden' => 'You do not have permission to roll back this page.',
-    'rollback_no_changes' => 'This version matches the current content, so nothing would change.',
+    'rollback_no_changes' => 'Restoring this version would change nothing.',
     'rollback_current' => 'Current',
     'rollback_target' => 'After rollback',
     'rollback_target_back' => 'After rolling back',

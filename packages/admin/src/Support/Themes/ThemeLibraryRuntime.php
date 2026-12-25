@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Support\Themes;
 
+use Capell\Admin\Actions\Themes\ResolveThemeColorsAction;
 use Capell\Admin\Actions\Themes\ResolveThemeDefinitionsAction;
 use Capell\Admin\Actions\Themes\ValidateThemeDefinitionAction;
 use Capell\Admin\Data\Themes\ThemeDiagnosticsData;
@@ -69,6 +70,7 @@ final class ThemeLibraryRuntime
         return ThemeLibraryCardData::forAvailableDefinition(
             definition: $definition,
             diagnostics: $this->diagnostics($definition->key, definition: $definition),
+            colors: ResolveThemeColorsAction::run($definition, $this->definitions()),
         );
     }
 
@@ -82,6 +84,8 @@ final class ThemeLibraryRuntime
             definition: $definition,
             diagnostics: $this->diagnostics($theme->key, $theme, $definition),
             imageUrl: $card->imageUrl,
+            colors: ResolveThemeColorsAction::run($definition, $this->definitions(), $theme),
+            pictureUrl: ThemeCardData::pictureUrl($theme, $definition),
         );
     }
 }

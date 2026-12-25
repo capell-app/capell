@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 return [
     'title' => 'Theme library',
-    'subheading' => 'Customise, preview, and apply installed themes from one workflow.',
     'sections' => [
         'installed' => 'Installed themes',
         'available' => 'Available themes',
@@ -52,7 +51,6 @@ return [
     'actions' => [
         'create_preview_page' => 'Create a page for this site',
         'apply' => 'Apply theme',
-        'add_theme' => 'New theme',
         'apply_theme' => 'Apply :theme',
         'confirm_apply' => 'Apply theme',
         'create_new_theme' => 'Create custom theme',

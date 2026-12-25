@@ -110,7 +110,7 @@ The free Capell CMS consists of four packages:
 
 ## Customise and apply themes
 
-Installed themes use one Admin path: **Theme Library → Customise → Preview → Apply**. Preview a change against real content before making it active, and keep theme presentation in the Laravel application rather than in page records.
+Themes use one Admin screen, **Themes**: change the colours and fonts of the theme in use, **Preview** another one with your own pages, then **Use this theme**. Only you see the preview. Look at a change with real content before making it active, and keep theme presentation in the Laravel application rather than in page records.
 
 Read [Choose your frontend](docs/frontend/choose-your-frontend.md) to compare a Capell theme with your own Blade, Livewire, Inertia or a separate frontend. Read [Theme Library](docs/admin/theme-library.md) to operate installed themes or [Creating custom themes](docs/packages/creating-custom-themes.md) to own the Blade, assets, settings, and compatibility contract yourself. Marketplace themes are only installable when their listing states a released distribution path and compatible Capell line; the [theme gallery](https://capell.app/extensions/themes) shows what each ships on the public web.
 

@@ -154,3 +154,11 @@ it('validates redirect safety loops chains duplicates and automatic redirect con
             __('capell::message.redirect_target_invalid'),
         );
 });
+
+it('refuses a source with a question mark, which would never be matched', function (): void {
+    $site = Site::factory()->withTranslations()->createOne();
+
+    expect(ValidateRedirectAction::run('/index.php?page=12', '/stoves', $site->id, $site->language_id)['errors'])
+        ->toContain(__('capell::message.redirect_source_has_question_mark'))
+        ->and(ValidateRedirectAction::run('/index.php', '/stoves?colour=black', $site->id, $site->language_id)['errors'])->toBe([]);
+});
