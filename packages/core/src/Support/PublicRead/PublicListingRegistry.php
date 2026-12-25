@@ -39,6 +39,11 @@ final class PublicListingRegistry extends AbstractKeyedRegistry
         return $this->allItems() !== [];
     }
 
+    public function answersFor(string $pageableType): bool
+    {
+        return $this->hasItem($pageableType);
+    }
+
     /**
      * @param  list<PublicPageReadCandidateData>  $candidates
      * @return list<bool> one decision per candidate, in order
@@ -90,7 +95,9 @@ final class PublicListingRegistry extends AbstractKeyedRegistry
 
     /**
      * The record behind each candidate whose type is registered here. Some
-     * lists hold only addresses, so those are looked up together.
+     * lists hold only addresses, so those are looked up together. An address
+     * without a row of its own belongs to the nearest record above it, which
+     * can answer there, such as an event at one of its dates.
      *
      * @param  list<PublicPageReadCandidateData>  $candidates
      * @return array<int, array{string, int|string}>
@@ -98,7 +105,7 @@ final class PublicListingRegistry extends AbstractKeyedRegistry
     private function records(array $candidates): array
     {
         $records = [];
-        $positions = [];
+        $addresses = [];
         $paths = [];
 
         foreach ($candidates as $position => $candidate) {
@@ -116,21 +123,25 @@ final class PublicListingRegistry extends AbstractKeyedRegistry
                 continue;
             }
 
-            $positions[$address][] = $position;
+            $addresses[$position] = $address;
 
             // A domain may have a path of its own, which the stored address leaves out.
             $segments = explode('/', trim((string) parse_url($address, PHP_URL_PATH), '/'));
 
             while ($segments !== []) {
-                $paths['/' . implode('/', $segments)] = true;
+                for ($length = count($segments); $length > 0; $length--) {
+                    $paths['/' . implode('/', array_slice($segments, 0, $length))] = true;
+                }
+
                 array_shift($segments);
             }
         }
 
+        $stored = [];
+
         foreach (array_chunk(array_map(strval(...), array_keys($paths)), self::ADDRESSES_PER_QUERY) as $chunk) {
             $pageUrls = PageUrl::query()
                 ->with('siteDomain')
-                ->whereIn('pageable_type', array_keys($this->allItems()))
                 ->whereIn('url', $chunk)
                 ->enabled()
                 ->get();
@@ -143,9 +154,26 @@ final class PublicListingRegistry extends AbstractKeyedRegistry
                     continue;
                 }
 
-                foreach ($positions[$address] ?? [] as $position) {
-                    $records[$position] = [(string) $pageUrl->pageable_type, (int) $pageUrl->pageable_id];
+                $type = (string) $pageUrl->pageable_type;
+
+                if ($address !== null && (! isset($stored[$address]) || $this->hasItem($type))) {
+                    $stored[$address] = [$type, (int) $pageUrl->pageable_id, $pageUrl->url === '/'];
                 }
+            }
+        }
+
+        foreach ($addresses as $position => $address) {
+            $above = $address;
+
+            // Every address is below the home page, so that one counts only as itself.
+            while ((! isset($stored[$above]) || ($stored[$above][2] && $above !== $address)) && strrpos($above, '/') > 1) {
+                $above = substr($above, 0, strrpos($above, '/'));
+            }
+
+            $record = $stored[$above] ?? null;
+
+            if ($record !== null && $this->hasItem($record[0]) && (! $record[2] || $above === $address)) {
+                $records[$position] = [$record[0], $record[1]];
             }
         }
 

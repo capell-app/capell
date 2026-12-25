@@ -159,8 +159,18 @@ final class ResolvePublicPageRequestAction
             return new PageResolutionData(page: $this->canBeShown($resolution->page) ? $resolution->page : null);
         }
 
-        if ($pageUrl?->type === null && $pageUrl?->pageable instanceof Pageable) {
-            $this->canBeShown($pageUrl->pageable);
+        // Only for the log line. A record type whose extension is gone has no class to load.
+        $recordType = $pageUrl?->pageable_type;
+
+        if ($pageUrl instanceof PageUrl
+            && $pageUrl->type === null
+            && is_string($recordType)
+            && class_exists(Relation::getMorphedModel($recordType) ?? $recordType)) {
+            $unshown = $pageUrl->pageable;
+
+            if ($unshown instanceof Pageable) {
+                $this->canBeShown($unshown);
+            }
         }
 
         $translatedRedirect = $this->redirectToTranslatedUrl($input, $resolution);

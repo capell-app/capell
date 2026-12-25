@@ -13,7 +13,7 @@ const PAGE_LISTS_ASK = [
     'core/src/Actions/Agent/BrowsePublicSiteMapAction.php' => 'filtersLists()',
     'frontend/src/Actions/ListPagesAction.php' => 'ListedPages::class',
     'frontend/src/Support/Cache/PageHydrator.php' => 'ListedPages::class',
-    'frontend/src/Support/Loader/ListedPages.php' => 'filtersLists()',
+    'frontend/src/Support/Loader/ListedPages.php' => 'filtersLists(',
     'frontend/src/Support/Loader/PageLoader.php' => 'ListedPages::class',
 ];
 

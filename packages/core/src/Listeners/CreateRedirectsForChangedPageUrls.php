@@ -10,7 +10,9 @@ use Capell\Core\Enums\UrlTypeEnum;
 use Capell\Core\Events\PageSaved;
 use Capell\Core\Events\PageUrlsRewritten;
 use Capell\Core\Models\Language;
+use Capell\Core\Support\Publishing\HasBeenLive;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 
 class CreateRedirectsForChangedPageUrls
 {
@@ -25,6 +27,8 @@ class CreateRedirectsForChangedPageUrls
         if (! is_array($previousUrls) || $previousUrls === []) {
             return;
         }
+
+        $needsRedirects = null;
 
         foreach ($previousUrls as $languageId => $oldUrl) {
             if (! is_string($oldUrl)) {
@@ -50,6 +54,16 @@ class CreateRedirectsForChangedPageUrls
 
             if (! is_string($currentUrl)) {
                 continue;
+            }
+
+            if ($oldUrl === $currentUrl) {
+                continue;
+            }
+
+            $needsRedirects ??= $this->needsRedirects($event->page);
+
+            if (! $needsRedirects) {
+                return;
             }
 
             CreateAutomaticRedirectAction::run($event->page, $language, $oldUrl, $currentUrl);
@@ -98,8 +112,11 @@ class CreateRedirectsForChangedPageUrls
 
         foreach ($pageChanges as $pageId => $changes) {
             $page = $pages[$pageId] ?? null;
-
             if (! $page instanceof Pageable) {
+                continue;
+            }
+
+            if (! $this->needsRedirects($page)) {
                 continue;
             }
 
@@ -113,5 +130,15 @@ class CreateRedirectsForChangedPageUrls
                 CreateAutomaticRedirectAction::run($page, $language, $change['old'], $change['new']);
             }
         }
+    }
+
+    /**
+     * Nobody can have kept the address of a page that was never live. Asked once for a page, not for each language.
+     *
+     * @param  Pageable<covariant Model>  $page
+     */
+    private function needsRedirects(Pageable $page): bool
+    {
+        return ! $page instanceof Model || HasBeenLive::check($page);
     }
 }

@@ -78,6 +78,20 @@ it('fills a list with pages everybody can open, stored or not', function (bool $
     expect([$first->total(), $first->lastPage(), count($first->items()), count($second->items())])->toBe([3, 2, 2, 1]);
 })->with(['stored' => [true], 'made anew' => [false]]);
 
+it('reaches every page of a list with page numbers after a short list of the same pages was stored', function (): void {
+    foreach (range(1, 5) as $number) {
+        readableListPage('Page ' . $number, $number);
+    }
+
+    expect(readableListNames(useCache: true, limit: 2))->toHaveCount(2);
+
+    $paged = PageLoader::list(readableListRequest(useCache: true, limit: 2, withPagination: true));
+    assert($paged instanceof LengthAwarePaginator);
+
+    expect([$paged->total(), $paged->lastPage()])->toBe([5, 3])
+        ->and(readableListNames(useCache: true, limit: 2))->toHaveCount(2);
+});
+
 it('shows no closed page as a parent or a child of a card, and does not count it', function (): void {
     $parent = readableListPage('Open parent', 1);
     readableListPage('Open child', 2, ['parent_id' => $parent->id]);

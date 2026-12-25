@@ -407,6 +407,11 @@ class PageLoader
             ),
         ]);
 
+        // Read again: this page can be stored for longer than the page it names stays open.
+        if (data_get($page->meta, 'canonical_pageable_id') !== null) {
+            $page->load(['canonicalPage.pageUrls', 'canonicalPage.blueprint']);
+        }
+
         $languages = SiteLoader::languages();
 
         $page->pageUrls->each(function (PageUrl $pageUrl) use ($languages, $site): void {
@@ -551,7 +556,7 @@ class PageLoader
             return $siblingQuery;
         };
 
-        if (resolve(PublicPageReadEligibilityRegistry::class)->filtersLists()) {
+        if (resolve(PublicPageReadEligibilityRegistry::class)->filtersLists($page->getMorphClass())) {
             // The nearest one a visitor can open. Its rules can change without a page being saved, so it is kept for
             // this request only.
             $siblingId = resolve(PublicReadRequestMemo::class)->remember(

@@ -96,6 +96,12 @@ final class ListPagesAction
         $useCache = $request->canUseCache();
         $listingCache = resolve(PageListingCache::class);
         $variant = $useCache ? $listedPages->cacheVariant($request->site?->id) : null;
+
+        // A list with page numbers stores every id and one without stores only its first few, so they never share an entry.
+        if ($variant !== null && $request->withPagination) {
+            $variant = ltrim($variant . '-paged', '-');
+        }
+
         $allIds = $variant !== null ? $listingCache->getIds($spec, $idLoader, $variant) : $idLoader();
 
         if (! $request->withPagination && $limit !== null) {

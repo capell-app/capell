@@ -60,6 +60,14 @@ function listedTitles(Site $site): array
         ->map(static fn (Page $page): ?string => $page->title)->all());
 }
 
+it('answers "not found" at the address of a record whose type is gone with its extension', function (): void {
+    ['domain' => $domain, 'recipe' => $recipe] = siteWithAPageOfAnotherExtension();
+    $address = $recipe->replicate();
+    $address->forceFill(['url' => '/gone', 'pageable_type' => 'gone_record', 'pageable_id' => 1])->saveQuietly();
+
+    $this->get($domain . '/gone')->assertNotFound();
+});
+
 it('answers "not found" for a page whose extension is absent, and logs it once', function (): void {
     ['recipe' => $recipe] = siteWithAPageOfAnotherExtension();
     $logged = [];

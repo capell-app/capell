@@ -80,22 +80,34 @@ final class NotifyForwardedAddressesAction
             return true;
         }
 
-        return $rewrite->page->newQuery()
+        $pagesUnder = SiteAccess::current()->query($rewrite->page::class)
             ->whereKey(array_keys($rewrite->descendantUrlChanges))
-            ->get()
-            ->every(function (Model $under) use ($rewrite): bool {
-                if (! $under instanceof Pageable || ! HasBeenLive::check($under)) {
-                    return true;
-                }
+            ->get();
 
-                foreach ($rewrite->descendantUrlChanges[$under->getKey()] ?? [] as $languageId => $change) {
-                    if (! $this->forwards($under, $languageId, $change['old'])) {
-                        return false;
-                    }
-                }
+        if ($pagesUnder->count() !== count($rewrite->descendantUrlChanges)) {
+            return false;
+        }
 
-                return true;
-            });
+        foreach ($pagesUnder as $under) {
+            if ($this->lacksRedirect($under, $rewrite->descendantUrlChanges[$under->getKey()] ?? [])) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * @param  Model|Pageable<covariant Model>  $page
+     * @param  array<int, array{old: string, new: string}>  $changes
+     */
+    private function lacksRedirect(Model|Pageable $page, array $changes): bool
+    {
+        if (! $page instanceof Model || ! $page instanceof Pageable || ! HasBeenLive::check($page)) {
+            return false;
+        }
+
+        return array_any($changes, fn (array $change, int $languageId): bool => ! $this->forwards($page, $languageId, $change['old']));
     }
 
     /** @param Pageable<covariant Model> $page */

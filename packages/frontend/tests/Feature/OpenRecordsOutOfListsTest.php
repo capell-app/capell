@@ -10,11 +10,15 @@ use Capell\Core\Data\PublicRead\PublicPageReadCandidateData;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
+use Capell\Core\Support\Cache\PublicReadRequestMemo;
 use Capell\Core\Support\PublicRead\PublicListingRegistry;
 use Capell\Core\Support\PublicRead\PublicPageReadEligibilityRegistry;
+use Capell\Frontend\Data\PageListingRequestData;
+use Capell\Frontend\Support\Loader\PageLoader;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator as LengthAwarePaginatorContract;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 /** @return array{site: Site, domain: string, listed: PageUrl, quiet: PageUrl} */
 function siteWithAPageOutOfLists(): array
@@ -40,19 +44,19 @@ function siteWithAPageOutOfLists(): array
 }
 
 /** @param list<int|string> $kept */
-function keepOutOfLists(array $kept, bool $fails = false): KeepsRecordsOutOfLists
+function keepOutOfLists(array $kept, bool $fails = false, string $type = 'page'): KeepsRecordsOutOfLists
 {
-    $records = new class($kept, $fails) implements KeepsRecordsOutOfLists
+    $records = new class($kept, $fails, $type) implements KeepsRecordsOutOfLists
     {
         /** @var list<list<int|string>> */
         public array $asked = [];
 
         /** @param list<int|string> $kept */
-        public function __construct(private readonly array $kept, private readonly bool $fails) {}
+        public function __construct(private readonly array $kept, private readonly bool $fails, private readonly string $type) {}
 
         public function pageableType(): string
         {
-            return 'page';
+            return $this->type;
         }
 
         public function keptOutOfLists(array $ids): array
@@ -102,6 +106,44 @@ it('leaves a record out of a list that holds only addresses', function (): void 
     $this->getJson($domain . '/agent/v1/search?q=coat')->assertOk()
         ->assertJsonCount(1, 'data')
         ->assertJsonPath('data.0.title', 'Open day');
+});
+
+it('knows an address below a record as the record, and a page of its own there as that page', function (): void {
+    ['site' => $site, 'listed' => $listed, 'quiet' => $quiet] = siteWithAPageOutOfLists();
+    $below = Page::factory()->site($site)->withTranslations(data: ['title' => 'Menu'], slug: 'menu')->published()
+        ->createOne(['parent_id' => $quiet->pageable_id, 'meta' => null])
+        ->pageUrls()->whereNull('type')->firstOrFail();
+    keepOutOfLists([$quiet->pageable_id]);
+    $asked = static fn (string $url): PublicPageReadCandidateData => new PublicPageReadCandidateData(url: $url, siteId: $site->id);
+
+    expect(resolve(PublicPageReadEligibilityRegistry::class)->allowsMany([
+        $asked($quiet->fullUrl() . '/2027-05-01'),
+        $asked($listed->fullUrl() . '/2027-05-01'),
+        $asked($below->fullUrl()),
+        $asked($below->fullUrl() . '/2027-05-01'),
+    ]))->toBe([false, true, true, true]);
+});
+
+it('reads nothing more for a list of pages, next and previous when only another type can stay out', function (): void {
+    ['site' => $site, 'listed' => $listed] = siteWithAPageOutOfLists();
+    Page::query()->findOrFail($listed->pageable_id)->blueprint()->firstOrFail()->update(['meta' => ['listable' => true, 'with_next_prev' => true]]);
+    $count = static function (Closure $read): int {
+        $read();
+        app()->forgetInstance(PublicReadRequestMemo::class);
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $read();
+
+        return count(DB::getQueryLog());
+    };
+    $list = static fn (): mixed => PageLoader::list(new PageListingRequestData(language: $site->language, site: $site, useCache: false));
+    $next = static fn (): mixed => PageLoader::getNextPage(Page::query()->findOrFail($listed->pageable_id), $site, $site->language);
+    expect($next())->toBeInstanceOf(Page::class);
+    $before = [$count($list), $count($next)];
+
+    keepOutOfLists([], type: 'recipe');
+
+    expect([$count($list), $count($next)])->toBe($before);
 });
 
 it('asks once for a whole list, and only about records of its own type', function (): void {

@@ -65,7 +65,7 @@ final class ListedPages
      */
     public function among(string $model, array $ids, Language $language, ?int $limit = null): array
     {
-        if ($ids === [] || ! $this->eligibility->filtersLists()) {
+        if ($ids === [] || ! $this->eligibility->filtersLists((new $model)->getMorphClass())) {
             return $limit === null ? $ids : array_slice($ids, 0, $limit);
         }
 
@@ -89,7 +89,7 @@ final class ListedPages
      */
     public function amongRelatives(Collection $pages, Language $language, bool $parents, bool $children, bool $childrenCount): void
     {
-        if ($pages->isEmpty() || ! $this->eligibility->filtersLists()) {
+        if ($pages->isEmpty() || ! $this->eligibility->filtersLists((new Page)->getMorphClass())) {
             return;
         }
 

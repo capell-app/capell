@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Filament\Resources\Redirects\RedirectResource;
+use Capell\Core\Actions\PageSavedAction;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
@@ -86,7 +87,19 @@ it('says the old address already forwards, links to Redirects and asks for nothi
 
 it('does not say people are sent to a page that is still a draft', function (): void {
     [$page] = pageWithAddress('first');
+    PageSavedAction::run($page);
     $page->update(['visible_from' => PublishSentinel::draftValue()]);
+
+    saveAddress($page, 'second');
+
+    expect(addressNotice(sentNotices())->getTitle())->toBe('Address changed')
+        ->and(PageUrl::query()->where('url', '/first')->where('type', 'redirect')->exists())->toBeTrue();
+});
+
+it('only says the address changed for a page that was never live', function (): void {
+    [$page] = pageWithAddress('first');
+    $page->update(['visible_from' => PublishSentinel::draftValue()]);
+    PageSavedAction::run($page);
 
     saveAddress($page, 'second');
 
@@ -102,6 +115,7 @@ it('still offers a redirect for a live page under a draft when none was added', 
     [$page, $language] = pageWithAddress('first');
     Page::factory()->recycle($language)->site($page->site)->parent($page)->withTranslations($language, [], slug: 'child')->published()->createOne();
     $page->update(['visible_from' => PublishSentinel::draftValue()]);
+    PageSavedAction::run($page);
 
     saveAddress($page, 'second')->assertNotified(__('capell-admin::message.url_changed'));
 });

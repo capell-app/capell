@@ -9,9 +9,7 @@ use Capell\Core\Enums\RedirectStatusCodeEnum;
 use Capell\Core\Enums\UrlTypeEnum;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\PageUrl;
-use Capell\Core\Support\Publishing\HasBeenLive;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Model;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 
@@ -28,11 +26,6 @@ class CreateAutomaticRedirectAction
     public function handle(Pageable $page, Language $language, string $oldUrl, string $currentUrl): bool
     {
         if ($oldUrl === $currentUrl) {
-            return false;
-        }
-
-        // Nobody can have kept the address of a page that was never live.
-        if ($page instanceof Model && ! HasBeenLive::check($page)) {
             return false;
         }
 

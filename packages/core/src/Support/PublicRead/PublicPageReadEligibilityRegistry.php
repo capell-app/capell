@@ -47,14 +47,19 @@ final class PublicPageReadEligibilityRegistry extends AbstractKeyedRegistry
         return $this->allItems() !== [];
     }
 
-    /** Whether a list can come out shorter than what is published: a rule restricts reads, or a record may stay out of lists. */
-    public function filtersLists(): bool
+    /**
+     * Whether a list can come out shorter than what is published: a rule restricts reads, or a record may stay out of
+     * lists. With a type, whether a list of only that type can.
+     */
+    public function filtersLists(?string $pageableType = null): bool
     {
         if ($this->hasContributors()) {
             return true;
         }
 
-        return resolve(PublicListingRegistry::class)->hasContributors();
+        $listing = resolve(PublicListingRegistry::class);
+
+        return $pageableType === null ? $listing->hasContributors() : $listing->answersFor($pageableType);
     }
 
     /** Whether one page may be opened at its address. */

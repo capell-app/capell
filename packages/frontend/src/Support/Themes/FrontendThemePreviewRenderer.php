@@ -81,6 +81,7 @@ final class FrontendThemePreviewRenderer implements PreviewsPageLikeRecords, The
             ...($page::hasPageHierarchy() ? ['ancestors.translations'] : []),
             'blueprint',
             'canonicalPage.pageUrls',
+            'canonicalPage.blueprint',
             'image',
             'pageUrl' => fn (Relation $query): Relation => $this->enabledPageUrlForLanguage($query, $language),
             'pageUrl.siteDomain',
