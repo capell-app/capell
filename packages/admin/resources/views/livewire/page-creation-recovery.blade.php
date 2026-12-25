@@ -28,11 +28,14 @@
     <p x-cloak x-show="unavailable" role="alert">{{ __('capell-admin::scratch_drafts.creation_unavailable') }}</p>
     @if ($draft = $this->creationRecovery)
         <section
-            class="rounded-xl border border-gray-200 bg-white p-4"
+            class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-900"
             aria-label="{{ __('capell-admin::scratch_drafts.title') }}"
         >
-            <p>{{ __('capell-admin::scratch_drafts.available', ['time' => $draft->saved_at->diffForHumans()]) }}</p>
-            <div class="mt-3 flex gap-2">
+            <h2 class="text-sm font-semibold text-gray-950 dark:text-white">
+                {{ __('capell-admin::scratch_drafts.title') }}
+            </h2>
+            <p class="mt-1 text-xs text-gray-600 dark:text-gray-400">{{ __('capell-admin::scratch_drafts.available', ['time' => $draft->saved_at->diffForHumans()]) }}</p>
+            <div class="mt-3 flex flex-wrap gap-2">
                 <x-filament::button
                     wire:click="restoreCreationRecovery({{ $draft->id }}, '{{ $draft->revision ?? '' }}', '{{ $draft->content_hash }}')"
                     wire:confirm="{{ __('capell-admin::scratch_drafts.restore_confirm') }}"
