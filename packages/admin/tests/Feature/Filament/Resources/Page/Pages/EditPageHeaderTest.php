@@ -692,3 +692,48 @@ it('opens a page that is in the bin, with Restore as its button', function (): v
 
     expect(visibleTopLevelHeaderNames(editorFor($page))[0])->toBe('restore');
 });
+
+it('keeps a page in the bin for reading: nothing is typed or saved until it is restored', function (): void {
+    test()->actingAsAdmin();
+    $page = pageInState('binned');
+    $name = $page->name;
+
+    $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->assertSuccessful();
+    $component = $editor->instance();
+    assert($component instanceof EditPage);
+
+    expect($component->getSchema('form')?->isDisabled())->toBeTrue();
+
+    // No button offers these on a page in the bin; a call made by hand changes nothing either.
+    $editor->set('data.name', 'Typed in the bin')->call('save')->call('saveAndPublish');
+
+    expect($page->refresh()->name)->toBe($name)
+        ->and($page->trashed())->toBeTrue();
+});
+
+it('opens a restored page afresh, so Publish stands where Restore was', function (): void {
+    test()->actingAsAdmin();
+    $page = pageInState('binned');
+
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->callAction('restore')
+        ->assertRedirect(PageResource::getUrl('edit', ['record' => $page]));
+
+    expect($page->refresh()->trashed())->toBeFalse()
+        ->and(visibleTopLevelHeaderNames(editorFor($page))[0])->toBe('save');
+});
+
+it('lets the lists behind the arrow and More scroll inside the window', function (): void {
+    test()->actingAsAdmin();
+
+    $menus = array_values(array_filter(
+        editorFor(unpublishedPage())->getCachedHeaderActions(),
+        static fn (Action|ActionGroup $action): bool => $action instanceof ActionGroup,
+    ));
+
+    expect($menus)->toHaveCount(2);
+
+    foreach ($menus as $menu) {
+        expect($menu->getDropdownMaxHeight())->toBe('max(12rem, calc(100dvh - 14rem))');
+    }
+});

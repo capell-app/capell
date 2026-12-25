@@ -82,6 +82,7 @@ use Capell\Admin\Filament\Resources\Pages\RelationManagers\UrlsRelationManager;
 use Capell\Admin\Support\AdminSurfaceLookup;
 use Capell\Admin\Support\AdminZoneRegistry;
 use Capell\Admin\Support\Filament\RenderedStateBindings;
+use Capell\Admin\Support\HeaderActions\ArrangeHeaderActions;
 use Capell\Admin\Support\Livewire\StoppedSave;
 use Capell\Admin\Support\Livewire\StoredRecord;
 use Capell\Admin\Support\Notifications\DeletedRecordsMessage;
@@ -478,12 +479,12 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     {
         $resource = static::getResource();
 
-        // Read-only while the changed-page question is open, or while nothing could hold this person's
-        // changes for review, so nothing typed then is lost.
+        // Read-only while the changed-page question is open, while nothing could hold this person's
+        // changes for review, or while the page is in the bin, so nothing typed then is lost.
         return $resource::configuredForm($schema, ConfiguratorContextData::forEdit(
             ConfiguratorTypeEnum::Page,
             $resource::getResourceName(),
-        ))->disabled(fn (): bool => $this->autosaveIsStale || $this->opensForReading());
+        ))->disabled(fn (): bool => $this->autosaveIsStale || $this->opensForReading() || $this->isTrashedRecord());
     }
 
     #[Override]
@@ -1206,7 +1207,8 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     {
         $this->authorizeAccess();
 
-        if ($this->isSaveBlockedByUnansweredAutosave() || $this->isSaveBlockedByContentLock() || $this->isSaveBlockedByNewerSave()) {
+        // A page in the bin is restored first.
+        if ($this->isTrashedRecord() || $this->isSaveBlockedByUnansweredAutosave() || $this->isSaveBlockedByContentLock() || $this->isSaveBlockedByNewerSave()) {
             return;
         }
 
@@ -1620,7 +1622,13 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             $actions[] = $this->place($action, self::SLOT_MENU_DANGER);
         }
 
-        foreach ([$this->getPageSaveFormAction(), $this->sendForReviewAction(), RestorePageAction::make()->icon('heroicon-m-arrow-uturn-left')->hidden(fn (): bool => $this->editsNeedReview())] as $action) {
+        // A restored page opens afresh: its form can be typed in again, and Publish takes the place of Restore.
+        $restore = RestorePageAction::make()
+            ->icon('heroicon-m-arrow-uturn-left')
+            ->hidden(fn (): bool => $this->editsNeedReview())
+            ->successRedirectUrl(fn (): string => static::getResource()::getUrl('edit', ['record' => $this->record]));
+
+        foreach ([$this->getPageSaveFormAction(), $this->sendForReviewAction(), $restore] as $action) {
             $actions[] = $this->place($action, self::SLOT_PRIMARY);
         }
 
@@ -1718,6 +1726,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
                     ->iconButton()
                     ->color('gray')
                     ->dropdownPlacement('bottom-end')
+                    ->dropdownMaxHeight(ArrangeHeaderActions::MENU_MAX_HEIGHT)
                     ->extraAttributes(['data-publish-menu' => true]),
             ];
 
@@ -1741,7 +1750,8 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
                 ->icon('heroicon-m-ellipsis-vertical')
                 ->button()
                 ->color('gray')
-                ->dropdownPlacement('bottom-end'),
+                ->dropdownPlacement('bottom-end')
+                ->dropdownMaxHeight(ArrangeHeaderActions::MENU_MAX_HEIGHT),
         ];
     }
 
@@ -2644,6 +2654,11 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
 
     private function isFormRefused(): bool
     {
+        // A page in the bin is for reading: it is restored first, and no button offers a save.
+        if ($this->isTrashedRecord()) {
+            return true;
+        }
+
         $isRefused = $this->isSaveBlockedByUnansweredAutosave() || $this->isSaveBlockedByContentLock() || $this->isSaveBlockedByNewerSave() || $this->isSaveRefusedForReview();
 
         if ($isRefused && $this->isStandInRecord()) {

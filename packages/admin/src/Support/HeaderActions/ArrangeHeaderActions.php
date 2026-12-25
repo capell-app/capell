@@ -19,6 +19,9 @@ use Livewire\Component;
  */
 final class ArrangeHeaderActions
 {
+    /** A long menu scrolls inside itself, so its last entry is never below the bottom of the window. */
+    public const string MENU_MAX_HEIGHT = 'max(12rem, calc(100dvh - 14rem))';
+
     /** Actions that are the main job of the page when they are offered. */
     private const array PRIMARY_NAMES = ['save', 'create'];
 
@@ -64,6 +67,7 @@ final class ArrangeHeaderActions
             ->icon(Heroicon::ChevronDown)
             ->iconPosition(IconPosition::After)
             ->dropdownPlacement('bottom-end')
+            ->dropdownMaxHeight(self::MENU_MAX_HEIGHT)
             ->livewire($livewire);
 
         return $primary instanceof Action ? [$primary, $group] : [$group];
