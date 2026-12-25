@@ -160,6 +160,30 @@ it('prints the autosave timer once in the page editor itself', function (): void
     expect(substr_count(Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->html(), 'data-page-editor-autosave'))->toBe(1);
 });
 
+it('says that a draft was saved after the buttons, so that Publish keeps its place', function (): void {
+    [$page] = draftImagePage();
+    $header = str(Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->html())->after('fi-header-actions-ctn');
+
+    expect($header->before('data-page-editor-autosave')->toString())->toContain(__('capell-admin::button.publish'), __('capell-admin::button.more'));
+});
+
+it('shows the notice above the form for a draft that was there, not for the one somebody is typing', function (): void {
+    [$page] = draftImagePage();
+    $typing = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->set('data.name', 'Typed now')
+        ->call('autosave')
+        ->assertDontSee(__('capell-admin::page_drafts.notice_title'));
+
+    expect($typing->get('autosavedAt'))->not->toBeNull();
+
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->assertSet('data.name', 'Typed now')
+        ->assertSee(__('capell-admin::page_drafts.notice_title'))
+        ->set('data.name', 'Typed after opening it')
+        ->call('autosave')
+        ->assertSee(__('capell-admin::page_drafts.notice_title'));
+});
+
 it('keeps an image added to the text through the draft, publishes it at a permanent address and leaves no copy behind', function (): void {
     [$page, $translation] = draftImagePage();
     $path = contentPath($translation);

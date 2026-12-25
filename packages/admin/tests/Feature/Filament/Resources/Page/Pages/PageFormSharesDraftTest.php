@@ -78,7 +78,7 @@ function autosaveFrom(int|string $user, Page $page, string $name, int $minutesAg
 
 it('keeps what one person types for the next, says whose it is, and leaves the live page as it was', function (): void {
     $before = $this->desk->liveRows($this->page);
-    ($this->open)()->assertDontSee('This is a draft, not the live page')->set('data.name', 'Winter hours')->assertSee('This is a draft, not the live page');
+    ($this->open)()->assertDontSee('This is a draft, not the live page')->set('data.name', 'Winter hours')->assertDontSee('This is a draft, not the live page');
 
     expect($this->desk->liveRows($this->page))->toBe($before)->and(EditorScratchDraft::query()->count())->toBe(0);
 

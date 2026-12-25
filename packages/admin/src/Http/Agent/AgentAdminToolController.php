@@ -10,7 +10,9 @@ use Capell\Admin\Support\Agent\AgentAdminToolInvocationService;
 use Capell\Admin\Support\Filament\FilamentPanels;
 use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Data\Agent\AgentToolDefinitionData;
+use Capell\Core\Models\Site;
 use Capell\Core\Support\Agent\AgentSchema;
+use Capell\Core\Support\Permissions\SiteAccess;
 use Filament\Facades\Filament;
 use Filament\Models\Contracts\FilamentUser;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -83,6 +85,16 @@ final readonly class AgentAdminToolController
 
         if ($assignedSiteIds->count() === 1) {
             $siteId = (int) $assignedSiteIds->first();
+            $this->authorization->site($user, $siteId);
+
+            return $siteId;
+        }
+
+        // An administrator of every site has none assigned. With one site there is nothing to choose.
+        $siteIds = SiteAccess::forActor($user)->query(Site::class)->limit(2)->pluck('id');
+
+        if ($siteIds->count() === 1) {
+            $siteId = (int) $siteIds->first();
             $this->authorization->site($user, $siteId);
 
             return $siteId;
