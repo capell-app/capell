@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Capell\Admin\Actions\Dashboard\ResolveFirstRunStateAction;
+use Capell\Admin\Actions\Users\SeedRolePresetRolesAction;
 use Capell\Admin\Contracts\Pages\PageEditorProvider;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Filament\Widgets\Dashboard\FirstRunChecklistFilamentWidget;
@@ -21,6 +22,9 @@ use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 
 uses(CreatesAdminUser::class)->group('widget');
+
+// An install creates the default roles, and drawing a screen does not.
+beforeEach(fn (): mixed => SeedRolePresetRolesAction::run());
 
 /**
  * @param  array<string, mixed>  $homeAttributes

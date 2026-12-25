@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Capell\Admin\Actions\Sites\SyncSitePermissionsAction;
 use Capell\Admin\Actions\Users\GrantUserSiteAccessAction;
 use Capell\Admin\Actions\Users\InviteUserAction;
+use Capell\Admin\Actions\Users\SeedRolePresetRolesAction;
 use Capell\Admin\Data\SitePermissions\SyncSitePermissionsData;
 use Capell\Admin\Data\Users\UserInvitationData;
 use Capell\Admin\Enums\RolePreset;
@@ -24,6 +25,9 @@ use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
 
 uses(CreatesAdminUser::class)->group('user');
+
+// An install creates the default roles, and drawing a screen does not.
+beforeEach(fn (): mixed => SeedRolePresetRolesAction::run());
 
 function signedInUser(): Illuminate\Foundation\Auth\User
 {

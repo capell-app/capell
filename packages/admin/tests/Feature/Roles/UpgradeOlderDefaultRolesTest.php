@@ -271,6 +271,36 @@ it('names an Author role that may publish, says how to take the right away, and 
     'the default list' => [AUTHOR_FROM_1_0_92, false],
 ]);
 
+it('says where to look when Administrator was made with the full list after the site, until something is taken away', function (string $editorMadeAt, string $administratorMadeAt, ?string $takenAway, bool $told): void {
+    installedWith(['administrator' => ADMINISTRATOR_1_0_92, 'editor' => EDITOR_FROM_1_0_92, 'author' => AUTHOR_FROM_1_0_92]);
+    SyncCapellPermissionsAction::run(PermissionSyncMode::Upgrade);
+
+    foreach (['editor' => $editorMadeAt, 'administrator' => $administratorMadeAt, 'author' => '2026-12-24 09:21:09'] as $name => $madeAt) {
+        DB::table('roles')->where('name', $name)->update(['created_at' => $madeAt]);
+    }
+
+    $administrator = Role::findByName('administrator', 'web');
+    $administrator->givePermissionTo(ResolveDefaultRolePermissionsAction::run('administrator', 'web'));
+
+    if ($takenAway !== null) {
+        $administrator->revokePermissionTo($takenAway);
+    }
+
+    $held = roleHolds('administrator');
+    Artisan::swap(Mockery::mock(Kernel::class, ['call' => 0, 'output' => '']));
+    $context = new UpgradeContext([], [], []);
+
+    resolve(RefreshAdminPanelUpgradeTask::class)->run($context);
+
+    expect(str_contains(implode(' ', $context->takeNotes()), 'open Roles, edit Administrator and untick them again'))->toBe($told)
+        ->and(roleHolds('administrator'))->toBe($held);
+})->with([
+    'made with Author, after Editor' => ['2026-10-26 06:38:43', '2026-12-24 09:21:09', null, true],
+    'the owner has taken one away' => ['2026-10-26 06:38:43', '2026-12-24 09:21:09', 'Create:User', false],
+    'the earlier role under its new name' => ['2026-10-26 06:38:43', '2026-10-26 06:38:43', null, false],
+    'a new install, which makes all three together' => ['2026-12-24 09:21:09', '2026-12-24 09:21:09', null, false],
+]);
+
 it('tells the owner about the Author role every site shares, not one a site made for itself', function (): void {
     useRolesPerSite(true);
     Role::query()->create(['name' => 'author', 'guard_name' => 'web', 'team_id' => test()->site->getKey()]);

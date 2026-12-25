@@ -29,6 +29,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
+use RuntimeException;
 use Spatie\Permission\Models\Role;
 
 /**
@@ -85,7 +86,13 @@ final class InviteUserAction
      */
     public static function siteOptionsFor(Authenticatable $actor, RolePreset $preset): array
     {
-        return self::sitesWhereGrantable($actor, self::administeredSites($actor), self::roleFor($preset))
+        $role = self::existingRole($preset);
+
+        if (! $role instanceof Role) {
+            return [];
+        }
+
+        return self::sitesWhereGrantable($actor, self::administeredSites($actor), $role)
             ->mapWithKeys(static fn (Site $site): array => [(int) $site->getKey() => (string) $site->name])
             ->all();
     }
@@ -100,53 +107,42 @@ final class InviteUserAction
     }
 
     /**
+     * The presets the actor may hand out now. Screens ask this while they render, so it only reads:
+     * a default role the site does not have is left out, and roleFor() creates it when it is given to someone.
+     *
      * @return list<RolePreset>
      */
     public static function grantablePresets(Authenticatable $actor): array
     {
-        if (! self::reachesEverySite($actor)) {
-            $sites = self::administeredSites($actor);
+        $everySite = self::reachesEverySite($actor);
 
-            return $sites->isEmpty() ? [] : array_values(array_filter(
-                RolePreset::cases(),
-                static fn (RolePreset $preset): bool => self::sitesWhereGrantable($actor, $sites, self::roleFor($preset))->isNotEmpty(),
-            ));
-        }
-
-        if (! self::mayCreateUsers($actor)) {
+        if ($everySite && ! self::mayCreateUsers($actor)) {
             return [];
         }
 
-        return array_values(array_filter(
-            RolePreset::cases(),
-            static fn (RolePreset $preset): bool => resolve(RoleGrantGuard::class)->canGrant($actor, self::roleFor($preset)),
-        ));
+        $sites = $everySite ? new Collection : self::administeredSites($actor);
+
+        if (! $everySite && $sites->isEmpty()) {
+            return [];
+        }
+
+        return array_values(array_filter(RolePreset::cases(), static function (RolePreset $preset) use ($actor, $everySite, $sites): bool {
+            $role = self::existingRole($preset);
+
+            if (! $role instanceof Role) {
+                return false;
+            }
+
+            return $everySite
+                ? resolve(RoleGrantGuard::class)->canGrant($actor, $role)
+                : self::sitesWhereGrantable($actor, $sites, $role)->isNotEmpty();
+        }));
     }
 
-    /**
-     * Whether the actor could hand out at least one preset, without writing anything: a preset
-     * whose role is not created yet is skipped, where grantablePresets() would create it.
-     * For read-only callers such as the admin search box.
-     */
+    /** Whether the actor could hand out at least one preset, which is when the Users list offers the invitation. */
     public static function hasGrantablePreset(Authenticatable $actor): bool
     {
-        if (self::reachesEverySite($actor)) {
-            return self::mayCreateUsers($actor);
-        }
-
-        $sites = self::administeredSites($actor);
-
-        if ($sites->isEmpty()) {
-            return false;
-        }
-
-        $guardName = (string) config('auth.defaults.guard', 'web');
-        $roles = Role::query()
-            ->whereIn('name', array_map(static fn (RolePreset $preset): string => $preset->roleName(), RolePreset::cases()))
-            ->where('guard_name', $guardName)
-            ->get();
-
-        return $roles->contains(static fn (Role $role): bool => self::sitesWhereGrantable($actor, $sites, $role)->isNotEmpty());
+        return self::grantablePresets($actor) !== [];
     }
 
     /**
@@ -162,24 +158,22 @@ final class InviteUserAction
             ->exists();
     }
 
+    /** The preset's role, created if the site does not have it. Only for giving the role to someone, never for showing a screen. */
     public static function roleFor(RolePreset $preset): Role
     {
-        $guardName = (string) config('auth.defaults.guard', 'web');
-        $role = Role::query()
-            ->where('name', $preset->roleName())
-            ->where('guard_name', $guardName)
-            ->first();
+        $role = self::existingRole($preset);
 
         if ($role instanceof Role) {
             return $role;
         }
 
-        SeedRolePresetRolesAction::run(syncExisting: false);
+        SeedRolePresetRolesAction::run(syncExisting: false, only: $preset);
 
-        return Role::query()
-            ->where('name', $preset->roleName())
-            ->where('guard_name', $guardName)
-            ->firstOrFail();
+        $role = self::existingRole($preset);
+
+        throw_unless($role instanceof Role, RuntimeException::class, 'A default role must be stored as a role record.');
+
+        return $role;
     }
 
     public function handle(UserInvitationData $invitation, Authenticatable $actor): Authenticatable
@@ -189,19 +183,20 @@ final class InviteUserAction
 
         throw_unless(self::canInvite($actor), AuthorizationException::class);
 
-        $role = self::roleFor($invitation->preset);
-        $siteIds = $this->authorisedSiteIds($invitation, $actor, $role);
-
-        if (self::emailIsTaken($userModel, $invitation->email)) {
-            throw ValidationException::withMessages([
-                'email' => $this->maySeeAccount($userModel, $invitation->email, $actor)
-                    ? __('capell-admin::invitations.validation.email_taken')
-                    : __('capell-admin::invitations.validation.email_unavailable'),
-            ]);
-        }
-
         /** @var Authenticatable&CanResetPassword $user */
-        $user = DB::transaction(function () use ($userModel, $invitation, $role, $actor, $siteIds): Model {
+        $user = DB::transaction(function () use ($userModel, $invitation, $actor): Model {
+            // In the transaction, so an invitation that is refused leaves no new role behind.
+            $role = self::roleFor($invitation->preset);
+            $siteIds = $this->authorisedSiteIds($invitation, $actor, $role);
+
+            if (self::emailIsTaken($userModel, $invitation->email)) {
+                throw ValidationException::withMessages([
+                    'email' => $this->maySeeAccount($userModel, $invitation->email, $actor)
+                        ? __('capell-admin::invitations.validation.email_taken')
+                        : __('capell-admin::invitations.validation.email_unavailable'),
+                ]);
+            }
+
             $user = new $userModel;
             $user->forceFill([
                 'name' => $invitation->name,
@@ -243,6 +238,16 @@ final class InviteUserAction
         )->locale(AccountEmail::locale($user)));
 
         return $user;
+    }
+
+    private static function existingRole(RolePreset $preset): ?Role
+    {
+        $role = Role::query()
+            ->where('name', $preset->roleName())
+            ->where('guard_name', (string) config('auth.defaults.guard', 'web'))
+            ->first();
+
+        return $role instanceof Role ? $role : null;
     }
 
     /**

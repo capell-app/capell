@@ -228,6 +228,8 @@ the `Update Changelog` workflow.
 - The Users list shows one **More actions** menu on every row (it was missing on rows where nothing applied, and "Act as owner" moved the edit button), and the same menu is now on each person's own page. It adds **Email a sign-in link**, **Copy a sign-in link** and **Force a password reset**, and people who have signed in before are now emailed whenever their password changes.
 - Security no longer has its own menu item. Site health shows a Security section, with a button to the findings, when there are open findings, and only a small link to Security otherwise.
 - `php artisan list` now shows only the everyday Capell commands. The others are hidden and still run by name.
+- Showing the Users list no longer writes to the database. **Invite user** offers the default roles the site has, and a missing one is created when somebody is given it.
+- `capell:upgrade` moves your earlier admin role to Administrator with the permissions you left it, and creates a missing Author role that does not publish. Its output says when an Administrator role holds every default permission, and how to take some away.
 - Getting started is five pages: install, your first page, your theme, a widget and go live. The removed quickstart, tutorial and sales pages are folded into them or the guides.
 - Meta descriptions, JSON-LD, social descriptions and `llms.txt` text built from page content no longer include builder block type names or editor state such as widget instance ids.
 - Text pasted from Word keeps its lists as lists. A main heading in pasted text becomes a second-level one, and a message says how many pictures were not copied, instead of leaving them broken on the page.
