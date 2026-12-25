@@ -15,6 +15,7 @@ use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
 use Capell\Core\Models\Theme;
 use Capell\Core\Models\Translation;
+use Capell\Core\ThemeStudio\Exceptions\ThemeViewNotFoundException;
 use Capell\Frontend\Actions\PrepareFrontendRenderAction;
 use Capell\Frontend\Contracts\FrontendContextReader;
 use Capell\Frontend\Data\FrontendRenderContextData;
@@ -27,6 +28,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Override;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
+use Throwable;
 
 final class FrontendThemePreviewRenderer implements PreviewsPageLikeRecords, ThemePreviewRendererInterface
 {
@@ -112,9 +114,17 @@ final class FrontendThemePreviewRenderer implements PreviewsPageLikeRecords, The
         );
         abort_unless($prepared->renderer !== null, SymfonyResponse::HTTP_SERVICE_UNAVAILABLE);
 
-        $response = $prepared->renderer->render($prepared->renderContext);
-        if ($response instanceof Responsable) {
-            $response = $response->toResponse(request());
+        try {
+            $response = $prepared->renderer->render($prepared->renderContext);
+            if ($response instanceof Responsable) {
+                $response = $response->toResponse(request());
+            }
+        } catch (Throwable $throwable) {
+            $missingView = $this->missingLayoutView($layout);
+
+            throw $missingView === null
+                ? $throwable
+                : ThemeViewNotFoundException::forLayout($theme->key, $layout->name, $missingView, $throwable);
         }
 
         abort_unless($response instanceof SymfonyResponse, SymfonyResponse::HTTP_SERVICE_UNAVAILABLE);
@@ -153,6 +163,20 @@ final class FrontendThemePreviewRenderer implements PreviewsPageLikeRecords, The
             resolve(FrontendState::class)->withDomain($siteDomain);
             $site->setRelation('siteDomain', $siteDomain);
         }
+    }
+
+    /** The view that the layout names and this theme does not have. Every other fault stays what it is. */
+    private function missingLayoutView(Layout $layout): ?string
+    {
+        foreach (['master_file', 'layout_file'] as $field) {
+            $view = $layout->meta[$field] ?? null;
+
+            if (is_string($view) && $view !== '' && ! view()->exists($view)) {
+                return $view;
+            }
+        }
+
+        return null;
     }
 
     private function registerThemeViews(Theme $theme): void

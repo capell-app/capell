@@ -63,6 +63,12 @@ final class ThemeCardData extends Data
         );
     }
 
+    /** A picture of the theme itself: the one somebody chose, else the one its package brings. */
+    public static function pictureUrl(Theme $theme, ?ThemeDefinitionData $definition): ?string
+    {
+        return self::chosenImageUrl($theme) ?? self::packageImageUrl($definition);
+    }
+
     private static function description(string $adminDescription, ?ThemeDefinitionData $definition): string
     {
         if ($adminDescription !== '') {
@@ -78,35 +84,40 @@ final class ThemeCardData extends Data
 
     private static function imageUrl(Theme $theme, ?ThemeDefinitionData $definition): ?string
     {
+        $chosen = self::chosenImageUrl($theme);
+
+        if ($chosen !== null) {
+            return $chosen;
+        }
+
+        $generatedImage = $theme->readyGeneratedImage();
+
+        return $generatedImage !== null
+            ? Storage::disk('public')->url($generatedImage)
+            : self::packageImageUrl($definition);
+    }
+
+    private static function chosenImageUrl(Theme $theme): ?string
+    {
         $url = $theme->getFirstMediaUrl('image');
 
         if ($url !== '') {
             return $url;
         }
 
-        $storedImageUrl = self::storedImageUrl($theme);
-
-        if ($storedImageUrl !== null) {
-            return $storedImageUrl;
-        }
-
-        return $definition instanceof ThemeDefinitionData && trim($definition->previewImage) !== ''
-            ? $definition->previewImage
-            : null;
-    }
-
-    private static function storedImageUrl(Theme $theme): ?string
-    {
         $admin = is_array($theme->admin) ? $theme->admin : [];
         $manualImage = $admin['image'] ?? null;
 
-        if (is_string($manualImage) && $manualImage !== '') {
-            return Storage::disk('public')->url($manualImage);
-        }
+        return is_string($manualImage) && $manualImage !== ''
+            ? Storage::disk('public')->url($manualImage)
+            : null;
+    }
 
-        $generatedImage = $theme->readyGeneratedImage();
-
-        return $generatedImage !== null ? Storage::disk('public')->url($generatedImage) : null;
+    private static function packageImageUrl(?ThemeDefinitionData $definition): ?string
+    {
+        return $definition instanceof ThemeDefinitionData && trim($definition->previewImage) !== ''
+            ? $definition->previewImage
+            : null;
     }
 
     /**

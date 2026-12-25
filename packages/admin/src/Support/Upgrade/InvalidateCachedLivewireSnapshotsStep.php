@@ -21,8 +21,6 @@ final class InvalidateCachedLivewireSnapshotsStep extends AbstractUpgradeStep
 {
     public const string HTML_CACHE_CLEAR = 'capell:html-cache:clear';
 
-    public const string HTML_CACHE_PROCESS_STALE = 'capell:html-cache:process-stale';
-
     public const string EDGE_PURGE_VERIFY = 'capell:html-cache:edge-purge:verify';
 
     #[Override]
@@ -68,7 +66,7 @@ final class InvalidateCachedLivewireSnapshotsStep extends AbstractUpgradeStep
         if ($exitCode !== 0) {
             throw new RuntimeException(__('capell-admin::message.upgrade_livewire_snapshot_routes_failed', [
                 'output' => $output,
-                'commands' => 'php artisan ' . self::HTML_CACHE_PROCESS_STALE . ' (repeat until it reports no failures), then php artisan ' . self::EDGE_PURGE_VERIFY,
+                'commands' => 'php artisan ' . self::HTML_CACHE_CLEAR . ' --process (repeat until it reports no failures), then php artisan ' . self::EDGE_PURGE_VERIFY,
             ]));
         }
 

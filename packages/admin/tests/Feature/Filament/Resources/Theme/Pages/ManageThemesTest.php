@@ -45,56 +45,15 @@ use Spatie\Permission\Models\Permission;
 uses(CreatesAdminUser::class)
     ->group('theme');
 
-function themeHeaderActionGroup(ManageThemes $page): ActionGroup
-{
-    $actionGroup = collect(themeHeaderActions($page))
-        ->first(fn (object $action): bool => $action instanceof ActionGroup
-            && ($action->getFlatActions()['createTheme'] ?? null) instanceof Action);
-
-    throw_unless($actionGroup instanceof ActionGroup, LogicException::class, 'Theme header action group was not registered.');
-
-    return $actionGroup;
-}
-
-/**
- * @return array<string, Action|ActionGroup>
- */
-function themeHeaderActions(ManageThemes $page): array
-{
-    return (fn (): array => $this->getHeaderActions())->call($page);
-}
-
-/**
- * @return array<int, string>
- */
+/** @return list<string> */
 function themeHeaderActionNames(ManageThemes $page): array
 {
-    return collect(themeHeaderActions($page))
-        ->map(function (Action|ActionGroup $action): string {
-            if ($action instanceof ActionGroup) {
-                return 'grouped';
-            }
+    $actions = (fn (): array => $this->getHeaderActions())->call($page);
 
-            $name = $action->getName();
-
-            throw_if($name === null || $name === '', LogicException::class, 'Theme header action is missing a name.');
-
-            return $name;
-        })
-        ->values()
-        ->all();
-}
-
-/**
- * @param  array<int, string>  $actionNames
- */
-function lastThemeHeaderActionName(array $actionNames): string
-{
-    $lastActionNameKey = array_key_last($actionNames);
-
-    throw_if($lastActionNameKey === null, LogicException::class, 'Theme header action list is empty.');
-
-    return $actionNames[$lastActionNameKey];
+    return array_values(collect($actions)
+        ->flatMap(fn (Action|ActionGroup $action): array => $action instanceof ActionGroup ? array_keys($action->getFlatActions()) : [$action->getName()])
+        ->map(fn (mixed $name): string => (string) $name)
+        ->all());
 }
 
 /**
@@ -104,7 +63,7 @@ function createThemePageScopedUser(SupportCollection $assignedSiteIds): User
 {
     $user = User::factory()->createOne();
     $user->assignedSiteIds = $assignedSiteIds;
-    foreach (['view_any', 'view'] as $affix) {
+    foreach (['view_any', 'view', 'update'] as $affix) {
         $user->givePermissionTo(Permission::findOrCreate(ResourceEnum::Theme->permission($affix), 'web'));
     }
 
@@ -232,22 +191,16 @@ it('theme table renders standard theme summary columns', function (): void {
         ->assertTableActionDoesNotExist('viewThemeDetails', record: $theme);
 });
 
-it('theme page groups header actions for creating and installing themes', function (): void {
-    $actionGroup = themeHeaderActionGroup(new ManageThemes);
-    $groupedActions = $actionGroup->getFlatActions();
-
-    expect($actionGroup->getLabel())->toBe(__('capell-admin::theme-library.actions.add_theme'))
-        ->and($actionGroup->getIcon())->toBe('heroicon-o-plus')
-        ->and($actionGroup->isButton())->toBeTrue()
-        ->and($actionGroup->getDropdownPlacement())->toBe('bottom-end')
-        ->and(array_slice(collect($groupedActions)->keys()->all(), 0, 2))->toBe(['createTheme', 'installTheme'])
-        ->and($groupedActions['createTheme']->getLabel())->toBe(__('capell-admin::theme-library.actions.create_new_theme'))
-        ->and($groupedActions['createTheme']->getIcon())->toBe('heroicon-o-paint-brush')
-        ->and($groupedActions['installTheme']->getLabel())->toBe(__('capell-admin::theme-library.actions.install_theme'))
-        ->and($groupedActions['installTheme']->getIcon())->toBe('heroicon-o-cube');
+it('keeps making and adding themes with the developer tools, not in the header', function (): void {
+    expect(themeHeaderActionNames(new ManageThemes))->not->toContain('createTheme')->not->toContain('installTheme');
 
     Livewire::test(ManageThemes::class)
         ->assertSuccessful()
+        ->assertSeeInOrder([
+            __('capell-admin::themes_screen.developers'),
+            __('capell-admin::theme-library.actions.create_new_theme'),
+            __('capell-admin::theme-library.actions.install_theme'),
+        ])
         ->assertActionExists('createTheme')
         ->assertActionExists('installTheme')
         ->assertActionDoesNotExist('create')
@@ -450,50 +403,7 @@ it('theme page resolves registered header actions from optional packages', funct
         ->assertSuccessful()
         ->assertActionExists('testThemeMarketplaceAction');
 
-    $actionNames = themeHeaderActionNames(new ManageThemes);
-
-    expect($actionNames)->toContain('testThemeMarketplaceAction')
-        ->and(lastThemeHeaderActionName($actionNames))->toBe('grouped')
-        ->and(themeHeaderActionGroup(new ManageThemes)->getFlatActions())
-        ->toHaveKeys(['createTheme', 'installTheme']);
-});
-
-it('theme page groups marketplace install action when it is registered', function (): void {
-    app()->bind('test.theme.marketplace.header.extender', fn (): ResourceHeaderActionExtender => new class implements ResourceHeaderActionExtender
-    {
-        public function supports(string $pageClass): bool
-        {
-            return $pageClass === ManageThemes::class;
-        }
-
-        public function actions(): array
-        {
-            return [
-                Action::make('installMarketplaceTheme')
-                    ->label('Browse Marketplace')
-                    ->icon('heroicon-o-shopping-bag'),
-            ];
-        }
-    });
-
-    app()->tag(['test.theme.marketplace.header.extender'], ResourceHeaderActionExtender::TAG);
-
-    $actions = themeHeaderActions(new ManageThemes);
-    $groupedActions = themeHeaderActionGroup(new ManageThemes)->getFlatActions();
-    $marketplaceAction = collect($actions)
-        ->first(fn (Action|ActionGroup $action): bool => $action instanceof Action
-            && $action->getName() === 'installMarketplaceTheme');
-
-    $actionNames = themeHeaderActionNames(new ManageThemes);
-
-    throw_unless($marketplaceAction instanceof Action, LogicException::class, 'Marketplace theme action was not registered.');
-
-    expect($actionNames[1] ?? null)->toBe('installMarketplaceTheme')
-        ->and(lastThemeHeaderActionName($actionNames))->toBe('grouped')
-        ->and($marketplaceAction->getLabel())->toBe('Browse Marketplace')
-        ->and($marketplaceAction->getIcon())->toBe('heroicon-o-shopping-bag')
-        ->and($groupedActions)->toHaveKeys(['createTheme', 'installTheme'])
-        ->and($groupedActions)->not->toHaveKey('installMarketplaceTheme');
+    expect(themeHeaderActionNames(new ManageThemes))->toContain('testThemeMarketplaceAction');
 });
 
 it('site scoped admins can open the theme page with preview action available', function (): void {
@@ -1069,7 +979,7 @@ it('site scoped admins cannot tamper theme apply scope or site ids', function ()
         ->and($unassignedSite->refresh()->theme_id)->toBe($globalTheme->getKey());
 });
 
-it('forged apply calls from a view-only theme user cannot rewrite a site theme or enable a disabled theme', function (): void {
+it('forged apply calls from somebody without the right to change the site cannot rewrite a site theme or enable a disabled theme', function (): void {
     $globalTheme = Theme::factory()->createOne(['default' => true]);
     $disabledTheme = Theme::factory()->createOne(['default' => false, 'status' => false]);
     registerManageThemesDefinition($disabledTheme);
