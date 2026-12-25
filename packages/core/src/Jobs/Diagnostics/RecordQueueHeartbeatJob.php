@@ -55,9 +55,14 @@ final class RecordQueueHeartbeatJob implements ShouldBeUnique, ShouldQueue
 
         $limit = QueueHeartbeat::workerMemoryLimit($input ?? new ArgvInput);
 
-        if ($limit !== null) {
-            $heartbeat->recordMemory($this->heartbeatConnection, $this->heartbeatQueue, intdiv(memory_get_usage(true), 1024 * 1024), $limit);
+        if ($limit === null) {
+            // A figure left by an earlier worker says nothing about this one, whose limit cannot be read.
+            $heartbeat->forgetMemory($this->heartbeatConnection, $this->heartbeatQueue);
+
+            return;
         }
+
+        $heartbeat->recordMemory($this->heartbeatConnection, $this->heartbeatQueue, intdiv(memory_get_usage(true), 1024 * 1024), $limit);
     }
 
     /**

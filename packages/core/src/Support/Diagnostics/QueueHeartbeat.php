@@ -117,6 +117,11 @@ final readonly class QueueHeartbeat
         $this->cache->forever(self::MEMORY_KEY_PREFIX . $connection . ':' . $queue, $used . '/' . $limit);
     }
 
+    public function forgetMemory(string $connection, string $queue): void
+    {
+        $this->cache->forget(self::MEMORY_KEY_PREFIX . $connection . ':' . $queue);
+    }
+
     /** @return array{used: int, limit: int}|null */
     public function memory(string $connection, string $queue): ?array
     {

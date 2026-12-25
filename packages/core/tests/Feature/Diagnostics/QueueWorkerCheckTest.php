@@ -296,3 +296,12 @@ it('lets the heartbeat job record what its worker holds', function (): void {
 
     expect($memory['limit'])->toBe(512)->and($memory['used'])->toBeGreaterThan(0);
 });
+
+it('forgets the figure of an earlier worker when the limit of this one cannot be read', function (): void {
+    $heartbeat = resolve(QueueHeartbeat::class);
+    $heartbeat->recordMemory('redis', 'default', 110, 128);
+
+    new RecordQueueHeartbeatJob('redis', 'default')->handle($heartbeat, new ArgvInput(['artisan', 'horizon:work']));
+
+    expect($heartbeat->memory('redis', 'default'))->toBeNull();
+});
