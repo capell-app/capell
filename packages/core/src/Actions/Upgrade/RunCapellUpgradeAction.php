@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Core\Actions\Upgrade;
 
+use Capell\Core\Actions\RuntimeRefresh\RestartQueueWorkersAction;
 use Capell\Core\Contracts\UpgradeReporter;
 use Capell\Core\Contracts\UpgradeStepContract;
 use Capell\Core\Contracts\UpgradeTaskContract;
@@ -75,6 +76,13 @@ final class RunCapellUpgradeAction
             return Command::FAILURE;
         }
 
+        // Workers keep the code they started with. One left from before the upgrade must not run old jobs on new data,
+        // so each ends after its current job, and its process manager starts it again.
+        if (! $options->dryRun) {
+            RestartQueueWorkersAction::run();
+            $io->info('Queue workers will restart after their current job, so they run the new code.');
+        }
+
         $doMigrations = ! $options->skipMigrations && ! $options->onlySteps;
         $doSteps = ! $options->skipSteps && ! $options->onlyMigrations;
 
@@ -130,6 +138,11 @@ final class RunCapellUpgradeAction
             $io->error('One or more cache clear commands failed.');
 
             return Command::FAILURE;
+        }
+
+        // Again at the end: a worker that came back during the upgrade started on settings and tables half changed.
+        if (! $options->dryRun) {
+            RestartQueueWorkersAction::run();
         }
 
         $io->newLine();

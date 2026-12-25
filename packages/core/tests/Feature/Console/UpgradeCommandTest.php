@@ -63,6 +63,32 @@ it('rebuilds the package cache after optimize:clear so the runtime role manifest
     expect($calls)->toBe(['optimize:clear', 'capell:package-cache']);
 });
 
+it('restarts queue workers before anything changes and again when the upgrade ends', function (): void {
+    Cache::forget('illuminate:queue:restart');
+    $signalDuringUpgrade = null;
+    config(['capell.install.skip_optimize_clear' => false]);
+    Artisan::command('optimize:clear', function () use (&$signalDuringUpgrade): int {
+        $signalDuringUpgrade = Cache::get('illuminate:queue:restart');
+        // Clearing the caches takes the signal away, which is one reason to send it again.
+        Cache::forget('illuminate:queue:restart');
+
+        return Command::SUCCESS;
+    })->describe('stub');
+
+    artisanCommand('capell:upgrade', ['--force' => true])->assertSuccessful();
+
+    expect($signalDuringUpgrade)->toBeInt()
+        ->and(Cache::get('illuminate:queue:restart'))->toBeInt();
+});
+
+it('leaves queue workers alone in a dry run', function (): void {
+    Cache::forget('illuminate:queue:restart');
+
+    artisanCommand('capell:upgrade', ['--dry-run' => true])->assertSuccessful();
+
+    expect(Cache::get('illuminate:queue:restart'))->toBeNull();
+});
+
 it('skips optimize:clear when the harness opts out through configuration', function (): void {
     config(['capell.install.skip_optimize_clear' => true]);
     $calls = [];

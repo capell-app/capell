@@ -7,6 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- `capell:upgrade` tells the queue workers to restart, before it changes anything and again when it ends, so a worker from before the upgrade no longer runs old code on the new data. When stored pages could not all be made again, it names a command that makes them.
 - **Upgrade docs** on the Upgrade page opens the steps for upgrading a site. It opened a page that described the feature.
 - The guides and the AI skills that come with Core match what the installer asks and does, and name packages, buttons, tables and classes that exist. Several offered Content Sections and Block Library, which are part of Layout Builder, or linked to a repository that readers cannot open.
 - `capell:extension-install` accepts an extension that is already installed, for example when its files were removed with another extension and came back. It says there is nothing to do and exits with success. For a package without files it names the `composer require` command.
