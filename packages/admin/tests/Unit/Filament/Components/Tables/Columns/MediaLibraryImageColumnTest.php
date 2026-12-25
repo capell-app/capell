@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Capell\Admin\Filament\Components\Tables\Columns\MediaLibraryImageColumn;
+use Capell\Admin\Tests\Unit\Filament\Components\Tables\Columns\Fixtures\MediaLibraryImageColumnLibraryOwner;
 use Capell\Admin\Tests\Unit\Filament\Components\Tables\Columns\Fixtures\MediaLibraryImageColumnMedia;
 use Capell\Admin\Tests\Unit\Filament\Components\Tables\Columns\Fixtures\MediaLibraryImageColumnOriginalUrlModel;
 use Capell\Admin\Tests\Unit\Filament\Components\Tables\Columns\Fixtures\MediaLibraryImageColumnOwner;
@@ -75,16 +76,16 @@ it('eager loads only resolvable media owner relationships', function (): void {
 });
 
 it('shows the picture of a record that keeps it with the media library', function (): void {
-    $withPicture = new class extends Page
-    {
-        #[Override]
-        public function getFirstMediaUrl(string $collectionName = 'default', string $conversionName = ''): string
-        {
-            return '/pictures/kitchen.jpg';
-        }
-    };
+    expect(MediaLibraryImageColumn::make('image')->record(new MediaLibraryImageColumnLibraryOwner)->getState())->toBe('/pictures/kitchen.jpg');
+});
 
-    expect(MediaLibraryImageColumn::make('image')->record($withPicture)->getState())->toBe('/pictures/kitchen.jpg');
+it('loads the media of all rows at once', function (): void {
+    $query = Page::query();
+
+    /** @var Builder<Model> $query */
+    MediaLibraryImageColumn::make('image')->applyEagerLoading($query);
+
+    expect(array_keys($query->getEagerLoads()))->toContain('media');
 });
 
 it('never takes a record itself for a picture', function (): void {
