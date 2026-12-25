@@ -31,7 +31,7 @@ return [
         'own_sites_placeholder' => 'Choose sites',
     ],
     'validation' => [
-        'email_taken' => 'Someone already uses this email address. If they have not accepted their invitation yet, use "Send the invitation again" on their row.',
+        'email_taken' => 'Someone already uses this email address. If they have not accepted their invitation yet, use "Send the invitation again" on their row. If they can no longer open a site, use "Give site access" there.',
         'email_unavailable' => 'You cannot invite this address. Ask someone who looks after every site to add this person.',
     ],
     'mail' => [
