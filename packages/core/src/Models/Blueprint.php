@@ -17,6 +17,7 @@ use Capell\Core\Enums\BlueprintGroupEnum;
 use Capell\Core\Enums\BlueprintSubjectEnum;
 use Capell\Core\Enums\CacheTime;
 use Capell\Core\Enums\ContentStructure;
+use Capell\Core\Enums\Rendering\RenderingStrategyEnum;
 use Capell\Core\Exceptions\UnknownBlueprintSubjectException;
 use Capell\Core\Models\Casts\BlueprintSubjectDataCast;
 use Capell\Core\Models\Concerns\HasDefault;
@@ -29,6 +30,7 @@ use Capell\Core\Models\Contracts\Statusable;
 use Capell\Core\Models\Contracts\Userstampable;
 use Capell\Core\Observers\BlueprintObserver;
 use Capell\Core\Support\BlueprintSubjectRegistry;
+use Capell\Core\Support\Renderables\PageKinds;
 use Capell\Core\Support\TableName;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
@@ -80,6 +82,7 @@ use Spatie\MediaLibrary\MediaCollections\Models\Collections\MediaCollection;
  * @property-read int|null $themes_count
  *
  * @method static Builder<static>|Blueprint accessible()
+ * @method static Builder<static>|Blueprint showable()
  * @method static Builder<static>|Blueprint adminResource(string $group)
  * @method static Builder<static>|Blueprint default(bool $default = true)
  * @method static Builder<static>|Blueprint disabled()
@@ -290,6 +293,30 @@ class Blueprint extends Model implements Defaultable, HasMedia, HasMediaContract
                 ->whereNull($this->qualifyColumn('meta'))
                 ->orWhereJsonDoesntContainKey($this->qualifyColumn('meta->accessible'))
                 ->orWhereJsonDoesntContain($this->qualifyColumn('meta->accessible'), false),
+        );
+        $this->scopeShowable($query);
+    }
+
+    /**
+     * Leaves out the page types that a component of an extension shows, while that extension is off or gone.
+     *
+     * @param  Builder<Blueprint>  $query
+     */
+    protected function scopeShowable(Builder $query): void
+    {
+        $strategy = $this->qualifyColumn('meta->rendering_strategy');
+        $isLivewire = $this->qualifyColumn('is_livewire');
+
+        $query->where(
+            fn (Builder $query): Builder => $query
+                ->whereNull($this->qualifyColumn('component'))
+                ->orWhereIn($this->qualifyColumn('component'), ['', ...resolve(PageKinds::class)->showable()])
+                // Any other page is drawn from its layout, whatever component its type names.
+                ->orWhere(
+                    fn (Builder $query): Builder => $query
+                        ->where(fn (Builder $query): Builder => $query->whereNull($isLivewire)->orWhere($isLivewire, false))
+                        ->where(fn (Builder $query): Builder => $query->whereNull($strategy)->orWhere($strategy, '!=', RenderingStrategyEnum::FullLivewire->value)),
+                ),
         );
     }
 

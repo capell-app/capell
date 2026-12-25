@@ -18,6 +18,7 @@ the `Update Changelog` workflow.
 - A notice of a new version goes away once the site has that version. It could stay on the Upgrade page and be sent by email again.
 - A check for new versions that gets no answer says so. It used to report that no newer version was found.
 - `capell:extension-uninstall` names the extensions that still need the one you asked for, or the sites that still use its theme, in one sentence. It printed a stack trace and logged an error.
+- A page of an extension that is off or gone answers "Page not found", and no menu, sitemap or list links to it. The page list says which extension it needs, its form opens, and the page is back as it was when the extension is.
 - A package's page-like record can be open and stay out of lists, with the new `Capell\Core\Contracts\PublicRead\KeepsRecordsOutOfLists`. Every record whose package does not use it is listed as before.
 - The box that offers unsaved words on a new page can be read in dark mode. It was white on white.
 - An address below a page that takes parameters, such as `/events/open-day/2027-05-01`, opens at any depth. It answered "Page not found" unless the page was at the top level. A page without parameters still answers 404 there, and so does a draft or a page that is no longer published.
