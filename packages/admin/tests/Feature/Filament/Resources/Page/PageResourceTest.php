@@ -294,6 +294,7 @@ it('preserves unsupported content and clears stale choices when a creation form 
     $hydratedTranslations = $translations;
     foreach ($hydratedTranslations as &$translation) {
         $translation['meta'] += array_fill_keys(['summary', 'label', 'link_text', 'title', 'description', 'keywords'], null);
+        $translation['content'] = editorParagraph(strip_tags($translation['content']));
     }
 
     unset($translation);
@@ -350,7 +351,7 @@ it('requires an explicit language decision before saving the destination page', 
     expect(Page::query()->where('name', 'Destination page')->exists())->toBeFalse();
     $action = TestAction::make('useSiteLanguages')->schemaComponent('site_id', schema: 'form');
     $form->mountAction($action)->assertActionMounted($action);
-    expect($form->get('data.translations.french.content'))->toBe('<p>Draft</p>');
+    expect($form->get('data.translations.french.content'))->toBe(editorParagraph('Draft'));
     $form->callMountedAction();
     expect(collect($form->get('data.translations'))->pluck('language_id')->all())->toBe([$english->id]);
     $form->fillForm(['layout_id' => $layoutA->id, 'parent_id' => $parentA->id])
@@ -454,12 +455,12 @@ it('activates a retained translation after confirming language removal', functio
 
     expect(array_keys($form->get($statePath . '.translations')))->toBe($retainActive ? ['english', 'german'] : ['english']);
     $form->set($statePath . '.translations.english.title', 'Edited retained title')
-        ->assertSet($statePath . '.translations.english.content', '<p>English draft</p>')
+        ->assertSet($statePath . '.translations.english.content', editorParagraph('English draft'))
         ->assertSet($statePath . '.translations.english.title', 'Edited retained title');
     if ($retainActive) {
         $form->set($statePath . '.translations.german.title', 'Bearbeiteter Titel')
             ->assertSet($statePath . '.translations.german.title', 'Bearbeiteter Titel')
-            ->assertSet($statePath . '.translations.german.content', '<p>German draft</p>')
+            ->assertSet($statePath . '.translations.german.content', editorParagraph('German draft'))
             ->assertSet($statePath . '.activeTab', 2);
     }
 
@@ -497,3 +498,15 @@ it('keeps compatible content and eligible selections outside the first parent op
     expect($select->isOptionEligible($parent->id))->toBeTrue();
     expect($select->getOptions())->not->toHaveKey($parent->id);
 });
+
+/**
+ * One paragraph as an open form holds it: a text box keeps what it is given as the document its editor works with.
+ *
+ * @return array<string, mixed>
+ */
+function editorParagraph(string $text): array
+{
+    return ['type' => 'doc', 'content' => [
+        ['type' => 'paragraph', 'attrs' => ['textAlign' => 'start'], 'content' => [['type' => 'text', 'text' => $text]]],
+    ]];
+}
