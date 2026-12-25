@@ -234,12 +234,29 @@ it('saves a version of an unpublished page without putting it back on the site',
         ->and($page->visible_until?->toDateTimeString())->toBe($visibleUntil);
 });
 
+it('schedules an unpublished page with the words in the form, and keeps it off the site until then', function (): void {
+    $page = publishButtonOffSitePage();
+    $when = now()->addDays(2)->startOfMinute();
+
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->set('data.name', 'Back in spring')
+        ->callAction('schedulePublish', ['publish_at' => $when->toDateTimeString()])
+        ->assertHasNoActionErrors();
+
+    expect($page->refresh()->name)->toBe('Back in spring')
+        ->and($page->publishVisibilityState())->toBe(PublishVisibilityStateEnum::scheduled)
+        ->and($page->visible_from?->toDateTimeString())->toBe($when->toDateTimeString())
+        ->and($page->visible_until)->toBeNull()
+        ->and(Page::query()->publishedDate()->whereKey($page->getKey())->exists())->toBeFalse();
+});
+
 it('refuses to put an unpublished page back for someone who cannot publish, who can still save it', function (): void {
     $page = publishButtonOffSitePage();
     signInPublishButtonContributor($page);
 
     $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
         ->assertActionHidden('save')
+        ->assertActionHidden('schedulePublish')
         ->assertActionVisible('saveDraft')
         ->set('data.name', 'Not allowed')
         ->call('saveAndPublish')

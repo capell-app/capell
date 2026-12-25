@@ -101,6 +101,17 @@ function markedByOther(string $mark): bool
     return is_file($mark);
 }
 
+/**
+ * An earlier test may have left pages of its own.
+ *
+ * @param  list<Page>  $pages
+ * @return list<string>
+ */
+function namesOfOwnPages(array $pages): array
+{
+    return array_values(Page::query()->whereKey(array_column($pages, 'id'))->pluck('name')->all());
+}
+
 /** Everything a save of a page does, with the transaction still open at the end. */
 function writePage(int $id, string $name): void
 {
@@ -131,7 +142,7 @@ it('lets two people save different pages of a site at the same moment without wa
     pcntl_waitpid($process, $status);
 
     expect(file_get_contents($marks . '.together'))->toBe('yes yes ')
-        ->and(Page::query()->pluck('name')->all())->toBe(['After', 'After']);
+        ->and(namesOfOwnPages($this->pages))->toBe(['After', 'After']);
 });
 
 it('leaves nothing half saved when somebody catches the deadlock on the way', function (): void {
@@ -181,7 +192,7 @@ it('leaves nothing half saved when somebody catches the deadlock on the way', fu
 
     expect(is_file($marks . '.caught'))->toBeTrue()
         ->and($failure?->getMessage())->toContain('Deadlock')
-        ->and(Page::query()->pluck('name')->all())->toBe(['Before', 'Before'])
+        ->and(namesOfOwnPages($this->pages))->toBe(['Before', 'Before'])
         ->and(Translation::query()->where('title', 'Written after the deadlock')->exists())->toBeFalse()
         ->and(DB::transactionLevel())->toBe(0);
 });

@@ -98,6 +98,28 @@ it('shows the built-in social fields unless an installed package declares the si
     'a package declares the role' => [true, false],
 ]);
 
+it('adds an empty social link, and one of a kind of its own, without an error', function (): void {
+    $site = Site::factory()
+        ->language(Language::factory()->english()->create())
+        ->theme(Theme::factory()->createOne())
+        ->create(['meta' => ['social_links' => [['type' => 'forum', 'url' => 'https://forum.example.test']]]]);
+
+    $component = Livewire::test(EditSite::class, ['record' => $site->getRouteKey()])
+        ->assertSee('forum')
+        ->callAction(TestAction::make('add')->schemaComponent('meta.social_links'))
+        ->assertHasNoErrors();
+
+    $items = $component->get('data.meta.social_links');
+    $added = array_key_last($items);
+
+    expect($items)->toHaveCount(2)
+        ->and($items[$added]['type'])->toBeNull();
+
+    $component->set('data.meta.social_links.' . $added . '.type', 'custom')->assertOk()
+        ->set('data.meta.social_links.' . $added . '.type', 'youtube')->assertOk()
+        ->assertSet('data.meta.social_links.' . $added . '.url', config('capell-admin.social_types.youtube.url'));
+});
+
 it('does not treat a package called socials as owning the social fields', function (): void {
     CapellCore::registerPackage('capell-app/socials');
     CapellCore::forcePackageInstalled('capell-app/socials');

@@ -2681,6 +2681,9 @@ function bindInstallCommandSignInLink(int $exitCode = 0): object
 
         /** @var list<string|false|null> */
         public array $appUrls = [];
+
+        /** @var list<bool> */
+        public array $remembers = [];
     };
 
     app()->instance(ArtisanSubprocessRunner::class, new ArtisanSubprocessRunner(new readonly class($issued, $exitCode) implements ProcessFactoryInterface
@@ -2698,6 +2701,7 @@ function bindInstallCommandSignInLink(int $exitCode = 0): object
 
             $this->issued->emails[] = (string) ($argv[$position + 1] ?? '');
             $this->issued->appUrls[] = $environment['APP_URL'] ?? null;
+            $this->issued->remembers[] = in_array('--remember', $argv, true);
 
             return new FakeProcess($argv, $this->exitCode, "Sign-in link created. It works once and expires in 15 minutes.\nhttps://hartley.test/admin/sign-in-link?user=1&signature=one-time\n");
         }
@@ -2714,8 +2718,9 @@ function registerInstalledAdminSignInLinkCommand(): void
     $artisan->add(new ClosureCommand('capell:user {email}', static fn (): int => 0));
 }
 
-it('asks only for the email on the default path, then ends with the site and a sign-in link', function (): void {
+it('asks only for the email on the default path, then ends with the site and a sign-in link', function (string $environment, bool $staysSignedIn): void {
     setupInstallTest(['capell-app/core', 'capell-app/admin', 'capell-app/frontend', 'capell-app/marketplace'], foundationThemeAvailable: true);
+    app()->detectEnvironment(static fn (): string => $environment);
     CapellCore::getPackage('capell-app/marketplace')->requirements = ['capell-app/admin', 'capell-app/core'];
     configureInstallSuiteForTest(demo: true);
     useInstallSiteTypes(['marketing' => resolve(InstallSiteTypes::class)->siteTypes()['site']]);
@@ -2735,6 +2740,9 @@ it('asks only for the email on the default path, then ends with the site and a s
     expect($fake->callCount)->toBe(1)
         ->and($build->calls)->toBe(1)
         ->and($signIn->emails)->toBe(['ben.hartley@example.test'])
+        // On a local site whoever installed it stays signed in: nobody saw the password it was given.
+        // Anywhere else the link lasts one session.
+        ->and($signIn->remembers)->toBe([$staysSignedIn])
         // Guided setup asks for the name once, so the install leaves it to the application's own.
         ->and($fake->capturedInput->siteName)->toBeNull()
         ->and($fake->capturedInput->suiteKey)->toBe('marketing')
@@ -2750,7 +2758,10 @@ it('asks only for the email on the default path, then ends with the site and a s
         ->and($fake->capturedInput->extraPackages)->not->toContain('capell-app/newsletter')
         ->and($fake->capturedInput->installDeveloperTooling)->toBeFalse()
         ->and($fake->capturedInput->installWelcomeRoute)->toBeTrue();
-});
+})->with([
+    'a local site' => ['local', true],
+    'a site that is not local' => ['testing', false],
+]);
 
 it('takes the site name and site type from their options and still asks only for the email', function (): void {
     setupInstallTest(['capell-app/core', 'capell-app/admin', 'capell-app/frontend', 'capell-app/theme-business', 'capell-app/theme-knowledge'], foundationThemeAvailable: true);

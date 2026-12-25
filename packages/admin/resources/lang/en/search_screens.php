@@ -13,7 +13,7 @@ return [
     'translations' => ['about' => 'See which pages still need translating', 'words' => 'translate languages multilingual'],
     'redirects' => ['about' => 'Send visitors from an old address to a new one', 'words' => 'old new web address forward moved renamed url link 301'],
     'layouts' => ['about' => 'Reuse one page arrangement on many pages', 'words' => 'templates structure columns arrange trash bin deleted restore'],
-    'themes' => ['about' => 'Change how the site looks', 'words' => 'look colours fonts design style appearance'],
+    'themes' => ['about' => 'Change how the site looks', 'words' => 'look colours colors fonts design style appearance'],
     'block_templates' => ['about' => 'Blocks saved to use again', 'words' => 'saved blocks reusable sections'],
     'blueprints' => ['about' => 'Set up the types of page and content', 'words' => 'page types content types fields'],
     'analytics' => ['about' => 'See how the site is doing over time', 'words' => 'traffic visitors visits statistics stats'],

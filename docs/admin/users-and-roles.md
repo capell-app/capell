@@ -68,6 +68,8 @@ php artisan capell:user you@example.com --create --name="Your Name"
 
 If the new account cannot be given admin access, it is not kept.
 
+The link signs a person in for one session. Add `--remember` to keep them signed in on the browser that opens it, as the link at the end of an install on a local site does. On a local site the login page shows this command.
+
 Treat the printed link like a password. It needs sign-in links to be on (`CAPELL_ADMIN_LOGIN_LINKS_ENABLED`), and it refuses someone with two-factor authentication turned on.
 
 ## Account actions

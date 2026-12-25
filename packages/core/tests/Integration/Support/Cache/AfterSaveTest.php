@@ -124,6 +124,27 @@ it('keeps the row until everything that waited for the commit is done', function
         ->and(resolve(UnfinishedClearings::class)->areWaiting())->toBeFalse();
 });
 
+it('removes the row of a finished save when a later save in the same commit is undone', function (): void {
+    DB::transaction(function (): void {
+        $this->afterSave->once('clear', ($this->note)('clear'));
+        DB::afterCommit(function (): void {
+            try {
+                DB::transaction(function (): void {
+                    $this->afterSave->once('second', ($this->note)('second'));
+
+                    throw new RuntimeException('Undone');
+                });
+            } catch (RuntimeException) {
+                // Only the second save is undone.
+            }
+        });
+    });
+
+    expect($this->done)->toBe(['clear'])
+        ->and(unfinishedClearings())->toBe(0)
+        ->and(resolve(UnfinishedClearings::class)->areWaiting())->toBeFalse();
+});
+
 it('tries the clearing again when another one was in its way', function (): void {
     $name = 'db.transactions';
     expect(unfinishedClearings())->toBe(0);

@@ -48,6 +48,13 @@ final readonly class SqlFragment
         $query->whereRaw($this->expression(), $this->bindings, $boolean);
     }
 
+    /** Matches the fragment against a pattern, whatever the case on either side. PostgreSQL's own LIKE is case-sensitive. */
+    public function applyWhereLike(Builder $query, string $pattern): void
+    {
+        $query->addBinding($this->bindings, 'where');
+        $query->whereLike($this->expression(), $pattern);
+    }
+
     public function applySelect(Builder $query): void
     {
         $query->addSelect($this->expression());

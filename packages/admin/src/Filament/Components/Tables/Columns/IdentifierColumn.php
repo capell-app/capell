@@ -27,6 +27,11 @@ class IdentifierColumn extends TextColumn
      */
     protected static function applyIdentifierSearch(Builder $query, string $search): Builder
     {
+        // A search box takes words as well as numbers, and PostgreSQL refuses to compare a word with a numeric key.
+        if ($query->getModel()->getKeyType() === 'int' && preg_match('/\A\d{1,18}\z/', $search) !== 1) {
+            return $query->whereRaw('1 = 0');
+        }
+
         return $query->whereKey($search);
     }
 }

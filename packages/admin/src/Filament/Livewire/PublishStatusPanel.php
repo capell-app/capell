@@ -252,7 +252,7 @@ final class PublishStatusPanel extends Component implements HasActions, HasSchem
                 : __('capell-admin::publish_panel.set_date'))
             ->icon('heroicon-m-calendar')
             ->link()
-            ->visible(fn (): bool => $this->canPublish() && ! $this->viewData()->isExpired())
+            ->visible(fn (): bool => $this->canPublish())
             ->fillForm(fn (): array => [
                 'publish_at' => $this->viewData()->goesLiveAt?->toDateTimeString(),
             ])

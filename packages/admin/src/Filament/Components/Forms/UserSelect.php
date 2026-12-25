@@ -19,7 +19,7 @@ class UserSelect extends CapellSelect
             ->options(fn (): array => $this->userQuery()->pluck('name', 'id')->all())
             ->getSearchResultsUsing(
                 fn (string $search): array => $this->userQuery()
-                    ->whereAny(['name', 'email'], 'like', $search . '%')
+                    ->where(fn (Builder $matching): Builder => $matching->whereLike('name', $search . '%')->orWhereLike('email', $search . '%'))
                     ->pluck('name', 'id')
                     ->all(),
             )

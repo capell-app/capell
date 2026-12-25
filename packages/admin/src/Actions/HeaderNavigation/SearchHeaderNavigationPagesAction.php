@@ -101,16 +101,16 @@ final class SearchHeaderNavigationPagesAction
 
         $query->where(function (Builder $query) use ($like): void {
             $query
-                ->where(TableName::resolve('pages') . '.name', 'like', $like)
+                ->whereLike(TableName::resolve('pages') . '.name', $like)
                 ->orWhereHas(
                     'translations',
                     fn (BuilderContract $query): BuilderContract => $query
-                        ->where('title', 'like', $like)
-                        ->orWhere('meta->slug', 'like', $like),
+                        ->whereLike('title', $like)
+                        ->orWhereLike('meta->slug', $like),
                 )
                 ->orWhereHas(
                     'pageUrls',
-                    fn (BuilderContract $query): BuilderContract => $query->where('url', 'like', $like),
+                    fn (BuilderContract $query): BuilderContract => $query->whereLike('url', $like),
                 );
         });
     }

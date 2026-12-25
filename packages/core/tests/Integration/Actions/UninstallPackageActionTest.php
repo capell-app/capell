@@ -11,6 +11,7 @@ use Capell\Core\Data\PackageData;
 use Capell\Core\Enums\CacheEnum;
 use Capell\Core\Enums\ExtensionStatusEnum;
 use Capell\Core\Enums\PackageTypeEnum;
+use Capell\Core\Enums\RuntimeRole;
 use Capell\Core\Events\PackageUninstalled;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\CapellExtension;
@@ -20,11 +21,14 @@ use Capell\Core\Models\Theme;
 use Capell\Core\Support\Migration\MigrationFilesystem;
 use Capell\Core\Support\Migration\MigrationFilesystemInterface;
 use Capell\Core\Support\Process\ProcessFactoryInterface;
+use Capell\Core\Support\Runtime\RuntimeRoleCachePaths;
 use Capell\Core\Tests\Support\Stubs\FakeMigrationFilesystem;
 use Capell\Core\Tests\Support\UninstallPackageActionDataDeleter;
 use Capell\Core\Tests\Support\UninstallPackageLifecycleAction;
 use Capell\Core\ThemeStudio\Settings\ThemeStudioSettings;
 use Illuminate\Filesystem\Filesystem;
+use Illuminate\Foundation\Console\ClosureCommand;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
@@ -620,4 +624,75 @@ function bindSuccessfulComposerRemoveProcess(string $packageName, ?Closure $befo
         ->andReturn($process);
 
     app()->instance(ProcessFactoryInterface::class, $factory);
+}
+
+it('clears the saved routes when a package is turned off or removed', function (string $way): void {
+    CapellCore::registerPackage('vendor/with-routes', PackageTypeEnum::Plugin, version: '1.0.0');
+    CapellCore::markPackageInstalled('vendor/with-routes');
+    $package = CapellCore::getPackage('vendor/with-routes');
+    $routes = savedRoutesFiles(app()->getCachedRoutesPath());
+
+    try {
+        $way === 'disabled' ? DisablePackageAction::run($package) : UninstallPackageAction::run($package);
+
+        expect($routes[0])->not->toBeFile();
+    } finally {
+        File::delete($routes);
+    }
+})->with(['disabled', 'uninstalled']);
+
+it('clears the saved routes of every runtime role, whichever role turns the package off', function (string $way): void {
+    CapellCore::registerPackage('vendor/with-routes', PackageTypeEnum::Plugin, version: '1.0.0');
+    CapellCore::markPackageInstalled('vendor/with-routes');
+    $package = CapellCore::getPackage('vendor/with-routes');
+    $paths = new RuntimeRoleCachePaths(app());
+    // This process runs as the authoring server of a site that saved its routes for each role.
+    $_SERVER['APP_ROUTES_CACHE'] = $paths->routes(RuntimeRole::Authoring);
+    $routes = savedRoutesFiles(...array_map($paths->routes(...), RuntimeRole::cases()));
+
+    try {
+        $way === 'disabled' ? DisablePackageAction::run($package) : UninstallPackageAction::run($package);
+
+        expect(array_values(array_filter($routes, is_file(...))))->toBe([]);
+    } finally {
+        unset($_SERVER['APP_ROUTES_CACHE']);
+        File::delete($routes);
+    }
+})->with(['disabled', 'uninstalled']);
+
+it('names the saved routes it cannot clear, and still tells everybody the package is off', function (): void {
+    Event::fake([PackageUninstalled::class]);
+    CapellCore::registerPackage('vendor/with-routes', PackageTypeEnum::Plugin, version: '1.0.0');
+    CapellCore::markPackageInstalled('vendor/with-routes');
+    $public = new RuntimeRoleCachePaths(app())->routes(RuntimeRole::Public);
+    $routes = savedRoutesFiles(app()->getCachedRoutesPath(), $public);
+    Artisan::registerCommand(new ClosureCommand('route:clear', static fn (): int => 1));
+
+    try {
+        expect(static fn () => UninstallPackageAction::run(CapellCore::getPackage('vendor/with-routes')))
+            ->toThrow(RuntimeException::class, $routes[0])
+            ->and(CapellCore::isPackageInstalled('vendor/with-routes'))->toBeFalse()
+            // One role's failure does not leave the others behind.
+            ->and($public)->not->toBeFile();
+        Event::assertDispatched(PackageUninstalled::class);
+    } finally {
+        File::delete($routes);
+    }
+});
+
+/**
+ * Saved route files where this application looks for them.
+ *
+ * @return non-empty-list<string>
+ */
+function savedRoutesFiles(string $path, string ...$others): array
+{
+    $paths = [$path, ...array_values($others)];
+
+    foreach ($paths as $file) {
+        File::ensureDirectoryExists(dirname($file));
+        File::put($file, '<?php');
+    }
+
+    return $paths;
 }

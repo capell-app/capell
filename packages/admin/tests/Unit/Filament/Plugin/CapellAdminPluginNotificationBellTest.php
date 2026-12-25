@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Capell\Admin\Filament\Plugin\CapellAdminPlugin;
+use Capell\Core\Actions\Notifications\StoreNotificationDataAsJsonAction;
 use Capell\Tests\Fixtures\Models\User;
 use Filament\Panel;
 use Illuminate\Database\Schema\Blueprint;
@@ -21,6 +22,8 @@ it('gives a panel made by filament:install the notification bell when the person
             $table->timestamp('read_at')->nullable();
             $table->timestamps();
         });
+        // What Capell does after migrations: PostgreSQL can read inside the data only as JSON.
+        StoreNotificationDataAsJsonAction::run();
     }
 
     expect($panel->hasDatabaseNotifications())->toBeFalse();

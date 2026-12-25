@@ -388,9 +388,12 @@ class Blueprint extends Model implements Defaultable, HasMedia, HasMediaContract
      */
     protected function scopeVisible(Builder $query): void
     {
+        // A blueprint is visible unless meta->hidden is true. The absent key is asked for, because MySQL
+        // leaves such a row out otherwise; see scopeAccessible.
         $query->where(
             fn (Builder $query): Builder => $query
                 ->whereNull($this->qualifyColumn('meta'))
+                ->orWhereJsonDoesntContainKey($this->qualifyColumn('meta->hidden'))
                 ->orWhereJsonDoesntContain($this->qualifyColumn('meta->hidden'), true),
         );
     }

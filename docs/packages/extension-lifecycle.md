@@ -273,9 +273,26 @@ If the admin intentionally wants to remove extension-owned data, pass `--delete-
 
 Packages that own tables or other persistent state can implement `Capell\Core\Contracts\Extensions\DeletesExtensionData` on their service provider or a manifest provider class. Capell calls `deleteExtensionData(PackageData $package)` only when the admin chooses data deletion or deletes the package.
 
+Uninstalling and disabling also clear the routes saved by `route:cache`, for every runtime role. The site works its routes out on each request until the next deployment saves them again. With several servers, run `php artisan route:clear` on each.
+
+### Files a web server reads by itself
+
+A package that writes files a web server hands out without PHP, such as whole stored pages, deletes them when it hears `Capell\Core\Events\PackageUninstalled`. After `composer remove` none of its code is left to do that, so it also leaves a note: one JSON file of its own in `storage/framework/capell-public-files`.
+
+```json
+{
+    "package": "vendor/example",
+    "root": "/var/www/site/public/example-pages",
+    "directories": ["https.*", "error"]
+}
+```
+
+`directories` names directories directly inside `root`; `*` and `?` work as in a shell, and a name must hold at least one letter or digit. When `package:discover` or `capell:package-cache` finishes and Composer no longer has the package, Capell deletes those directories and then the note. A directory it cannot delete is named in the output and in the log, and is tried again the next time.
+
 ## Runtime Rules
 
 - Optional packages must not register runtime providers until enabled.
+- Laravel discovers the providers in `extra.laravel.providers` as soon as a package is on disk, whatever Capell's switch says. Register routes, middleware, listeners, schedules and bindings that replace Core's in `bootInstalledRuntime()`; see [installed runtime lifecycle](../development/installed-runtime-lifecycle.md).
 - Package writes belong in Actions, not resource classes or controllers.
 - User-facing strings belong in package translations.
 - Public frontend output must not include authoring markers, model IDs, field paths, package internals, permissions, or signed admin URLs.

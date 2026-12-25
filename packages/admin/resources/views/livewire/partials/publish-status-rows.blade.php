@@ -30,8 +30,8 @@
         </div>
     @endif
 
-    {{-- Goes live / schedule reveal (hidden once live or expired) --}}
-    @if (! $view->isLive() && ! $view->isExpired())
+    {{-- Goes live / schedule reveal (hidden once live, and once expired from people who may not schedule it again) --}}
+    @if (! $view->isLive() && (! $view->isExpired() || $this->schedulePublishAction->isVisible()))
         <div class="flex items-center gap-2">
             @svg(Heroicon::OutlinedClock->getIconForSize(IconSize::Small), $iconClass, ['aria-hidden' => 'true'])
             <span class="{{ $labelClass }}">

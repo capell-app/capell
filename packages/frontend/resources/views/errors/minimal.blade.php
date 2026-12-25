@@ -74,7 +74,7 @@
         }
 
         .error-page__code {
-            color: #94a3b8;
+            color: #475569;
             font-size: 0.875rem;
             font-weight: 600;
             letter-spacing: 0.08em;

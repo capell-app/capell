@@ -1804,8 +1804,8 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     }
 
     /**
-     * "Schedule" in the Publish button's menu: saves a draft, then sets when it
-     * goes live. On a scheduled page it changes the date.
+     * "Schedule" in the Publish button's menu: saves a page that is off the site, then
+     * sets when it goes live. On a scheduled page it changes the date.
      */
     protected function schedulePublishAction(): Action
     {
@@ -1815,8 +1815,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
                 : __('capell-admin::button.schedule'))
             ->icon('heroicon-m-calendar')
             ->visible(fn (): bool => $this->canChangePublication()
-                && ! $this->publishView()->isLive()
-                && ! $this->publishView()->isExpired())
+                && ! $this->publishView()->isLive())
             ->fillForm(fn (): array => ['publish_at' => $this->publishView()->goesLiveAt?->toDateTimeString()])
             ->schema([
                 ScheduleDateTimePicker::make('publish_at')
@@ -2063,7 +2062,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
 
     private function saveAndSchedule(string $publishAt): void
     {
-        if ($this->isDraftRecord() && ! $this->saveFormOnly()) {
+        if ($this->needsPublishing() && ! $this->saveFormOnly()) {
             return;
         }
 

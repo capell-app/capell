@@ -20,8 +20,10 @@ use Filament\Facades\Filament;
 use Filament\Notifications\Livewire\Notifications as NotificationInbox;
 use Filament\Notifications\Notification as FilamentNotification;
 use Filament\Notifications\NotificationMailbox;
+use Illuminate\Auth\SessionGuard;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
@@ -425,6 +427,16 @@ it('sends nothing to an unknown address or to someone without panel access', fun
     expect(DB::table(AdminLoginLinks::table())->count())->toBe(0);
 });
 
+it('writes the email in the language of its reader, not of the login page', function (): void {
+    enableEmailRequests();
+    $user = loginLinkAdmin();
+    app()->setLocale('de');
+
+    Livewire::test(RequestLoginLink::class)->fillForm(['email' => 'operator@example.test'])->call('request');
+
+    Notification::assertSentTo($user, AdminLoginLinkNotification::class, fn (object $notification, array $channels, object $notifiable, ?string $locale): bool => $locale === 'en');
+});
+
 it('limits how many links one address receives', function (): void {
     enableEmailRequests();
     $user = loginLinkAdmin();
@@ -465,6 +477,52 @@ it('rate limits sign-in attempts from one connection', function (): void {
 
     $page->call('signIn')->assertNotified(__('capell-admin::login_links.sign_in.throttled', ['seconds' => 60]));
 });
+
+it('remembers the person only when the link was made to, and refuses a link somebody changed to do so', function (): void {
+    $user = loginLinkAdmin();
+    $signIn = function (array $options): string {
+        Artisan::call('capell:user', ['email' => 'operator@example.test', ...$options]);
+        preg_match('/https?:\/\/\S+/', Artisan::output(), $matches);
+
+        return $matches[0] ?? '';
+    };
+    $remembered = static function (): bool {
+        $guard = Filament::auth();
+
+        return $guard instanceof SessionGuard && Cookie::hasQueued($guard->getRecallerName());
+    };
+
+    $ordinary = $signIn([]);
+    $this->get($ordinary . '&remember=1')->assertDontSee(__('capell-admin::login_links.sign_in.ready.heading'));
+    Livewire::withQueryParams(loginLinkQuery($ordinary))->test(SignInWithLink::class)->call('signIn');
+
+    expect(Filament::auth()->id())->toBe($user->getKey())
+        ->and($remembered())->toBeFalse();
+
+    Filament::auth()->logout();
+    Cookie::flushQueuedCookies();
+
+    $install = $signIn(['--remember' => true]);
+    $this->get($install)->assertSee(__('capell-admin::login_links.sign_in.ready.heading'));
+    Livewire::withQueryParams(loginLinkQuery($install))->test(SignInWithLink::class)->call('signIn');
+
+    expect(Filament::auth()->id())->toBe($user->getKey())
+        ->and($remembered())->toBeTrue();
+});
+
+it('says on the login page how to get back in, on a local site only', function (string $environment, bool $enabled, bool $isShown): void {
+    config()->set('capell-admin.login_links.enabled', $enabled);
+    app()->detectEnvironment(static fn (): string => $environment);
+
+    $page = $this->get(adminLoginUrl())->assertSuccessful();
+
+    $isShown ? $page->assertSee('php artisan capell:user') : $page->assertDontSee('capell:user');
+})->with([
+    'local' => ['local', true, true],
+    'local with links turned off' => ['local', false, false],
+    'staging' => ['staging', true, false],
+    'production' => ['production', true, false],
+]);
 
 it('keeps the login-page request off unless the site turns it on', function (): void {
     loginLinkAdmin();

@@ -8,6 +8,7 @@ use Capell\Admin\Contracts\Activity\ActivityRevertHandler;
 use Capell\Admin\Data\Activity\ActivityRevertResultData;
 use Capell\Admin\Data\Activity\ActivityRevertSelectionData;
 use Capell\Admin\Support\EventSourcing\EventSourcedRestoreAccess;
+use Capell\Admin\Support\Pages\RecordSaves;
 use Capell\Core\EventSourcing\Contracts\EventSourced;
 use Capell\Core\EventSourcing\Exceptions\RollbackBlocked;
 use Capell\Core\EventSourcing\Rollback\Actions\ApplyRollbackAction;
@@ -86,8 +87,11 @@ final class EventSourcedActivityRevertHandler implements ActivityRevertHandler
 
         try {
             ApplyRollbackAction::run($model, $version);
-        } catch (RollbackBlocked) {
-            return ActivityRevertResultData::failed('capell-admin::event-sourcing.rollback_blocked');
+        } catch (RollbackBlocked $rollbackBlocked) {
+            // Nobody is asked here, so a version that someone has to see first is left to History.
+            return ActivityRevertResultData::failed(array_column($rollbackBlocked->issues, 'code') === ['partial_version']
+                ? 'capell::message.partial_version'
+                : 'capell-admin::event-sourcing.rollback_blocked');
         }
 
         return ActivityRevertResultData::success('capell-admin::event-sourcing.rollback_done');
@@ -99,7 +103,10 @@ final class EventSourcedActivityRevertHandler implements ActivityRevertHandler
         $activityModel = config('activitylog.activity_model', Activity::class);
         $occurredAt = SiteAccess::current()->query($activityModel)->find($activityId)?->created_at;
 
-        $query = SiteAccess::current()->query(PageRevision::class)->where('page_uuid', $model->aggregateUuid());
+        // Nobody is asked here, so a version of another copy, whose words may not be ready for visitors, is passed over.
+        $query = SiteAccess::current()->query(PageRevision::class)
+            ->where('page_uuid', $model->aggregateUuid())
+            ->whereIn('version', RecordSaves::versionsAfter($model, 0)->select('aggregate_version'));
 
         if ($occurredAt !== null) {
             $query->where('occurred_at', '<=', $occurredAt);

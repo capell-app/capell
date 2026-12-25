@@ -11,6 +11,7 @@ use Capell\Admin\Filament\Components\Tables\Columns\LanguageColumn;
 use Capell\Admin\Filament\Contracts\TableConfigurator;
 use Capell\Admin\Filament\Resources\Pages\RelationManagers\UrlsRelationManager;
 use Capell\Admin\Support\Enums\EnumPresentationRegistry;
+use Capell\Admin\Support\Pages\VisitorAccess;
 use Capell\Admin\Support\PageUrlPresenter;
 use Capell\Core\Enums\UrlTypeEnum;
 use Capell\Core\Models\PageUrl;
@@ -49,8 +50,11 @@ class PageUrlsTable implements TableConfigurator
                     ->label(__('capell-admin::table.url'))
                     ->sortable()
                     ->size('sm')
-                    ->color('primary')
-                    ->url(fn (PageUrl $record): ?string => PageUrlPresenter::fullUrl($record), shouldOpenInNewTab: true)
+                    ->color(fn (PageUrl $record, UrlsRelationManager $livewire): ?string => VisitorAccess::canOpen($livewire->ownerRecord, $record) ? 'primary' : null)
+                    ->url(
+                        fn (PageUrl $record, UrlsRelationManager $livewire): ?string => VisitorAccess::canOpen($livewire->ownerRecord, $record) ? PageUrlPresenter::fullUrl($record) : null,
+                        shouldOpenInNewTab: true,
+                    )
                     ->getStateUsing(fn (PageUrl $record): string => PageUrlPresenter::displayUrl($record)),
                 LanguageColumn::make('language'),
                 IconColumn::make('type')

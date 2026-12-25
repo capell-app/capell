@@ -30,6 +30,11 @@ final class PrunePageDraftsAction
 
             $model = new $class;
 
+            // A draft names its record by number. PostgreSQL refuses to compare that with any other kind of key.
+            if ($model->getKeyType() !== 'int') {
+                continue;
+            }
+
             PageDraft::query()
                 ->where('record_type', $type)
                 ->whereNotIn('record_id', $model->newQueryWithoutScopes()->select($model->getQualifiedKeyName()))

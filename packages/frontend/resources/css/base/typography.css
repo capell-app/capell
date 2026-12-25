@@ -58,7 +58,8 @@
 }
 
 .content-component :where(a) {
-    color: rgb(var(--color-primary, 37 99 235));
+    /* These are whole colours, unlike the text colours in this file. */
+    color: var(--color-link, var(--color-primary, rgb(37 99 235)));
     font-weight: 550;
     text-decoration-line: underline;
     text-decoration-thickness: 0.08em;
@@ -69,12 +70,16 @@
 }
 
 .content-component :where(a:hover, a:focus-visible) {
-    color: rgb(var(--color-primary-hover, var(--color-primary, 29 78 216)));
+    color: var(
+        --color-link-active,
+        var(--color-link, var(--color-primary, rgb(29 78 216)))
+    );
     text-decoration-thickness: 0.12em;
 }
 
 .content-component :where(blockquote) {
-    border-inline-start: 3px solid rgb(var(--color-primary, 37 99 235) / 0.28);
+    border-inline-start: 3px solid
+        rgb(from var(--color-primary, #2563eb) r g b / 0.28);
     color: rgb(var(--color-muted, 71 85 105));
     padding-inline-start: 1rem;
 }

@@ -14,6 +14,7 @@ use Capell\Core\Actions\HostMonitor\CatchUpDeferredTasksAction;
 use Capell\Core\Actions\HostMonitor\PruneHostLoadRollupsAction;
 use Capell\Core\Actions\HostMonitor\RecordHostSampleAction;
 use Capell\Core\Actions\HostMonitor\RollUpHostLoadAction;
+use Capell\Core\Actions\Notifications\StoreNotificationDataAsJsonAction;
 use Capell\Core\Actions\RegisterModelMorphMapAction;
 use Capell\Core\Actions\ResolvePublicPageableMorphTypesAction;
 use Capell\Core\Actions\Translations\HydratePageLanguagesAction;
@@ -138,6 +139,7 @@ use Capell\Core\Http\Middleware\DeprecatedHttpSurface;
 use Capell\Core\Http\Middleware\EnsureMultiNodeUploadsUseSharedStorage;
 use Capell\Core\Listeners\ApproveReviewOnPublication;
 use Capell\Core\Listeners\CreateRedirectsForChangedPageUrls;
+use Capell\Core\Listeners\DeletePublicFilesAfterPackageRemoval;
 use Capell\Core\Listeners\FailHealthRouteWhenPackageCacheIsStale;
 use Capell\Core\Listeners\PageTranslationCreatingListener;
 use Capell\Core\Listeners\PageTranslationDeletedListener;
@@ -465,6 +467,18 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
                 resolve(CapellCacheManager::class)->flushLocalCache();
             }
         });
+        $this->app->scoped(StoreNotificationDataAsJsonAction::class);
+        $ownConnection = config('database.default');
+        Event::listen(MigrationsEnded::class, static function (MigrationsEnded $event) use ($ownConnection): void {
+            // `migrate --database=other` makes the other connection the default while it runs.
+            // With a direct connection beside a pooled one, Laravel migrates on `<name>::direct`.
+            $migrating = resolve('migrator')->getConnection();
+            $isOwnConnection = $migrating === null || Str::before($migrating, '::') === $ownConnection;
+
+            if ($event->method === 'up' && $isOwnConnection && ! ($event->options['pretend'] ?? false)) {
+                StoreNotificationDataAsJsonAction::run();
+            }
+        });
         $this->app->scoped(ProjectBuildArtifactHandlerRegistry::class);
         $this->app->scoped(ProjectBuildManifestMigrationRegistry::class);
         $this->app->tag([SiteSpecProjectBuildArtifactHandler::class], ProjectBuildArtifactHandler::TAG);
@@ -524,6 +538,7 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
         }
 
         Event::listen(CommandFinished::class, RebuildPackageCacheAfterPackageDiscovery::class);
+        Event::listen(CommandFinished::class, DeletePublicFilesAfterPackageRemoval::class);
 
         $package->hasCommands([
             AgentDoctorCommand::class,

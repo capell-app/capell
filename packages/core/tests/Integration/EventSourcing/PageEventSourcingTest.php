@@ -143,6 +143,37 @@ it('restores same-path page urls independently for each language', function (): 
         ->and($page->pageUrls()->count())->toBe(2);
 });
 
+it('answers at its address after a restore when the page moved away and back before', function (): void {
+    $page = Page::factory()->createOne();
+    $language = $page->site->language;
+    $words = Translation::factory()->translatable($page)->language($language)->slug('old')->createOne();
+    $moveTo = function (string $slug) use ($page, $words): int {
+        $words->refresh()->forceFill(['meta' => [...(array) $words->meta, 'slug' => $slug]])->save();
+        recordRevisionFor($page->refresh());
+
+        return resolve(RollbackService::class)->currentVersion($page->uuid);
+    };
+    $addressAfterRestoring = function (int $version) use ($page): array {
+        ApplyRollbackAction::run($page->refresh(), $version);
+
+        return $page->pageUrls()->whereNull('type')->pluck('url')->all();
+    };
+
+    $old = $moveTo('old');
+    $moveTo('about');
+    $moveTo('about-us');
+    // From here on a redirect of the page is at the path of its own address.
+    $back = $moveTo('about');
+
+    expect($addressAfterRestoring($old))->toBe(['/old'])
+        ->and($addressAfterRestoring($back))->toBe(['/about']);
+
+    $moveTo('who-we-are');
+
+    expect($addressAfterRestoring($back))->toBe(['/about'])
+        ->and(ResolvePublicPageByUrlAction::run($page->site, $language, '/about')->page?->getKey())->toBe($page->getKey());
+});
+
 it('rebuilds the canonical url when restoring a revision captured before url creation', function (): void {
     $page = Page::factory()->create();
     $language = Language::factory()->create();

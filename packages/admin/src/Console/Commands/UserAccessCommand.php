@@ -32,7 +32,8 @@ final class UserAccessCommand extends Command
     protected $signature = 'capell:user
         {email : The email address of the person}
         {--create : Add them as an administrator with full access when nobody has the address}
-        {--name= : Their name, when the command creates them}';
+        {--name= : Their name, when the command creates them}
+        {--remember : Keep them signed in on the browser that opens the link}';
 
     public function handle(): int
     {
@@ -94,7 +95,7 @@ final class UserAccessCommand extends Command
             return self::FAILURE;
         }
 
-        $url = IssueAdminLoginLinkAction::run($user, $panel);
+        $url = IssueAdminLoginLinkAction::run($user, $panel, remember: (bool) $this->option('remember'));
 
         $this->components->info((string) __('capell-admin::login_links.command.created', [
             'email' => $email,

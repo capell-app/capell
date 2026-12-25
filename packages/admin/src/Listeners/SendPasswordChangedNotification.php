@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Listeners;
 
 use Capell\Admin\Notifications\PasswordChangedNotification;
+use Capell\Admin\Support\Users\AccountEmail;
 use Capell\Core\Support\Auth\TemporaryAdminPassword;
 use Illuminate\Database\Eloquent\Model;
 use Throwable;
@@ -27,7 +28,7 @@ final class SendPasswordChangedNotification
         }
 
         try {
-            $user->notify(new PasswordChangedNotification);
+            $user->notify(new PasswordChangedNotification()->locale(AccountEmail::locale($user)));
         } catch (Throwable $throwable) {
             report($throwable);
         }

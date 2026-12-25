@@ -25,7 +25,7 @@ final class IssueAdminLoginLinkAction
     use AsFake;
     use AsObject;
 
-    public function handle(Authenticatable $user, Panel $panel): string
+    public function handle(Authenticatable $user, Panel $panel, bool $remember = false): string
     {
         throw_unless(AdminLoginLinks::enabled(), LogicException::class, 'Admin sign-in links are turned off.');
         throw_if(AdminLoginLinks::refusalFor($user, $panel) instanceof AdminLoginLinkRefusal, LogicException::class, 'This person cannot sign in with a link.');
@@ -49,7 +49,7 @@ final class IssueAdminLoginLinkAction
         return URL::temporarySignedRoute(
             $panel->generateRouteName(SignInWithLink::ROUTE_NAME),
             $expiresAt,
-            ['user' => $userId, 'token' => $token],
+            ['user' => $userId, 'token' => $token, ...($remember ? ['remember' => 1] : [])],
         );
     }
 }

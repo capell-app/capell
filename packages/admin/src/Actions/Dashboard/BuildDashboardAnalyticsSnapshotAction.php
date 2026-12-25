@@ -25,9 +25,13 @@ use DateTimeInterface;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 
 final class BuildDashboardAnalyticsSnapshotAction
 {
+    /** Rollup values are stored as text, and PostgreSQL does not add text up. The metrics read here are whole counts. */
+    private const string ROLLUP_COUNT = 'CAST(value AS DECIMAL(38, 0))';
+
     public function __construct(private readonly ReadActivityRangeAction $range) {}
 
     public function handle(Authenticatable $actor, string $period, ?int $siteId = null, ?string $language = null): DashboardAnalyticsSnapshotData
@@ -364,7 +368,7 @@ final class BuildDashboardAnalyticsSnapshotAction
         if ($days > 1) {
             $rollups = $this->rollupQuery($actor, ActivityBucketsDailyMetricsCollector::PAGE_VIEWS_METRIC, $start, $todayStart, $siteId, $language)
                 ->select('day')
-                ->selectRaw('SUM(value) AS total_count')
+                ->selectRaw('SUM(' . self::ROLLUP_COUNT . ') AS total_count')
                 ->groupBy('day')
                 ->orderBy('day')
                 ->toBase()
@@ -379,7 +383,7 @@ final class BuildDashboardAnalyticsSnapshotAction
             if ($rawSearches instanceof Builder) {
                 $searchRollups = $this->rollupQuery($actor, ActivityBucketsDailyMetricsCollector::SEARCHES_METRIC, $start, $todayStart, $siteId, $language)
                     ->select('day')
-                    ->selectRaw('SUM(value) AS total_count')
+                    ->selectRaw('SUM(' . self::ROLLUP_COUNT . ') AS total_count')
                     ->groupBy('day')
                     ->orderBy('day')
                     ->toBase()
@@ -426,7 +430,8 @@ final class BuildDashboardAnalyticsSnapshotAction
 
     private function rollupSum(Authenticatable $actor, string $metric, CarbonImmutable $start, CarbonImmutable $end, ?int $siteId, ?string $language): int
     {
-        return (int) $this->rollupQuery($actor, $metric, $start, $end, $siteId, $language)->sum('value');
+        return (int) $this->rollupQuery($actor, $metric, $start, $end, $siteId, $language)
+            ->sum(DB::raw(self::ROLLUP_COUNT));
     }
 
     /** @return Builder<MetricDailyRollup> */

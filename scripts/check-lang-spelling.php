@@ -37,6 +37,7 @@ $reviewedPhrases = [
     'Organization for Security and Co-operation in Europe', // Official proper name.
     'License this software', // British imperative verb.
     'she licenses it', // British third-person verb.
+    'look colours colors fonts', // Words the admin search matches and never shows, in both spellings.
 ];
 $reviewedPattern = '/\b(?:' . implode('|', array_map(static fn (string $phrase): string => preg_quote($phrase, '/'), $reviewedPhrases)) . ')\b/u';
 // Hyphenated Capell package slugs and their class-style names are developer identifiers; an editor-facing value

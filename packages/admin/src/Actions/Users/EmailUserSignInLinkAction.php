@@ -8,6 +8,7 @@ use Capell\Admin\Actions\Auth\IssueAdminLoginLinkAction;
 use Capell\Admin\Notifications\AdminLoginLinkNotification;
 use Capell\Admin\Support\Auth\AccountLinkAddress;
 use Capell\Admin\Support\Auth\AdminLoginLinks;
+use Capell\Admin\Support\Users\AccountEmail;
 use Capell\Admin\Support\Users\UserAccountActionGuard;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -30,7 +31,8 @@ final class EmailUserSignInLinkAction
 
         $url = resolve(AccountLinkAddress::class)->trusted(IssueAdminLoginLinkAction::run($user, AdminLoginLinks::panel()));
 
-        $user->notify(new AdminLoginLinkNotification($url, (string) $actor->getAttribute('name')));
+        $notification = new AdminLoginLinkNotification($url, (string) $actor->getAttribute('name'));
+        $user->notify($user instanceof Model ? $notification->locale(AccountEmail::locale($user)) : $notification);
 
         if ($actor instanceof Model && $user instanceof Model) {
             activity('support')

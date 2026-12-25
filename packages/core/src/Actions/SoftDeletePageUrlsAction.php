@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace Capell\Core\Actions;
 
-use Capell\Core\Models\Page;
+use Capell\Core\Contracts\Pageable;
 use Capell\Core\Models\PageUrl;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Date;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
@@ -23,11 +24,15 @@ final class SoftDeletePageUrlsAction
     use AsFake;
     use AsObject;
 
-    public function handle(Page $page): int
+    /**
+     * @param  Model&Pageable<*>  $page
+     * @param  list<int>  $except  the keys of URLs that stay
+     */
+    public function handle(Model&Pageable $page, array $except = []): int
     {
         $deleted = 0;
 
-        foreach ($page->pageUrls()->get() as $pageUrl) {
+        foreach ($page->pageUrls()->whereKeyNot($except)->get() as $pageUrl) {
             $deletedAt = Date::now();
 
             while ($this->isTrashedAt($pageUrl, $deletedAt)) {
