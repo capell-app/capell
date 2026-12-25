@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Actions;
 
+use Capell\Admin\Support\Editor\StoredHtml\StoredHtmlDocument;
 use Capell\Core\Enums\ContentStructure;
-use Filament\Forms\Components\RichEditor\RichContentRenderer;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 
@@ -74,7 +74,7 @@ class MutateContentPresenterAction
             return $content;
         }
 
-        return RichContentRenderer::make($content)->toHtml();
+        return StoredHtmlDocument::toHtml($content);
     }
 
     private function normalizeEditorContentString(string $content): string

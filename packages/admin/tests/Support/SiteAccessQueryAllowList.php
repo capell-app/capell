@@ -7,6 +7,7 @@ namespace Capell\Admin\Tests\Support;
 use BezhanSalleh\FilamentShield\Support\Utils;
 use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Support\Auth\AdminLoginLinks;
+use Capell\Admin\Support\Editor\StoredHtml\StoredHtmlDocument;
 use Capell\Core\Enums\ExtensionHealthAlertSeverity;
 use Capell\Core\Enums\UrlTypeEnum;
 use Capell\Core\Facades\CapellCore;
@@ -109,6 +110,12 @@ final class SiteAccessQueryAllowList
             // including a trashed row or an owner outside the actor's current grants.
             // Scoping this existence check could delete another site's live files.
             'packages/admin/src/Actions/Media/UploadSiteMediaAction.php' => ['cleanAttempt|' . Media::class . '::query()->withTrashed()->useWritePdo()->whereKey($attempt->mediaId)->exists()'],
+            // Not a query: the text box's own reader of what is typed, which holds no records.
+            'packages/admin/src/Support/Editor/StoredHtml/StoredHtmlStateCast.php' => [
+                'get|parent::get($state)',
+                'get|parent::get(' . StoredHtmlDocument::class . '::loosen($state))',
+                'html|parent::get(' . StoredHtmlDocument::class . '::loosen($document))',
+            ],
             // Filament's navigation manager, not a model query: the override reads
             // the parent's registered groups before regrouping them.
             'packages/admin/src/Support/Navigation/WorkspaceNavigationManager.php' => ['get|parent::get()'],

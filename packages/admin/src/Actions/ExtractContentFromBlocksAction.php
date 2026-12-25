@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Actions;
 
-use Filament\Forms\Components\RichEditor\RichContentRenderer;
+use Capell\Admin\Support\Editor\StoredHtml\StoredHtmlDocument;
 use JsonSerializable;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
@@ -102,7 +102,7 @@ class ExtractContentFromBlocksAction
         }
 
         if (is_array($content) && ($content['type'] ?? null) === 'doc') {
-            return RichContentRenderer::make($content)->toHtml();
+            return StoredHtmlDocument::toHtml($content);
         }
 
         return null;

@@ -6,9 +6,13 @@ namespace Capell\Admin\Filament\Components\Forms\Editor;
 
 use Capell\Admin\Actions\GetTextImageLimitAction;
 use Capell\Admin\Filament\Components\Forms\Editor\Concerns\PublishesDraftImages;
+use Capell\Admin\Support\Editor\StoredHtml\StoredHtmlPlugin;
+use Capell\Admin\Support\Editor\StoredHtml\StoredHtmlStateCast;
 use Filament\Actions\Action;
 use Filament\Forms;
+use Filament\Forms\Components\RichEditor\StateCasts\RichEditorStateCast;
 use Filament\Forms\Components\RichEditor\ToolbarButtonGroup;
+use Filament\Schemas\Components\StateCasts\Contracts\StateCast;
 use Override;
 
 class RichEditor extends Forms\Components\RichEditor
@@ -24,7 +28,18 @@ class RichEditor extends Forms\Components\RichEditor
             ->textColors([])
             ->refuseLostImages()
             ->tools([ImageBox::tool()])
+            ->plugins([new StoredHtmlPlugin])
             ->extraAttributes(static fn (self $component): array => ImageBox::pastedPhotoAttributes($component), merge: true);
+    }
+
+    /** @return array<StateCast> */
+    #[Override]
+    public function getDefaultStateCasts(): array
+    {
+        return array_map(
+            fn (StateCast $cast): StateCast => $cast instanceof RichEditorStateCast ? new StoredHtmlStateCast($this) : $cast,
+            parent::getDefaultStateCasts(),
+        );
     }
 
     /** The largest photo that would really arrive, whichever of the site's limits is the smallest. */
