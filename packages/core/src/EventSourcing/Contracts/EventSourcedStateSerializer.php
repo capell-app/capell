@@ -26,7 +26,8 @@ interface EventSourcedStateSerializer
 
     /**
      * Rehydrate the model and its owned relations from a revision blob.
-     * Implementations MUST perform their writes inside a database transaction.
+     * Implementations MUST perform their writes inside a database transaction,
+     * and MUST leave a section that is missing from the blob as it is.
      *
      * @param  array<string, mixed>  $state
      */

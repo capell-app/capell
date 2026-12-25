@@ -509,7 +509,8 @@ final class EventSourcedHistoryRelationManager extends RelationManager
                 }
 
                 try {
-                    ApplyRollbackAction::run($page, $record->version);
+                    // The modal showed what the version leaves as it is, and when its words may never have been published.
+                    ApplyRollbackAction::run($page, $record->version, acceptPartial: true);
 
                     // The page editor reloads on this, so its form holds the
                     // restored content and a later save cannot write the old back.
