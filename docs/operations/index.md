@@ -2,7 +2,7 @@
 
 Use this section if you deploy, upgrade, or respond to incidents on an installed Capell site.
 
-The operations surface brings the pre-deployment checks together: Site Health reports on sites, languages, themes, migrations, queues, and public-output readiness. Where the optional optimiser is installed, administrators can see PageSpeed status alongside page operations. Upgrade runs retain durable records and state their rollback boundary, so an operator can distinguish a reversible application step from a database or infrastructure restore.
+Site Health shows whether the site is ready for visitors. Every upgrade keeps a record of its steps. A step that comes with its own undo can be reversed with `capell:rollback`; for anything else, restore a backup.
 
 | I need to...                                          | Read                                                     |
 | ----------------------------------------------------- | -------------------------------------------------------- |
@@ -101,7 +101,7 @@ Before upgrading production, check:
 
 Rollback behaviour depends on the app deploy platform and database backup strategy. Capell can record upgrade state, but it cannot replace infrastructure-level rollback.
 
-Use the [backup and restore runbook](backups.md) before production changes. Use the [upgrade runbook](upgrading.md) for durable run tracking, package compatibility, migrations, cache clearing, and post-upgrade checks. For a product-facing explanation of the feature, use [Durable Upgrade Operations](../platform/upgrade-operations.md).
+Use the [backup and restore runbook](backups.md) before production changes. Use the [upgrade runbook](upgrading.md) for durable run tracking, package compatibility, migrations, cache clearing, and post-upgrade checks. [Durable Upgrade Operations](../platform/upgrade-operations.md) describes how Capell runs and records an upgrade.
 
 ## Backup Health And Recovery Drills
 

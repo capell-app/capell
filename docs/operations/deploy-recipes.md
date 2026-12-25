@@ -1,6 +1,6 @@
 # Deploy recipes
 
-Use one order for every routine deploy on a server you manage. On Laravel Cloud, use [Deploy Capell on Laravel Cloud](deploy-on-laravel-cloud.md) instead: the Cloud runs the build and deploy steps for you and the release is immutable, so the commands below do not apply there. The Deployer recipe below was run on a new Capell application. The Forge and Ploi scripts use the same commands but were not run on those hosts, so check the result with `capell:doctor` on yours. Back up the database first. The server needs Node 20 or later and npm.
+Use one order for every routine deploy on a server you manage. On Laravel Cloud, use [Deploy Capell on Laravel Cloud](deploy-on-laravel-cloud.md) instead: the Cloud runs the build and deploy steps for you and the release is immutable, so the commands below do not apply there. The Deployer recipe below was run on a new Capell application. The Forge and Ploi scripts use the same commands but were not run on those hosts, so check the result with `capell:doctor` on yours. Back up the database first. The server needs npm and Node.js 20.19+ or 22.12+.
 
 ```bash
 composer install --no-dev --prefer-dist --optimize-autoloader --no-interaction

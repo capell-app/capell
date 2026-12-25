@@ -6,7 +6,7 @@ Capell is built as a package-based CMS foundation for Laravel. The host packages
 
 ## Capell in five minutes
 
-Take the About page you published in [Create your first page](create-your-first-page.md). Seven records made it appear:
+Take an About page made as in [Create your first page](create-your-first-page.md). Seven records make it appear:
 
 | Record | Your About page | Decides |
 | --- | --- | --- |
@@ -112,10 +112,10 @@ Capell uses host packages for shared contracts and optional packages for product
 
 | Capability         | Host package responsibility                                                                                                               | Optional package responsibility                                                                                                                                       |
 | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Page and URL model | `Core` owns sites, languages, pages, Page URLs, layouts, blueprints, themes, redirects, and shared settings.                              | Blog, Content Sections, URL Manager, and other packages add specialist content types or richer workflows.                                                              |
+| Page and URL model | `Core` owns sites, languages, pages, Page URLs, layouts, blueprints, themes, redirects, and shared settings.                              | Blog, Layout Builder, URL Manager, and other packages add specialist content types or richer workflows.                                                                |
 | Admin workspace    | `Admin` owns the Filament panel, core resources, policies, settings shell, extension surfaces, and dashboard slots.                       | Packages register resources, pages, widgets, settings, reports, schema extenders, and workflow actions.                                                               |
 | Public rendering   | `Frontend` owns request resolution, render context, public Blade/Livewire output, hooks, assets, cache headers, and public-output safety. | Themes, [HTML Cache](../architecture/page-cache.md), Frontend Authoring, SEO Suite, Site Discovery, Inertia, and widget packages add runtime behaviour.               |
-| Publishing         | Host pages have publishing dates, visibility checks, policies, and cache invalidation hooks.                                              | Publishing Studio adds workspaces, [approvals](../../packages/admin/docs/permissions-and-approval.md), scheduling, revisions, preview links, and workflow dashboards. |
+| Publishing         | Pages have publishing dates, a history with restore, and a private preview.                                                               | Publishing Studio adds workspaces, [approvals](../../packages/admin/docs/permissions-and-approval.md), publishing several pages together or at a chosen time, preview links that need no login, and rolling back a release. |
 | Recovery           | `Admin` provides the Recovery Center shell and contracts.                                                                                 | Migration Assistant owns export, import, media ingest, rollback reports, and package archive workflows.                                                               |
 | SEO and discovery  | Host models provide site/language URL foundations and canonical relationships.                                                            | SEO Suite, Site Discovery, URL Manager, and Search add metadata, sitemaps, robots, redirects, audits, and search.                                                     |
 
@@ -125,7 +125,7 @@ Optional packages extend the host surfaces rather than replacing them.
 
 Examples:
 
-- Foundation add-ons: Content Sections, blog, navigation, frontend authoring, HTML Cache, and Site Discovery
+- Foundation add-ons: Layout Builder, Blog, Navigation, Frontend Authoring, HTML Cache, and Site Discovery
 - Publishing workflow: Publishing Studio and preview tooling
 - `Capell Operations`: Migration Assistant, Diagnostics, Exception Reports, and Login Audit
 - `Capell Search & SEO`: SEO operations and site search

@@ -88,7 +88,7 @@ both URL fields unchanged.
 
 For example, undo a recent widget move in the editor; recover an interrupted page edit from private scratch; use persisted rollback when already-saved page content must return to an earlier version. These mechanisms have different scopes and are not interchangeable history stores.
 
-Source: [Layout Builder editor undo/redo](https://github.com/capell-app/capell-packages/blob/main/packages/layout-builder/src/Livewire/Filament/LayoutBuilder.php), [scratch storage](../../packages/core/src/Actions/EditorScratchDrafts/SaveEditorScratchDraftAction.php), [Admin scratch restoration](../../packages/admin/src/Filament/Resources/Pages/Pages/EditPage.php), and [rollback service](../../packages/core/src/EventSourcing/Rollback/RollbackService.php).
+Source: [Layout Builder editor undo/redo](https://github.com/capell-app/layout-builder/blob/main/src/Livewire/Filament/LayoutBuilder.php), [scratch storage](../../packages/core/src/Actions/EditorScratchDrafts/SaveEditorScratchDraftAction.php), [Admin scratch restoration](../../packages/admin/src/Filament/Resources/Pages/Pages/EditPage.php), and [rollback service](../../packages/core/src/EventSourcing/Rollback/RollbackService.php).
 
 Use the Actions instead of calling `RollbackService` from UI code:
 

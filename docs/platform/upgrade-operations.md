@@ -13,51 +13,18 @@ secondary_cta:
 
 ![Capell admin Upgrade page showing upgrade status, readiness checks and recent events](../images/generated/admin/upgrade-page.png)
 
-## Buyer Overview
+## What It Does
 
-Capell upgrades are designed for the way production Laravel sites actually run: sometimes from a deployment script, sometimes from a queue worker, sometimes from an admin screen, and sometimes manually over SSH when a server is locked down.
+Capell records every upgrade in the database: its status, a timeline of its steps, and why it failed if it did. You start one on the **Upgrade** page, which you open from the account menu with **Tools → Upgrade Capell**, or with `php artisan capell:upgrade`.
 
-The visible benefit is simple: every upgrade attempt has a status, a timeline, and a recovery path. Site owners can see whether an upgrade is queued, running, finished, failed, or needs a manual command. Developers still get the same stable `php artisan capell:upgrade` command they can put into deployment pipelines.
+The Upgrade page never runs Composer. Update the packages in your normal deployment first. After that, an upgrade from the admin goes like this:
 
-This matters for agencies and product teams because CMS upgrades usually fail in the messy middle: a queue worker is not running, a migration lock cannot be written, a package command was removed, or someone needs to know whether a dry run already happened. Capell records those moments instead of burying them in a web request or a lost terminal buffer.
+1. You preview it or start it.
+2. Capell checks whether the server can safely run it as a background job.
+3. If it can, the upgrade is queued. If it cannot, for example because the queue driver is `sync` or a table is missing, the page shows the exact command to run on the server.
+4. The timeline records each step: the checks, migrations, upgrade steps, and success or failure.
 
-## Commercial Positioning
-
-Headline:
-
-```text
-Upgrade Laravel CMS sites with a real operations trail.
-```
-
-Supporting copy:
-
-```text
-Capell keeps one upgrade command for developers and adds durable admin visibility for teams. Preview changes, queue safe updates, fall back to exact manual commands when the server cannot run background work, and review the timeline afterwards.
-```
-
-Useful feature bullets:
-
-- **Queue-first admin upgrades.** Admin actions create durable operations and queue them only when the server is ready.
-- **Manual fallback without guesswork.** If the queue driver is `sync`, locks are unavailable, or a required table is missing, Capell shows the exact artisan command to run on the server.
-- **Readable status for non-developers.** The Upgrades page shows current/last status, readiness checks, and recent events.
-- **Developer-safe command contract.** `php artisan capell:upgrade` stays the stable entry point for CLI, deployment, and manual recovery.
-- **Package-aware by design.** Tagged upgrade steps are preferred, while legacy manifest upgrade commands still run with warnings so package authors can migrate cleanly.
-
-Primary CTA target: `/demo`
-
-Secondary CTA target: `/docs/operations/upgrading`
-
-## What Visitors Should Understand
-
-Capell is not trying to run Composer from a browser. Composer package updates still belong in the normal deployment workflow. The feature here is the operational layer around Capell's upgrade pipeline:
-
-1. Preview or run an upgrade from the admin.
-2. Capell checks whether the server can safely run a background job.
-3. If ready, Capell creates a queued operation.
-4. If not ready, Capell creates a manual-required operation and shows the exact command.
-5. The operation timeline records readiness, queue, migration, step, upgrade task, legacy package command, version ledger, cache clear, success, and failure events.
-
-That gives non-technical stakeholders confidence that upgrades are not a black box, while developers keep control over the actual server-side execution.
+An upgrade from the admin does not clear the caches. Run `php artisan capell:runtime-refresh` on the server afterwards.
 
 ## For Developers And Operators
 

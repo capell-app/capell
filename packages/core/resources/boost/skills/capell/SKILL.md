@@ -38,7 +38,7 @@ Use this skill for Capell-specific architecture in your application. Keep contex
 - Table queries: `PageTableExtender::TAG`.
 - Lifecycle/subscribers: `CapellCore::subscriberManager()->subscribe(...)`.
 - Admin events: `AdminEventRegistry::register(...)`.
-- Blade hooks: `RenderHookRegistry::register(RenderHookLocation::X, ...)`.
+- Blade hooks: `RenderHookRegistry::register(RenderHookLocation::AfterTitle, ...)`.
 - Settings: `SettingsSchemaRegistry::register()` and `registerSettingsClass()`.
 - Cache dependencies: `CacheInvalidationRegistry::registerDependency()`.
 - Package-owned SiteSpec blocks: implement `SiteSpecApplier` and register it with `SiteSpecApplier::TAG`.

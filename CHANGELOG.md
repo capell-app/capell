@@ -8,6 +8,8 @@ the `Update Changelog` workflow.
 ## Unreleased
 
 - On MariaDB 11.6.2 and newer, what you type in the page form is kept when a colleague saves the same draft at the same moment, and the form names the colleague. It only said that the page may not be saved completely. Deleting a recovered copy at such a moment no longer ends in an error page.
+- **Upgrade docs** on the Upgrade page opens the steps for upgrading a site. It opened a page that described the feature.
+- The guides and the AI skills that come with Core match what the installer asks and does, and name packages, buttons, tables and classes that exist. Several offered Content Sections and Block Library, which are part of Layout Builder, or linked to a repository that readers cannot open.
 - `capell:extension-install` accepts an extension that is already installed, for example when its files were removed with another extension and came back. It says there is nothing to do and exits with success. For a package without files it names the `composer require` command.
 - An extension you add to a site is set up as well as installed, so Blog has its article type and its pages at once. If the setup does not finish, Capell says so instead of reporting success, Site Health names the extension, and the same command finishes it. An extension that was on the site before keeps its content as you left it. To run its setup on purpose, add `--include-installed --setup` to `capell:extension-install`.
 - Every queue worker command in the guides and the admin has `--memory=512`. With many extensions a worker could reach Laravel's own limit of 128 MB before its first job and stop after each one. `capell:doctor` warns when a worker is close to its limit.

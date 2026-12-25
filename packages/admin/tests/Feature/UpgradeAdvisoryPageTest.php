@@ -95,7 +95,8 @@ it('shows update and advisory notices in the upgrade center', function (): void 
         ->assertSeeText('1.5.0')
         ->assertSeeText(__('capell-admin::generic.estimated_impact'))
         ->assertSeeText(__('capell-admin::generic.release_notes'))
-        ->assertSeeText(__('capell-admin::generic.upgrade_guide'));
+        ->assertSeeText(__('capell-admin::generic.upgrade_guide'))
+        ->assertSee('href="https://docs.capell.app/core/operations/upgrading/"', false);
 });
 
 it('offers no check when the server configuration turns it off, and says so', function (): void {
