@@ -6,8 +6,10 @@ namespace Capell\Core\Actions\Upgrade;
 
 use Capell\Core\Data\VersionAudit;
 use Capell\Core\Models\UpgradeLogEntry;
+use Capell\Core\Models\UpgradeRun;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
+use Throwable;
 
 class AuditInstalledVersionsAction
 {
@@ -57,8 +59,27 @@ class AuditInstalledVersionsAction
             composerOnly: $composerOnly,
             ledgerOnly: $ledgerOnly,
             downgrades: $downgrades,
-            hasHistory: UpgradeLogEntry::query()->versionSnapshots()->exists(),
+            hasHistory: $this->hasUpgradeHistory(),
         );
+    }
+
+    /**
+     * A site that was never upgraded has an empty upgrade log and no upgrade that started. An upgrade that stopped
+     * part-way, or ran only its migrations or only its steps, records no version either: that site has a history
+     * whose versions are missing, and the audit must go on saying so.
+     */
+    private function hasUpgradeHistory(): bool
+    {
+        if (UpgradeLogEntry::query()->exists()) {
+            return true;
+        }
+
+        try {
+            return UpgradeRun::query()->where('dry_run', false)->whereNotNull('started_at')->exists();
+        } catch (Throwable) {
+            // A site from before upgrade runs were recorded has no such table, and so no run to find.
+            return false;
+        }
     }
 
     private function isComparableVersion(string $version): bool

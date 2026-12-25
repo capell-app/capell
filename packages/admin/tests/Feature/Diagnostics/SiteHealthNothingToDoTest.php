@@ -137,7 +137,9 @@ it('notes a server value it could not read, and lists the same value once it is 
 ]);
 
 it('still lists an opcache that is running out of room', function (string $setting, array $full): void {
-    expect(serverSettingRow('opcache', ['opcacheEnabled' => false])?->isNote())->toBeTrue()
+    expect(serverSettingRow('opcache', ['opcacheEnabled' => false, 'production' => false])?->isNote())->toBeTrue()
+        ->and(serverSettingRow('opcache', ['opcacheEnabled' => false])?->needsAttention())->toBeTrue()
+        ->and(serverSettingRow('opcache', ['opcacheEnabled' => false])?->remediation)->toContain('opcache.enable=1')
         ->and(serverSettingRow($setting, $full)?->needsAttention())->toBeTrue();
 })->with([
     ['opcache.memory_consumption', ['opcacheMemoryUsedBytes' => 250 * 1024 ** 2]],
