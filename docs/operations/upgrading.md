@@ -447,6 +447,8 @@ Update every Capell package in one step, as in the [standard flow](#standard-flo
 
 If the site keeps [stored pages](web-server.md), clear them after the upgrade, because they still hold the old line:
 
+<!-- capell-docs-commands: optional-package -->
+
 ```bash
 php artisan capell:html-cache:clear --process
 ```
