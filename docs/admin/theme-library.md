@@ -22,7 +22,7 @@ _The full workflow keeps discovery, customisation, preview, and activation in on
 | Section          | Source                                                                          | What admins do                                                                                           |
 | ---------------- | ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
 | Installed themes | `themes` records plus registered package definitions                            | Customise, preview, and apply a theme instance.                                                          |
-| Available themes | registered `ThemeDefinitionData` entries without a matching `themes.key` record | Create the missing theme with **New theme → Add installed package**.                                     |
+| Available themes | registered `ThemeDefinitionData` entries without a matching `themes.key` record | Use it from the Themes screen, or create it with **For developers → Add installed package**.             |
 | Pending installs | Marketplace install intents when the Marketplace table exists                   | See that a theme install is still waiting for Composer/deployment work.                                  |
 | Diagnostics      | `ValidateThemeDefinitionAction` output                                          | Find missing renderer, preset, section, asset, preview image, and parent-theme problems before applying. |
 
@@ -38,7 +38,7 @@ Theme table images prefer package definition data. The admin card image fallback
 
 ## Add Themes
 
-Use **New theme**. It offers two ways:
+To use a theme that is already there, choose **Use this theme** or **Preview**: Capell sets it up for you. **For developers** offers two more ways:
 
 - **Create custom theme** creates a theme of your own.
 - **Add installed package** creates a theme from a package that is already installed, or from a local `ThemeDefinitionData`. For a theme that is not installed yet, the same panel points to the Marketplace.

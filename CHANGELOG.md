@@ -7,6 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- **Themes** opens on the theme your visitors see now, shown with your own home page, and the other themes you can use below it. **Preview** walks through your own pages in another theme, for you alone, and **Use this theme** asks before it switches. The table, the checks and the package details are under **For developers**. The screen now needs the right to change themes; until now the right to see them was enough.
 - On MariaDB 11.6.2 and newer, what you type in the page form is kept when a colleague saves the same draft at the same moment, and the form names the colleague. It only said that the page may not be saved completely. Deleting a recovered copy at such a moment no longer ends in an error page.
 - **Upgrade docs** on the Upgrade page opens the steps for upgrading a site. It opened a page that described the feature.
 - The guides and the AI skills that come with Core match what the installer asks and does, and name packages, buttons, tables and classes that exist. Several offered Content Sections and Block Library, which are part of Layout Builder, or linked to a repository that readers cannot open.
