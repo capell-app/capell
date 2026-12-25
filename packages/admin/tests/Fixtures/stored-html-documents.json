@@ -31,6 +31,7 @@
                                         {
                                             "type": "paragraph",
                                             "attrs": {
+                                                "textAlign": "start",
                                                 "bareIn": "tableHeader"
                                             },
                                             "content": [
@@ -40,7 +41,11 @@
                                                 }
                                             ]
                                         }
-                                    ]
+                                    ],
+                                    "attrs": {
+                                        "colspan": 1,
+                                        "rowspan": 1
+                                    }
                                 },
                                 {
                                     "type": "tableHeader",
@@ -48,6 +53,7 @@
                                         {
                                             "type": "paragraph",
                                             "attrs": {
+                                                "textAlign": "start",
                                                 "bareIn": "tableHeader"
                                             },
                                             "content": [
@@ -57,7 +63,11 @@
                                                 }
                                             ]
                                         }
-                                    ]
+                                    ],
+                                    "attrs": {
+                                        "colspan": 1,
+                                        "rowspan": 1
+                                    }
                                 }
                             ]
                         },
@@ -70,6 +80,7 @@
                                         {
                                             "type": "paragraph",
                                             "attrs": {
+                                                "textAlign": "start",
                                                 "bareIn": "tableCell"
                                             },
                                             "content": [
@@ -79,7 +90,11 @@
                                                 }
                                             ]
                                         }
-                                    ]
+                                    ],
+                                    "attrs": {
+                                        "colspan": 1,
+                                        "rowspan": 1
+                                    }
                                 },
                                 {
                                     "type": "tableCell",
@@ -87,6 +102,7 @@
                                         {
                                             "type": "paragraph",
                                             "attrs": {
+                                                "textAlign": "start",
                                                 "bareIn": "tableCell"
                                             },
                                             "content": [
@@ -96,7 +112,11 @@
                                                 }
                                             ]
                                         }
-                                    ]
+                                    ],
+                                    "attrs": {
+                                        "colspan": 1,
+                                        "rowspan": 1
+                                    }
                                 }
                             ]
                         }
@@ -110,7 +130,8 @@
                 {
                     "type": "heading",
                     "attrs": {
-                        "level": 3
+                        "level": 3,
+                        "textAlign": "start"
                     },
                     "content": [
                         {
@@ -121,21 +142,17 @@
                 },
                 {
                     "type": "table",
-                    "attrs": {},
                     "content": [
                         {
                             "type": "tableRow",
                             "content": [
                                 {
                                     "type": "tableHeader",
-                                    "attrs": {
-                                        "colspan": 1,
-                                        "rowspan": 1
-                                    },
                                     "content": [
                                         {
                                             "type": "paragraph",
                                             "attrs": {
+                                                "textAlign": "start",
                                                 "bareIn": "tableHeader"
                                             },
                                             "content": [
@@ -145,18 +162,19 @@
                                                 }
                                             ]
                                         }
-                                    ]
-                                },
-                                {
-                                    "type": "tableHeader",
+                                    ],
                                     "attrs": {
                                         "colspan": 1,
                                         "rowspan": 1
-                                    },
+                                    }
+                                },
+                                {
+                                    "type": "tableHeader",
                                     "content": [
                                         {
                                             "type": "paragraph",
                                             "attrs": {
+                                                "textAlign": "start",
                                                 "bareIn": "tableHeader"
                                             },
                                             "content": [
@@ -166,7 +184,11 @@
                                                 }
                                             ]
                                         }
-                                    ]
+                                    ],
+                                    "attrs": {
+                                        "colspan": 1,
+                                        "rowspan": 1
+                                    }
                                 }
                             ]
                         },
@@ -175,14 +197,11 @@
                             "content": [
                                 {
                                     "type": "tableCell",
-                                    "attrs": {
-                                        "colspan": 1,
-                                        "rowspan": 1
-                                    },
                                     "content": [
                                         {
                                             "type": "paragraph",
                                             "attrs": {
+                                                "textAlign": "start",
                                                 "bareIn": "tableCell"
                                             },
                                             "content": [
@@ -192,18 +211,19 @@
                                                 }
                                             ]
                                         }
-                                    ]
-                                },
-                                {
-                                    "type": "tableCell",
+                                    ],
                                     "attrs": {
                                         "colspan": 1,
                                         "rowspan": 1
-                                    },
+                                    }
+                                },
+                                {
+                                    "type": "tableCell",
                                     "content": [
                                         {
                                             "type": "paragraph",
                                             "attrs": {
+                                                "textAlign": "start",
                                                 "bareIn": "tableCell"
                                             },
                                             "content": [
@@ -213,7 +233,11 @@
                                                 }
                                             ]
                                         }
-                                    ]
+                                    ],
+                                    "attrs": {
+                                        "colspan": 1,
+                                        "rowspan": 1
+                                    }
                                 }
                             ]
                         }
@@ -223,7 +247,7 @@
         }
     },
     "list": {
-        "html": "<p>Open</p><ul><li>Monday<ul><li>Morning</li></ul></li><li>Tuesday</li></ul>",
+        "html": "<p>Open</p><ul><li>Monday<ol><li>Morning</li></ol></li><li>Tuesday</li></ul>",
         "from": "Morning",
         "to": "Evening",
         "document": {
@@ -250,6 +274,7 @@
                                 {
                                     "type": "paragraph",
                                     "attrs": {
+                                        "textAlign": "start",
                                         "bareIn": "listItem"
                                     },
                                     "content": [
@@ -260,7 +285,7 @@
                                     ]
                                 },
                                 {
-                                    "type": "bulletList",
+                                    "type": "orderedList",
                                     "content": [
                                         {
                                             "type": "listItem",
@@ -268,6 +293,7 @@
                                                 {
                                                     "type": "paragraph",
                                                     "attrs": {
+                                                        "textAlign": "start",
                                                         "bareIn": "listItem"
                                                     },
                                                     "content": [
@@ -279,7 +305,10 @@
                                                 }
                                             ]
                                         }
-                                    ]
+                                    ],
+                                    "attrs": {
+                                        "start": 1
+                                    }
                                 }
                             ]
                         },
@@ -289,6 +318,7 @@
                                 {
                                     "type": "paragraph",
                                     "attrs": {
+                                        "textAlign": "start",
                                         "bareIn": "listItem"
                                     },
                                     "content": [
@@ -309,7 +339,9 @@
             "content": [
                 {
                     "type": "paragraph",
-                    "attrs": {},
+                    "attrs": {
+                        "textAlign": "start"
+                    },
                     "content": [
                         {
                             "type": "text",
@@ -319,15 +351,14 @@
                 },
                 {
                     "type": "bulletList",
-                    "attrs": {},
                     "content": [
                         {
                             "type": "listItem",
-                            "attrs": {},
                             "content": [
                                 {
                                     "type": "paragraph",
                                     "attrs": {
+                                        "textAlign": "start",
                                         "bareIn": "listItem"
                                     },
                                     "content": [
@@ -338,16 +369,15 @@
                                     ]
                                 },
                                 {
-                                    "type": "bulletList",
-                                    "attrs": {},
+                                    "type": "orderedList",
                                     "content": [
                                         {
                                             "type": "listItem",
-                                            "attrs": {},
                                             "content": [
                                                 {
                                                     "type": "paragraph",
                                                     "attrs": {
+                                                        "textAlign": "start",
                                                         "bareIn": "listItem"
                                                     },
                                                     "content": [
@@ -359,17 +389,20 @@
                                                 }
                                             ]
                                         }
-                                    ]
+                                    ],
+                                    "attrs": {
+                                        "start": 1
+                                    }
                                 }
                             ]
                         },
                         {
                             "type": "listItem",
-                            "attrs": {},
                             "content": [
                                 {
                                     "type": "paragraph",
                                     "attrs": {
+                                        "textAlign": "start",
                                         "bareIn": "listItem"
                                     },
                                     "content": [
@@ -396,6 +429,7 @@
                 {
                     "type": "paragraph",
                     "attrs": {
+                        "textAlign": "start",
                         "bareIn": "table"
                     },
                     "content": [
@@ -417,6 +451,7 @@
                                         {
                                             "type": "paragraph",
                                             "attrs": {
+                                                "textAlign": "start",
                                                 "bareIn": "tableCell"
                                             },
                                             "content": [
@@ -426,7 +461,11 @@
                                                 }
                                             ]
                                         }
-                                    ]
+                                    ],
+                                    "attrs": {
+                                        "colspan": 1,
+                                        "rowspan": 1
+                                    }
                                 }
                             ]
                         }
@@ -440,6 +479,7 @@
                 {
                     "type": "paragraph",
                     "attrs": {
+                        "textAlign": "start",
                         "bareIn": "table"
                     },
                     "content": [
@@ -451,21 +491,17 @@
                 },
                 {
                     "type": "table",
-                    "attrs": {},
                     "content": [
                         {
                             "type": "tableRow",
                             "content": [
                                 {
                                     "type": "tableCell",
-                                    "attrs": {
-                                        "colspan": 1,
-                                        "rowspan": 1
-                                    },
                                     "content": [
                                         {
                                             "type": "paragraph",
                                             "attrs": {
+                                                "textAlign": "start",
                                                 "bareIn": "tableCell"
                                             },
                                             "content": [
@@ -475,7 +511,11 @@
                                                 }
                                             ]
                                         }
-                                    ]
+                                    ],
+                                    "attrs": {
+                                        "colspan": 1,
+                                        "rowspan": 1
+                                    }
                                 }
                             ]
                         }
@@ -512,6 +552,7 @@
                                 {
                                     "type": "paragraph",
                                     "attrs": {
+                                        "textAlign": "start",
                                         "bareIn": "detailsContent"
                                     },
                                     "content": [
@@ -532,11 +573,9 @@
             "content": [
                 {
                     "type": "details",
-                    "attrs": {},
                     "content": [
                         {
                             "type": "detailsSummary",
-                            "attrs": {},
                             "content": [
                                 {
                                     "type": "text",
@@ -553,6 +592,7 @@
                                 {
                                     "type": "paragraph",
                                     "attrs": {
+                                        "textAlign": "start",
                                         "bareIn": "detailsContent"
                                     },
                                     "content": [
@@ -594,6 +634,7 @@
                         {
                             "type": "paragraph",
                             "attrs": {
+                                "textAlign": "start",
                                 "bareIn": "blockquote"
                             },
                             "content": [
@@ -612,7 +653,9 @@
             "content": [
                 {
                     "type": "paragraph",
-                    "attrs": {},
+                    "attrs": {
+                        "textAlign": "start"
+                    },
                     "content": [
                         {
                             "type": "text",
@@ -622,11 +665,11 @@
                 },
                 {
                     "type": "blockquote",
-                    "attrs": {},
                     "content": [
                         {
                             "type": "paragraph",
                             "attrs": {
+                                "textAlign": "start",
                                 "bareIn": "blockquote"
                             },
                             "content": [
@@ -651,6 +694,7 @@
                 {
                     "type": "paragraph",
                     "attrs": {
+                        "textAlign": "start",
                         "bareIn": "doc"
                     },
                     "content": [
@@ -693,6 +737,7 @@
                 {
                     "type": "paragraph",
                     "attrs": {
+                        "textAlign": "start",
                         "bareIn": "doc"
                     },
                     "content": [
@@ -705,7 +750,8 @@
                 {
                     "type": "heading",
                     "attrs": {
-                        "level": 2
+                        "level": 2,
+                        "textAlign": "start"
                     },
                     "content": [
                         {
@@ -716,7 +762,9 @@
                 },
                 {
                     "type": "paragraph",
-                    "attrs": {},
+                    "attrs": {
+                        "textAlign": "start"
+                    },
                     "content": [
                         {
                             "type": "text",

@@ -809,7 +809,10 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             return;
         }
 
-        if ($this->withoutEmptySettings($value) === $this->withoutEmptySettings(data_get($this->data, $key))) {
+        // Looked at inside a block, so that the settings of one block compare as they do in a whole text.
+        $inBlock = fn (mixed $sent): mixed => $this->withoutEmptySettings([Str::afterLast($key, '.') => $sent]);
+
+        if ($inBlock($value) === $inBlock(data_get($this->data, $key))) {
             $this->unchangedFields[$key] = true;
         }
     }
@@ -2418,6 +2421,11 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         // An empty text is stored without its paragraph, and the text editor always shows one.
         if (in_array($value['type'] ?? null, ['doc', 'paragraph'], true) && blank($kept['content'] ?? null)) {
             return null;
+        }
+
+        // The text editor writes settings on every block, also where none of them is filled in.
+        if (($kept['attrs'] ?? null) === []) {
+            unset($kept['attrs']);
         }
 
         if (! array_is_list($value)) {

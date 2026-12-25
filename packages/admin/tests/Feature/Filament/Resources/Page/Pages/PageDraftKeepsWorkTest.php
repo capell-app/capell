@@ -211,6 +211,29 @@ it('starts no draft when the text editor sends an image back unchanged, and does
     expect(PageDraft::query()->count())->toBe(1);
 });
 
+it('starts no draft when the text editor sends an imported table and list back with their usual settings', function (): void {
+    [$page, $translation] = draftImagePage();
+    $translation->update(['content' => '<table><tbody><tr><td>Bun</td></tr></tbody></table><ul><li>One</li></ul><ol><li>Two</li></ol>']);
+    $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
+    $path = contentPath($translation);
+    $empty = ['stored' => null, 'bareIn' => null];
+
+    foreach ([
+        '.content.0.attrs' => $empty,
+        '.content.0.content.0.content.0.attrs' => ['colspan' => 1, 'rowspan' => 1, 'colwidth' => null],
+        '.content.0.content.0.content.0.content.0.attrs' => ['bareIn' => 'tableCell', 'stored' => null, 'textAlign' => 'start'],
+        '.content.1.attrs' => $empty,
+        '.content.1.content.0.attrs' => $empty,
+        '.content.2.attrs' => ['start' => 1, 'type' => null, ...$empty],
+    ] as $block => $settings) {
+        $editor->set($path . $block, $settings);
+        expect(PageDraft::query()->count())->toBe(0, $block);
+    }
+
+    $editor->set($path . '.content.0.content.0.content.0.content.0.content.0.text', 'Roll');
+    expect(PageDraft::query()->count())->toBe(1);
+});
+
 it('keeps an edit that reaches the server together with an image sent back unchanged', function (): void {
     [$page, $translation] = draftImagePage();
     $translation->update(['content' => '<p>Text</p><img src="https://example.test/door.jpg" alt="A red door">']);

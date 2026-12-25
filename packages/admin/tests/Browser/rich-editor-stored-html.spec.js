@@ -84,17 +84,19 @@ async function openEditor(page, document) {
     return complaints
 }
 
-/** The state that would be saved, without the attributes the editor leaves empty. */
-const savedState = (page) =>
-    page.evaluate(() =>
-        JSON.parse(
-            JSON.stringify(window.component.state, (key, value) =>
-                value === null || (key === 'textAlign' && value === 'start')
-                    ? undefined
-                    : value,
-            ),
+/** A document without its empty settings, as EditPage compares what the browser sends back. */
+const filled = (document) =>
+    JSON.parse(
+        JSON.stringify(document, (key, value) =>
+            value === null || (key === 'attrs' && !hasSettings(value))
+                ? undefined
+                : value,
         ),
     )
+const hasSettings = (attributes) =>
+    Object.values(attributes).some((value) => value !== null)
+const savedState = async (page) =>
+    filled(await page.evaluate(() => window.component.state))
 
 for (const [name, piece] of Object.entries(fixture)) {
     test(`a click and typing change only the word clicked: ${name}`, async ({
@@ -110,6 +112,15 @@ for (const [name, piece] of Object.entries(fixture)) {
             piece.document,
         )
 
+        // After a save the editor sends the whole text back. That must read as the same text.
+        expect(
+            filled(
+                await page.evaluate(() =>
+                    window.component.getEditor().getJSON(),
+                ),
+            ),
+        ).toEqual(filled(piece.document))
+
         const answer = page.locator('#editor [data-type="details"] > button')
         if (await answer.count()) {
             await answer.click()
@@ -118,7 +129,7 @@ for (const [name, piece] of Object.entries(fixture)) {
         await word.click({ clickCount: 3 })
         await page.keyboard.type(piece.to)
 
-        await expect.poll(() => savedState(page)).toEqual(piece.edited)
+        await expect.poll(() => savedState(page)).toEqual(filled(piece.edited))
 
         await page.keyboard.press('ControlOrMeta+z')
         await expect(page.locator('#editor')).not.toContainText(piece.to)

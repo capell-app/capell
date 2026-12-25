@@ -7,7 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
-- What you type in a table, quote, column or question that was imported lands where you clicked. It could land in the heading above and go live with it. A text you save without changing it is stored exactly as it was, with its classes, captions and videos, and a caption can be edited as the line above its table. Run `php artisan filament:assets` after updating, as with every update of the admin.
+- What you type in a table, quote, column or question that was imported lands where you clicked. It could land in the heading above and go live with it. A text you save without changing it is stored exactly as it was, with its classes, captions and videos, and a caption can be edited as the line above its table. A page with a table no longer says "Draft saved, not live" right after you publish it. Run `php artisan filament:assets` after updating, as with every update of the admin.
 - What you type in the page editor is kept while the database is busy. The save is tried again a few times. If that does not help, the editor says that the page was not published, your words stay in the box and in your draft, and it goes on trying to keep them. "Published" is said only for what visitors see, and the message goes once you type on.
 - "Not saved" on a site, layout, media or settings form goes once that form is saved. It stayed until somebody closed it.
 - Words typed in a language you just added stay when the first save of that language comes back. The ones typed during that save were lost.

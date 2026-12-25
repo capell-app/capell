@@ -29,6 +29,14 @@ final class StoredHtmlDocument
 
     private const array LISTS = ['bulletList', 'orderedList'];
 
+    /** What the browser writes on every such block. Text that lacks it would count as edited once it comes back. */
+    private const array DEFAULTS = [
+        'tableCell' => ['colspan' => 1, 'rowspan' => 1],
+        'tableHeader' => ['colspan' => 1, 'rowspan' => 1],
+        'orderedList' => ['start' => 1],
+        'paragraph' => ['textAlign' => 'start'],
+    ];
+
     /**
      * @param  EditorNode  $document
      * @return EditorNode
@@ -116,6 +124,10 @@ final class StoredHtmlDocument
 
         if (! is_string($type) || in_array($type, self::INLINE, true)) {
             return [$node];
+        }
+
+        if (isset(self::DEFAULTS[$type])) {
+            $node['attrs'] = [...self::DEFAULTS[$type], ...self::attributes($node)];
         }
 
         if ($type === 'table') {
@@ -307,10 +319,9 @@ final class StoredHtmlDocument
         // The parent still has to read where this node was added; nothing else needs these.
         $attributes = array_diff_key(self::attributes($node), [self::STORED => true]);
 
-        foreach (['colspan', 'rowspan'] as $span) {
-            // The browser writes a span of one on every cell.
-            if (in_array($attributes[$span] ?? null, [1, '1'], true)) {
-                unset($attributes[$span]);
+        foreach (self::DEFAULTS[$node['type'] ?? ''] ?? [] as $name => $default) {
+            if (in_array($attributes[$name] ?? null, [$default, (string) $default], true)) {
+                unset($attributes[$name]);
             }
         }
 
@@ -345,7 +356,7 @@ final class StoredHtmlDocument
      */
     private static function added(string $type, string $parent, array $content = []): array
     {
-        return ['type' => $type, 'attrs' => [self::BARE_IN => $parent], 'content' => $content];
+        return ['type' => $type, 'attrs' => [...self::DEFAULTS[$type] ?? [], self::BARE_IN => $parent], 'content' => $content];
     }
 
     /**
