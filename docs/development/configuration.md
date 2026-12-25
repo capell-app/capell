@@ -358,7 +358,7 @@ Marketplace installs do not use `QUEUE_CONNECTION`. They are pinned to
 with no error. Run a worker that names the queue, and allow enough time for Composer:
 
 ```bash
-php artisan queue:work database --queue=capell-marketplace --timeout=900
+php artisan queue:work database --queue=capell-marketplace --timeout=900 --memory=512
 ```
 
 If you set this connection to `sync`, the Composer install runs inside the web request

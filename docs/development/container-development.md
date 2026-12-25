@@ -300,7 +300,7 @@ services:
 
   worker:
     <<: *app
-    command: php artisan queue:work --sleep=1 --tries=3 --timeout=90
+    command: php artisan queue:work --sleep=1 --tries=3 --timeout=90 --memory=512
 
   scheduler:
     <<: *app

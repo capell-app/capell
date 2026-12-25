@@ -148,7 +148,7 @@ The managed queue needs no worker configuration. Capell's jobs run on it.
 
 Marketplace installs use their own queue (see [Going live](going-live.md#queue-worker)). On an immutable release they are refused anyway, because they run Composer.
 
-If you use a worker cluster instead of a managed queue, run `php artisan queue:work` on it and set `QUEUE_CONNECTION` to match.
+If you use a worker cluster instead of a managed queue, run `php artisan queue:work --memory=512` on it and set `QUEUE_CONNECTION` to match.
 
 **From the Laravel Cloud documentation:** [Queues](https://laravel.com/cloud/docs/queues), [Workers](https://laravel.com/cloud/docs/workers).
 

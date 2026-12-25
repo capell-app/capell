@@ -370,11 +370,11 @@ it('prints the queue worker command when a queued operation goes unclaimed', fun
     $widget = new MarketplaceInstallOperationsFilamentWidget;
 
     expect($widget->isAwaitingQueueWorker($stalled))->toBeTrue()
-        ->and($widget->queueWorkerCommand())->toBe('php artisan queue:work redis --queue=capell-operations');
+        ->and($widget->queueWorkerCommand())->toBe('php artisan queue:work redis --queue=capell-operations --memory=512');
 
     Livewire::test(MarketplaceInstallOperationsFilamentWidget::class)
         ->assertSeeHtml('data-capell-marketplace-queued-stale="' . $stalled->getKey() . '"')
-        ->assertSee('php artisan queue:work redis --queue=capell-operations')
+        ->assertSee('php artisan queue:work redis --queue=capell-operations --memory=512')
         ->assertSee(__('capell-marketplace::marketplace.operations.queued_stale_body'));
 });
 

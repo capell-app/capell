@@ -36,6 +36,11 @@ final class QueueWorkerCheck extends AbstractDoctorCheck
 
     public const string STATE_STOPPED = 'stopped';
 
+    public const string STATE_SHORT_OF_MEMORY = 'short_of_memory';
+
+    /** Laravel stops a worker at its limit after the job it is running, so a job needs this much room under it. */
+    private const int ROOM_FOR_A_JOB_MB = 32;
+
     public function __construct(
         private readonly Application $application,
         private readonly SchedulerHeartbeat $schedulerHeartbeat,
@@ -104,6 +109,19 @@ final class QueueWorkerCheck extends AbstractDoctorCheck
         ];
 
         if ($staleQueues === [] && $waiting === [] && $unknown === []) {
+            $short = $this->shortOfMemory($queues);
+
+            if ($short !== []) {
+                return new DoctorCheckResultData(
+                    label: $label,
+                    passed: false,
+                    message: $this->text(__('capell-core::health.queue_worker.memory', ['queues' => implode(', ', $short)])),
+                    remediation: $this->text(__('capell-core::health.queue_worker.memory_remediation')),
+                    severity: $this->severity(),
+                    evidence: ['state' => self::STATE_SHORT_OF_MEMORY, ...$evidence, 'short_of_memory' => $short],
+                );
+            }
+
             return $schedulerRunning
                 ? $this->passed($label, self::STATE_HEALTHY, $this->text(__('capell-core::health.queue_worker.healthy', ['queues' => implode(', ', $evidence['queues'])])), $evidence)
                 : $this->passed($label, self::STATE_SCHEDULER_STOPPED, $this->text(__('capell-core::health.queue_worker.scheduler_stopped')), $evidence);
@@ -137,6 +155,25 @@ final class QueueWorkerCheck extends AbstractDoctorCheck
             severity: $this->severity(),
             evidence: ['state' => self::STATE_STOPPED, ...$evidence],
         );
+    }
+
+    /**
+     * @param  list<array{connection: string, queue: string}>  $queues
+     * @return list<string> each queue whose worker is close to its limit, with what it holds
+     */
+    private function shortOfMemory(array $queues): array
+    {
+        $short = [];
+
+        foreach ($queues as $monitored) {
+            $memory = $this->queueHeartbeat->memory($monitored['connection'], $monitored['queue']);
+
+            if ($memory !== null && $memory['limit'] - $memory['used'] < self::ROOM_FOR_A_JOB_MB) {
+                $short[] = sprintf('%s (%d of %d MB)', QueueHeartbeat::displayName($monitored['connection'], $monitored['queue']), $memory['used'], $memory['limit']);
+            }
+        }
+
+        return $short;
     }
 
     /**
