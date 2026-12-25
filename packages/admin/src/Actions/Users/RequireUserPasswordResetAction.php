@@ -6,6 +6,7 @@ namespace Capell\Admin\Actions\Users;
 
 use Capell\Admin\Notifications\AdminPasswordResetNotification;
 use Capell\Admin\Support\Auth\AccountLinkAddress;
+use Capell\Admin\Support\Users\AccountEmail;
 use Capell\Admin\Support\Users\UserAccountActionGuard;
 use Filament\Facades\Filament;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -41,7 +42,7 @@ final class RequireUserPasswordResetAction
         // depend on the password hash, so the link still works once the old password is replaced.
         $user->notify(new AdminPasswordResetNotification(
             resolve(AccountLinkAddress::class)->trusted(Filament::getResetPasswordUrl($token, $user)),
-        ));
+        )->locale(AccountEmail::locale($user)));
 
         $user->forceFill(['password' => Hash::make(Str::random(64))])->saveQuietly();
 

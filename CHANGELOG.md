@@ -7,6 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- An email about somebody's account (invitation, two-factor reminder, sign-in link, password reset, password changed) goes out in the site's own language when the reader has chosen none. It used the language of the person who sent it.
 - Saving a theme keeps the stored settings that the theme form does not show: header and footer colours, dividers, the sticky header, the dark mode switch, the colour list and the fonts chosen in setup. One save used to delete them.
 - Unsaved changes in the page form no longer disappear after seven days. They stay until they are published or deleted.
 - **A page has one draft, shared by the people who may publish it.** The page form opens on it, says that it is a draft and not the live page, and names who saved it. Publishing puts everything in the draft live at once, or nothing. When two people change the same draft, both keep their words, and nothing replaces a newer live page before you agree to it. When somebody drops the draft, or restores older words of their own over it, everybody else who wrote in it keeps a copy of the words. Somebody whose changes wait for a review still keeps their own.
