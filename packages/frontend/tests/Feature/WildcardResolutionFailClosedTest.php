@@ -12,6 +12,8 @@ use Capell\Core\Models\SiteDomain;
 use Capell\Frontend\Actions\ResolvePublicPageRequestAction;
 use Capell\Frontend\Data\PageResolutionData;
 use Capell\Frontend\Data\PublicPageResolutionInputData;
+use Capell\Frontend\Tests\Fixtures\Models\DatedPage;
+use Illuminate\Database\Eloquent\Relations\Relation;
 
 /**
  * Regression coverage for the soft-200 fail-open in the wildcard page resolver.
@@ -139,4 +141,68 @@ it('404s a deep path under a plain non-wildcard page', function (): void {
     $result = failClosedResolve($site, $language, '/parent/deep/nonsense');
 
     expect($result->isErrorPage)->toBeTrue();
+});
+
+it('answers a path below a page that takes parameters at every depth it looks at', function (string $address, string $requested): void {
+    [$site, $language] = failClosedSite();
+    $page = failClosedPage($site, $language, $address, ['date' => UrlParamTypeEnum::String->value]);
+
+    $result = failClosedResolve($site, $language, $requested);
+
+    expect($result->isErrorPage)->toBeFalse()
+        ->and($result->page?->getKey())->toBe($page->getKey())
+        ->and($result->params)->toBe(['date' => '2027-05-01']);
+})->with([
+    'top level' => ['/talk', '/talk/2027-05-01'],
+    'second level' => ['/events/talk', '/events/talk/2027-05-01'],
+    'third level' => ['/town/events/talk', '/town/events/talk/2027-05-01'],
+]);
+
+it('404s a path below a page without parameters, however deep the page is', function (string $address): void {
+    [$site, $language] = failClosedSite();
+    failClosedPage($site, $language, $address, null);
+
+    expect(failClosedResolve($site, $language, $address . '/anything')->isErrorPage)->toBeTrue();
+})->with(['/about', '/about/team', '/about/team/people']);
+
+it('lets the nearest page that takes parameters answer, and passes over one that takes none', function (): void {
+    [$site, $language] = failClosedSite();
+    $far = failClosedPage($site, $language, '/events/*', ['slug' => UrlParamTypeEnum::String->value]);
+    $near = failClosedPage($site, $language, '/events/talk', ['date' => UrlParamTypeEnum::String->value]);
+    failClosedPage($site, $language, '/events/plain', null);
+
+    expect(failClosedResolve($site, $language, '/events/talk/2027-05-01')->page?->getKey())->toBe($near->getKey())
+        ->and(failClosedResolve($site, $language, '/events/plain/2027-05-01')->page?->getKey())->toBe($far->getKey());
+});
+
+it('404s a path below a draft, a closed page or a page of a disabled type', function (Closure $close): void {
+    [$site, $language] = failClosedSite();
+    $page = failClosedPage($site, $language, '/events/talk', ['date' => UrlParamTypeEnum::String->value]);
+    $close($page);
+
+    expect(failClosedResolve($site, $language, '/events/talk/2027-05-01')->isErrorPage)->toBeTrue();
+})->with([
+    'draft' => [fn (Page $page): bool => $page->forceFill(['visible_from' => now()->addYear()])->save()],
+    'closed' => [fn (Page $page): bool => $page->forceFill(['visible_until' => now()->subDay()])->save()],
+    'disabled type' => [fn (Page $page): bool => $page->blueprint->forceFill(['status' => false])->save()],
+]);
+
+it('asks a page that knows its own paths, and loads one that has no featured image', function (): void {
+    [$site, $language] = failClosedSite();
+    $page = failClosedPage($site, $language, '/events/talk', ['date' => UrlParamTypeEnum::String->value]);
+    $morphMap = Relation::morphMap();
+    Relation::morphMap(['page' => DatedPage::class]);
+
+    try {
+        $held = failClosedResolve($site, $language, '/events/talk/' . DatedPage::DATE);
+        $notHeld = failClosedResolve($site, $language, '/events/talk/2027-05-02');
+        $tooDeep = failClosedResolve($site, $language, '/events/talk/' . DatedPage::DATE . '/more');
+    } finally {
+        Relation::morphMap($morphMap, merge: false);
+    }
+
+    expect($held->page)->toBeInstanceOf(DatedPage::class)
+        ->and($held->page?->getKey())->toBe($page->getKey())
+        ->and($notHeld->page)->not->toBeInstanceOf(DatedPage::class)
+        ->and($tooDeep->page)->not->toBeInstanceOf(DatedPage::class);
 });

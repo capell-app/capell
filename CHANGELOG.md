@@ -7,6 +7,10 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- An address below a page that takes parameters, such as `/events/open-day/2027-05-01`, opens at any depth. It answered "Page not found" unless the page was at the top level. A page without parameters still answers 404 there, and so does a draft or a page that is no longer published.
+- A package's page-like record can say which addresses below its own exist, with the new `Capell\Core\Contracts\AnswersPathsBelow`. Any other address below it is not found.
+- A package's page-like record without a featured image no longer ends a request in a server error.
+- The editor of an article, or of another record that is not a page, no longer offers **Convert to content blocks**, which could only fail there.
 - Unsaved changes in the page form no longer disappear after seven days. They stay until they are published or deleted.
 - **A page has one draft, shared by the people who may publish it.** The page form opens on it, says that it is a draft and not the live page, and names who saved it. Publishing puts everything in the draft live at once, or nothing. When two people change the same draft, both keep their words, and nothing replaces a newer live page before you agree to it. When somebody drops the draft, or restores older words of their own over it, everybody else who wrote in it keeps a copy of the words. Somebody whose changes wait for a review still keeps their own.
 - **Upgrade note:** publish or copy unpublished page changes before you go back to an earlier release. That release does not show the shared drafts, and its nightly clean-up deletes pictures that only a draft uses.

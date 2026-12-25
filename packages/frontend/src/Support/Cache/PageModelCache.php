@@ -339,7 +339,6 @@ final class PageModelCache
             // `translations` must travel with `pageUrls`: public Blade may only read hydrated
             // relations (PublicViewQueryGuard). Do not drop this to slim the cached payload.
             'translations',
-            'image.translations',
             'blueprint',
             'canonicalPage.pageUrls',
             'translation' => function (Relation $query) use ($languageId): void {
@@ -352,6 +351,11 @@ final class PageModelCache
                     ->enabled();
             },
         ];
+
+        // A package's page-like record, such as an event, may have no featured image.
+        if (method_exists($modelClass, 'image')) {
+            $relations[] = 'image.translations';
+        }
 
         if (is_a($modelClass, Page::class, true)) {
             $relations['parent.translation'] = function (Relation $query) use ($languageId): void {

@@ -1,6 +1,6 @@
 # Extension stability
 
-The extension surface catalogue has 218 entries: 45 stable, 171 experimental and 2 internal. Generated from the [extension surface catalogue](extension-surface-catalog.md) by `scripts/build-extension-surface-catalog.php`; do not edit it by hand.
+The extension surface catalogue has 219 entries: 45 stable, 172 experimental and 2 internal. Generated from the [extension surface catalogue](extension-surface-catalog.md) by `scripts/build-extension-surface-catalog.php`; do not edit it by hand.
 
 Build on a stable surface and it follows the deprecation promise in [Extension API versioning](extension-api-versioning.md). An experimental surface can change in a minor release, so depend on it only when you accept that. An internal surface is not an extension API.
 
@@ -64,6 +64,7 @@ A registry marked as planned works with contracts that may still be experimental
 | --------------------------------------------------- | -------------- | ------------------------ | ------------------------ |
 | `AdminSurfaceContributionRegistry`                  | registry       | `capell-app/admin`       | No plan                  |
 | `AdminToolItem`                                     | contract       | `capell-app/admin`       | No plan                  |
+| `AnswersPathsBelow`                                 | contract       | `capell-app/core`        | No plan                  |
 | `ApplicationAreaRegistry`                           | registry       | `capell-app/frontend`    | No plan                  |
 | `ApplicationNavigationResolver`                     | contract       | `capell-app/frontend`    | No plan                  |
 | `BlueprintSubjectRegistry`                          | registry       | `capell-app/core`        | No plan                  |
