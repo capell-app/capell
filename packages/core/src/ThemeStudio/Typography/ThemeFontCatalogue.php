@@ -34,6 +34,7 @@ final class ThemeFontCatalogue
             'sora' => self::entry('Sora', "'Sora', 'Inter', system-ui, sans-serif", 'Sora-Variable.woff2', 'sans'),
             'manrope' => self::entry('Manrope', "'Manrope', 'Inter', system-ui, sans-serif", 'Manrope-Variable.woff2', 'sans'),
             'archivo' => self::entry('Archivo', "'Archivo', 'Inter', system-ui, sans-serif", 'Archivo-Variable.woff2', 'sans'),
+            'schibsted-grotesk' => self::entry('Schibsted Grotesk', "'Schibsted Grotesk', 'Inter', system-ui, sans-serif", 'SchibstedGrotesk-Variable.woff2', 'sans'),
             'space-grotesk' => self::entry('Space Grotesk', "'Space Grotesk', 'Inter', system-ui, sans-serif", 'SpaceGrotesk-Variable.woff2', 'sans'),
             'ibm-plex-sans' => self::entry('IBM Plex Sans', "'IBM Plex Sans', 'Inter', system-ui, sans-serif", 'IBMPlexSans-Variable.woff2', 'sans'),
             'source-sans' => self::entry('Source Sans 3', "'Source Sans 3', 'Inter', system-ui, sans-serif", 'SourceSans3-Variable.woff2', 'sans'),

@@ -57,7 +57,7 @@ return [
     'package_cache_missing' => 'No package cache has been built, so production web requests refuse to boot.',
     'package_cache_on_demand' => 'No package cache has been built; outside production Capell discovers packages on each boot.',
     'package_cache_rebuild_failed' => 'The automatic package cache rebuild after composer install failed with :exception, so the cache may describe the packages installed before.',
-    'package_cache_remediation' => 'Run php artisan capell:package-cache in the release, then reload PHP-FPM or restart Octane and the queue workers.',
+    'package_cache_remediation' => 'If Composer was stopped before it finished, run composer install first. Then run php artisan capell:package-cache in the release and reload PHP-FPM or restart Octane and the queue workers.',
     'package_cache_stale' => 'Composer packages changed after the package cache was built, so new packages are missing from the admin and removed ones can break every request.',
     'path_not_writable' => ':path is not writable.',
     'path_writable' => ':path is writable.',

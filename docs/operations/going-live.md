@@ -354,7 +354,7 @@ After=network.target
 User=www-data
 Restart=always
 RestartSec=5
-ExecStart=/usr/bin/php /var/www/example.com/current/artisan queue:work --sleep=3 --tries=3 --max-time=3600
+ExecStart=/usr/bin/php /var/www/example.com/current/artisan queue:work --sleep=3 --tries=3 --max-time=3600 --memory=512
 
 [Install]
 WantedBy=multi-user.target
@@ -370,7 +370,7 @@ With Supervisor, as `/etc/supervisor/conf.d/capell-worker.conf`:
 ```ini
 [program:capell-worker]
 process_name=%(program_name)s_%(process_num)02d
-command=php /var/www/example.com/current/artisan queue:work --sleep=3 --tries=3 --max-time=3600
+command=php /var/www/example.com/current/artisan queue:work --sleep=3 --tries=3 --max-time=3600 --memory=512
 autostart=true
 autorestart=true
 user=www-data
@@ -384,6 +384,10 @@ stopwaitsecs=3600
 sudo supervisorctl reread && sudo supervisorctl update
 sudo supervisorctl status
 ```
+
+Keep `--memory=512`. A worker holds Capell and all its extensions in memory before it takes a job, and Laravel stops a
+worker that passes 128 MB unless you set a higher limit, so without it the worker can stop after every job.
+`php artisan capell:doctor` warns when a worker is close to its limit.
 
 Run `php artisan queue:restart` as part of every deploy so workers pick up new code.
 Workers hold the old release in memory until they restart.

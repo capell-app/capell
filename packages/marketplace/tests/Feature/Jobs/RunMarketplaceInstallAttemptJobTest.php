@@ -431,6 +431,75 @@ it('runs marketplace package lifecycle actions without requiring legacy command 
     Notification::assertSentTo($admin, BroadcastNotification::class);
 });
 
+it('tells the owner when an installed extension still has to be set up', function (): void {
+    Notification::fake();
+    LifecycleRecorderAction::reset();
+    $admin = test()->createUserWithRole('super_admin');
+    $packagePath = sys_get_temp_dir() . '/capell-marketplace-job-setup-package-' . uniqid();
+
+    File::ensureDirectoryExists($packagePath);
+    File::put($packagePath . '/composer.json', json_encode([
+        'name' => 'capell-app/marketplace-job-setup-package',
+        'autoload' => ['psr-4' => []],
+    ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+    $manifest = CapellManifestData::fromArray(capellManifestV3Array(
+        name: 'capell-app/marketplace-job-setup-package',
+        surfaces: ['shared'],
+        overrides: [
+            'kind' => 'plugin',
+            'displayName' => 'Marketplace Job Setup Package',
+            'commands' => [
+                'setup' => 'capell:missing-marketplace-setup',
+            ],
+            'actions' => [
+                'install' => LifecycleRecorderAction::class,
+            ],
+        ],
+    ), $packagePath);
+    File::put($packagePath . '/capell.json', json_encode($manifest->toArray(), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+
+    $attempt = marketplaceOperationAttempt([
+        'composer_name' => 'capell-app/marketplace-job-setup-package',
+        'extension_slug' => 'marketplace-job-setup-package',
+        'extension_name' => 'Marketplace Job Setup Package',
+        'user_id' => (string) $admin->getKey(),
+    ]);
+
+    app()->instance(MarketplaceComposerRunner::class, new readonly class($manifest) implements MarketplaceComposerRunner
+    {
+        public function __construct(private CapellManifestData $manifest) {}
+
+        public function require(string $composerName, string $versionConstraint, int $timeoutSeconds): MarketplaceComposerResultData
+        {
+            CapellCore::registerManifestPackage($this->manifest);
+
+            return new MarketplaceComposerResultData(
+                exitCode: 0,
+                output: 'Package installed.',
+                errorOutput: '',
+            );
+        }
+    });
+
+    try {
+        new RunMarketplaceInstallAttemptJob((int) $attempt->getKey())->handle(resolve(MarketplaceComposerRunner::class));
+    } finally {
+        File::deleteDirectory($packagePath);
+    }
+
+    $attempt->refresh();
+
+    expect($attempt->status)->toBe(MarketplaceInstallIntentStatus::Succeeded)
+        ->and($attempt->events()->where('message', 'timeline_setup_unfinished')->count() + $attempt->events()->where('message', 'like', '%setup of capell-app/marketplace-job-setup-package did not finish%')->count())->toBe(1);
+
+    Notification::assertSentTo(
+        $admin,
+        BroadcastNotification::class,
+        fn (BroadcastNotification $notification): bool => $notification->data['status'] === 'warning'
+            && str_contains((string) $notification->data['body'], 'php artisan capell:extension-install capell-app/marketplace-job-setup-package'),
+    );
+});
+
 it('runs lifecycle without Composer when the package is already downloaded but not installed', function (): void {
     Notification::fake();
     LifecycleRecorderAction::reset();

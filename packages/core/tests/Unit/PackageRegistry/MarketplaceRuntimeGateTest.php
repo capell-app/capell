@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Capell\Core\Actions\ProjectBuild\CanonicalizeProjectBuildManifestSigningInputAction;
 use Capell\Core\Actions\ResolveExtensionRuntimeGateAction;
+use Capell\Core\Enums\ExtensionProviderRecoveryStateEnum;
 use Capell\Core\Enums\ExtensionStatusEnum;
 use Capell\Core\Models\CapellExtension;
 use Capell\Core\Support\Marketplace\TrustedMarketplaceIssuerKeys;
@@ -209,4 +210,15 @@ it('still stops an install whose receipt was altered or revoked', function (?str
     'receipt for a different package' => ['expired', fn (): array => validInstalledReceipt(['composer_name' => 'capell-app/forms-pro']), 'expired_without_activation'],
     'issuer revoked the runtime' => [null, fn (): array => validInstalledReceipt(['runtime_revoked' => true]), 'missing_marketplace_activation'],
     'revoked status' => ['revoked', validInstalledReceipt(...), 'revoked'],
+]);
+
+it('lets a table from before the recovery column pass, and nothing else that is not recorded as healthy', function (array $recorded, bool $allowed): void {
+    $extension = (new CapellExtension)->newFromBuilder(['composer_name' => 'acme/reports', 'name' => 'Reports', 'status' => ExtensionStatusEnum::Enabled->value, 'is_paid_marketplace_extension' => 0, 'marketplace_runtime_status' => null, 'marketplace_runtime_allowed' => 1, 'marketplace_runtime_reason' => null, ...$recorded]);
+
+    expect(ResolveExtensionRuntimeGateAction::run($extension)->allowed)->toBe($allowed);
+})->with([
+    'no column yet' => [[], true],
+    'healthy' => [['provider_recovery_state' => ExtensionProviderRecoveryStateEnum::Healthy->value], true],
+    'quarantined' => [['provider_recovery_state' => ExtensionProviderRecoveryStateEnum::Quarantined->value], false],
+    'an empty answer' => [['provider_recovery_state' => null], false],
 ]);

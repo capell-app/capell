@@ -33,6 +33,9 @@
                         {{ $this->updateStatusHeadline() }}
                     </h2>
                     <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">{{ $this->updateDistanceLabel() }}</p>
+                    @unless ($this->looksForUpdates())
+                        <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">{{ $this->updateCheckOffNote() }}</p>
+                    @endunless
                 </div>
 
                 <dl class="grid gap-2 sm:grid-cols-4 lg:min-w-[34rem]">
@@ -151,7 +154,7 @@
                     </p>
                     <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">
                         {{
-                            $latestAdvisorySnapshot === null
+                            $latestAdvisorySnapshot === null && $this->offersCheck()
                             ? __('capell-admin::generic.no_update_advisories_first_check_description')
                             : __('capell-admin::generic.no_update_advisories_description')
                         }}

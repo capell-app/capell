@@ -6,6 +6,7 @@ namespace Capell\Core\Support\Diagnostics;
 
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Cache\Repository;
+use Symfony\Component\Console\Input\ArgvInput;
 use Throwable;
 
 /**
@@ -24,6 +25,11 @@ final readonly class QueueHeartbeat
     public const string CACHE_KEY_PREFIX = 'capell:queue:heartbeat:';
 
     public const string DISPATCHED_KEY_PREFIX = 'capell:queue:heartbeat-dispatched:';
+
+    public const string MEMORY_KEY_PREFIX = 'capell:queue:heartbeat-memory:';
+
+    /** Laravel's own limit for a worker started without --memory. */
+    public const int DEFAULT_WORKER_MEMORY_MB = 128;
 
     public const string SCHEDULE_NAME = 'capell:queue-heartbeat';
 
@@ -67,6 +73,21 @@ final readonly class QueueHeartbeat
     }
 
     /**
+     * The --memory a `queue:work` command line gives its worker, in megabytes. Null for any other process, for no
+     * limit (0) and for a limit that is no plain number.
+     */
+    public static function workerMemoryLimit(ArgvInput $input): ?int
+    {
+        if ($input->getFirstArgument() !== 'queue:work') {
+            return null;
+        }
+
+        $limit = $input->getParameterOption('--memory', (string) self::DEFAULT_WORKER_MEMORY_MB);
+
+        return is_string($limit) && ctype_digit($limit) && (int) $limit > 0 ? (int) $limit : null;
+    }
+
+    /**
      * Notes when the first heartbeat job was sent to a queue, so a queue that
      * has never recorded a beat is only reported once a worker has had the
      * whole staleness window to take one, for example after an upgrade.
@@ -88,6 +109,31 @@ final readonly class QueueHeartbeat
     public function record(string $connection, string $queue): void
     {
         $this->cache->forever(self::cacheKey($connection, $queue), CarbonImmutable::now()->getTimestamp());
+    }
+
+    /** What the worker held, and the limit it was started with, both in megabytes. */
+    public function recordMemory(string $connection, string $queue, int $used, int $limit): void
+    {
+        $this->cache->forever(self::MEMORY_KEY_PREFIX . $connection . ':' . $queue, $used . '/' . $limit);
+    }
+
+    public function forgetMemory(string $connection, string $queue): void
+    {
+        $this->cache->forget(self::MEMORY_KEY_PREFIX . $connection . ':' . $queue);
+    }
+
+    /** @return array{used: int, limit: int}|null */
+    public function memory(string $connection, string $queue): ?array
+    {
+        try {
+            $recorded = $this->cache->get(self::MEMORY_KEY_PREFIX . $connection . ':' . $queue);
+        } catch (Throwable) {
+            return null;
+        }
+
+        return is_string($recorded) && preg_match('/^(\d+)\/(\d+)$/', $recorded, $parts) === 1
+            ? ['used' => (int) $parts[1], 'limit' => (int) $parts[2]]
+            : null;
     }
 
     /**

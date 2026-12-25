@@ -94,6 +94,7 @@
 /docs/operations/lockdown.md export-ignore
 /docs/operations/making-capell-fast.md export-ignore
 /docs/operations/octane.md export-ignore
+/docs/operations/outgoing-requests.md export-ignore
 /docs/operations/php-fpm-sizing.md export-ignore
 /docs/operations/production-checklist.md export-ignore
 /docs/operations/reporting.md export-ignore

@@ -71,7 +71,7 @@ With `CAPELL_SERVER_SIDE_TOOLING` unset or false, deleting an extension package 
 Marketplace operations use their configured connection and named queue. Run the exact supervised command shown by readiness; the default is equivalent to:
 
 ```bash
-php artisan queue:work --queue=capell-marketplace
+php artisan queue:work --queue=capell-marketplace --memory=512
 ```
 
 A fresh recorded heartbeat is evidence that a worker has processed Marketplace work. A missing heartbeat is a warning rather than proof that no worker exists.

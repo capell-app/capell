@@ -11,6 +11,7 @@ use Capell\Core\Enums\ListenerEnum;
 use Capell\Core\Events\PackageUninstalled;
 use Capell\Core\Exceptions\PackageCacheRebuildException;
 use Capell\Core\Exceptions\PackageMigrationCleanupException;
+use Capell\Core\Exceptions\PackageUninstallRefusedException;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Support\Packages\ActiveThemeUninstallGuard;
 use Capell\Core\Support\Packages\PackageLifecycleRunner;
@@ -46,9 +47,9 @@ class UninstallPackageAction
 
         // Prevent uninstall if other installed packages depend on this one
         if (! CapellCore::canUninstallPackage($package->name)) {
-            $dependents = CapellCore::getDependentInstalledPackages($package->name)->pluck('name')->all();
-            throw new Exception(
-                sprintf("Plugin '%s' cannot be uninstalled because the following installed plugin(s) depend on it: ", $package->name) . implode(', ', $dependents) . '.',
+            throw PackageUninstallRefusedException::neededBy(
+                $package->name,
+                array_values(CapellCore::getDependentInstalledPackages($package->name)->map(static fn (PackageData $dependent): string => $dependent->name)->all()),
             );
         }
 
