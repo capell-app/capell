@@ -118,6 +118,24 @@ it('keeps what a package stored with a page type, and empties the boxes a person
     'a site row' => [ListSites::class, 'edit-blueprint'],
 ]);
 
+it('opens a page type with the form of its new type once its type is changed', function (): void {
+    // Bug caught: the stored choice of form was kept, so the record went on opening with the form of its old type.
+    $blueprint = Blueprint::factory()->site()->createOne();
+    $blueprint->update(['admin' => [...(array) $blueprint->admin, 'type_configurator' => 'Default', 'package_note' => 'Kept']]);
+
+    Livewire::test(ManageBlueprints::class)
+        ->mountTableAction(EditAction::class, $blueprint)
+        ->fillForm(['type' => 'page'])
+        ->callMountedAction()
+        ->assertHasNoFormErrors();
+
+    $blueprint->refresh();
+
+    expect($blueprint->getRawOriginal('type'))->toBe('page')
+        ->and(data_get($blueprint->admin, 'type_configurator'))->not->toBe('Default')
+        ->and(data_get($blueprint->admin, 'package_note'))->toBe('Kept');
+});
+
 it('keeps what a package stored with a page when another package has a box beside it', function (): void {
     $extender = new class implements PageSchemaExtender
     {

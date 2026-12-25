@@ -1403,3 +1403,10 @@ it('refuses a way to reach the business that is neither an email address nor a p
     expect(fn (): mixed => BuildGuidedSetupSpecAction::run(new GuidedSetupInputData(presetKey: 'service-business', siteName: 'Hartley Bookings', publicContact: $contact)))
         ->toThrow(ValidationException::class);
 })->with(['call Sam', '12', 'hello@', 'javascript:alert(1)', 'hello@hartley.test, 020 7946 0018', '020 7946 0018 / 0019']);
+
+it('reads a slash after a dialling code as part of one phone number', function (string $contact, string $link): void {
+    expect(BuildGuidedSetupSpecAction::contactLink($contact))->toBe($link);
+})->with([
+    'a dialling code' => ['030/1234567', 'tel:0301234567'],
+    'a country code and a dialling code' => ['+49 (0)30 / 123 45 67', 'tel:+49301234567'],
+]);

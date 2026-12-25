@@ -64,3 +64,26 @@ it('creates inline blueprints without injected restrictions and permits authoris
     SaveInlineBlueprintAction::run($blueprint, ['admin' => ['role_restrictions' => []]]);
     expect($blueprint->getRestrictedRoleIds()->all())->toBe([]);
 });
+
+it('takes a list as it was submitted and keeps the stored keys the form did not name', function (): void {
+    $blueprint = Blueprint::factory()->page()->create();
+    $blueprint->update(['admin' => [
+        ...(array) $blueprint->admin,
+        'package_rows' => ['first', 'second', 'third'],
+        'package_note' => 'Kept',
+        'image_source_policy' => ['image' => 'wide', 'package_slot' => 'tall'],
+    ]]);
+
+    $actor = User::factory()->create();
+    $actor->givePermissionTo(Permission::findOrCreate('Update:Blueprint', 'web'));
+
+    test()->actingAs($actor);
+
+    SaveInlineBlueprintAction::run($blueprint, ['admin' => ['package_rows' => ['first', 'second'], 'image_source_policy' => ['image' => null]]]);
+
+    expect($blueprint->fresh()->admin)->toMatchArray([
+        'package_rows' => ['first', 'second'],
+        'package_note' => 'Kept',
+        'image_source_policy' => ['image' => null, 'package_slot' => 'tall'],
+    ]);
+});

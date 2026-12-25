@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Filament\Components\Forms;
 
+use BackedEnum;
 use Filament\Forms\Components\BaseFileUpload;
 use Filament\Forms\Components\Field;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Schema;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Str;
 use Override;
 
 /**
@@ -20,12 +22,16 @@ final class KeepsUnshownValues extends Component
 {
     private const array ATTRIBUTES = ['meta', 'meta_extra', 'admin'];
 
+    /** @var array<string, list<string>> */
+    private array $letGoWhenChanged = [];
+
     /**
      * Gives the form of a stored record this part. A form for a new record has nothing to keep.
      *
      * @param  class-string<Model>  $model
+     * @param  array<string, list<string>>  $letGoWhenChanged  Stored values that belong to the old value of an attribute, by that attribute.
      */
-    public static function addTo(Schema $form, string $model): Schema
+    public static function addTo(Schema $form, string $model, array $letGoWhenChanged = []): Schema
     {
         $record = $form->getRecord();
 
@@ -33,12 +39,14 @@ final class KeepsUnshownValues extends Component
             return $form;
         }
 
-        return $form->components([...$form->getComponents(withHidden: true), self::make()]);
+        return $form->components([...$form->getComponents(withHidden: true), self::make($letGoWhenChanged)]);
     }
 
-    public static function make(): self
+    /** @param  array<string, list<string>>  $letGoWhenChanged */
+    public static function make(array $letGoWhenChanged = []): self
     {
         $component = resolve(self::class);
+        $component->letGoWhenChanged = $letGoWhenChanged;
         $component->configure();
 
         return $component->hidden();
@@ -63,6 +71,13 @@ final class KeepsUnshownValues extends Component
             return;
         }
 
+        $letGo = $this->valuesToLetGo($record, $submitted);
+
+        foreach ($letGo as $path) {
+            // The form may send nothing of this attribute, and then the save would leave the old value where it is.
+            $submitted[Str::before($path, '.')] ??= [];
+        }
+
         $kept = $this->storedValues($record, $submitted);
 
         foreach ($schema->getFlatFields() as $field) {
@@ -70,6 +85,8 @@ final class KeepsUnshownValues extends Component
                 Arr::forget($kept, substr((string) $field->getStatePath(), strlen($prefix)));
             }
         }
+
+        Arr::forget($kept, $letGo);
 
         foreach ($kept as $attribute => $values) {
             data_set($state, $prefix . $attribute, $this->withKept($submitted[$attribute], $values));
@@ -112,6 +129,26 @@ final class KeepsUnshownValues extends Component
         }
 
         return ! $field->isDisabled() && ($field->isDehydrated() || blank($field->getState()));
+    }
+
+    /**
+     * @param  array<string, mixed>  $submitted
+     * @return list<string>
+     */
+    private function valuesToLetGo(Model $record, array $submitted): array
+    {
+        $paths = [];
+
+        foreach ($this->letGoWhenChanged as $attribute => $belonging) {
+            $value = $submitted[$attribute] ?? null;
+            $value = $value instanceof BackedEnum ? $value->value : $value;
+
+            if ($value !== null && $value !== $record->getRawOriginal($attribute)) {
+                $paths = [...$paths, ...$belonging];
+            }
+        }
+
+        return $paths;
     }
 
     /**
