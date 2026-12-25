@@ -66,7 +66,8 @@ final class StoredHtmlStateCast extends RichEditorStateCast
         }
 
         if ($this->richEditor->isJson()) {
-            return parent::get(StoredHtmlDocument::loosen($state));
+            // A stored document says what the editor's document says. Only HTML leaves out what goes without saying.
+            return parent::get(StoredHtmlDocument::loosen($state, keepsDefaults: true));
         }
 
         $html = $this->html($state);

@@ -190,6 +190,17 @@ it('keeps the paragraphs the editor needs when the text arrived while the form w
         ->and(saveStoredHtml($document))->toContain('<li><p>Fish</p></li>')->toContain('<p>£4.20</p></td>');
 });
 
+it('keeps the alignment of a paragraph in text that is stored as a document', function (): void {
+    $editor = storedHtmlEditor()->json();
+    $editor->rawState('<p>Hello</p>');
+    $editor->callAfterStateUpdated();
+
+    expect(array_values($editor->getStateToDehydrate($editor->getRawState()))[0])->toBe([
+        'type' => 'doc',
+        'content' => [['type' => 'paragraph', 'attrs' => ['textAlign' => 'start'], 'content' => [['type' => 'text', 'text' => 'Hello']]]],
+    ]);
+});
+
 it('does not run the words of two blocks together', function (): void {
     $document = openStoredHtml('<div>One</div><div>Two</div>');
 

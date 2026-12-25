@@ -50,9 +50,9 @@ final class StoredHtmlDocument
      * @param  EditorNode  $document
      * @return EditorNode
      */
-    public static function loosen(array $document): array
+    public static function loosen(array $document, bool $keepsDefaults = false): array
     {
-        return self::loosenNode($document);
+        return self::loosenNode($document, $keepsDefaults);
     }
 
     /**
@@ -334,10 +334,10 @@ final class StoredHtmlDocument
      * @param  EditorNode  $node
      * @return EditorNode
      */
-    private static function loosenNode(array $node): array
+    private static function loosenNode(array $node, bool $keepsDefaults): array
     {
         $type = $node['type'] ?? null;
-        $children = array_map(self::loosenNode(...), self::children($node));
+        $children = array_map(static fn (array $child): array => self::loosenNode($child, $keepsDefaults), self::children($node));
         $loosened = [];
 
         foreach ($children as $index => $child) {
@@ -368,19 +368,19 @@ final class StoredHtmlDocument
             };
         }
 
-        return self::withoutNotes(self::withChildren($node, $loosened));
+        return self::withoutNotes(self::withChildren($node, $loosened), $keepsDefaults);
     }
 
     /**
      * @param  EditorNode  $node
      * @return EditorNode
      */
-    private static function withoutNotes(array $node): array
+    private static function withoutNotes(array $node, bool $keepsDefaults): array
     {
         // The parent still has to read where this node was added; nothing else needs these.
         $attributes = array_diff_key(self::attributes($node), [self::STORED => true]);
 
-        foreach (self::DEFAULTS[$node['type'] ?? ''] ?? [] as $name => $default) {
+        foreach ($keepsDefaults ? [] : self::DEFAULTS[$node['type'] ?? ''] ?? [] as $name => $default) {
             if (in_array($attributes[$name] ?? null, [$default, (string) $default], true)) {
                 unset($attributes[$name]);
             }
