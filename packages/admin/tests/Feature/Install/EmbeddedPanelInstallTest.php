@@ -249,7 +249,7 @@ PHP;
                 }
             }
 
-            $this->assertCount(3, $copies);
+            $this->assertCount(5, $copies);
         }
 
         $hostTables = $this->hostTables();
