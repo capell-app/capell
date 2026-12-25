@@ -132,6 +132,24 @@ it('reports a refusal as an answer rather than throwing when the uninstall canno
     Queue::assertNothingPushed();
 });
 
+/*
+ * Bug caught: a check that failed before the queue was recorded as failed, and the admin still said "is uninstalling this extension in the background".
+ */
+it('says what failed when a check stops the uninstall before the queue', function (): void {
+    Queue::fake();
+    registerBridgedPackage();
+    // Without a default queue the last check before the queue fails.
+    config()->set('queue.default');
+
+    $outcome = new MarketplaceExtensionRemovalCoordinator()->queue(bridgedRemovalRequest());
+
+    expect($outcome->accepted)->toBeFalse()
+        ->and($outcome->title)->toBe(__('capell-marketplace::marketplace.uninstalls.not_queued'))
+        ->and($outcome->body)->toBe(__('capell-marketplace::marketplace.readiness.preflight.queue_ready_fail'));
+
+    Queue::assertNothingPushed();
+});
+
 it('keeps the in-request path for a site with no marketplace coordinator bound', function (): void {
     // The admin default, which is what a Capell install without the
     // marketplace package resolves.
