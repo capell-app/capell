@@ -7,6 +7,10 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- An address below a page that takes parameters, such as `/events/open-day/2027-05-01`, opens at any depth. It answered "Page not found" unless the page was at the top level. A page without parameters still answers 404 there, and so does a draft or a page that is no longer published.
+- A package's page-like record can say which addresses below its own exist, with the new `Capell\Core\Contracts\AnswersPathsBelow`. Any other address below it is not found.
+- A package's page-like record without a featured image no longer ends a request in a server error.
+- The editor of an article, or of another record that is not a page, no longer offers **Convert to content blocks**, which could only fail there.
 - On a local site, the sign-in link at the end of an install keeps you signed in on the browser that opens it (`capell:user --remember`), and the login page says how to print a new link.
 - Capell no longer asks for `intervention/image`, which it did not use. It kept packages that need another version from being installed.
 - Links in page text have the theme's link colour, the focus ring its brand colour, and the small line on an error page is dark enough to read.

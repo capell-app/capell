@@ -483,6 +483,16 @@
             "contractTestId": null
         },
         {
+            "id": "core.contract.answers-paths-below",
+            "kind": "contract",
+            "identifier": "Capell\\Core\\Contracts\\AnswersPathsBelow",
+            "ownerPackage": "capell-app/core",
+            "stability": "experimental",
+            "introducedVersion": "1.0.0",
+            "summary": "A page whose type declares url_params, saying which paths below its own address exist.",
+            "contractTestId": null
+        },
+        {
             "id": "core.contract.blueprint-subject",
             "kind": "contract",
             "identifier": "Capell\\Core\\Contracts\\Extensions\\RegistersExtensionBlueprintSubject",

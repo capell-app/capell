@@ -25,6 +25,7 @@ use Capell\Admin\Support\AdminZoneRegistry;
 use Capell\Admin\Support\Filament\FilamentPanels;
 use Capell\Admin\Support\PageUrlPresenter;
 use Capell\Admin\Support\Widgets\WidgetDiscovery;
+use Capell\Admin\Tests\Fixtures\Models\FlatPage;
 use Capell\Admin\Tests\Fixtures\Widgets\FormattedFieldFilamentWidget;
 use Capell\Core\Actions\Redirects\CreateAutomaticRedirectAction;
 use Capell\Core\Contracts\Pageable;
@@ -1674,6 +1675,20 @@ it('can convert html content to blocks from the content editor hint action', fun
         ->and($blocks)->toHaveCount(1)
         ->and($block['type'])->toBe('content')
         ->and(trim(strip_tags(RichContentRenderer::make($block['data']['content'])->toHtml())))->toBe(trim(strip_tags((string) $content)));
+});
+
+it("offers block conversion only for a page, not for a package's page-like record", function (): void {
+    $convert = collect(ContentEditor::make('content')->getHintActions())
+        ->first(fn (Action $hint): bool => $hint->getName() === 'convertContentToBlocks');
+    throw_unless($convert instanceof Action, RuntimeException::class, 'Expected the conversion action.');
+    $editor = new EditPage;
+
+    $page = Page::factory()->withTranslations()->create();
+    data_set($editor, 'record', $page);
+    expect($convert->livewire($editor)->isVisible())->toBeTrue();
+
+    data_set($editor, 'record', FlatPage::query()->whereKey($page->getKey())->sole());
+    expect($convert->isVisible())->toBeFalse();
 });
 
 it('content structure conversion action is only added to the main page content editor', function (): void {

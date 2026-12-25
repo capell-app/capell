@@ -231,6 +231,8 @@ For the full install/audit flow, see [Extension lifecycle](extension-lifecycle.m
 
 A package model with its own `visible_from` and `visible_until` columns, such as an article or an event, implements `Capell\Core\Contracts\Publishing\SchedulesPublication` and registers its class while the package boots: `resolve(ScheduledPublicationRegistry::class)->register(Article::class)`. Core's scheduled-publication sweep then clears the record's model cache dependencies and purges the surrogate keys it returns from `scheduledPublicationSurrogateKeys()` when it goes live or expires, so the package needs no scheduler of its own. The model needs a morph map alias, because an expiry withdraws the record by its morph type.
 
+A page type with `url_params` also answers addresses below its own, such as `/events/open-day/2027-05-01`. A model that knows which of those exist implements `Capell\Core\Contracts\AnswersPathsBelow`: Core passes it what follows the record's own address, and answers 404 when it returns false.
+
 ## Naming
 
 - Actions end in `Action`.
