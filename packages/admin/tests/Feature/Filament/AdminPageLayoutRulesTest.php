@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Capell\Admin\Enums\AdminFormActionPositionEnum;
 use Capell\Admin\Filament\Components\Forms\ThemeSelect;
 use Capell\Admin\Filament\Plugin\CapellAdminPlugin;
+use Capell\Admin\Filament\Resources\Layouts\Pages\EditLayout;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Filament\Resources\Roles\Pages\EditRole;
 use Capell\Admin\Filament\Resources\Sites\Pages\EditSite;
@@ -13,6 +14,8 @@ use Capell\Admin\Filament\Resources\Sites\SiteResource;
 use Capell\Admin\Filament\Resources\Users\Pages\EditUser;
 use Capell\Admin\Settings\AdminSettings;
 use Capell\Admin\Support\HeaderActions\ArrangeHeaderActions;
+use Capell\Core\Models\Layout;
+use Capell\Core\Models\Page as PageModel;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Theme;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
@@ -62,7 +65,7 @@ it('shows save as the only header button and puts the rest in the More menu on S
         ->and($menuNames)->toContain('cancel', 'delete');
 });
 
-it('offers no other primary button on Site edit when Save sits below the form, and lists Delete last in the More menu', function (): void {
+it('offers no other primary button on Site edit when Save sits below the form, and lists Delete last and apart in the More menu', function (): void {
     $settings = AdminSettings::instance();
     $settings->form_action_position = AdminFormActionPositionEnum::BelowForm;
     $settings->save();
@@ -75,14 +78,14 @@ it('offers no other primary button on Site edit when Save sits below the form, a
 
     $menu = $page->getCachedHeaderActions()[0] ?? null;
     assert($menu instanceof ActionGroup);
-    $topLevel = array_map(
-        static fn (Action|ActionGroup $action): string => $action instanceof ActionGroup ? 'group' : (string) $action->getName(),
-        $menu->getActions(),
-    );
+    $entries = $menu->getActions();
+    $last = end($entries);
+    assert($last instanceof ActionGroup);
 
     expect(topLevelHeaderButtons($page))->toBe(['menu'])
         ->and($menu->getLabel())->toBe(__('capell-admin::button.more'))
-        ->and(end($topLevel))->toBe('delete');
+        ->and(array_keys($last->getFlatActions()))->toBe(['delete'])
+        ->and(count($entries))->toBeGreaterThan(1);
 });
 
 it('shows Reset to default on its own on a built-in role, which has no delete action', function (): void {
@@ -139,6 +142,19 @@ it('renders every Site edit section at the full width of the form', function ():
     expect($sections->length)->toBeGreaterThan(0)
         ->and($narrow)->toBe([])
         ->and($html)->not->toContain('fixed-sidebar');
+});
+
+it('says nothing under the name of a layout but what is wrong with it', function (): void {
+    $layout = Layout::factory()->createOne(['status' => true]);
+    PageModel::factory()->for($layout)->createOne();
+    $subheading = static fn (): ?string => ($html = Livewire::test(EditLayout::class, ['record' => $layout->getRouteKey()])->instance()->getSubheading()) === null ? null : (string) $html;
+
+    expect($subheading())->toBeNull();
+
+    $layout->update(['status' => false]);
+
+    expect($subheading())->toContain(__('capell-admin::form.disabled'))
+        ->not->toContain(__('capell-admin::table.total_pages') . ':');
 });
 
 it('drops the empty site type subtitle on Site edit', function (): void {
