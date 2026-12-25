@@ -28,6 +28,12 @@ return new class extends Migration
     /** 2026_11_14_000002 looks for this in `updated_at` and puts the real time back. */
     private const string NEW_AUTHOR_MARK = '2000-01-01 00:00:00';
 
+    /**
+     * The release that first made Author, Editor and Administrator together came out on 11 December 2026.
+     * A role of one of those names that is older was on the site before, and stays whatever it holds.
+     */
+    private const string DEFAULT_ROLES_FIRST_MADE = '2026-12-10 00:00:00';
+
     public function up(): void
     {
         // Permission names come from the Filament Shield configuration; without Shield there are no admin roles.
@@ -82,6 +88,11 @@ return new class extends Migration
         $createdAt = $role->created_at ?? null;
 
         if ($createdAt === null || $createdAt !== ($role->updated_at ?? null)) {
+            return false;
+        }
+
+        // An older role is not one of the three made together, even when it holds the same list.
+        if ((string) $createdAt < self::DEFAULT_ROLES_FIRST_MADE) {
             return false;
         }
 

@@ -102,10 +102,12 @@ This release removes options, screens and roles that overlapped, so people have 
 
 The migration runs as part of `capell:upgrade`. Custom roles are not touched, and rolling back and migrating again moves nobody twice.
 
+In earlier releases, opening **Users** between the Composer update and `capell:upgrade` made the Author and Administrator roles at that moment. The upgrade removes such a role when nobody holds it, no page is restricted to it and its permissions are as Capell set them, and makes a missing default role again at the end. One that people already hold stays, with its people, and an Author role among them stays without **Publish**. A role of one of these names that you made yourself before this release is never removed. Until `capell:upgrade` has finished, **Invite user** offers only the default roles the site has.
+
 <!-- prettier-ignore -->
 | Before | After |
 | --- | --- |
-| Standalone: the role named by `capell.roles.admin` (default `admin`) | Administrator. If both exist they are merged, and the role keeps what it held. |
+| Standalone: the role named by `capell.roles.admin` (default `admin`) | Administrator, with the permissions you left it. If an Administrator role is already there and somebody holds it, a page is restricted to it or its permissions were changed, the two are merged and the role keeps what both held. |
 | Standalone: `editor` | Editor, unchanged. |
 | Standalone: the role named by `capell.roles.developer` | Stays as a custom role with everything it held, and each person holding it gets the Show developer tools switch. |
 | Embedded: `editor` | Author. |

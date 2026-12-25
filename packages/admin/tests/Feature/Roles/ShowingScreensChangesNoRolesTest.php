@@ -250,6 +250,42 @@ it('lets an author role the site made itself publish as before', function (): vo
     expect(Role::findByName('author', 'web')->permissions()->pluck('name')->all())->toContain('Publish:Page', 'Delete:Page');
 });
 
+it('keeps an author role the site made itself, with publish, when it holds exactly the default list', function (bool $held): void {
+    siteBeforeDefaultRoles();
+    Date::setTestNow(CarbonImmutable::parse('2026-10-25 09:00:00'));
+    $defaults = [
+        'ViewAny:Page', 'View:Page', 'Create:Page', 'Update:Page', 'EditContent:Page', 'EditLayout:Page',
+        'ViewAny:PageUrl', 'View:PageUrl', 'Create:PageUrl', 'Update:PageUrl',
+        'ViewAny:Media', 'View:Media', 'Create:Media', 'Update:Media',
+    ];
+
+    foreach ($defaults as $permission) {
+        Permission::findOrCreate($permission, 'web');
+    }
+
+    Date::setTestNow(CarbonImmutable::parse('2026-10-27 09:00:00'));
+    $author = Role::findOrCreate('author', 'web');
+    $author->syncPermissions($defaults);
+
+    $holder = test()->createUser();
+
+    if ($held) {
+        $holder->assignRole($author);
+    }
+
+    Date::setTestNow(CarbonImmutable::parse('2026-12-24 09:21:09'));
+    upgradeRoles();
+
+    $after = Role::findByName('author', 'web');
+    expect($after->getKey())->toBe($author->getKey())
+        ->and($after->created_at?->toDateTimeString())->toBe('2026-10-27 09:00:00')
+        ->and($after->permissions()->pluck('name')->all())->toContain('Update:Page', 'Publish:Page')
+        ->and($holder->fresh()?->hasRole('author'))->toBe($held);
+})->with([
+    'held by people, who could publish before' => [true],
+    'held by nobody' => [false],
+]);
+
 it('takes nothing from an Administrator role that was edited or is in use', function (Closure $use, string $kept): void {
     siteBeforeDefaultRoles();
     drawUsersListOnEarlierRelease();

@@ -42,7 +42,7 @@ return [
     'upgrade_route_cache_ownership' => 'Rebuild a route cache that records no route ownership',
     'author_only_changes_page_addresses' => 'The Author role can change page addresses but not pages or media. If you did not set it up that way, open Roles, edit Author and choose Reset permissions.',
     'author_can_publish' => 'Your Author role may publish pages, and keeps that right. Its changes to live pages, and to the pictures on them, reach visitors without an editor. To have them wait for an editor, open Roles, edit Author and untick Publish for pages.',
-    'administrator_holds_full_list' => 'Your Administrator role holds every permission Capell gives it by default, such as managing users and deleting pages. If you had taken any of them away from your earlier admin role, open Roles, edit Administrator and untick them again.',
+    'administrator_holds_full_list' => 'Your Administrator role holds every permission Capell gives it by default, such as managing users and deleting pages. If you had taken any of them away from your earlier admin role, open Roles, edit Administrator and untick them again. If the list is what you want, you can ignore this.',
     'administrator_permissions_gained' => 'The Administrator role can now do what Capell and your packages let an Author or Editor do. Added: :permissions.',
     'upgrade_refresh_admin_panel' => 'Refresh admin permissions and cached admin components',
     'extension_panel_route_reassigned' => "This route was named, given panel middleware or moved to another domain after it was registered, which does not make it a panel route, so it is refused. Register it through the panel's routes instead.",
