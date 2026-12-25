@@ -13,7 +13,6 @@ use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Support\Cache\PublicReadRequestMemo;
-use Capell\Core\Support\PublicRead\PublicListingRegistry;
 use Capell\Core\Support\PublicRead\PublicPageReadEligibilityRegistry;
 use Capell\Core\Support\PublicRead\PublicReadEligibilityState;
 use Capell\Frontend\Contracts\FrontendContextReader;
@@ -26,8 +25,8 @@ use Throwable;
  * that do not stay out of lists.
  *
  * A list is made once and stored for everybody, so it holds what everybody
- * may open. A list made on a page that is itself closed is never stored for
- * others.
+ * may open. A list on a page that is itself closed follows the same access
+ * check as the page: it is made for the visitor who is asking, and not stored.
  *
  * Asked before a page's title, picture or count is read, with one query for
  * each two hundred pages.
@@ -38,7 +37,6 @@ final class ListedPages
 
     public function __construct(
         private readonly PublicPageReadEligibilityRegistry $eligibility,
-        private readonly PublicListingRegistry $listing,
         private readonly PublicReadEligibilityState $state,
         private readonly PublicReadRequestMemo $memo,
     ) {}
@@ -52,9 +50,15 @@ final class ListedPages
             return '';
         }
 
+        $isShownOnClosedPage = $this->isShownOnClosedPage();
+
+        if ($isShownOnClosedPage && $this->eligibility->answersForVisitors()) {
+            return null;
+        }
+
         $stamp = $this->state->stamp($siteId);
 
-        return $stamp instanceof PublicReadStampData ? 'readable-' . $stamp->key() . ($this->isShownOnClosedPage() ? '-closed' : '') : null;
+        return $stamp instanceof PublicReadStampData ? 'readable-' . $stamp->key() . ($isShownOnClosedPage ? '-closed' : '') : null;
     }
 
     /**
@@ -181,7 +185,7 @@ final class ListedPages
         }, $ids);
 
         $decisions = $this->isShownOnClosedPage()
-            ? $this->listing->mayBeListed($candidates)
+            ? $this->eligibility->allowsManyFor(request(), $candidates)
             : $this->eligibility->allowsMany($candidates);
 
         return array_values(array_filter($ids, static fn (int $position): bool => $decisions[$position], ARRAY_FILTER_USE_KEY));

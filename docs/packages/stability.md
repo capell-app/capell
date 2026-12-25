@@ -1,6 +1,6 @@
 # Extension stability
 
-The extension surface catalogue has 221 entries: 45 stable, 174 experimental and 2 internal. Generated from the [extension surface catalogue](extension-surface-catalog.md) by `scripts/build-extension-surface-catalog.php`; do not edit it by hand.
+The extension surface catalogue has 223 entries: 45 stable, 176 experimental and 2 internal. Generated from the [extension surface catalogue](extension-surface-catalog.md) by `scripts/build-extension-surface-catalog.php`; do not edit it by hand.
 
 Build on a stable surface and it follows the deprecation promise in [Extension API versioning](extension-api-versioning.md). An experimental surface can change in a minor release, so depend on it only when you accept that. An internal surface is not an extension API.
 
@@ -92,6 +92,7 @@ A registry marked as planned works with contracts that may still be experimental
 | `DatabaseProvisioner`                               | contract       | `capell-app/core`        | No plan                  |
 | `DatabaseQueryDialect`                              | contract       | `capell-app/core`        | No plan                  |
 | `DatabaseSchemaDialect`                             | contract       | `capell-app/core`        | No plan                  |
+| `EvaluatesPageReadsForVisitor`                      | contract       | `capell-app/core`        | No plan                  |
 | `EvaluatesPublicPageReadCandidatesIndividually`     | contract       | `capell-app/core`        | No plan                  |
 | `ExtensionOrderResolver`                            | registry       | `capell-app/core`        | No plan                  |
 | `FingerprintsPublicReadRules`                       | contract       | `capell-app/core`        | No plan                  |
@@ -106,6 +107,7 @@ A registry marked as planned works with contracts that may still be experimental
 | `HidesPublicPageText`                               | contract       | `capell-app/core`        | No plan                  |
 | `InteractionTargetCapabilityContributor`            | contract       | `capell-app/core`        | No plan                  |
 | `KeepsRecordsOutOfLists`                            | contract       | `capell-app/core`        | No plan                  |
+| `KnowsWhetherRecordsStayOutOfLists`                 | contract       | `capell-app/core`        | No plan                  |
 | `MarketplaceComposerChangePublisher`                | contract       | `capell-app/marketplace` | No plan                  |
 | `MarketplaceComposerRemovalAuthorizer`              | contract       | `capell-app/marketplace` | No plan                  |
 | `MarketplaceComposerRequirementRemover`             | contract       | `capell-app/marketplace` | No plan                  |

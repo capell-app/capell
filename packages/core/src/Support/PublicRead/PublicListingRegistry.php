@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Capell\Core\Support\PublicRead;
 
 use Capell\Core\Contracts\PublicRead\KeepsRecordsOutOfLists;
+use Capell\Core\Contracts\PublicRead\KnowsWhetherRecordsStayOutOfLists;
 use Capell\Core\Data\PublicRead\PublicPageReadCandidateData;
 use Capell\Core\Models\PageUrl;
+use Capell\Core\Support\Cache\PublicReadRequestMemo;
 use Capell\Core\Support\Registries\AbstractKeyedRegistry;
 use Throwable;
 
@@ -42,6 +44,30 @@ final class PublicListingRegistry extends AbstractKeyedRegistry
     public function answersFor(string $pageableType): bool
     {
         return $this->hasItem($pageableType);
+    }
+
+    /**
+     * Whether any record stays out of lists now. A type that cannot say, or
+     * whose answer cannot be read, counts as yes.
+     */
+    public function anyStayOutOfLists(?int $siteId = null): bool
+    {
+        return array_any($this->allItems(), static function (KeepsRecordsOutOfLists $records) use ($siteId): bool {
+            if (! $records instanceof KnowsWhetherRecordsStayOutOfLists) {
+                return true;
+            }
+
+            try {
+                return resolve(PublicReadRequestMemo::class)->remember(
+                    sprintf('any-stay-out-of-lists:%s:%s', $records->pageableType(), $siteId ?? '*'),
+                    static fn (): bool => $records->anyStayOutOfLists($siteId),
+                );
+            } catch (Throwable $throwable) {
+                report($throwable);
+
+                return true;
+            }
+        });
     }
 
     /**
