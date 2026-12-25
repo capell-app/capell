@@ -146,6 +146,34 @@ it('puts installed package clusters on the panel before its routes are built', f
         ->and(CapellAdmin::getAdminSurfaceRegistry()->pages())->toContain(FixtureCluster::class);
 });
 
+it('leaves out the screens of a package while something it requires is off', function (bool $requirementIsOn): void {
+    CapellAdmin::clearAdminSurfaceContributions();
+    $core = CapellCore::partialMock();
+    $core->shouldReceive('getInstalledPackages')->andReturn(collect([
+        new PackageData(
+            name: 'vendor/cluster-fixture',
+            type: PackageTypeEnum::Package,
+            serviceProviderClass: ClusterFixtureServiceProvider::class,
+            path: __DIR__ . '/../../../Fixtures/ClusterPackage',
+            requirements: ['vendor/needed'],
+        ),
+    ]));
+    $core->shouldReceive('isPackageEnabled')->andReturnUsing(static fn (string $name): bool => $name !== 'vendor/needed' || $requirementIsOn);
+    $core->shouldReceive('getPackage')->with('vendor/needed')->andReturn(new PackageData(name: 'vendor/needed', type: PackageTypeEnum::Package));
+
+    $plugin = CapellAdminPlugin::make();
+    Closure::bind(function (): void {
+        $this->discoverInstalledPackageFilamentPages();
+        $this->discoverInstalledPackageFilamentResources();
+    }, $plugin, $plugin::class)();
+
+    $registry = CapellAdmin::getAdminSurfaceRegistry();
+
+    // Its policies are off with it, so a screen left on the panel answers an administrator with a server error.
+    expect(in_array(FixtureCluster::class, $registry->pages(), true))->toBe($requirementIsOn)
+        ->and(in_array(FixtureClusteredResource::class, $registry->resources(), true))->toBe($requirementIsOn);
+})->with(['off' => false, 'on' => true]);
+
 it('keeps a package resource registered under its own key to one receipt and its derived lookup', function (): void {
     CapellAdmin::clearAdminSurfaceContributions();
     CapellCore::partialMock()->shouldReceive('getInstalledPackages')->andReturn(collect([

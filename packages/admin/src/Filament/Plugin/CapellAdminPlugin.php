@@ -52,6 +52,7 @@ use Capell\Admin\Support\Notifications\NotificationBell;
 use Capell\Admin\Support\Pages\EditRecordAfterHeading;
 use Capell\Admin\Support\Schemas\SectionNesting;
 use Capell\Admin\Support\SitePermissionScopeResolver;
+use Capell\Core\Actions\Packages\FindUnmetPackageRequirementsAction;
 use Capell\Core\Data\PackageData;
 use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Facades\CapellCore;
@@ -1179,6 +1180,12 @@ class CapellAdminPlugin implements Plugin
             }
 
             if (! is_string($package->path)) {
+                continue;
+            }
+
+            // Core keeps a package off while something it requires is off, so the policies of its screens are
+            // missing and each screen would answer with an error.
+            if (FindUnmetPackageRequirementsAction::run($package) !== []) {
                 continue;
             }
 
