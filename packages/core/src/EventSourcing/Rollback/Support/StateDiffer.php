@@ -79,6 +79,20 @@ final class StateDiffer
 
     private function valuesEqual(mixed $before, mixed $after): bool
     {
-        return json_encode($before) === json_encode($after);
+        return json_encode($this->withSortedKeys($before)) === json_encode($this->withSortedKeys($after));
+    }
+
+    /** MySQL and PostgreSQL hold the keys of a version in an order of their own, which is no change. A list keeps its order. */
+    private function withSortedKeys(mixed $value): mixed
+    {
+        if (! is_array($value)) {
+            return $value;
+        }
+
+        if (! array_is_list($value)) {
+            ksort($value);
+        }
+
+        return array_map($this->withSortedKeys(...), $value);
     }
 }
