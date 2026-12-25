@@ -92,18 +92,4 @@ enum RollbackDirection: string
             ? 'capell-admin::event-sourcing.roll_forward_done'
             : 'capell-admin::event-sourcing.rollback_done';
     }
-
-    public function targetColumnKey(): string
-    {
-        return $this === self::Forward
-            ? 'capell-admin::event-sourcing.rollback_target_forward'
-            : 'capell-admin::event-sourcing.rollback_target_back';
-    }
-
-    public function previewIntroKey(): string
-    {
-        return $this === self::Forward
-            ? 'capell-admin::event-sourcing.preview_intro_forward'
-            : 'capell-admin::event-sourcing.preview_intro_back';
-    }
 }
