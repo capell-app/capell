@@ -75,6 +75,8 @@ the `Update Changelog` workflow.
     - An extension's permissions go to Author, Editor and Administrator as the extension says, and `capell-admin.embedded.role_permissions` gives a role more. The application's own roles never count in Capell, and Capell's never count in the application.
 - Where roles are kept per site, the header and the Tools menu on small screens offer every site a person has a role on.
 - Admin pages recover within five minutes, not an hour, when the notifications table is removed by hand.
+- Saved routes (`route:cache`) are cleared when an extension is turned off or removed, for every runtime role on that server. Capell names any it cannot clear.
+- After `composer remove`, Capell deletes the files a removed package had left for the web server to hand out without PHP, such as stored copies of whole pages, when the package has noted where they are. It names any it cannot delete.
 - "Set up your site" makes its pages on a site where a package has two pages with the same address, such as Blog's archive and author pages. It stopped with an error and made nothing.
 - On MySQL the areas of a layout keep the order you give them. MySQL sorts named entries when it stores them, so a new order was lost on save. Each area now stores its position, and code that reads or writes `containers` sees the same array as before. Reverting a layout from the activity log brings the order back too. Layouts stored earlier keep the order they have now until they are saved.
 - On MySQL an unsaved page draft brings back its blocks and rows in the order they had.

@@ -91,6 +91,14 @@ expiry has to be exact — scheduled publication windows, time-limited offers, l
 dated notices — keep that part of the site on PHP serving (no `try_files` rule for
 those paths) and let the middleware apply the TTL.
 
+### When the page cache package is turned off
+
+The web server does not know that a package was turned off: while a file is there, it is served. So the files must go,
+not only be ignored. The package deletes them when you uninstall or disable it. After a hand-made `composer remove` none
+of its code is left, and Capell deletes the directories the package noted under `storage/framework/capell-public-files`
+when Composer runs `php artisan package:discover`. If your deployment skips Composer's scripts, run that command, or
+`php artisan capell:package-cache`, on the server that holds the files. The command names any file it could not delete.
+
 ### nginx
 
 Add the `page-cache` lookup ahead of the normal Laravel fallback. The root variable is

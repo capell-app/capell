@@ -139,6 +139,7 @@ use Capell\Core\Http\Middleware\DeprecatedHttpSurface;
 use Capell\Core\Http\Middleware\EnsureMultiNodeUploadsUseSharedStorage;
 use Capell\Core\Listeners\ApproveReviewOnPublication;
 use Capell\Core\Listeners\CreateRedirectsForChangedPageUrls;
+use Capell\Core\Listeners\DeletePublicFilesAfterPackageRemoval;
 use Capell\Core\Listeners\FailHealthRouteWhenPackageCacheIsStale;
 use Capell\Core\Listeners\PageTranslationCreatingListener;
 use Capell\Core\Listeners\PageTranslationDeletedListener;
@@ -537,6 +538,7 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
         }
 
         Event::listen(CommandFinished::class, RebuildPackageCacheAfterPackageDiscovery::class);
+        Event::listen(CommandFinished::class, DeletePublicFilesAfterPackageRemoval::class);
 
         $package->hasCommands([
             AgentDoctorCommand::class,
