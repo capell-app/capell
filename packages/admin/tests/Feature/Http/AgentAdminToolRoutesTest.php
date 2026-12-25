@@ -14,6 +14,7 @@ use Capell\Core\Data\Agent\AgentToolBindingData;
 use Capell\Core\Data\Agent\AgentToolDefinitionData;
 use Capell\Core\Enums\Agent\AgentToolBindingType;
 use Capell\Core\Enums\Agent\AgentToolEffect;
+use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Security\LockdownStore;
 use Illuminate\Cache\RateLimiter;
@@ -75,6 +76,46 @@ it('only discovers tools for a site and permissions assigned to the current sess
     $this->withSession(['capell.current_site_id' => $otherSite->getKey()])
         ->getJson(route('capell-admin.agent.tools'))
         ->assertForbidden();
+});
+
+it('uses the only site there is for an administrator of every site, and asks for one as soon as there are two', function (): void {
+    test()->actingAsAdmin();
+
+    test()->getJson(route('capell-admin.agent.tools'))->assertStatus(422);
+
+    Site::factory()->createOne();
+    test()->getJson(route('capell-admin.agent.tools'))
+        ->assertOk()
+        ->assertJsonFragment(['name' => 'admin.page.properties.read']);
+
+    Site::factory()->createOne();
+    test()->getJson(route('capell-admin.agent.tools'))->assertStatus(422);
+});
+
+it('does not take the only site for somebody who has no right to it', function (): void {
+    Site::factory()->createOne();
+    $user = test()->createUser();
+    $user->assignRole(Role::findOrCreate(Utils::getPanelUserRoleName(), 'web'));
+    $user->assignedSiteIds = collect();
+
+    test()->actingAs($user);
+
+    test()->getJson(route('capell-admin.agent.tools'))
+        ->assertStatus(422)
+        ->assertJsonPath('message', __('capell-admin::agent.active_site_required'));
+});
+
+it('names the page beside its number when it asks for a confirmation', function (): void {
+    $site = Site::factory()->createOne();
+    $page = Page::factory()->site($site)->create(['name' => 'Opening times']);
+    test()->actingAsAdmin();
+
+    $asked = $this->withSession(['capell.current_site_id' => $site->getKey()])->postJson(route('capell-admin.agent.tools.invoke'), [
+        'tool' => 'admin.page.publish',
+        'payload' => ['page_id' => $page->getKey()],
+    ])->assertOk()->assertJsonPath('mode', 'confirmation_required');
+
+    expect(array_slice((array) $asked->json('data'), 0, 2, true))->toBe(['page_id' => $page->getKey(), 'page_name' => 'Opening times']);
 });
 
 it('takes the authenticated user and session from the request rather than the tool payload', function (): void {

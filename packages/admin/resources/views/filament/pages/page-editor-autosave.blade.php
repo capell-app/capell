@@ -16,7 +16,9 @@
     "Published" is only true for what was typed before it. The message goes once something newer is
     typed, also when it arrives late. A message that something was not saved stays until it is.
 
-    On a phone the status has a line of its own, so the buttons beside it stay in one row.
+    The buttons beside it never move while somebody works. The status comes after them, and its messages
+    lie on top of each other, so it always takes the place of the longest one. On a phone it has a line of
+    its own above the buttons, so they stay in one row.
 --}}
 <div
     x-data="{
@@ -162,32 +164,32 @@
     x-on:run-rich-editor-commands.window="$event.detail.livewireId === $wire.id && saveSoon()"
     x-on:content-lock-free.window="unsaved && save()"
     x-on:page-editor-saved.window="pageWasSaved()"
-    class="flex items-center text-xs text-gray-500 max-sm:w-full max-sm:[.fi-header-actions-ctn:has(&)]:flex-wrap max-sm:[.fi-header-actions-ctn:has(&)]:gap-y-1 dark:text-gray-400"
+    class="grid items-center text-xs text-gray-500 *:col-start-1 *:row-start-1 max-sm:order-first max-sm:w-full max-sm:[.fi-header-actions-ctn:has(&)]:flex-wrap max-sm:[.fi-header-actions-ctn:has(&)]:gap-y-1 dark:text-gray-400"
     role="status"
     aria-live="polite"
     data-page-editor-autosave
 >
     <span
-        x-cloak
-        x-show="saving"
+        class="invisible"
+        x-bind:class="{ invisible: ! (saving) }"
         >{{ __('capell-admin::scratch_drafts.autosaving') }}</span
     >
     <span
-        x-cloak
-        x-show="! saving && unsaved"
+        class="invisible"
+        x-bind:class="{ invisible: ! (! saving && unsaved) }"
         >{{ __('capell-admin::scratch_drafts.not_autosaved') }}</span
     >
     <span
-        x-cloak
-        x-show="! saving && ! unsaved && $wire.autosavedAt"
+        class="invisible"
+        x-bind:class="{ invisible: ! (! saving && ! unsaved && $wire.autosavedAt) }"
         x-bind:title="$wire.autosavedAt ? new Date($wire.autosavedAt).toLocaleString() : ''"
         >{{ __('capell-admin::scratch_drafts.autosaved') }}</span
     >
     @if ($savedStatus !== null)
         {{-- Nothing is said while a change waits to be saved. --}}
         <span
-            x-cloak
-            x-show="! saving && ! unsaved && ! $wire.autosavedAt && ! (timer && before === null)"
+            class="invisible"
+            x-bind:class="{ invisible: ! (! saving && ! unsaved && ! $wire.autosavedAt && ! (timer && before === null)) }"
             data-page-editor-saved-status
             >{{ $savedStatus }}</span
         >

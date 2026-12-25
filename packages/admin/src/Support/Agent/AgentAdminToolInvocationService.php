@@ -96,7 +96,7 @@ final readonly class AgentAdminToolInvocationService
                 ok: true,
                 mode: 'confirmation_required',
                 tool: $toolName,
-                data: $preview->data,
+                data: $this->withPageName($preview->data, $invocation),
                 confirmationToken: $token,
                 message: (string) __('capell-admin::agent.confirmation_required'),
             );
@@ -123,6 +123,26 @@ final readonly class AgentAdminToolInvocationService
 
             return $tool->execute($invocation);
         });
+    }
+
+    /**
+     * The person who confirms reads this data, and a number alone does not tell them which page it is.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function withPageName(array $data, AgentAdminToolInvocationData $invocation): array
+    {
+        if (! is_numeric($data['page_id'] ?? null)) {
+            return $data;
+        }
+
+        $name = SiteAccess::forActor($invocation->user)->query(Page::class)
+            ->where('site_id', $invocation->siteId)
+            ->whereKey((int) $data['page_id'])
+            ->value('name');
+
+        return is_string($name) ? ['page_id' => $data['page_id'], 'page_name' => $name, ...$data] : $data;
     }
 
     private function lockWriteTargets(AgentAdminToolInvocationData $invocation): void
