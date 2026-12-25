@@ -13,7 +13,6 @@ use Capell\Core\Support\Extensions\ExtensionLifecycleRepository;
 use Capell\Core\Support\Migration\MigrationFileScanner;
 use Capell\Core\Support\TableName;
 use DateTimeInterface;
-use Illuminate\Support\Facades\File;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 use Throwable;
@@ -25,7 +24,7 @@ use Throwable;
  *
  * The answer is null when all is done, or one sentence for the owner.
  *
- * @method static string|null run(PackageData $package, array<string, mixed> $arguments = [], array<string, mixed> $setupArguments = [], ?ProgressReporter $reporter = null, bool $allowLegacyCommand = true)
+ * @method static string|null run(PackageData $package, array<string, mixed> $arguments = [], array<string, mixed> $setupArguments = [], ?ProgressReporter $reporter = null, bool $allowLegacyCommand = true, bool $alwaysSetUp = false)
  */
 final class InstallAndSetUpExtensionAction
 {
@@ -37,7 +36,7 @@ final class InstallAndSetUpExtensionAction
     /** @param  array<string, mixed>  $arguments */
     private function setUp(PackageData $package, array $arguments, ?ProgressReporter $reporter, bool $allowLegacyCommand): bool
     {
-        if (blank($package->getSetupCommand()) && blank($package->getSetupAction())) {
+        if (! $this->declaresSetup($package)) {
             return true;
         }
 
@@ -72,17 +71,25 @@ final class InstallAndSetUpExtensionAction
         array $setupArguments = [],
         ?ProgressReporter $reporter = null,
         bool $allowLegacyCommand = true,
+        bool $alwaysSetUp = false,
     ): ?string {
-        $new = $this->isNew($package) ? [$package] : [];
+        // Members first, in the order the bundle names them, which is the order they are installed in.
+        $new = [];
 
         if ($package->getKind() === 'bundle') {
             foreach ($package->getRequirements() as $member) {
                 $member = CapellCore::getPackage($member);
 
                 if (! $member->isInstalled() && $this->isNew($member)) {
-                    array_unshift($new, $member);
+                    $new[] = $member;
                 }
             }
+        }
+
+        if ($alwaysSetUp || $this->isNew($package)) {
+            $new[] = $package;
+        } elseif (! $package->isInstalled() && $this->declaresSetup($package)) {
+            $reporter?->report((string) __('capell-core::extensions.setup.kept', ['extension' => $package->name, 'command' => self::command($package->name)]));
         }
 
         if (! $this->needsOnlySetup($package)) {
@@ -101,6 +108,11 @@ final class InstallAndSetUpExtensionAction
             'extensions' => implode(', ', $unfinished),
             'command' => self::command($unfinished[0]),
         ]);
+    }
+
+    private function declaresSetup(PackageData $package): bool
+    {
+        return filled($package->getSetupCommand()) || filled($package->getSetupAction());
     }
 
     private function needsOnlySetup(PackageData $package): bool
@@ -124,14 +136,21 @@ final class InstallAndSetUpExtensionAction
             return false;
         }
 
-        $path = $package->path === null ? null : $package->path . '/database/migrations';
+        if ($this->lifecycle->wasRemoved($package->name)) {
+            return false;
+        }
+
         $repository = resolve('migrator')->getRepository();
 
-        if ($path === null || ! File::isDirectory($path) || ! $repository->repositoryExists()) {
+        if ($package->path === null || ! $repository->repositoryExists()) {
             return true;
         }
 
-        $names = MigrationFileScanner::names($path);
+        // Settings count too: a theme can have settings and no table of its own.
+        $names = array_merge(...array_map(
+            static fn (string $folder): array => MigrationFileScanner::names($package->path . '/database/' . $folder),
+            ['migrations', 'settings'],
+        ));
 
         return array_intersect($names, $repository->getRan()) === []
             && array_filter($names, TableName::migrationRecorded(...)) === [];

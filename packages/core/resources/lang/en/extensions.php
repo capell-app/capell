@@ -27,6 +27,7 @@ return [
     'already_installed' => ':extension is already installed and on, with its data. Nothing to do. To run its install steps again, add --include-installed.',
     'setup' => [
         'failed' => 'Installed, but not ready to use yet: the setup of :extensions did not finish, so pages, page types or menus can be missing. Run :command to finish it. The reason is in the site log.',
+        'kept' => ':extension was on this site before, so its setup was not run and its content stays as you left it. To run it on purpose: :command --include-installed --setup. It can change pages, layouts and menus.',
         'healthy' => 'Every active extension has finished its setup.',
         'unfinished' => 'The setup of these extensions did not finish, so pages, page types or menus can be missing: :extensions.',
         'remediation' => 'Run :commands on the server. If it fails again, the reason is in the site log.',

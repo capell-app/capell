@@ -2,8 +2,13 @@
 
 declare(strict_types=1);
 
+use Capell\Core\Actions\Extensions\InstallAndSetUpExtensionAction;
+use Capell\Core\Actions\UninstallPackageAction;
+use Capell\Core\Enums\ExtensionStatusEnum;
 use Capell\Core\Enums\Health\HealthStatus;
 use Capell\Core\Facades\CapellCore;
+use Capell\Core\Models\CapellExtension;
+use Capell\Core\Support\Extensions\ExtensionLifecycleRepository;
 use Capell\Core\Support\Health\ExtensionSetupHealthCheck;
 use Illuminate\Foundation\Console\ClosureCommand;
 use Illuminate\Support\Facades\Artisan;
@@ -293,10 +298,10 @@ it('says when the setup did not finish, shows it in Site Health and finishes it 
         ->and(resolve(ExtensionSetupHealthCheck::class)->run()->status)->toBe(HealthStatus::Healthy);
 });
 
-it('leaves the content of an extension that was on the site before as it is', function (): void {
+it('leaves the content of an extension that was on the site before as it is', function (string $folder): void {
     $path = sys_get_temp_dir() . '/capell-articles-' . bin2hex(random_bytes(8));
-    File::ensureDirectoryExists($path . '/database/migrations');
-    File::put($path . '/database/migrations/2026_01_01_000001_create_test_articles_table.php', '<?php return new class extends Illuminate\Database\Migrations\Migration {};');
+    File::ensureDirectoryExists($path . '/database/' . $folder);
+    File::put($path . '/database/' . $folder . '/2026_01_01_000001_create_test_articles_table.php', '<?php return new class extends Illuminate\Database\Migrations\Migration {};');
     $calls = 0;
     registerExtensionWithSetup(function () use (&$calls): int {
         $calls++;
@@ -312,6 +317,52 @@ it('leaves the content of an extension that was on the site before as it is', fu
     }
 
     expect($calls)->toBe(0)->and(CapellCore::isPackageInstalled('vendor/articles'))->toBeTrue();
+})->with(['with tables' => ['migrations'], 'with settings only' => ['settings']]);
+
+it('does not set up an extension without tables again after a removal, unless it is asked to', function (): void {
+    $calls = 0;
+    registerExtensionWithSetup(function () use (&$calls): int {
+        $calls++;
+
+        return 0;
+    });
+    CapellExtension::query()->updateOrCreate(['composer_name' => 'capell-app/core'], ['name' => 'Core', 'status' => ExtensionStatusEnum::Enabled]);
+
+    artisanCommand('capell:extension-install', ['extension' => 'vendor/articles'])->assertSuccessful();
+    UninstallPackageAction::run(CapellCore::getPackage('vendor/articles'));
+    // Core's record is written again by each upgrade, and must keep what it knows.
+    resolve(ExtensionLifecycleRepository::class)->recordInstalled('capell-app/core', null);
+    artisanCommand('capell:extension-install', ['extension' => 'vendor/articles'])
+        ->expectsOutputToContain('vendor/articles was on this site before, so its setup was not run')
+        ->assertSuccessful();
+
+    expect($calls)->toBe(1);
+
+    artisanCommand('capell:extension-install', ['extension' => 'vendor/articles', '--include-installed' => true, '--setup' => true])->assertSuccessful();
+
+    expect($calls)->toBe(2);
+});
+
+it('sets up the members of a bundle in the order it names them, and the bundle last', function (): void {
+    /** @var ArrayObject<int, string> $order */
+    $order = new ArrayObject;
+    foreach (['first', 'second', 'bundle'] as $name) {
+        Artisan::command('test:' . $name . '-setup', function () use ($order, $name): int {
+            $order->append($name);
+
+            return 0;
+        });
+        CapellCore::registerPackage('vendor/' . $name);
+        CapellCore::getPackage('vendor/' . $name)->setupCommand = 'test:' . $name . '-setup';
+    }
+
+    $bundle = CapellCore::getPackage('vendor/bundle');
+    $bundle->kind = 'bundle';
+    $bundle->requirements = ['vendor/first', 'vendor/second'];
+
+    InstallAndSetUpExtensionAction::run($bundle);
+
+    expect($order->getArrayCopy())->toBe(['first', 'second', 'bundle']);
 });
 
 it('accepts an extension that is already installed, and says how to get the files of one that is gone', function (): void {

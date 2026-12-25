@@ -37,6 +37,7 @@ class InstallExtensionCommand extends Command
         {extension? : Extension package name. Omit to choose from extensions that are not already installed}
         {--all : Install all extensions that are not already installed}
         {--include-installed : Re-run install workflow for an extension already marked installed}
+        {--setup : Run the setup also for an extension that was on this site before. It can change pages, layouts and menus}
         {--dry-run : Show the install plan without running extension install commands}
         {--url= : Value forwarded to extensions that declare the url install param}
         {--languages=* : Values forwarded to extensions that declare the languages install param}
@@ -116,6 +117,7 @@ class InstallExtensionCommand extends Command
                 $arguments,
                 $this->argumentsForPackage($package, $package->getSetupParams(), $dynamicParams),
                 $reporter,
+                alwaysSetUp: $this->option('setup') && ($this->extensionName() === null || $this->extensionName() === $package->name),
             );
         });
 
@@ -154,6 +156,7 @@ class InstallExtensionCommand extends Command
         $details = $this->enabledOptionDetails([
             'all' => 'all available extensions',
             'include-installed' => 'installed extensions included',
+            'setup' => 'the setup included',
             'dry-run' => 'a dry run',
         ]);
 
