@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 use Capell\Admin\Actions\Pages\SavePageEditorScratchDraftAction;
 use Capell\Admin\Data\Pages\PageEditorScratchDraftInputData;
+use Capell\Admin\Filament\Livewire\PageScratchDraftPanel;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
+use Capell\Admin\Tests\Support\PageDraftDesk;
 use Capell\Core\Actions\PageDrafts\DiscardPageDraftAction;
 use Capell\Core\Actions\PageDrafts\SavePageDraftAction;
 use Capell\Core\Exceptions\PageDraftSavedMeanwhileException;
@@ -12,6 +14,7 @@ use Capell\Core\Models\EditorScratchDraft;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageDraft;
 use Capell\Core\Models\Translation;
+use Capell\Core\Support\Publishing\PageReviewGuard;
 use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Notifications\NotificationMailbox;
@@ -63,13 +66,16 @@ afterEach(function (): void {
     DB::purge('draft_form_two');
 });
 
-/** Commits the work from another process, at the moment this one is about to take its first lock in a transaction. */
-function justBeforeTheLock(Closure $work): void
+/**
+ * Commits the work from another process, at the moment this one is about to take its first lock in a transaction.
+ * Where another transaction locks before the one that is meant, $on names a column that only the right lock asks for.
+ */
+function justBeforeTheLock(Closure $work, string $on = ''): void
 {
     $done = false;
 
-    DB::connection()->beforeExecuting(function (string $sql) use (&$done, $work): void {
-        if ($done || DB::connection()->transactionLevel() === 0 || ! str_contains($sql, 'for update')) {
+    DB::connection()->beforeExecuting(function (string $sql) use (&$done, $work, $on): void {
+        if ($done || DB::connection()->transactionLevel() === 0 || ! str_contains($sql, 'for update') || ! str_contains($sql, $on)) {
             return;
         }
 
@@ -103,7 +109,7 @@ function colleagueSavesTheDraft(int $page, int $colleague, string $revision): Cl
     );
 }
 
-it('names the colleague and keeps both texts when they save the draft at the same moment', function (Closure $act, bool $keepsMine): void {
+it('names the colleague and leaves their text alone when they save the draft at the same moment', function (Closure $act, bool $keepsMine): void {
     $form = Livewire::test(EditPage::class, ['record' => $this->page->getKey()])->fillForm(['name' => 'Mine one'])->call('autosave');
     $form->fillForm(['name' => 'Mine two']);
 
@@ -128,6 +134,87 @@ it('names the colleague and keeps both texts when they save the draft at the sam
     'while the changes are thrown away' => [static fn (mixed $form): mixed => $form->callAction('discardMyChanges'), false],
 ]);
 
+function pageIsSaved(Page $page): Closure
+{
+    $id = $page->getKey();
+
+    return static fn (): int => DB::table('pages')->where('id', $id)->update(['updated_at' => now()->addMinute()]);
+}
+
+/** @return list<string> the titles of what the person was told since the last time this was asked */
+function toldSince(): array
+{
+    $mailbox = resolve(NotificationMailbox::class);
+    $mailbox->flush();
+
+    return array_values(array_column($mailbox->pull(), 'title'));
+}
+
+it('settles the own words of an author when the page is saved at the same moment', function (Closure $act, array $kept): void {
+    app()->instance(PageReviewGuard::HANDLER, new class
+    {
+        public function stageForReview(): bool
+        {
+            return true;
+        }
+    });
+    $desk = new PageDraftDesk;
+
+    try {
+        $desk->signIn($desk->author);
+        $form = Livewire::test(EditPage::class, ['record' => $desk->page->getKey()])->fillForm(['name' => 'Mine one'])->call('autosave');
+        $form->fillForm(['name' => 'Mine two']);
+
+        expect(EditorScratchDraft::query()->sole()->payload['name'])->toBe('Mine one');
+
+        toldSince();
+        justBeforeTheLock(pageIsSaved($desk->page), on: 'site_id');
+
+        $act($form);
+
+        expect(toldSince())->not->toContain(__('capell-admin::message.save_may_be_incomplete'))
+            ->and(EditorScratchDraft::query()->get()->map(static fn (EditorScratchDraft $draft): mixed => $draft->payload['name'] ?? null)->all())->toBe($kept)
+            ->and($desk->page->fresh()?->name)->toBe('Opening hours')
+            ->and($desk->page->fresh()?->updated_at?->isFuture())->toBeTrue();
+    } finally {
+        $desk->close();
+        app()->forgetInstance(PageReviewGuard::HANDLER);
+    }
+})->with([
+    'while the page keeps what is typed' => [static fn (mixed $form): mixed => $form->call('autosave'), ['Mine two']],
+    'while the changes are thrown away' => [static fn (mixed $form): mixed => $form->callAction('discardMyChanges'), []],
+]);
+
+it('takes the answer about older words when the page is saved at the same moment', function (): void {
+    $tab = fn (): mixed => Livewire::test(EditPage::class, ['record' => $this->page->getKey()]);
+    $older = $tab();
+    $tab()->fillForm(['name' => 'Newer words'])->call('save')->assertHasNoFormErrors();
+    $older->fillForm(['name' => 'Refused words'])->call('save');
+    $asked = $tab()->assertSet('autosaveIsStale', true);
+    toldSince();
+    justBeforeTheLock(pageIsSaved($this->page));
+
+    $asked->callAction('resolveStaleAutosave')->assertSet('autosaveIsStale', false)->assertSet('data.name', 'Refused words');
+
+    expect(toldSince())->not->toContain(__('capell-admin::message.save_may_be_incomplete'));
+});
+
+it('deletes a recovered copy when the page is saved at the same moment', function (): void {
+    SavePageEditorScratchDraftAction::run(new PageEditorScratchDraftInputData(
+        page: $this->page,
+        user: $this->person,
+        locale: app()->getLocale(),
+        payload: ['name' => 'Recovered'],
+        context: 'page-editor:' . Str::uuid(),
+    ));
+    $panel = Livewire::test(PageScratchDraftPanel::class, ['pageId' => $this->page->getKey()]);
+    justBeforeTheLock(pageIsSaved($this->page));
+
+    $panel->call('discard')->assertNotified(__('capell-admin::scratch_drafts.discarded'));
+
+    expect(EditorScratchDraft::query()->count())->toBe(0);
+});
+
 it('does not throw away a draft that a colleague saved at the same moment', function (): void {
     $opened = SavePageDraftAction::run($this->page, $this->person, ['form' => ['name' => 'Opened']], null);
     justBeforeTheLock(colleagueSavesTheDraft($this->page->getKey(), $this->colleague->getKey(), $opened->revision));
@@ -137,8 +224,7 @@ it('does not throw away a draft that a colleague saved at the same moment', func
 });
 
 it('keeps a person’s own words when the page itself is saved at the same moment', function (): void {
-    $page = $this->page->getKey();
-    justBeforeTheLock(static fn (): int => DB::table('pages')->where('id', $page)->update(['updated_at' => now()->addMinute()]));
+    justBeforeTheLock(pageIsSaved($this->page));
 
     $result = SavePageEditorScratchDraftAction::run(new PageEditorScratchDraftInputData(
         page: $this->page,

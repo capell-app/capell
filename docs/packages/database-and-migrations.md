@@ -63,11 +63,11 @@ DB_CONNECTION=mysql DB_HOST=127.0.0.1 DB_PORT=3306 DB_USERNAME=root DB_PASSWORD=
 CAPELL_MARIADB_CONNECTION=mysql vendor/bin/pest --configuration=phpunit.mariadb.xml
 ```
 
+The same file declares the package admission lock proofs (`packages/core/tests/MariaDB/PackageAdmissionConcurrencyTest.php`), run against the same `capell_editor_race_test` database. They prove that a disable, uninstall or quarantine waits for admitted work to commit, that admission waits for an in-flight disable and then refuses, and that rolled-back work releases the lock.
+
 ### Lock First, Then Read
 
 From MariaDB 11.6.2 on, `innodb_snapshot_isolation` is on by default. A transaction that has read anything may no longer lock a row that somebody changed after that first read: the server answers "Record has changed since last read" (error 1020) and ends the transaction. MariaDB 10.11 and 11.4 leave the setting off and give the changed row back, so a fault of this kind does not show there. Take the lock as the first statement of the transaction, and work out who may do it, for example with `SiteAccess`, before the transaction starts. `packages/admin/tests/MariaDB/PageDraftFormConcurrencyTest.php` is the proof for the draft of a page.
-
-The same file declares the package admission lock proofs (`packages/core/tests/MariaDB/PackageAdmissionConcurrencyTest.php`), run against the same `capell_editor_race_test` database. They prove that a disable, uninstall or quarantine waits for admitted work to commit, that admission waits for an in-flight disable and then refuses, and that rolled-back work releases the lock.
 
 ## Keys Of Any Model On The mariadb Driver
 
