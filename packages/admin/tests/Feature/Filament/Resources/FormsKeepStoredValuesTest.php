@@ -10,6 +10,7 @@ use Capell\Admin\Filament\Resources\Layouts\Pages\EditLayout;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Filament\Resources\Sites\Pages\EditSite;
 use Capell\Admin\Filament\Resources\Sites\Pages\ListSites;
+use Capell\Admin\Tests\Fixtures\Models\ReviewableStory;
 use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Layout;
@@ -174,4 +175,30 @@ it('keeps what a package stored with a page when another package has a box besid
     expect(data_get($page->admin, 'desk'))->toBe('Sport')
         ->and(data_get($page->admin, 'shelf'))->toBeNull()
         ->and(data_get($page->admin, 'package_note'))->toBe('Kept');
+});
+
+it('saves a kind of page that has no admin values', function (): void {
+    $story = (new ReviewableStory)->newFromBuilder(['id' => 1, 'name' => 'Story', 'meta' => '{"package_note":"Kept"}']);
+    $page = new class extends EditPage
+    {
+        /**
+         * @param  array<string, mixed>  $data
+         * @return array<string, mixed>
+         */
+        public function valuesToSave(ReviewableStory $record, array $data): array
+        {
+            // @phpstan-ignore assign.propertyType (a kind of page need not be a Page)
+            $this->record = $record;
+
+            return $this->mutateFormDataBeforeSave($data);
+        }
+    };
+    $strict = Model::preventsAccessingMissingAttributes();
+    Model::preventAccessingMissingAttributes();
+
+    try {
+        expect($page->valuesToSave($story, ['name' => 'Story two']))->toBe(['name' => 'Story two']);
+    } finally {
+        Model::preventAccessingMissingAttributes($strict);
+    }
 });
