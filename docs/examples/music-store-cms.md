@@ -75,9 +75,9 @@ Capell builds URLs from the tree:
 
 If an editor moves `Piano lessons` under a different parent, Capell rebuilds the URL and can preserve the old path with a redirect.
 
-## Compose pages with Content Sections
+## Compose pages with sections and widgets
 
-Use Content Sections (and Layout Builder widgets) for pages that need more than a rich text body.
+Use the sections and widgets of Layout Builder for pages that need more than a rich text body.
 
 | Page    | Useful widgets                                                      |
 | ------- | ------------------------------------------------------------------- |

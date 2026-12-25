@@ -197,26 +197,38 @@ This prints a JSON report with `imports`, `plugins`, and `sources`, each entry i
 
 ## Conditional Vendor Assets
 
-Use `VendorAssetConditionRegistry` when a package build asset should only load for a matching frontend request. Register the condition during package boot, then pass the condition name to `VendorAssetData::buildAsset()`.
+To load a script or stylesheet of your package only on the pages that need it, write a `FrontendResourceContributor`. Capell asks it when it builds a page, and it returns what that page needs, or an empty list:
 
 ```php
-use Capell\Core\Data\VendorAssetData;
-use Capell\Core\Facades\CapellCore;
-use Capell\Core\Support\Assets\VendorAssetConditionRegistry;
+use Capell\Core\Contracts\Rendering\FrontendResourceContributor;
+use Capell\Core\Data\Rendering\Assets\FrontendResourceContributionData;
+use Capell\Core\Data\Rendering\Assets\FrontendResourceData;
+use Capell\Core\Data\Rendering\FrontendResourceContextData;
+use Capell\Frontend\Data\Assets\PublicResourceSourceData;
 
-app(VendorAssetConditionRegistry::class)->register(
-    'vendor.theme.carousel',
-    fn (): bool => $this->currentPageUsesCarousel(),
-);
+final class CarouselResourceContributor implements FrontendResourceContributor
+{
+    public function resources(FrontendResourceContextData $context): array
+    {
+        if ($context->layout?->key !== 'gallery') {
+            return [];
+        }
 
-CapellCore::registerVendorAsset(
-    VendorAssetData::buildAsset(
-        path: 'vendor/theme/carousel',
-        file: 'resources/js/carousel.js',
-        packageName: 'vendor/theme',
-        condition: 'vendor.theme.carousel',
-    ),
-);
+        return [new FrontendResourceContributionData(FrontendResourceData::moduleScript(
+            handle: 'vendor/theme:carousel',
+            package: 'vendor/theme',
+            source: new PublicResourceSourceData('/vendor/theme/carousel.js'),
+        ))];
+    }
+}
 ```
 
-Unconditional assets keep loading normally. Conditional assets with no registered condition do not load.
+Tag it in your package's service provider:
+
+```php
+$this->app->tag(CarouselResourceContributor::class, FrontendResourceContributor::TAG);
+```
+
+Capell keeps the answer with the page for a short time (`capell.cache_ttl`, 60 seconds by default). If a page you just opened does not show your change, wait that long or run `php artisan cache:clear`.
+
+A stored page goes to every visitor, so decide from the page, its layout, theme, site or language, never from who is asking, and run no database queries there. For a script that belongs to one widget, register a resource group: see [Published package resources and conditional widgets](frontend-resources.md#published-package-resources-and-conditional-widgets).

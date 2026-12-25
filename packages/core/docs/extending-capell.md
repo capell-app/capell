@@ -49,7 +49,7 @@ Capell offers several extension mechanisms. Pick by what you're extending:
 | Enable conditional responses via ETags                             | `ETagMiddleware` + header handling                                            | [ETag & Conditional Responses](../../../docs/performance/etag-and-conditional-responses.md)   |
 | Lazy-load JavaScript for non-critical routes                       | Lazy page hydration                                                           | [Lazy Page Hydration](../../../docs/performance/lazy-page-hydration.md)                       |
 | Register Tailwind sources, imports, or plugins                     | `TailwindAssetsRegistry::register*()`                                         | [Tailwind Assets](../../frontend/docs/tailwind-assets.md)                                     |
-| Load vendor build assets only for matching pages                   | `VendorAssetConditionRegistry::register()`                                    | [Conditional Vendor Assets](../../frontend/docs/tailwind-assets.md#conditional-vendor-assets) |
+| Load vendor build assets only for matching pages                   | Tag a `FrontendResourceContributor` with `FrontendResourceContributor::TAG`   | [Conditional Vendor Assets](../../frontend/docs/tailwind-assets.md#conditional-vendor-assets) |
 | Flush singleton state between Octane requests                      | Implement `Resettable` and tag with `Resettable::TAG`                         | [Long-running workers](#long-running-workers)                                                 |
 | Substitute my own subclass for a core model                        | Container binding                                                             | [§8](#extending-core-models)                                                                  |
 | Register package metadata                                          | `capell.json` plus manifest registration                                      | [§9](#package-metadata-and-discovery)                                                         |
@@ -385,7 +385,6 @@ app(RenderHookRegistry::class)->register(
         return '<span class="badge">New</span>';
     },
     priority: 10,
-    scenario: 'asset'
 );
 ```
 
@@ -428,7 +427,7 @@ public function register(): void
 
 Capell code that resolves the model via `app(Page::class)` receives an instance of `MyExtendedPage`. This does not redirect static calls such as `Page::query()` or automatically add custom columns to revision, import or API contracts. Inspect the owning paths before relying on model replacement; the [custom-field guide](../../../docs/packages/custom-page-fields.md#advanced-model-customisation) explains the limits and alternatives.
 
-> Previous versions used `CapellCore::registerModel(ModelEnum::Page, MyExtendedPage::class)`. That API has been removed. Container bindings are the replacement.
+> Container bindings replace the removed `CapellCore::registerModel(ModelEnum::Page, MyExtendedPage::class)` of earlier versions.
 
 ---
 

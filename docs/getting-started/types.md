@@ -16,9 +16,9 @@ The database stores reusable behaviour in `blueprints` and related layout and pa
 | Page template   | Page blueprint               | The rules for a page URL: editor fields, rendering, listing, sitemap, cache.                                                  |
 | Visual theme    | Theme blueprint              | The visual system: typography, colour, spacing, components, and artwork style.                                                |
 | Layout recipe   | Layout                       | The page composition shell used by one or many pages.                                                                         |
-| Page section    | Content Sections section     | A ready-made content band, such as a hero, FAQ or pricing table. Needs the optional Content Sections package.                 |
+| Page section    | Layout Builder section       | A ready-made content band, such as a hero, FAQ or pricing table. Needs the optional Layout Builder package.                   |
 | Widget          | Layout Builder layout widget | A reusable component placed in a layout area, such as breadcrumbs or latest pages. Needs the optional Layout Builder package. |
-| Content block   | Block Library block          | A typed, reorderable unit in a page body. Block types come from the optional Block Library package.                           |
+| Content block   | Layout Builder content block | A typed, reorderable unit in a page body. Block types come from the optional Layout Builder package.                          |
 | Starter example | Demo package content         | Seeded pages, layouts, widgets, images, and copy for learning or previews.                                                    |
 | Visual style    | Artwork or demo variation    | A design treatment applied to the same content model.                                                                         |
 

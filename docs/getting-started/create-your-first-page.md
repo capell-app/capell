@@ -20,7 +20,7 @@ On a new site that nobody has set up yet, Capell offers **Set up your site**. Us
 
 ### Building the site in code
 
-Setup first asks **How are you building this site?** Choose **I am building this site in code** to skip the questions about a business. The screen lists the Capell packages and theme that were installed, where page configurators, a local theme and `config/capell*.php` live, the commands you will use (each with a copy button) and what to read next. It asks for the site's name too. **Create a sample page** makes one private draft page and takes you to the same last step, on that page. After `php artisan capell:install --packages=capell-app/admin,capell-app/frontend --theme=foundation`, setup opens on this screen.
+Setup first asks **How are you building this site?** Choose **I am building this site in code** to skip the questions about a business. The screen lists the Capell packages and theme that were installed, where page configurators, a local theme and `config/capell*.php` live, the commands you will use (each with a copy button) and what to read next. It asks for the site's name too. **Create a sample page** makes one private draft page and takes you to the same last step, on that page.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../images/generated/admin/guided-setup-developer-dark.png"><img src="../images/generated/admin/guided-setup-developer.png" alt="The developer screen of guided setup, listing installed packages, paths, commands and links"></picture>
 
@@ -122,7 +122,7 @@ A **Site** is bigger than one page. It represents the public web property that a
 
 Brand, logo, contact details, domains and languages belong to the Site and apply to all its pages.
 
-Site records live in the **System** area of the admin sidebar. Open **Sites** when you need to update the company, logo, favicon, brand, domain, language, or related site details behind the pages.
+Open **Settings → Sites** when you need to update the company, logo, favicon, brand, domain, language, or related site details behind the pages.
 
 The **Site Domains** relation connects the site's domains to languages. Use **New site domain** or a row's edit action to manage those addresses.
 

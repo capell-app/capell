@@ -4,7 +4,7 @@ A website can add its own content fields without changing Capell's source. Start
 
 Capell separates those responsibilities so an extension can contribute a field without owning the entire Pages resource. Your application can use the same contracts. That is why a small website-specific field does not need to become a Core feature.
 
-The companion-extension source links below identify a fixed inspected commit and require access to the private source repository. The code examples here remain readable without that access; the public starter-kit example is linked separately. Check each extension's distribution and release status before depending on it.
+The links to extension source below open each package's public repository, whose `main` branch moves on. Compare with the version you have installed, and check each extension's distribution and release status before depending on it.
 
 ## Choose the editor and the storage separately
 
@@ -69,9 +69,9 @@ Here the relative path is inside `TranslationsRepeater`, so it writes **Translat
 return [Text::make(__('capell-extension-cookbook::admin.schema.help'))];
 ```
 
-The [source class](https://github.com/capell-app/capell-packages/blob/00507db557838d94c633691872644db9f7a97300/packages/extension-cookbook/src/Filament/Extenders/ExtensionCookbookPageSchemaExtender.php) implements the same `PageSchemaExtender` contract as the walkthrough. A [frozen copy of that contribution](../../workbench/fixtures/extension-cookbook/ExtensionCookbookPageSchemaExtender.php) is also included with the walkthrough fixture. Its presentation-only note can coexist with your persisted field; it does not own or save your client value.
+The [source class](https://github.com/capell-app/extension-cookbook/blob/main/src/Filament/Extenders/ExtensionCookbookPageSchemaExtender.php) implements the same `PageSchemaExtender` contract as the walkthrough. A [frozen copy of that contribution](../../workbench/fixtures/extension-cookbook/ExtensionCookbookPageSchemaExtender.php) is also included with the walkthrough fixture. Its presentation-only note can coexist with your persisted field; it does not own or save your client value.
 
-SEO Suite's [page schema extender](https://github.com/capell-app/capell-packages/blob/00507db557838d94c633691872644db9f7a97300/packages/seo-suite/src/Filament/Extenders/Page/PageSeoSettingsTabExtender.php) illustrates extension-owned page editor contributions. Check the installed package's version and registration before copying its implementation.
+SEO Suite's `PageSeoSettingsTabExtender` adds a whole tab the same way; its source comes with the package. Check the installed package's version and registration before copying its implementation.
 
 ## Give a blueprint its own configurator
 
@@ -129,7 +129,7 @@ Select **CaseStudy** in the case-study blueprint's Admin configurator setting. T
 
 Calling the parent keeps its translation editor, publishing controls and extension pipeline. If you replace the whole schema, inspect those responsibilities explicitly. The configurator above adds the same Page metadata field, so the walkthrough's rendering code still applies.
 
-**Existing extension evidence:** Blog's [ArticlePageConfigurator](https://github.com/capell-app/capell-packages/blob/00507db557838d94c633691872644db9f7a97300/packages/blog/src/Filament/Configurators/Articles/ArticlePageConfigurator.php) subclasses `DefaultPageConfigurator` to arrange an article editor; its [Admin provider](https://github.com/capell-app/capell-packages/blob/00507db557838d94c633691872644db9f7a97300/packages/blog/src/Providers/AdminServiceProvider.php) registers the configurator. The [starter kit case study](https://github.com/capell-app/starter-kit/blob/main/app/Filament/Configurators/Pages/CaseStudyPageConfigurator.php) is the smaller application-owned example.
+**Existing extension evidence:** Blog's [ArticlePageConfigurator](https://github.com/capell-app/blog/blob/main/src/Filament/Configurators/Articles/ArticlePageConfigurator.php) subclasses `DefaultPageConfigurator` to arrange an article editor; its [Admin provider](https://github.com/capell-app/blog/blob/main/src/Providers/AdminServiceProvider.php) registers the configurator. The [starter kit case study](https://github.com/capell-app/starter-kit/blob/main/app/Filament/Configurators/Pages/CaseStudyPageConfigurator.php) is the smaller application-owned example.
 
 ## Store a simple value in metadata
 
@@ -258,7 +258,7 @@ The bare `client_name` is valid here because the relationship section saves an a
 
 Use `extendRelationManagers()` for richer related-record workflows. Hydrate related data before Blade and register its cache dependencies. For revision capture/restore, implement `PageStateContributor`; for duplication, register the intended cloneable relations. Design deletion and export separately. A relationship alone does not make all those operations automatic.
 
-**Existing extension evidence:** SEO Suite [registers dynamic Page relationships](https://github.com/capell-app/capell-packages/blob/00507db557838d94c633691872644db9f7a97300/packages/seo-suite/src/Providers/SeoSuiteServiceProvider.php) for snapshots and audit results. Layout Builder's [LayoutWidgetsPageStateContributor](https://github.com/capell-app/capell-packages/blob/00507db557838d94c633691872644db9f7a97300/packages/layout-builder/src/Support/Rollback/LayoutWidgetsPageStateContributor.php) demonstrates explicit related-state history integration.
+**Existing extension evidence:** SEO Suite's service provider registers dynamic Page relationships for snapshots and audit results. Layout Builder's [LayoutWidgetsPageStateContributor](https://github.com/capell-app/layout-builder/blob/main/src/Support/Rollback/LayoutWidgetsPageStateContributor.php) demonstrates explicit related-state history integration.
 
 ## Put component-specific fields on their component
 
@@ -268,8 +268,8 @@ These are distinct optional surfaces:
 
 | Surface          | Real implementation                                                                                                                                                                                                                                                                                                                                                                       | What the example proves                                                                                                             |
 | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| Block Library    | [AbstractCatalogBuilderBlock](https://github.com/capell-app/capell-packages/blob/00507db557838d94c633691872644db9f7a97300/packages/block-library/src/Filament/BuilderBlocks/AbstractCatalogBuilderBlock.php) and [HeroBlock](https://github.com/capell-app/capell-packages/blob/00507db557838d94c633691872644db9f7a97300/packages/block-library/src/Filament/BuilderBlocks/HeroBlock.php) | A Filament Builder block declares its own `title` and summary inputs. Its definition/content contract connects fields to rendering. |
-| Content widget   | [CountdownWidget](https://github.com/capell-app/capell-packages/blob/00507db557838d94c633691872644db9f7a97300/packages/widget-countdown/src/Filament/CountdownWidget.php) and [CountdownInputData](https://github.com/capell-app/capell-packages/blob/00507db557838d94c633691872644db9f7a97300/packages/widget-countdown/src/Data/CountdownInputData.php)                                 | A Builder widget declares `title`, `timezone`, `targetUtc` and `expiredLabel`, with a typed input contract.                         |
+| Content block    | [AbstractCatalogBuilderBlock](https://github.com/capell-app/layout-builder/blob/main/src/BlockLibrary/Filament/BuilderBlocks/AbstractCatalogBuilderBlock.php) and [HeroBlock](https://github.com/capell-app/layout-builder/blob/main/src/BlockLibrary/Filament/BuilderBlocks/HeroBlock.php) | A Filament Builder block declares its own `title` and summary inputs. Its definition/content contract connects fields to rendering. |
+| Content widget   | [CountdownWidget](https://github.com/capell-app/extra-widgets/blob/main/src/Widgets/Countdown/Filament/CountdownWidget.php) and [CountdownInputData](https://github.com/capell-app/extra-widgets/blob/main/src/Widgets/Countdown/Data/CountdownInputData.php)                                 | A Builder widget declares `title`, `timezone`, `targetUtc` and `expiredLabel`, with a typed input contract.                         |
 
 For example, the Countdown widget's schema contains ordinary Filament fields:
 
@@ -339,7 +339,7 @@ This table describes the inspected foundation contracts and the named optional p
 
 Relevant foundation sources: [PageStateSerializer](../../packages/core/src/EventSourcing/Serializers/PageStateSerializer.php), [RecordPageRevision](../../packages/core/src/EventSourcing/Listeners/RecordPageRevision.php), [ReplicatePageAction](../../packages/admin/src/Actions/ReplicatePageAction.php), [PageStateContributor](../../packages/core/src/EventSourcing/Contracts/PageStateContributor.php), [cloneable relations](../../packages/core/src/Concerns/HasCloneableRelations.php) and [cache invalidation](../performance/cache-invalidation.md).
 
-Provider-specific evidence: Migration Assistant's [payload serializer](https://github.com/capell-app/capell-packages/blob/00507db557838d94c633691872644db9f7a97300/packages/migration-assistant/src/Services/Export/PayloadSerializer.php) and [page importer](https://github.com/capell-app/capell-packages/blob/00507db557838d94c633691872644db9f7a97300/packages/migration-assistant/src/Services/Import/PageImportService.php); API's [legacy payload builder](https://github.com/capell-app/capell-packages/blob/00507db557838d94c633691872644db9f7a97300/packages/api/src/Actions/BuildPublicPagePayloadAction.php) and [v1 PageData builder](https://github.com/capell-app/capell-packages/blob/00507db557838d94c633691872644db9f7a97300/packages/api/src/Actions/V1/BuildPageDataAction.php).
+Provider-specific evidence: Migration Assistant's [payload serializer](https://github.com/capell-app/migration-assistant/blob/main/src/Services/Export/PayloadSerializer.php) and [page importer](https://github.com/capell-app/migration-assistant/blob/main/src/Services/Import/PageImportService.php); API's [legacy payload builder](https://github.com/capell-app/api/blob/main/src/Actions/BuildPublicPagePayloadAction.php) and [v1 PageData builder](https://github.com/capell-app/api/blob/main/src/Actions/V1/BuildPageDataAction.php).
 
 ## Why this helps with upgrades
 

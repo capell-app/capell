@@ -95,7 +95,7 @@ AIOrchestrator is the right home for:
 - prompt templates and run orchestration;
 - approval-aware execution;
 - AI run history and review state;
-- optional integrations with packages such as Content Sections, SEO Suite, media, search, campaigns, and translation workflows.
+- optional integrations with packages such as Layout Builder, SEO Suite, media, search, campaigns, and translation workflows.
 
 Core stays lean. Packages opt into AI where the feature needs it.
 

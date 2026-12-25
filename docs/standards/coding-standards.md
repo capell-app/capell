@@ -277,7 +277,7 @@ Never change an assertion merely to accept output changed by a standards pass. R
 - Do not log and rethrow at every layer. The layer with request/job/command context owns the operational log.
 - Logs state the failed operation and include structured, non-secret context. User-facing messages are translated, sentence case, calm, and actionable.
 
-`CloudBootstrapCommand::forceAdminPasswordChange()` is the reference for a best-effort optional integration that explains the tolerated condition and logs enough context to diagnose unexpected failure.
+`TemporaryAdminPassword::enablePasswordPolicyForcedChange()` is the reference for a best-effort optional integration: it stands aside when the package is absent and logs enough context to diagnose an unexpected failure.
 
 ## Comments and public documentation
 

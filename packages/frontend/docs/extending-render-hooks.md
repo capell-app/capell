@@ -8,14 +8,14 @@ The Render Hook system lets you inject custom content into asset and result comp
 
 ## How It Works
 
-- **Register extensions** for named locations using the `RenderHookLocation` enum (e.g. `BeforeTitle`, `AfterTitle`, `Footer`, `BeforeResult`, `AfterResult`, `AssetTags`, etc).
+- **Register extensions** for named locations using the `RenderHookLocation` enum (e.g. `BeforeTitle`, `AfterTitle`, `Footer`, `BeforeResult`, `AfterResult`, `BodyEnd`).
 - Each extension receives a `RenderHookContext` DTO (with `location`, `item`, and extensible data) and returns HTML/Blade output.
 - Extensions can be:
     - Closures
     - Classes implementing `RenderHookExtensionInterface`
     - Blade view/component names (as strings)
 - All registered extensions for a location are rendered at the corresponding hook in the UI, sorted by priority (lower numbers first).
-- **Granular control:** You can scope a hook registration to a specific scenario (e.g. only for assets, or only for a specific Blade file/component) using the `scenario` and `target` parameters.
+- **Granular control:** with `scenario` and `target` an extension shows only where the view passes the same values.
 
 ---
 
@@ -28,38 +28,36 @@ use Capell\Core\Data\Rendering\RenderHookContext;
 use Capell\Frontend\Enums\RenderHookLocation;
 use Capell\Frontend\Support\Render\RenderHookRegistry;
 
-// Register for all assets
+// After the title of every asset tile and asset index
 app(RenderHookRegistry::class)->register(
     RenderHookLocation::AfterTitle,
     function (RenderHookContext $context) {
         return view('your-package::partials.asset-badge', ['context' => $context])->render();
     },
     10, // priority
-    'asset' // scenario
 );
 
-// Register for a specific file/component
+// After the content, only in the main layout
 app(RenderHookRegistry::class)->register(
-    RenderHookLocation::AfterTitle,
-    'your-package::components.asset-badge',
+    RenderHookLocation::AfterContent,
+    'your-package::components.page-note',
     10, // priority
-    'asset', // scenario
-    'asset/tile.blade.php' // target
+    'frontend-main-layout', // scenario
+    'capell::layout.main' // target
 );
 ```
 
-When rendering, the scenario and target are passed automatically by the Blade component:
+The main layout passes that scenario and target. Asset tiles, asset indexes and page results pass neither, so leave both out for them: an extension with a scenario never shows there, and nothing reports it.
+
+A view of your own can offer a hook too, and pass the values its extensions may ask for:
 
 ```blade
 {!!
     app(RenderHookRegistry::class)->renderAll(
-        RenderHookLocation::AssetTags,
-        [
-            'tags' => $tags,
-            'item' => $item ?? null,
-        ],
-        'asset',
-        'asset/tile.blade.php',
+        RenderHookLocation::AfterTitle,
+        $item,
+        'your-package-card',
+        'your-package::components.card',
     )
 !!}
 ```
@@ -107,7 +105,7 @@ Hooks are available in:
 @endif
 ```
 
-2. **Register the extension for the desired location and scenario** (see above).
+2. **Register the extension for the location you want** (see above).
 
 ---
 

@@ -133,7 +133,7 @@ Do not add `queue:restart`, `optimize:clear` or `storage:link`. Laravel Cloud re
 The repository already contains Capell's code and migrations, but the Cloud database is empty after the first deploy. Run the installer once from Laravel Cloud's command runner to create the site and the first administrator:
 
 ```bash
-php artisan capell:install --no-interaction --packages=capell-app/admin,capell-app/frontend --theme=foundation --url=https://your-domain.example --admin-email=you@example.com
+php artisan capell:install --no-interaction --packages=capell-app/admin,capell-app/frontend --theme=default --url=https://your-domain.example --admin-email=you@example.com
 ```
 
 Use the same `--packages` and `--theme` you chose when you installed locally. The installer removes Laravel's default welcome route so Capell serves the home page.
