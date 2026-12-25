@@ -162,6 +162,46 @@ it('keeps stored text when a form reads its text box twice on save', function ()
         ->and(array_values($editor->getStateToDehydrate('<p class="made-up">Hello</p>'))[0])->toBe('<p>Hello</p>');
 });
 
+it('writes text that arrives while the form is open by the rules of the editor', function (): void {
+    $editor = storedHtmlEditor();
+    $editor->rawState('<p class="intro">Hello <span data-made-up="1">there</span></p>');
+    $editor->callAfterStateUpdated();
+
+    $document = $editor->getRawState();
+
+    expect($document)->toBeArray()
+        ->and(json_encode($document))->not->toContain('"stored"')
+        ->and(saveStoredHtml($document))->toBe('<p>Hello there</p>');
+
+    $editor->rawState('Fish & chips');
+    $editor->callAfterStateUpdated();
+
+    expect(saveStoredHtml($editor->getRawState()))->toBe('<p>Fish &amp; chips</p>');
+});
+
+it('keeps the paragraphs the editor needs when the text arrived while the form was open', function (): void {
+    $editor = storedHtmlEditor();
+    $editor->rawState('<ul><li>Fish</li><li>Chips</li></ul><table><tr><td>£4.20</td></tr></table>');
+    $editor->callAfterStateUpdated();
+
+    $document = $editor->getRawState();
+
+    expect(json_encode($document))->not->toContain('"bareIn"')
+        ->and(saveStoredHtml($document))->toContain('<li><p>Fish</p></li>')->toContain('<p>£4.20</p></td>');
+});
+
+it('keeps the alignment of a paragraph in text that is stored as a document', function (): void {
+    $editor = RichEditor::make('content')->json();
+    Schema::make(Livewire::make())->statePath('data')->components([$editor])->getComponents();
+    $editor->rawState('<p>Hello</p>');
+    $editor->callAfterStateUpdated();
+
+    expect(array_values($editor->getStateToDehydrate($editor->getRawState()))[0])->toBe([
+        'type' => 'doc',
+        'content' => [['type' => 'paragraph', 'attrs' => ['textAlign' => 'start'], 'content' => [['type' => 'text', 'text' => 'Hello']]]],
+    ]);
+});
+
 it('does not run the words of two blocks together', function (): void {
     $document = openStoredHtml('<div>One</div><div>Two</div>');
 

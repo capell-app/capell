@@ -113,7 +113,7 @@ final class SiteAccessQueryAllowList
             // Not a query: the text box's own reader of what is typed, which holds no records.
             'packages/admin/src/Support/Editor/StoredHtml/StoredHtmlStateCast.php' => [
                 'get|parent::get($state)',
-                'get|parent::get(' . StoredHtmlDocument::class . '::loosen($state))',
+                'get|parent::get(' . StoredHtmlDocument::class . '::loosen($state, keepsDefaults: true))',
                 'html|parent::get(' . StoredHtmlDocument::class . '::loosen($document))',
             ],
             // Filament's navigation manager, not a model query: the override reads
