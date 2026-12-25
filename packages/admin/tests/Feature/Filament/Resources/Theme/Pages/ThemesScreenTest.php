@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use Capell\Admin\Actions\Themes\CreateThemePreviewUrlAction;
+use Capell\Admin\Contracts\Themes\ThemeChangeNoteProvider;
+use Capell\Admin\Data\Themes\ThemeChangeNoteData;
 use Capell\Admin\Data\Themes\ThemeDiagnosticsData;
 use Capell\Admin\Data\Themes\ThemeLibraryCardData;
 use Capell\Admin\Enums\ResourceEnum;
@@ -355,4 +357,87 @@ it('has the same texts in English and German', function (): void {
 
     expect(array_keys($texts('de')))->toBe(array_keys($texts('en')))
         ->and(array_map($placeholders, $texts('de')))->toBe(array_map($placeholders, $texts('en')));
+});
+
+/** A package that knows two things about a change of theme: one before it, and one that stays. */
+function themesScreenNotes(): object
+{
+    $provider = new class implements ThemeChangeNoteProvider
+    {
+        /** @var list<array{string, list<int>}> */
+        public array $asked = [];
+
+        /** @return list<ThemeChangeNoteData> */
+        #[Override]
+        public function themeChangeNotes(string $themeKey, array $siteIds): array
+        {
+            $this->asked[] = [$themeKey, $siteIds];
+
+            return [
+                new ThemeChangeNoteData('Two sections will look simpler', ['Prices, on 3 pages', '<b>Team</b>, on 1 page']),
+                new ThemeChangeNoteData('One page keeps its own theme', ['Winter sale'], remains: true),
+            ];
+        }
+    };
+    app()->instance('test.theme-change-notes', $provider);
+    app()->tag(['test.theme-change-notes'], ThemeChangeNoteProvider::TAG);
+
+    return $provider;
+}
+
+it('says before the switch what it does to the pages, and afterwards what stays that way', function (): void {
+    ['blog' => $blog, 'site' => $site] = themesScreenRecords();
+    $provider = themesScreenNotes();
+
+    $page = Livewire::test(ManageThemes::class);
+    expect(themesScreenOwnerPart($page))->toContain('One page keeps its own theme', 'Winter sale')->not->toContain('look simpler');
+
+    $page->mountAction('useTheme', ['theme' => $blog->getKey()])
+        ->assertMountedActionModalSee(['Two sections will look simpler', 'Prices, on 3 pages', 'One page keeps its own theme', 'Winter sale'])
+        ->assertMountedActionModalSeeHtml('&lt;b&gt;Team&lt;/b&gt;, on 1 page')
+        ->callMountedAction()
+        ->assertHasNoFormErrors();
+
+    expect($provider->asked)->toContain(['business', [$site->getKey()]], ['blog', [$site->getKey()]])
+        ->and($page->instance()->getThemesScreen()->notes)->toHaveCount(1);
+});
+
+it('asks a package only about the websites that were chosen and that the person may change', function (): void {
+    ['business' => $business, 'blog' => $blog, 'site' => $site] = themesScreenRecords();
+    [$second, $third] = [Site::factory()->theme($business)->createOne(['name' => 'Second']), Site::factory()->theme($business)->createOne(['name' => 'Third'])];
+    themesScreenActAs([$site, $second, $third], ['view_any', 'view', 'update']);
+    Gate::before(fn (mixed $user, string $ability, array $arguments = []): ?bool => $ability === 'update' && ($arguments[0] ?? null) instanceof Site
+        ? ! $arguments[0]->is($third)
+        : null);
+    $provider = themesScreenNotes();
+    $askedAboutBlog = static fn (): array => array_values(array_unique(array_column(array_filter($provider->asked, static fn (array $asked): bool => $asked[0] === 'blog'), 1), SORT_REGULAR));
+
+    $page = Livewire::test(ManageThemes::class)
+        ->mountAction('useTheme', ['theme' => $blog->getKey()])
+        ->assertMountedActionModalDontSee('Two sections will look simpler');
+    expect($askedAboutBlog())->toBe([]);
+
+    $page->fillForm(['site_ids' => [$second->getKey(), $third->getKey()]])
+        ->assertMountedActionModalSee('Two sections will look simpler');
+    expect($askedAboutBlog())->toBe([[$second->getKey()]]);
+});
+
+it('still switches when a package cannot say what changes', function (): void {
+    ['blog' => $blog, 'site' => $site] = themesScreenRecords();
+    app()->bind('test.broken-notes', fn (): ThemeChangeNoteProvider => new class implements ThemeChangeNoteProvider
+    {
+        #[Override]
+        public function themeChangeNotes(string $themeKey, array $siteIds): array
+        {
+            throw new RuntimeException('No notes today.');
+        }
+    });
+    app()->tag(['test.broken-notes'], ThemeChangeNoteProvider::TAG);
+
+    Livewire::test(ManageThemes::class)
+        ->mountAction('useTheme', ['theme' => $blog->getKey()])
+        ->callMountedAction()
+        ->assertHasNoFormErrors();
+
+    expect($site->refresh()->theme_id)->toBe($blog->getKey());
 });

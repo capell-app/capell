@@ -15,6 +15,7 @@ final class ThemesScreenData extends Data
      * @param  list<ThemeLibraryCardData>  $others  The other themes the person can put to use
      * @param  string|null  $homePictureUrl  Its home page in that theme, for this person only
      * @param  bool  $canSwitch  Whether there is a website whose theme the person may change
+     * @param  list<ThemeChangeNoteData>  $notes  What stays different on the website's pages in this theme
      */
     public function __construct(
         public array $sites,
@@ -23,5 +24,6 @@ final class ThemesScreenData extends Data
         public array $others,
         public ?string $homePictureUrl,
         public bool $canSwitch,
+        public array $notes = [],
     ) {}
 }

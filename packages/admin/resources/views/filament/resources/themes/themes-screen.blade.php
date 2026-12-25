@@ -261,6 +261,15 @@
             align-self: center;
         }
 
+        .capell-themes__note {
+            margin-top: 1rem;
+            padding: 1.125rem;
+        }
+
+        .capell-themes__note h3 {
+            font-weight: 600;
+        }
+
         .capell-themes__empty {
             padding: 1.5rem;
         }
@@ -399,6 +408,15 @@
                     </x-filament::button>
                 </div>
             </div>
+
+            @foreach ($screen->notes as $note)
+                <div class="capell-themes__card capell-themes__note">
+                    <h3>{{ $note->title }}</h3>
+                    @foreach ($note->lines as $line)
+                        <p>{{ $line }}</p>
+                    @endforeach
+                </div>
+            @endforeach
         @else
             <div class="capell-themes__card capell-themes__empty">
                 <h2>

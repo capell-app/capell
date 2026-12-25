@@ -7,10 +7,12 @@ namespace Capell\Admin\Filament\Resources\Themes\Pages;
 use Capell\Admin\Actions\Themes\CreateAvailableThemeAction;
 use Capell\Admin\Actions\Themes\CreateCustomThemeAction;
 use Capell\Admin\Actions\Themes\CreateThemePreviewUrlAction;
+use Capell\Admin\Actions\Themes\ResolveThemeChangeNotesAction;
 use Capell\Admin\Actions\Themes\ResolveThemeLibraryAction;
 use Capell\Admin\Actions\Themes\ResolveThemesScreenAction;
 use Capell\Admin\Actions\Themes\SetActiveThemeForSitesAction;
 use Capell\Admin\Data\Themes\SetActiveThemeForSitesData;
+use Capell\Admin\Data\Themes\ThemeChangeNoteData;
 use Capell\Admin\Data\Themes\ThemeLibraryCardData;
 use Capell\Admin\Data\Themes\ThemesScreenData;
 use Capell\Admin\Enums\ResourceEnum;
@@ -36,16 +38,20 @@ use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ManageRecords;
 use Filament\Schemas\Components\Actions;
+use Filament\Schemas\Components\Callout;
 use Filament\Schemas\Components\EmbeddedTable;
+use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\RenderHook;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Text;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\Width;
 use Filament\View\PanelsRenderHook;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\HtmlString;
 use Illuminate\Validation\ValidationException;
 use Override;
 
@@ -126,7 +132,7 @@ class ManageThemes extends ManageRecords implements ValidatesDelete
                     ->label(__('capell-admin::themes_screen.preview_first')),
             ])
             ->fillForm(fn (array $arguments): array => ['site_ids' => $this->sitesToStartWith($arguments['site'] ?? null)])
-            ->schema([
+            ->schema(fn (array $arguments): array => [
                 Select::make('site_ids')
                     ->label(__('capell-admin::themes_screen.switch_sites'))
                     ->multiple()
@@ -136,7 +142,12 @@ class ManageThemes extends ManageRecords implements ValidatesDelete
                     ->getOptionLabelsUsing(fn (array $values): array => ThemesTable::switchableSites(ids: $this->ids($values)))
                     // With one website there is nothing to ask.
                     ->visible(fn (): bool => count(ThemesTable::switchableSites(limit: 2)) > 1)
+                    ->live()
                     ->required(),
+                Group::make(fn (Get $get): array => $this->changeNotes(
+                    $arguments['theme'] ?? null,
+                    $this->ids($get('site_ids')) ?: $this->sitesToStartWith($arguments['site'] ?? null),
+                )),
             ])
             ->action(function (array $arguments, array $data): void {
                 $siteIds = $this->ids($data['site_ids'] ?? null) ?: $this->sitesToStartWith($arguments['site'] ?? null);
@@ -452,6 +463,25 @@ class ManageThemes extends ManageRecords implements ValidatesDelete
             ->send();
     }
 
+    /**
+     * What happens to the pages of these websites, as far as a package knows it.
+     *
+     * @param  list<int>  $siteIds
+     * @return list<Callout>
+     */
+    private function changeNotes(mixed $chosen, array $siteIds): array
+    {
+        return array_map(
+            static fn (ThemeChangeNoteData $note): Callout => Callout::make($note->title)
+                ->description($note->lines === [] ? null : new HtmlString(implode('<br>', array_map(e(...), $note->lines))))
+                ->info(),
+            ResolveThemeChangeNotesAction::run(
+                $this->themeCard($chosen)->themeKey ?? '',
+                array_keys(ThemesTable::switchableSites(ids: $siteIds)),
+            ),
+        );
+    }
+
     /** With several websites in sight and only one to change, nothing is asked: the heading names it instead. */
     private function switchHeading(mixed $chosen): string
     {
@@ -465,11 +495,15 @@ class ManageThemes extends ManageRecords implements ValidatesDelete
 
     private function themeName(mixed $chosen): string
     {
+        return $this->themeCard($chosen)->title ?? (string) __('capell-admin::themes_screen.this_theme');
+    }
+
+    private function themeCard(mixed $chosen): ?ThemeLibraryCardData
+    {
         $library = $this->getThemeLibraryData();
 
         return collect([...$library['installed'], ...$library['available']])
-            ->first(fn (ThemeLibraryCardData $card): bool => (string) ($card->themeId ?? $card->themeKey) === (is_scalar($chosen) ? (string) $chosen : ''))
-            ->title ?? (string) __('capell-admin::themes_screen.this_theme');
+            ->first(fn (ThemeLibraryCardData $card): bool => (string) ($card->themeId ?? $card->themeKey) === (is_scalar($chosen) ? (string) $chosen : ''));
     }
 
     /** @return list<int> */
