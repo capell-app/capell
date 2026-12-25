@@ -12,6 +12,7 @@ use Capell\Admin\Data\Search\AdminSearchEntryData;
 use Filament\GlobalSearch\GlobalSearchResult;
 use Filament\GlobalSearch\GlobalSearchResults;
 use Filament\GlobalSearch\Providers\DefaultGlobalSearchProvider;
+use Illuminate\Support\Arr;
 use Override;
 
 /**
@@ -43,7 +44,13 @@ final class CapellGlobalSearchProvider extends DefaultGlobalSearchProvider
         }
 
         foreach ($records->getCategories() as $group => $matches) {
-            $results->category($group, $matches);
+            $named = [];
+
+            foreach ($matches as $match) {
+                $named[] = $this->withFieldNames($match);
+            }
+
+            $results->category($group, collect($named));
         }
 
         foreach ([
@@ -64,6 +71,32 @@ final class CapellGlobalSearchProvider extends DefaultGlobalSearchProvider
         }
 
         return $results;
+    }
+
+    /**
+     * Writes "Site: Barn sites" as one line. Filament's view shows the names of details only when the very first
+     * result it lists has them, and that is mostly a screen, which has none.
+     */
+    private function withFieldNames(GlobalSearchResult $result): GlobalSearchResult
+    {
+        return Arr::isAssoc($result->details)
+            ? new GlobalSearchResult(title: $result->title, url: $result->url, details: $this->lines($result->details), actions: $result->actions)
+            : $result;
+    }
+
+    /**
+     * @param  array<string>  $details
+     * @return array<string>
+     */
+    private function lines(array $details): array
+    {
+        $lines = [];
+
+        foreach ($details as $name => $value) {
+            $lines[] = $name . ': ' . $value;
+        }
+
+        return $lines;
     }
 
     /**
