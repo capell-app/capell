@@ -128,7 +128,7 @@ it('passes over a closed page in next, previous and the way back up', function (
         ->and(PageLoader::getPageAncestors($one, $language, $this->site)?->modelKeys())->toBe([$parent->id]);
 });
 
-it('keeps the whole list on a page that is itself closed, and never stores that list for others', function (): void {
+it('never stores for others the list made on a page that is itself closed', function (): void {
     $index = readableListPage('Members', 1);
     $member = readableListPage('Members only', 2);
     readableListPage('Open', 3);

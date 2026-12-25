@@ -26,8 +26,8 @@ use Throwable;
  * that do not stay out of lists.
  *
  * A list is made once and stored for everybody, so it holds what everybody
- * may open. A page that is itself closed to strangers is never stored for
- * them, and keeps the whole list for the visitors it lets in.
+ * may open. A list made on a page that is itself closed is never stored for
+ * others.
  *
  * Asked before a page's title, picture or count is read, with one query for
  * each two hundred pages.
