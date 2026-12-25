@@ -214,7 +214,13 @@ trait SharesPageDraft
         if (! $this->wasSavedInThisRequest) {
             $this->data = $form;
             $this->record->refresh();
-            $this->keepWords();
+
+            // Inside a larger save, such as Schedule, this is undone with it: a draft written here would be gone
+            // again, and the form would name one that is not there.
+            if (! $this->isInsideOneSave) {
+                $this->keepWords();
+            }
+
             Notification::make('page-save-undone')
                 ->warning()
                 ->title(__('capell-admin::message.save_undone'))
@@ -230,6 +236,8 @@ trait SharesPageDraft
         $this->replacesColleaguesWords = false;
         $this->notSavedBecauseOf = null;
         $this->liveChanges = [];
+        // The words are in the page now. Keeping them again would make a draft of what is live.
+        $this->wordsAreNotKept = false;
 
         return true;
     }
@@ -294,6 +302,7 @@ trait SharesPageDraft
             $actor = auth()->user();
             $this->keepForWriter($actor, $form->payload, $this->refusedContext($tab));
             $this->showPageDraft(SavePageDraftAction::run($this->record, $actor, [PageFormDraftPart::KEY => null], $draft->revision));
+            $this->rememberWhereWordsAre();
         });
     }
 

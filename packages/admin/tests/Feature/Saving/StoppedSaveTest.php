@@ -163,16 +163,16 @@ it('undoes everything and says so, with the words still in the form', function (
     Exceptions::assertReportedCount(1);
 })->with(['page', 'site', 'layout', 'media', 'settings']);
 
-it('saves the words that were kept when the person saves again', function (): void {
-    [$edited, , $saved] = editedForm('page');
+it('saves the words that were kept when the person saves again, and takes "Not saved" away then', function (string $form): void {
+    [$edited, , $saved] = editedForm($form);
     stopSaves(times: 3);
 
-    $edited->call('save');
+    $edited->call('save')->assertNotDispatched('close-notification');
     expect($saved())->toBe('Before');
 
-    $edited->call('save')->assertHasNoFormErrors();
+    $edited->call('save')->assertHasNoFormErrors()->assertDispatched('close-notification', id: 'save-stopped');
     expect($saved())->toBe('After');
-});
+})->with(['page', 'site', 'layout', 'media', 'settings']);
 
 it('does not make the person wait a second time for rows that stay locked', function (): void {
     [$edited, , $saved] = editedForm('page');

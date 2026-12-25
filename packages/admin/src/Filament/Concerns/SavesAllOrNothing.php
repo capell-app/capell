@@ -125,6 +125,8 @@ trait SavesAllOrNothing
         DB::afterCommit(function (): void {
             $this->hasCommittedSave = true;
             $this->storedBefore = null;
+            // An earlier "Not saved" of this form stays until it is closed, and is not true any more.
+            $this->dispatch('close-notification', id: StoppedSave::MESSAGE);
             resolve(FilesOfOneSave::class)->finish();
         });
 

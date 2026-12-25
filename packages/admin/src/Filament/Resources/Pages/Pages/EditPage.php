@@ -368,6 +368,12 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     /** Whether the save in progress was to change what visitors see. */
     private bool $wasGoingLive = false;
 
+    /** Set once a button's work is done in this request. Running the request again would then do that work twice. */
+    private bool $hasRunAction = false;
+
+    /** Set once the database refused the words in this request. Nobody is made to wait for that a second time. */
+    private bool $wereWordsRefused = false;
+
     /** The translations as the browser sent them for the save in progress. */
     private mixed $typedTranslations = null;
 
@@ -421,9 +427,14 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             $this->scratchDraftContext = self::AUTOSAVE_CONTEXT;
         }
 
-        foreach (StoppedSave::keptOf($this->getId()) as $property => $value) {
+        $kept = StoppedSave::keptOf($this->getId());
+
+        foreach ($kept as $property => $value) {
             $this->{$property} = $value;
         }
+
+        // This run may be stopped before it keeps anything itself: the next one still starts from here.
+        $this->keptBesideSave = $kept;
     }
 
     /**
@@ -1047,6 +1058,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         $before = $this->runInRecordContext(fn (): int => RecordSaves::latest($this->record));
 
         $result = parent::callMountedAction($arguments);
+        $this->hasRunAction = true;
 
         $this->runInRecordContext(function () use ($before): void {
             $after = RecordSaves::latest($this->record);
@@ -1071,7 +1083,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
 
         if (! $this->publishesPageDraft()) {
             $this->recordingOneVersion(fn () => $this->runInRecordContext(fn () => parent::save($shouldRedirect, $shouldSendSavedNotification)));
-            $this->formWasSaved = $this->wasSavedInThisRequest;
+            $this->rememberWhetherSaved();
 
             return;
         }
@@ -1244,7 +1256,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
 
         $this->recordingOneVersion(fn () => $this->runInRecordContext(fn () => parent::save(shouldRedirect: false, shouldSendSavedNotification: $notify)));
 
-        return $this->formWasSaved = $this->wasSavedInThisRequest;
+        return $this->rememberWhetherSaved();
     }
 
     /**
@@ -2098,6 +2110,16 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         StoredRecord::lock($record);
     }
 
+    private function rememberWhetherSaved(): bool
+    {
+        if ($this->wasSavedInThisRequest) {
+            // The words are in the record now. Keeping them again would make a draft of what is saved.
+            $this->wordsAreNotKept = false;
+        }
+
+        return $this->formWasSaved = $this->wasSavedInThisRequest;
+    }
+
     private function saveAndSchedule(string $publishAt): void
     {
         if ($this->needsPublishing() && ! $this->saveFormOnly()) {
@@ -2147,17 +2169,24 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
      */
     private function keepWords(): void
     {
+        if ($this->wereWordsRefused) {
+            return;
+        }
+
         try {
             // A staged copy's row is only found inside its workspace.
             $this->runInRecordContext(fn () => $this->saveScratchDraft());
             $this->wordsAreNotKept = false;
+            StoppedSave::keptWords(true);
         } catch (Throwable $throwable) {
             throw_unless(ConcurrencyErrors::caused($throwable), $throwable);
 
-            // What this request saved before it is saved, so only these words wait.
-            if (StoppedSave::isExplaining() || $this->hasCommittedSave()) {
+            // What this request saved or did before it stays done, so only these words wait.
+            if (StoppedSave::isExplaining() || $this->hasCommittedSave() || $this->hasRunAction) {
                 report($throwable);
                 $this->wordsAreNotKept = true;
+                $this->wereWordsRefused = true;
+                StoppedSave::keptWords(false);
 
                 return;
             }

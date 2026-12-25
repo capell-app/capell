@@ -296,3 +296,23 @@ test('a message that something was not saved goes once that is no longer true', 
         'words-not-kept',
     ])
 })
+
+test('words that were published in the meantime are not kept as a draft again', (t) => {
+    const page = editor(t)
+    page.notKept(true)
+    t.mock.timers.tick(10000)
+    page.notKept(false)
+    t.mock.timers.tick(15000)
+    assert.equal(page.$wire.saves, 0)
+    assert.equal(page.state.unsaved, false)
+})
+
+test('something newer that waits is kept, also when the refused words were published', (t) => {
+    const page = editor(t)
+    page.notKept(true)
+    page.change('Typed after it')
+    page.fire('input')
+    page.notKept(false)
+    page.wait()
+    assert.equal(page.$wire.saves, 1)
+})

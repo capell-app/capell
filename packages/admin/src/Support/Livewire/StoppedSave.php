@@ -23,6 +23,9 @@ use Throwable;
  */
 final class StoppedSave
 {
+    /** The message that a save was stopped. The form takes it away once it is saved. */
+    public const string MESSAGE = 'save-stopped';
+
     private const int RETRIES = 2;
 
     /** What a form that keeps what is typed in it is asked to do for that. */
@@ -49,6 +52,9 @@ final class StoppedSave
 
     /** Whether the last run is on, which only shows the form as it was. */
     private static bool $isExplaining = false;
+
+    /** Whether that last run kept the words after all, so nothing is left to say to somebody who only typed. */
+    private static bool $hasKeptWords = false;
 
     /** Livewire's exception hook, which is the only place that knows the component the error came from. */
     public static function note(mixed $component, Throwable $throwable): void
@@ -120,6 +126,7 @@ final class StoppedSave
             $body = method_exists($component, 'stoppedSaveBody') ? $component->stoppedSaveBody() : null;
             $keepsWords = self::keepsWords($component) ? [['method' => self::KEEP_WORDS, 'params' => [], 'metadata' => []]] : [];
             self::$isExplaining = true;
+            self::$hasKeptWords = false;
 
             try {
                 // The screen as it was, with what the person wrote, but without the save.
@@ -129,7 +136,12 @@ final class StoppedSave
                 self::$kept = [];
             }
 
-            self::tell($isUndone, $body, self::onlyKeptWords($component, $calls) ? 'words-not-kept' : 'save-stopped');
+            $onlyKeptWords = self::onlyKeptWords($component, $calls);
+
+            // The database let go in time for this run: the words are kept, and "not saved" would be untrue.
+            if (! $onlyKeptWords || ! self::$hasKeptWords) {
+                self::tell($isUndone, $body, $onlyKeptWords ? 'words-not-kept' : self::MESSAGE);
+            }
 
             return $result;
         }
@@ -149,6 +161,14 @@ final class StoppedSave
     public static function isExplaining(): bool
     {
         return self::$isExplaining;
+    }
+
+    /** For the form in the last run: whether its words are kept now. The last answer of the run counts. */
+    public static function keptWords(bool $areKept): void
+    {
+        if (self::$isExplaining) {
+            self::$hasKeptWords = $areKept;
+        }
     }
 
     /** For a form that is sent through again: what was stored when it was sent the first time. */

@@ -23,6 +23,7 @@
         saving: false,
         unsaved: false,
         isNewer: false,
+        isRepeat: false,
         stopListening: null,
         timer: null,
         before: null,
@@ -67,6 +68,7 @@
         },
         saveSoon(wait = 3000) {
             this.before = null
+            this.isRepeat = wait !== 3000
             this.isNewer = true
             this.closeOldNews()
             clearTimeout(this.timer)
@@ -81,6 +83,15 @@
             window.dispatchEvent(
                 new CustomEvent('close-notification', { detail: { id } }),
             )
+        },
+        wordsWereKept() {
+            this.closeMessage('words-not-kept')
+
+            if (this.isRepeat) {
+                clearTimeout(this.timer)
+                this.timer = null
+                this.isRepeat = false
+            }
         },
         pageWasSaved() {
             this.closeMessage('save-stopped')
@@ -142,7 +153,7 @@
         $wire.$watch('data', () => queueFrameText(page))
         $wire.$watch('wordsAreNotKept', (areNotKept) => {
             unsaved = areNotKept
-            areNotKept ? saveSoon(15000) : closeMessage('words-not-kept')
+            areNotKept ? saveSoon(15000) : wordsWereKept()
         })
         stopListening = window.Livewire?.interceptMessage?.(({ onSuccess }) =>
             onSuccess(({ onRender }) => onRender(() => closeOldNews())),

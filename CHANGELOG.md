@@ -8,6 +8,7 @@ the `Update Changelog` workflow.
 ## Unreleased
 
 - What you type in the page editor is kept while the database is busy. The save is tried again a few times. If that does not help, the editor says that the page was not published, your words stay in the box and in your draft, and it goes on trying to keep them. "Published" is said only for what visitors see, and the message goes once you type on.
+- "Not saved" on a site, layout, media or settings form goes once that form is saved. It stayed until somebody closed it.
 - Words typed in a language you just added stay when the first save of that language comes back. The ones typed during that save were lost.
 - Create Page opens with the languages of the site. With another language in the installation it opened a tab "Unknown language", and Save and publish did nothing until that tab was removed.
 - A site made on the Create Site screen starts with the footer line that every new site gets, in each of its languages. It had none.
