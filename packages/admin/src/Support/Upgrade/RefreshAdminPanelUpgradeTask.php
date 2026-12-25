@@ -64,7 +64,7 @@ final readonly class RefreshAdminPanelUpgradeTask implements UpgradeTaskContract
             $context->addNote(__('capell-admin::message.administrator_permissions_gained', ['permissions' => implode(', ', $gained)]));
         }
 
-        $author = $gained === null ? null : $this->authorRole();
+        $author = $gained === null ? null : $this->defaultRole(RolePreset::Author);
 
         if ($author instanceof Role && $this->onlyChangesPageAddresses($author)) {
             $context->addNote(__('capell-admin::message.author_only_changes_page_addresses'));
@@ -72,6 +72,10 @@ final readonly class RefreshAdminPanelUpgradeTask implements UpgradeTaskContract
 
         if ($author instanceof Role && $author->permissions()->where('name', CapellPermission::PublishPage->name())->exists()) {
             $context->addNote(__('capell-admin::message.author_can_publish'));
+        }
+
+        if ($author instanceof Role && $this->administratorWasMadeWithFullList($author)) {
+            $context->addNote(__('capell-admin::message.administrator_holds_full_list'));
         }
 
         $accounts = HostAccountPolicies::notice();
@@ -93,10 +97,10 @@ final readonly class RefreshAdminPanelUpgradeTask implements UpgradeTaskContract
         return true;
     }
 
-    private function authorRole(): ?Role
+    private function defaultRole(RolePreset $preset): ?Role
     {
         $registrar = resolve(PermissionRegistrar::class);
-        $role = Role::query()->where('name', RolePreset::Author->roleName())->where('guard_name', (string) config('auth.defaults.guard', 'web'))
+        $role = Role::query()->where('name', $preset->roleName())->where('guard_name', (string) config('auth.defaults.guard', 'web'))
             // With roles kept per site, one site's own role of this name is not the default role.
             ->when($registrar->teams, fn (Builder $query): Builder => $query->whereNull($registrar->teamsKey))
             ->first();
@@ -115,6 +119,32 @@ final readonly class RefreshAdminPanelUpgradeTask implements UpgradeTaskContract
         $held = array_intersect($role->permissions()->pluck('name')->all(), $defaults);
 
         return $held !== [] && array_diff($held, $addresses) === [];
+    }
+
+    /**
+     * An Administrator role that the upgrade renamed is as old as Editor. One made together with Author, later than
+     * Editor, was created with the whole default list, and the site's earlier administrator role was joined to it.
+     * Nothing stored says what an owner had taken from the earlier role, so this only says where to look, and only
+     * while the role still holds everything.
+     */
+    private function administratorWasMadeWithFullList(Role $author): bool
+    {
+        $administrator = $this->defaultRole(RolePreset::Administrator);
+        $madeAt = $administrator?->created_at;
+        $authorMadeAt = $author->created_at;
+        $editorMadeAt = $this->defaultRole(RolePreset::Editor)?->created_at;
+
+        if (! $administrator instanceof Role || $madeAt === null || $authorMadeAt === null || $editorMadeAt === null) {
+            return false;
+        }
+
+        if ($madeAt->diffInSeconds($authorMadeAt, absolute: true) > 5 || $editorMadeAt->diffInSeconds($madeAt) < 60) {
+            return false;
+        }
+
+        $defaults = ResolveDefaultRolePermissionsAction::run($administrator->name, $administrator->guard_name);
+
+        return $defaults !== [] && array_diff($defaults, $administrator->permissions()->pluck('name')->all()) === [];
     }
 
     /** @param array<string, mixed> $arguments */

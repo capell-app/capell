@@ -7,6 +7,9 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- Showing the Users list no longer writes to the database. **Invite user** offers the default roles the site has, and a missing one is created when somebody is given it.
+- `capell:upgrade` moves your earlier admin role to Administrator with the permissions you left it, and creates a missing Author role that does not publish. Its output says when an Administrator role holds every default permission, and how to take some away.
+- The upgrade guide switches maintenance mode on before Composer.
 - The box that offers unsaved words on a new page can be read in dark mode. It was white on white.
 - An address below a page that takes parameters, such as `/events/open-day/2027-05-01`, opens at any depth. It answered "Page not found" unless the page was at the top level. A page without parameters still answers 404 there, and so does a draft or a page that is no longer published.
 - A package's page-like record can say which addresses below its own exist, with the new `Capell\Core\Contracts\AnswersPathsBelow`. Any other address below it is not found.

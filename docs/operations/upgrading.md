@@ -551,7 +551,9 @@ Before you run `php artisan migrate` yourself, run `php artisan capell:doctor`. 
 - `2026_05_10_190832_22_add_preferred_admin_language_to_users_table.php`
 - `2026_07_23_000002_enforce_global_permission_team_uniqueness.php`
 - `2026_10_29_000002_repair_ancillary_user_columns.php`
+- `2026_11_13_000002_clear_unused_default_roles.php`
 - `2026_11_14_000001_grant_publish_page_where_update_page_is_granted.php`
+- `2026_11_14_000002_keep_a_new_author_role_without_publish.php`
 - `2026_12_02_000010_add_first_sign_in_columns_to_users_table.php`
 - `2026_12_10_000001_grant_recently_deleted_where_restore_page_is_granted.php`
 - `2026_12_10_000030_move_standalone_roles_to_the_three_default_roles.php`
@@ -690,7 +692,7 @@ Exit code is `0` on success, `1` on failure (including lock contention and downg
 ## Pre-upgrade checklist
 
 - Back up the database, `.env`, and `storage/`. See [Backups and restore](backups.md).
-- `php artisan down` if users could be affected.
+- Run `php artisan down` before Composer, and `php artisan up` when the upgrade has finished.
 - Run in staging first.
 - Use `--dry-run` in CI before applying.
 
