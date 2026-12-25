@@ -18,6 +18,7 @@ use Capell\Marketplace\Enums\MarketplaceInstallCapability;
 use Capell\Marketplace\Enums\MarketplaceReadinessStatus;
 use Capell\Marketplace\Tests\MarketplaceTestCase;
 use Capell\Tests\PackagesTestCase;
+use Capell\Tests\Support\ParsedTreeReleaser;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Collection;
@@ -39,6 +40,9 @@ $vendorCheck->run();
 if (! $vendorCheck->isSuccessful()) {
     throw new RuntimeException($vendorCheck->getErrorOutput() . $vendorCheck->getOutput());
 }
+
+// The architecture rules read most of the repository; without this every file they read stays in memory.
+ParsedTreeReleaser::install();
 
 // Keep application bindings literal so Pest and its PHPStan extension agree.
 pest()->group('core')->in(__DIR__);
