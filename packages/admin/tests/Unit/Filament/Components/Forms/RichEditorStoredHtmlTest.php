@@ -191,7 +191,8 @@ it('keeps the paragraphs the editor needs when the text arrived while the form w
 });
 
 it('keeps the alignment of a paragraph in text that is stored as a document', function (): void {
-    $editor = storedHtmlEditor()->json();
+    $editor = RichEditor::make('content')->json();
+    Schema::make(Livewire::make())->statePath('data')->components([$editor])->getComponents();
     $editor->rawState('<p>Hello</p>');
     $editor->callAfterStateUpdated();
 

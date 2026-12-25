@@ -143,11 +143,7 @@ final class StoredHtmlDocument
     {
         $attributes = array_diff_key(self::attributes($node), [self::STORED => true, self::BARE_IN => true]);
 
-        unset($node['attrs']);
-
-        if ($attributes !== []) {
-            $node['attrs'] = $attributes;
-        }
+        $node = self::withAttributes($node, $attributes);
 
         return array_key_exists('content', $node) ? [...$node, 'content' => array_map(self::typed(...), self::children($node))] : $node;
     }
@@ -372,6 +368,24 @@ final class StoredHtmlDocument
     }
 
     /**
+     * In place, so that a stored document keeps the order it had.
+     *
+     * @param  EditorNode  $node
+     * @param  array<string, mixed>  $attributes
+     * @return EditorNode
+     */
+    private static function withAttributes(array $node, array $attributes): array
+    {
+        $node['attrs'] = $attributes;
+
+        if ($attributes === []) {
+            unset($node['attrs']);
+        }
+
+        return $node;
+    }
+
+    /**
      * @param  EditorNode  $node
      * @return EditorNode
      */
@@ -386,9 +400,7 @@ final class StoredHtmlDocument
             }
         }
 
-        unset($node['attrs']);
-
-        return $attributes === [] ? $node : [...$node, 'attrs' => $attributes];
+        return self::withAttributes($node, $attributes);
     }
 
     /** @param  EditorNode  $node */
