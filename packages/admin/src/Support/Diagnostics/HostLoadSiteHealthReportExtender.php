@@ -39,7 +39,7 @@ final readonly class HostLoadSiteHealthReportExtender implements SiteHealthRepor
 
         if ($checks === []) {
             $checks = [new DiagnosticCheckData(
-                status: 'amber',
+                status: DiagnosticCheckData::NOT_MEASURED,
                 label: (string) __('capell-admin::host-monitor.section'),
                 detail: (string) __('capell-admin::host-monitor.section_empty'),
             )];

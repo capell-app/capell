@@ -27,6 +27,8 @@ The page aggregates operational checks that affect whether public traffic can be
 
 Treat red checks as release blockers. Treat amber checks as deployment risks that need either remediation or an explicit operational decision.
 
+Everything else is in one closed part at the end, **Nothing to do**: the checks that pass, and notes. A note is about a part this site does not use, a value that could not be measured, or a tip. The same check moves up as soon as it finds a fault.
+
 ## Focused health pages
 
 Site Health is the sidebar entry point for operational checks. Enabled extensions add focused subpages while keeping their own access permissions:
@@ -43,11 +45,12 @@ If an operator can access a focused page but lacks permission for the overview, 
 
 ## Status meanings
 
-| Status            | Meaning                                                                                                                         | Action                                                                 |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| `GREEN` or `HIT`  | The check is healthy or the cache file exists.                                                                                  | No action needed beyond normal release verification.                   |
-| `AMBER` or `MISS` | The site can usually keep serving traffic, but a dependency, cache file, generated artifact, or runtime signal needs attention. | Review the remediation text and decide whether to fix before release.  |
-| `RED` or `BYPASS` | A safety guard, failed job, writable path, or cacheability issue can affect public delivery.                                    | Treat as a blocker unless there is a deliberate operational exception. |
+| Status                                     | Meaning                                                                                                                         | Action                                                                        |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `GREEN` or `HIT`                           | The check is healthy or the cache file exists.                                                                                  | No action needed beyond normal release verification.                          |
+| `AMBER` or `MISS`                          | The site can usually keep serving traffic, but a dependency, cache file, generated artifact, or runtime signal needs attention. | Review the remediation text and decide whether to fix before release.         |
+| `not_configured`, `not_measured` or `note` | The part is not in use, the value could not be read, or it is only a tip.                                                       | No action needed. Shown in the closed part, not counted as needing attention. |
+| `RED` or `BYPASS`                          | A safety guard, failed job, writable path, or cacheability issue can affect public delivery.                                    | Treat as a blocker unless there is a deliberate operational exception.        |
 
 ## Feature areas
 
@@ -67,11 +70,13 @@ _Healthy looks like an empty report: every public URL resolves uniquely, redirec
 
 **Static generation** reports the static-site generation lock, newest generated public cache timestamp, and failed jobs related to static generation. Use it after cache clears, full static builds, or failed deployment jobs.
 
-**Optimiser readiness** checks Node, Playwright, optimiser artefacts, and failed critical CSS jobs. Missing optimiser tooling is amber when the site can still serve normal CSS and JavaScript, but failed critical CSS jobs should be investigated before relying on generated assets.
+**Optimiser readiness** checks Node, Playwright, optimiser artefacts, and failed critical CSS jobs. Missing optimiser tooling is a note while nothing uses it and amber once the pipeline is set up, but failed critical CSS jobs should be investigated before relying on generated assets.
+
+On a copy that runs on your own computer, a local `APP_URL`, `APP_ENV` and a `sync` queue are notes. They need attention as soon as the site is opened at a public address, comes through a proxy or runs with `APP_ENV=production`. Debug mode is always listed.
 
 **Server checks** cover the Laravel and filesystem basics Site Health can inspect locally: `APP_URL`, `APP_KEY`, `APP_ENV`, `APP_DEBUG`, cache store, session driver, queue connection, scheduler visibility, database-backed cache and queue tables, failed-jobs table, trusted proxy config, writable `storage`, and writable `bootstrap/cache`.
 
-A failing trusted proxy check on a site behind a CDN or load balancer means Laravel is reading the proxy's address and scheme instead of the visitor's, which breaks generated HTTPS URLs and collapses every visitor into one IP for rate limiting. Fix it in `bootstrap/app.php` — see [Behind a proxy or CDN](going-live.md#behind-a-proxy-or-cdn).
+The trusted proxy check needs attention only when this page came through a proxy that Laravel does not trust. Then Laravel is reading the proxy's address and scheme instead of the visitor's, which breaks generated HTTPS URLs and collapses every visitor into one IP for rate limiting. Fix it in `bootstrap/app.php` — see [Behind a proxy or CDN](going-live.md#behind-a-proxy-or-cdn).
 
 ## Screenshot coverage
 

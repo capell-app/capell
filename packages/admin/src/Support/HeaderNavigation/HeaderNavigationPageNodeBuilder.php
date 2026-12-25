@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Support\HeaderNavigation;
 
 use BackedEnum;
+use Capell\Admin\Actions\Pages\ResolvePageEditorProviderAction;
 use Capell\Admin\Data\HeaderNavigation\HeaderNavigationPageNodeData;
 use Capell\Core\Models\Page;
 use Capell\Core\Support\Permissions\SiteAccess;
@@ -25,6 +26,7 @@ final readonly class HeaderNavigationPageNodeBuilder
     public function build(Authenticatable $actor, Collection $pages): array
     {
         $childParentIds = $this->visibleChildParentIds($actor, $pages);
+        resolve(ResolvePageEditorProviderAction::class)->prepare($pages);
 
         return array_values($pages
             ->map(fn (Page $page): HeaderNavigationPageNodeData => $this->nodeFromPage($page, $childParentIds))
@@ -77,7 +79,7 @@ final readonly class HeaderNavigationPageNodeBuilder
             parentId: $page->parent_id === null ? null : (int) $page->parent_id,
             name: (string) $page->name,
             typeIcon: $this->resolveTypeIcon($page),
-            editUrl: (string) $this->accessResolver->editUrlFor($page),
+            editUrl: (string) $this->accessResolver->openUrlFor($page),
             publicUrl: $this->accessResolver->publicUrlFor($page),
             hasChildren: isset($childParentIds[(int) $page->getKey()]),
         );

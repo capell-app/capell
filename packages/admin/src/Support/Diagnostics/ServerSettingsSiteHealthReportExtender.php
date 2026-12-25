@@ -25,7 +25,8 @@ final readonly class ServerSettingsSiteHealthReportExtender implements SiteHealt
     public function sections(): array
     {
         try {
-            $result = BuildServerSettingsRecommendationsAction::run($this->reader->read());
+            $settings = $this->reader->read();
+            $result = BuildServerSettingsRecommendationsAction::run($settings);
         } catch (Throwable $throwable) {
             report($throwable);
 
@@ -35,10 +36,14 @@ final readonly class ServerSettingsSiteHealthReportExtender implements SiteHealt
         $checks = array_map($this->check(...), $result->recommendations);
 
         foreach ($result->unmeasured as $setting) {
+            // No opcache figures on a live site most often means opcache is off, which the owner can mend. Elsewhere it is a note.
+            $opcacheOnLiveSite = $setting === 'opcache' && $settings->production;
+
             $checks[] = new DiagnosticCheckData(
-                status: 'amber',
+                status: $opcacheOnLiveSite ? 'amber' : DiagnosticCheckData::NOT_MEASURED,
                 label: $setting,
                 detail: (string) __('capell-admin::server-settings.not_measured', ['setting' => $setting]),
+                remediation: $opcacheOnLiveSite ? (string) __('capell-admin::server-settings.change_opcache_off') : null,
             );
         }
 
@@ -80,7 +85,11 @@ final readonly class ServerSettingsSiteHealthReportExtender implements SiteHealt
         ];
 
         return new DiagnosticCheckData(
-            status: 'amber',
+            status: match ($recommendation->flag) {
+                // Tips: PHP does a little more work or keeps a worker too many. The others mean the server runs out of room.
+                ServerSettingFlag::ValidateTimestamps, ServerSettingFlag::OpcacheInternedStrings, ServerSettingFlag::IdleQueueWorkers => DiagnosticCheckData::NOTE,
+                default => 'amber',
+            },
             label: $recommendation->setting,
             detail: (string) __('capell-admin::server-settings.measured_detail', $values),
             remediation: match ($recommendation->flag) {

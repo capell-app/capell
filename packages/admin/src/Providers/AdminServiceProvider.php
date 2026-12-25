@@ -238,6 +238,7 @@ use Capell\Admin\Support\Diagnostics\PageTreeSiteHealthReportExtender;
 use Capell\Admin\Support\Diagnostics\RegisteredChecksSiteHealthReportExtender;
 use Capell\Admin\Support\Diagnostics\RegistryInspector;
 use Capell\Admin\Support\Diagnostics\ServerSettingsSiteHealthReportExtender;
+use Capell\Admin\Support\Editor\StoredHtml\TypedText;
 use Capell\Admin\Support\Embedded\CapellScreen;
 use Capell\Admin\Support\Enums\CoreEnumPresentationContributor;
 use Capell\Admin\Support\Enums\EnumPresentationRegistry;
@@ -286,6 +287,7 @@ use Capell\Admin\Support\Notifications\AdminNotificationGroupRegistry;
 use Capell\Admin\Support\Notifications\NotificationBell;
 use Capell\Admin\Support\PageDrafts\PageFormDraftPart;
 use Capell\Admin\Support\Pages\DefaultPageTableStatusResolver;
+use Capell\Admin\Support\Pages\NarrowScreen;
 use Capell\Admin\Support\Pages\PageUrlRewritePromptState;
 use Capell\Admin\Support\Pages\ResourcePageViewRegistry;
 use Capell\Admin\Support\PaletteRequestState;
@@ -856,6 +858,8 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         $hostDepth = self::hostNestingDepth(config('livewire.payload.max_nesting_depth'));
         config()->set('livewire.payload.max_nesting_depth', $hostDepth);
 
+        NarrowScreen::exemptFromEncryption();
+
         // A host route answering on an admin panel's path keeps serving, but shares the panel's URLs, so it is
         // reported. Only uncached boots check: a cached application reports it through the doctor check.
         $this->app->booted(static function (Application $app): void {
@@ -901,6 +905,8 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         }
 
         on('call', static fn (mixed $component, mixed $method): ?Closure => ContainWidgetRenderFailure::calling($component, $method));
+        // Text put into an open form is typed text, whether it lands in a text box or in anything above one.
+        on('update', TypedText::arriving(...));
         on('flush-state', ContainWidgetRenderFailure::flush(...));
         on('exception', static function (mixed $component, Throwable $throwable, callable $stopPropagation): void {
             StoppedSave::note($component, $throwable);

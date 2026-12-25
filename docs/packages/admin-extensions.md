@@ -234,6 +234,7 @@ Common tags:
 | User fields, lifecycle, relation managers, and table additions  | `UserResourceBridge::TAG`             |
 | Page table columns, filters, bulk actions, query changes        | `PageTableExtender::TAG`              |
 | Page header actions                                             | `PageHeaderActionExtender::TAG`       |
+| An editor of its own for a page                                 | `PageEditorProvider::TAG`             |
 | Site header actions                                             | `SiteHeaderActionExtender::TAG`       |
 | Site table row actions                                          | `SiteRecordActionExtender::TAG`       |
 | Header actions on arbitrary resource pages                      | `ResourceHeaderActionExtender::TAG`   |
@@ -247,6 +248,8 @@ Common tags:
 | Admin header tools                                              | `AdminToolItem::TAG`                  |
 | Admin header Tools entry                                        | `HeaderMenuItem::TAG`                 |
 | Content under the title of any edit page                        | `EditRecordHeadingExtender::TAG`      |
+
+An editor that can hold a page's words itself implements `PageWordsEditor`, which extends `PageEditorProvider`. A click on a page whose words it holds then opens that editor instead of the page form: in the Pages list, the search, the dashboard and after setup. The page form of such a page says where the words are, and keeps its empty text boxes closed. `ResolvePageEditorProviderAction` decides this in one place; use it for a link of your own that opens a page. The form's own address always opens the form, and so does every link on a window as narrow as a phone.
 
 Prefer extenders over modifying admin resources directly.
 

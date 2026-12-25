@@ -5,14 +5,25 @@ declare(strict_types=1);
 namespace Capell\Admin\Actions\Pages;
 
 use Capell\Admin\Contracts\Pages\PageEditorProvider;
+use Capell\Admin\Contracts\Pages\PageWordsEditor;
+use Capell\Admin\Data\Pages\OfferedPageEditorData;
+use Capell\Admin\Support\Pages\NarrowScreen;
 use Capell\Core\Actions\GetEditPageResourceUrlAction;
+use Capell\Core\Actions\GetResourceFromBlueprintAction;
 use Capell\Core\Models\Page;
+use Illuminate\Database\Eloquent\Collection;
+use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 
 /**
- * Where the signed-in person edits this page: a package's editor when one is offered for it,
- * otherwise the form editor. Call it only for a page the person may edit.
+ * Where a click on a page takes the signed-in person: the one place that decides it. A page whose
+ * words a package's editor holds opens in that editor when the person may use it. Everything else
+ * opens in the page form: a plain text page, a page in the bin, a page with a screen of its own,
+ * such as an article, and any page on a window as narrow as a phone.
+ *
+ * Call it only for a page the person may edit. A link that is about the form itself, such as one
+ * that opens a page's history, keeps using GetEditPageResourceUrlAction.
  */
 final class ResolvePageEditorProviderAction
 {
@@ -22,17 +33,93 @@ final class ResolvePageEditorProviderAction
     /** @return array{url: ?string, edited: bool} */
     public function handle(Page $page): array
     {
-        foreach (app()->tagged(PageEditorProvider::TAG) as $provider) {
-            if (! $provider instanceof PageEditorProvider) {
-                continue;
-            }
+        $offer = $this->offer($page);
 
+        return [
+            'url' => $offer instanceof OfferedPageEditorData && ! NarrowScreen::isCurrent() && $this->opensFirst($offer->provider, $page)
+                ? $offer->url
+                : GetEditPageResourceUrlAction::run($page),
+            'edited' => $offer instanceof OfferedPageEditorData && $offer->provider->editedByPerson($page),
+        ];
+    }
+
+    /**
+     * Loads, for all of these pages at once, what the answer is read from, so that no page asks for itself.
+     *
+     * @param  iterable<array-key, Page>  $pages
+     */
+    public function prepare(iterable $pages): void
+    {
+        if ($this->providers() !== []) {
+            Collection::make($pages)->loadMissing(['blueprint', 'layout', 'translations']);
+        }
+    }
+
+    /** The editor that holds this page's words, when the person may use it. */
+    public function wordsEditor(Page $page): ?OfferedPageEditorData
+    {
+        $offer = $this->offeredWordsEditor($page);
+
+        return $offer?->provider instanceof PageWordsEditor && $offer->provider->holdsWordsOf($page) ? $offer : null;
+    }
+
+    /** An editor that can hold words and that the person may use for this page, wherever the words are now. */
+    public function offeredWordsEditor(Page $page): ?OfferedPageEditorData
+    {
+        $offer = $this->offer($page);
+
+        return $offer?->provider instanceof PageWordsEditor ? $offer : null;
+    }
+
+    private function offer(Page $page): ?OfferedPageEditorData
+    {
+        $providers = $this->providers();
+
+        if ($providers === [] || $page->trashed()) {
+            return null;
+        }
+
+        $this->prepare([$page]);
+
+        if (! $this->isListedUnderPages($page)) {
+            return null;
+        }
+
+        foreach ($providers as $provider) {
             $url = $provider->urlFor($page);
+
             if ($url !== null) {
-                return ['url' => $url, 'edited' => $provider->editedByPerson($page)];
+                return new OfferedPageEditorData($provider, $url);
             }
         }
 
-        return ['url' => GetEditPageResourceUrlAction::run($page), 'edited' => false];
+        return null;
+    }
+
+    /** An editor that cannot say where the words are opens first for the home page only, as it did before it could be asked. */
+    private function opensFirst(PageEditorProvider $provider, Page $page): bool
+    {
+        return $provider instanceof PageWordsEditor
+            ? $provider->holdsWordsOf($page)
+            : $page->blueprint?->key === 'home';
+    }
+
+    /** Articles, events and other pages with a resource of their own keep that resource's screen. */
+    private function isListedUnderPages(Page $page): bool
+    {
+        try {
+            return GetResourceFromBlueprintAction::run($page->blueprint) === GetResourceFromBlueprintAction::run();
+        } catch (InvalidArgumentException) {
+            return false;
+        }
+    }
+
+    /** @return list<PageEditorProvider> */
+    private function providers(): array
+    {
+        return array_values(array_filter(
+            iterator_to_array(app()->tagged(PageEditorProvider::TAG), false),
+            static fn (mixed $provider): bool => $provider instanceof PageEditorProvider,
+        ));
     }
 }

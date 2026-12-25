@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Actions\Dashboard;
 
+use Capell\Admin\Actions\Pages\ResolvePageEditorProviderAction;
 use Capell\Admin\Contracts\Dashboard\DashboardPublishingContributor;
 use Capell\Admin\Contracts\Dashboard\DashboardPublishingHorizonContributor;
 use Capell\Admin\Data\Dashboard\DashboardPublicationItemData;
 use Capell\Admin\Support\Dashboard\DashboardSiteEvaluator;
-use Capell\Core\Actions\GetEditPageResourceUrlAction;
 use Capell\Core\Models\Page;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Carbon\CarbonImmutable;
@@ -52,6 +52,7 @@ final class BuildWorkFirstPublishingAction
             ->with(['site', 'blueprint', 'layout'])
             ->withCount(['translations', 'pageUrls as active_url_count' => fn (Builder $query): Builder => $query->enabled()])
             ->orderBy('visible_from')->orderBy('id')->get();
+        resolve(ResolvePageEditorProviderAction::class)->prepare($pages);
         $items = [];
         foreach ($pages as $page) {
             if (! Gate::forUser($actor)->allows('view', $page)) {
@@ -79,7 +80,7 @@ final class BuildWorkFirstPublishingAction
                 readiness: $reasons === [] ? 'ready' : 'blocked',
                 reasons: $reasons,
                 url: Gate::forUser($actor)->allows('update', $page) && $page->blueprint !== null
-                    ? GetEditPageResourceUrlAction::run($page) : null,
+                    ? ResolvePageEditorProviderAction::run($page)['url'] : null,
             );
         }
 

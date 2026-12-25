@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Support\HeaderNavigation;
 
+use Capell\Admin\Actions\Pages\ResolvePageEditorProviderAction;
 use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Support\AdminPanelEntrypoint;
 use Capell\Admin\Support\AdminSurfaceLookup;
@@ -110,6 +111,18 @@ final class HeaderNavigationAccessResolver
             $url = GetEditPageResourceUrlAction::run($page);
         } catch (Throwable) {
             return null;
+        }
+
+        return is_string($url) && $url !== '' ? $url : null;
+    }
+
+    /** Where a click on the page goes, which may be a package's editor instead of the page form. */
+    public function openUrlFor(Page $page): ?string
+    {
+        try {
+            $url = ResolvePageEditorProviderAction::run($page)['url'];
+        } catch (Throwable) {
+            return $this->editUrlFor($page);
         }
 
         return is_string($url) && $url !== '' ? $url : null;

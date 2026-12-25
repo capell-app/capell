@@ -16,6 +16,7 @@ use Capell\Admin\Actions\Pages\RecordPageUrlRedirectsAction;
 use Capell\Admin\Actions\Pages\ResolveContentLockHolderNameAction;
 use Capell\Admin\Actions\Pages\ResolvePageAvailabilityStateAction;
 use Capell\Admin\Actions\Pages\ResolvePageEditorLockAction;
+use Capell\Admin\Actions\Pages\ResolvePageEditorProviderAction;
 use Capell\Admin\Actions\Pages\ResolvePageJourneyLanguageAction;
 use Capell\Admin\Actions\Pages\ResolvePublishPanelViewAction;
 use Capell\Admin\Actions\Pages\SavePageAuthoringAction;
@@ -33,6 +34,7 @@ use Capell\Admin\Contracts\Extenders\PageTableExtender;
 use Capell\Admin\Data\AdminZoneContextData;
 use Capell\Admin\Data\Configurators\ConfiguratorContextData;
 use Capell\Admin\Data\Pages\DescendantUrlRedirectRequestData;
+use Capell\Admin\Data\Pages\OfferedPageEditorData;
 use Capell\Admin\Data\Pages\PageAuthoringInputData;
 use Capell\Admin\Data\Pages\PageEditorLockRequestData;
 use Capell\Admin\Data\Pages\PageEditorLockResultData;
@@ -261,6 +263,13 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     #[Locked]
     public array $urlChanges = [];
 
+    /**
+     * Whether the page's words were in a package's editor when the form opened. Kept for as long as the form is
+     * open, so that typing in a text box and saving it does not rebuild the form around the person.
+     */
+    #[Locked]
+    public ?bool $wordsAreInAnotherEditor = null;
+
     /** @var array<int, array<int, string>> */
     #[Locked]
     public array $descendantUrlChanges = [];
@@ -418,6 +427,22 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             $this->openPageDraft();
             $this->restoreOwnAutosave();
         });
+    }
+
+    /** The editor that held the page's words when the form opened, while this person may use it. */
+    public function wordsEditor(): ?OfferedPageEditorData
+    {
+        if ($this->wordsAreInAnotherEditor === false || ! $this->record instanceof Page) {
+            return null;
+        }
+
+        $editors = resolve(ResolvePageEditorProviderAction::class);
+
+        if ($this->wordsAreInAnotherEditor === null) {
+            $this->wordsAreInAnotherEditor = $editors->wordsEditor($this->record) instanceof OfferedPageEditorData;
+        }
+
+        return $this->wordsAreInAnotherEditor ? $editors->offeredWordsEditor($this->record) : null;
     }
 
     #[Override]
@@ -693,7 +718,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         // the content paths, as a fresh mount would (uuid-keyed builder items,
         // field formatters run). A full fill() would reload the translations
         // from the database and discard the editor's unsaved edits.
-        $this->restoreRecoveredFormState($this->data ?? []);
+        $this->restoreRecoveredFormState($this->data ?? [], isReadByThisForm: true);
 
         // This tab saved the page, so what it autosaves from now on starts from that save.
         $this->runInRecordContext(fn () => $this->catchUpAutosaveToPage(RecordSaves::latest($this->record)));
@@ -1526,9 +1551,14 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         // that is not installed, or an import). Keys a field owns stay as the form leaves them, so
         // clearing a field that skips saving when empty still removes its value.
         foreach (['meta', 'admin'] as $attribute) {
+            // Articles, events and other kinds of page need not have both.
+            if (! is_array($data[$attribute] ?? null)) {
+                continue;
+            }
+
             $stored = $this->record->getAttribute($attribute);
 
-            if (is_array($data[$attribute] ?? null) && is_array($stored)) {
+            if (is_array($stored)) {
                 $data[$attribute] = array_replace(
                     array_diff_key($stored, $this->formOwnedKeys($attribute)),
                     $data[$attribute],

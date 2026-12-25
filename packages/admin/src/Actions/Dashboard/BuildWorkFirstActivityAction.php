@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Actions\Dashboard;
 
+use Capell\Admin\Actions\Pages\ResolvePageEditorProviderAction;
 use Capell\Admin\Contracts\Dashboard\DashboardActivityContributor;
 use Capell\Admin\Contracts\DashboardReports\ActivityTrailQueryProvider;
 use Capell\Admin\Data\Dashboard\DashboardActivityItemData;
@@ -77,6 +78,7 @@ final class BuildWorkFirstActivityAction
             }])
             ->latest('created_at')->latest('id');
         $items = [];
+        $pages = [];
         foreach ($query->lazy() as $activity) {
             if (! $activity instanceof Activity) {
                 continue;
@@ -114,6 +116,7 @@ final class BuildWorkFirstActivityAction
                 continue;
             }
 
+            $pages['activity-' . hash('sha256', $key)] = $page;
             $items[$key] = new DashboardActivityItemData(
                 key: 'activity-' . hash('sha256', $key),
                 siteId: (int) $page->site_id,
@@ -140,6 +143,29 @@ final class BuildWorkFirstActivityAction
 
         usort($items, static fn (DashboardActivityItemData $left, DashboardActivityItemData $right): int => CarbonImmutable::parse($right->occurredAt)->getTimestamp() <=> CarbonImmutable::parse($left->occurredAt)->getTimestamp());
 
-        return array_values(array_filter($items, static fn (DashboardActivityItemData $item, int $index): bool => $index < max(0, $limit) || in_array($item->key, $retainedKeys, true), ARRAY_FILTER_USE_BOTH));
+        $shown = array_values(array_filter($items, static fn (DashboardActivityItemData $item, int $index): bool => $index < max(0, $limit) || in_array($item->key, $retainedKeys, true), ARRAY_FILTER_USE_BOTH));
+
+        return $this->openWhereEachPageIsEdited($shown, $pages);
+    }
+
+    /**
+     * Only for the items shown, so the pages of a long history are not all read for their editor.
+     *
+     * @param  list<DashboardActivityItemData>  $items
+     * @param  array<string, Page>  $pages
+     * @return list<DashboardActivityItemData>
+     */
+    private function openWhereEachPageIsEdited(array $items, array $pages): array
+    {
+        $editors = resolve(ResolvePageEditorProviderAction::class);
+        $editors->prepare(array_intersect_key($pages, array_flip(array_column($items, 'key'))));
+
+        foreach ($items as $item) {
+            if ($item->url !== null && isset($pages[$item->key])) {
+                $item->url = $editors->handle($pages[$item->key])['url'];
+            }
+        }
+
+        return $items;
     }
 }

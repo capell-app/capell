@@ -22,12 +22,11 @@ Marketing Studio and Extensions also expose dashboard customisation from their o
 
 Some widgets read a numeric limit that controls how many entries they show or how often they refresh. These are set alongside the dashboard settings above:
 
-| Setting                                 | Default | Purpose                                                                              |
-| --------------------------------------- | ------: | ------------------------------------------------------------------------------------ |
-| `my_work_queue_limit`                   |    `15` | Number of editor work-queue entries.                                                 |
-| `recently_published_limit`              |    `10` | Number of recently published entries.                                                |
-| `cache_health_refresh_interval_seconds` |    `60` | Cache health refresh interval.                                                       |
-| `ai_orchestrator_spend_window_days`     |    `30` | Lookback window for AI orchestrator spend aggregates when that feature is installed. |
+| Setting                                 | Default | Purpose                               |
+| --------------------------------------- | ------: | ------------------------------------- |
+| `my_work_queue_limit`                   |    `15` | Number of editor work-queue entries.  |
+| `recently_published_limit`              |    `10` | Number of recently published entries. |
+| `cache_health_refresh_interval_seconds` |    `60` | Cache health refresh interval.        |
 
 ## Related guides
 

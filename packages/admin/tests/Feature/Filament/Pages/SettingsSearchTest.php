@@ -37,7 +37,7 @@ it('finds a setting by words from its help text and says it sits under Advanced'
     $search = Livewire::test(SettingsPage::class)
         ->set('settingsSearch', 'local paths')
         ->assertSeeHtml('data-settings-search-result="core.allow_relative_image_urls"')
-        ->assertDontSeeHtml('data-settings-search-result="core.default_locale"');
+        ->assertDontSeeHtml('data-settings-search-result="core.allowed_image_sources"');
 
     $result = collect($search->instance()->settingsSearchResults())->firstWhere('key', 'core.allow_relative_image_urls');
 
@@ -69,7 +69,6 @@ it('keeps rarely changed settings in a collapsed Advanced section at the end of 
 
     expect($fields)->toEqualCanonicalizing([
         'allowed_remote_image_domains',
-        'default_locale',
         'allow_relative_image_urls',
         'sidebar_collapsible',
         'form_action_position',

@@ -9,6 +9,7 @@ use Capell\Admin\Actions\Diagnostics\BuildSiteHealthReportAction;
 use Capell\Admin\Contracts\Diagnostics\SiteHealthWidget;
 use Capell\Admin\Contracts\Diagnostics\SiteHealthWidgetWithParameters;
 use Capell\Admin\Data\Diagnostics\DiagnosticCheckData;
+use Capell\Admin\Data\Diagnostics\DiagnosticSectionData;
 use Capell\Admin\Data\Diagnostics\SiteHealthReportData;
 use Capell\Admin\Data\Reports\ReportDefinitionData;
 use Capell\Admin\Data\Reports\ReportFindingData;
@@ -93,7 +94,7 @@ final class SiteHealthPage extends Page
     }
 
     /**
-     * The checks as report findings, one per check; the shared report puts failures first.
+     * The checks somebody has to act on, as report findings; the shared report puts failures first.
      *
      * @return list<ReportFindingData>
      */
@@ -103,7 +104,7 @@ final class SiteHealthPage extends Page
 
         foreach ($this->getReport()->sections() as $section) {
             foreach ($section->checks as $check) {
-                if ($check->passes()) {
+                if (! $check->fails() && ! $check->needsAttention()) {
                     continue;
                 }
 
@@ -153,7 +154,29 @@ final class SiteHealthPage extends Page
     }
 
     /**
-     * Counts across every check, passing ones included.
+     * Everything that asks nothing of the owner: passing checks and notes, under the section they belong to.
+     *
+     * @return list<DiagnosticSectionData>
+     */
+    public function quietSections(): array
+    {
+        $sections = array_map(static fn (DiagnosticSectionData $section): DiagnosticSectionData => new DiagnosticSectionData(
+            $section->label,
+            array_values(array_filter($section->checks, static fn (DiagnosticCheckData $check): bool => $check->passes() || $check->isNote())),
+        ), $this->getReport()->sections());
+
+        return array_values(array_filter($sections, static fn (DiagnosticSectionData $section): bool => $section->checks !== []));
+    }
+
+    public function quietCount(): int
+    {
+        $counts = $this->getReport()->counts();
+
+        return $counts['passing'] + $counts['notes'];
+    }
+
+    /**
+     * Counts of what fails, what needs attention and what passes. Notes are counted on the closed part instead.
      *
      * @return list<ReportMetricData>
      */
@@ -223,11 +246,6 @@ final class SiteHealthPage extends Page
         return $widget instanceof SiteHealthWidgetWithParameters
             ? $widget->parameters($this->normalisedSelectedSiteId())
             : [];
-    }
-
-    public function checkPasses(DiagnosticCheckData $check): bool
-    {
-        return $check->passes();
     }
 
     private function siteOptionLabel(Site $site): string

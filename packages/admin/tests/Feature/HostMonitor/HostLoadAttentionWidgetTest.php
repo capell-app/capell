@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Capell\Admin\Data\Diagnostics\DiagnosticCheckData;
 use Capell\Admin\Filament\Widgets\Dashboard\HostLoadAttentionFilamentWidget;
 use Capell\Admin\Support\Diagnostics\HostLoadSiteHealthReportExtender;
 use Capell\Core\Data\Diagnostics\HostAssessmentData;
@@ -120,7 +121,7 @@ it('explains that nothing has been recorded yet instead of showing an empty sect
     $check = $checks[0] ?? null;
 
     expect($checks)->toHaveCount(1)
-        ->and($check?->status)->toBe('amber')
+        ->and($check?->status)->toBe(DiagnosticCheckData::NOT_MEASURED)
         ->and($check?->detail)->toBe(__('capell-admin::host-monitor.section_empty'));
 });
 

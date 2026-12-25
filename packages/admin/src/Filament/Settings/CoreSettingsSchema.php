@@ -11,7 +11,6 @@ use Capell\Core\Support\Media\ImageSourcePresets;
 use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TagsInput;
-use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\View;
@@ -62,10 +61,6 @@ class CoreSettingsSchema implements HasSchema
                     ->label(__('capell-admin::form.allow_relative_image_urls'))
                     ->helperText(__('capell-admin::form.allow_relative_image_urls_helper'))
                     ->default(true),
-                TextInput::make('default_locale')
-                    ->label(__('capell-admin::form.default_locale'))
-                    ->helperText(__('capell-admin::form.default_locale_helper'))
-                    ->default(config('app.locale')),
             ]),
         ];
     }

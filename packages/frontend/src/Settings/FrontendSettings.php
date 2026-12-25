@@ -12,13 +12,7 @@ use Spatie\LaravelSettings\Settings;
 
 class FrontendSettings extends Settings implements SettingsContract, SettingsSchemaContract
 {
-    public bool $cache_enabled = true;
-
-    public int $cache_ttl = 3600;
-
     public bool $minify_html = true;
-
-    public bool $generate_sitemap = true;
 
     public ?string $scheduled_publication_invalidation_checkpoint = null;
 

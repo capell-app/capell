@@ -266,14 +266,14 @@ it('prints no value from a failed save, because the error can carry every secret
 });
 
 it('refuses to change a locked setting and leaves its value alone', function (): void {
-    $before = resolve(CoreSettings::class)->default_locale;
-    resolve(SettingsRepository::class)->lockProperties('core', ['default_locale']);
+    $before = resolve(CoreSettings::class)->allowed_image_sources;
+    resolve(SettingsRepository::class)->lockProperties('core', ['allowed_image_sources']);
 
-    artisanCommand('capell:settings:set', ['setting' => 'core.default_locale', 'value' => 'zz'])
-        ->expectsOutputToContain('core.default_locale is locked')
+    artisanCommand('capell:settings:set', ['setting' => 'core.allowed_image_sources', 'value' => 'upload_media'])
+        ->expectsOutputToContain('core.allowed_image_sources is locked')
         ->assertExitCode(Command::FAILURE);
 
-    expect(resolve(CoreSettings::class)->refresh()->default_locale)->toBe($before);
+    expect(resolve(CoreSettings::class)->refresh()->allowed_image_sources)->toBe($before);
 });
 
 it('invalidates every site when a Theme Studio setting is changed from the command line', function (): void {

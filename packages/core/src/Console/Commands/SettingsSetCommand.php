@@ -16,7 +16,7 @@ final class SettingsSetCommand extends Command
     protected $hidden = true;
 
     protected $signature = 'capell:settings:set
-        {setting : The setting as group.name (for example core.default_locale)}
+        {setting : The setting as group.name (for example core.allowed_image_sources)}
         {value : The new value; use true or false, a number, null, or a JSON array where the setting needs one}';
 
     public function handle(): int
@@ -24,7 +24,7 @@ final class SettingsSetCommand extends Command
         $setting = (string) $this->argument('setting');
 
         if (! str_contains($setting, '.')) {
-            $this->error('Name the setting as group.name, for example core.default_locale. Run php artisan capell:settings:get to list them.');
+            $this->error('Name the setting as group.name, for example core.allowed_image_sources. Run php artisan capell:settings:get to list them.');
 
             return self::FAILURE;
         }

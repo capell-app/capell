@@ -121,15 +121,15 @@ function editedForm(string $form): array
         })(),
         'settings' => (static function (): array {
             $settings = resolve(CoreSettings::class);
-            $settings->default_locale = 'Before';
+            $settings->allowed_remote_image_domains = ['Before'];
             $settings->save();
 
             app()->forgetInstance(CoreSettings::class);
 
             return [
-                Livewire::test(SettingsPage::class)->fillForm(['core' => ['default_locale' => 'After']]),
-                'data.core.default_locale',
-                static fn (): mixed => decodedSettingPayload('core', 'default_locale'),
+                Livewire::test(SettingsPage::class)->fillForm(['core' => ['allowed_remote_image_domains' => ['After']]]),
+                'data.core.allowed_remote_image_domains.0',
+                static fn (): mixed => decodedSettingPayload('core', 'allowed_remote_image_domains')[0],
             ];
         })(),
         default => throw new InvalidArgumentException($form),
@@ -295,7 +295,7 @@ it('does not save by itself over what somebody else saved during the pause', fun
     Sleep::whenFakingSleep(static function () use ($form, $edited): void {
         if ($form === 'settings') {
             $settings = resolve(CoreSettings::class);
-            $settings->default_locale = 'Theirs';
+            $settings->allowed_remote_image_domains = ['Theirs'];
             $settings->save();
             app()->forgetInstance(CoreSettings::class);
         } else {

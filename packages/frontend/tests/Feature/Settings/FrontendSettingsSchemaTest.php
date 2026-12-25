@@ -7,9 +7,7 @@ use Capell\Core\Support\Settings\SettingsSchemaRegistry;
 use Capell\Frontend\Filament\Settings\FrontendSettingsSchema;
 use Capell\Frontend\Settings\FrontendSettings;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
-use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\Field;
-use Filament\Forms\Components\Select;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
@@ -58,28 +56,6 @@ it('frontend settings fields are grouped inside contained sections', function ()
     }
 });
 
-it('keeps visitor language detection out of the performance section', function (): void {
-    $schema = Mockery::mock(Schema::class);
-    $components = FrontendSettingsSchema::make($schema);
-
-    $languagesIndex = collect($components)
-        ->search(fn (Component $section): bool => collectSchemaComponents(rawChildComponents($section))
-            ->contains(fn (Component $component): bool => $component instanceof Select
-                && $component->getName() === 'visitor_language_detection'));
-
-    $performanceIndex = collect($components)
-        ->search(fn (Component $section): bool => collectSchemaComponents(rawChildComponents($section))
-            ->contains(fn (Component $component): bool => $component instanceof Checkbox
-                && $component->getName() === 'cache_enabled'));
-
-    // The setting must be reachable in the UI at all...
-    expect($languagesIndex)->not->toBeFalse();
-
-    // ...and it changes what a visitor is SHOWN, not how fast it is served, so
-    // it deliberately does not live alongside the caching controls.
-    expect($languagesIndex)->not->toBe($performanceIndex);
-});
-
 it('frontend settings start with no scheduled publication checkpoint', function (): void {
     expect(resolve(FrontendSettings::class)->scheduled_publication_invalidation_checkpoint)->toBeNull();
 });
@@ -97,20 +73,20 @@ it('does not overwrite an existing scheduled publication checkpoint when its mig
         ->toBe('2026-07-29T12:00:00+00:00');
 });
 
-it('frontend settings no longer offer switches with only one sensible value', function (): void {
+it('frontend settings no longer offer switches that change nothing or have only one sensible value', function (): void {
     $schema = Mockery::mock(Schema::class);
     $names = collectSchemaComponents(FrontendSettingsSchema::make($schema))
         ->filter(fn (Component $component): bool => $component instanceof Field)
         ->map(fn (Field $component): string => $component->getName())
         ->all();
 
-    foreach (['enable_static_generation', 'custom_error_page_enabled', 'custom_maintenance_page_enabled'] as $deleted) {
+    foreach (['enable_static_generation', 'custom_error_page_enabled', 'custom_maintenance_page_enabled', 'cache_enabled', 'cache_ttl', 'generate_sitemap'] as $deleted) {
         expect($names)->not->toContain($deleted)
             ->and(property_exists(FrontendSettings::class, $deleted))->toBeFalse();
     }
 });
 
-it('frontend settings keep cache time and HTML minifying under a collapsed Advanced section', function (): void {
+it('frontend settings keep HTML minifying under a collapsed Advanced section', function (): void {
     // Read the configured values directly: these components are not mounted on a page here.
     $configured = fn (object $component, string $property): mixed => new ReflectionProperty($component, $property)->getValue($component);
 
@@ -123,7 +99,7 @@ it('frontend settings keep cache time and HTML minifying under a collapsed Advan
             ->filter(fn (Component $component): bool => $component instanceof Field)
             ->map(fn (Field $field): string => $field->getName())
             ->values()
-            ->all())->toBe(['cache_ttl', 'minify_html']);
+            ->all())->toBe(['minify_html']);
 });
 
 /**

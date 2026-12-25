@@ -65,7 +65,7 @@ A warning that appears briefly after a deploy is expected. A warning that appear
 
 ## Recommended settings in Site Health
 
-**Site Health → Recommended settings** compares what the server measured with its cores and RAM and names the exact change to make. Each row shows the setting, the measured value and the change. It reads setting names and numbers only: no pool file contents beyond `pm.max_children`, no environment values and no command line arguments.
+**Site Health → Recommended settings** compares what the server measured with its cores and RAM and names the exact change to make. Each row shows the setting, the measured value and the change. Settings that mean the server runs out of room are listed as needing attention. `opcache.validate_timestamps`, `opcache.interned_strings_buffer`, idle `queue:work` processes and anything that could not be measured are notes in the closed **Nothing to do** part. Missing opcache figures on a production site are the exception: they stay listed, because opcache is then most often off. It reads setting names and numbers only: no pool file contents beyond `pm.max_children`, no environment values and no command line arguments.
 
 | Setting                           | Flagged when                                                                                               | Change                                                                           |
 | --------------------------------- | ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
@@ -79,7 +79,7 @@ A warning that appears briefly after a deploy is expected. A warning that appear
 
 The memory limit for `pm.max_children` is the PHP share of RAM (`capell.health.host.fpm.memory_share`, 0.6 by default) divided by the 90th percentile resident memory of the running PHP-FPM workers, less the number of queue workers, which come out of the same budget. The core limit is `capell.health.host.fpm.max_children_per_core` (10 by default) multiplied by the cores. The panel reads pool files under `/etc/php/*/fpm/pool.d`, `/etc/php-fpm.d` and `/usr/local/etc/php-fpm.d`, and worker memory from `/proc`.
 
-When the web process cannot read the pool files or the workers (a container, a non-Linux host, a restricted `open_basedir`), the panel says `pm.max_children: not measured` and makes no recommendation. Use [Measure a worker](#measure-a-worker) and the `pm.max_children` formula above by hand instead. Opcache figures come from the PHP process serving the admin request, so they match PHP-FPM, not the command line.
+When the web process cannot read the pool files or the workers (a container, a non-Linux host, a restricted `open_basedir`), the panel says `pm.max_children` was not measured and makes no recommendation. Use [Measure a worker](#measure-a-worker) and the `pm.max_children` formula above by hand instead. Opcache figures come from the PHP process serving the admin request, so they match PHP-FPM, not the command line.
 
 ## Reload after a release
 

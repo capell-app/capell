@@ -284,13 +284,13 @@ it('does not overwrite a concurrent frontend settings update when persisting its
         FrontendSurrogateKeysInvalidated::class,
         static function (): void {
             $settings = new FrontendSettings;
-            $settings->cache_ttl = 7200;
+            $settings->minify_html = false;
             $settings->save();
         },
     );
 
     expect(InvalidateDueScheduledPublicationCachesAction::run())->toBe(1)
-        ->and(resolve(FrontendSettings::class)->cache_ttl)->toBe(7200)
+        ->and(resolve(FrontendSettings::class)->minify_html)->toBeFalse()
         ->and(scheduledPublicationCheckpointPayload())->toBe(CarbonImmutable::now()->toIso8601String());
 });
 
