@@ -27,6 +27,7 @@ The operations surface brings the pre-deployment checks together: Site Health re
 | Deploy, refresh caches, roll back, clear failed jobs  | [Deploys and cache refresh](deploy-and-cache-refresh.md) |
 | Run Capell on Laravel Octane                          | [Octane](octane.md)                                      |
 | Split public and authoring processes                  | [Runtime roles](runtime-roles.md)                        |
+| See what a site sends to other servers                | [What a site sends by itself](outgoing-requests.md)      |
 
 ## First Checks
 

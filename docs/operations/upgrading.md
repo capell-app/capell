@@ -398,7 +398,7 @@ Site `logo_blade_view` metadata also requires `ThemeChromeRegistry::registerLogo
 
 Open **System → Upgrade** in the Capell admin when you want the most visible upgrade path. The page shows the installed Capell version, links to these docs, explains the upgrade safety rails, and exposes three actions:
 
-- **Check now** sends the installed Capell package snapshot to the Capell Marketplace heartbeat API and stores the returned update/security advisory snapshot locally.
+- **Check now** reads the newest version of each installed Capell package from Packagist, the public list Composer uses, and stores the answer locally. It asks first when the weekly check is off.
 - **Preview changes** creates a dry-run upgrade operation. If the server can run queue jobs safely, Capell queues it. If not, Capell records a manual-required operation and shows the exact command.
 - **Run safe update** creates a production upgrade operation. It follows the same queue-first/manual-fallback path.
 
@@ -480,9 +480,16 @@ php artisan capell:upgrade --force --no-clear-cache
 
 See [Security weakness scans](security-weaknesses.md) for scheduled posture checks, findings and approved automatic remediation.
 
-Capell shows WordPress-style notices without letting the browser run Composer. The installed site phones home to the marketplace, stores the latest response in `marketplace_update_advisory_snapshots`, and renders that local snapshot in the Upgrades page.
+Capell shows WordPress-style notices without letting the browser run Composer. The site stores the latest answer in `marketplace_update_advisory_snapshots`, and renders that local snapshot in the Upgrades page.
 
-The heartbeat sends:
+An answer comes from one of two places. Neither is asked until you have agreed:
+
+- **Packagist**, the public list Composer uses, once a week when **Look for new versions of Capell** is on in **Settings**. It is off on a new site. Packagist sees the names of your Capell packages and your server's IP address, not your site's address. It knows versions, not advisories.
+- **The Capell Marketplace**, once a day, on a site you have connected to a Capell account.
+
+[What a site sends by itself](outgoing-requests.md) lists every such request.
+
+The Marketplace heartbeat sends:
 
 - the verified marketplace `instance_id`;
 - the local `webhook_url` and `app_url`;

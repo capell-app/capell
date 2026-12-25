@@ -369,7 +369,7 @@
         "Packages\\admin\\tests\\Unit\\Actions\\Themes\\ValidateThemeDefinitionActionTest": 1.9135,
         "Packages\\admin\\tests\\Unit\\Actions\\TranslateTextActionTest": 0.3508,
         "Packages\\admin\\tests\\Unit\\Actions\\Upgrade\\BuildUpgradeSummaryActionTest": 1.553,
-        "Packages\\admin\\tests\\Unit\\Actions\\Upgrade\\CheckCapellApiForUpdatesActionTest": 1.1039,
+        "Packages\\admin\\tests\\Unit\\Actions\\Upgrade\\CheckForUpdatesActionTest": 1.1039,
         "Packages\\admin\\tests\\Unit\\Actions\\Upgrade\\SendUpgradeNotificationEmailActionTest": 0.8839,
         "Packages\\admin\\tests\\Unit\\Actions\\Users\\ListAdminLanguageOptionsActionTest": 0.1787,
         "Packages\\admin\\tests\\Unit\\Actions\\Users\\RecordActAsOwnerActivityActionTest": 1.2809,

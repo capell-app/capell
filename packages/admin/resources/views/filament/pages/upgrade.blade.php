@@ -33,6 +33,9 @@
                         {{ $this->updateStatusHeadline() }}
                     </h2>
                     <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">{{ $this->updateDistanceLabel() }}</p>
+                    @unless ($this->looksForUpdates())
+                        <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">{{ __('capell-admin::generic.update_check_off') }}</p>
+                    @endunless
                 </div>
 
                 <dl class="grid gap-2 sm:grid-cols-4 lg:min-w-[34rem]">

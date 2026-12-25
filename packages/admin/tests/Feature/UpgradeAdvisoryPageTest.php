@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Capell\Admin\Filament\Pages\UpgradePage;
 use Capell\Admin\Tests\Support\MarketplaceUpdateAdvisorySnapshotTable;
 use Capell\Core\Facades\CapellCore;
+use Capell\Core\Testing\Http\FakeHostAddressResolver;
 use Capell\Marketplace\Actions\CheckForUpdatesAction;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Illuminate\Database\Schema\Blueprint;
@@ -191,48 +192,44 @@ it('dismisses normal update notices without hiding persistent security advisorie
         ->exists())->toBeTrue();
 });
 
-it('runs the manual update check action', function (): void {
-    MarketplaceUpdateAdvisorySnapshotTable::ensure();
+it('asks before the first look at the public package list, and looks once when the button is pressed', function (): void {
+    FakeHostAddressResolver::bind();
+    MarketplaceUpdateAdvisorySnapshotTable::ensure(truncate: true);
     Permission::create(['name' => 'View:UpgradePage', 'guard_name' => 'web']);
     test()->actingAsAdmin();
     test()->authenticatedUser()->givePermissionTo('View:UpgradePage');
-    Http::fake([
-        config('capell-admin.upgrades.api_url') => Http::response([
-            'data' => [
-                'capell_version' => '4.2.0',
-                'updates' => [],
-                'advisories' => [],
-                'response_id' => 'manual-check-response',
-            ],
-        ], 200),
-    ]);
+    Http::fake(['repo.packagist.org/*' => Http::response(['packages' => []])]);
+    $marketplaceCheck = bindFakeAction(CheckForUpdatesAction::class, false);
 
-    Livewire::test(UpgradePage::class)
-        ->callAction('checkForUpdates')
-        ->assertNotified(__('capell-admin::message.update_check_complete'));
+    $page = Livewire::test(UpgradePage::class)
+        ->assertSee(__('capell-admin::generic.update_check_off'))
+        ->mountAction('checkForUpdates')
+        ->assertActionMounted('checkForUpdates');
 
-    expect(DB::table('marketplace_update_advisory_snapshots')
-        ->where('source', 'capell-api')
-        ->exists())->toBeTrue();
+    expect($page->instance()->getMountedAction()?->getModalDescription())->toBe(__('capell-admin::generic.update_check_consent'));
+    Http::assertNothingSent();
+
+    $page->callMountedAction()->assertNotified(__('capell-admin::message.update_check_complete'));
+
+    expect(DB::table('marketplace_update_advisory_snapshots')->where('source', 'packagist')->exists())->toBeTrue()
+        ->and($marketplaceCheck->called)->toBeFalse();
 });
 
-it('does not delegate the manual update check to marketplace package code', function (): void {
-    MarketplaceUpdateAdvisorySnapshotTable::ensure();
+it('does not ask again on a site whose owner has turned the check on', function (): void {
+    FakeHostAddressResolver::bind();
+    config(['capell-admin.upgrades.api_enabled' => true]);
+    MarketplaceUpdateAdvisorySnapshotTable::ensure(truncate: true);
     Permission::create(['name' => 'View:UpgradePage', 'guard_name' => 'web']);
     test()->actingAsAdmin();
     test()->authenticatedUser()->givePermissionTo('View:UpgradePage');
-    config(['capell-admin.upgrades.api_enabled' => false]);
-
-    $spy = bindFakeAction(CheckForUpdatesAction::class, false);
+    Http::fake(['repo.packagist.org/*' => Http::response('', 503)]);
 
     Livewire::test(UpgradePage::class)
-        ->callAction('checkForUpdates')
-        ->assertNotified(__('capell-admin::message.update_check_complete'));
+        ->assertDontSee(__('capell-admin::generic.update_check_off'))
+        ->mountAction('checkForUpdates')
+        ->assertNotified(__('capell-admin::message.update_check_failed'));
 
-    expect($spy->called)->toBeFalse()
-        ->and(DB::table('marketplace_update_advisory_snapshots')
-            ->where('source', 'admin')
-            ->exists())->toBeTrue();
+    expect(DB::table('marketplace_update_advisory_snapshots')->exists())->toBeFalse();
 });
 
 it('shows the releases behind count in the upgrade navigation badge', function (): void {

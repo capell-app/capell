@@ -7,7 +7,6 @@ namespace Capell\Admin\Tests\Support;
 use BezhanSalleh\FilamentShield\Support\Utils;
 use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Support\Auth\AdminLoginLinks;
-use Capell\Core\Actions\Upgrade\ResolveInstalledComposerVersionsAction;
 use Capell\Core\Enums\ExtensionHealthAlertSeverity;
 use Capell\Core\Enums\UrlTypeEnum;
 use Capell\Core\Facades\CapellCore;
@@ -266,7 +265,6 @@ final class SiteAccessQueryAllowList
     $query->whereNull(\'dismissed_until\')->orWhere(\'dismissed_until\', \'>\', now());
 })->pluck(\'notice_id\')->filter(fn(mixed $noticeId): bool => is_string($noticeId) && $noticeId !== \'\')->mapWithKeys(fn(string $noticeId): array => [$noticeId => true])->all()')],
             'packages/admin/src/Filament/Widgets/Dashboard/UpdateAdvisoryFilamentWidget.php' => ['criticalSecurityAdvisories|' . DB::class . ('::table(' . TableName::class . "::resolve(self::UPDATE_ADVISORY_SNAPSHOTS_TABLE))->latest('checked_at')->first()")],
-            'packages/admin/src/Actions/CheckForUpdatesAction.php' => ['recordLocalUpdateCheck|' . DB::class . ('::table(' . TableName::class . "::resolve(self::UPDATE_ADVISORY_SNAPSHOTS_TABLE))->insert(['source' => 'admin', 'checked_at' => now(), 'capell_version' => ") . CapellCore::class . "::getInstalledPrettyVersion('capell-app/capell'), 'updates' => " . JsonCodec::class . "::encode([]), 'advisories' => " . JsonCodec::class . "::encode([]), 'metadata' => " . JsonCodec::class . "::encode(['installed_packages' => " . ResolveInstalledComposerVersionsAction::class . "::run()]), 'created_at' => now(), 'updated_at' => now()])"],
             'packages/admin/src/Actions/Upgrade/ReadLatestUpgradeSnapshotAction.php' => ['handle|' . DB::class . ('::table(' . TableName::class . "::resolve(self::UPDATE_ADVISORY_SNAPSHOTS_TABLE))->latest('checked_at')->first()")],
             'packages/admin/src/Actions/Upgrade/RecordUpgradeSnapshotAction.php' => ['handle|' . DB::class . ('::table(' . TableName::class . '::resolve(self::UPDATE_ADVISORY_SNAPSHOTS_TABLE))->insert([\'source\' => $source, \'checked_at\' => now(), \'capell_version\' => $capellVersion ?? ') . CapellCore::class . "::getInstalledPrettyVersion('capell-app/capell'), 'updates' => " . JsonCodec::class . '::encode($updates), \'advisories\' => ' . JsonCodec::class . '::encode($advisories), \'metadata\' => ' . JsonCodec::class . '::encode($metadata), \'created_at\' => now(), \'updated_at\' => now()])'],
             // pages() here is an extension registry or a helper returning an

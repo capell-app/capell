@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Filament\Settings;
 
+use Capell\Admin\Actions\CheckForUpdatesAction;
 use Capell\Admin\Contracts\AdminTools\HeaderMenuItem;
 use Capell\Admin\Enums\AdminFormActionPositionEnum;
 use Capell\Admin\Enums\AdminHeaderItemEnum;
@@ -32,6 +33,12 @@ class AdminSettingsSchema implements HasSchema
                     Toggle::make('show_helper_tooltips')
                         ->label(__('capell-admin::form.show_helper_tooltips'))
                         ->helperText(__('capell-admin::form.show_helper_tooltips_helper')),
+                    Toggle::make('check_for_updates')
+                        ->label(__('capell-admin::form.check_for_updates'))
+                        ->helperText(fn (): string => CheckForUpdatesAction::configuredChoice() === null
+                            ? __('capell-admin::form.check_for_updates_helper')
+                            : __('capell-admin::form.check_for_updates_configured'))
+                        ->disabled(fn (): bool => CheckForUpdatesAction::configuredChoice() !== null),
                 ]),
             Section::make(__('capell-admin::form.header_items'))
                 ->columnSpanFull()

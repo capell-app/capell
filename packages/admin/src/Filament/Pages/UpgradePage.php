@@ -159,6 +159,11 @@ class UpgradePage extends Page
         return (string) __('capell-admin::generic.update_status_up_to_date', ['current' => $installed]);
     }
 
+    public function looksForUpdates(): bool
+    {
+        return CheckForUpdatesAction::isTurnedOn();
+    }
+
     public function updateDistanceLabel(): string
     {
         $versionsBehind = collect($this->updateNotices())
@@ -306,7 +311,7 @@ class UpgradePage extends Page
     public function checkForUpdates(): null
     {
         try {
-            $wasSuccessful = CheckForUpdatesAction::run() === true;
+            $wasSuccessful = CheckForUpdatesAction::run(askedByPerson: true) === true;
         } catch (Throwable $throwable) {
             Notification::make('update-check-failed')
                 ->danger()
@@ -547,6 +552,8 @@ class UpgradePage extends Page
                 ->label(__('capell-admin::button.check_now'))
                 ->icon('heroicon-o-arrow-path')
                 ->color('gray')
+                ->requiresConfirmation(fn (): bool => ! $this->looksForUpdates())
+                ->modalDescription(fn (): ?string => $this->looksForUpdates() ? null : (string) __('capell-admin::generic.update_check_consent'))
                 ->action(fn (): null => $this->checkForUpdates()),
             Action::make('dryRunUpgrade')
                 ->label(__('capell-admin::button.preview_changes'))
