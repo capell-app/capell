@@ -679,7 +679,7 @@ class CapellAdminPlugin implements Plugin
     private function autosavePageEditor(Panel $panel): void
     {
         $panel->renderHook(
-            name: PanelsRenderHook::PAGE_HEADER_ACTIONS_BEFORE,
+            name: PanelsRenderHook::PAGE_HEADER_ACTIONS_AFTER,
             hook: function (): View {
                 $editor = Livewire::current();
 
