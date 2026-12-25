@@ -84,13 +84,16 @@ class MediaLibraryImageColumn extends ImageColumn
         }
 
         $model = $query instanceof Relation ? $query->getQuery()->getModel() : $query->getModel();
-        $relationshipName = $this->resolveEagerLoadRelationshipName($model);
+        $relationshipNames = array_filter([
+            $this->resolveEagerLoadRelationshipName($model),
+            $this->resolveMediaRelationshipName($model),
+        ]);
 
-        if ($relationshipName === null) {
+        if ($relationshipNames === []) {
             return $query;
         }
 
-        $query->with($relationshipName);
+        $query->with($relationshipNames);
 
         return $query;
     }
@@ -215,6 +218,22 @@ class MediaLibraryImageColumn extends ImageColumn
         $conversion = $this->evaluate($this->conversion);
 
         return filled($conversion) ? (string) $conversion : '';
+    }
+
+    /** The media library finds a picture among all of a record's media, so without this each row runs its own query. */
+    protected function resolveMediaRelationshipName(Model $model): ?string
+    {
+        $relationshipParts = array_slice(explode('.', $this->getName()), 0, -1);
+
+        foreach ($relationshipParts as $relationshipPart) {
+            if ($model->hasAttribute($relationshipPart) || ! $model->isRelation($relationshipPart)) {
+                return null;
+            }
+
+            $model = $model->{$relationshipPart}()->getRelated();
+        }
+
+        return $model instanceof HasMedia ? implode('.', [...$relationshipParts, 'media']) : null;
     }
 
     protected function resolveEagerLoadRelationshipName(Model $model): ?string

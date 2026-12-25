@@ -17,6 +17,10 @@ the `Update Changelog` workflow.
 - **Capell looks for new versions only when you ask it to.** Every site used to send its address and its list of packages to capell.app once a week. That request is gone. Turn on **Look for new versions of Capell** in **Settings** and the site reads the newest versions from Packagist, the public list Composer uses, without naming itself. `CAPELL_UPDATE_API_ENABLED=true` keeps the check on, and so does a published `config/capell-admin.php` with `true` in it. `CAPELL_UPDATE_API_URL` and `CAPELL_UPDATE_API_ENFORCE_HTTPS` no longer do anything.
 - A check for new versions that gets no answer says so. It used to report that no newer version was found.
 - `capell:extension-uninstall` names the extensions that still need the one you asked for, or the sites that still use its theme, in one sentence. It printed a stack trace and logged an error.
+- An address below a page that takes parameters, such as `/events/open-day/2027-05-01`, opens at any depth. It answered "Page not found" unless the page was at the top level. A page without parameters still answers 404 there, and so does a draft or a page that is no longer published.
+- A package's page-like record can say which addresses below its own exist, with the new `Capell\Core\Contracts\AnswersPathsBelow`. Any other address below it is not found.
+- A package's page-like record without a featured image no longer ends a request in a server error.
+- The editor of an article, or of another record that is not a page, no longer offers **Convert to content blocks**, which could only fail there.
 - On a local site, the sign-in link at the end of an install keeps you signed in on the browser that opens it (`capell:user --remember`), and the login page says how to print a new link.
 - Capell no longer asks for `intervention/image`, which it did not use. It kept packages that need another version from being installed.
 - Links in page text have the theme's link colour, the focus ring its brand colour, and the small line on an error page is dark enough to read.

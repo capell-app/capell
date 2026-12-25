@@ -7,6 +7,7 @@ namespace Capell\Frontend\Actions;
 use Capell\Core\Actions\ResolvePublicPageableMorphTypesAction;
 use Capell\Core\Actions\ResolvePublicPageByUrlAction;
 use Capell\Core\Actions\SiteDomains\ResolveSiteDomainUrlAction;
+use Capell\Core\Contracts\AnswersPathsBelow;
 use Capell\Core\Contracts\Pageable;
 use Capell\Core\Contracts\RedirectResolver;
 use Capell\Core\Data\PublicPageFieldsData;
@@ -546,6 +547,15 @@ final class ResolvePublicPageRequestAction
             return new PageResolutionData(page: null, attemptedWildcard: true);
         }
 
+        if ($page instanceof AnswersPathsBelow && ! $page->answersPathBelow($this->pathBelow($pageUrl->url, $input->url))) {
+            $this->logger->info('[Frontend] Page does not answer this path below its address, returning 404', [
+                'url' => $input->url,
+                'pageUrl' => $pageUrl->full_url,
+            ]);
+
+            return new PageResolutionData(page: null, attemptedWildcard: true);
+        }
+
         $slug = isset($urlParts['pageSlug']) && is_string($urlParts['pageSlug'])
             ? $urlParts['pageSlug']
             : null;
@@ -584,6 +594,12 @@ final class ResolvePublicPageRequestAction
                     if ($pageUrl instanceof PageUrl) {
                         return $pageUrl;
                     }
+                } else {
+                    $pageUrl = $this->getWildcardPageUrl($site, $language, '/' . implode('/', $urlParts));
+
+                    if ($pageUrl instanceof PageUrl && $this->takesPathsBelow($pageUrl)) {
+                        return $pageUrl;
+                    }
                 }
 
                 array_pop($urlParts);
@@ -595,6 +611,26 @@ final class ResolvePublicPageRequestAction
         }
 
         return null;
+    }
+
+    /**
+     * Whether a page stored without a star answers paths below its own address. One that does not
+     * leaves the path to the pages above it. A page that looks a record up by its slug needs the star.
+     */
+    private function takesPathsBelow(PageUrl $pageUrl): bool
+    {
+        $page = $pageUrl->loadMissing('pageable.blueprint')->getRelation('pageable');
+        $params = $page instanceof Pageable ? ($page->url_params ?? []) : [];
+
+        return $params !== [] && ! array_key_exists('slug', $params);
+    }
+
+    /** What the requested path adds to the page's address, without slashes at either end. */
+    private function pathBelow(string $pageUrl, string $url): string
+    {
+        $address = array_filter(explode('/', trim($pageUrl, '/')), static fn (string $segment): bool => $segment !== '*');
+
+        return implode('/', array_slice(explode('/', trim($url, '/')), count($address)));
     }
 
     private function getWildcardPageUrl(Site $site, Language $language, string $url): ?PageUrl
@@ -616,7 +652,9 @@ final class ResolvePublicPageRequestAction
                 'pageable',
                 $publicPageableMorphTypes,
                 fn (BuilderContract $pageableQuery): BuilderContract => $pageableQuery
-                    ->whereHas('blueprint', fn (BuilderContract $blueprintQuery): BuilderContract => $blueprintQuery->enabled()),
+                    ->whereHas('blueprint', fn (BuilderContract $blueprintQuery): BuilderContract => $blueprintQuery->enabled())
+                    // Asked here as well as on loading, because a page that was open a moment ago can still be remembered as open.
+                    ->publishedDate(),
             )
             ->first();
 

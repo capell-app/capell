@@ -11,6 +11,7 @@ use Capell\Admin\Filament\Components\Forms\Editor\RichEditor;
 use Capell\Admin\Filament\Components\Forms\Editor\TinyEditor;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Core\Enums\ContentStructure;
+use Capell\Core\Models\Page;
 use Filament\Actions\Action;
 
 class ContentEditor
@@ -89,6 +90,8 @@ class ContentEditor
                 ->link()
                 ->visible(fn (mixed $livewire): bool => $livewire instanceof EditPage
                     && ! $livewire->opensForReading()
+                    // Only a page can keep its own mode; a package's page-like record follows its type.
+                    && $livewire->record instanceof Page
                     && $livewire->record->content_structure !== ContentStructure::Blocks)
                 ->action(function (mixed $livewire): void {
                     if ($livewire instanceof EditPage) {
