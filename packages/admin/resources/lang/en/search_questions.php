@@ -48,7 +48,7 @@ return [
         ],
         'restore_version' => [
             'question' => 'How do I get back an earlier version of a page?',
-            'answer' => 'Open the page, select :history, then :restore beside the version you want. What you have now stays in the list too.',
+            'answer' => 'Open the page, select :more_menu, then :history, then :restore beside the version you want. What you have now stays in the list too.',
             'words' => 'undo old older previous revision revisions history restore revert go mistake changes',
         ],
     ],

@@ -6,11 +6,11 @@ namespace Capell\Admin\Filament\RelationManagers;
 
 use BackedEnum;
 use Capell\Admin\Actions\Pages\ResolvePageEditorLockAction;
-use Capell\Admin\Data\Activity\ActivityFieldDiffData;
+use Capell\Admin\Data\Activity\ReadableChangesData;
 use Capell\Admin\Data\Pages\PageEditorLockRequestData;
 use Capell\Admin\Enums\PageEditorLockOperation;
 use Capell\Admin\Enums\RollbackDirection;
-use Capell\Admin\Support\Activity\ActivityChangeDetailsPresenter;
+use Capell\Admin\Support\Activity\Readable\ReadableChanges;
 use Capell\Admin\Support\EventSourcing\EventSourcedRestoreAccess;
 use Capell\Admin\Support\EventSourcing\PageVersionChangeSummary;
 use Capell\Admin\Support\EventSourcing\RollbackChangeSetMapper;
@@ -52,8 +52,8 @@ use Throwable;
  * row is framed against it: older rows offer "Roll back" (undo), newer rows
  * offer "Roll forward" (redo of undone content), and the head row is marked
  * "Current" with no action. Every restore runs the same append-only engine; the
- * modal renders the diff through the existing activity-diff presenter and
- * surfaces validation issues. Gated by the can-rollback-page permission.
+ * modal says what would change in the words of the form and surfaces
+ * validation issues. Gated by the can-rollback-page permission.
  */
 final class EventSourcedHistoryRelationManager extends RelationManager
 {
@@ -67,6 +67,8 @@ final class EventSourcedHistoryRelationManager extends RelationManager
     private ?bool $canRestore = null;
 
     private ?bool $canRollBack = null;
+
+    private ?string $namesFingerprint = null;
 
     #[Override]
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
@@ -190,7 +192,10 @@ final class EventSourcedHistoryRelationManager extends RelationManager
     private function summaryFor(PageRevision $record): string
     {
         if ($record->is_rollback) {
-            return (string) __('capell-admin::event-sourcing.rollback_summary', ['version' => $record->version]);
+            // The row has the number of the restore itself. The version it put back is in the event it recorded.
+            return (string) __('capell-admin::event-sourcing.rollback_summary', [
+                'version' => resolve(RollbackService::class)->activeContentVersion($record->page_uuid, $record->version),
+            ]);
         }
 
         if ($record->label !== null) {
@@ -213,22 +218,29 @@ final class EventSourcedHistoryRelationManager extends RelationManager
             return (string) __('capell-admin::event-sourcing.first_version');
         }
 
-        return resolve(PageVersionChangeSummary::class)->summaryForNames($changedFields['fields']);
+        return resolve(PageVersionChangeSummary::class)->summary($changedFields['fields'], $changedFields['sentences']);
     }
 
     /**
-     * The changed field names of one version. A version never changes once
-     * recorded, so the result is cached per revision row: a long history
-     * rebuilds each version's state once, not on every render. Raise the number
-     * in the key when versions are compared in another way. Returns null
-     * for a version whose stored events cannot be read, which degrades that
-     * row alone and is not cached, so a repaired history recovers.
+     * What one version changed, in the words of its summary. A version never
+     * changes once recorded, so the result is cached per revision row: a long
+     * history rebuilds each version's state once, not on every render. Raise
+     * the number in the key when versions are compared in another way; the
+     * names of the fields are part of the key. Returns null for a version
+     * whose stored events cannot be read, which degrades that row alone and is
+     * not cached, so a repaired history recovers.
      *
-     * @return array{first: bool, fields: list<string>}|null
+     * @return array{first: bool, fields: list<string>, sentences: list<string>}|null
      */
     private function changedFieldsFor(PageRevision $record): ?array
     {
-        $key = sprintf('capell:page-version-changes:2:%s:%d:%d', $record->page_uuid, $record->getKey(), $record->version);
+        $key = sprintf(
+            'capell:page-version-changes:3:%s:%s:%d:%d',
+            $this->namesFingerprint ??= resolve(ReadableChanges::class)->fingerprint($this->getOwnerRecord()::class),
+            $record->page_uuid,
+            $record->getKey(),
+            $record->version,
+        );
 
         // The cache only saves work: when the store is unavailable the summary
         // is computed uncached rather than failing the tab.
@@ -239,14 +251,14 @@ final class EventSourcedHistoryRelationManager extends RelationManager
         }
 
         if (is_array($cached)) {
-            /** @var array{first: bool, fields: list<string>} $cached */
+            /** @var array{first: bool, fields: list<string>, sentences: list<string>} $cached */
             return $cached;
         }
 
         try {
             $changedFields = [
                 'first' => $this->comparison($record)->previousVersion === null,
-                'fields' => resolve(PageVersionChangeSummary::class)->fieldNames($this->comparisonFieldDiffs($record)),
+                ...resolve(PageVersionChangeSummary::class)->of($this->readableComparison($record)),
             ];
         } catch (EventSourcingException) {
             return null;
@@ -288,13 +300,11 @@ final class EventSourcedHistoryRelationManager extends RelationManager
         return $this->comparisons[$record->version] ??= CompareWithPreviousVersionAction::run($this->eventSourcedOwner(), $record->version);
     }
 
-    /**
-     * @return list<ActivityFieldDiffData>
-     */
-    private function comparisonFieldDiffs(PageRevision $record): array
+    private function readableComparison(PageRevision $record): ReadableChangesData
     {
-        return resolve(ActivityChangeDetailsPresenter::class)->fields(
-            resolve(RollbackChangeSetMapper::class)->comparisonToChangeSet($this->comparison($record), '', ''),
+        return resolve(ReadableChanges::class)->from(
+            resolve(RollbackChangeSetMapper::class)->comparisonToChangeSet($this->comparison($record), '', '')->fields,
+            $this->getOwnerRecord()::class,
         );
     }
 
@@ -317,7 +327,7 @@ final class EventSourcedHistoryRelationManager extends RelationManager
             ->modalContent(function (PageRevision $record): HtmlString {
                 try {
                     return new HtmlString(view('capell-admin::event-sourcing.version-comparison', [
-                        'fieldDiffs' => $this->comparisonFieldDiffs($record),
+                        'readable' => $this->readableComparison($record),
                         'isFirstVersion' => $this->comparison($record)->previousVersion === null,
                     ])->render());
                 } catch (EventSourcingException) {
@@ -458,11 +468,9 @@ final class EventSourcedHistoryRelationManager extends RelationManager
                     auth()->user()->name ?? '',
                 );
 
-                $fieldDiffs = resolve(ActivityChangeDetailsPresenter::class)->fields($changeSet);
-
                 return new HtmlString(view('capell-admin::event-sourcing.rollback-preview', [
                     'preview' => $preview,
-                    'fieldDiffs' => $fieldDiffs,
+                    'readable' => resolve(ReadableChanges::class)->from($changeSet->fields, $page::class),
                     'direction' => $direction,
                     'targetVersion' => $record->version,
                     'targetActor' => $record->actor instanceof Model
