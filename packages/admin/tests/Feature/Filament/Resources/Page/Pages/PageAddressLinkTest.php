@@ -90,7 +90,20 @@ it('does not say people are sent to a page that is still a draft', function (): 
 
     saveAddress($page, 'second');
 
-    expect(addressNotice(sentNotices())->getTitle())->toBe('Address changed');
+    $notices = sentNotices();
+    expect($notices->map->getTitle())->not->toContain(__('capell-admin::message.url_changed'))
+        ->and(addressNotice($notices)->getTitle())->toBe('Address changed')
+        ->and(addressNotice($notices)->getActions())->toBe([])
+        ->and(PageUrl::query()->where('type', 'redirect')->exists())->toBeFalse();
+});
+
+it('still offers a redirect for a live page under a draft when none was added', function (): void {
+    config(['capell-redirects.auto_redirects.enabled' => false]);
+    [$page, $language] = pageWithAddress('first');
+    Page::factory()->recycle($language)->site($page->site)->parent($page)->withTranslations($language, [], slug: 'child')->published()->createOne();
+    $page->update(['visible_from' => PublishSentinel::draftValue()]);
+
+    saveAddress($page, 'second')->assertNotified(__('capell-admin::message.url_changed'));
 });
 
 it('leaves the link to Redirects out for someone who cannot open that screen', function (): void {
