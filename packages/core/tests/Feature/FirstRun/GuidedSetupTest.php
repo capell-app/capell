@@ -889,9 +889,10 @@ it('reports a logo that could not be attached after publishing, and keeps the fi
         ->and(Storage::disk(GuidedSetupLogo::DISK)->exists('guided-setup/logo.png'))->toBeFalse();
 });
 
-/** A person's save of a page in the editor, which records their revision. */
+/** A person's save of a page in the editor, which records their revision. Nobody edits within the second of the install. */
 function editAsPerson(Page $page, string $content): void
 {
+    CarbonImmutable::setTestNow(now()->addMinute());
     test()->actingAs(guidedSetupAdmin());
     $page->translations()->firstOrFail()->update(['content' => $content]);
     PageSavedAction::run($page->refresh());
