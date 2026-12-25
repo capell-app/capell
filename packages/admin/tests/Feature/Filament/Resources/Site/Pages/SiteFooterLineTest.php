@@ -2,11 +2,17 @@
 
 declare(strict_types=1);
 
+use Capell\Admin\Filament\Resources\Sites\Pages\CreateSite;
 use Capell\Admin\Filament\Resources\Sites\Pages\EditSite;
+use Capell\Core\Actions\CreateSiteAction;
+use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Site;
+use Capell\Core\Models\Theme;
+use Capell\Core\Models\Translation;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Actions\Testing\TestAction;
+use Illuminate\Support\Str;
 use Livewire\Livewire;
 
 uses(CreatesAdminUser::class)->group('site');
@@ -67,4 +73,28 @@ it('forgets the words of the old box when a person asks for that', function (): 
         ->assertHasNoFormErrors();
 
     expect($site->refresh()->meta)->not->toHaveKey('footer_content')->toHaveKey('phone', '0123456789');
+});
+
+it('gives a site made on the create screen the line a new site starts with', function (): void {
+    Blueprint::factory()->site()->default()->createOne();
+    [$english, $german] = [Language::factory()->english()->createOne(), Language::factory()->german()->createOne()];
+
+    Livewire::test(CreateSite::class)
+        ->fillForm([
+            'name' => 'Bakery',
+            'theme_id' => Theme::factory()->createOne()->getKey(),
+            'language_id' => $english->getKey(),
+            'languages' => [$german->getKey()],
+        ])
+        ->goToNextWizardStep()
+        ->fillForm(['site_domains' => [
+            (string) Str::uuid() => ['url' => 'https://bakery.test', 'language_id' => $english->getKey(), 'default' => true],
+        ]])
+        ->call('create')
+        ->assertHasNoFormErrors();
+
+    $site = Site::query()->where('name', 'Bakery')->sole();
+
+    expect($site->translations()->get()->map(fn (Translation $translation): mixed => $translation->getMeta('footer_copy'))->all())
+        ->toBe([CreateSiteAction::FOOTER_LINE, CreateSiteAction::FOOTER_LINE]);
 });
