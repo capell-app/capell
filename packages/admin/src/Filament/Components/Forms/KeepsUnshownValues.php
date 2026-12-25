@@ -2,21 +2,39 @@
 
 declare(strict_types=1);
 
-namespace Capell\Admin\Filament\Components\Forms\Theme;
+namespace Capell\Admin\Filament\Components\Forms;
 
-use Capell\Core\Models\Theme;
+use Filament\Forms\Components\BaseFileUpload;
 use Filament\Forms\Components\Field;
 use Filament\Schemas\Components\Component;
+use Filament\Schemas\Schema;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 use Override;
 
 /**
  * Draws nothing. Puts the stored settings that the form around it does not show back into what the form saves,
- * because a save replaces a theme's whole `meta` and `admin`. It comes last, so that every field has given its value.
+ * because a save replaces a record's whole `meta` and `admin`. It comes last, so that every field has given its value.
  */
 final class KeepsUnshownValues extends Component
 {
     private const array ATTRIBUTES = ['meta', 'meta_extra', 'admin'];
+
+    /**
+     * Gives the form of a stored record this part. A form for a new record has nothing to keep.
+     *
+     * @param  class-string<Model>  $model
+     */
+    public static function addTo(Schema $form, string $model): Schema
+    {
+        $record = $form->getRecord();
+
+        if (! $record instanceof $model || ! $record->exists) {
+            return $form;
+        }
+
+        return $form->components([...$form->getComponents(withHidden: true), self::make()]);
+    }
 
     public static function make(): self
     {
@@ -30,9 +48,9 @@ final class KeepsUnshownValues extends Component
     #[Override]
     public function dehydrateState(array &$state, bool $isDehydrated = true): void
     {
-        $theme = $this->getRecord();
+        $record = $this->getRecord();
 
-        if (! $isDehydrated || ! $theme instanceof Theme || ! $theme->exists) {
+        if (! $isDehydrated || ! $record instanceof Model || ! $record->exists) {
             return;
         }
 
@@ -45,7 +63,7 @@ final class KeepsUnshownValues extends Component
             return;
         }
 
-        $kept = $this->storedValues($theme, $submitted);
+        $kept = $this->storedValues($record, $submitted);
 
         foreach ($schema->getFlatFields() as $field) {
             if ($this->decidesItsValue($field)) {
@@ -64,14 +82,18 @@ final class KeepsUnshownValues extends Component
      * @param  array<string, mixed>  $submitted
      * @return array<string, array<array-key, mixed>>
      */
-    private function storedValues(Theme $theme, array $submitted): array
+    private function storedValues(Model $record, array $submitted): array
     {
         $stored = [];
 
         foreach (self::ATTRIBUTES as $attribute) {
-            $values = $theme->getAttribute($attribute);
+            if (! is_array($submitted[$attribute] ?? null)) {
+                continue;
+            }
 
-            if (is_array($values) && is_array($submitted[$attribute] ?? null)) {
+            $values = $record->getAttribute($attribute);
+
+            if (is_array($values)) {
                 $stored[$attribute] = $values;
             }
         }
@@ -79,9 +101,16 @@ final class KeepsUnshownValues extends Component
         return $stored;
     }
 
-    /** A field that is shown and saved, or that the person left empty; not one they can only read. */
+    /**
+     * A field that is shown and saved, or that the person left empty; not one they can only read, and not an
+     * upload box, which looks empty while its picture is in the media library.
+     */
     private function decidesItsValue(Field $field): bool
     {
+        if ($field instanceof BaseFileUpload && ! $field->isDehydrated()) {
+            return false;
+        }
+
         return ! $field->isDisabled() && ($field->isDehydrated() || blank($field->getState()));
     }
 

@@ -1500,14 +1500,18 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             unset($data['visible_from'], $data['visible_until']);
         }
 
-        // Keep stored meta that no field on this form owns (an extension that is not
-        // installed, or an import). Keys a field owns stay as the form leaves them, so
+        // Keep stored meta and admin values that no field on this form owns (an extension
+        // that is not installed, or an import). Keys a field owns stay as the form leaves them, so
         // clearing a field that skips saving when empty still removes its value.
-        if (is_array($data['meta'] ?? null) && is_array($this->record->meta ?? null)) {
-            $data['meta'] = array_replace(
-                array_diff_key($this->record->meta, $this->formOwnedMetaKeys()),
-                $data['meta'],
-            );
+        foreach (['meta', 'admin'] as $attribute) {
+            $stored = $this->record->getAttribute($attribute);
+
+            if (is_array($data[$attribute] ?? null) && is_array($stored)) {
+                $data[$attribute] = array_replace(
+                    array_diff_key($stored, $this->formOwnedKeys($attribute)),
+                    $data[$attribute],
+                );
+            }
         }
 
         return $data;
@@ -2469,11 +2473,11 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     }
 
     /**
-     * Top-level page meta keys that a field on the edit form writes, hidden fields included.
+     * Top-level keys of `meta` or `admin` that a field on the edit form writes, hidden fields included.
      *
      * @return array<string, true>
      */
-    private function formOwnedMetaKeys(): array
+    private function formOwnedKeys(string $attribute): array
     {
         $form = $this->getSchema('form');
 
@@ -2481,7 +2485,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             return [];
         }
 
-        $prefix = $form->getStatePath() . '.meta.';
+        $prefix = $form->getStatePath() . '.' . $attribute . '.';
         $keys = [];
 
         foreach ($form->getFlatFields(withHidden: true) as $field) {

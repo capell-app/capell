@@ -6,9 +6,11 @@ namespace Capell\Admin\Filament\Resources\Languages\Schemas;
 
 use Capell\Admin\Data\Configurators\ConfiguratorContextData;
 use Capell\Admin\Enums\ConfiguratorTypeEnum;
+use Capell\Admin\Filament\Components\Forms\KeepsUnshownValues;
 use Capell\Admin\Filament\Configurators\Languages\DefaultLanguageConfigurator;
 use Capell\Admin\Filament\Contracts\FormConfigurator;
 use Capell\Admin\Support\AdminSurfaceLookup;
+use Capell\Core\Models\Language;
 use Filament\Schemas\Schema;
 
 class LanguageForm implements FormConfigurator
@@ -17,6 +19,6 @@ class LanguageForm implements FormConfigurator
     {
         $adminType = AdminSurfaceLookup::configurator(ConfiguratorTypeEnum::Language, DefaultLanguageConfigurator::getKey());
 
-        return $adminType::configure($schema, $context)->columns();
+        return KeepsUnshownValues::addTo($adminType::configure($schema, $context), Language::class)->columns();
     }
 }

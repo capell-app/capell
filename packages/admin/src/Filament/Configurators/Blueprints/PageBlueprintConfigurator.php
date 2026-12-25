@@ -248,11 +248,12 @@ class PageBlueprintConfigurator extends DefaultBlueprintConfigurator
                 Section::make(__('capell-admin::generic.results'))
                     ->compact()
                     ->columns()
+                    // A stored value keeps the boxes in place, so that emptying the last one is saved.
                     ->visible(
-                        fn (Get $get): bool => $get('pagination') !== null
-                            || $get('page_group') !== null
-                            || $get('limit') !== null
-                            || $get('columns') !== null,
+                        fn (Get $get, ?Blueprint $record): bool => array_any(
+                            ['pagination', 'page_group', 'limit', 'columns'],
+                            fn (string $key): bool => $get($key) !== null || $record?->getMeta($key) !== null,
+                        ),
                     )
                     ->schema([
                         TextInput::make('limit')

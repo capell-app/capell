@@ -7,6 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- Saving a site, language, layout or page type in the admin keeps what an extension stored with it. Settings the form has no box for were removed. A box you empty is still emptied.
 - What you type in the page editor is kept while the database is busy. The save is tried again a few times. If that does not help, the editor says that the page was not published, your words stay in the box and in your draft, and it goes on trying to keep them. "Published" is said only for what visitors see, and the message goes once you type on.
 - "Not saved" on a site, layout, media or settings form goes once that form is saved. It stayed until somebody closed it.
 - Words typed in a language you just added stay when the first save of that language comes back. The ones typed during that save were lost.

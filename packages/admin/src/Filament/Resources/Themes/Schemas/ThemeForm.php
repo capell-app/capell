@@ -6,10 +6,11 @@ namespace Capell\Admin\Filament\Resources\Themes\Schemas;
 
 use Capell\Admin\Data\Configurators\ConfiguratorContextData;
 use Capell\Admin\Enums\ConfiguratorTypeEnum;
-use Capell\Admin\Filament\Components\Forms\Theme\KeepsUnshownValues;
+use Capell\Admin\Filament\Components\Forms\KeepsUnshownValues;
 use Capell\Admin\Filament\Configurators\Themes\FoundationThemeConfigurator;
 use Capell\Admin\Filament\Contracts\FormConfigurator;
 use Capell\Admin\Support\Configurators\ConfiguratorResolver;
+use Capell\Core\Models\Theme;
 use Filament\Schemas\Schema;
 use Illuminate\Database\Eloquent\Model;
 
@@ -28,9 +29,7 @@ class ThemeForm implements FormConfigurator
                 $context?->resourceName,
             ));
 
-            return $form
-                ->components([...$form->getComponents(withHidden: true), KeepsUnshownValues::make()])
-                ->columns();
+            return KeepsUnshownValues::addTo($form, Theme::class)->columns();
         }
 
         $type = filled($context?->typeKey)

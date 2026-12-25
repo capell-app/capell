@@ -7,6 +7,7 @@ namespace Capell\Admin\Filament\Resources\Blueprints\Schemas;
 use Capell\Admin\Contracts\ConfiguratorInterface;
 use Capell\Admin\Data\Configurators\ConfiguratorContextData;
 use Capell\Admin\Enums\ConfiguratorTypeEnum;
+use Capell\Admin\Filament\Components\Forms\KeepsUnshownValues;
 use Capell\Admin\Filament\Configurators\Blueprints\DefaultBlueprintConfigurator;
 use Capell\Admin\Filament\Contracts\FormConfigurator;
 use Capell\Admin\Support\AdminSurfaceLookup;
@@ -29,7 +30,7 @@ class BlueprintForm implements FormConfigurator
             $context,
         );
 
-        return $configurator::configure($schema->columns(), $context);
+        return KeepsUnshownValues::addTo($configurator::configure($schema->columns(), $context), Blueprint::class);
     }
 
     /**
