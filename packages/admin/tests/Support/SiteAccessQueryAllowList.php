@@ -25,6 +25,7 @@ use Capell\Core\Support\Permissions\DeveloperTools;
 use Capell\Core\Support\Permissions\HostUserType;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Capell\Core\Support\TableName;
+use Capell\Marketplace\Support\MarketplaceQueueWorkerCommand;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Database\Query\Builder as QueryBuilder;
@@ -369,6 +370,10 @@ final class SiteAccessQueryAllowList
             'packages/admin/src/Actions/Themes/CreateAvailableThemeAction.php' => [
                 // The receiver is a validated ThemeDefinitionData from the definition catalogue; assets are path strings, not a relation.
                 'createTheme|$definition->assets',
+            ],
+            'packages/marketplace/src/Jobs/RecordMarketplaceWorkerHeartbeatJob.php' => [
+                // The queue's own table, asked only whether this check already waits; no site content, name or count leaves the method.
+                'isWaiting|' . DB::class . '::connection(config($connection . \'.connection\'))->table((string) config($connection . \'.table\', \'jobs\'))->where(\'queue\', ' . MarketplaceQueueWorkerCommand::class . "::queueName())->whereNull('reserved_at')->where('payload', 'like', '%' . class_basename(self::class) . '%')->exists()",
             ],
             'packages/marketplace/src/Filament/Widgets/ExtensionHealthAlertsFilamentWidget.php' => [
                 // Null/global and assigned affected_site_id values are filtered before the critical-alert limit and read.
