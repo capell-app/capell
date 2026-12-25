@@ -201,3 +201,9 @@
         padding-bottom: calc(5.75rem + env(safe-area-inset-bottom));
     }
 }
+
+/* A file is on its way: these buttons wait for it, and say so when they are pressed. */
+[data-capell-uploading] [data-capell-waits-for-uploads] {
+    cursor: progress;
+    opacity: 0.6;
+}

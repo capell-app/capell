@@ -28,4 +28,6 @@ return [
     'photos_restored_too' => '{1} 1 Foto kam ebenfalls aus dem Papierkorb zurück.|[2,*] :count Fotos kamen ebenfalls aus dem Papierkorb zurück.',
     'administrator_holds_full_list' => 'Ihre Rolle „Administrator“ hat jede Berechtigung, die Capell ihr standardmäßig gibt, zum Beispiel Benutzer verwalten und Seiten löschen. Falls Sie Ihrer früheren Rolle „admin“ einzelne davon entzogen hatten, öffnen Sie „Rollen“, bearbeiten Sie „Administrator“ und entfernen Sie die Häkchen erneut. Wenn die Liste so sein soll, können Sie diesen Hinweis ignorieren.',
     'author_can_publish' => 'Ihre Rolle „Author“ darf Seiten veröffentlichen und behält dieses Recht. Ihre Änderungen an veröffentlichten Seiten und an deren Bildern erreichen Besucher ohne Prüfung. Sollen sie auf eine Prüfung warten, öffnen Sie „Rollen“, bearbeiten Sie „Author“ und entfernen Sie das Häkchen bei „Veröffentlichen“ für Seiten.',
+    'wait_for_upload' => 'Eine Datei wird noch hochgeladen. Versuchen Sie es erneut, sobald sie da ist.',
+    'upload_failed' => 'Die Datei wurde nicht hochgeladen. Wählen Sie sie erneut aus. Alles andere ist unverändert.',
 ];

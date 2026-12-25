@@ -306,6 +306,21 @@ it('shows standard notification when normal create is used instead of draft', fu
     ]);
 });
 
+it('holds the buttons of a new page while a file is still uploading, and never Cancel', function (AdminFormActionPositionEnum $position): void {
+    $settings = AdminSettings::instance();
+    $settings->form_action_position = $position;
+    $settings->save();
+    Site::factory()->recycle(Language::factory()->createOne())->withTranslations()->create();
+    Blueprint::factory()->page()->create();
+
+    $html = Livewire::test(CreatePage::class)->html();
+    preg_match_all('/data-capell-waits-for-uploads="([^"]+)"/', $html, $held);
+
+    // Save and publish, Save as draft, and one more.
+    expect(array_unique($held[1]))->toBe([__('capell-admin::message.wait_for_upload')])
+        ->and($held[1])->toHaveCount(3);
+})->with(AdminFormActionPositionEnum::cases());
+
 it('saves a version without publishing when no workspace draft handler is installed', function (AdminFormActionPositionEnum $position): void {
     $settings = AdminSettings::instance();
     $settings->form_action_position = $position;

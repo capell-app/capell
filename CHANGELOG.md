@@ -7,6 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- Publish and the other save buttons of a page wait for a photo that is still uploading, and say so. The page said "Published" and the photo was gone. When a file does not arrive, the page says that too, and the photo that was there stays.
 - The top of a page's edit screen is calm: the name, one small badge that says where the page stands (Draft, Published, "Scheduled for 14 Mar 2031, 09:30" or "Unpublished changes"), and at most four buttons. Publish has its arrow, Preview is an icon with its name as a hint, and Visual editor and More follow. Save version is behind the arrow when there is another main button. Everything rarer is in More, in groups, with Delete last and apart. The same goes for sites, layouts and records that packages add.
 - The address of a page is shown once, under its title. "2 more addresses" beside it opens the others. It used to stand under the page's name too, next to a count of addresses.
 - A page in the bin opens again, so that you can read it and restore it. The Publish panel beside it answered "not found" and took the whole screen with it.
