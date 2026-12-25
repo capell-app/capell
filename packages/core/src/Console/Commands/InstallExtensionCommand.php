@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Core\Console\Commands;
 
+use Capell\Core\Actions\Extensions\InstallAndSetUpExtensionAction;
 use Capell\Core\Actions\Extensions\PutExtensionFilesInPlaceAction;
 use Capell\Core\Actions\Install\DescribePackageInstallPlanAction;
 use Capell\Core\Actions\InstallPackageAction;
@@ -14,6 +15,7 @@ use Capell\Core\Data\PackageData;
 use Capell\Core\Data\Permissions\AddedExtensionsData;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Providers\CapellServiceProvider;
+use Capell\Core\Support\Extensions\ExtensionLifecycleRepository;
 use Capell\Core\Support\Install\ConsoleProgressReporter;
 use Capell\Core\Support\Install\PackageWorkflowPlanner;
 use Capell\Core\Support\Json\JsonCodec;
@@ -76,8 +78,10 @@ class InstallExtensionCommand extends Command
         $reporter = new ConsoleProgressReporter($this);
         $added = $this->option('dry-run') ? new AddedExtensionsData : AddedExtensionsData::before($packages);
 
-        $packages->each(function (PackageData $package) use ($dynamicParams, $reporter): void {
-            $arguments = $this->argumentsForPackage($package, $dynamicParams);
+        $unfinished = [];
+
+        $packages->each(function (PackageData $package) use ($dynamicParams, $reporter, &$unfinished): void {
+            $arguments = $this->argumentsForPackage($package, $package->getInstallParams(), $dynamicParams);
 
             if ($this->option('dry-run')) {
                 $this->line(sprintf(
@@ -95,7 +99,12 @@ class InstallExtensionCommand extends Command
 
             $this->line(sprintf('Installing extension: %s', $package->name));
 
-            InstallPackageAction::run($package, $arguments, $reporter);
+            $unfinished[] = InstallAndSetUpExtensionAction::run(
+                $package,
+                $arguments,
+                $this->argumentsForPackage($package, $package->getSetupParams(), $dynamicParams),
+                $reporter,
+            );
         });
 
         if (! $this->option('dry-run')) {
@@ -116,7 +125,13 @@ class InstallExtensionCommand extends Command
             }
         }
 
-        return CommandAlias::SUCCESS;
+        $unfinished = array_filter($unfinished);
+
+        foreach ($unfinished as $sentence) {
+            $this->error($sentence);
+        }
+
+        return $unfinished === [] ? CommandAlias::SUCCESS : CommandAlias::FAILURE;
     }
 
     /**
@@ -199,7 +214,9 @@ class InstallExtensionCommand extends Command
             ->unless(
                 $includeInstalled,
                 fn (Collection $packages): Collection => $packages->reject(
-                    fn (PackageData $package): bool => CapellCore::isPackageInstalled($package->name) && ! InstallPackageAction::activationPending($package),
+                    fn (PackageData $package): bool => CapellCore::isPackageInstalled($package->name)
+                        && ! InstallPackageAction::activationPending($package)
+                        && ! resolve(ExtensionLifecycleRepository::class)->isSetupPending($package->name),
                 ),
             );
     }
@@ -301,14 +318,15 @@ class InstallExtensionCommand extends Command
     }
 
     /**
+     * @param  array<array-key, string>  $declared
      * @param  array<string, array<string, mixed>>  $dynamicParams
      * @return array<string, mixed>
      */
-    private function argumentsForPackage(PackageData $package, array $dynamicParams): array
+    private function argumentsForPackage(PackageData $package, array $declared, array $dynamicParams): array
     {
         $arguments = [];
 
-        foreach ($package->getInstallParams() as $param) {
+        foreach ($declared as $param) {
             if ($param === '') {
                 continue;
             }

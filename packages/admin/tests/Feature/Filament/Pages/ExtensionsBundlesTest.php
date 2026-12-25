@@ -12,6 +12,7 @@ use Capell\Core\Facades\CapellCore;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Capell\Tests\Support\Fakes\FakeProcessFactory;
 use Filament\Notifications\Notification;
+use Illuminate\Support\Facades\Artisan;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
 
@@ -114,4 +115,34 @@ it('shows the bundles but no install button to someone who cannot manage extensi
     Livewire::test(ExtensionsPage::class)
         ->assertSee('Start with a bundle')
         ->assertDontSee('Add bundle');
+});
+
+it('warns instead of reporting success when the setup of an added extension did not finish', function (): void {
+    CapellCore::registerPackage(name: 'vendor/articles', path: __DIR__, version: '1.0.0');
+    CapellAdmin::registerExtensionPage('vendor/articles', UpgradePage::class);
+    FakeProcessFactory::bind()->push(output: '{"access":{}}')->push(output: '{"access":{}}');
+    CapellCore::getPackage('vendor/articles')->setupCommand = 'test:articles-setup';
+    Artisan::command('test:articles-setup', fn (): int => 1);
+    InstallPackageAction::mock()->shouldReceive('handle')->twice();
+    $sentence = __('capell-core::extensions.setup.failed', ['extensions' => 'vendor/articles', 'command' => 'php artisan capell:extension-install vendor/articles']);
+
+    Livewire::test(InstalledExtensionsFilamentWidget::class)
+        ->callTableAction('installExtension', record: 'vendor/articles')
+        ->assertNotified(
+            Notification::make('extension-setup-unfinished')
+                ->title(__('capell-admin::message.extension_install_failed', ['extension' => 'Articles']))
+                ->body($sentence)
+                ->warning()
+                ->persistent(),
+        );
+
+    Livewire::test(ExtensionsPage::class)
+        ->callAction('installBundle', arguments: ['bundle' => 'blog'])
+        ->assertNotified(
+            Notification::make('extension-bundle-installed')
+                ->title('Added 1 extension from Blog.')
+                ->body($sentence . ' ' . __('capell-admin::extension_bundles.not_downloaded'))
+                ->warning()
+                ->persistent(),
+        );
 });

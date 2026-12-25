@@ -52,6 +52,12 @@ final class DescribePackageInstallPlanAction
             $lines[] = (string) __('capell-core::extensions.install_plan.install_action', ['action' => $action]);
         }
 
+        $setup = $package->getSetupAction() ?? $package->getSetupCommand();
+
+        if (filled($setup)) {
+            $lines[] = (string) __('capell-core::extensions.install_plan.setup', ['setup' => $setup]);
+        }
+
         return $lines === []
             ? [(string) __('capell-core::extensions.install_plan.nothing_declared')]
             : $lines;

@@ -9,7 +9,7 @@ use Capell\Admin\Actions\Extensions\PrepareInstalledExtensionReloadAction;
 use Capell\Admin\Actions\Extensions\PutExtensionFilesInPlaceForOwnerAction;
 use Capell\Admin\Filament\Pages\Extensions\Tables\ExtensionRecord;
 use Capell\Admin\Filament\Pages\ExtensionsPage;
-use Capell\Core\Actions\InstallPackageAction;
+use Capell\Core\Actions\Extensions\InstallAndSetUpExtensionAction;
 use Capell\Core\Actions\Permissions\SyncAdminPermissionsAfterExtensionInstallAction;
 use Capell\Core\Data\PackageData;
 use Capell\Core\Data\Permissions\AddedExtensionsData;
@@ -46,7 +46,7 @@ final class InstallExtensionAction
 
                 try {
                     $added = AddedExtensionsData::before([$package]);
-                    InstallPackageAction::run($package);
+                    $unfinished = InstallAndSetUpExtensionAction::run($package);
                     $sync = SyncAdminPermissionsAfterExtensionInstallAction::run($added);
                     PrepareInstalledExtensionReloadAction::run();
                 } catch (Throwable $throwable) {
@@ -61,13 +61,22 @@ final class InstallExtensionAction
                     return;
                 }
 
-                Notification::make('extension-installed')
-                    ->title(__('capell-admin::message.extension_installed', [
-                        'extension' => ExtensionRecord::label($record),
-                    ]))
-                    ->body(trim(__('capell-admin::message.extension_installed_body') . ' ' . e(DescribeExtensionAccessAction::run($sync->access) ?? '')))
-                    ->success()
-                    ->send();
+                if ($unfinished !== null) {
+                    Notification::make('extension-setup-unfinished')
+                        ->title(__('capell-admin::message.extension_install_failed', ['extension' => ExtensionRecord::label($record)]))
+                        ->body($unfinished)
+                        ->warning()
+                        ->persistent()
+                        ->send();
+                } else {
+                    Notification::make('extension-installed')
+                        ->title(__('capell-admin::message.extension_installed', [
+                            'extension' => ExtensionRecord::label($record),
+                        ]))
+                        ->body(trim(__('capell-admin::message.extension_installed_body') . ' ' . e(DescribeExtensionAccessAction::run($sync->access) ?? '')))
+                        ->success()
+                        ->send();
+                }
 
                 if (! $sync->synced) {
                     Notification::make('extension-permissions-sync-failed')

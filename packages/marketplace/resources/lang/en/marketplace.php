@@ -611,6 +611,7 @@ return [
         'timeline_health_check_skipped' => 'Post-install health check was skipped, so this operation completed unverified.',
         'timeline_health_check_started' => 'Post-install health check started.',
         'timeline_lifecycle_completed' => 'Extension lifecycle completed.',
+        'timeline_setup_unfinished' => ':reason',
         'timeline_migrations_started' => 'Running database and settings migrations.',
         'timeline_migrations_completed' => 'Database and settings migrations completed.',
         'timeline_rollback_schema_retained' => 'The previous version was restored, but the migrations that ran during this update were NOT undone.',

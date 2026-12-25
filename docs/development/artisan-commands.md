@@ -181,7 +181,7 @@ php artisan capell:theme:doctor equidynamics --json
 
 ### `capell:extension-install`
 
-Runs install workflows for extension packages that are already present in Composer.
+Runs install workflows for extension packages that are already present in Composer, then the setup each one declares, such as Blog's article type and pages. The setup runs once, for an extension that is new to the site. If it does not finish, the command says so and exits non-zero, Site Health names the extension (`core.extension-setup`), and running the same command again finishes it. An extension that was removed earlier and left its content keeps that content as it is; to run its setup on purpose, use its own setup command, listed by `php artisan list capell`.
 
 ```bash
 php artisan capell:extension-install
