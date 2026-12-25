@@ -59,7 +59,7 @@ The upgrade walks every installed package, core and approved add-ons alike. You 
 Going back means putting the files, the database and Composer's lock file back together. Any one of them alone leaves a site that does not start or loses content. Everything written since the backup is lost.
 
 1. Run `php artisan down`. If `php artisan` no longer starts, stop the site at the web server.
-2. Put `composer.json`, `composer.lock`, `database/migrations`, `database/settings` and the rest of your application's files back from version control or the backup, and `storage/` from the backup. The upgrade adds files to the two `database` folders, so remove the ones that were not there before.
+2. Put `composer.json`, `composer.lock`, `database/migrations`, `database/settings` and the rest of your application's files back from version control or the backup, and copy `storage/` from the backup over the one that is there. Replacing the whole folder would end maintenance mode too early. The upgrade adds files to the two `database` folders, so remove the ones that were not there before.
 3. Delete what Capell cached for the newer version. The older one cannot read it and may not start:
 
     ```bash
