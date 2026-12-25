@@ -427,6 +427,16 @@ it('sends nothing to an unknown address or to someone without panel access', fun
     expect(DB::table(AdminLoginLinks::table())->count())->toBe(0);
 });
 
+it('writes the email in the language of its reader, not of the login page', function (): void {
+    enableEmailRequests();
+    $user = loginLinkAdmin();
+    app()->setLocale('de');
+
+    Livewire::test(RequestLoginLink::class)->fillForm(['email' => 'operator@example.test'])->call('request');
+
+    Notification::assertSentTo($user, AdminLoginLinkNotification::class, fn (object $notification, array $channels, object $notifiable, ?string $locale): bool => $locale === 'en');
+});
+
 it('limits how many links one address receives', function (): void {
     enableEmailRequests();
     $user = loginLinkAdmin();

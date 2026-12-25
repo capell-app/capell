@@ -28,3 +28,10 @@ it('gives a copy a key that a form accepts, and counts on from the last one', fu
     expect($keys)->toBe(['default-3', 'default-3', 'page-405', 'landing'])
         ->and(Validator::make(['keys' => $keys], ['keys.*' => ['alpha_dash:ascii']])->passes())->toBeTrue();
 });
+
+it('passes over the key of a deleted record, which still holds it', function (): void {
+    Layout::factory()->createOne(['name' => 'default', 'key' => 'default']);
+    Layout::factory()->createOne(['name' => 'default-2', 'key' => 'default-2'])->delete();
+
+    expect(GenerateUniqueKeyAction::run(Layout::factory()->make(['name' => 'Default'])))->toBe('default-3');
+});

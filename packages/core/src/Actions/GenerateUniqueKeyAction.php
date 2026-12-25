@@ -6,6 +6,7 @@ namespace Capell\Core\Actions;
 
 use Capell\Core\Support\Slug\SlugGenerator;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletingScope;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
@@ -23,7 +24,8 @@ class GenerateUniqueKeyAction
         $base = SlugGenerator::slug((string) $name);
         $key = $base;
 
-        while ($model->newQuery()->where('key', $key)->exists()) {
+        // A deleted record still holds its key, and may be restored.
+        while ($model->newQuery()->withoutGlobalScope(SoftDeletingScope::class)->where('key', $key)->exists()) {
             $key = $this->next($key);
         }
 

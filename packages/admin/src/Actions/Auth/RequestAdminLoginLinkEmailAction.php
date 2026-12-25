@@ -8,8 +8,10 @@ use Capell\Admin\Enums\AdminLoginLinkRefusal;
 use Capell\Admin\Notifications\AdminLoginLinkNotification;
 use Capell\Admin\Support\Auth\AccountLinkAddress;
 use Capell\Admin\Support\Auth\AdminLoginLinks;
+use Capell\Admin\Support\Users\AccountEmail;
 use Filament\Panel;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Timebox;
 use Lorisleiva\Actions\Concerns\AsFake;
@@ -77,9 +79,12 @@ final class RequestAdminLoginLinkEmailAction
         }
 
         try {
-            $user->notify(new AdminLoginLinkNotification(
+            $notification = new AdminLoginLinkNotification(
                 resolve(AccountLinkAddress::class)->trusted(IssueAdminLoginLinkAction::run($user, $panel)),
-            ));
+            );
+
+            // The login page is in the site's language; the email is in the one this person chose.
+            $user->notify($user instanceof Model ? $notification->locale(AccountEmail::locale($user)) : $notification);
         } catch (Throwable $throwable) {
             // A failure only an existing account could cause must not change the answer the visitor sees.
             report($throwable);

@@ -1699,9 +1699,13 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         // and routes are not loaded in this one.
         $lines = [];
 
+        // Only a local site keeps the browser signed in. Anywhere else the link lasts one session, as any
+        // other link from this command does.
+        $remember = app()->environment('local') ? ['--remember'] : [];
+
         try {
             $exitCode = resolve(ArtisanSubprocessRunner::class)->run(
-                [self::SIGN_IN_LINK_COMMAND, $this->signInLinkEmail, '--remember', '--no-interaction'],
+                [self::SIGN_IN_LINK_COMMAND, $this->signInLinkEmail, ...$remember, '--no-interaction'],
                 function (string $line) use (&$lines): void {
                     $lines[] = trim($line);
                 },
