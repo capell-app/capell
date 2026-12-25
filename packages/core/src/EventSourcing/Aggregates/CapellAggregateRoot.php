@@ -55,7 +55,8 @@ abstract class CapellAggregateRoot extends AggregateRoot
 
     /**
      * The events that hold a whole record. A record can have thousands, and they change nothing that the aggregate knows of
-     * itself, so they are passed over when it is loaded.
+     * itself, so they are passed over when it is loaded. Name an event here only while the aggregate has no method that
+     * takes it: such a method would run when the event is recorded and never again.
      *
      * @return list<class-string<ShouldBeStored>>
      */

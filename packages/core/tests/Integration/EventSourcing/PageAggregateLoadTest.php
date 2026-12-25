@@ -8,6 +8,8 @@ use Capell\Core\EventSourcing\Enums\PageWorkflowStatus;
 use Capell\Core\EventSourcing\Events\PageRevisionRecorded;
 use Capell\Core\EventSourcing\Rollback\RollbackService;
 use Capell\Core\Models\Page;
+use Spatie\BetterTypes\Handlers;
+use Spatie\BetterTypes\Method;
 use Spatie\EventSourcing\AggregateRoots\Exceptions\CouldNotPersistAggregate;
 
 beforeEach(function (): void {
@@ -60,4 +62,19 @@ it('passes over every event that holds a whole record', function (): void {
 
     expect(new ReflectionMethod(PageAggregate::class, 'versionEvents')->invoke(resolve(PageAggregate::class)))
         ->toEqualCanonicalizing(array_values(array_filter($events, static fn (string $event): bool => is_a($event, CarriesAggregateState::class, true))));
+});
+
+it('has no step of its own for an event that it passes over', function (): void {
+    $passedOver = new ReflectionMethod(PageAggregate::class, 'versionEvents')->invoke(resolve(PageAggregate::class));
+    expect($passedOver)->not->toBe([]);
+
+    foreach ($passedOver as $event) {
+        // Looks for them the way the event library does.
+        $step = Handlers::new(PageAggregate::class)->public()->protected()
+            ->reject(static fn (Method $method): bool => in_array($method->getName(), ['handleCommand', 'recordThat', 'apply', 'tap'], true) || $method->accepts(null))
+            ->accepts(new ReflectionClass($event)->newInstanceWithoutConstructor())
+            ->first();
+
+        expect($step?->getName())->toBeNull();
+    }
 });
