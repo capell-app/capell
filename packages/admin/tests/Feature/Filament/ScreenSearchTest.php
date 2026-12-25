@@ -306,6 +306,22 @@ it('covers a package screen because it is in the menu, and never one that is hid
     expect(implode(' ', [...array_keys(searchableScreens()), ...searchableScreens()]))->not->toContain('edger');
 });
 
+/*
+ * Bug caught: a screen that an extension registers is out of the menu on purpose, and the search listed the menu only, so
+ * somebody who had just added an extension could not find it by its name.
+ */
+it('finds the screens of extensions, for those who may open them', function (): void {
+    expectPresent(Filament::getCurrentPanel())->pages([PackageScreen::class, ForbiddenLedgerScreen::class, FailingLedgerScreen::class, UnlistedLedgerScreen::class]);
+    CapellAdmin::registerExtensionPage('vendor/ledger', PackageScreen::class);
+    CapellAdmin::registerExtensionPage('vendor/ledger', ForbiddenLedgerScreen::class);
+    CapellAdmin::registerExtensionPage('vendor/ledger', FailingLedgerScreen::class);
+    actAsPersonWith(['ViewAny:Page']);
+
+    expect(sidebarScreens())->not->toHaveKey('Package Screen')
+        ->and(screensFoundFor('package screen'))->toBe(['Package Screen' => PackageScreen::getUrl()])
+        ->and(implode(' ', [...array_keys(searchableScreens()), ...searchableScreens()]))->not->toContain('edger');
+});
+
 it("shows the site's own group in the menu and finds its screens by name", function (): void {
     expectPresent(Filament::getCurrentPanel())->navigationItems([
         NavigationItem::make('Boats')->group('Boat hire')->url('/admin/boats'),

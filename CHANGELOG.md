@@ -7,6 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- The admin search finds the screens of extensions, for those who may open them. Most of them are not in the menu, so somebody who had just added an extension could not find it by its name.
 - The comparison of a site spec keeps letters such as "х" whole. It took half of such a letter for the end of a line and showed a broken character.
 - Removing an extension says so when a last check stops it, with what is wrong. Before, the admin said that the extension was being uninstalled in the background, and only Package Operations showed that nothing would happen.
 - The buttons at the top of the page editor stay where they are while a draft is saved. "Saving" and "Draft saved, not live" stood in front of them and pushed Publish aside, so a click could land on the arrow next to it. They come after the buttons now and keep their place. The notice that you are looking at a draft is shown for a draft that was there when you opened the page, or that holds somebody else's changes. It no longer appears the moment you start a draft, which moved the form down while you typed.

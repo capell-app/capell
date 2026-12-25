@@ -26,9 +26,14 @@ final readonly class ExtensionPageMenu
 {
     public function __construct(private ExtensionPageRegistry $registry) {}
 
+    public function isExtensionPage(string $page): bool
+    {
+        return is_subclass_of($page, Page::class) && $this->registry->packageNameForPage($page) !== null;
+    }
+
     public function hides(string $page): bool
     {
-        if (! is_subclass_of($page, Page::class) || $this->registry->packageNameForPage($page) === null) {
+        if (! $this->isExtensionPage($page)) {
             return false;
         }
 

@@ -90,7 +90,17 @@ final class BuildScreenSearchEntriesAction
 
         // Access is checked in the site the person is working in, as for the command palette.
         return resolve(PaletteAccess::class)->inSiteScope(
-            fn (): array => array_map($this->entry(...), resolve(MenuScreens::class)->all($panel)),
+            function () use ($panel): array {
+                $menu = resolve(MenuScreens::class);
+                $entries = [];
+
+                // The menu comes first, so a screen that stands in both keeps the name it has there.
+                foreach ([...$menu->all($panel), ...$menu->ofExtensions($panel)] as $item) {
+                    $entries[(string) $item->getUrl()] ??= $this->entry($item);
+                }
+
+                return array_values($entries);
+            },
             [],
         );
     }
