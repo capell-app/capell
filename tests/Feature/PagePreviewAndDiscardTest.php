@@ -164,7 +164,7 @@ it('says whether the words are live, and leaves an untouched page alone when it 
     $editor->assertSet('autosavedAt', null);
 
     editingWith($this->page, 'Draft title', '<p>Draft words.</p>')->call('autosave')
-        ->assertSee('Draft saved, not live')
+        ->assertSee('Unpublished changes')
         ->callAction('save')
         ->assertNotified('Published');
 
