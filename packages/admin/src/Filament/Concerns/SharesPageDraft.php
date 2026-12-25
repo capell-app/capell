@@ -58,6 +58,10 @@ trait SharesPageDraft
     #[Locked]
     public string $refusedSave = 'save';
 
+    /** Whether the form shows a draft that was there when it opened, rather than what is typed in it now. */
+    #[Locked]
+    public bool $openedOnPageDraft = false;
+
     /** @var list<string> */
     private array $acceptedLiveChanges = [];
 
@@ -123,6 +127,7 @@ trait SharesPageDraft
 
         $this->scratchDraftContext = self::PAGE_DRAFT_CONTEXT;
         $this->showPageDraft(PageDraft::of($this->record));
+        $this->openedOnPageDraft = $this->shownPageDraft instanceof PageDraft;
     }
 
     /**
@@ -348,14 +353,20 @@ trait SharesPageDraft
             ->send();
     }
 
-    /** Says that the form shows a draft, whose it is, and what else is in it. */
+    /**
+     * Says that the form shows a draft, whose it is, and what else is in it. Not for a draft with nothing but
+     * what is being typed: the header says that it was saved, and a notice would push the form away under the cursor.
+     */
     protected function pageDraftNotice(): Callout
     {
         return Callout::make(__('capell-admin::page_drafts.notice_title'))
             ->description(fn (): string => $this->pageDraftSummary())
             ->icon(Heroicon::OutlinedPencilSquare)
             ->color('info')
-            ->visible(fn (): bool => $this->usesPageDraft() && ! $this->autosaveIsStale && $this->pageDraft() instanceof PageDraft)
+            ->visible(fn (): bool => $this->usesPageDraft()
+                && ! $this->autosaveIsStale
+                && $this->pageDraft() instanceof PageDraft
+                && ($this->openedOnPageDraft || $this->colleaguesInPageDraft() !== [] || $this->partsBesideForm($this->pageDraft()) !== []))
             ->extraAttributes(['class' => 'mb-8', 'data-capell-page-draft' => true]);
     }
 
@@ -371,7 +382,7 @@ trait SharesPageDraft
         $startedBy = $this->nameOf($draft->startedBy);
         $time = (string) $draft->saved_at?->diffForHumans();
         $known = resolve(PageDraftParts::class)->all();
-        $others = array_diff(array_keys($draft->parts ?? []), [PageFormDraftPart::KEY]);
+        $others = $this->partsBesideForm($draft);
 
         return implode(' ', array_filter([
             (string) ($savedBy === $startedBy
@@ -381,6 +392,12 @@ trait SharesPageDraft
                 'parts' => implode(', ', array_map(static fn (string $key): string => isset($known[$key]) ? $known[$key]->name() : $key, $others)),
             ]),
         ]));
+    }
+
+    /** @return list<string> what else is in the draft, and goes live with the form */
+    protected function partsBesideForm(PageDraft $draft): array
+    {
+        return array_values(array_diff(array_keys($draft->parts ?? []), [PageFormDraftPart::KEY]));
     }
 
     /** @return list<string> the other pages that change for visitors when this draft goes live */
@@ -438,6 +455,7 @@ trait SharesPageDraft
     {
         $this->shownPageDraft = $draft;
         $this->hasLookedForPageDraft = true;
+        $this->openedOnPageDraft = $this->openedOnPageDraft && $draft instanceof PageDraft;
         $this->pageDraftRevision = $draft?->revision;
         $this->pageDraftFormHash = $this->hashOfForm($draft);
         $this->autosavedAt = $draft?->saved_at?->toIso8601String();
