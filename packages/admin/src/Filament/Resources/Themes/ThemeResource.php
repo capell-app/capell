@@ -7,12 +7,14 @@ namespace Capell\Admin\Filament\Resources\Themes;
 use BackedEnum;
 use Capell\Admin\Enums\ConfiguratorTypeEnum;
 use Capell\Admin\Enums\NavigationGroupEnum;
+use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Filament\Concerns\HasConfiguredForm;
 use Capell\Admin\Filament\Concerns\HasConfiguredTable;
 use Capell\Admin\Filament\Concerns\HasNavigationBadge;
 use Capell\Admin\Filament\Resources\Themes\Pages\ManageThemes;
 use Capell\Admin\Filament\Resources\Themes\Schemas\ThemeForm;
 use Capell\Admin\Filament\Resources\Themes\Tables\ThemesTable;
+use Capell\Admin\Support\Permissions\CapellAbility;
 use Capell\Core\Models\Theme;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Capell\Core\Support\TableName;
@@ -47,6 +49,13 @@ class ThemeResource extends Resource
     {
         return static::configuredTable($table, ConfiguratorTypeEnum::Theme)
             ->extraAttributes(['data-tour-id' => 'welcome-tour-themes']);
+    }
+
+    /** The screen is there to change how the site looks, so only somebody who may do that gets it. */
+    #[Override]
+    public static function canAccess(): bool
+    {
+        return parent::canAccess() && CapellAbility::allows(ResourceEnum::Theme->permission('update'));
     }
 
     #[Override]

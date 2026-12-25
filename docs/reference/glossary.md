@@ -25,8 +25,8 @@ Plain-English definitions for everyday content work.
 | Page URL | The site-scoped, per-language address of a page. A page keeps its old URLs as redirects when its slug or parent changes. |
 | Language | A locale a site publishes in. Each language has its own page URLs and translations. |
 | Layout | The template a page renders into. Changing a layout changes every page that uses it. |
-| Theme | The look of a site: templates, styles and assets. Managed in **Theme Library**. |
-| Theme Library | The admin screen for installed themes: **Customise → Preview → Apply**. See [Theme Library](../admin/theme-library.md). |
+| Theme | The look of a site: templates, styles and assets. Chosen on the **Themes** screen. |
+| Theme Library | The table of installed themes, on **Themes** under **For developers**. See [Theme Library](../admin/theme-library.md). |
 | Page history | The recorded versions of a page. Compare any two, preview a rollback, then roll backward or forward without erasing history. Not a backup. See [Page history and rollback](../development/page-event-history.md). |
 | Clear all site caches | The action in the admin top bar's **Tools** menu (shown to global administrators) that refreshes cached pages and settings after a change that did not appear on the public site. |
 | Peek | An optional package that previews an unsaved snapshot of the editor through the real theme. |

@@ -57,8 +57,8 @@ function grantForceDeletionTestPermissions(ResourceEnum $resource): void
     $actor->assignedSiteIds = Site::withTrashed()->pluck('id');
     $actor->givePermissionTo(array_map(
         fn (string $affix): PermissionContract => Permission::findOrCreate($resource->permission($affix), 'web'),
-        // The pages were on the site, so deleting them for good needs the publish right too.
-        ['view_any', 'view', 'force_delete', 'force_delete_any', ...($resource === ResourceEnum::Page ? ['update', 'publish'] : [])],
+        // The pages were on the site, so deleting them for good needs the publish right too. The Themes screen opens only for somebody who may change themes.
+        ['view_any', 'view', 'force_delete', 'force_delete_any', ...($resource === ResourceEnum::Page ? ['update', 'publish'] : []), ...($resource === ResourceEnum::Theme ? ['update'] : [])],
     ));
 
     expect($actor->isGlobalAdmin())->toBeFalse();

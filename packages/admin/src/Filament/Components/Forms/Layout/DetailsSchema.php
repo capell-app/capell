@@ -143,7 +143,7 @@ class DetailsSchema
             ->hint(__('capell-admin::generic.layout_theme_info'))
             ->hintAction(
                 HintEditAction::make('edit-theme')
-                    ->visible(fn (?int $state, Get $get): bool => (blank($state)) && (bool) $get('site_id'))
+                    ->visible(fn (?int $state, Get $get): bool => (blank($state)) && (bool) $get('site_id') && ThemeResource::canAccess())
                     ->url(
                         function (HintEditAction $action, Get $get): string {
                             /** @var class-string<Site> $model */

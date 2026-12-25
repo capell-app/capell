@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Capell\Admin\Actions\Themes\CreateThemePreviewUrlAction;
+use Capell\Admin\Actions\Themes\DressThemePreviewAction;
 use Capell\Admin\Tests\Support\Models\TeamScopedPanelUser;
 use Capell\Core\Enums\ContentStructure;
 use Capell\Core\Models\Blueprint;
@@ -11,6 +12,7 @@ use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Theme;
 use Capell\Core\Support\Security\LockdownStore;
+use Capell\Core\Support\Themes\LayoutViewRegistry;
 use Capell\Core\ThemeStudio\Preview\ThemePreviewSigner;
 use Capell\Frontend\Contracts\SettingsMigrationProviderInterface;
 use Capell\Frontend\Providers\FrontendServiceProvider;
@@ -20,9 +22,12 @@ use Illuminate\Contracts\Auth\Factory as AuthFactory;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Http\Response;
 use Illuminate\Support\Collection as SupportCollection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\URL;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
 
@@ -128,6 +133,11 @@ function createThemePreviewPanelUser(bool $canAccessPanel, SupportCollection $as
         public function canAccessPanel(Panel $panel): bool
         {
             return $this->panelAccess;
+        }
+
+        public function hasRole(mixed ...$roles): bool
+        {
+            return false;
         }
 
         public function isGlobalAdmin(): bool
@@ -247,6 +257,123 @@ it('renders signed theme previews for authenticated admins without authoring sur
         ->assertDontSee('--color-primary:rgb(1, 2, 3)', false)
         ->assertDontSee('data-capell-editor', false)
         ->assertDontSee('signedEditorUrl', false);
+});
+
+it('shows a preview only to the person it was made for', function (): void {
+    [$theme, $site, $page] = createThemePreviewTestRecords();
+    test()->actingAsAdmin();
+    $owner = test()->authenticatedUser();
+    $url = CreateThemePreviewUrlAction::run($theme, $site, $page);
+    $forNobody = URL::temporarySignedRoute('capell.admin.theme-preview', now()->addHour(), ['theme' => $theme, 'site' => $site, 'page' => $page]);
+
+    test()->actingAs(test()->createUserWithRole('super_admin'))->get($url)->assertForbidden();
+    test()->actingAs($owner)->get($url)->assertOk();
+    test()->get($forNobody)->assertForbidden();
+});
+
+it('shows a preview only while the person may change themes', function (): void {
+    [$theme, $site, $page] = createThemePreviewTestRecords();
+    $user = createThemePreviewPanelUser(canAccessPanel: true, assignedSiteIds: collect([$site->getKey()]));
+    $user->save();
+
+    $mayChangeThemes = true;
+    Gate::before(function (mixed $user, string $ability, array $arguments = []) use (&$mayChangeThemes): ?bool {
+        return match (true) {
+            ($arguments[0] ?? null) instanceof Theme => $ability === 'update' && $mayChangeThemes,
+            ($arguments[0] ?? null) instanceof Page => true,
+            default => null,
+        };
+    });
+    test()->actingAs($user);
+    $url = CreateThemePreviewUrlAction::run($theme, $site, $page);
+
+    test()->get($url)->assertOk();
+    $mayChangeThemes = false;
+    test()->get($url)->assertForbidden();
+});
+
+it('never lets a preview reach a visitor, a stored page or a search engine', function (): void {
+    [$theme, $site, $page] = createThemePreviewTestRecords();
+    config(['capell-frontend.public_render_data_cache' => true]);
+    // Both themes changed in the same second, so nothing stored could tell them apart by time.
+    Theme::query()->toBase()->update(['updated_at' => now()]);
+    Cache::flush();
+    $activeTheme = $site->theme_id;
+    $public = $page->pageUrls()->with('siteDomain')->firstOrFail()->full_url;
+
+    // The preview comes first: whatever it stored would be what the visitor gets.
+    test()->actingAsAdmin();
+    $preview = test()->get(CreateThemePreviewUrlAction::run($theme, $site, $page))
+        ->assertOk()
+        ->assertSee('--color-primary:rgb(12, 34, 56)', false);
+    // The same person on the public page sees the theme in use too.
+    test()->get($public)->assertDontSee('--color-primary:rgb(12, 34, 56)', false)->assertDontSee('data-theme-preview-bar', false);
+    auth()->logout();
+    session()->flush();
+
+    test()->get($public)
+        ->assertOk()
+        ->assertSee('--color-primary:rgb(1, 2, 3)', false)
+        ->assertDontSee('--color-primary:rgb(12, 34, 56)', false)
+        ->assertDontSee('data-theme-preview-bar', false);
+
+    expect((string) $preview->headers->get('Cache-Control'))->toContain('no-store', 'private')
+        ->and($preview->headers->get('X-Robots-Tag'))->toBe('noindex, nofollow')
+        ->and($site->refresh()->theme_id)->toBe($activeTheme);
+});
+
+it('says so in plain words when a theme has no view for the layout of the page', function (string $field): void {
+    [$theme, $site, $page] = createThemePreviewTestRecords();
+    resolve(LayoutViewRegistry::class)->registerMaster('capell::only-elsewhere', 'Only elsewhere');
+    resolve(LayoutViewRegistry::class)->registerLayout('capell::only-elsewhere', 'Only elsewhere');
+    $page->layout?->update(['name' => 'Wide story', 'meta' => [$field => 'capell::only-elsewhere']]);
+    test()->actingAsAdmin();
+
+    test()->get(CreateThemePreviewUrlAction::run($theme, $site, $page))
+        ->assertNotFound()
+        ->assertSee(__('capell-admin::themes_screen.cannot_show_heading', ['theme' => $theme->name]))
+        ->assertSee(__('capell-admin::themes_screen.cannot_show_body', ['theme' => $theme->name, 'layout' => 'Wide story']))
+        ->assertSee(__('capell-admin::themes_screen.bar_back'))
+        ->assertDontSee('only-elsewhere')
+        ->assertDontSee(DressThemePreviewAction::MARK)
+        ->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+})->with(['layout_file', 'master_file']);
+
+it('says that only this person sees it, and leads to the question before a switch', function (): void {
+    [$theme, $site, $page] = createThemePreviewTestRecords();
+    test()->actingAsAdmin();
+
+    $html = (string) test()->get(CreateThemePreviewUrlAction::run($theme, $site, $page))->assertOk()->getContent();
+
+    expect($html)
+        ->toContain('data-theme-preview-bar', __('capell-admin::themes_screen.use'), __('capell-admin::themes_screen.bar_back'))
+        ->toContain(e(__('capell-admin::themes_screen.bar_body', ['site' => $site->name, 'current' => $site->theme->name])))
+        ->toContain('action=useTheme')
+        ->and(substr_count($html, 'data-theme-preview-bar'))->toBe(1)
+        // After the head, so that it wins over a theme which animates the way from page to page.
+        ->and(str($html)->after('</head>')->toString())->toContain('@view-transition { navigation: none; }');
+
+    $picture = (string) test()->get(CreateThemePreviewUrlAction::run($theme, $site, $page, pictureOnly: true))->assertOk()->getContent();
+    expect($picture)->toContain('name="' . DressThemePreviewAction::MARK . '"')->not->toContain('data-theme-preview-bar');
+});
+
+it('keeps links to the pages of the site in the preview and opens every other one beside it', function (): void {
+    [$theme, $site] = createThemePreviewTestRecords();
+    test()->actingAsAdmin();
+    $about = Page::factory()->site($site)->withTranslations(languages: $site->language, slug: 'about')->create();
+    $address = $about->pageUrls()->with('siteDomain')->firstOrFail()->full_url;
+    $path = (string) parse_url($address, PHP_URL_PATH);
+    $response = new Response('<html><head></head><body class="a>b">'
+        . '<a class="x" href="' . $address . '?a=1#team">About</a><a href="' . $path . '">About</a>'
+        . '<a href="https://example.org' . $path . '">Away</a><a href="#top">Top</a><a href="mailto:a@example.org">Mail</a></body></html>');
+
+    DressThemePreviewAction::run($response, $theme, $site->refresh(), '<b>bar</b>');
+
+    $html = (string) $response->getContent();
+    $preview = '/theme-preview/' . $theme->getKey() . '/' . $site->getKey() . '/' . $about->getKey() . '?';
+    expect(substr_count($html, $preview))->toBe(2)
+        ->and($html)->toContain('#team">About</a>', '<body class="a>b"><b>bar</b>', '<a href="#top">', '<a href="mailto:a@example.org">')
+        ->toContain('<a target="_blank" rel="noopener" href="https://example.org' . $path . '">');
 });
 
 it('rejects signed preview requests from authenticated users without admin panel access', function (): void {
