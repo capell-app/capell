@@ -4,68 +4,59 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Support\EventSourcing;
 
-use Capell\Admin\Data\Activity\ActivityFieldDiffData;
-use Capell\Admin\Data\Activity\ActivityNestedFieldDiffData;
+use Capell\Admin\Data\Activity\ReadableChangeData;
+use Capell\Admin\Data\Activity\ReadableChangesData;
 use Illuminate\Support\Str;
 
 /**
- * Turns the field diffs of one version into the words an editor reads in the
- * Versions timeline: "Title and Content changed". Uses the deepest named
- * field of each change, so nested translation content reads as "Title", not
- * "Translations".
+ * Turns what one version changed into the line an editor reads in the
+ * Versions timeline: "Title and Content changed. Hidden from 25 Dec 2026".
  */
 final class PageVersionChangeSummary
 {
     private const int MAX_NAMED_FIELDS = 3;
 
     /**
-     * @param  list<ActivityFieldDiffData>  $fieldDiffs
-     * @return list<string>
+     * @return array{fields: list<string>, sentences: list<string>}
      */
-    public function fieldNames(array $fieldDiffs): array
+    public function of(ReadableChangesData $readable): array
     {
-        $names = [];
+        $sentences = array_filter($readable->changes, static fn (ReadableChangeData $change): bool => $change->sentenceSaysAll);
+        $fields = array_filter($readable->changes, static fn (ReadableChangeData $change): bool => ! $change->sentenceSaysAll);
 
-        foreach ($fieldDiffs as $fieldDiff) {
-            $paths = $fieldDiff->nestedChanges === []
-                ? [$fieldDiff->path]
-                : array_map(static fn (ActivityNestedFieldDiffData $nested): string => $nested->path, $fieldDiff->nestedChanges);
-
-            foreach ($paths as $path) {
-                $names[] = $this->nameFor($path);
-            }
-        }
-
-        return array_values(array_unique(array_filter($names, static fn (string $name): bool => $name !== '')));
+        return [
+            'fields' => array_values(array_unique(array_map(static fn (ReadableChangeData $change): string => $change->label, $fields))),
+            'sentences' => array_values(array_map(static fn (ReadableChangeData $change): string => (string) $change->sentence, $sentences)),
+        ];
     }
 
     /**
-     * @param  list<string>  $names
+     * @param  list<string>  $fields
+     * @param  list<string>  $sentences
      */
-    public function summaryForNames(array $names): string
+    public function summary(array $fields, array $sentences = []): string
     {
-        if ($names === []) {
-            return (string) __('capell-admin::event-sourcing.change_revision');
+        if ($fields === [] && $sentences === []) {
+            return (string) __('capell-admin::event-sourcing.no_visible_change');
         }
 
-        $named = array_slice($names, 0, self::MAX_NAMED_FIELDS);
-        $remaining = count($names) - count($named);
-        $list = (string) Str::of(implode(', ', $named))->replaceLast(', ', ' ' . __('capell-admin::event-sourcing.and') . ' ');
-
-        return $remaining > 0
-            ? (string) __('capell-admin::event-sourcing.changed_fields_more', ['fields' => implode(', ', $named), 'count' => $remaining])
-            : (string) __('capell-admin::event-sourcing.changed_fields', ['fields' => $list]);
+        return implode('. ', [...($fields === [] ? [] : [$this->changedFields($fields)]), ...$sentences]);
     }
 
-    private function nameFor(string $path): string
+    /**
+     * @param  list<string>  $fields
+     */
+    private function changedFields(array $fields): string
     {
-        $segments = array_values(array_filter(
-            explode('.', $path),
-            static fn (string $segment): bool => $segment !== '' && ! ctype_digit($segment) && ! Str::isUuid($segment),
-        ));
+        $named = array_slice($fields, 0, self::MAX_NAMED_FIELDS);
+        $remaining = count($fields) - count($named);
 
-        $last = $segments === [] ? '' : $segments[array_key_last($segments)];
+        if ($remaining > 0) {
+            return (string) __('capell-admin::event-sourcing.changed_fields_more', ['fields' => implode(', ', $named), 'count' => $remaining]);
+        }
 
-        return Str::headline($last);
+        $list = (string) Str::of(implode(', ', $named))->replaceLast(', ', ' ' . __('capell-admin::event-sourcing.and') . ' ');
+
+        return (string) __('capell-admin::event-sourcing.changed_fields', ['fields' => $list]);
     }
 }
