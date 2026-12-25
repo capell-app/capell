@@ -12,6 +12,7 @@ use Capell\Core\Models\Site;
 use Capell\Core\Models\Theme;
 use Capell\Core\Support\Creator\LayoutCreator;
 use Capell\Core\Support\Themes\LayoutViewRegistry;
+use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Forms\Components\Field;
 use Filament\Forms\Components\Select;
@@ -19,6 +20,8 @@ use Livewire\Livewire;
 
 use function Pest\Laravel\assertDatabaseHas;
 use function Pest\Laravel\assertSoftDeleted;
+
+use Spatie\Permission\Models\Permission;
 
 uses(CreatesAdminUser::class)
     ->group('layout');
@@ -252,3 +255,23 @@ it('explains registration when a consumer has no registered view choices', funct
         ->assertFormFieldExists('meta.master_file', fn (Select $field): bool => $field->getOptions() === [])
         ->assertFormFieldExists('meta.layout_file', fn (Select $field): bool => $field->getOptions() === []);
 });
+
+it('offers the way to the theme only to somebody who may open the Themes screen', function (array $themeRights, bool $offered): void {
+    $site = Site::factory()->create();
+    $layout = Layout::factory()->create(['site_id' => $site->getKey(), 'theme_id' => null]);
+    $user = User::factory()->createOne();
+    $user->assignedSiteIds = collect([$site->getKey()]);
+    foreach (['ViewAny:Layout', 'View:Layout', 'Update:Layout', ...$themeRights] as $right) {
+        $user->givePermissionTo(Permission::findOrCreate($right, 'web'));
+    }
+
+    test()->actingAs($user);
+
+    $page = Livewire::test(EditLayout::class, ['record' => $layout->getRouteKey()])->assertSuccessful();
+    $address = '/admin/themes?tableAction=edit';
+
+    $offered ? $page->assertSeeHtml($address) : $page->assertDontSeeHtml($address);
+})->with([
+    'who may only look at themes' => [['ViewAny:Theme', 'View:Theme'], false],
+    'who may change themes' => [['ViewAny:Theme', 'View:Theme', 'Update:Theme'], true],
+]);

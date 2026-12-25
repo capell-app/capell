@@ -7,8 +7,11 @@ namespace Capell\Admin\Actions\Themes;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Theme;
+use Capell\Core\Support\Permissions\PermissionTeamContext;
 use Capell\Core\ThemeStudio\Preview\ThemePreviewSigner;
 use Filament\Facades\Filament;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\URL;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
@@ -31,6 +34,18 @@ final class CreateThemePreviewUrlAction
 
     /** The signature is one of several checks, so it may last long enough to read a few pages. */
     private const int MINUTES = 60;
+
+    /** Whether the link would open: the right to change themes counts on the website that is previewed. */
+    public static function mayPreviewOn(Site $site, ?Theme $theme = null): bool
+    {
+        $actor = Filament::auth()->user();
+
+        return PermissionTeamContext::run(
+            $site->getKey(),
+            static fn (): bool => Gate::forUser($actor)->allows('update', $theme ?? new Theme),
+            $actor instanceof Model ? $actor : null,
+        );
+    }
 
     public function handle(Theme $theme, Site $site, Page $page, ?string $presetKey = null, bool $pictureOnly = false): string
     {

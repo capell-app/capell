@@ -209,6 +209,7 @@ it('includes authorised themes and publishing studio shortcuts in full page HTML
         ->assertDontSee('/admin/themes')->assertDontSee('/admin/publishing-studio');
     $user->givePermissionTo([
         Permission::findOrCreate('ViewAny:Theme', 'web'),
+        Permission::findOrCreate('Update:Theme', 'web'),
         Permission::findOrCreate('ViewAny:Workspace', 'web'),
     ]);
     $this->get('/admin')->assertOk()->assertSee('Go to Themes')->assertSee('Go to Publishing Studio')

@@ -17,6 +17,7 @@ use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Theme;
 use Capell\Core\Support\Permissions\SiteAccess;
+use Capell\Core\ThemeStudio\Exceptions\ThemeViewNotFoundException;
 use Filament\Facades\Filament;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Routing\Controller as BaseController;
@@ -46,9 +47,12 @@ final class ThemePreviewController extends BaseController
         // Written first, in the language of the admin: the page may set its own.
         $bar = $pictureOnly ? '' : $this->bar($theme, $site);
 
-        $response = resolve(ThemePreviewRendererInterface::class)->render($theme, $site, $page);
-
-        DressThemePreviewAction::run($response, $theme, $site, $bar);
+        try {
+            $response = resolve(ThemePreviewRendererInterface::class)->render($theme, $site, $page);
+            DressThemePreviewAction::run($response, $theme, $site, $bar);
+        } catch (ThemeViewNotFoundException) {
+            $response = $this->cannotShow($theme, $site, $page);
+        }
 
         $response->headers->set('X-Robots-Tag', 'noindex, nofollow');
         $response->headers->set('Cache-Control', 'no-store, private');
@@ -78,6 +82,18 @@ final class ThemePreviewController extends BaseController
                 'actionArguments' => ['theme' => $theme->getKey(), 'site' => $site->getKey()],
             ]),
         ])->render();
+    }
+
+    private function cannotShow(Theme $theme, Site $site, Page $page): SymfonyResponse
+    {
+        /** @var class-string<ThemeResource> $resource */
+        $resource = AdminSurfaceLookup::resource(ResourceEnum::Theme);
+
+        return response()->view('capell-admin::filament.resources.themes.preview-unavailable', [
+            'theme' => $theme->name,
+            'layout' => $page->layout->name ?? '',
+            'backUrl' => $resource::getUrl(parameters: ['site' => $site->getKey()]),
+        ], SymfonyResponse::HTTP_NOT_FOUND);
     }
 
     private function abortUnlessLinkIsFor(Authenticatable $actor): void

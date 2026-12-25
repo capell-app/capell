@@ -17,6 +17,8 @@ use Capell\Core\ThemeStudio\Data\ThemePresetData;
 use Capell\Core\ThemeStudio\Theme\ThemeRegistry;
 use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Js;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
@@ -60,6 +62,25 @@ function themesScreenRecords(): array
     $home = Page::factory()->site($site)->home()->withTranslations(languages: $site->language, slug: '/')->create();
 
     return ['business' => $business, 'blog' => $blog, 'site' => $site, 'home' => $home];
+}
+
+/**
+ * Somebody who is not an administrator, signed in, with these rights to themes and access to these websites.
+ *
+ * @param  list<Site>  $sites
+ * @param  array<mixed>  $rights  The affixes, such as view or update
+ */
+function themesScreenActAs(array $sites, array $rights): User
+{
+    $user = User::factory()->createOne();
+    $user->assignedSiteIds = collect($sites)->map(fn (Site $site): mixed => $site->getKey());
+    foreach (array_filter($rights, is_string(...)) as $right) {
+        $user->givePermissionTo(Permission::findOrCreate(ResourceEnum::Theme->permission($right), 'web'));
+    }
+
+    test()->actingAs($user);
+
+    return $user;
 }
 
 /** The part everybody sees, without the developer tools below it. */
@@ -196,6 +217,74 @@ it('asks which website when there are several', function (): void {
         ->and($page->instance()->getThemesScreen()->siteId)->toBe($second->getKey());
 });
 
+it('names the website when it switches one of several without asking', function (): void {
+    ['business' => $business, 'blog' => $blog, 'site' => $site] = themesScreenRecords();
+    $second = Site::factory()->theme($business)->create(['name' => 'Second']);
+    themesScreenActAs([$site, $second], ['view_any', 'view', 'update']);
+    Gate::before(fn (mixed $user, string $ability, array $arguments = []): ?bool => $ability === 'update' && ($arguments[0] ?? null) instanceof Site
+        ? $arguments[0]->is($second)
+        : null);
+
+    Livewire::test(ManageThemes::class)
+        ->set('shownSiteId', $site->getKey())
+        ->mountAction('useTheme', ['theme' => $blog->getKey(), 'site' => $site->getKey()])
+        ->assertMountedActionModalSee(__('capell-admin::themes_screen.switch_heading_site', ['site' => 'Second', 'theme' => 'Blog']))
+        ->assertMountedActionModalDontSee(__('capell-admin::themes_screen.switch_sites'))
+        ->callMountedAction();
+
+    expect($second->refresh()->theme_id)->toBe($blog->getKey())
+        ->and($site->refresh()->theme_id)->toBe($business->getKey());
+});
+
+it('starts the question with the website the screen shows', function (): void {
+    ['business' => $business, 'blog' => $blog, 'site' => $site] = themesScreenRecords();
+    $second = Site::factory()->theme($business)->create(['name' => 'Second']);
+
+    $page = Livewire::test(ManageThemes::class)->set('shownSiteId', $second->getKey());
+
+    expect(html_entity_decode(themesScreenOwnerPart($page), ENT_QUOTES))
+        ->toContain("mountAction('useTheme', " . Js::from(['theme' => $blog->getKey(), 'site' => $second->getKey()]));
+
+    $page->mountAction('useTheme', ['theme' => $blog->getKey(), 'site' => $second->getKey()])
+        ->assertMountedActionModalSee(__('capell-admin::themes_screen.switch_sites'))
+        ->callMountedAction()
+        ->assertHasNoFormErrors();
+
+    expect($second->refresh()->theme_id)->toBe($blog->getKey())
+        ->and($site->refresh()->theme_id)->toBe($business->getKey());
+});
+
+it('brings a deleted theme back with its colours', function (bool $wasSwitchedOff): void {
+    ['blog' => $blog, 'site' => $site] = themesScreenRecords();
+    $blog->update(['status' => ! $wasSwitchedOff, 'default' => true, 'meta' => ['colors' => ['primary' => '12, 34, 56']]]);
+    $blog->delete();
+
+    Livewire::test(ManageThemes::class)
+        ->mountAction('useTheme', ['theme' => 'blog'])
+        ->callMountedAction();
+
+    $theme = Theme::query()->where('key', 'blog')->sole();
+    expect($theme->getKey())->toBe($blog->getKey())
+        ->and($theme->colors['primary'] ?? null)->toBe('12, 34, 56')
+        ->and($theme->status)->toBeTrue()
+        ->and(Theme::query()->default()->pluck('key')->all())->toBe(['business'])
+        ->and($site->refresh()->theme_id)->toBe($blog->getKey());
+})->with(['as it was' => false, 'switched off before it was deleted' => true]);
+
+it('leaves a deleted theme where it is for somebody who may not bring one back', function (): void {
+    ['blog' => $blog, 'site' => $site] = themesScreenRecords();
+    $blog->delete();
+    themesScreenActAs([$site], ['view_any', 'view', 'create', 'update']);
+    Gate::before(fn (mixed $user, string $ability, array $arguments = []): ?bool => $ability === 'update' && ($arguments[0] ?? null) instanceof Site ? true : null);
+
+    Livewire::test(ManageThemes::class)
+        ->mountAction('useTheme', ['theme' => 'blog'])
+        ->callMountedAction();
+
+    expect($blog->refresh()->trashed())->toBeTrue()
+        ->and($site->refresh()->theme?->key)->toBe('blog');
+});
+
 it('sets a theme up when it is used for the first time', function (): void {
     ['site' => $site] = themesScreenRecords();
     themesScreenDefinition('shop', 'Shop');
@@ -238,13 +327,7 @@ it('opens the question from a link, which changes nothing by itself', function (
 
 it('is there only for people who may change themes', function (array $rights, bool $mayOpen): void {
     ['site' => $site] = themesScreenRecords();
-    $user = User::factory()->createOne();
-    $user->assignedSiteIds = collect([$site->getKey()]);
-    foreach ($rights as $right) {
-        $user->givePermissionTo(Permission::findOrCreate(ResourceEnum::Theme->permission($right), 'web'));
-    }
-
-    test()->actingAs($user);
+    themesScreenActAs([$site], $rights);
 
     expect(ThemeResource::canAccess())->toBe($mayOpen);
     $page = Livewire::test(ManageThemes::class);
@@ -256,13 +339,7 @@ it('is there only for people who may change themes', function (array $rights, bo
 
 it('offers no switch to somebody who may not change the site', function (): void {
     ['business' => $business, 'blog' => $blog, 'site' => $site] = themesScreenRecords();
-    $user = User::factory()->createOne();
-    $user->assignedSiteIds = collect([$site->getKey()]);
-    foreach (['view_any', 'view', 'update'] as $right) {
-        $user->givePermissionTo(Permission::findOrCreate(ResourceEnum::Theme->permission($right), 'web'));
-    }
-
-    test()->actingAs($user);
+    themesScreenActAs([$site], ['view_any', 'view', 'update']);
 
     $page = Livewire::test(ManageThemes::class);
     expect(themesScreenOwnerPart($page))->toContain('Blog')->not->toContain(__('capell-admin::themes_screen.use'));

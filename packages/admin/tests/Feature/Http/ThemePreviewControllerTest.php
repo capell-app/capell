@@ -12,6 +12,7 @@ use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Theme;
 use Capell\Core\Support\Security\LockdownStore;
+use Capell\Core\Support\Themes\LayoutViewRegistry;
 use Capell\Core\ThemeStudio\Preview\ThemePreviewSigner;
 use Capell\Frontend\Contracts\SettingsMigrationProviderInterface;
 use Capell\Frontend\Providers\FrontendServiceProvider;
@@ -320,6 +321,23 @@ it('never lets a preview reach a visitor, a stored page or a search engine', fun
         ->and($preview->headers->get('X-Robots-Tag'))->toBe('noindex, nofollow')
         ->and($site->refresh()->theme_id)->toBe($activeTheme);
 });
+
+it('says so in plain words when a theme has no view for the layout of the page', function (string $field): void {
+    [$theme, $site, $page] = createThemePreviewTestRecords();
+    resolve(LayoutViewRegistry::class)->registerMaster('capell::only-elsewhere', 'Only elsewhere');
+    resolve(LayoutViewRegistry::class)->registerLayout('capell::only-elsewhere', 'Only elsewhere');
+    $page->layout?->update(['name' => 'Wide story', 'meta' => [$field => 'capell::only-elsewhere']]);
+    test()->actingAsAdmin();
+
+    test()->get(CreateThemePreviewUrlAction::run($theme, $site, $page))
+        ->assertNotFound()
+        ->assertSee(__('capell-admin::themes_screen.cannot_show_heading', ['theme' => $theme->name]))
+        ->assertSee(__('capell-admin::themes_screen.cannot_show_body', ['theme' => $theme->name, 'layout' => 'Wide story']))
+        ->assertSee(__('capell-admin::themes_screen.bar_back'))
+        ->assertDontSee('only-elsewhere')
+        ->assertDontSee(DressThemePreviewAction::MARK)
+        ->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+})->with(['layout_file', 'master_file']);
 
 it('says that only this person sees it, and leads to the question before a switch', function (): void {
     [$theme, $site, $page] = createThemePreviewTestRecords();

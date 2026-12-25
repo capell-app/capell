@@ -117,7 +117,7 @@ class ManageThemes extends ManageRecords implements ValidatesDelete
     public function useThemeAction(): Action
     {
         return Action::make('useTheme')
-            ->modalHeading(fn (array $arguments): string => (string) __('capell-admin::themes_screen.switch_heading', ['theme' => $this->themeName($arguments['theme'] ?? null)]))
+            ->modalHeading(fn (array $arguments): string => $this->switchHeading($arguments['theme'] ?? null))
             ->modalDescription(__('capell-admin::themes_screen.switch_body'))
             ->modalWidth(Width::Large)
             ->modalSubmitActionLabel(__('capell-admin::themes_screen.switch_now'))
@@ -139,7 +139,7 @@ class ManageThemes extends ManageRecords implements ValidatesDelete
                     ->required(),
             ])
             ->action(function (array $arguments, array $data): void {
-                $siteIds = $this->ids($data['site_ids'] ?? null) ?: $this->sitesToStartWith(null);
+                $siteIds = $this->ids($data['site_ids'] ?? null) ?: $this->sitesToStartWith($arguments['site'] ?? null);
                 $theme = $arguments['theme'] ?? null;
 
                 if ($siteIds === [] || (! is_int($theme) && ! is_string($theme))) {
@@ -388,12 +388,21 @@ class ManageThemes extends ManageRecords implements ValidatesDelete
             return;
         }
 
+        if (! CreateThemePreviewUrlAction::mayPreviewOn($site, $theme)) {
+            Notification::make('theme-preview-not-allowed')
+                ->title((string) __('capell-admin::themes_screen.preview_not_allowed', ['site' => e($site->name)]))
+                ->warning()
+                ->send();
+
+            return;
+        }
+
         $this->redirect(CreateThemePreviewUrlAction::run($theme, $site, $page));
     }
 
     /**
      * A number is a theme that is set up here; a word is the key of one that a package brings. The second
-     * kind is set up first, which changes nothing for visitors.
+     * kind is set up first, or brought back if it was deleted, which changes nothing for visitors.
      */
     private function themeToUse(int|string $chosen): ?Theme
     {
@@ -408,7 +417,7 @@ class ManageThemes extends ManageRecords implements ValidatesDelete
 
         if (! $isSetUp) {
             Gate::authorize('create', Theme::class);
-            $theme = CreateAvailableThemeAction::run($card->themeKey);
+            $theme = $this->restoreDeletedTheme($card->themeKey) ?? CreateAvailableThemeAction::run($card->themeKey);
             $this->forgetThemes();
         } else {
             $theme = Theme::query()->findOrFail($card->themeId);
@@ -419,12 +428,39 @@ class ManageThemes extends ManageRecords implements ValidatesDelete
         return $theme;
     }
 
+    /** A theme that was deleted keeps the owner's colours, so it comes back as it was. */
+    private function restoreDeletedTheme(string $key): ?Theme
+    {
+        $theme = Theme::onlyTrashed()->where('key', $key)->latest('deleted_at')->first();
+
+        if (! $theme instanceof Theme || ! Gate::allows('restore', $theme)) {
+            return null;
+        }
+
+        // It is wanted now, so it is switched on. Which theme new websites start with stays as it is.
+        $theme->fill(['status' => true, 'default' => $theme->default && ! Theme::query()->default()->exists()]);
+        $theme->restore();
+
+        return $theme;
+    }
+
     private function refuseTheme(): void
     {
         Notification::make('theme-not-switched')
             ->title(__('capell-admin::themes_screen.theme_gone'))
             ->danger()
             ->send();
+    }
+
+    /** With several websites in sight and only one to change, nothing is asked: the heading names it instead. */
+    private function switchHeading(mixed $chosen): string
+    {
+        $theme = $this->themeName($chosen);
+        $sites = ThemesTable::switchableSites(limit: 2);
+
+        return count($sites) === 1 && count($this->getThemesScreen()->sites) > 1
+            ? (string) __('capell-admin::themes_screen.switch_heading_site', ['site' => reset($sites), 'theme' => $theme])
+            : (string) __('capell-admin::themes_screen.switch_heading', ['theme' => $theme]);
     }
 
     private function themeName(mixed $chosen): string

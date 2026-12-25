@@ -444,7 +444,7 @@
                                     <x-filament::button
                                         color="gray"
                                         aria-label="{{ __('capell-admin::themes_screen.use_label', ['theme' => $card->title]) }}"
-                                        wire:click="mountAction('useTheme', {{ Js::from(['theme' => $chosen]) }})"
+                                        wire:click="mountAction('useTheme', {{ Js::from(['theme' => $chosen, 'site' => $screen->siteId]) }})"
                                     >
                                         {{ __('capell-admin::themes_screen.use') }}
                                     </x-filament::button>
