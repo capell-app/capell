@@ -20,7 +20,7 @@ Capell is an open-source Laravel CMS, built from the ground up on Filament. It c
 - **Separate layers, each with one job.** Core holds the content model. Admin is the Filament workspace for editors. Frontend handles public routing, themes and delivery. Editing state never reaches public pages, and you render them with Blade, Livewire, Inertia or your own stack.
 - **Extension points instead of patches.** Packages add fields, widgets, themes, workflows and integrations through typed registries and stable contracts. You never edit Core to add a feature.
 - **Verified extensions you can trust.** Each verified extension shows its migrations, data access and removal path before you install it.
-- **A planned upgrade process.** Upgrades run through Capell's own commands, with logged steps, health checks and declared rollback rules. Public API baselines are tracked between releases, and you can rehearse an upgrade on a copy of your site before you apply it.
+- **A planned upgrade process.** Upgrades run through Capell's own commands, with logged steps, health checks and declared rollback rules. Public API baselines are tracked between releases, and `php artisan capell:upgrade --dry-run` shows what an upgrade will do before you run it.
 
 ### Included with the free Capell CMS packages
 
@@ -56,11 +56,11 @@ composer require capell-app/capell
 php artisan capell:install
 ```
 
-The install asks only for your email, then sets up everything else. It ends with the site link and a sign-in link, which opens **Set up your site**: there you name the site and say what it is for. It needs PHP 8.4+ and a database Laravel can reach. On an application you already run, back up the database first and see [Existing Laravel applications](docs/getting-started/install-matrix.md#existing-laravel-applications).
+The install asks only for your email, then sets up everything else. It ends with the site link and a sign-in link, which opens **Set up your site**: there you name the site and say what it is for. It needs PHP 8.4+, Node.js 20.19+ or 22.12+, and a database Laravel can reach. On an application you already run, back up the database first and see [Existing Laravel applications](docs/getting-started/install-matrix.md#existing-laravel-applications).
 
 [Open the guided demo](https://capell.app/demo) · [Try a disposable demo locally](docs/getting-started/install-matrix.md#try-the-demo) · [Create your first page](docs/getting-started/create-your-first-page.md) · [Add a custom page field](docs/getting-started/add-a-custom-page-field.md) · [Documentation](docs/README.md)
 
-Paid extensions install from Marketplace in Admin, or by hand with a short-lived credential. See [Paid package access](docs/getting-started/install-matrix.md#paid-package-access). Need JSON for a separate frontend? See the [API package](https://docs.capell.app/packages/).
+Paid extensions install from Marketplace in Admin, or by hand with a short-lived credential. See [Paid package access](docs/getting-started/install-matrix.md#paid-package-access). Need JSON for a separate frontend? See the [API package](https://docs.capell.app/packages/api/).
 
 ## Screenshots from capell.app
 
@@ -149,7 +149,7 @@ Read these before production:
 | Laravel  | 13.x                                                          |
 | Filament | 5.12.1+ (`^5.12.1`)                                           |
 | Database | MySQL 8+, MariaDB 10.5+, PostgreSQL 16+, or SQLite            |
-| Node.js  | 20+                                                           |
+| Node.js  | 20.19+ or 22.12+                                              |
 | Composer | 2.7+                                                          |
 | Runtime  | PHP-FPM or Laravel Octane (Swoole, RoadRunner, or FrankenPHP) |
 
@@ -174,7 +174,7 @@ Commercial facts live on the Capell website so this README does not preserve sta
 [![Parameters Typed](https://img.shields.io/badge/parameters%20typed-99.2%25-2F855A?style=flat-square)](https://github.com/capell-app/capell/actions/workflows/code-quality-and-styling.yml)
 [![Dependencies Audited](https://img.shields.io/badge/dependencies-audited-885630?style=flat-square&logo=composer&logoColor=white)](https://github.com/capell-app/capell/actions/workflows/code-quality-and-styling.yml)
 
-This source monorepo contains the five foundation packages and their release-contract tests. It is not the package name installed into customer applications.
+This source monorepo contains the four foundation packages and their release-contract tests. It is not the package name installed into customer applications.
 
 ```bash
 composer test

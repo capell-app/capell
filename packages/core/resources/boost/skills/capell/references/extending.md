@@ -100,7 +100,7 @@ final class ClientCreditWidget implements FilamentWidget
 
 Define those translation labels in your application. This class supplies only the editor block. Register the widget's typed input, render handler and public output through the content-widget contribution contract; a form class alone does not complete registration or rendering. The Countdown extension is a concrete example of those separate contracts.
 
-For a Layout Builder widget, follow the [widget registration guide](https://github.com/capell-app/capell/blob/main/docs/frontend/widget-registration.md). Do not use the removed `Capell\Core\Blueprints\AbstractWidget` / `CapellCore::registerWidget()` pattern. The [custom-field decision guide](https://github.com/capell-app/capell/blob/main/docs/packages/custom-page-fields.md) distinguishes component-instance fields from page-wide fields.
+For a Layout Builder widget, follow the [widget registration guide](https://github.com/capell-app/capell/blob/main/docs/frontend/widget-registration.md). Do not use the removed `AbstractWidget` class or the removed `CapellCore::registerWidget()`. The [custom-field decision guide](https://github.com/capell-app/capell/blob/main/docs/packages/custom-page-fields.md) distinguishes component-instance fields from page-wide fields.
 
 ## Creating a Settings Schema
 

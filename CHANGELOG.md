@@ -7,8 +7,9 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
-- Showing the Users list no longer writes to the database. **Invite user** offers the default roles the site has, and a missing one is created when somebody is given it.
-- `capell:upgrade` moves your earlier admin role to Administrator with the permissions you left it, and creates a missing Author role that does not publish. Its output says when an Administrator role holds every default permission, and how to take some away.
+- On MariaDB 11.6.2 and newer, what you type in the page form is kept when a colleague saves the same draft at the same moment, and the form names the colleague. It only said that the page may not be saved completely. Deleting a recovered copy at such a moment no longer ends in an error page.
+- **Upgrade docs** on the Upgrade page opens the steps for upgrading a site. It opened a page that described the feature.
+- The guides and the AI skills that come with Core match what the installer asks and does, and name packages, buttons, tables and classes that exist. Several offered Content Sections and Block Library, which are part of Layout Builder, or linked to a repository that readers cannot open.
 - `capell:extension-install` accepts an extension that is already installed, for example when its files were removed with another extension and came back. It says there is nothing to do and exits with success. For a package without files it names the `composer require` command.
 - An extension you add to a site is set up as well as installed, so Blog has its article type and its pages at once. If the setup does not finish, Capell says so instead of reporting success, Site Health names the extension, and the same command finishes it. An extension that was on the site before keeps its content as you left it. To run its setup on purpose, add `--include-installed --setup` to `capell:extension-install`.
 - Every queue worker command in the guides and the admin has `--memory=512`. With many extensions a worker could reach Laravel's own limit of 128 MB before its first job and stop after each one. `capell:doctor` warns when a worker is close to its limit.
@@ -227,6 +228,8 @@ the `Update Changelog` workflow.
 - The Users list shows one **More actions** menu on every row (it was missing on rows where nothing applied, and "Act as owner" moved the edit button), and the same menu is now on each person's own page. It adds **Email a sign-in link**, **Copy a sign-in link** and **Force a password reset**, and people who have signed in before are now emailed whenever their password changes.
 - Security no longer has its own menu item. Site health shows a Security section, with a button to the findings, when there are open findings, and only a small link to Security otherwise.
 - `php artisan list` now shows only the everyday Capell commands. The others are hidden and still run by name.
+- Showing the Users list no longer writes to the database. **Invite user** offers the default roles the site has, and a missing one is created when somebody is given it.
+- `capell:upgrade` moves your earlier admin role to Administrator with the permissions you left it, and creates a missing Author role that does not publish. Its output says when an Administrator role holds every default permission, and how to take some away.
 - Getting started is five pages: install, your first page, your theme, a widget and go live. The removed quickstart, tutorial and sales pages are folded into them or the guides.
 - Meta descriptions, JSON-LD, social descriptions and `llms.txt` text built from page content no longer include builder block type names or editor state such as widget instance ids.
 - Text pasted from Word keeps its lists as lists. A main heading in pasted text becomes a second-level one, and a message says how many pictures were not copied, instead of leaving them broken on the page.

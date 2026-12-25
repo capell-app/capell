@@ -163,10 +163,14 @@ final class PageScratchDraftPanel extends Component
             return;
         }
 
-        $deleted = $page->getConnection()->transaction(function () use ($draft, $page): int {
-            SiteAccess::current()->query($page::class)->whereKey($page->getKey())->lockForUpdate()->firstOrFail();
+        // Asked before the transaction starts, so that the lock is the first thing in it: see LockPageDraftAction.
+        $access = SiteAccess::current();
+        $lock = $access->query($page::class)->whereKey($page->getKey())->lockForUpdate();
 
-            return SiteAccess::current()->query(EditorScratchDraft::class)->whereKey($draft->id)->where('revision', $draft->revision)->where('content_hash', $draft->content_hash)->delete();
+        $deleted = $page->getConnection()->transaction(static function () use ($access, $draft, $lock): int {
+            $lock->firstOrFail();
+
+            return $access->query(EditorScratchDraft::class)->whereKey($draft->id)->where('revision', $draft->revision)->where('content_hash', $draft->content_hash)->delete();
         });
         unset($this->draft);
 

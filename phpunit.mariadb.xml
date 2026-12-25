@@ -29,6 +29,9 @@
     <testsuite name="MariaDBSaveSamePageConcurrency">
       <file>packages/admin/tests/MariaDB/SaveSamePageConcurrencyTest.php</file>
     </testsuite>
+    <testsuite name="MariaDBPageDraftFormConcurrency">
+      <file>packages/admin/tests/MariaDB/PageDraftFormConcurrencyTest.php</file>
+    </testsuite>
     <testsuite name="MariaDBAssetAttachmentKeys">
       <file>packages/core/tests/MariaDB/AssetAttachmentKeysTest.php</file>
     </testsuite>

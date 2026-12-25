@@ -95,6 +95,6 @@ Anonymous users, signed-in non-admin users, cached HTML, and static exports must
 
 - [Page Management](page-management.md) — hierarchy, URLs, publishing, draft previews
 - [Multi-site & Multi-lingual](multi-site-multi-lingual.md) — per-locale content and URLs
-- [Packages and extensions](../../../docs/packages/catalog.md) — Blog, Hero
+- [Packages and extensions](../../../docs/packages/catalog.md) — Blog, Layout Builder
 - [Extending Capell](extending-capell.md) — custom content types
 - [Render Hooks](../../frontend/docs/extending-render-hooks.md) — injecting UI into frontend components

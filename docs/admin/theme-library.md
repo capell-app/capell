@@ -16,7 +16,7 @@ _The full workflow keeps discovery, customisation, preview, and activation in on
 | Section          | Source                                                                          | What admins do                                                                                           |
 | ---------------- | ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
 | Installed themes | `themes` records plus registered package definitions                            | Customise, preview, and apply a theme instance.                                                          |
-| Available themes | registered `ThemeDefinitionData` entries without a matching `themes.key` record | Create the missing installed theme instance from the unified **Add theme** slide-over.                   |
+| Available themes | registered `ThemeDefinitionData` entries without a matching `themes.key` record | Create the missing theme with **New theme → Add installed package**.                                     |
 | Pending installs | Marketplace install intents when the Marketplace table exists                   | See that a theme install is still waiting for Composer/deployment work.                                  |
 | Diagnostics      | `ValidateThemeDefinitionAction` output                                          | Find missing renderer, preset, section, asset, preview image, and parent-theme problems before applying. |
 
@@ -32,11 +32,10 @@ Theme table images prefer package definition data. The admin card image fallback
 
 ## Add Themes
 
-Use **Add theme** for all new theme entry points:
+Use **New theme**. It offers two ways:
 
-- **Add my own theme** creates a custom installed theme record.
-- **Create from installed package** creates a theme from a registered package/local `ThemeDefinitionData`.
-- **Search marketplace** is reserved for Marketplace installs when that package is present.
+- **Create custom theme** creates a theme of your own.
+- **Add installed package** creates a theme from a package that is already installed, or from a local `ThemeDefinitionData`. For a theme that is not installed yet, the same panel points to the Marketplace.
 
 When you create a theme from a package definition, the first preset is automatically selected as the active preset, so the theme can be customised, previewed, and applied immediately. Creating a theme does not change any site; you still use **Apply theme** to activate it. Themes with diagnostics errors stay blocked until the missing parent, renderer, or preset problem is fixed.
 

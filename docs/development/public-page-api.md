@@ -43,7 +43,7 @@ Container filters are applied before element asset preload so `['main']` does no
 
 ## Layout Areas
 
-The public page body renders only Content Sections containers in the `main` area. Missing `meta.area` values are treated as `main` for compatibility with older layouts.
+The public page body renders only the containers in the `main` area. Missing `meta.area` values are treated as `main` for compatibility with older layouts.
 
 Theme chrome can render named areas explicitly. Optional chrome or Layout Builder packages can register and render `header`:
 

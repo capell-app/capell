@@ -4,7 +4,7 @@ This guide takes a new Laravel project to a branded Capell site with a custom pa
 
 ## Before you start
 
-You need PHP 8.4+, Composer, Node 20+ and SQLite. [Install Capell](install.md#requirements) lists the full requirements.
+You need PHP 8.4+, Composer, Node.js 20.19+ or 22.12+, and SQLite. [Install Capell](install.md#requirements) lists the full requirements.
 
 ## 1. Create the project
 
@@ -21,7 +21,7 @@ php artisan capell:install --site-type=agency
 php artisan serve
 ```
 
-`--site-type=agency` picks the Agency, multi-site type: Admin, Frontend, Layout Builder, the default theme, sample content, and its free recommended extensions, which include Form Builder. The install asks for the site name and your email, creates your account and builds the frontend. It ends with the site link and a one-time sign-in link for Admin at `http://localhost:8000/admin`. Keep port 8000 free, because the site is bound to `APP_URL`. To sign in again later, print a new link with `php artisan capell:user you@example.com`.
+`--site-type=agency` picks the Agency, multi-site type: Admin, Frontend, Layout Builder, the default theme and its free recommended extensions. The install asks only for your email, creates your account and builds the frontend. Add `--demo` for sample content; the install then asks a few more questions. It ends with the site link and a one-time sign-in link for Admin at `http://localhost:8000/admin`. Keep port 8000 free, because the site is bound to `APP_URL`. To sign in again later, print a new link with `php artisan capell:user you@example.com`.
 
 After you change theme templates, run `npm run build` to rebuild the stylesheet. `composer run dev` starts the server and the Vite watcher together.
 
@@ -43,7 +43,7 @@ Follow [Build your first page type](build-your-first-page-type.md). It adds a **
 
 ## 4. Edit and check the public page
 
-1. In Admin, open **Pages**, edit **Brand Sprint** and save it. Leave the read-only sample pages alone.
+1. In Admin, open **Pages**, edit **Brand Sprint** and save it.
 2. Open its address in a private browser window, or request it with no session:
 
 ```bash
@@ -54,7 +54,7 @@ The anonymous response is the proof. Admin showing the change only proves the sa
 
 ## 5. Accept enquiries
 
-The default mail driver is `log`, so messages appear in `storage/logs/laravel.log`. Configure a real mail transport before launch. For an enquiry form with spam filtering and a submissions inbox, use Form Builder. The `agency` site type adds it with its other recommended extensions. If `composer show capell-app/form-builder` finds nothing, install it:
+The default mail driver is `log`, so messages appear in `storage/logs/laravel.log`. Configure a real mail transport before launch. For an enquiry form with spam filtering and a submissions inbox, use Form Builder. If `composer show capell-app/form-builder` finds nothing, install it:
 
 ```bash
 composer require capell-app/form-builder

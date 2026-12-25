@@ -201,7 +201,7 @@ When preparation has not already completed, explicitly run `php artisan capell:f
 
 ### Recover missing frontend CSS
 
-Use a writable build environment with Node.js 20+ and the package manager selected by the application. First print the dependency and build plan without changing files:
+Use a writable build environment with Node.js 20.19+ or 22.12+ and the package manager selected by the application. First print the dependency and build plan without changing files:
 
 ```bash
 php artisan capell:frontend-after-install --no-interaction

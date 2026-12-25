@@ -17,7 +17,7 @@ Keep Voyager source tables available to the importer without loading Voyager PHP
 The dependency and preview steps below were run from the receiving application's
 root on disposable data using released Admin, Frontend and Installer v1.0.76,
 Laravel 13 and PHP 8.4. Both the source and receiving application used MariaDB
-10.11.19. Installation subsequently passed with the unreleased ownership and package-table naming fixes. Rollback is **not yet verified**.
+10.11.19. Installation subsequently passed with the migration ownership and table naming fixes released in v1.0.77. Rollback is **not yet verified**.
 
 First add `capell-app/admin` and `capell-app/frontend` to the application's Composer
 requirements at the compatible release you have selected. The rehearsal used
@@ -65,12 +65,9 @@ used the continuation below after resolving its installation prerequisites.
 
 ## Continue and check the receiving admin
 
-This rehearsal required the migration ownership and package table-naming changes
-in [Core PR 1094](https://github.com/capell-app/capell/pull/1094) and
-[Packages PR 1927](https://github.com/capell-app/capell-packages/pull/1927).
-Released v1.0.76 dependencies alone did not complete Voyager coexistence. Confirm
-that the build you use contains those changes; this result does not establish
-that an older release is ready to deploy.
+Use Capell 1.0.77 or later, with packages released since. Running beside Voyager
+needs the migration ownership and table naming changes that came with that
+release: v1.0.76 alone did not complete it.
 
 After changing the downloaded package set, refresh Capell's manifest cache:
 
