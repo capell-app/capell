@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Capell\Core\Listeners;
 
 use Capell\Core\Contracts\Pageable;
+use Capell\Core\Models\Page;
 use Capell\Core\Models\Translation;
+use Capell\Core\Support\Slug\HomePageAddress;
 use Capell\Core\Support\Slug\SlugGenerator;
 use Illuminate\Database\Eloquent\Model;
 
@@ -34,7 +36,9 @@ final class PageTranslationCreatingListener
         $slug = $translation->slug;
 
         if ($slug === null) {
-            $slug = SlugGenerator::slug($translation->title);
+            $slug = $page instanceof Page && HomePageAddress::isFor($page, (int) $translation->language_id)
+                ? HomePageAddress::SLUG
+                : SlugGenerator::slug($translation->title);
         }
 
         $meta['slug'] = $slug !== '/' ? trim($slug, '/') : $slug;

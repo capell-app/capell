@@ -72,6 +72,10 @@ class ValidateRedirectAction
         if (self::containsSpace($sourceUrl)) {
             $errors[] = (string) __('capell::message.redirect_source_has_space');
         }
+
+        if (str_contains($sourceUrl, '?')) {
+            $errors[] = (string) __('capell::message.redirect_source_has_question_mark');
+        }
     }
 
     /**

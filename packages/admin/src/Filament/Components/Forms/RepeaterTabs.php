@@ -210,6 +210,17 @@ class RepeaterTabs extends Repeater
         ];
     }
 
+    /**
+     * What a new tab starts with besides its language.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    public function withStartingValues(array $data): array
+    {
+        return $data;
+    }
+
     public function getParentComponent(): ?Component
     {
         return $this->getContainer()->getParentComponent();
@@ -295,7 +306,7 @@ class RepeaterTabs extends Repeater
             ->groupedIcon(fn (array $arguments): string => $arguments['icon'] ?? 'heroicon-s-plus')
             ->size(Size::Small)
             ->action(function (RepeaterTabs $component, array $arguments): void {
-                $data = $component->resolveAddActionData($arguments);
+                $data = $component->withStartingValues($component->resolveAddActionData($arguments));
 
                 $state = (array) $component->getState();
 
@@ -361,9 +372,9 @@ class RepeaterTabs extends Repeater
                 $livewire = $component->getLivewire();
 
                 foreach ($languages as $language) {
-                    $data = [
+                    $data = $component->withStartingValues([
                         'language_id' => $language['id'],
-                    ];
+                    ]);
 
                     if ($component->callBeforeAddAction($state, $data) === false) {
                         return;

@@ -49,6 +49,7 @@ return [
     'redirect_loop_detected' => 'This redirect would create a loop.',
     'redirect_self_redirect' => 'The source and target URLs must be different.',
     'redirect_source_empty' => 'Enter a source URL.',
+    'redirect_source_has_question_mark' => 'The source URL cannot contain a question mark, because only the part before it is compared. Leave out the question mark and what follows it.',
     'redirect_source_has_space' => 'The source URL cannot contain a space. Type %20 where the space goes.',
     'redirect_source_must_start_with_slash' => 'The source URL must start with a slash.',
     'redirect_target_empty' => 'Enter a target URL.',

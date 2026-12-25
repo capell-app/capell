@@ -110,6 +110,26 @@ final class ResolvePublicPageRequestAction
         return $this->missingPage($input, $wildcardResolution->attemptedWildcard);
     }
 
+    /** The redirect made for exactly this path, for an address where no page can be. */
+    public function redirectOnly(PublicPageResolutionInputData $input): ?RedirectResponse
+    {
+        $remembered = 'redirect:' . $input->url;
+
+        if (PublicUrlMissCache::knowsMiss($input->site, $input->language, $remembered)) {
+            return null;
+        }
+
+        $redirect = $this->resolveRedirect($input->site, $input->language, $input->url, null);
+
+        if ($redirect instanceof RedirectResponse && ! $this->leadsBack($input, $redirect)) {
+            return $redirect;
+        }
+
+        PublicUrlMissCache::rememberMiss($input->site, $input->language, $remembered);
+
+        return null;
+    }
+
     private function isAnswer(PageResolutionData $resolution): bool
     {
         return $resolution->page instanceof Pageable || $resolution->redirect instanceof RedirectResponse;
