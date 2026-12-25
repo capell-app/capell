@@ -82,6 +82,38 @@ it('ignores non string translation meta values in the public head', function ():
         ->and($html)->not->toContain('Array');
 });
 
+it('prints a description made from the page text once coded, and keeps a spelled-out tag harmless', function (string $content, string $expected): void {
+    $language = Language::factory()->createOne();
+    $site = Site::factory()->language($language)->theme(Theme::factory()->defaultMeta()->create())->withTranslations($language)->create();
+    $page = Page::factory()->site($site)->withTranslations($language, ['content' => $content, 'meta' => []])->create();
+    $site->load(['language', 'siteDomain', 'siteDomains', 'translation', 'theme']);
+    $page->load(['pageUrl', 'pageUrls.language', 'pageUrls.siteDomain', 'translation', 'layout']);
+    $resourcePlan = new FrontendResourcePlanData([], [], [], [], [], [], [], hash('sha256', 'empty'));
+
+    Frontend::swap(new FrontendContext(
+        site: $site,
+        language: $language,
+        page: $page,
+        layout: $page->layout,
+        theme: $site->theme,
+        params: [
+            'resourcePlan' => $resourcePlan,
+            'runtimeManifest' => FrontendRuntimeManifestData::forRenderingStrategy(RenderingStrategyEnum::BladeOnly),
+        ],
+        slug: null,
+    ));
+
+    $html = Blade::render('<x-capell::app.head :livewire-enabled="false" :resource-plan="$resourcePlan" />', ['resourcePlan' => $resourcePlan]);
+    preg_match_all('/<meta\s+(?:name|property)="(description|og:description|twitter:description)"\s+content="([^"]*)"/', $html, $found);
+
+    expect(array_combine($found[1], $found[2]))->toEqualCanonicalizing(array_fill_keys(['description', 'og:description', 'twitter:description'], $expected))
+        ->and($html)->not->toContain('&amp;amp;')
+        ->and($html)->not->toContain('<script>alert');
+})->with([
+    'an ampersand' => ['<p>Hollin &amp; Rudge fit stoves.</p>', 'Hollin &amp; Rudge fit stoves.'],
+    'a tag in words' => ['<p>Write &lt;script&gt;alert(1)&lt;/script&gt; "here".</p>', 'Write alert(1) &quot;here&quot;.'],
+]);
+
 it('renders static theme css assets without requiring a vite manifest entry', function (): void {
     $language = Language::factory()->createOne();
     $theme = Theme::factory()->defaultMeta()->create();

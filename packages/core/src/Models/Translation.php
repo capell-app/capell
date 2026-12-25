@@ -305,7 +305,7 @@ class Translation extends Model implements HasMedia, HasMediaContract, Userstamp
                 return $description;
             }
 
-            return ExtractTextContentAction::run($this->content, 120) ?? '';
+            return ExtractTextContentAction::run($this->content, 120, decode: true) ?? '';
         });
     }
 
@@ -359,7 +359,7 @@ class Translation extends Model implements HasMedia, HasMediaContract, Userstamp
         $content = $this->content;
 
         if (! is_array($content)) {
-            return ExtractTextContentAction::run($content);
+            return ExtractTextContentAction::run($content, decode: true);
         }
 
         $contentValues = array_map(
@@ -373,6 +373,6 @@ class Translation extends Model implements HasMedia, HasMediaContract, Userstamp
             $content,
         );
 
-        return ExtractTextContentAction::run($contentValues);
+        return ExtractTextContentAction::run($contentValues, decode: true);
     }
 }

@@ -7,6 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- A description or summary made from the text of a page holds the characters themselves. "Hollin & Rudge" could appear as `Hollin &amp; Rudge` in search results and shared links.
 - A box in the admin that refuses something says why. **Send invitation** stayed open without a word when the address already had an account. A message now stands under the field it is about, and appears as a notice when the box has no such field, in every screen and in those of extensions.
 - **Footer copy** on the Site screen changes the line visitors see at the bottom of every page, for each language. The old box saved words that no page read; they stay stored, and the new box names them. The installer writes `© :year :name`, so the line follows the name, and an upgrade changes a stored line only when it is exactly the one the installer wrote. Saving the Site screen also keeps stored details that it has no box for; it removed them.
 - On MariaDB 11.6.2 and newer, what you type in the page form is kept when a colleague saves the same draft at the same moment, and the form names the colleague. It only said that the page may not be saved completely. Deleting a recovered copy at such a moment no longer ends in an error page.
