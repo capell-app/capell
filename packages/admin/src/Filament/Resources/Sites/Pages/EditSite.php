@@ -185,7 +185,14 @@ class EditSite extends EditRecord
     #[Override]
     protected function mutateFormDataBeforeSave(array $data): array
     {
-        return $this->fixFormDataWithMediaInsideState($data);
+        $stored = is_array($this->record->meta) ? $this->record->meta : [];
+        $typed = is_array($data['meta'] ?? null) ? $data['meta'] : [];
+        $data = $this->fixFormDataWithMediaInsideState($data);
+
+        // The form holds a part of what is stored with a site. What it has no box for stays as it was.
+        $data['meta'] = [...array_diff_key($stored, $typed), ...(is_array($data['meta'] ?? null) ? $data['meta'] : [])];
+
+        return $data;
     }
 
     protected function afterSave(): void

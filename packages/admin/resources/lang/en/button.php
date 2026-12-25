@@ -50,6 +50,7 @@ return [
     'delete' => 'Delete',
     'disable_extension' => 'Disable extension',
     'dismiss' => 'Dismiss',
+    'forget_these_words' => 'Forget these words',
     'download' => 'Download',
     'done' => 'Done',
     'edit' => 'Edit',
