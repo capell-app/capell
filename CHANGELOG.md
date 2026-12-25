@@ -9,6 +9,7 @@ the `Update Changelog` workflow.
 
 - Saving a site, language, layout or page type in the admin keeps what an extension stored with it. Settings the form has no box for were removed. A box you empty is still emptied.
 - A site set up on an earlier release gets its own name in the browser tab and search results with the update, and a page you let search engines find is found, also where only its text still carried the old mark. **Publish site** keeps the name you gave the home page, and setup refuses two phone numbers in one line instead of dialling them as one.
+- For contributors: `composer rector:check` with a base branch set reads the branch's own files when its last commit merged main in. It read only what main brought.
 - What you type in the page editor is kept while the database is busy. The save is tried again a few times. If that does not help, the editor says that the page was not published, your words stay in the box and in your draft, and it goes on trying to keep them. "Published" is said only for what visitors see, and the message goes once you type on.
 - "Not saved" on a site, layout, media or settings form goes once that form is saved. It stayed until somebody closed it.
 - Words typed in a language you just added stay when the first save of that language comes back. The ones typed during that save were lost.
