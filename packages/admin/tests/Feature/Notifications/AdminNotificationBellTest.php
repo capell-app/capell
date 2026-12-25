@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Capell\Admin\Filament\Pages\CapellDashboard;
 use Capell\Admin\Support\Notifications\NotificationBell;
+use Capell\Core\Actions\Notifications\StoreNotificationDataAsJsonAction;
 use Capell\Core\Models\Site;
 use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Fixtures\Models\UserWithoutNotifications;
@@ -38,6 +39,8 @@ function createNotificationsTable(string $data = 'text'): void
         $table->timestamp('read_at')->nullable();
         $table->timestamps();
     });
+    // What Capell does after migrations: PostgreSQL can read inside the data only as JSON.
+    StoreNotificationDataAsJsonAction::run();
 }
 
 it('shows the notification bell in the admin, with a package alert sent to the admin', function (): void {

@@ -304,7 +304,8 @@ class Site extends Model implements Blueprintable, Defaultable, HasMedia, HasMed
     {
         return $this->hasOne(SiteDomain::class)
             ->ofMany(
-                ['default' => 'max'],
+                // Every row the closure leaves is a default, so the newest one wins. PostgreSQL has no max() of a boolean.
+                ['id' => 'max'],
                 /**
                  * @param  Builder<SiteDomain>  $query
                  */

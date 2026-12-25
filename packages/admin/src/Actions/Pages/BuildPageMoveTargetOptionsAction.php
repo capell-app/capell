@@ -27,7 +27,7 @@ final class BuildPageMoveTargetOptionsAction
         $siteIds = $pages->pluck('site_id')->unique()->all();
         $targets = SiteAccess::forActor($actor)->query(Page::class)
             ->whereIn('site_id', $siteIds)
-            ->where('name', 'like', '%' . $search . '%')
+            ->whereLike('name', '%' . $search . '%')
             ->orderBy('name')
             ->cursor();
 

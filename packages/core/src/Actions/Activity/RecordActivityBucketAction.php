@@ -80,12 +80,14 @@ final class RecordActivityBucketAction
                 $updatedAtColumn,
             ),
             default => sprintf(
-                'insert into %s (%s) values (%s) on conflict (%s) do update set %s = %s + 1, %s = excluded.%s',
+                'insert into %s (%s) values (%s) on conflict (%s) do update set %s = %s.%s + 1, %s = excluded.%s',
                 $table,
                 $columns,
                 $placeholders,
                 $identity,
                 $countColumn,
+                // PostgreSQL cannot tell the stored count from the offered one unless it is named with its table.
+                $table,
                 $countColumn,
                 $updatedAtColumn,
                 $updatedAtColumn,

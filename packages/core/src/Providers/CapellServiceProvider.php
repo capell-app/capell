@@ -14,6 +14,7 @@ use Capell\Core\Actions\HostMonitor\CatchUpDeferredTasksAction;
 use Capell\Core\Actions\HostMonitor\PruneHostLoadRollupsAction;
 use Capell\Core\Actions\HostMonitor\RecordHostSampleAction;
 use Capell\Core\Actions\HostMonitor\RollUpHostLoadAction;
+use Capell\Core\Actions\Notifications\StoreNotificationDataAsJsonAction;
 use Capell\Core\Actions\RegisterModelMorphMapAction;
 use Capell\Core\Actions\ResolvePublicPageableMorphTypesAction;
 use Capell\Core\Actions\Translations\HydratePageLanguagesAction;
@@ -463,6 +464,18 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
             // The cache manager probes a cache table on its own connection itself.
             if (app()->resolved(CapellCacheManager::class)) {
                 resolve(CapellCacheManager::class)->flushLocalCache();
+            }
+        });
+        $this->app->scoped(StoreNotificationDataAsJsonAction::class);
+        $ownConnection = config('database.default');
+        Event::listen(MigrationsEnded::class, static function (MigrationsEnded $event) use ($ownConnection): void {
+            // `migrate --database=other` makes the other connection the default while it runs.
+            // With a direct connection beside a pooled one, Laravel migrates on `<name>::direct`.
+            $migrating = resolve('migrator')->getConnection();
+            $isOwnConnection = $migrating === null || Str::before($migrating, '::') === $ownConnection;
+
+            if ($event->method === 'up' && $isOwnConnection && ! ($event->options['pretend'] ?? false)) {
+                StoreNotificationDataAsJsonAction::run();
             }
         });
         $this->app->scoped(ProjectBuildArtifactHandlerRegistry::class);

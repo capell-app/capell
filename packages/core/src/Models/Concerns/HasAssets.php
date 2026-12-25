@@ -7,6 +7,7 @@ namespace Capell\Core\Models\Concerns;
 use Capell\Core\Data\AssetData;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\AssetAttachment;
+use Capell\Core\Support\Database\Relations\HasManyByTextKey;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -20,7 +21,7 @@ trait HasAssets
      */
     public function assets(): HasMany
     {
-        return $this->hasMany(AssetAttachment::class, 'related_id')
+        return $this->attachmentsBy('related_id')
             ->where('related_type', $this->getMorphClass());
     }
 
@@ -29,7 +30,7 @@ trait HasAssets
      */
     public function assetRelations(): HasMany
     {
-        return $this->hasMany(AssetAttachment::class, 'asset_id')
+        return $this->attachmentsBy('asset_id')
             ->where('asset_type', $this->getMorphClass());
     }
 
@@ -60,5 +61,13 @@ trait HasAssets
 
             return $relation;
         });
+    }
+
+    /** @return HasManyByTextKey<AssetAttachment, $this> */
+    private function attachmentsBy(string $foreignKey): HasManyByTextKey
+    {
+        $attachment = $this->newRelatedInstance(AssetAttachment::class);
+
+        return new HasManyByTextKey($attachment->newQuery(), $this, $attachment->qualifyColumn($foreignKey), $this->getKeyName());
     }
 }
