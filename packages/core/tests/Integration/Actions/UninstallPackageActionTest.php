@@ -386,7 +386,7 @@ it('blocks trusted package uninstall when installed dependents exist', function 
     CapellCore::markPackageInstalled('vendor/marketplace-dependent');
 
     expect(fn (): null => UninstallPackageAction::run(CapellCore::getPackage('capell-app/marketplace')))
-        ->toThrow(Exception::class, 'cannot be uninstalled because the following installed plugin(s) depend on it: vendor/marketplace-dependent.');
+        ->toThrow(Exception::class, 'cannot be uninstalled because these installed extensions need it: vendor/marketplace-dependent.');
 });
 
 it('can disable a package without uninstalling it', function (): void {
@@ -511,7 +511,7 @@ it('fails if dependents exist', function (): void {
     );
 
     expect(fn () => UninstallPackageAction::run($package))
-        ->toThrow(Exception::class, 'cannot be uninstalled because the following installed plugin(s) depend on it: dependent/package.');
+        ->toThrow(Exception::class, 'cannot be uninstalled because these installed extensions need it: dependent/package.');
 });
 
 it('leaves the removal ungated for an operator-triggered uninstall', function (): void {
