@@ -79,8 +79,7 @@ final class RunCapellUpgradeAction
         // Workers keep the code they started with. One left from before the upgrade must not run old jobs on new data,
         // so each ends after its current job, and its process manager starts it again.
         if (! $options->dryRun) {
-            RestartQueueWorkersAction::run();
-            $io->info('Queue workers will restart after their current job, so they run the new code.');
+            $this->restartQueueWorkers($io, announce: true);
         }
 
         $doMigrations = ! $options->skipMigrations && ! $options->onlySteps;
@@ -142,7 +141,7 @@ final class RunCapellUpgradeAction
 
         // Again at the end: a worker that came back during the upgrade started on settings and tables half changed.
         if (! $options->dryRun) {
-            RestartQueueWorkersAction::run();
+            $this->restartQueueWorkers($io, announce: false);
         }
 
         $io->newLine();
@@ -150,6 +149,25 @@ final class RunCapellUpgradeAction
         $io->info($options->dryRun ? 'Dry run complete — no changes were made.' : 'Upgrade complete!');
 
         return Command::SUCCESS;
+    }
+
+    /**
+     * The signal helps; it is not a step. A cache that cannot be written must
+     * not stop an upgrade before it starts, nor fail one that has finished.
+     */
+    private function restartQueueWorkers(UpgradePipelineIo $io, bool $announce): void
+    {
+        try {
+            RestartQueueWorkersAction::run();
+        } catch (Throwable $throwable) {
+            $io->warn('Queue workers could not be told to restart: ' . $throwable->getMessage() . ' Restart them yourself when the upgrade has ended.');
+
+            return;
+        }
+
+        if ($announce) {
+            $io->info('Queue workers were told to stop after their current job. Supervisor, systemd or Horizon starts them again with the new code; start a worker you run by hand again yourself.');
+        }
     }
 
     private function printHeader(UpgradeRunOptions $options, UpgradePipelineIo $io): void

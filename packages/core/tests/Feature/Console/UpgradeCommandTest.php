@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Core\Tests\Feature\Console;
 
 use Capell\Core\Actions\Install\FindTableCollisionsAction;
+use Capell\Core\Actions\RuntimeRefresh\RestartQueueWorkersAction;
 use Capell\Core\Actions\Upgrade\ReadLatestInstalledVersionsAction;
 use Capell\Core\Actions\Upgrade\ResolveAdminViewDirectoryAction;
 use Capell\Core\Actions\Upgrade\ResolveInstalledComposerVersionsAction;
@@ -22,12 +23,15 @@ use Capell\Core\Tests\Feature\Console\Fixtures\ReportOnlyMutatingStep;
 use Capell\Core\Tests\Support\HostMigrationIsolation;
 use Composer\InstalledVersions;
 use Illuminate\Console\Command;
+use Illuminate\Contracts\Cache\Repository;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Schema;
+use Mockery;
+use RuntimeException;
 
 beforeEach(function (): void {
     $this->beforeApplicationDestroyed(HostMigrationIsolation::setUp(app()));
@@ -79,6 +83,16 @@ it('restarts queue workers before anything changes and again when the upgrade en
 
     expect($signalDuringUpgrade)->toBeInt()
         ->and(Cache::get('illuminate:queue:restart'))->toBeInt();
+});
+
+it('finishes the upgrade when the restart signal cannot be written', function (): void {
+    $cache = Mockery::mock(Repository::class);
+    $cache->shouldReceive('forever')->twice()->andThrow(new RuntimeException('The cache cannot be written.'));
+    app()->instance(RestartQueueWorkersAction::class, new RestartQueueWorkersAction($cache));
+
+    artisanCommand('capell:upgrade', ['--force' => true, '--no-clear-cache' => true])
+        ->expectsOutputToContain('could not be told to restart')
+        ->assertSuccessful();
 });
 
 it('leaves queue workers alone in a dry run', function (): void {
