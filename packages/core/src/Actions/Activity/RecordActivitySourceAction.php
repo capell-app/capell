@@ -58,12 +58,14 @@ final class RecordActivitySourceAction
                 $countColumn,
             ),
             default => sprintf(
-                'insert into %s (%s) values (%s) on conflict (%s) do update set %s = %s + 1',
+                'insert into %s (%s) values (%s) on conflict (%s) do update set %s = %s.%s + 1',
                 $table,
                 $wrap(['site_id', 'language', 'day', 'source_type', 'source_key', 'count']),
                 $placeholders,
                 $wrap(['site_id', 'language', 'day', 'source_type', 'source_key']),
                 $countColumn,
+                // PostgreSQL cannot tell the stored count from the offered one unless it is named with its table.
+                $table,
                 $countColumn,
             ),
         };

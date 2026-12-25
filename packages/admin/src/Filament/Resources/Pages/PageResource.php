@@ -39,7 +39,6 @@ use Capell\Admin\Support\DatabaseUrlExpression;
 use Capell\Admin\Support\Search\AppliesNameSearchRelevance;
 use Capell\Core\Actions\GetNameFromTranslationsAction;
 use Capell\Core\Contracts\Pageable;
-use Capell\Core\Data\Database\SqlFragment;
 use Capell\Core\Enums\BlueprintGroupEnum;
 use Capell\Core\Enums\BlueprintSubjectEnum;
 use Capell\Core\Enums\PublishVisibilityStateEnum;
@@ -380,7 +379,7 @@ class PageResource extends SiteScopedResource implements DeclaresListKit, Valida
         /** @var class-string<Site> $model */
         $model = Site::class;
 
-        $site = is_scalar($siteId) ? SiteAccess::current()->query($model)->find($siteId) : null;
+        $site = is_numeric($siteId) ? SiteAccess::current()->query($model)->find($siteId) : null;
         if (! $site instanceof Site) {
             $site = SiteAccess::current()->query($model)->default()->first();
         }
@@ -466,7 +465,7 @@ class PageResource extends SiteScopedResource implements DeclaresListKit, Valida
     {
         $query->orWhereHas(
             'pageUrl',
-            fn (BuilderContract $query): BuilderContract => $query->where('url', 'like', sprintf('%%%s%%', $search))
+            fn (BuilderContract $query): BuilderContract => $query->whereLike('url', sprintf('%%%s%%', $search))
                 ->orWhereHas(
                     'site',
                     fn (BuilderContract $query): BuilderContract => $query->whereHas(
@@ -486,8 +485,7 @@ class PageResource extends SiteScopedResource implements DeclaresListKit, Valida
 
         $query->whereColumn(TableName::resolve('site_domains') . '.language_id', TableName::resolve('page_urls') . '.language_id');
 
-        new SqlFragment($url->sql . ' LIKE ?', [...$url->bindings, sprintf('%%%s%%', $search)])
-            ->applyWhere($query->getQuery());
+        $url->applyWhereLike($query->getQuery(), sprintf('%%%s%%', $search));
 
         return $query;
     }

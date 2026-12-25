@@ -136,9 +136,8 @@ class SiteDomainsTable implements TableConfigurator
      */
     protected static function applyFullUrlSearch(Builder $query, string $search): Builder
     {
-        return $query->where(
+        return $query->whereLike(
             DatabaseUrlExpression::siteDomain(),
-            'like',
             sprintf('%%%s%%', $search),
         );
     }

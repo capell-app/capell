@@ -263,6 +263,16 @@ process contracts. MariaDB is a separate service and platform assertion rather
 than an alias for the MySQL cell. PostgreSQL-specific executable assertions run in
 the PostgreSQL cell.
 
+The group includes `DatabaseFamilyQueriesTest` (Core) and `DatabaseFamilyAdminScreensTest`
+(Admin), which open every admin list and run the queries PostgreSQL is stricter about.
+When a query works on one database and fails on another, add its test to one of them:
+the ordinary suites run on SQLite and MySQL only.
+
+The suites build their schema from migrations. `scripts/verify-postgresql-install.sh` runs the
+real installer instead: it installs into a fresh Laravel app on PostgreSQL 16, opens every admin
+screen, publishes a page and reads it as a visitor. Run it by hand against an empty database after
+a change to the installer, a migration or a query; the script names the variables it needs.
+
 Run one exact committed-head cell locally with:
 
 ```bash
