@@ -10,6 +10,7 @@ use Capell\Admin\Enums\PublishPanelStatusEnum;
 use Capell\Admin\Filament\Livewire\PublishStatusPanel;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Support\Pages\PagePublishSentinel;
+use Capell\Core\Enums\PublishVisibilityStateEnum;
 use Capell\Core\EventSourcing\Enums\PageWorkflowStatus;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageWorkflowState;
@@ -148,6 +149,22 @@ it('schedules a future publish via the schedulePublish action', function (): voi
     panelFor($page)->callAction('schedulePublish', ['publish_at' => $when->toDateTimeString()]);
 
     expect($page->fresh()->visible_from?->isFuture())->toBeTrue();
+});
+
+it('brings an unpublished page back on a chosen day', function (): void {
+    test()->actingAsAdmin();
+    $page = Page::factory()->create(['visible_from' => now()->subWeek(), 'visible_until' => now()->subDay()]);
+    $when = now()->addWeek()->startOfMinute();
+
+    panelFor($page)
+        ->assertSee(__('capell-admin::publish_panel.set_date'))
+        ->callAction('schedulePublish', ['publish_at' => $when->toDateTimeString()]);
+
+    $page->refresh();
+
+    expect($page->publishVisibilityState())->toBe(PublishVisibilityStateEnum::scheduled)
+        ->and($page->visible_from?->toDateTimeString())->toBe($when->toDateTimeString())
+        ->and($page->visible_until)->toBeNull();
 });
 
 it('reverts to draft via the revertToDraft action', function (): void {
