@@ -7,6 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- The buttons at the top of the page editor stay where they are while a draft is saved. "Saving" and "Draft saved, not live" stood in front of them and pushed Publish aside, so a click could land on the arrow next to it. They come after the buttons now and keep their place. The notice that you are looking at a draft is shown for a draft that was there when you opened the page, or that holds somebody else's changes. It no longer appears the moment you start a draft, which moved the form down while you typed.
 - What you type in the page editor is kept while the database is busy. The save is tried again a few times. If that does not help, the editor says that the page was not published, your words stay in the box and in your draft, and it goes on trying to keep them. "Published" is said only for what visitors see, and the message goes once you type on.
 - "Not saved" on a site, layout, media or settings form goes once that form is saved. It stayed until somebody closed it.
 - Words typed in a language you just added stay when the first save of that language comes back. The ones typed during that save were lost.

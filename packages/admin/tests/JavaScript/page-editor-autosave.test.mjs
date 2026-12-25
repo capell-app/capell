@@ -316,3 +316,10 @@ test('something newer that waits is kept, also when the refused words were publi
     page.wait()
     assert.equal(page.$wire.saves, 1)
 })
+
+test('a message that is not shown keeps its place, so the buttons beside it stay where they are', () => {
+    const messages = view.slice(view.indexOf('role="status"'))
+    assert.doesNotMatch(messages, /x-show|x-cloak/)
+    assert.equal(messages.match(/<span/g).length, 4)
+    assert.equal(messages.match(/class="invisible"/g).length, 4)
+})
