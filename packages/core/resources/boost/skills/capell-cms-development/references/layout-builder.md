@@ -10,7 +10,7 @@
 - [Widget Assets](#widget-assets)
 - [Sections](#sections)
 - [Frontend Rendering Path](#frontend-rendering-path)
-- [Block Library Fallback](#block-library-fallback)
+- [Without LayoutBuilder](#without-layoutbuilder)
 
 ## Package Names
 
@@ -136,6 +136,6 @@ Sections are reusable content records and can be nested. Create a blueprint with
 
 When debugging missing content, check page layout, container key, widget key, occurrence, widget status, component view existence, then page-specific `widget_assets`.
 
-## Block Library Fallback
+## Without LayoutBuilder
 
-When LayoutBuilder is absent, use `capell-app/block-library` for reusable content blocks. It stores reusable content records and can integrate with LayoutBuilder later. Do not invent a parallel widget table in the app.
+Reusable sections, most content blocks and the public rendering of every content block are part of LayoutBuilder. When it is absent, do not switch a page to blocks: its body would be empty on the public page. Keep the words in the page's translations and its own fields, and lay them out in Blade. Do not invent a parallel widget table in the app.

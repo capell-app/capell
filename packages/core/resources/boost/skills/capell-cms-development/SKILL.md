@@ -11,14 +11,14 @@ Use this for application-level Capell work: converting static routes and views i
 
 1. Run Laravel Boost `application_info` and a version-specific `search_docs` before changing code.
 2. List installed Capell packages with `composer show 'capell-app/*'` and Capell commands with `php artisan list --raw | grep '^capell'`. Read the installed source under `vendor/capell-app/` when a package's docs are missing.
-3. Inspect the schema with Boost `database_schema`. Do not assume LayoutBuilder, Block Library or other package tables exist.
+3. Inspect the schema with Boost `database_schema`. Do not assume LayoutBuilder or other package tables exist.
 4. Preserve routes that are not pages: authentication, dashboards, webhooks, checkout and API endpoints.
 
 ## Decision path
 
 - **LayoutBuilder installed:** seed `Blueprint` and `Widget`, update `Layout::$containers`, attach widgets with `AddWidgetToLayoutContainerAction`, and create `WidgetAsset` rows for page-specific or shared content.
 - **LayoutBuilder absent but acceptable:** add the required Capell packages, run their install commands and migrations, then seed CMS data.
-- **LayoutBuilder absent and should stay absent:** use custom Blade components, Block Library content, render hooks, page type schemas or ordinary Blade composition.
+- **LayoutBuilder absent and should stay absent:** use custom Blade components, render hooks, page type schemas or ordinary Blade composition.
 - **Static Blade conversion:** move public copy, media and configuration into translations, sections, widget assets, content blocks or lang files. Templates render data and hold no final copy.
 
 ## Stable keys
