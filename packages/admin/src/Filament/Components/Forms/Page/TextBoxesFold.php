@@ -34,7 +34,7 @@ final class TextBoxesFold
                     || value.replace(/<[^>]*>/g, '').replace(/&(nbsp|#160|#xA0);|[\s\u00A0\u200B\uFEFF]/gi, '') !== '';
             }
 
-            if (value === null || typeof value !== 'object' || Object.keys(value).length === 0) {
+            if (typeof value !== 'object' || Object.keys(value ?? {}).length === 0) {
                 return false;
             }
 
