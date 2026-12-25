@@ -192,7 +192,10 @@ final class EventSourcedHistoryRelationManager extends RelationManager
     private function summaryFor(PageRevision $record): string
     {
         if ($record->is_rollback) {
-            return (string) __('capell-admin::event-sourcing.rollback_summary', ['version' => $record->version]);
+            // The row has the number of the restore itself. The version it put back is in the event it recorded.
+            return (string) __('capell-admin::event-sourcing.rollback_summary', [
+                'version' => resolve(RollbackService::class)->activeContentVersion($record->page_uuid, $record->version),
+            ]);
         }
 
         if ($record->label !== null) {

@@ -39,8 +39,12 @@ final class ChangedValue
         'meta.logo_inverted_id' => Media::class,
     ];
 
-    /** Tags that show something without holding words. */
-    private const string SHOWS_WITHOUT_WORDS = '<img><video><audio><iframe><embed><object><svg><hr><input>';
+    /**
+     * Markup that holds words and nothing else, so that it is nothing without them: paragraphs, headings, lists and
+     * line breaks, whatever their alignment. Any other tag shows, loads or links to something without a word in it,
+     * and so does one that is told more, such as an address.
+     */
+    private const string HOLDS_ONLY_WORDS = '~^(?:[\s\x{00A0}]++|&(?:nbsp|\#0*160|\#x0*a0);|</?(?:p|br|div|span|h[1-6]|ul|ol|li|blockquote|strong|em|b|i|u|s)(?:\s+(?:class|style|dir|lang)="[^"]*")*\s*/?>)*+$~iu';
 
     /** @var array<string, string> */
     private array $recordNames = [];
@@ -62,8 +66,7 @@ final class ChangedValue
             return true;
         }
 
-        return str_starts_with($text, '<')
-            && trim(html_entity_decode(strip_tags($text, self::SHOWS_WITHOUT_WORDS)), " \n\r\t\v\0\u{00A0}") === '';
+        return str_starts_with($text, '<') && preg_match(self::HOLDS_ONLY_WORDS, $text) === 1;
     }
 
     public function isSame(mixed $before, mixed $after): bool

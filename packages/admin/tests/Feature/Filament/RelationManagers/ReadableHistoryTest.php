@@ -3,10 +3,13 @@
 declare(strict_types=1);
 
 use Capell\Admin\Contracts\Activity\NamesChangedFields;
+use Capell\Admin\Data\Activity\ActivityChangedFieldData;
 use Capell\Admin\Filament\RelationManagers\ActivityHistoryRelationManager;
 use Capell\Admin\Filament\RelationManagers\EventSourcedHistoryRelationManager;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Filament\Resources\Sites\Pages\EditSite;
+use Capell\Admin\Support\Activity\Readable\ChangedValue;
+use Capell\Admin\Support\Activity\Readable\ReadableChanges;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageRevision;
@@ -230,4 +233,40 @@ it('reads a change to a site the same way', function (): void {
     expect($changes)->toContain(__('capell-admin::form.name'), 'Harbour', __('capell-admin::form.phone'), '05678')
         ->and(substr_count($changes, 'data-change'))->toBe(2)
         ->and($html)->not->toContain('Fax');
+});
+
+it('does not take markup without words for nothing when it loads, links to or is told something', function (string $markup): void {
+    $value = resolve(ChangedValue::class);
+
+    expect($value->isEmpty($markup))->toBeFalse()
+        ->and($value->isSame('<p></p>', $markup))->toBeFalse();
+})->with([
+    'a script from an address' => ['<script src="https://one.example/a.js"></script>'],
+    'a tag for the head of the page' => ['<meta name="robots" content="noindex">'],
+    'a block that is told an address' => ['<div data-url="https://one.example/book"></div>'],
+    'a link round nothing' => ['<p><a href="https://one.example"></a></p>'],
+    'a picture' => ['<p><img src="/storage/harbour.jpg" alt=""></p>'],
+]);
+
+it('still takes paragraphs without words for nothing, whatever their alignment', function (string $markup): void {
+    expect(resolve(ChangedValue::class)->isEmpty($markup))->toBeTrue();
+})->with([
+    'an empty paragraph' => ['<p></p>'],
+    'a line break' => ['<p><br /></p>'],
+    'a centred space' => ['<p style="text-align: center">&nbsp;</p>'],
+    'a heading and a list' => ['<h2></h2> <ul><li></li></ul>'],
+]);
+
+it('does not call it a change when the same categories keep their order under other numbers', function (): void {
+    $fields = [new ActivityChangedFieldData(
+        path: 'terms',
+        beforeValue: [['term_id' => 5, 'position' => 0]],
+        afterValue: [['term_id' => 5, 'position' => 1]],
+        status: 'changed',
+        reversible: true,
+    )];
+
+    $readable = resolve(ReadableChanges::class)->from($fields, Page::class);
+
+    expect($readable->changes)->toBe([])->and($readable->technical)->toBe([]);
 });

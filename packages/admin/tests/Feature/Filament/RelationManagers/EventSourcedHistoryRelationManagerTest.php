@@ -278,6 +278,30 @@ it('labels normal saves as Edit and rollbacks as Restore', function (): void {
         ->assertSee(__('capell-admin::event-sourcing.type_restore'));
 });
 
+it('names the version that was restored on the row of the restore, not the number of that row', function (): void {
+    $page = Page::factory()->createOne();
+    $translation = Translation::factory()->translatable($page)->language(Language::factory()->createOne())
+        ->create(['title' => 'First', 'content' => '<p>first</p>']);
+    recordPageRevisionForRm($page);
+    $firstVersion = resolve(RollbackService::class)->currentVersion($page->uuid);
+
+    $translation->forceFill(['title' => 'Second', 'content' => '<p>second</p>'])->save();
+    recordPageRevisionForRm($page);
+
+    ApplyRollbackAction::run($page->fresh(), $firstVersion);
+    $restore = PageRevision::query()->where('page_uuid', $page->uuid)->where('is_rollback', true)->sole();
+
+    expect($restore->version)->not->toBe($firstVersion);
+
+    Livewire::test(EventSourcedHistoryRelationManager::class, [
+        'ownerRecord' => $page->fresh(),
+        'pageClass' => EditPage::class,
+    ])
+        ->assertSuccessful()
+        ->assertSee(__('capell-admin::event-sourcing.rollback_summary', ['version' => $firstVersion]))
+        ->assertDontSee(__('capell-admin::event-sourcing.rollback_summary', ['version' => $restore->version]));
+});
+
 it('reassures that restoring is non-destructive in the modal', function (): void {
     $page = Page::factory()->createOne();
     $language = Language::factory()->createOne();

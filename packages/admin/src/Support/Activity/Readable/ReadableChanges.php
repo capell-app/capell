@@ -309,6 +309,11 @@ final class ReadableChanges
         $old = $this->termNames(array_column($before, 'term_id'));
         $new = $this->termNames(array_column($after, 'term_id'));
 
+        // The same ones in the same order: only the numbers that keep that order moved.
+        if ($old === $new) {
+            return [[], []];
+        }
+
         return [[['path' => 'terms', 'change' => $this->change((string) __('capell-admin::event-sourcing.terms'), $old, $new)]], []];
     }
 
