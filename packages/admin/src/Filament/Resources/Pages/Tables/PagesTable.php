@@ -6,6 +6,7 @@ namespace Capell\Admin\Filament\Resources\Pages\Tables;
 
 use Capell\Admin\Actions\Blueprints\UpdateBlueprintAction;
 use Capell\Admin\Actions\Pages\BuildPageDeletionImpactAction;
+use Capell\Admin\Actions\Pages\ResolvePageEditorProviderAction;
 use Capell\Admin\Actions\Pages\ResolvePageJourneyLanguageAction;
 use Capell\Admin\Actions\Pages\ScopePagesNeedingAttentionAction;
 use Capell\Admin\Contracts\Extenders\PageTableExtender;
@@ -429,7 +430,7 @@ class PagesTable implements TableConfigurator
 
     protected static function getRecordUrl(PageModel $record): ?string
     {
-        return GetEditPageResourceUrlAction::run($record);
+        return ResolvePageEditorProviderAction::run($record)['url'];
     }
 
     /**
@@ -720,9 +721,10 @@ class PagesTable implements TableConfigurator
             $relations['translation'] = fn (BuilderContract $query): BuilderContract => $query->with('language')
                 ->select(['translatable_id', 'translatable_type', 'language_id', 'title'])
                 ->when($languageId, self::applyTranslationLanguageFilter(...));
-        } else {
-            $relations[] = 'translations';
         }
+
+        // Also what says in which editor each row opens, read here once for the whole list.
+        $relations[] = 'translations';
 
         if (self::isTableColumnVisible($livewire, 'parent.name')) {
             $relations['parent'] = self::includeParentType(...);

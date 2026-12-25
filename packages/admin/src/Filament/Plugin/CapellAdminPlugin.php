@@ -335,6 +335,7 @@ class CapellAdminPlugin implements Plugin
 
         $this->autosavePageEditor($panel);
         $this->loadFormScript($panel);
+        $this->rememberNarrowScreens($panel);
 
         $panel->renderHook(
             name: PanelsRenderHook::BODY_END,
@@ -649,6 +650,19 @@ class CapellAdminPlugin implements Plugin
             );
         $this->autosavePageEditor($panel);
         $this->loadFormScript($panel);
+        $this->rememberNarrowScreens($panel);
+    }
+
+    /**
+     * Tells the server on the next request whether this window is as narrow as a phone. On the sign-in screen too,
+     * so the first screen after it already knows.
+     */
+    private function rememberNarrowScreens(Panel $panel): void
+    {
+        $panel->renderHook(
+            name: PanelsRenderHook::HEAD_END,
+            hook: fn (): ?View => $this->embedded && ! CapellScreen::isCurrent() ? null : view('capell-admin::components.narrow-screen'),
+        );
     }
 
     /**

@@ -8,6 +8,7 @@ use Capell\Admin\Contracts\ConfiguratorInterface;
 use Capell\Admin\Contracts\Configurators\ProvidesRelationManagers;
 use Capell\Admin\Contracts\ConfiguratorTypeEnumInterface;
 use Capell\Admin\Contracts\Extenders\PageSchemaExtender;
+use Capell\Admin\Contracts\Pages\PageWordsEditor;
 use Capell\Admin\Enums\ConfiguratorTypeEnum;
 use Capell\Admin\Enums\PageTranslationSchemaHookEnum;
 use Capell\Admin\Filament\Components\Forms\CallToActionText;
@@ -18,6 +19,7 @@ use Capell\Admin\Filament\Components\Forms\Page\CreatePageSchema;
 use Capell\Admin\Filament\Components\Forms\Page\LayoutSelect;
 use Capell\Admin\Filament\Components\Forms\Page\SettingsSchema;
 use Capell\Admin\Filament\Components\Forms\Page\SiteSelect;
+use Capell\Admin\Filament\Components\Forms\Page\TextBoxesFold;
 use Capell\Admin\Filament\Components\Forms\Page\TitleWithSlugInput;
 use Capell\Admin\Filament\Components\Forms\Page\TranslationsRepeater;
 use Capell\Admin\Filament\Components\Forms\PublishDatesGrid;
@@ -592,11 +594,14 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
      */
     protected function translationComponentGroups(Schema $schema): array
     {
+        $textBoxes = [
+            ...$this->resolveTranslationHookComponents($schema, PageTranslationSchemaHookEnum::AfterTitle),
+            $this->getContentEditor($schema),
+        ];
         $content = [
             ...$this->resolveTranslationHookComponents($schema, PageTranslationSchemaHookEnum::BeforeTitle),
             TitleWithSlugInput::makeForContext($schema, $this->context),
-            ...$this->resolveTranslationHookComponents($schema, PageTranslationSchemaHookEnum::AfterTitle),
-            $this->getContentEditor($schema),
+            ...$textBoxes,
             ...$this->resolveTranslationHookComponents($schema, PageTranslationSchemaHookEnum::AfterContentEditor),
         ];
 
@@ -622,7 +627,40 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
             ...$this->resolveTranslationHookComponents($schema, PageTranslationSchemaHookEnum::AfterSearchMeta),
         ];
 
-        return $this->splitTranslationComponents($schema, $content, $searchAndSharing);
+        [$content, $searchAndSharing] = $this->splitTranslationComponents($schema, $content, $searchAndSharing);
+
+        return [$this->foldTextBoxes($schema, $content, $textBoxes), $searchAndSharing];
+    }
+
+    /**
+     * On a page whose words are in a package's editor, one line that says so stands in place of the
+     * page's text boxes, which wait closed below it.
+     *
+     * @param  array<int, mixed>  $content
+     * @param  array<int, mixed>  $textBoxes
+     * @return array<int, mixed>
+     */
+    protected function foldTextBoxes(Schema $schema, array $content, array $textBoxes): array
+    {
+        $livewire = $schema->getLivewire();
+        $editor = $livewire instanceof EditPage ? $livewire->wordsEditor() : null;
+
+        if (! $editor?->provider instanceof PageWordsEditor) {
+            return $content;
+        }
+
+        $folded = array_filter($content, static fn (mixed $component): bool => in_array($component, $textBoxes, true));
+
+        if ($folded === []) {
+            return $content;
+        }
+
+        $place = array_key_first($folded);
+        $rest = array_diff_key($content, $folded);
+        $rest[$place] = TextBoxesFold::around($folded, $editor->provider, $editor->url);
+        ksort($rest);
+
+        return array_values($rest);
     }
 
     /**

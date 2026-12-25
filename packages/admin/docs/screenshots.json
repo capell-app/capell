@@ -564,6 +564,21 @@
                 "packages/admin/src/Filament/Livewire/SuggestedRedirectsTable.php",
                 "packages/admin/src/Filament/Resources/Redirects/Actions/SuggestedRedirectsAction.php"
             ]
+        },
+        {
+            "id": "admin-page-words-elsewhere",
+            "title": "The page form of a page whose words are in another editor.",
+            "package": "admin",
+            "surface": "admin",
+            "targetType": "admin-surface",
+            "target": "EditPage",
+            "docsPage": "docs/packages/admin-extensions.md",
+            "output": "packages/admin/docs/images/screenshots/admin-page-words-elsewhere.png",
+            "required": false,
+            "notes": "Needs an extension that offers a PageWordsEditor. Shows the line that says where the words are, the button to that editor and the closed text boxes.",
+            "covers": [
+                "packages/admin/src/Filament/Components/Forms/Page/TextBoxesFold.php"
+            ]
         }
     ]
 }

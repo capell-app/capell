@@ -7,6 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- A page opens in the editor that holds its words. An extension that edits pages can say so with `PageWordsEditor`, and the Pages list, the search, the site's page menu and the dashboard then open such a page there; every other page opens in the form, as before. The form of such a page says where the words are, with a button to that editor, and keeps its empty text boxes closed. A box with words in it is always open. The form's own address keeps opening the form, and so do a page in the bin and a phone.
 - The top of a page's edit screen is calm: the name, one small badge that says where the page stands (Draft, Published, "Scheduled for 14 Mar 2031, 09:30" or "Unpublished changes"), and at most four buttons. Publish has its arrow, Preview is an icon with its name as a hint, and Visual editor and More follow. Save version is behind the arrow when there is another main button. Everything rarer is in More, in groups, with Delete last and apart. The same goes for sites, layouts and records that packages add.
 - The address of a page is shown once, under its title. "2 more addresses" beside it opens the others. It used to stand under the page's name too, next to a count of addresses.
 - A page in the bin opens again, so that you can read it and restore it. The Publish panel beside it answered "not found" and took the whole screen with it.
