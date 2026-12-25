@@ -479,6 +479,7 @@ return [
     'permalink_input_label' => 'Page address (the part after the last slash)',
     'permalink_label' => 'Permalink:',
     'permalink_label_link_visit' => 'Visit',
+    'permalink_other_addresses' => '{1} :count more address|[2,*] :count more addresses',
     'permalink_status_changed' => 'unsaved',
     'precheck_backup' => 'Backup',
     'precheck_backup_hint' => 'Create or confirm a restorable backup first.',

@@ -323,3 +323,32 @@ test('a message that is not shown keeps its place, so the buttons beside it stay
     assert.equal(messages.match(/<span/g).length, 4)
     assert.equal(messages.match(/class="invisible"/g).length, 4)
 })
+
+test('the badge says exactly one thing at every moment, so it is never empty while somebody types', () => {
+    const messages = [
+        ...view.matchAll(/x-bind:class="\{ invisible: ! \((.*)\) \}"/g),
+    ].map(
+        ([, shown]) =>
+            new Function(
+                'state',
+                '$wire',
+                `with (state) { return Boolean(${shown}) }`,
+            ),
+    )
+    assert.equal(messages.length, 4)
+
+    for (let moment = 0; moment < 32; moment++) {
+        const is = (bit) => Boolean(moment & (1 << bit))
+        const state = {
+            saving: is(0),
+            unsaved: is(1),
+            timer: is(2) ? 7 : null,
+            before: is(3) ? '{}' : null,
+        }
+        const shown = messages.filter((message) =>
+            message(state, { autosavedAt: is(4) ? '2026-01-01' : null }),
+        )
+
+        assert.equal(shown.length, 1, JSON.stringify([state, is(4)]))
+    }
+})

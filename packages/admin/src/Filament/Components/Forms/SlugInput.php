@@ -45,6 +45,8 @@ class SlugInput extends TextInput
 
     protected string|Closure|null $slugLabelPostfix = null;
 
+    protected ?Closure $otherAddresses = null;
+
     protected ?string $autoUpdateDisabledStatePath = null;
 
     public function slugInputAutoUpdateDisabledStatePath(?string $statePath): static
@@ -156,6 +158,20 @@ class SlugInput extends TextInput
     public function getSlugLabelPostfix(): ?string
     {
         return $this->evaluate($this->slugLabelPostfix);
+    }
+
+    /** @param  Closure|null  $otherAddresses  gives how many more addresses the record has and where they are listed */
+    public function slugInputOtherAddresses(?Closure $otherAddresses): static
+    {
+        $this->otherAddresses = $otherAddresses;
+
+        return $this;
+    }
+
+    /** @return array{count: int, url: string}|null */
+    public function getOtherAddresses(): ?array
+    {
+        return $this->evaluate($this->otherAddresses);
     }
 
     public function slugInputRecordSlug(Closure $recordSlug): static

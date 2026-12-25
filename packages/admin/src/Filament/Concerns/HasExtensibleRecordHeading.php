@@ -13,6 +13,16 @@ use Illuminate\Contracts\Support\Htmlable;
  */
 trait HasExtensibleRecordHeading
 {
+    /**
+     * Hooks the one top of every edit screen in capell-admin.css.
+     *
+     * @return array<string>
+     */
+    public function getPageClasses(): array
+    {
+        return [...parent::getPageClasses(), 'capell-record-editor'];
+    }
+
     public function getHeading(): string|Htmlable
     {
         return resolve(AdminSchemaExtensionPipeline::class)->editRecordHeading($this, parent::getHeading() ?? '');

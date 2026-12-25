@@ -16,9 +16,9 @@
     "Published" is only true for what was typed before it. The message goes once something newer is
     typed, also when it arrives late. A message that something was not saved stays until it is.
 
-    The buttons beside it never move while somebody works. The status comes after them, and its messages
-    lie on top of each other, so it always takes the place of the longest one. On a phone it has a line of
-    its own above the buttons, so they stay in one row.
+    It is the badge beside the name: where the page stands, or what happens to the words typed since. Its
+    messages lie on top of each other, so it always takes the room of the longest one, and neither the name
+    nor the buttons move while somebody works.
 --}}
 <div
     x-data="{
@@ -164,34 +164,54 @@
     x-on:run-rich-editor-commands.window="$event.detail.livewireId === $wire.id && saveSoon()"
     x-on:content-lock-free.window="unsaved && save()"
     x-on:page-editor-saved.window="pageWasSaved()"
-    class="grid items-center text-xs text-gray-500 *:col-start-1 *:row-start-1 max-sm:order-first max-sm:w-full max-sm:[.fi-header-actions-ctn:has(&)]:flex-wrap max-sm:[.fi-header-actions-ctn:has(&)]:gap-y-1 dark:text-gray-400"
+    class="capell-record-badge"
     role="status"
     aria-live="polite"
     data-page-editor-autosave
+    data-record-state="{{ $state->key }}"
 >
     <span
         class="invisible"
         x-bind:class="{ invisible: ! (saving) }"
-        >{{ __('capell-admin::scratch_drafts.autosaving') }}</span
+        ><x-filament::badge
+            color="gray"
+            >{{
+            __('capell-admin::scratch_drafts.autosaving')
+        }}</x-filament::badge
+        ></span
     >
     <span
         class="invisible"
         x-bind:class="{ invisible: ! (! saving && unsaved) }"
-        >{{ __('capell-admin::scratch_drafts.not_autosaved') }}</span
+        ><x-filament::badge
+            color="danger"
+            >{{
+            __('capell-admin::scratch_drafts.not_autosaved')
+        }}</x-filament::badge
+        ></span
     >
     <span
         class="invisible"
-        x-bind:class="{ invisible: ! (! saving && ! unsaved && $wire.autosavedAt) }"
+        x-bind:class="{ invisible: ! (! saving && ! unsaved && ($wire.autosavedAt || (timer && before === null))) }"
         x-bind:title="$wire.autosavedAt ? new Date($wire.autosavedAt).toLocaleString() : ''"
-        >{{ __('capell-admin::scratch_drafts.autosaved') }}</span
+        data-page-editor-draft-status
+        ><x-filament::badge
+            :color="$draftDiffersFromSite ? 'warning' : $state->color"
+            >{{
+                $draftDiffersFromSite ? __('capell-admin::publish_panel.badge_unpublished_changes') : $state->label
+            }}</x-filament::badge
+        ></span
     >
-    @if ($savedStatus !== null)
-        {{-- Nothing is said while a change waits to be saved. --}}
-        <span
-            class="invisible"
-            x-bind:class="{ invisible: ! (! saving && ! unsaved && ! $wire.autosavedAt && ! (timer && before === null)) }"
-            data-page-editor-saved-status
-            >{{ $savedStatus }}</span
-        >
-    @endif
+    {{-- Not while a change waits to be saved: visitors do not see that change. --}}
+    <span
+        class="invisible"
+        x-bind:class="{ invisible: ! (! saving && ! unsaved && ! $wire.autosavedAt && ! (timer && before === null)) }"
+        data-page-editor-saved-status
+        ><x-filament::badge
+            :color="$state->color"
+            >{{
+            $state->label
+        }}</x-filament::badge
+        ></span
+    >
 </div>

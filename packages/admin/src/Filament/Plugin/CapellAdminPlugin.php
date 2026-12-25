@@ -675,17 +675,20 @@ class CapellAdminPlugin implements Plugin
         );
     }
 
-    /** The page editor's quiet "Saved", and the timer that autosaves a few seconds after typing stops. */
+    /** The page editor's badge beside the name, and the timer that autosaves a few seconds after typing stops. */
     private function autosavePageEditor(Panel $panel): void
     {
         $panel->renderHook(
-            name: PanelsRenderHook::PAGE_HEADER_ACTIONS_AFTER,
-            hook: function (): View {
+            name: PanelsRenderHook::PAGE_HEADER_HEADING_AFTER,
+            hook: function (): ?View {
                 $editor = Livewire::current();
 
-                return view('capell-admin::filament.pages.page-editor-autosave', [
-                    'savedStatus' => $editor instanceof EditPage ? $editor->savedStatus() : null,
-                ]);
+                return $editor instanceof EditPage
+                    ? view('capell-admin::filament.pages.page-editor-autosave', [
+                        'state' => $editor->headerState(),
+                        'draftDiffersFromSite' => $editor->draftDiffersFromSite(),
+                    ])
+                    : null;
             },
             scopes: EditPage::class,
         );
