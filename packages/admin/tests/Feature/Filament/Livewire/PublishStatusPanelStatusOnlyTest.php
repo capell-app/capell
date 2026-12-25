@@ -9,7 +9,9 @@ use Capell\Admin\Tests\Fixtures\Publishing\SharedStatusRecordPolicy;
 use Capell\Admin\Tests\Fixtures\Publishing\StatusOnlyRecord;
 use Capell\Admin\Tests\Fixtures\Publishing\StatusPublishableRecord;
 use Capell\Admin\Tests\Fixtures\Publishing\StatusPublishableRecordPolicy;
+use Capell\Core\Enums\PublishVisibilityStateEnum;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
@@ -123,3 +125,16 @@ it('shows one status for a record that is both publishable and statusable', func
     'enabled' => [true, 'Published', 'Active'],
     'disabled' => [false, 'Inactive', 'Published'],
 ]);
+
+it('publishes a kind of record that has no history, such as a menu, where missing attributes are an error', function (): void {
+    test()->actingAsAdmin();
+    createStatusPublishableRecords();
+    $record = StatusPublishableRecord::query()->create(['status' => true, 'visible_from' => PagePublishSentinel::draftValue()]);
+    expect(Model::preventsAccessingMissingAttributes())->toBeTrue();
+
+    Livewire::test(PublishStatusPanel::class, ['recordClass' => StatusPublishableRecord::class, 'recordId' => $record->getKey()])
+        ->callAction('publishNow')
+        ->assertSee(PublishPanelStatusEnum::published->getLabel());
+
+    expect($record->fresh()?->publishVisibilityState())->toBe(PublishVisibilityStateEnum::published);
+});
