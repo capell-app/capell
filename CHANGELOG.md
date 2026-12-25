@@ -7,6 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- On MySQL 8, the page types that never had a "hidden" setting are offered again. A fresh site left out 11 of its 44 page types, the home page's among them.
 - A copied layout, theme or page type can be saved. Its key became "default (2)", which the form refuses; it is now "default-2".
 - An email about somebody's account (invitation, two-factor reminder, sign-in link, password reset, password changed) goes out in the site's own language when the reader has chosen none. It used the language of the person who sent it.
 - Saving a theme keeps the stored settings that the theme form does not show: header and footer colours, dividers, the sticky header, the dark mode switch, the colour list and the fonts chosen in setup. One save used to delete them.

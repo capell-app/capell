@@ -147,6 +147,14 @@ it('can scope visible', function (): void {
     expect($result)->toHaveCount(2);
 });
 
+it('asks MySQL for the blueprints without the setting too, whichever setting a scope reads', function (string $scope, string $key): void {
+    // JSON_CONTAINS on a missing key is NULL there, which leaves the row out; SQLite cannot show that.
+    config()->set('database.connections.mysql_words', ['driver' => 'mysql', 'host' => 'unused', 'database' => 'unused', 'prefix' => '']);
+
+    expect(Blueprint::on('mysql_words')->{$scope}()->toSql())
+        ->toContain(sprintf("not ifnull(json_contains_path(`blueprints`.`meta`, 'one', '$.\"%s\"'), 0)", $key));
+})->with([['visible', 'hidden'], ['accessible', 'accessible'], ['listable', 'listable']]);
+
 it('can scope accessible', function (): void {
     Blueprint::factory()->createOne(['meta' => ['accessible' => false]]);
     Blueprint::factory()->createOne(['meta' => ['accessible' => true]]);
