@@ -6,25 +6,36 @@ namespace Capell\Admin\Filament\Resources\Themes\Pages;
 
 use Capell\Admin\Actions\Themes\CreateAvailableThemeAction;
 use Capell\Admin\Actions\Themes\CreateCustomThemeAction;
+use Capell\Admin\Actions\Themes\CreateThemePreviewUrlAction;
 use Capell\Admin\Actions\Themes\ResolveThemeLibraryAction;
+use Capell\Admin\Actions\Themes\ResolveThemesScreenAction;
+use Capell\Admin\Actions\Themes\SetActiveThemeForSitesAction;
+use Capell\Admin\Data\Themes\SetActiveThemeForSitesData;
+use Capell\Admin\Data\Themes\ThemeLibraryCardData;
+use Capell\Admin\Data\Themes\ThemesScreenData;
 use Capell\Admin\Enums\ResourceEnum;
+use Capell\Admin\Enums\Themes\ThemeActivationScope;
 use Capell\Admin\Filament\Concerns\HasImportExportHeaderActions;
 use Capell\Admin\Filament\Concerns\HasPrimaryHeaderAction;
 use Capell\Admin\Filament\Concerns\Validate\ThemeValidation;
 use Capell\Admin\Filament\Contracts\ValidatesDelete;
+use Capell\Admin\Filament\Resources\Themes\Tables\ThemesTable;
 use Capell\Admin\Filament\Resources\Themes\ThemeResource;
 use Capell\Admin\Filament\Resources\Themes\Widgets\ThemesAlertsWidget;
 use Capell\Admin\Support\AdminSurfaceLookup;
 use Capell\Admin\Support\Schemas\AdminSchemaExtensionPipeline;
+use Capell\Admin\Support\Themes\ThemeLibraryRuntime;
+use Capell\Core\Models\Page;
+use Capell\Core\Models\Site;
 use Capell\Core\Models\Theme;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Filament\Actions\Action;
-use Filament\Actions\ActionGroup;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ManageRecords;
+use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\EmbeddedTable;
 use Filament\Schemas\Components\RenderHook;
 use Filament\Schemas\Components\Section;
@@ -44,8 +55,13 @@ class ManageThemes extends ManageRecords implements ValidatesDelete
     use HasPrimaryHeaderAction;
     use ThemeValidation;
 
-    /** @var array{installed: array<int, mixed>, available: array<int, mixed>, pending: int, pendingInstalls: list<array{name: string, package: string, command: string}>, warnings: array<int, mixed>}|null */
+    /** The website whose theme is shown on top, when somebody has several. */
+    public ?int $shownSiteId = null;
+
+    /** @var array{installed: list<ThemeLibraryCardData>, available: list<ThemeLibraryCardData>, pending: int, pendingInstalls: list<array{name: string, package: string, command: string}>, warnings: list<ThemeLibraryCardData>}|null */
     private ?array $themeLibraryData = null;
+
+    private ?ThemesScreenData $themesScreen = null;
 
     /** @return class-string<ThemeResource> */
     #[Override]
@@ -58,21 +74,84 @@ class ManageThemes extends ManageRecords implements ValidatesDelete
     }
 
     #[Override]
-    public function getSubheading(): string|Htmlable|null
+    public function mount(): void
     {
-        return __('capell-admin::theme-library.subheading');
+        parent::mount();
+
+        $siteId = request()->query('site');
+        $this->shownSiteId = is_string($siteId) && ctype_digit($siteId) ? (int) $siteId : null;
     }
 
     #[Override]
     public function getTitle(): string|Htmlable
     {
-        return __('capell-admin::theme-library.title');
+        return __('capell-admin::themes_screen.title');
     }
 
-    /** @return array{installed: array<int, mixed>, available: array<int, mixed>, pending: int, pendingInstalls: list<array{name: string, package: string, command: string}>, warnings: array<int, mixed>} */
+    /** @return array{installed: list<ThemeLibraryCardData>, available: list<ThemeLibraryCardData>, pending: int, pendingInstalls: list<array{name: string, package: string, command: string}>, warnings: list<ThemeLibraryCardData>} */
     public function getThemeLibraryData(): array
     {
         return $this->themeLibraryData ??= ResolveThemeLibraryAction::run();
+    }
+
+    public function getThemesScreen(): ThemesScreenData
+    {
+        return $this->themesScreen ??= ResolveThemesScreenAction::run($this->getThemeLibraryData(), $this->shownSiteId);
+    }
+
+    public function updatedShownSiteId(): void
+    {
+        $this->themesScreen = null;
+    }
+
+    /** Opens the site's own pages in this theme, for the person who asks and nobody else. */
+    public function previewTheme(int|string $theme): void
+    {
+        $siteId = $this->getThemesScreen()->siteId;
+
+        if ($siteId !== null) {
+            $this->openPreview($theme, $siteId);
+        }
+    }
+
+    public function useThemeAction(): Action
+    {
+        return Action::make('useTheme')
+            ->modalHeading(fn (array $arguments): string => (string) __('capell-admin::themes_screen.switch_heading', ['theme' => $this->themeName($arguments['theme'] ?? null)]))
+            ->modalDescription(__('capell-admin::themes_screen.switch_body'))
+            ->modalWidth(Width::Large)
+            ->modalSubmitActionLabel(__('capell-admin::themes_screen.switch_now'))
+            ->extraModalFooterActions(fn (Action $action): array => [
+                $action->makeModalSubmitAction('previewFirst', arguments: ['preview' => true])
+                    ->label(__('capell-admin::themes_screen.preview_first')),
+            ])
+            ->fillForm(fn (array $arguments): array => ['site_ids' => $this->sitesToStartWith($arguments['site'] ?? null)])
+            ->schema([
+                Select::make('site_ids')
+                    ->label(__('capell-admin::themes_screen.switch_sites'))
+                    ->multiple()
+                    ->searchable()
+                    ->options(fn (): array => ThemesTable::switchableSites())
+                    ->getSearchResultsUsing(fn (string $search): array => ThemesTable::switchableSites(search: $search))
+                    ->getOptionLabelsUsing(fn (array $values): array => ThemesTable::switchableSites(ids: $this->ids($values)))
+                    // With one website there is nothing to ask.
+                    ->visible(fn (): bool => count(ThemesTable::switchableSites(limit: 2)) > 1)
+                    ->required(),
+            ])
+            ->action(function (array $arguments, array $data): void {
+                $siteIds = $this->ids($data['site_ids'] ?? null) ?: $this->sitesToStartWith(null);
+                $theme = $arguments['theme'] ?? null;
+
+                if ($siteIds === [] || (! is_int($theme) && ! is_string($theme))) {
+                    $this->refuseTheme();
+
+                    return;
+                }
+
+                ($arguments['preview'] ?? false) === true
+                    ? $this->openPreview($theme, $siteIds[0])
+                    : $this->switchTo($theme, $siteIds);
+            });
     }
 
     public function canCreateThemes(): bool
@@ -83,16 +162,32 @@ class ManageThemes extends ManageRecords implements ValidatesDelete
     #[Override]
     public function content(Schema $schema): Schema
     {
+        /** @var view-string $screenView */
+        $screenView = 'capell-admin::filament.resources.themes.themes-screen';
         /** @var view-string $overviewView */
         $overviewView = 'capell-admin::filament.resources.themes.theme-library-overview';
 
         return $schema
             ->components([
-                RenderHook::make(PanelsRenderHook::RESOURCE_PAGES_LIST_RECORDS_TABLE_BEFORE),
-                View::make($overviewView)
+                View::make($screenView)
                     ->columnSpanFull(),
-                EmbeddedTable::make(),
-                RenderHook::make(PanelsRenderHook::RESOURCE_PAGES_LIST_RECORDS_TABLE_AFTER),
+                // Keys, packages, checks and every other job on a theme: there for whoever needs them, and out of the way.
+                Section::make(__('capell-admin::themes_screen.developers'))
+                    ->id('themes-for-developers')
+                    ->collapsed()
+                    ->compact()
+                    ->secondary()
+                    ->columnSpanFull()
+                    ->schema([
+                        Actions::make([
+                            $this->createThemeAction(),
+                            $this->installThemeAction(),
+                        ]),
+                        RenderHook::make(PanelsRenderHook::RESOURCE_PAGES_LIST_RECORDS_TABLE_BEFORE),
+                        View::make($overviewView),
+                        EmbeddedTable::make(),
+                        RenderHook::make(PanelsRenderHook::RESOURCE_PAGES_LIST_RECORDS_TABLE_AFTER),
+                    ]),
             ]);
     }
 
@@ -123,8 +218,7 @@ class ManageThemes extends ManageRecords implements ValidatesDelete
             return;
         }
 
-        $this->themeLibraryData = null;
-        $this->resetTable();
+        $this->forgetThemes();
 
         Notification::make('theme-created')
             ->title(__('capell-admin::theme-library.messages.created', ['theme' => e($theme->name)]))
@@ -135,48 +229,16 @@ class ManageThemes extends ManageRecords implements ValidatesDelete
     public function availableThemeCanBeCreated(string $themeKey): bool
     {
         $card = collect($this->getThemeLibraryData()['available'])
-            ->first(fn (mixed $availableTheme): bool => $availableTheme->themeKey === $themeKey);
+            ->first(fn (ThemeLibraryCardData $availableTheme): bool => $availableTheme->themeKey === $themeKey);
 
         return $card !== null && $card->diagnostics->isValid();
     }
 
-    #[Override]
-    protected function getHeaderWidgets(): array
-    {
-        return [
-            ThemesAlertsWidget::class,
-        ];
-    }
-
-    #[Override]
-    protected function getActions(): array
-    {
-        $themeHeaderActions = resolve(AdminSchemaExtensionPipeline::class)->resourceHeaderActions(static::class);
-
-        return $this->prependImportHeaderAction([
-            ...$themeHeaderActions,
-            ActionGroup::make([
-                $this->createThemeAction(),
-                $this->installThemeAction(),
-            ])
-                ->label(__('capell-admin::theme-library.actions.add_theme'))
-                ->icon('heroicon-o-plus')
-                ->button()
-                ->dropdownPlacement('bottom-end'),
-        ]);
-    }
-
-    private function translationString(string $key): string
-    {
-        $value = __($key);
-
-        return is_string($value) ? $value : $key;
-    }
-
-    private function createThemeAction(): Action
+    public function createThemeAction(): Action
     {
         return Action::make('createTheme')
             ->label(__('capell-admin::theme-library.actions.create_new_theme'))
+            ->color('gray')
             ->icon('heroicon-o-paint-brush')
             ->slideOver()
             ->modalWidth(Width::ScreenLarge)
@@ -213,10 +275,11 @@ class ManageThemes extends ManageRecords implements ValidatesDelete
             });
     }
 
-    private function installThemeAction(): Action
+    public function installThemeAction(): Action
     {
         return Action::make('installTheme')
             ->label(__('capell-admin::theme-library.actions.install_theme'))
+            ->color('gray')
             ->icon('heroicon-o-cube')
             ->slideOver()
             ->modalWidth(Width::ScreenLarge)
@@ -228,7 +291,7 @@ class ManageThemes extends ManageRecords implements ValidatesDelete
                         Select::make('available_theme_key')
                             ->label(__('capell-admin::theme-library.labels.available_theme'))
                             ->options(fn (ManageThemes $livewire): array => collect($livewire->getThemeLibraryData()['available'])
-                                ->mapWithKeys(fn (mixed $card): array => [$card->themeKey => sprintf(
+                                ->mapWithKeys(fn (ThemeLibraryCardData $card): array => [$card->themeKey => sprintf(
                                     '%s (%s)',
                                     $card->title,
                                     trans_choice('capell-admin::theme-library.labels.preset_count', count($card->presetNames), ['count' => count($card->presetNames)]),
@@ -248,6 +311,161 @@ class ManageThemes extends ManageRecords implements ValidatesDelete
             });
     }
 
+    #[Override]
+    protected function getHeaderWidgets(): array
+    {
+        return [
+            ThemesAlertsWidget::class,
+        ];
+    }
+
+    #[Override]
+    protected function getActions(): array
+    {
+        $themeHeaderActions = resolve(AdminSchemaExtensionPipeline::class)->resourceHeaderActions(static::class);
+
+        return $this->prependImportHeaderAction($themeHeaderActions);
+    }
+
+    /** @return list<int> */
+    private function ids(mixed $values): array
+    {
+        return array_values(array_map(intval(...), array_filter(is_array($values) ? $values : [], is_numeric(...))));
+    }
+
+    /** @param  list<int>  $siteIds */
+    private function switchTo(int|string $chosen, array $siteIds): void
+    {
+        $theme = $this->themeToUse($chosen);
+
+        if (! $theme instanceof Theme) {
+            $this->refuseTheme();
+
+            return;
+        }
+
+        $before = Theme::query()->find(ThemesTable::findScopedSite($siteIds[0])?->theme_id);
+
+        SetActiveThemeForSitesAction::run(new SetActiveThemeForSitesData(
+            themeId: (int) $theme->getKey(),
+            scope: ThemeActivationScope::SelectedSites,
+            siteIds: $siteIds,
+        ));
+
+        $this->shownSiteId = $siteIds[0];
+        $this->forgetThemes();
+
+        $switched = Notification::make('theme-switched')
+            ->title((string) __('capell-admin::themes_screen.switched', ['theme' => e($theme->name)]))
+            ->success();
+
+        if ($before instanceof Theme && ! $before->is($theme)) {
+            $switched->body((string) __('capell-admin::themes_screen.switched_body', ['theme' => e($before->name)]));
+        }
+
+        $switched->send();
+    }
+
+    private function openPreview(int|string $chosen, int $siteId): void
+    {
+        $theme = $this->themeToUse($chosen);
+
+        if (! $theme instanceof Theme) {
+            $this->refuseTheme();
+
+            return;
+        }
+
+        $site = ThemesTable::findScopedSite($siteId);
+        $page = ThemesTable::defaultPreviewPage($site);
+
+        if (! $site instanceof Site || ! $page instanceof Page) {
+            Notification::make('theme-preview-without-page')
+                ->title((string) __('capell-admin::themes_screen.no_page', ['site' => e($site->name ?? '')]))
+                ->warning()
+                ->send();
+
+            return;
+        }
+
+        $this->redirect(CreateThemePreviewUrlAction::run($theme, $site, $page));
+    }
+
+    /**
+     * A number is a theme that is set up here; a word is the key of one that a package brings. The second
+     * kind is set up first, which changes nothing for visitors.
+     */
+    private function themeToUse(int|string $chosen): ?Theme
+    {
+        $isSetUp = is_int($chosen) || ctype_digit($chosen);
+
+        $card = collect($this->getThemeLibraryData()[$isSetUp ? 'installed' : 'available'])
+            ->first(fn (ThemeLibraryCardData $card): bool => $isSetUp ? $card->themeId === (int) $chosen : $card->themeKey === $chosen);
+
+        if (! $card instanceof ThemeLibraryCardData || ! $card->usable()) {
+            return null;
+        }
+
+        if (! $isSetUp) {
+            Gate::authorize('create', Theme::class);
+            $theme = CreateAvailableThemeAction::run($card->themeKey);
+            $this->forgetThemes();
+        } else {
+            $theme = Theme::query()->findOrFail($card->themeId);
+        }
+
+        Gate::authorize('update', $theme);
+
+        return $theme;
+    }
+
+    private function refuseTheme(): void
+    {
+        Notification::make('theme-not-switched')
+            ->title(__('capell-admin::themes_screen.theme_gone'))
+            ->danger()
+            ->send();
+    }
+
+    private function themeName(mixed $chosen): string
+    {
+        $library = $this->getThemeLibraryData();
+
+        return collect([...$library['installed'], ...$library['available']])
+            ->first(fn (ThemeLibraryCardData $card): bool => (string) ($card->themeId ?? $card->themeKey) === (is_scalar($chosen) ? (string) $chosen : ''))
+            ->title ?? (string) __('capell-admin::themes_screen.this_theme');
+    }
+
+    /** @return list<int> */
+    private function sitesToStartWith(mixed $asked): array
+    {
+        $askedSite = is_numeric($asked) ? array_keys(ThemesTable::switchableSites(ids: [(int) $asked])) : [];
+
+        if ($askedSite !== []) {
+            return $askedSite;
+        }
+
+        $sites = array_keys(ThemesTable::switchableSites(limit: 2));
+
+        return count($sites) === 1 ? $sites : [];
+    }
+
+    private function forgetThemes(): void
+    {
+        $this->themeLibraryData = null;
+        $this->themesScreen = null;
+        // Its cards count the sites that use a theme, and that has just changed.
+        app()->forgetInstance(ThemeLibraryRuntime::class);
+        $this->resetTable();
+    }
+
+    private function translationString(string $key): string
+    {
+        $value = __($key);
+
+        return is_string($value) ? $value : $key;
+    }
+
     /**
      * @param  array<string, mixed>  $data
      */
@@ -263,8 +481,7 @@ class ManageThemes extends ManageRecords implements ValidatesDelete
             status: (bool) ($data['custom_status'] ?? true),
         );
 
-        $this->themeLibraryData = null;
-        $this->resetTable();
+        $this->forgetThemes();
 
         Notification::make('theme-created')
             ->title(__('capell-admin::theme-library.messages.created', ['theme' => e($theme->name)]))

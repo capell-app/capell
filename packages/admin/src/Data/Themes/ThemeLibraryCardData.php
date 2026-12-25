@@ -17,6 +17,8 @@ final class ThemeLibraryCardData extends Data
      * @param  list<string>  $bestFit
      * @param  list<string>  $includedSections
      * @param  list<string>  $presetNames
+     * @param  list<string>  $colors  CSS colours for the button, the page and its words
+     * @param  string|null  $pictureUrl  A real picture of the theme; never the generated blocks of colour
      */
     public function __construct(
         public string $section,
@@ -37,13 +39,18 @@ final class ThemeLibraryCardData extends Data
         public array $presetNames,
         public bool $demoReady,
         public ThemeDiagnosticsData $diagnostics,
+        public array $colors = [],
+        public ?string $pictureUrl = null,
     ) {}
 
+    /** @param  list<string>  $colors */
     public static function forInstalledTheme(
         Theme $theme,
         ?ThemeDefinitionData $definition,
         ThemeDiagnosticsData $diagnostics,
         ?string $imageUrl,
+        array $colors = [],
+        ?string $pictureUrl = null,
     ): self {
         $admin = is_array($theme->admin) ? $theme->admin : [];
         $description = self::stringValue(
@@ -73,10 +80,13 @@ final class ThemeLibraryCardData extends Data
             presetNames: $definition instanceof ThemeDefinitionData ? array_values($definition->presetOptions()) : [],
             demoReady: (bool) ($admin['demoReady'] ?? $admin['demo_ready'] ?? false),
             diagnostics: $diagnostics,
+            colors: $colors,
+            pictureUrl: $pictureUrl,
         );
     }
 
-    public static function forAvailableDefinition(ThemeDefinitionData $definition, ThemeDiagnosticsData $diagnostics): self
+    /** @param  list<string>  $colors */
+    public static function forAvailableDefinition(ThemeDefinitionData $definition, ThemeDiagnosticsData $diagnostics, array $colors = []): self
     {
         return new self(
             section: 'available',
@@ -97,7 +107,23 @@ final class ThemeLibraryCardData extends Data
             presetNames: array_values($definition->presetOptions()),
             demoReady: false,
             diagnostics: $diagnostics,
+            colors: $colors,
+            pictureUrl: trim($definition->previewImage) !== '' ? $definition->previewImage : null,
         );
+    }
+
+    /** Switched on and without a fault that would stop it from being used. */
+    public function usable(): bool
+    {
+        return $this->diagnostics->isValid() && ($this->enabled || ! $this->installed);
+    }
+
+    /** The first sentence of the description: whom the theme is for, in one line. */
+    public function summary(): string
+    {
+        return preg_match('/^.+?[.!?](?=\s+\p{Lu})/su', $this->description, $firstSentence) === 1
+            ? $firstSentence[0]
+            : $this->description;
     }
 
     /**
