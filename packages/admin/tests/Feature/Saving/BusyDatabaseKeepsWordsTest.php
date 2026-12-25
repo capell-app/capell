@@ -67,7 +67,7 @@ function refuseInserts(string $table, int $times, string $message, int $secondsW
     });
 }
 
-function publishedPage(): Page
+function pageWithLiveWords(): Page
 {
     return Page::factory()->withTranslations()->createOne(['name' => 'Before', 'visible_from' => now()->subDay(), 'visible_until' => null]);
 }
@@ -115,7 +115,7 @@ function titleInDraft(Page $page): ?string
 }
 
 it('publishes by itself what a busy database refused at first', function (string $message, string $button): void {
-    $page = publishedPage();
+    $page = pageWithLiveWords();
     $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
     refuseInserts('public_read_owed_withdrawals', times: 1, message: $message);
 
@@ -129,7 +129,7 @@ it('publishes by itself what a busy database refused at first', function (string
 })->with('refusals at once')->with('publish buttons');
 
 it('never says published when the words are not live, and keeps them in the box and in the draft', function (string $message, string $button): void {
-    $page = publishedPage();
+    $page = pageWithLiveWords();
     $title = $page->translations()->sole()->title;
     $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
     refuseInserts('public_read_owed_withdrawals', times: 99, message: $message);
@@ -152,7 +152,7 @@ it('never says published when the words are not live, and keeps them in the box 
 })->with('busy databases')->with('publish buttons');
 
 it('keeps the words by itself when a busy database refused the draft at first', function (string $message): void {
-    $page = publishedPage();
+    $page = pageWithLiveWords();
     $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
     refuseInserts('page_drafts', times: 2, message: $message);
 
@@ -165,7 +165,7 @@ it('keeps the words by itself when a busy database refused the draft at first', 
 })->with('refusals at once');
 
 it('says that the words are not saved while the draft stays refused, and keeps them once it is not', function (string $message, ?string $button): void {
-    $page = publishedPage();
+    $page = pageWithLiveWords();
     $title = $page->translations()->sole()->title;
     $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
     refuseInserts('page_drafts', times: 99, message: $message);
@@ -188,7 +188,7 @@ it('says that the words are not saved while the draft stays refused, and keeps t
 })->with('busy databases')->with(['typing' => null, 'publishing' => 'save']);
 
 it('does not make somebody wait again after a long wait', function (string $message): void {
-    $page = publishedPage();
+    $page = pageWithLiveWords();
     $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
     refuseInserts('public_read_owed_withdrawals', times: 99, message: $message, secondsWaited: 50);
 
@@ -199,7 +199,7 @@ it('does not make somebody wait again after a long wait', function (string $mess
 })->with(['SQLite' => BUSY_SQLITE, 'MySQL' => BUSY_LOCK_WAIT]);
 
 it('does not say published when something undid the save without an error', function (string $button): void {
-    $page = publishedPage();
+    $page = pageWithLiveWords();
     $title = $page->translations()->sole()->title;
     $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
     $isUndone = true;
