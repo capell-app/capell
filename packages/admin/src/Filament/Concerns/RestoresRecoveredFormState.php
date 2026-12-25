@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Filament\Concerns;
 
 use Capell\Admin\Filament\Components\Forms\TranslationsRepeater;
+use Capell\Admin\Support\Editor\StoredHtml\TypedText;
 use Capell\Admin\Support\Filament\RecoverableSchemaComponents;
 use Filament\Notifications\Notification;
 use Illuminate\Database\Eloquent\Model;
@@ -50,6 +51,12 @@ trait RestoresRecoveredFormState
 
                 return false;
             }
+        }
+
+        // The step above fills only the content of each row again. Text that a kept copy holds for any other
+        // text box was not loaded from the store either, so the editor writes it as well.
+        if (! $isReadByThisForm) {
+            TypedText::read($this, (string) $form->getStatePath());
         }
 
         return true;

@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
+use Capell\Admin\Filament\Configurators\Pages\ResultsPageConfigurator;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Tests\Support\PageDraftDesk;
+use Capell\Core\Models\Blueprint;
 use Filament\Facades\Filament;
 use Illuminate\Support\Str;
 use Livewire\Features\SupportTesting\Testable;
@@ -49,6 +51,21 @@ it('writes text that a kept copy holds the way the editor writes typed text', fu
     $form->call('restoreBrowserCopy', $copy)->assertReturned(true)->call('saveAndPublish')->assertHasNoErrors();
 
     expect($this->page->translations()->sole()->content)->toBe('<p>Hello there</p>');
+});
+
+it('writes text that a kept copy holds for another text box of the row the way the editor writes typed text', function (): void {
+    $blueprint = Blueprint::factory()->page()->admin('configurator', ResultsPageConfigurator::getKey())->createOne();
+    $this->page = $this->desk->pageNamed('Search', ['blueprint_id' => $blueprint->getKey()]);
+    $form = ($this->open)();
+    $box = ($this->row)($form) . '.meta.no_results';
+    $copy = $form->get('data');
+    data_set($copy, Str::after($box, 'data.'), $this->putIn);
+
+    $form->call('restoreBrowserCopy', $copy)->assertReturned(true);
+
+    // A tab that is cloned from this row fills its text boxes again, and would take plain text for stored text.
+    expect($form->get($box))->toBeArray()
+        ->and(json_encode($form->get($box)))->not->toContain('"stored"');
 });
 
 it('keeps the markup of stored text that comes back with a kept copy', function (): void {
