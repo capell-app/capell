@@ -203,7 +203,7 @@ php artisan view:clear
 php artisan optimize:clear  # clears all
 
 # Queue (for async cache generation)
-php artisan queue:work
+php artisan queue:work --memory=512
 php artisan queue:restart
 
 # Tinker (inspect models)

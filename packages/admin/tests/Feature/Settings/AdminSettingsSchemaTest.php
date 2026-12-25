@@ -111,6 +111,39 @@ it('admin settings schema has a translated hidden-until-opened sidebar option', 
         ->and(__('capell-admin::form.sidebar_collapsible_helper'))->not->toBe('capell-admin::form.sidebar_collapsible_helper');
 });
 
+it('starts with the update check off and says what is asked when it is on', function (): void {
+    Permission::create(['name' => 'View:SettingsPage', 'guard_name' => 'web']);
+    test()->actingAsAdmin();
+    test()->authenticatedUser()->givePermissionTo('View:SettingsPage');
+
+    Livewire::test(SettingsPage::class)
+        ->assertSchemaStateSet(['admin.check_for_updates' => false])
+        ->assertFormFieldEnabled('admin.check_for_updates')
+        ->assertSee(__('capell-admin::form.check_for_updates_helper'))
+        ->fillForm(['admin.check_for_updates' => true])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect(resolve(AdminSettings::class)->refresh()->check_for_updates)->toBeTrue();
+});
+
+it('shows what the server configuration decides about the update check, and leaves the stored choice alone', function (bool $configured): void {
+    Permission::create(['name' => 'View:SettingsPage', 'guard_name' => 'web']);
+    test()->actingAsAdmin();
+    test()->authenticatedUser()->givePermissionTo('View:SettingsPage');
+    AdminSettings::instance()->fill(['check_for_updates' => ! $configured])->save();
+    config(['capell-admin.upgrades.api_enabled' => $configured]);
+
+    Livewire::test(SettingsPage::class)
+        ->assertSchemaStateSet(['admin.check_for_updates' => $configured])
+        ->assertFormFieldDisabled('admin.check_for_updates')
+        ->assertSee(__('capell-admin::form.check_for_updates_configured'))
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect(resolve(AdminSettings::class)->refresh()->check_for_updates)->toBe(! $configured);
+})->with(['on' => [true], 'off' => [false]]);
+
 it('admin settings schema exposes the page list URL control with translated text', function (): void {
     Permission::create(['name' => 'View:SettingsPage', 'guard_name' => 'web']);
     test()->actingAsAdmin();

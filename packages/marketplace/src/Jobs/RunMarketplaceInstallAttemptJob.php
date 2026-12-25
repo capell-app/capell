@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Marketplace\Jobs;
 
-use Capell\Core\Actions\InstallPackageAction;
+use Capell\Core\Actions\Extensions\InstallAndSetUpExtensionAction;
 use Capell\Core\Actions\Permissions\SyncAdminPermissionsAfterExtensionInstallAction;
 use Capell\Core\Data\Permissions\AddedExtensionsData;
 use Capell\Core\Data\Permissions\ExtensionPermissionSyncData;
@@ -26,6 +26,9 @@ final class RunMarketplaceInstallAttemptJob extends AbstractMarketplaceOperation
 
     /** Set just before the install; null when this run only finished a licence activation. */
     private ?AddedExtensionsData $added = null;
+
+    /** What the owner has to do when the extension is installed but its setup did not finish. */
+    private ?string $unfinishedSetup = null;
 
     /**
      * Queue, lock, snapshot, budget and rollback all live in the base class.
@@ -106,7 +109,7 @@ final class RunMarketplaceInstallAttemptJob extends AbstractMarketplaceOperation
 
         $this->recordEvent($attempt, MarketplaceInstallAttemptEventLevel::Info, 'timeline_lifecycle_started', MarketplaceInstallFailureStage::Lifecycle);
         $this->added = AddedExtensionsData::before([$package]);
-        InstallPackageAction::run($package, [], null, false);
+        $this->unfinishedSetup = InstallAndSetUpExtensionAction::run($package, allowLegacyCommand: false);
         $this->recordEvent($attempt, MarketplaceInstallAttemptEventLevel::Success, 'timeline_lifecycle_completed', MarketplaceInstallFailureStage::Lifecycle);
         PersistMarketplaceActivationAction::run($attempt);
     }
@@ -164,8 +167,14 @@ final class RunMarketplaceInstallAttemptJob extends AbstractMarketplaceOperation
 
         $runtimeNotice = $this->propagateRuntimeState($attempt);
 
+        if ($this->unfinishedSetup !== null) {
+            $this->recordEvent($attempt, MarketplaceInstallAttemptEventLevel::Warning, 'timeline_setup_unfinished', MarketplaceInstallFailureStage::Notification, [
+                'reason' => $this->unfinishedSetup,
+            ]);
+        }
+
         try {
-            NotifyMarketplaceInstallCompletedAction::run($attempt->refresh(), $runtimeNotice, $sync->access);
+            NotifyMarketplaceInstallCompletedAction::run($attempt->refresh(), $runtimeNotice, $sync->access, $this->unfinishedSetup);
             $this->recordEvent($attempt, MarketplaceInstallAttemptEventLevel::Success, 'timeline_notification_sent', MarketplaceInstallFailureStage::Notification);
         } catch (Throwable $throwable) {
             report($throwable);

@@ -46,7 +46,7 @@ it('shows people who manage extensions how to add the Marketplace when it is mis
         'php artisan capell:upgrade',
         'CAPELL_SERVER_SIDE_TOOLING=true',
         'php artisan config:clear',
-        'php artisan queue:work --queue=capell-marketplace',
+        'php artisan queue:work --queue=capell-marketplace --memory=512',
     ], new SeeInOrder($page->getMountedActionModalHtml()));
 });
 

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Capell\Admin\Actions\Upgrade;
 
 use Capell\Admin\Data\Upgrade\UpgradeAdvisorySnapshotData;
+use Capell\Admin\Data\Upgrade\UpgradeNoticeData;
+use Capell\Core\Actions\Upgrade\ResolveInstalledComposerVersionsAction;
 use Capell\Core\Support\Json\JsonCodec;
 use Capell\Core\Support\TableName;
 use Capell\Core\Support\Url\ExternalHttpsUrl;
@@ -41,7 +43,7 @@ final class ReadLatestUpgradeSnapshotAction
         }
 
         return new UpgradeAdvisorySnapshotData(
-            updates: $this->decodeNoticeList($snapshot->updates ?? null),
+            updates: $this->stillAhead($this->decodeNoticeList($snapshot->updates ?? null)),
             advisories: $this->decodeNoticeList($snapshot->advisories ?? null),
             checked_at: filled($snapshot->checked_at ?? null)
                 ? CarbonImmutable::parse($snapshot->checked_at)
@@ -50,6 +52,39 @@ final class ReadLatestUpgradeSnapshotAction
                 ? $snapshot->capell_version
                 : null,
         );
+    }
+
+    /**
+     * A stored answer outlives the versions it was about. After an update, a notice for a version the site now has
+     * or has passed is no longer true, and with the check switched off no newer answer would replace it.
+     *
+     * @param  array<int, array<string, mixed>>  $updates
+     * @return array<int, array<string, mixed>>
+     */
+    private function stillAhead(array $updates): array
+    {
+        /** @var array<string, string> $installed */
+        $installed = ResolveInstalledComposerVersionsAction::run();
+        $release = static fn (string $version): ?string => preg_match('/^v?(\d+(\.\d+){1,3})$/', $version, $parts) === 1 ? $parts[1] : null;
+
+        return array_values(array_filter($updates, static function (array $update) use ($installed, $release): bool {
+            $notice = UpgradeNoticeData::fromPayload($update);
+            $target = $release($notice->recommendedVersion);
+
+            if ($target === null || $notice->composerNames === []) {
+                return true;
+            }
+
+            foreach ($notice->composerNames as $name) {
+                $current = $release($installed[$name] ?? '');
+
+                if ($current === null || version_compare($current, $target, '<')) {
+                    return true;
+                }
+            }
+
+            return false;
+        }));
     }
 
     /**

@@ -216,10 +216,8 @@ Source: `packages/admin/config/capell-admin.php`
 | `CAPELL_SHOW_CONFIGURATOR_TYPE_HINT`                            | `false`                                | Allows developer-only configurator class path hints in blueprint selectors when the admin setting also enables them                  |
 | `CAPELL_LAYOUT_BUILDER_PREVIEW_MATCH_FRONTEND_CONTAINER_LAYOUT` | `true`                                 | Keeps admin layout previews aligned with frontend container behaviour                                                                |
 | `CAPELL_UPDATE_DANGER_THRESHOLD`                                | `3`                                    | Version-behind count treated as dangerous in upgrade notices                                                                         |
-| `CAPELL_UPDATE_API_ENABLED`                                     | `true`                                 | Enables update checks against the Capell update API                                                                                  |
-| `CAPELL_UPDATE_API_URL`                                         | `https://capell.app/api/updates/check` | Update API endpoint                                                                                                                  |
-| `CAPELL_UPDATE_API_TIMEOUT_SECONDS`                             | `10`                                   | Update API timeout                                                                                                                   |
-| `CAPELL_UPDATE_API_ENFORCE_HTTPS`                               | `true`                                 | Requires HTTPS for update API calls                                                                                                  |
+| `CAPELL_UPDATE_API_ENABLED`                                     | _(null)_                               | Turns the update check on or off; empty leaves it to "Look for new versions of Capell" in Settings, which starts off                 |
+| `CAPELL_UPDATE_API_TIMEOUT_SECONDS`                             | `10`                                   | Update check timeout                                                                                                                 |
 | `CAPELL_UPDATE_NOTIFICATIONS_ENABLED`                           | `true`                                 | Enables scheduled upgrade summary notifications                                                                                      |
 | `CAPELL_UPDATE_NOTIFICATION_FREQUENCY`                          | `weekly`                               | Schedule frequency for upgrade summary notifications                                                                                 |
 | `CAPELL_UPDATE_NOTIFICATION_EMAILS`                             | _(empty)_                              | Comma-separated email recipients for upgrade summaries                                                                               |
@@ -360,7 +358,7 @@ Marketplace installs do not use `QUEUE_CONNECTION`. They are pinned to
 with no error. Run a worker that names the queue, and allow enough time for Composer:
 
 ```bash
-php artisan queue:work database --queue=capell-marketplace --timeout=900
+php artisan queue:work database --queue=capell-marketplace --timeout=900 --memory=512
 ```
 
 If you set this connection to `sync`, the Composer install runs inside the web request

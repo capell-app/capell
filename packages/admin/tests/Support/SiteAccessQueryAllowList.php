@@ -7,7 +7,6 @@ namespace Capell\Admin\Tests\Support;
 use BezhanSalleh\FilamentShield\Support\Utils;
 use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Support\Auth\AdminLoginLinks;
-use Capell\Core\Actions\Upgrade\ResolveInstalledComposerVersionsAction;
 use Capell\Core\Enums\ExtensionHealthAlertSeverity;
 use Capell\Core\Enums\UrlTypeEnum;
 use Capell\Core\Facades\CapellCore;
@@ -26,6 +25,7 @@ use Capell\Core\Support\Permissions\DeveloperTools;
 use Capell\Core\Support\Permissions\HostUserType;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Capell\Core\Support\TableName;
+use Capell\Marketplace\Support\MarketplaceQueueWorkerCommand;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Database\Query\Builder as QueryBuilder;
@@ -266,7 +266,6 @@ final class SiteAccessQueryAllowList
     $query->whereNull(\'dismissed_until\')->orWhere(\'dismissed_until\', \'>\', now());
 })->pluck(\'notice_id\')->filter(fn(mixed $noticeId): bool => is_string($noticeId) && $noticeId !== \'\')->mapWithKeys(fn(string $noticeId): array => [$noticeId => true])->all()')],
             'packages/admin/src/Filament/Widgets/Dashboard/UpdateAdvisoryFilamentWidget.php' => ['criticalSecurityAdvisories|' . DB::class . ('::table(' . TableName::class . "::resolve(self::UPDATE_ADVISORY_SNAPSHOTS_TABLE))->latest('checked_at')->first()")],
-            'packages/admin/src/Actions/CheckForUpdatesAction.php' => ['recordLocalUpdateCheck|' . DB::class . ('::table(' . TableName::class . "::resolve(self::UPDATE_ADVISORY_SNAPSHOTS_TABLE))->insert(['source' => 'admin', 'checked_at' => now(), 'capell_version' => ") . CapellCore::class . "::getInstalledPrettyVersion('capell-app/capell'), 'updates' => " . JsonCodec::class . "::encode([]), 'advisories' => " . JsonCodec::class . "::encode([]), 'metadata' => " . JsonCodec::class . "::encode(['installed_packages' => " . ResolveInstalledComposerVersionsAction::class . "::run()]), 'created_at' => now(), 'updated_at' => now()])"],
             'packages/admin/src/Actions/Upgrade/ReadLatestUpgradeSnapshotAction.php' => ['handle|' . DB::class . ('::table(' . TableName::class . "::resolve(self::UPDATE_ADVISORY_SNAPSHOTS_TABLE))->latest('checked_at')->first()")],
             'packages/admin/src/Actions/Upgrade/RecordUpgradeSnapshotAction.php' => ['handle|' . DB::class . ('::table(' . TableName::class . '::resolve(self::UPDATE_ADVISORY_SNAPSHOTS_TABLE))->insert([\'source\' => $source, \'checked_at\' => now(), \'capell_version\' => $capellVersion ?? ') . CapellCore::class . "::getInstalledPrettyVersion('capell-app/capell'), 'updates' => " . JsonCodec::class . '::encode($updates), \'advisories\' => ' . JsonCodec::class . '::encode($advisories), \'metadata\' => ' . JsonCodec::class . '::encode($metadata), \'created_at\' => now(), \'updated_at\' => now()])'],
             // pages() here is an extension registry or a helper returning an
@@ -371,6 +370,10 @@ final class SiteAccessQueryAllowList
             'packages/admin/src/Actions/Themes/CreateAvailableThemeAction.php' => [
                 // The receiver is a validated ThemeDefinitionData from the definition catalogue; assets are path strings, not a relation.
                 'createTheme|$definition->assets',
+            ],
+            'packages/marketplace/src/Jobs/RecordMarketplaceWorkerHeartbeatJob.php' => [
+                // The queue's own table, asked only whether this check already waits; no site content, name or count leaves the method.
+                'isWaiting|' . DB::class . '::connection(config($connection . \'.connection\'))->table((string) config($connection . \'.table\', \'jobs\'))->where(\'queue\', ' . MarketplaceQueueWorkerCommand::class . "::queueName())->whereNull('reserved_at')->where('payload', 'like', '%' . class_basename(self::class) . '%')->exists()",
             ],
             'packages/marketplace/src/Filament/Widgets/ExtensionHealthAlertsFilamentWidget.php' => [
                 // Null/global and assigned affected_site_id values are filtered before the critical-alert limit and read.

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Filament\Pages\Extensions\Tables\Actions;
 
 use Capell\Admin\Filament\Pages\ExtensionsPage;
+use Capell\Admin\Support\Upgrade\ComposerUpdateCommand;
 use Filament\Actions\Action;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Support\Icons\Heroicon;
@@ -45,6 +46,9 @@ final class UpdateExtensionHelpAction
     /** @param array<string, mixed> $record */
     public static function command(array $record): string
     {
-        return 'composer update ' . ($record['packageName'] ?? '') . ' --with-all-dependencies && php artisan capell:upgrade';
+        $package = $record['packageName'] ?? null;
+
+        // On a production site Laravel asks first, with No already chosen, so the command to copy says --force.
+        return ComposerUpdateCommand::for(is_string($package) ? [$package] : []) . ' && php artisan capell:upgrade --force';
     }
 }

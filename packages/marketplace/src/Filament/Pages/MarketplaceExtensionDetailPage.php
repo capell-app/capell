@@ -11,7 +11,7 @@ use Capell\Admin\Actions\Extensions\PutExtensionFilesInPlaceForOwnerAction;
 use Capell\Admin\Filament\Concerns\HasCapellPageShield;
 use Capell\Admin\Filament\Pages\ExtensionsPage;
 use Capell\Admin\Support\Permissions\CapellAbility;
-use Capell\Core\Actions\InstallPackageAction;
+use Capell\Core\Actions\Extensions\InstallAndSetUpExtensionAction;
 use Capell\Core\Actions\Permissions\SyncAdminPermissionsAfterExtensionInstallAction;
 use Capell\Core\Data\Marketplace\ExtensionLicenceDecisionData;
 use Capell\Core\Data\PackageData;
@@ -656,7 +656,7 @@ final class MarketplaceExtensionDetailPage extends Page
 
         try {
             $added = AddedExtensionsData::before([$package]);
-            InstallPackageAction::run($package);
+            $unfinished = InstallAndSetUpExtensionAction::run($package);
             $sync = SyncAdminPermissionsAfterExtensionInstallAction::run($added);
             PrepareInstalledExtensionReloadAction::run();
         } catch (Throwable $throwable) {
@@ -671,11 +671,20 @@ final class MarketplaceExtensionDetailPage extends Page
             return;
         }
 
-        Notification::make('marketplace-finish-install-done')
-            ->success()
-            ->title((string) __('capell-marketplace::marketplace.detail.finish_install_done', ['name' => $name]))
-            ->body(e(DescribeExtensionAccessAction::run($sync->access) ?? '') ?: null)
-            ->send();
+        if ($unfinished !== null) {
+            Notification::make('marketplace-finish-setup-unfinished')
+                ->title(__('capell-admin::message.extension_install_failed', ['extension' => $name]))
+                ->body($unfinished)
+                ->warning()
+                ->persistent()
+                ->send();
+        } else {
+            Notification::make('marketplace-finish-install-done')
+                ->success()
+                ->title((string) __('capell-marketplace::marketplace.detail.finish_install_done', ['name' => $name]))
+                ->body(e(DescribeExtensionAccessAction::run($sync->access) ?? '') ?: null)
+                ->send();
+        }
 
         if (! $sync->synced) {
             Notification::make('marketplace-finish-install-permissions-failed')

@@ -24,7 +24,7 @@ requirements at the compatible release you have selected. The rehearsal used
 `^1.0.76`. With that manifest change in place, install the dependencies:
 
 ```sh
-composer update capell-app/admin capell-app/frontend --with-all-dependencies --no-scripts --prefer-dist --no-interaction --no-progress
+composer update 'capell-app/*' --with-all-dependencies --no-scripts --prefer-dist --no-interaction --no-progress
 ```
 
 Review the lockfile before committing it. Additional dependencies are expected;

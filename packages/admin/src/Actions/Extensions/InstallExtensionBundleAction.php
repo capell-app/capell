@@ -6,7 +6,7 @@ namespace Capell\Admin\Actions\Extensions;
 
 use Capell\Admin\Data\Extensions\ExtensionBundleData;
 use Capell\Admin\Data\Extensions\InstalledExtensionBundleData;
-use Capell\Core\Actions\InstallPackageAction;
+use Capell\Core\Actions\Extensions\InstallAndSetUpExtensionAction;
 use Capell\Core\Actions\Permissions\SyncAdminPermissionsAfterExtensionInstallAction;
 use Capell\Core\Data\PackageData;
 use Capell\Core\Data\Permissions\AddedExtensionsData;
@@ -49,13 +49,16 @@ final class InstallExtensionBundleAction
 
         $added = AddedExtensionsData::before($packages);
 
+        $unfinished = [];
+
         foreach ($packages as $package) {
-            InstallPackageAction::run($package);
+            $unfinished[] = InstallAndSetUpExtensionAction::run($package);
         }
 
         return new InstalledExtensionBundleData(
             count: count($packages),
             access: SyncAdminPermissionsAfterExtensionInstallAction::run($added)->access,
+            unfinished: array_values(array_filter($unfinished)),
         );
     }
 }

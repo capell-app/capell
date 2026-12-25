@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace Capell\Core\Support\Packages;
 
 use Capell\Core\Data\PackageData;
+use Capell\Core\Exceptions\PackageUninstallRefusedException;
 use Capell\Core\Models\Layout;
 use Capell\Core\Models\Site;
 use Capell\Core\ThemeStudio\Settings\ThemeStudioSettings;
-use Exception;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
@@ -24,7 +24,7 @@ use Illuminate\Database\Eloquent\Builder;
 final class ActiveThemeUninstallGuard
 {
     /**
-     * @throws Exception when the theme is still in use
+     * @throws PackageUninstallRefusedException when the theme is still in use
      */
     public function assert(PackageData $package): void
     {
@@ -34,7 +34,7 @@ final class ActiveThemeUninstallGuard
             return;
         }
 
-        throw new Exception($reason);
+        throw new PackageUninstallRefusedException($reason);
     }
 
     /**

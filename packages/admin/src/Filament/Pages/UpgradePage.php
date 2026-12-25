@@ -15,6 +15,7 @@ use Capell\Admin\Enums\CapellPermission;
 use Capell\Admin\Enums\NavigationGroupEnum;
 use Capell\Admin\Filament\Concerns\HasCapellPageShield;
 use Capell\Admin\Support\Permissions\CapellAbility;
+use Capell\Admin\Support\Upgrade\ComposerUpdateCommand;
 use Capell\Core\Actions\Upgrade\BuildUpgradeReadinessReportAction;
 use Capell\Core\Data\Upgrade\UpgradeReadinessReportData;
 use Capell\Core\Enums\Upgrade\UpgradeRunEventLevel;
@@ -23,7 +24,6 @@ use Capell\Core\Enums\Upgrade\UpgradeStage;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\UpgradeRun;
 use Capell\Core\Models\UpgradeRunEvent;
-use Capell\Core\Support\Packages\TrustedCorePackages;
 use Capell\Core\Support\TableName;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
@@ -159,6 +159,24 @@ class UpgradePage extends Page
         return (string) __('capell-admin::generic.update_status_up_to_date', ['current' => $installed]);
     }
 
+    public function looksForUpdates(): bool
+    {
+        return CheckForUpdatesAction::isTurnedOn();
+    }
+
+    /** Whether the page has the Check now button. */
+    public function offersCheck(): bool
+    {
+        return CheckForUpdatesAction::configuredChoice() !== false;
+    }
+
+    public function updateCheckOffNote(): string
+    {
+        return $this->offersCheck()
+            ? (string) __('capell-admin::generic.update_check_off')
+            : (string) __('capell-admin::generic.update_check_off_configured');
+    }
+
     public function updateDistanceLabel(): string
     {
         $versionsBehind = collect($this->updateNotices())
@@ -167,7 +185,7 @@ class UpgradePage extends Page
             ->max();
 
         if (! is_int($versionsBehind)) {
-            return (string) __('capell-admin::generic.update_distance_unknown');
+            return $this->offersCheck() ? (string) __('capell-admin::generic.update_distance_unknown') : '';
         }
 
         if ($versionsBehind === 0) {
@@ -306,7 +324,7 @@ class UpgradePage extends Page
     public function checkForUpdates(): null
     {
         try {
-            $wasSuccessful = CheckForUpdatesAction::run() === true;
+            $wasSuccessful = CheckForUpdatesAction::run(askedByPerson: true) === true;
         } catch (Throwable $throwable) {
             Notification::make('update-check-failed')
                 ->danger()
@@ -459,12 +477,7 @@ class UpgradePage extends Page
             return (string) __('capell-admin::generic.unknown');
         }
 
-        $others = array_filter($composerNames, static fn (string $name): bool => ! TrustedCorePackages::contains($name));
-
-        // Core refuses older siblings, so a command that names one of them alone would change nothing.
-        return count($others) === count($composerNames)
-            ? 'composer update ' . implode(' ', $composerNames)
-            : implode(' ', ["composer update 'capell-app/*'", ...$others, '-W']);
+        return ComposerUpdateCommand::for(array_values($composerNames));
     }
 
     /**
@@ -547,6 +560,9 @@ class UpgradePage extends Page
                 ->label(__('capell-admin::button.check_now'))
                 ->icon('heroicon-o-arrow-path')
                 ->color('gray')
+                ->visible(fn (): bool => $this->offersCheck())
+                ->requiresConfirmation(fn (): bool => ! $this->looksForUpdates())
+                ->modalDescription(fn (): ?string => $this->looksForUpdates() ? null : (string) __('capell-admin::generic.update_check_consent'))
                 ->action(fn (): null => $this->checkForUpdates()),
             Action::make('dryRunUpgrade')
                 ->label(__('capell-admin::button.preview_changes'))
