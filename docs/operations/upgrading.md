@@ -759,7 +759,7 @@ Writes a `rolled_back` row, then marks the original `success` row as `superseded
 
 `capell_upgrade_runs` and `capell_upgrade_run_events` are append-only operational records. Capell v1 does not prune them automatically. Keep successful dry-run records for at least 30 days, successful production records for at least 180 days, and failed/manual-required records until an operator has reviewed or exported them.
 
-A normal dry run returns success when the report is generated. Add `--strict` to return a failure for actionable findings; a migration table or version history that cannot be read is reported as a warning and does not itself fail strict mode. The report lists the version changes and the migrations that will run. It does not check that a backup exists or that a migration can be reversed, and it does not list upgrade steps, because only running their code can say which are needed.
+A normal dry run returns success when the report is generated. Add `--strict` to return a failure for actionable findings; a migration table or version history that cannot be read is reported as a warning and does not itself fail strict mode. A new site has no version history until its first upgrade; that is not a finding either. The report lists the version changes and the migrations that will run. It does not check that a backup exists or that a migration can be reversed, and it does not list upgrade steps, because only running their code can say which are needed.
 
 ## CI / automated deploys
 

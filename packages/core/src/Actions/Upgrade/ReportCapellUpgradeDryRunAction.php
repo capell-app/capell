@@ -50,7 +50,7 @@ final class ReportCapellUpgradeDryRunAction
         $this->reportStoredPeople($reporter);
         $reporter->line('Back up the database before you upgrade. This report does not check for a backup.');
 
-        return $strict && ($requirements !== [] || $manifestFindings !== [] || ($versionAudit instanceof VersionAudit && $versionAudit->hasIssues()))
+        return $strict && ($requirements !== [] || $manifestFindings !== [] || ($versionAudit instanceof VersionAudit && $versionAudit->hasHistory && $versionAudit->hasIssues()))
             ? Command::FAILURE
             : Command::SUCCESS;
     }
@@ -261,6 +261,12 @@ final class ReportCapellUpgradeDryRunAction
     {
         if (! $versionAudit instanceof VersionAudit) {
             $reporter->warn('  Version-ledger compatibility is unknown because upgrade history could not be read.');
+
+            return;
+        }
+
+        if (! $versionAudit->hasHistory) {
+            $reporter->line('  No version is recorded yet. The first upgrade records them.');
 
             return;
         }

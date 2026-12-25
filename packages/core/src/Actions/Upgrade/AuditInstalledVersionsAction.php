@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Core\Actions\Upgrade;
 
 use Capell\Core\Data\VersionAudit;
+use Capell\Core\Models\UpgradeLogEntry;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 
@@ -56,6 +57,7 @@ class AuditInstalledVersionsAction
             composerOnly: $composerOnly,
             ledgerOnly: $ledgerOnly,
             downgrades: $downgrades,
+            hasHistory: UpgradeLogEntry::query()->versionSnapshots()->exists(),
         );
     }
 
