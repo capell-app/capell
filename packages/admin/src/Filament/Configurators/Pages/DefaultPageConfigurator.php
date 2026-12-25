@@ -642,7 +642,8 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
      */
     protected function foldTextBoxes(Schema $schema, array $content, array $textBoxes): array
     {
-        $livewire = $schema->getLivewire();
+        // Asked for directly: getLivewire() fails on a form that is built without a page, as a package may do to read its fields.
+        $livewire = new ReflectionProperty(Schema::class, 'livewire')->getValue($schema);
         $editor = $livewire instanceof EditPage ? $livewire->wordsEditor() : null;
 
         if (! $editor?->provider instanceof PageWordsEditor) {

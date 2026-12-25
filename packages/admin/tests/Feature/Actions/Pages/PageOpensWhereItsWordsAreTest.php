@@ -10,6 +10,8 @@ use Capell\Admin\Actions\HeaderNavigation\LoadHeaderNavigationChildrenAction;
 use Capell\Admin\Actions\Pages\ResolvePageEditorProviderAction;
 use Capell\Admin\Contracts\Pages\PageEditorProvider;
 use Capell\Admin\Contracts\Pages\PageWordsEditor;
+use Capell\Admin\Filament\Components\Forms\RepeaterTabs;
+use Capell\Admin\Filament\Configurators\Pages\DefaultPageConfigurator;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Filament\Resources\Pages\Pages\ListPages;
@@ -22,6 +24,7 @@ use Capell\Core\Support\Publishing\PublishSentinel;
 use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Livewire\Features\SupportTesting\Testable;
@@ -218,6 +221,18 @@ it('keeps the form as it was for a plain text page and for somebody who may not 
     'a plain text page' => [false, true],
     'the other editor is not for this person' => [true, false],
 ]);
+
+it('builds the fields of a form that no page has opened', function (): void {
+    $configurator = new class extends DefaultPageConfigurator
+    {
+        public function fields(): RepeaterTabs
+        {
+            return $this->getTranslationFormSchema(Schema::make());
+        }
+    };
+
+    expect($configurator->fields())->toBeInstanceOf(RepeaterTabs::class);
+});
 
 it('saves words typed in a box that was closed, and leaves the form as it stands', function (): void {
     $this->actingAsAdmin();
