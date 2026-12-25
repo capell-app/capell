@@ -2,40 +2,33 @@
 
 ![Capell cached model URLs list](../images/generated/admin/html-cache-model-urls.png)
 
-`CacheEnum::modelUrlCacheKey()` returns the cache key for Capell's rendered-page dependency index:
+The HTML Cache package remembers which addresses show which records. When a record changes, Capell renews the stored pages that show it and leaves the others alone.
 
-```php
-CacheEnum::modelUrlCacheKey(); // model-url-cache
-```
-
-The value stored at that key is a URL-to-model map:
-
-```php
-[
-    'https://example.com/about' => [
-        'Page' => [12],
-        'Translation' => [44],
-        'Site' => [1],
-        'Theme' => [3],
-    ],
-]
-```
+It keeps this in the table `cached_model_urls`: one row for each address and record, with the record's type and ID, the site, domain and language, and when the page was stored. The picture shows that list in the admin.
 
 ## How It Is Written
 
-During frontend rendering, `EnsureModelEventsRegistered` registers retrieved-model listeners for models that implement `PageCacheable`. `RetrievedModelStore` collects those models during the request and flushes them to the current URL through `RegisterModelEventJob`.
+While a page is rendered, HTML Cache notes every record that is read, for each model registered with `CapellCore::registerModels()`. Once the page is ready it writes the rows for its address.
 
-The job stores model short names and IDs under the current full URL. This keeps the HTML cache independent from database state while still recording which records were used to render each URL.
+`capell-html-cache.model_event_registration_mode` sets when the rows are written:
+
+| Value      | When                                                        |
+| ---------- | ----------------------------------------------------------- |
+| `deferred` | After the visitor has received the page. This is the default |
+| `async`    | In a queued job, so a queue worker has to run               |
+| `sync`     | Before the visitor receives the page                        |
+
+If the rows cannot be written, the page is taken out of the store again, because nothing could renew it later.
 
 ## How It Is Used
 
-When a cacheable model changes, admin actions scan the map for matching model short name and ID. Every matching URL has its cached HTML file deleted through the installed cache package's invalidator, and the URL entry is removed from the map.
+When a record changes, Capell looks up its type and ID and renews every address that shows it. `capell-html-cache.invalidation.mode` sets how: `instant`, the default, removes those pages from the store. `scheduled` marks them as out of date and makes them again on a schedule.
 
-Site records also get a URL-domain fallback. If a site setting changes, Capell treats cached URLs under that site's configured domains as affected, even when the retrieved-model index does not explicitly contain a `Site` entry.
+Every page of a site shows the record of the site itself, so a change to its name, logo or contact details renews all of them.
 
-This catches important root URLs such as the homepage, where global site title, metadata, theme, language, logo, and contact settings often shape the rendered HTML.
+Some changes empty the whole store. A page that becomes public, for example, can appear in lists and menus that did not show it before, so no row names them.
 
-Frontend Authoring uses the same map before saving an in-page edit. It collects all URLs that recorded the edited model, saves the field, clears those cached files, and refreshes the current URL. Other affected URLs can be warmed when auto-refresh is enabled.
+Frontend Authoring reads the same table when somebody saves a change on the page itself, and renews the same pages.
 
 ## Authoring And HTML Cache Safety
 
@@ -49,6 +42,6 @@ The authoring package decorates the page after load:
 2. The browser posts the current URL to the beacon.
 3. The beacon verifies the user is authenticated and has admin access.
 4. Only for admins, the beacon returns selector-based editable regions and signed edit URLs.
-5. Saving clears every cached URL recorded in `model-url-cache` for the edited record.
+5. Saving renews every stored page that `cached_model_urls` lists for the edited record.
 
 Anonymous and non-admin beacon responses may include normal beacon data such as CSRF refresh information, but they must not include `editable_regions`, editor URLs, authoring labels, selectors, model class names, record IDs, or field paths.

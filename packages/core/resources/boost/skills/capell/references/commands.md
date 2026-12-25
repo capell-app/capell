@@ -82,13 +82,13 @@ Scaffold a schema class with the core command `capell:make:schema {name}`; it wr
 | `capell:blog-setup`        | Configure blog (create blueprints, settings) |
 | `capell:blog-create-pages` | Create default Blog and Archive pages        |
 | `capell:blog-demo`         | Seed demo blog articles                      |
+| `capell:hero-demo`         | Seed demo hero content on blog sites         |
 
-### Hero Package
+### Layout Builder Package
 
-| Command             | Description            |
-| ------------------- | ---------------------- |
-| `capell:hero-setup` | Configure hero widgets |
-| `capell:hero-demo`  | Seed hero example data |
+| Command             | Description                                |
+| ------------------- | ------------------------------------------ |
+| `capell:hero-setup` | Add the Hero widget and home page defaults |
 
 ## Common Development Workflows
 

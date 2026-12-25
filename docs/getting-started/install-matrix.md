@@ -185,7 +185,7 @@ Use `php artisan capell:install --help` for the authoritative option list in the
 
 `--site-type` takes `marketing` (Brochure), `blog`, `product` (Product or app site), `docs` (Help centre) or `agency` (Agency, multi-site). The list is fixed in Capell; it cannot be changed in configuration. An unknown name stops the install before anything changes and lists the valid names. `--packages` and `--theme` still override the site type.
 
-For the smallest working site, pass `--packages=capell-app/admin,capell-app/frontend --theme=foundation`. It installs Core, Admin, Frontend and the Foundation theme only.
+For the smallest working site, pass `--packages=capell-app/admin,capell-app/frontend --theme=default`. It installs Core, Admin, Frontend and the Foundation theme, with Layout Builder and Navigation, which that theme needs.
 
 Other steps that used to be install options are separate commands now:
 

@@ -1,9 +1,8 @@
 # Work-first dashboard implementation inventory
 
 This inventory maps the requirements in [the approved specification](dashboard-work-first-spec.md)
-to the implementation and its verification routes. Current gate results and
-outstanding checks are recorded in [Foundation PR #964](https://github.com/capell-app/capell/pull/964)
-and [Publishing Studio PR #1885](https://github.com/capell-app/capell-packages/pull/1885).
+to the implementation and its verification routes. Gate results and outstanding
+checks of the first version are recorded in [Foundation PR #964](https://github.com/capell-app/capell/pull/964).
 
 ## Implementation boundaries
 
@@ -31,7 +30,7 @@ coordinating checkout.
 | Analytics                                          | `BuildPageViewsActionTest.php` covers complete coverage, valid zero, disconnected, restricted role, failed fetch and stale cached figures. `VisitorsSnapshotTest.php` covers configured single-site visitor mapping and omits All-sites visitor totals. `BuildCompleteAnalyticsPeriodActionTest.php` covers complete source-local periods across DST. Feature tests exercise scope and stale/failure states; configured external providers require their own source-specific integration acceptance.                     |
 | Popular and rising                                 | `PageRankingsTest.php` covers populated and insufficient states, mapping, site selection and thresholds. The default source cannot supply page rankings; configured external providers need separate integration evidence.                                                                                                                                                                                                                                                                                               |
 | Accessibility and visual acceptance                | Fresh shared-runner light/dark captures use clean source f74d5d917 and runner d37f411, with zero browser/backend diagnostics. Native browser checks cover populated/empty states, 390px stacking, keyboard chooser/reorder/resize, Save/Cancel/restore and master fallback. The optional fixture proves English approvals and the recovery/history/acknowledgement flow; it recorded one unattributed resource 404 and is diagnostic evidence only.                                                                      |
-| Full verification                                  | The guarded local 19-cell matrix passed on fa57ce5b2, and the complete hosted matrix passed on b1ef168dd after recovery integration. Current final-head preflight, coverage and companion results are recorded in the linked PRs. This inventory does not grant release approval.                                                                                                                                                                                                                                        |
+| Full verification                                  | The guarded local 19-cell matrix passed on fa57ce5b2, and the complete hosted matrix passed on b1ef168dd after recovery integration. The preflight, coverage and companion results of the first version are recorded in PR #964. This inventory does not grant release approval.                                                                                                                                                                                                                                        |
 
 No optional integration is claimed merely because an unavailable state renders.
 

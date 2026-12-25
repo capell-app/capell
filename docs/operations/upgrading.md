@@ -52,7 +52,7 @@ php artisan capell:runtime-refresh --no-interaction
 
 Then open a few public pages and the admin.
 
-The upgrade walks every installed package, core and approved add-ons alike. You don't need a separate command per package. The Upgrades page in the admin shows the same commands with `--no-clear-cache`; see [CI / automated deploys](#ci--automated-deploys) for a deploy that runs them.
+The upgrade walks every installed package, core and approved add-ons alike. You don't need a separate command per package. The Upgrade page in the admin shows the same commands with `--no-clear-cache`; see [CI / automated deploys](#ci--automated-deploys) for a deploy that runs them.
 
 ## Going back
 
@@ -468,7 +468,7 @@ Site `logo_blade_view` metadata also requires `ThemeChromeRegistry::registerLogo
 
 ## Admin Upgrades
 
-Open **System → Upgrade** in the Capell admin when you want the most visible upgrade path. The page shows the installed Capell version, links to these docs, explains the upgrade safety rails, and exposes three actions:
+In the Capell admin, open the account menu at the top right and choose **Tools → Upgrade Capell**. The page shows the installed Capell version, links to these docs, explains the upgrade safety rails, and exposes three actions:
 
 - **Check now** reads the newest version of each installed Capell package from Packagist, the public list Composer uses, and stores the answer locally. It asks first when the weekly check is off. With `CAPELL_UPDATE_API_ENABLED=false` the button is not there and nothing is sent.
 - **Preview changes** creates a dry-run upgrade operation. If the server can run queue jobs safely, Capell queues it. If not, Capell records a manual-required operation and shows the exact command.
@@ -481,7 +481,7 @@ php artisan capell:upgrade --force --no-clear-cache --dry-run
 php artisan capell:upgrade --force --no-clear-cache
 ```
 
-The dashboard Capell info widget also links to the Upgrades page so the upgrade path is visible immediately after signing in.
+When there are updates, the dashboard also shows **Review upgrades**, which opens this page.
 
 ## An Author role that can only change page addresses
 
@@ -552,7 +552,7 @@ php artisan capell:upgrade --force --no-clear-cache
 
 See [Security weakness scans](security-weaknesses.md) for scheduled posture checks, findings and approved automatic remediation.
 
-Capell shows WordPress-style notices without letting the browser run Composer. The site stores the latest answer in `marketplace_update_advisory_snapshots`, and renders that local snapshot in the Upgrades page.
+Capell shows WordPress-style notices without letting the browser run Composer. The site stores the latest answer in `marketplace_update_advisory_snapshots`, and renders that local snapshot on the Upgrade page.
 
 An answer comes from one of two places. Neither is asked until you have agreed:
 
@@ -656,7 +656,7 @@ Somebody with the Administrator role on every site and developer tools switched 
 
 Capell treats upgrades as part of the product, not a pile of release-note errands. Composer remains the source of truth for installed versions, while `capell:upgrade` provides one repeatable operation that packages can plug into.
 
-- **One visible entry point.** Admins can use the Upgrades page; deploy scripts can use the same command.
+- **One visible entry point.** Admins can use the Upgrade page; deploy scripts can use the same command.
 - **Package-aware by default.** Core and approved packages publish their migrations, run their upgrade commands, and record their versions through the same pipeline.
 - **Safe to retry.** Upgrade steps are idempotent, logged, and only considered applied after their data changes and success row commit together.
 - **Auditable later.** The ledger records step outcomes and version snapshots, so future maintainers can see what happened without reverse-engineering deploy logs.
@@ -762,7 +762,7 @@ lock. A database-backed lock expires automatically within 25 minutes after a har
 process kill. On the one-time legacy fallback path, inspect the configured cache lock;
 do not delete a lock while an upgrade could still be active.
 
-**Admin shows manual required** — check the readiness timeline on the Upgrades page. Common causes are `QUEUE_CONNECTION=sync`, a missing `jobs` table for the database queue driver, or an unwritable `storage/framework/cache` directory.
+**Admin shows manual required** — check the readiness timeline on the Upgrade page. Common causes are `QUEUE_CONNECTION=sync`, a missing `jobs` table for the database queue driver, or an unwritable `storage/framework/cache` directory.
 
 **A step failed mid-run** — find it with `SELECT * FROM capell_upgrade_log WHERE type='step' AND status='failed';`. Re-running `capell:upgrade` retries it — failures are not considered "applied".
 

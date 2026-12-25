@@ -84,6 +84,6 @@ Everything visible to visitors or editors must be translatable. Seed text into `
 1. Inventory routes, views, components, forms, assets, and dynamic logic.
 2. Keep non-CMS flows as Laravel routes/controllers/Livewire components.
 3. Create CMS pages and URLs for editorial pages.
-4. Move repeated content into LayoutBuilder sections, widget assets, or Block Library content blocks.
+4. Move content that several pages share into LayoutBuilder sections or widget assets. Use content blocks for the parts of one page's body.
 5. Move copy into translations or lang files.
 6. Add tests that seed CMS records and assert URLs render expected translated content.
