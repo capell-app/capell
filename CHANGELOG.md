@@ -7,6 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- **Footer copy** on the Site screen changes the line visitors see at the bottom of every page, for each language. The old box saved words that no page read; they stay stored, and the new box names them. The installer writes `© :year :name`, so the line follows the name, and an upgrade changes a stored line only when it is exactly the one the installer wrote. Saving the Site screen also keeps stored details that it has no box for; it removed them.
 - On MariaDB 11.6.2 and newer, what you type in the page form is kept when a colleague saves the same draft at the same moment, and the form names the colleague. It only said that the page may not be saved completely. Deleting a recovered copy at such a moment no longer ends in an error page.
 - **Upgrade docs** on the Upgrade page opens the steps for upgrading a site. It opened a page that described the feature.
 - The guides and the AI skills that come with Core match what the installer asks and does, and name packages, buttons, tables and classes that exist. Several offered Content Sections and Block Library, which are part of Layout Builder, or linked to a repository that readers cannot open.

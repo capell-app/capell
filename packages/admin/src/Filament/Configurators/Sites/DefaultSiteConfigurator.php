@@ -18,6 +18,7 @@ use Capell\Admin\Filament\Components\Forms\PageSelect;
 use Capell\Admin\Filament\Components\Forms\Site\DefaultPagesCheckboxList;
 use Capell\Admin\Filament\Components\Forms\Site\DomainsRepeater;
 use Capell\Admin\Filament\Components\Forms\Site\DomainsSchema;
+use Capell\Admin\Filament\Components\Forms\Site\FooterLineInput;
 use Capell\Admin\Filament\Components\Forms\Site\LanguageSelect;
 use Capell\Admin\Filament\Components\Forms\Site\LanguagesSchema;
 use Capell\Admin\Filament\Components\Forms\Site\SettingsSchema;
@@ -39,7 +40,6 @@ use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\ColorPicker;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
-use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Component;
@@ -232,7 +232,9 @@ class DefaultSiteConfigurator implements ConfiguratorInterface
                     TextInput::make('label')
                         ->label(__('capell-admin::form.label'))
                         ->helperText(__('capell-admin::generic.alternate_name')),
-                ]),
+                    FooterLineInput::make(),
+                ])
+                ->columnSpanFull(),
         ];
 
         return [
@@ -294,11 +296,6 @@ class DefaultSiteConfigurator implements ConfiguratorInterface
             PageSelect::make('contact_page_id')
                 ->label(__('capell-admin::form.contact_page'))
                 ->helperText(__('capell-admin::generic.contact_page_info')),
-            Textarea::make('footer_content')
-                ->label(__('capell-admin::form.footer_copy'))
-                ->helperText(__('capell-admin::generic.footer_copy_info'))
-                ->rows(3)
-                ->columnSpanFull(),
         ];
 
         return Section::make(__('capell-admin::generic.contact'))

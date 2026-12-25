@@ -39,6 +39,9 @@ it('creates a site with default theme type translation and domain records', func
         $french->id => 'capell cms',
     ]);
 
+    // The name is a stand-in, so a later change of name reaches the footer.
+    expect($site->translations->map->getMeta('footer_copy')->all())->toBe(['© :year :name', '© :year :name']);
+
     $englishDomain = $site->siteDomains()->firstWhere('language_id', $english->id);
     $frenchDomain = $site->siteDomains()->firstWhere('language_id', $french->id);
     $englishDomain = expectPresent($englishDomain);

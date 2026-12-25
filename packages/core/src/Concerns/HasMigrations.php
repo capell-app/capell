@@ -123,6 +123,7 @@ trait HasMigrations
             '2026_12_21_000010_drop_stale_permission_pivot_primary_keys',
             '2026_12_23_000010_store_short_text_without_padding_on_postgresql',
             '2026_12_24_000010_create_page_drafts_table',
+            '2026_12_25_000010_let_the_footer_line_follow_the_business_name',
         ]);
     }
 
