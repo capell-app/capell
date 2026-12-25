@@ -12,6 +12,7 @@ use Capell\Admin\Enums\RollbackDirection;
 use Capell\Admin\Filament\Configurators\Pages\DefaultPageConfigurator;
 use Capell\Admin\Filament\Configurators\Pages\LandingPageConfigurator;
 use Capell\Admin\Filament\Configurators\Pages\ResultsPageConfigurator;
+use Capell\Admin\Filament\Livewire\PublishStatusPanel;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Filament\Resources\Pages\RelationManagers\UrlsRelationManager;
@@ -24,9 +25,14 @@ use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\ContentGraphEdge;
 use Capell\Core\Models\ContentLock;
 use Capell\Core\Models\Page;
+use Capell\Core\Support\Publishing\PublishSentinel;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Dom\Element;
+use Dom\HTMLDocument;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
+use Filament\Facades\Filament;
+use Illuminate\Foundation\Auth\User;
 use Illuminate\Support\Facades\Date;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
@@ -318,7 +324,7 @@ it('keeps Submit for review under More for someone who can publish', function ()
         ->and(colouredHeaderButtons($component))->toBe(['save']);
 });
 
-it('keeps the AI Assistant in the header in grey and moves every other contributed action under More', function (): void {
+it('moves every contributed action under More, the AI Assistant as well', function (): void {
     test()->actingAsAdmin();
     contributeEditPageHeaderActions([
         Action::make('ai-assistant')->label('AI Assistant')->color('primary'),
@@ -327,16 +333,12 @@ it('keeps the AI Assistant in the header in grey and moves every other contribut
 
     $component = editorFor(unpublishedPage());
 
-    $topLevel = topLevelHeaderNames($component);
-
-    expect($topLevel)->toContain('ai-assistant')
-        ->not->toContain('packageExtra')
-        ->and(array_slice($topLevel, 0, (int) array_search('more', $topLevel, true)))->toContain('ai-assistant')
-        ->and(moreMenuNames($component))->toContain('packageExtra')
+    expect(topLevelHeaderNames($component))->toBe(['save', 'publish-menu', 'previewDraftPage', 'more'])
+        ->and(moreMenuNames($component))->toContain('ai-assistant', 'packageExtra')
         ->and(colouredHeaderButtons($component))->toBe(['save']);
 });
 
-it('keeps the Visual editor as a header button beside the AI Assistant, outside the More menu', function (): void {
+it('keeps the Visual editor as a header button, outside the More menu', function (): void {
     test()->actingAsAdmin();
     contributeEditPageHeaderActions([Action::make('openVisualEditor')->label('Visual editor')]);
 
@@ -505,4 +507,188 @@ it('keeps one Preview in the header, preferring a package live preview, and puts
 
     expect(visibleTopLevelHeaderNames($component))->toBe(['save', 'publish-menu', 'peekPagePreview', 'more'])
         ->and(moreMenuNames($component))->toContain('previewDraftPage');
+});
+
+/** Somebody who may edit this page and not publish it. */
+function pageAuthor(Page $page): User
+{
+    Permission::findOrCreate(CapellPermission::PublishPage->name());
+    $permissions = array_map(headerPagePermission(...), ['view_any', 'view', 'update']);
+    array_map(static fn (string $permission): Spatie\Permission\Contracts\Permission => Permission::findOrCreate($permission), $permissions);
+    $author = test()->createUserWithPermission($permissions);
+    $author->assignedSiteIds = collect([(int) $page->site_id]);
+
+    return $author;
+}
+
+/** What stands between the breadcrumbs and the first field, as the browser gets it. */
+function pageTop(Page $page): Element
+{
+    Filament::bootCurrentPanel();
+    $html = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->assertSuccessful()->html();
+    $header = HTMLDocument::createFromString($html, LIBXML_NOERROR)->querySelector('.fi-header');
+    assert($header instanceof Element);
+
+    return $header;
+}
+
+/** The badge a page has before anything is typed in it. */
+function pageBadge(Page $page): string
+{
+    return trim((string) pageTop($page)->querySelector('[data-page-editor-saved-status]')?->textContent);
+}
+
+function editorSentForReview(Page $page): EditPage
+{
+    $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->callAction('sendForReview')->instance();
+    assert($editor instanceof EditPage);
+
+    return $editor;
+}
+
+dataset('page states', [
+    'draft' => ['draft', 'Draft'],
+    'scheduled' => ['scheduled', 'Scheduled for 14 Mar 2031, 09:30'],
+    'published' => ['published', 'Published'],
+    'unpublished' => ['unpublished', 'Unpublished'],
+    'binned' => ['binned', 'In the bin'],
+]);
+
+function pageInState(string $state): Page
+{
+    $page = Page::factory()->withTranslations()->createOne(match ($state) {
+        'draft' => ['visible_from' => PublishSentinel::draftValue(), 'visible_until' => null],
+        'scheduled' => ['visible_from' => '2031-03-14 09:30:00', 'visible_until' => null],
+        'unpublished' => ['visible_from' => now()->subMonth(), 'visible_until' => now()->subDay()],
+        default => ['visible_from' => now()->subDay(), 'visible_until' => null],
+    });
+
+    if ($state === 'binned') {
+        $page->delete();
+    }
+
+    return $page;
+}
+
+it('never shows more than four controls, however many a package adds and whoever is looking', function (string $state, string $badge): void {
+    $page = pageInState($state);
+    contributeEditPageHeaderActions([
+        Action::make('ai-assistant')->label('AI Assistant')->button()->color('primary'),
+        Action::make('openVisualEditor')->label('Visual editor'),
+        Action::make('submitPageForReview')->label('Submit for review'),
+        ...array_map(static fn (int $number): Action => Action::make('extra' . $number)->label('Extra ' . $number)->color('primary'), range(1, 6)),
+    ]);
+
+    foreach ([test()->createUserWithRole('super_admin'), pageAuthor($page)] as $person) {
+        test()->actingAs($person);
+        $names = visibleTopLevelHeaderNames(editorFor($page));
+
+        // Publish and the arrow beside it are one control: the arrow never stands alone.
+        expect(count(array_diff($names, ['publish-menu'])))->toBeLessThanOrEqual(4)
+            ->and(end($names))->toBe('more')
+            ->and(in_array('publish-menu', $names, true) && ! in_array($names[0], ['save', 'submitPageForReview', 'sendForReview'], true))->toBeFalse();
+    }
+})->with('page states');
+
+it('says where the page stands in one badge beside its name, and nothing else', function (string $state, string $badge): void {
+    test()->actingAsAdmin();
+    $page = pageInState($state);
+    $top = pageTop($page);
+
+    expect(pageBadge($page))->toBe($badge)
+        ->and($top->querySelectorAll('.capell-record-badge')->length)->toBe(1)
+        ->and($top->querySelector('.fi-header-actions-ctn .capell-record-badge'))->toBeNull();
+})->with('page states');
+
+it('says Unpublished changes for a draft of a page visitors see, and Draft for a page that is one', function (string $state, string $badge): void {
+    test()->actingAsAdmin();
+
+    expect(trim((string) pageTop(pageInState($state))->querySelector('[data-page-editor-draft-status]')?->textContent))->toBe($badge);
+})->with([
+    'published' => ['published', 'Unpublished changes'],
+    'scheduled' => ['scheduled', 'Unpublished changes'],
+    'draft' => ['draft', 'Draft'],
+]);
+
+it('shows the address once, under the title', function (): void {
+    test()->actingAsAdmin();
+    $page = Page::factory()->withTranslations(slug: 'only-once')->createOne(['visible_from' => now()->subDay()]);
+    $top = pageTop($page);
+
+    expect((string) $top->textContent)->not->toContain('only-once')
+        ->and($top->querySelector('.fi-header-subheading'))->toBeNull()
+        ->and($top->querySelectorAll('a[href*="only-once"]')->length)->toBe(0);
+});
+
+it('says under the title how many more addresses there are, and opens them', function (): void {
+    test()->actingAsAdmin();
+    $page = Page::factory()->withTranslations()->createOne(['visible_from' => now()->subDay()]);
+    $links = static fn (): array => iterator_to_array(HTMLDocument::createFromString(Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->html(), LIBXML_NOERROR)->querySelectorAll('[data-other-addresses]'));
+    $urls = $page->pageUrls()->count();
+
+    expect($urls)->toBe(1)->and($links())->toBe([]);
+
+    $address = $page->pageUrls()->sole();
+    foreach (['/older', '/oldest'] as $url) {
+        $address->replicate()->forceFill(['url' => $url, 'type' => 'redirect'])->save();
+    }
+
+    [$link] = $links();
+    parse_str((string) parse_url((string) $link->getAttribute('href'), PHP_URL_QUERY), $query);
+
+    expect(trim((string) $link->textContent))->toBe('2 more addresses')
+        ->and(data_get($query, 'filters.pageable.pageable_id'))->toBe((string) $page->getKey());
+});
+
+it('shows Preview as an icon with its name for screen readers and as a hint', function (): void {
+    test()->actingAsAdmin();
+    $preview = editorFor(pageInState('draft'))->getAction('previewDraftPage');
+    assert($preview instanceof Action);
+
+    expect($preview->isIconButton())->toBeTrue()
+        ->and($preview->getLabel())->toBe('Preview')
+        ->and($preview->getTooltip())->not->toBeEmpty();
+});
+
+it('keeps Save version for somebody who cannot publish behind the arrow of Send for review', function (): void {
+    $page = pageInState('draft');
+    test()->actingAs(pageAuthor($page));
+    $component = editorFor($page);
+
+    expect(visibleTopLevelHeaderNames($component))->toBe(['sendForReview', 'publish-menu', 'previewDraftPage', 'more'])
+        ->and(publishMenuNames($component))->toBe(['saveDraft'])
+        ->and($component->getCachedHeaderActions()[1]->getLabel())->toBe(__('capell-admin::button.save_version'));
+});
+
+it('makes Save version the button once the page waits for review, at once and when it is opened again', function (): void {
+    $page = pageInState('draft');
+    test()->actingAs(pageAuthor($page));
+    $sent = editorSentForReview($page);
+
+    foreach ([$sent, editorFor($page)] as $component) {
+        expect(visibleTopLevelHeaderNames($component))->toBe(['saveDraft', 'publish-menu', 'previewDraftPage', 'more'])
+            ->and(publishMenuNames($component))->toBe(['sendForReview'])
+            ->and($component->getAction('saveDraft')?->getColor())->toBe('primary');
+    }
+});
+
+it('lists Delete last in More, in a group of its own', function (): void {
+    test()->actingAsAdmin();
+    $more = collect(editorFor(pageInState('published'))->getCachedHeaderActions())->last();
+    assert($more instanceof ActionGroup);
+    $groups = array_values(array_filter($more->getActions(), static fn (Action|ActionGroup $group): bool => $group->isVisible()));
+    $last = end($groups);
+    assert($last instanceof ActionGroup);
+
+    expect(array_keys(array_filter($last->getFlatActions(), static fn (Action $action): bool => $action->isVisible())))->toBe(['delete'])
+        ->and(count($groups))->toBeGreaterThan(1);
+});
+
+it('opens a page that is in the bin, with Restore as its button', function (): void {
+    test()->actingAsAdmin();
+    $page = pageInState('binned');
+
+    test()->get(PageResource::getUrl('edit', ['record' => $page]))->assertOk()->assertDontSeeLivewire(PublishStatusPanel::class);
+
+    expect(visibleTopLevelHeaderNames(editorFor($page))[0])->toBe('restore');
 });

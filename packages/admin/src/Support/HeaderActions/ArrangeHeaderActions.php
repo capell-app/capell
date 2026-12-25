@@ -49,7 +49,13 @@ final class ArrangeHeaderActions
             array_filter($visible, static fn (Action|ActionGroup $action): bool => $action !== $primary),
         ));
 
-        usort($menu, static fn (Action|ActionGroup $a, Action|ActionGroup $b): int => self::isDanger($a) <=> self::isDanger($b));
+        // Delete last, and apart from the rest: a group of its own draws a line above it.
+        $dangerous = array_values(array_filter($menu, self::isDanger(...)));
+        $others = array_values(array_filter($menu, static fn (Action|ActionGroup $action): bool => ! self::isDanger($action)));
+
+        if ($others !== [] && $dangerous !== []) {
+            $menu = [...$others, ActionGroup::make($dangerous)->dropdown(false)];
+        }
 
         $group = ActionGroup::make($menu)
             ->label(__('capell-admin::button.more'))

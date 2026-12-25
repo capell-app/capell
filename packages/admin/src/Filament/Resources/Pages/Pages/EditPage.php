@@ -9,7 +9,6 @@ use Capell\Admin\Actions\MutateContentPresenterAction;
 use Capell\Admin\Actions\Pages\AdoptAutosaveAsPageDraftAction;
 use Capell\Admin\Actions\Pages\BuildPageDeletionImpactAction;
 use Capell\Admin\Actions\Pages\BuildPageEditorSessionAction;
-use Capell\Admin\Actions\Pages\BuildPageRelationshipCountsAction;
 use Capell\Admin\Actions\Pages\DiscardPageEditorScratchDraftAction;
 use Capell\Admin\Actions\Pages\IssuePagePreviewTokenAction;
 use Capell\Admin\Actions\Pages\RecordDescendantUrlRedirectsAction;
@@ -199,7 +198,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
 
     private const string SLOT_PREVIEW = 'preview';
 
-    private const string SLOT_ASSISTANT = 'assistant';
+    private const string SLOT_VISUAL_EDITOR = 'visual-editor';
 
     private const string SLOT_MENU_PAGE = 'menu-page';
 
@@ -619,28 +618,15 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         );
     }
 
+    /** Only what somebody has to act on, such as an address visitors cannot open. The address itself is under the title. */
     #[Override]
     public function getSubheading(): string|Htmlable|null
     {
-        $summary = view('capell-admin::components.record-state-summary', [
-            'states' => $this->recordStates(),
-            // Children/hierarchy counts are Page-specific (nested-set behaviour
-            // outside the Pageable contract), unlike publish status and URL
-            // availability above, which resolve for any Pageable model.
-            'relationships' => $this->record instanceof Page
-                ? BuildPageRelationshipCountsAction::run($this->record)->counts()
-                : [],
-        ])->render();
+        $states = $this->recordStates();
 
-        return new HtmlString(sprintf(
-            '<div class="flex flex-wrap items-center gap-1.5">%s%s</div>',
-            $summary,
-            $this->subheadingMetaChipLink(
-                (string) __('capell-admin::table.url'),
-                $this->pageDisplayUrl(),
-                $this->liveUrl(),
-            ),
-        ));
+        return $states === []
+            ? null
+            : new HtmlString(view('capell-admin::components.record-state-summary', ['states' => $states])->render());
     }
 
     #[On('page-layout-changed')]
@@ -900,6 +886,28 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         };
     }
 
+    /** The badge beside the name: where the page itself stands, whatever has been typed since. */
+    public function headerState(): RecordStateData
+    {
+        $view = $this->publishView();
+
+        return match (true) {
+            $this->isTrashedRecord() => new RecordStateData(key: 'binned', label: (string) __('capell-admin::publish_panel.badge_binned'), color: 'danger'),
+            $view->isScheduled() => new RecordStateData(
+                key: 'scheduled',
+                label: (string) __('capell-admin::publish_panel.badge_scheduled', ['date' => DisplayDate::dateTime($view->goesLiveAt, $view->timezone)]),
+                color: 'warning',
+            ),
+            default => new RecordStateData(key: $view->status->value, label: $view->status->getLabel(), color: $view->status->getColor()),
+        };
+    }
+
+    /** Whether visitors see, or will see, something else than the draft of the page. Otherwise all of it is a draft. */
+    public function draftDiffersFromSite(): bool
+    {
+        return $this->hasVisibilityState(PublishVisibilityStateEnum::published, PublishVisibilityStateEnum::scheduled);
+    }
+
     /** @param array<string, mixed> $data */
     #[On('page-scratch-draft-restored')]
     public function restoreEditorScratchDraft(int $pageId, array $data, ?int $draftId = null, ?string $revision = null, ?string $contentHash = null): void
@@ -1133,7 +1141,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     #[Override]
     public function getPageClasses(): array
     {
-        return [...parent::getPageClasses(), 'capell-page-editor'];
+        return [...parent::getPageClasses(), 'capell-record-editor', 'capell-page-editor'];
     }
 
     #[Override]
@@ -1150,9 +1158,9 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
 
     /**
      * The page editor header is fixed, whatever packages contribute or a
-     * subclass appends: the single primary button and Save draft, then Preview,
-     * AI Assistant and More. Anything Core does not place goes under More, so
-     * a new package cannot add another top-level or coloured button.
+     * subclass appends: the single primary button with its arrow, then Preview
+     * as an icon, Visual editor and More. Anything Core does not place goes under
+     * More, so a new package cannot add another top-level or coloured button.
      */
     #[Override]
     public function cacheInteractsWithHeaderActions(): void
@@ -1616,8 +1624,8 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             $actions[] = $this->place($action, self::SLOT_PRIMARY);
         }
 
-        // Someone who cannot publish keeps Save version beside the primary button,
-        // which is Send for review: a review package's, or Core's own.
+        // Someone who cannot publish has Save version behind the arrow of Send for review, a review
+        // package's or Core's own. Without either it is the button itself: see arrangeHeaderActions().
         $actions[] = $this->place($this->saveDraftAction(), $this->canPublishRecord() ? self::SLOT_PUBLISH_MENU : self::SLOT_PRIMARY);
 
         foreach ([
@@ -1634,10 +1642,10 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     }
 
     /**
-     * The one header layout: the save slot first (the primary button, then
-     * Save draft), then Preview, AI Assistant and Visual editor, and More last. Within the save
-     * slot, the first visible action in {@see PRIMARY_PRIORITY} order is the
-     * only coloured one.
+     * The one header layout, never more than four controls: the primary button with
+     * its arrow, Preview as an icon, Visual editor, and More last. Of the primary
+     * buttons, the first visible one in {@see PRIMARY_PRIORITY} order is the only
+     * coloured one.
      *
      * @param  array<Action|ActionGroup>  $actions
      * @return list<Action|ActionGroup>
@@ -1651,7 +1659,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             $slots[$slot][] = $action;
         }
 
-        foreach ([...$slots[self::SLOT_PREVIEW] ?? [], ...$slots[self::SLOT_ASSISTANT] ?? []] as $action) {
+        foreach ([...$slots[self::SLOT_PREVIEW] ?? [], ...$slots[self::SLOT_VISUAL_EDITOR] ?? []] as $action) {
             $action->color('gray');
         }
 
@@ -1664,6 +1672,16 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             ->sortBy(fn (Action|ActionGroup $action): int => $action instanceof Action && $action->getName() === PreviewDraftPageHeaderAction::getDefaultName() ? 1 : 0)
             ->first();
         $slots[self::SLOT_PREVIEW] = $headerPreview === null ? $previews : [$headerPreview];
+
+        // An icon, with its name as a hint and for screen readers.
+        if ($headerPreview instanceof Action) {
+            $headerPreview->iconButton()->icon($headerPreview->getIcon() ?? Heroicon::OutlinedEye);
+
+            if (blank($headerPreview->getTooltip())) {
+                $headerPreview->tooltip(fn (Action $action): string|Htmlable|null => $action->getLabel());
+            }
+        }
+
         $slots[self::SLOT_MENU_PAGE] = [
             ...array_values(array_filter($previews, static fn (Action|ActionGroup $action): bool => $action !== $headerPreview && $headerPreview !== null)),
             ...$slots[self::SLOT_MENU_PAGE] ?? [],
@@ -1677,16 +1695,25 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             ->values();
 
         foreach ($saveSlot as $action) {
-            $action->color(fn (): string => $this->primaryHeaderActionName(array_values($saveSlot->all())) === $action->getName() ? 'primary' : 'gray');
+            $action->livewire($this)->color(fn (): string => $this->primaryHeaderActionName(array_values($saveSlot->all())) === $action->getName() ? 'primary' : 'gray');
         }
 
-        // Schedule, Unpublish and Save version sit in the Publish button's own menu.
-        $publishMenu = ($slots[self::SLOT_PUBLISH_MENU] ?? []) === []
+        // One main button. The others wait behind its arrow, with Schedule, Unpublish and Save version.
+        $mainName = $this->primaryHeaderActionName(array_values($saveSlot->all()));
+        $mainButton = $saveSlot->filter(fn (Action $action): bool => $action->getName() === $mainName);
+        $otherButtons = $saveSlot->reject(fn (Action $action): bool => $action->getName() === $mainName);
+
+        $publishMenuActions = [...$otherButtons->values()->all(), ...$slots[self::SLOT_PUBLISH_MENU] ?? []];
+        // Somebody who cannot publish has one thing there, so the arrow is named after it.
+        $publishMenuLabel = fn (): string|Htmlable|null => $this->canPublishRecord()
+            ? (string) __('capell-admin::button.publish_options')
+            : $otherButtons->first(fn (Action $action): bool => $action->isVisible())?->getLabel();
+        $publishMenu = $publishMenuActions === []
             ? []
             : [
-                ActionGroup::make($slots[self::SLOT_PUBLISH_MENU])
-                    ->label(__('capell-admin::button.publish_options'))
-                    ->tooltip(__('capell-admin::button.publish_options'))
+                ActionGroup::make($publishMenuActions)
+                    ->label($publishMenuLabel)
+                    ->tooltip($publishMenuLabel)
                     ->icon('heroicon-m-chevron-down')
                     ->iconButton()
                     ->color('gray')
@@ -1702,10 +1729,10 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         ]));
 
         return [
-            ...$saveSlot->all(),
+            ...$mainButton->values()->all(),
             ...$publishMenu,
             ...$slots[self::SLOT_PREVIEW],
-            ...$slots[self::SLOT_ASSISTANT] ?? [],
+            ...$slots[self::SLOT_VISUAL_EDITOR] ?? [],
             ActionGroup::make(array_map(
                 static fn (array $group): ActionGroup => ActionGroup::make($group)->dropdown(false),
                 $menu,
@@ -1838,6 +1865,10 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
 
                 $sent = SendPageForReviewAction::run($this->record, $sender);
                 $this->isWaitingForReview = null;
+
+                // Save version is the main button from here on.
+                $this->cachedHeaderActions = [];
+                $this->cacheInteractsWithHeaderActions();
 
                 Notification::make('page-sent-for-review')
                     ->success()
@@ -2829,8 +2860,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     /** @return list<RecordStateData> */
     private function recordStates(): array
     {
-        // The publish status is left out: the Publish panel beside the form already shows it
-        // with the next action, so repeating it here would say Draft twice.
+        // The publish status is left out: the badge beside the name says it.
         return array_values(array_filter([
             ResolvePageAvailabilityStateAction::run($this->record)->state(),
         ]));
@@ -2882,24 +2912,6 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             && in_array($content['content'] ?? null, [null, []], true);
     }
 
-    private function subheadingMetaChipLink(string $label, string $value, ?string $url): string
-    {
-        if ($url === null) {
-            return $this->subheadingMetaChip($label, $value);
-        }
-
-        return sprintf(
-            '<a href="%s" class="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-md bg-gray-100 px-2 py-1 text-xs text-gray-600 ring-1 ring-gray-950/5 hover:bg-gray-200 hover:text-primary-700 dark:bg-white/5 dark:text-gray-300 dark:ring-white/10 dark:hover:bg-white/10 dark:hover:text-primary-300"><span class="font-medium text-gray-800 dark:text-gray-100">%s</span><span class="truncate">%s</span></a>',
-            e($url),
-            e($label),
-            e($value),
-        );
-    }
-
-    /**
-     * Where a package-contributed action goes. Core recognises the few actions
-     * with a fixed place by their Filament name; everything else goes under More.
-     */
     /**
      * Publish and Submit for review save the form first and do nothing when that
      * save fails, so neither acts on content the editor has not saved, and
@@ -2984,7 +2996,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         }
 
         return match ($action->getName()) {
-            'ai-assistant', 'openVisualEditor' => self::SLOT_ASSISTANT,
+            'openVisualEditor' => self::SLOT_VISUAL_EDITOR,
             // Core's Save draft saves the page in place; a package that stages
             // edits elsewhere (a workspace) offers that under More.
             'saveAsDraft' => self::SLOT_MENU_CONTRIBUTED,
@@ -3302,24 +3314,6 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         $url = PageUrlPresenter::fullUrl($this->record->pageUrl);
 
         return is_string($url) && $url !== '' ? $url : null;
-    }
-
-    private function pageDisplayUrl(): string
-    {
-        $displayUrl = PageUrlPresenter::displayUrl($this->record->pageUrl);
-
-        return $displayUrl !== ''
-            ? Str::limit($displayUrl, 72)
-            : (string) __('capell-admin::table.page_health_missing_url');
-    }
-
-    private function subheadingMetaChip(string $label, string $value): string
-    {
-        return sprintf(
-            '<span class="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-md bg-gray-100 px-2 py-1 text-xs text-gray-600 ring-1 ring-gray-950/5 dark:bg-white/5 dark:text-gray-300 dark:ring-white/10"><span class="font-medium text-gray-800 dark:text-gray-100">%s</span><span class="truncate">%s</span></span>',
-            e($label),
-            e($value),
-        );
     }
 
     private function acquirePageLock(): void
