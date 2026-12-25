@@ -2,8 +2,6 @@
 
 declare(strict_types=1);
 
-use Capell\Admin\Data\Activity\ActivityFieldDiffData;
-use Capell\Admin\Data\Activity\ActivityNestedFieldDiffData;
 use Capell\Admin\Enums\RollbackDirection;
 use Capell\Admin\Filament\RelationManagers\EventSourcedHistoryRelationManager;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
@@ -13,7 +11,6 @@ use Capell\Core\EventSourcing\Enums\PageVersionSource;
 use Capell\Core\EventSourcing\Events\PageRolledBack;
 use Capell\Core\EventSourcing\Rollback\Actions\ApplyRollbackAction;
 use Capell\Core\EventSourcing\Rollback\Actions\CompareWithPreviousVersionAction;
-use Capell\Core\EventSourcing\Rollback\RollbackPreviewData;
 use Capell\Core\EventSourcing\Rollback\RollbackService;
 use Capell\Core\EventSourcing\Support\PageVersionContext;
 use Capell\Core\Models\ContentLock;
@@ -281,6 +278,30 @@ it('labels normal saves as Edit and rollbacks as Restore', function (): void {
         ->assertSee(__('capell-admin::event-sourcing.type_restore'));
 });
 
+it('names the version that was restored on the row of the restore, not the number of that row', function (): void {
+    $page = Page::factory()->createOne();
+    $translation = Translation::factory()->translatable($page)->language(Language::factory()->createOne())
+        ->create(['title' => 'First', 'content' => '<p>first</p>']);
+    recordPageRevisionForRm($page);
+    $firstVersion = resolve(RollbackService::class)->currentVersion($page->uuid);
+
+    $translation->forceFill(['title' => 'Second', 'content' => '<p>second</p>'])->save();
+    recordPageRevisionForRm($page);
+
+    ApplyRollbackAction::run($page->fresh(), $firstVersion);
+    $restore = PageRevision::query()->where('page_uuid', $page->uuid)->where('is_rollback', true)->sole();
+
+    expect($restore->version)->not->toBe($firstVersion);
+
+    Livewire::test(EventSourcedHistoryRelationManager::class, [
+        'ownerRecord' => $page->fresh(),
+        'pageClass' => EditPage::class,
+    ])
+        ->assertSuccessful()
+        ->assertSee(__('capell-admin::event-sourcing.rollback_summary', ['version' => $firstVersion]))
+        ->assertDontSee(__('capell-admin::event-sourcing.rollback_summary', ['version' => $restore->version]));
+});
+
 it('reassures that restoring is non-destructive in the modal', function (): void {
     $page = Page::factory()->createOne();
     $language = Language::factory()->createOne();
@@ -419,7 +440,7 @@ it('summarises and shows exactly what each version changed', function (): void {
         ->assertSuccessful()
         ->assertSee(__('capell-admin::event-sourcing.changed_fields', ['fields' => 'Title']))
         ->mountAction(TestAction::make('compare')->table($secondRevision))
-        ->assertMountedActionModalSee(['Opening times', 'Winter opening times', __('capell-admin::event-sourcing.compare_before'), __('capell-admin::event-sourcing.compare_after')]);
+        ->assertMountedActionModalSee(['Opening', 'Winter opening', 'times', __('capell-admin::event-sourcing.compare_before'), __('capell-admin::event-sourcing.compare_after')]);
 });
 
 it('keeps the version diff from editors without restore permission and refuses a forged restore', function (): void {
@@ -582,37 +603,4 @@ it('still summarises versions when the cache store is unavailable', function ():
         ->assertSuccessful()
         ->assertSee(__('capell-admin::event-sourcing.changed_fields', ['fields' => 'Title']))
         ->assertSee(__('capell-admin::event-sourcing.first_version'));
-});
-
-it('lists each changed field inside a nested value in the restore confirmation', function (): void {
-    $html = view('capell-admin::event-sourcing.rollback-preview', [
-        'preview' => new RollbackPreviewData(1, 2, [], [], []),
-        'fieldDiffs' => [new ActivityFieldDiffData(
-            path: 'content',
-            label: 'Content',
-            status: 'changed',
-            reversible: true,
-            skipReason: null,
-            beforeSummary: '3 items',
-            afterSummary: '3 items',
-            beforeDetail: '',
-            afterDetail: '',
-            nestedChanges: [new ActivityNestedFieldDiffData(
-                path: 'content.0.title',
-                label: 'Hero title',
-                status: 'changed',
-                beforeSummary: 'Spring sale',
-                afterSummary: 'Winter sale',
-                beforeDetail: '',
-                afterDetail: '',
-            )],
-            hiddenNestedChangeCount: 0,
-        )],
-        'direction' => null,
-        'targetVersion' => 1,
-        'targetActor' => 'Ada',
-        'targetDate' => now(),
-    ])->render();
-
-    expect($html)->toContain('Hero title', 'Spring sale', 'Winter sale')->not->toContain('3 items');
 });

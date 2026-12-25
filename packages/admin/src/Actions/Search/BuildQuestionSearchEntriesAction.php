@@ -117,6 +117,7 @@ final class BuildQuestionSearchEntriesAction
             'delete_unused' => (string) __('capell-admin::bulk_actions.media_delete_unused'),
             'edit' => (string) __('capell-admin::generic.permalink_action_edit'),
             'edit_user' => (string) __('capell-admin::button.edit_user'),
+            'more_menu' => (string) __('capell-admin::button.more'),
             'history' => (string) __('capell-admin::event-sourcing.version_history'),
             'invite' => (string) __('capell-admin::invitations.action.label'),
             'more' => (string) __('capell-admin::media.more'),

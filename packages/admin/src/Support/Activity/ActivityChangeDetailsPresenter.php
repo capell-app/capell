@@ -8,12 +8,17 @@ use Capell\Admin\Data\Activity\ActivityChangedFieldData;
 use Capell\Admin\Data\Activity\ActivityChangeSetData;
 use Capell\Admin\Data\Activity\ActivityFieldDiffData;
 use Capell\Admin\Data\Activity\ActivityNestedFieldDiffData;
+use Capell\Admin\Support\Activity\Readable\ChangedValue;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 
 final class ActivityChangeDetailsPresenter
 {
     private const int MAX_NESTED_CHANGES = 25;
+
+    public function __construct(
+        private readonly ChangedValue $value,
+    ) {}
 
     /**
      * @return list<ActivityFieldDiffData>
@@ -66,6 +71,11 @@ final class ActivityChangeDetailsPresenter
             $afterValue = $hasAfterValue ? $afterValues[$path] : null;
 
             if ($hasBeforeValue && $hasAfterValue && $beforeValue === $afterValue) {
+                continue;
+            }
+
+            // A form saves every field it shows, so a key can appear without anything in it.
+            if ($this->value->isEmpty($beforeValue) && $this->value->isEmpty($afterValue)) {
                 continue;
             }
 

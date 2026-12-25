@@ -104,10 +104,30 @@
     </section>
 
     @if ($fieldDiffs->isNotEmpty())
-        <section class="space-y-3">
+        <section class="space-y-3 text-sm">
             <h3 class="text-sm font-semibold text-gray-950 dark:text-white">
                 {{ __('capell-admin::activity.changes') }}
             </h3>
+
+            @include(
+                'capell-admin::activity.readable-changes',
+                [
+                    'beforeLabel' => __('capell-admin::event-sourcing.compare_before'),
+                    'afterLabel' => __('capell-admin::event-sourcing.compare_after'),
+                    'showTechnical' => false,
+                ]
+            )
+        </section>
+
+        <details
+            class="space-y-3"
+            data-technical-changes
+        >
+            <summary
+                class="cursor-pointer text-sm font-medium text-gray-700 dark:text-gray-200"
+            >
+                {{ __('capell-admin::event-sourcing.technical_details') }}
+            </summary>
 
             @foreach ($fieldDiffs as $fieldDiff)
                 <article
@@ -289,7 +309,7 @@
                     </div>
                 </article>
             @endforeach
-        </section>
+        </details>
     @else
         <section
             class="rounded-lg border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-950"

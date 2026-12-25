@@ -43,7 +43,7 @@ return [
         ],
         'restore_version' => [
             'question' => 'Wie hole ich eine frühere Version einer Seite zurück?',
-            'answer' => 'Öffnen Sie die Seite, wählen Sie „:history“ und dann „:restore“ neben der gewünschten Version. Der jetzige Stand bleibt ebenfalls in der Liste.',
+            'answer' => 'Öffnen Sie die Seite, wählen Sie „:more_menu“, „:history“ und dann „:restore“ neben der gewünschten Version. Der jetzige Stand bleibt ebenfalls in der Liste.',
             'words' => 'zurückholen rückgängig alte ältere vorherige revision revisionen verlauf wiederherstellen fehler änderungen',
         ],
     ],
