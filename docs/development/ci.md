@@ -268,10 +268,12 @@ The group includes `DatabaseFamilyQueriesTest` (Core) and `DatabaseFamilyAdminSc
 When a query works on one database and fails on another, add its test to one of them:
 the ordinary suites run on SQLite and MySQL only.
 
-The suites build their schema from migrations. `scripts/verify-postgresql-install.sh` runs the
-real installer instead: it installs into a fresh Laravel app on PostgreSQL 16, opens every admin
-screen, publishes a page and reads it as a visitor. Run it by hand against an empty database after
-a change to the installer, a migration or a query; the script names the variables it needs.
+The suites build their schema from migrations. The **PostgreSQL install** workflow
+(`.github/workflows/postgresql-install.yml`) runs the real installer instead, on pull requests
+that change Core, Admin or Frontend and in the merge queue. It installs into a fresh Laravel app
+on PostgreSQL 16, opens every admin screen, publishes a page and reads it as a visitor. To run it
+by hand, give `scripts/verify-postgresql-install.sh` an empty database; the script names the
+variables it needs.
 
 Run one exact committed-head cell locally with:
 
