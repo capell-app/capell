@@ -70,6 +70,12 @@ trait SavesAllOrNothing
         return $this->storedBeforeUndoneSave;
     }
 
+    /** Something this form does beside its save was undone by the database, all of it, so it can be done again. */
+    protected function wasUndoneByDatabase(): void
+    {
+        $this->hasUndoneSave = true;
+    }
+
     /**
      * Do several steps as one save, for a form that does more than Filament's own save.
      *
@@ -119,6 +125,8 @@ trait SavesAllOrNothing
         DB::afterCommit(function (): void {
             $this->hasCommittedSave = true;
             $this->storedBefore = null;
+            // An earlier "Not saved" of this form stays until it is closed, and is not true any more.
+            $this->dispatch('close-notification', id: StoppedSave::MESSAGE);
             resolve(FilesOfOneSave::class)->finish();
         });
 

@@ -506,6 +506,33 @@ it('explains missing parent languages before saving without clearing child input
         ->assertFormSet(['name' => 'Keep my child draft']);
 });
 
+it('opens with the languages of the site, not with every language there is', function (bool $hasOtherSite): void {
+    $english = Language::factory()->english()->createOne(['default' => true]);
+    $french = Language::factory()->french()->createOne(['default' => false]);
+    $site = Site::factory()->language($english)->withTranslations($english)->createOne(['default' => true]);
+    Blueprint::factory()->page()->default()->createOne();
+    Layout::factory()->site($site)->createOne(['default' => true]);
+
+    if ($hasOtherSite) {
+        Site::factory()->language($french)->withTranslations($french)->createOne(['default' => false]);
+    }
+
+    $form = Livewire::test(CreatePage::class);
+    $translations = $form->get('data.translations');
+
+    expect(array_column($translations, 'language_id'))->toBe([$english->id]);
+
+    $form->assertDontSee(__('capell-admin::generic.tab'))
+        ->assertDontSee(__('capell-admin::button.use_site_languages'))
+        ->fillForm(['name' => 'Opening hours'])
+        ->set(sprintf('data.translations.%s.title', array_key_first($translations)), 'Opening hours')
+        ->call('create')
+        ->assertHasNoFormErrors();
+
+    expect(Page::query()->where('name', 'Opening hours')->sole()->translations()->pluck('language_id')->all())->toBe([$english->id])
+        ->and(Page::query()->where('name', 'Opening hours')->sole()->site_id)->toBe($site->id);
+})->with(['the only site' => false, 'one of two sites' => true]);
+
 it('opens the requested page translation rather than the default language', function (bool $creating): void {
     $english = Language::factory()->english()->createOne();
     $french = Language::factory()->french()->createOne();

@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Tests\Support\KeptPageForms;
 use Capell\Core\Models\Page;
+use Capell\Core\Models\PageDraft;
 use Capell\Core\Models\Translation;
 use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
@@ -19,8 +20,10 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Sleep;
+use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Spatie\EventSourcing\StoredEvents\Models\EloquentStoredEvent;
 use Spatie\Permission\Models\Role;
@@ -232,5 +235,114 @@ it('does not put its version over one that another window saved while it waited 
         ->and(KeptPageForms::sole()['name'])->toBe('Mine')
         ->and(Page::query()->findOrFail($id)->name)->toBe('Other window')
         ->and(versionsOf($this->page))->toBe(2)
+        ->and(DB::transactionLevel())->toBe(0);
+});
+
+/** Types a new title and presses a button, which the browser sends in one request. */
+function typeTitle(Testable $editor, Page $page, string $words, ?string $button = null): Testable
+{
+    return $editor->update(
+        calls: array_map(static fn (string $method): array => ['method' => $method, 'params' => [], 'metadata' => []], array_values(array_filter(['autosave', $button]))),
+        updates: [sprintf('data.translations.record-%s.title', $page->translations()->sole()->getKey()) => $words],
+    );
+}
+
+it('publishes the last words by itself after the database stopped the save for a deadlock', function (): void {
+    if (DB::connection()->getDriverName() === 'pgsql') {
+        $this->markTestSkipped('PostgreSQL says it with another code; the test above covers it.');
+    }
+
+    $this->page->update(['visible_from' => now()->subDay(), 'visible_until' => null]);
+    $id = $this->page->getKey();
+    $marks = $this->marks;
+    Schema::create('same_page_rows', static function (Blueprint $table): void {
+        $table->integer('id')->primary();
+        $table->integer('value');
+    });
+    DB::table('same_page_rows')->insert(['id' => 0, 'value' => 0]);
+    $editor = Livewire::test(EditPage::class, ['record' => $id]);
+    $codes = [];
+    $attempts = 0;
+    $rival = null;
+    // The save holds the page and then needs a row that is held by a process which needs the page.
+    Event::listen(RecordSaved::class, static function () use (&$codes, &$attempts, &$rival, $id, $marks): void {
+        if (++$attempts > 1) {
+            return;
+        }
+
+        $rival = inAnotherWindow(static function () use ($id, $marks): void {
+            DB::beginTransaction();
+            // MySQL stops whoever has written least.
+            DB::table('same_page_rows')->insert(array_map(static fn (int $row): array => ['id' => $row, 'value' => 0], range(1, 2_000)));
+            DB::table('same_page_rows')->where('id', 0)->update(['value' => 1]);
+            touch($marks . '.holds-row');
+            DB::table('pages')->where('id', $id)->lockForUpdate()->first(['id']);
+            DB::rollBack();
+        });
+        appears($marks . '.holds-row');
+        time_nanosleep(0, 300_000_000);
+
+        try {
+            DB::table('same_page_rows')->where('id', 0)->update(['value' => 2]);
+        } catch (QueryException $queryException) {
+            $codes[] = $queryException->errorInfo[1] ?? null;
+
+            throw $queryException;
+        }
+    });
+
+    typeTitle($editor, $this->page, 'The last words', 'saveAndPublish')->assertOk();
+    pcntl_waitpid((int) $rival, $status);
+
+    expect($codes)->toBe([1213])
+        ->and($attempts)->toBe(2)
+        ->and(toldInThisWindow())->toBe([__('capell-admin::message.published_notification')])
+        ->and($this->page->translations()->sole()->title)->toBe('The last words')
+        ->and(PageDraft::of($this->page))->toBeNull()
+        ->and(DB::transactionLevel())->toBe(0);
+});
+
+it('says that the words are not kept while another process holds the page, and keeps them after it', function (): void {
+    if (DB::connection()->getDriverName() === 'pgsql') {
+        $this->markTestSkipped('PostgreSQL has no lock wait of its own unless it is set.');
+    }
+
+    $this->page->update(['visible_from' => now()->subDay(), 'visible_until' => null]);
+    $id = $this->page->getKey();
+    $marks = $this->marks;
+    $title = $this->page->translations()->sole()->title;
+    $editor = Livewire::test(EditPage::class, ['record' => $id]);
+    Exceptions::fake();
+    DB::statement('set session innodb_lock_wait_timeout = 1');
+    $rival = inAnotherWindow(static function () use ($id, $marks): void {
+        DB::beginTransaction();
+        DB::table('pages')->where('id', $id)->lockForUpdate()->first(['id']);
+        touch($marks . '.holds-page');
+        appears($marks . '.let-go');
+        DB::rollBack();
+    });
+    expect(appears($marks . '.holds-page'))->toBeTrue();
+    $startedAt = microtime(true);
+
+    typeTitle($editor, $this->page, 'The last words', 'saveAndPublish')->assertOk();
+    $waited = microtime(true) - $startedAt;
+    $told = toldInThisWindow();
+    touch($marks . '.let-go');
+    pcntl_waitpid($rival, $status);
+
+    // One second for the first try and one to keep the words after it, and nothing tried over and over.
+    expect($waited)->toBeLessThan(3.0)
+        ->and($told)->toBe([__('capell-admin::message.save_stopped')])
+        ->and($editor->get('wordsAreNotKept'))->toBeTrue()
+        ->and($this->page->translations()->sole()->title)->toBe($title);
+
+    Exceptions::assertReported(static fn (QueryException $exception): bool => str_contains($exception->getMessage(), '1205 Lock wait timeout exceeded'));
+
+    $editor->call('autosave')->assertSet('wordsAreNotKept', false);
+    expect(PageDraft::of($this->page))->not->toBeNull();
+
+    $editor->call('saveAndPublish');
+    expect($this->page->translations()->sole()->title)->toBe('The last words')
+        ->and(PageDraft::of($this->page))->toBeNull()
         ->and(DB::transactionLevel())->toBe(0);
 });

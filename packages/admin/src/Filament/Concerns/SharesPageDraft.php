@@ -13,6 +13,7 @@ use Capell\Admin\Support\PageDrafts\PageFormDraftPart;
 use Capell\Core\Actions\EditorScratchDrafts\SaveEditorScratchDraftAction;
 use Capell\Core\Actions\PageDrafts\DiscardPageDraftAction;
 use Capell\Core\Actions\PageDrafts\SavePageDraftAction;
+use Capell\Core\Enums\PublishVisibilityStateEnum;
 use Capell\Core\Exceptions\PageDraftNotPublishedException;
 use Capell\Core\Exceptions\PageDraftSavedMeanwhileException;
 use Capell\Core\Models\PageDraft;
@@ -150,6 +151,7 @@ trait SharesPageDraft
 
         $this->replacesColleaguesWords = false;
         $this->showPageDraft($draft);
+        $this->rememberWhereWordsAre();
     }
 
     /** Words that were kept beside the draft are in the form now: whoever wrote in the draft must not lose theirs to them. */
@@ -170,6 +172,7 @@ trait SharesPageDraft
         $accepted = $this->acceptedLiveChanges;
         $this->acceptedLiveChanges = [];
         $form = $this->data;
+        $this->wasGoingLive = $makesVisible || $this->hasVisibilityState(PublishVisibilityStateEnum::published);
 
         try {
             $this->recordingOneVersion(fn () => $this->runInRecordContext(function () use ($actor, $accepted, $makesVisible): void {
@@ -207,11 +210,34 @@ trait SharesPageDraft
             return false;
         }
 
+        // Something undid the save after the form was written, without an error: nothing of it is live.
+        if (! $this->wasSavedInThisRequest) {
+            $this->data = $form;
+            $this->record->refresh();
+
+            // Inside a larger save, such as Schedule, this is undone with it: a draft written here would be gone
+            // again, and the form would name one that is not there.
+            if (! $this->isInsideOneSave) {
+                $this->keepWords();
+            }
+
+            Notification::make('page-save-undone')
+                ->warning()
+                ->title(__('capell-admin::message.save_undone'))
+                ->body(__('capell-admin::message.save_undone_body'))
+                ->persistent()
+                ->send();
+
+            return false;
+        }
+
         $this->record->refresh();
         $this->showPageDraft(null);
         $this->replacesColleaguesWords = false;
         $this->notSavedBecauseOf = null;
         $this->liveChanges = [];
+        // The words are in the page now. Keeping them again would make a draft of what is live.
+        $this->wordsAreNotKept = false;
 
         return true;
     }
@@ -276,6 +302,7 @@ trait SharesPageDraft
             $actor = auth()->user();
             $this->keepForWriter($actor, $form->payload, $this->refusedContext($tab));
             $this->showPageDraft(SavePageDraftAction::run($this->record, $actor, [PageFormDraftPart::KEY => null], $draft->revision));
+            $this->rememberWhereWordsAre();
         });
     }
 

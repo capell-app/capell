@@ -109,11 +109,18 @@ class SiteCreatedAction
     private function createTranslations(Site $site, Collection $languages, array $formData): void
     {
         $languages->each(function (Language $language) use ($site, $formData): void {
-            $site->translations()->createOrFirst([
+            $translation = $site->translations()->createOrFirst([
                 'language_id' => $language->id,
             ], [
                 'title' => $formData['name'] ?? $site->name,
+                'meta' => ['footer_copy' => CreateSiteAction::FOOTER_LINE],
             ]);
+            $meta = (array) $translation->meta;
+
+            // Saving an address of the site makes the translation of its language first, without the line.
+            if (! array_key_exists('footer_copy', $meta)) {
+                $translation->update(['meta' => [...$meta, 'footer_copy' => CreateSiteAction::FOOTER_LINE]]);
+            }
         });
     }
 

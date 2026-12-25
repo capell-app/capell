@@ -361,6 +361,9 @@ return [
     'not_installed_heading' => 'Finish installing Capell',
     'save_stopped' => 'Not saved: someone else was saving at the same moment',
     'save_stopped_body' => 'What you entered is still here. Save it again.',
+    'publish_stopped_body' => 'What you typed is still here, but visitors do not see it yet. Publish it again.',
+    'save_undone' => 'Not saved: something on this page stopped it',
+    'save_undone_body' => 'What you typed is still here, but visitors do not see it. Check the page, then save it again.',
     'save_may_be_incomplete' => 'This may not be saved completely: someone else was saving at the same moment',
     'save_may_be_incomplete_body' => 'What you entered is still here. Check it, then save it again.',
 ];

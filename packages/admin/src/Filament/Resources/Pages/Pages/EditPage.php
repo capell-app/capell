@@ -83,6 +83,7 @@ use Capell\Admin\Filament\Resources\Pages\RelationManagers\UrlsRelationManager;
 use Capell\Admin\Support\AdminSurfaceLookup;
 use Capell\Admin\Support\AdminZoneRegistry;
 use Capell\Admin\Support\Filament\RenderedStateBindings;
+use Capell\Admin\Support\Livewire\StoppedSave;
 use Capell\Admin\Support\Livewire\StoredRecord;
 use Capell\Admin\Support\Notifications\DeletedRecordsMessage;
 use Capell\Admin\Support\PageDrafts\KeptPageForm;
@@ -117,6 +118,7 @@ use Capell\Core\Models\PageDraft;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Translation;
 use Capell\Core\Support\CapellCoreHelper;
+use Capell\Core\Support\Database\ConcurrencyErrors;
 use Capell\Core\Support\Dates\DisplayDate;
 use Capell\Core\Support\PageTree\PageTreeLock;
 use Capell\Core\Support\Permissions\SiteAccess;
@@ -157,6 +159,7 @@ use Illuminate\Foundation\Auth\User;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\HtmlString;
@@ -168,6 +171,7 @@ use Livewire\Attributes\On;
 use function Livewire\store;
 
 use Override;
+use Throwable;
 
 /**
  * @property Page $record
@@ -325,6 +329,10 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     #[Locked]
     public bool $openedForReading = false;
 
+    /** Set while the last words typed are only in the browser, because the database refused to keep them. */
+    #[Locked]
+    public bool $wordsAreNotKept = false;
+
     protected bool $wasSavedInThisRequest = false;
 
     /** A host's panel need not ask before somebody leaves with unsaved words; the page editor always does. */
@@ -353,6 +361,18 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
 
     /** Whether the last save of the form went through, or null when nothing has saved it in this request. */
     private ?bool $formWasSaved = null;
+
+    /** @var array<string, mixed> Where this request has kept the form so far, which stays when a save after it is undone. */
+    private array $keptBesideSave = [];
+
+    /** Whether the save in progress was to change what visitors see. */
+    private bool $wasGoingLive = false;
+
+    /** Set once a button's work is done in this request. Running the request again would then do that work twice. */
+    private bool $hasRunAction = false;
+
+    /** Set once the database refused the words in this request. Nobody is made to wait for that a second time. */
+    private bool $wereWordsRefused = false;
 
     /** The translations as the browser sent them for the save in progress. */
     private mixed $typedTranslations = null;
@@ -406,6 +426,33 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         if ($this->scratchDraftContext === '') {
             $this->scratchDraftContext = self::AUTOSAVE_CONTEXT;
         }
+
+        $kept = StoppedSave::keptOf($this->getId());
+
+        foreach ($kept as $property => $value) {
+            $this->{$property} = $value;
+        }
+
+        // This run may be stopped before it keeps anything itself: the next one still starts from here.
+        $this->keptBesideSave = $kept;
+    }
+
+    /**
+     * Where this request has kept what was typed, for when its save is undone and it runs again.
+     *
+     * @return array<string, mixed>
+     */
+    #[Unexposed]
+    public function keptBesideSave(): array
+    {
+        return $this->keptBesideSave;
+    }
+
+    /** What somebody who pressed Publish has to know when the database stopped it. */
+    #[Unexposed]
+    public function stoppedSaveBody(): ?string
+    {
+        return $this->wasGoingLive ? (string) __('capell-admin::message.publish_stopped_body') : null;
     }
 
     /**
@@ -780,8 +827,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             $this->runInRecordContext(fn () => $this->leaveOutDeletedFiles());
         }
 
-        // A staged copy's row is only found inside its workspace.
-        $this->runInRecordContext(fn () => $this->saveScratchDraft());
+        $this->keepWords();
     }
 
     /**
@@ -797,7 +843,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             return;
         }
 
-        $this->runInRecordContext(fn () => $this->saveScratchDraft());
+        $this->keepWords();
     }
 
     /**
@@ -1012,6 +1058,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         $before = $this->runInRecordContext(fn (): int => RecordSaves::latest($this->record));
 
         $result = parent::callMountedAction($arguments);
+        $this->hasRunAction = true;
 
         $this->runInRecordContext(function () use ($before): void {
             $after = RecordSaves::latest($this->record);
@@ -1036,7 +1083,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
 
         if (! $this->publishesPageDraft()) {
             $this->recordingOneVersion(fn () => $this->runInRecordContext(fn () => parent::save($shouldRedirect, $shouldSendSavedNotification)));
-            $this->formWasSaved = $this->wasSavedInThisRequest;
+            $this->rememberWhetherSaved();
 
             return;
         }
@@ -1209,7 +1256,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
 
         $this->recordingOneVersion(fn () => $this->runInRecordContext(fn () => parent::save(shouldRedirect: false, shouldSendSavedNotification: $notify)));
 
-        return $this->formWasSaved = $this->wasSavedInThisRequest;
+        return $this->rememberWhetherSaved();
     }
 
     /**
@@ -1359,6 +1406,9 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         if (! $notification instanceof Notification) {
             return null;
         }
+
+        // The editor takes this message away once something newer is typed.
+        $notification->id('page-published');
 
         $status = $this->savedStatus();
 
@@ -2060,6 +2110,16 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         StoredRecord::lock($record);
     }
 
+    private function rememberWhetherSaved(): bool
+    {
+        if ($this->wasSavedInThisRequest) {
+            // The words are in the record now. Keeping them again would make a draft of what is saved.
+            $this->wordsAreNotKept = false;
+        }
+
+        return $this->formWasSaved = $this->wasSavedInThisRequest;
+    }
+
     private function saveAndSchedule(string $publishAt): void
     {
         if ($this->needsPublishing() && ! $this->saveFormOnly()) {
@@ -2101,6 +2161,57 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         }
 
         return (bool) $class::showsForRecord($this->getRecord());
+    }
+
+    /**
+     * Keeps what was typed. When a busy database refuses, StoppedSave tries again, and in the end tells the person:
+     * the words are in the browser then, and the editor goes on trying to keep them.
+     */
+    private function keepWords(): void
+    {
+        if ($this->wereWordsRefused) {
+            return;
+        }
+
+        try {
+            // A staged copy's row is only found inside its workspace.
+            $this->runInRecordContext(fn () => $this->saveScratchDraft());
+            $this->wordsAreNotKept = false;
+            StoppedSave::keptWords(true);
+        } catch (Throwable $throwable) {
+            throw_unless(ConcurrencyErrors::caused($throwable), $throwable);
+
+            // What this request saved or did before it stays done, so only these words wait.
+            if (StoppedSave::isExplaining() || $this->hasCommittedSave() || $this->hasRunAction) {
+                report($throwable);
+                $this->wordsAreNotKept = true;
+                $this->wereWordsRefused = true;
+                StoppedSave::keptWords(false);
+
+                return;
+            }
+
+            $this->wasUndoneByDatabase();
+
+            throw $throwable;
+        }
+    }
+
+    /** Remembers where the form is kept once that is certain: a save around it can still be undone. */
+    private function rememberWhereWordsAre(): void
+    {
+        $kept = [
+            'scratchDraftContext' => $this->scratchDraftContext,
+            'scratchDraftRevision' => $this->scratchDraftRevision,
+            'autosavedAt' => $this->autosavedAt,
+            'pageDraftRevision' => $this->pageDraftRevision,
+            'pageDraftFormHash' => $this->pageDraftFormHash,
+            'replacesColleaguesWords' => $this->replacesColleaguesWords,
+        ];
+
+        DB::afterCommit(function () use ($kept): void {
+            $this->keptBesideSave = $kept;
+        });
     }
 
     private function saveScratchDraft(): void
@@ -2167,6 +2278,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         $this->notSavedBecauseOf = null;
         $this->scratchDraftRevision = $result->revision;
         $this->autosavedAt = now()->toIso8601String();
+        $this->rememberWhereWordsAre();
         $this->dispatch('page-scratch-draft-updated', pageId: (int) $this->record->getKey());
 
         // Somebody published the page while this tab was open. The words are safe now, so the form can show the page.
@@ -2226,6 +2338,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             $wasPublishedMeanwhile = $this->opensForReading();
             $this->scratchDraftContext = $newContext;
             $this->scratchDraftRevision = $replacement->revision;
+            $this->rememberWhereWordsAre();
             $this->dispatch('page-scratch-context-changed', pageId: (int) $this->record->getKey(), context: $newContext);
             $this->dispatch('page-scratch-draft-conflict', pageId: (int) $this->record->getKey(), currentContext: $newContext);
 

@@ -2,11 +2,13 @@
 
 declare(strict_types=1);
 
+use Capell\Core\Actions\CreateSiteAction;
 use Capell\Core\Actions\SiteCreatedAction;
 use Capell\Core\Events\SiteCreated;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
+use Capell\Core\Models\Translation;
 use Illuminate\Support\Facades\Event;
 
 it('creates a translation for each provided language', function (): void {
@@ -23,6 +25,24 @@ it('creates a translation for each provided language', function (): void {
 
     expect($site->translations()->pluck('language_id')->all())
         ->toEqualCanonicalizing([$primary->id, $extra->id]);
+});
+
+it('gives a new site its footer line in each language, and leaves one that is there', function (): void {
+    [$primary, $extra, $written, $emptied] = Language::factory()->count(4)->create();
+    $site = Site::factory()->language($primary)->createOne();
+    // Saving an address makes the translation of its language.
+    SiteDomain::factory()->for($site)->for($primary)->createOne();
+    $site->translations()->create(['language_id' => $emptied->id, 'title' => 'Emptied', 'meta' => ['footer_copy' => null, 'label' => 'Kept']]);
+    $site->translations()->create(['language_id' => $written->id, 'title' => 'Written', 'meta' => ['footer_copy' => 'My own line']]);
+
+    SiteCreatedAction::run($site, [
+        'name' => 'My Site',
+        'language_id' => $primary->id,
+        'languages' => [$extra->id, $written->id, $emptied->id],
+    ]);
+
+    expect($site->translations()->get()->mapWithKeys(fn (Translation $translation): array => [$translation->language_id => $translation->getMeta('footer_copy')])->all())
+        ->toEqual([$primary->id => CreateSiteAction::FOOTER_LINE, $extra->id => CreateSiteAction::FOOTER_LINE, $written->id => 'My own line', $emptied->id => null]);
 });
 
 it('dispatches SiteCreated with the raw form data', function (): void {

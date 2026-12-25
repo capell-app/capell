@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Filament\Components\Forms\Page;
 
+use Capell\Admin\Actions\Pages\ResolvePageCreationSiteAction;
 use Capell\Admin\Actions\Pages\ResolvePageJourneyLanguageAction;
 use Capell\Admin\Filament\Components\Forms\TranslatedFields;
 use Capell\Admin\Filament\Components\Forms\TranslationsRepeater as BaseTranslationsRepeater;
@@ -75,14 +76,14 @@ class TranslationsRepeater extends BaseTranslationsRepeater
                 return (string) __('capell-admin::page_journey.missing_translation');
             })
             ->persistTabInQueryString()
-            ->default(function (self $component, Get $get, ?Model $record): array {
-                $pageRecord = $record instanceof Pageable ? $record : null;
+            ->default(static function (Get $get, ?Model $record): array {
+                $rows = [];
 
-                return CapellCoreHelper::getSiteLanguagesForRecord($pageRecord, siteId: $get('../../site_id'))
-                    ->mapWithKeys(fn (Language $language): array => [$language->id => [
-                        'language_id' => $language->id,
-                    ]])
-                    ->all();
+                foreach (self::startingLanguageIds($get('site_id'), $record) as $languageId) {
+                    $rows[$languageId] = ['language_id' => $languageId];
+                }
+
+                return $rows;
             })
             ->minItems(1)
             ->collapsed(function (Schema $schema, ?Pageable $record): bool {
@@ -317,6 +318,30 @@ class TranslationsRepeater extends BaseTranslationsRepeater
         $ids = $site->translations->pluck('language_id')->unique()->values()->toArray();
 
         return $query->whereIn('id', $ids);
+    }
+
+    /**
+     * A new page starts with the languages of its site. The site field may not have its value yet, so the site the form
+     * is about to choose counts then.
+     *
+     * @return array<int, int>
+     */
+    private static function startingLanguageIds(mixed $siteId, ?Model $record): array
+    {
+        $siteId = is_numeric($siteId) ? (int) $siteId : null;
+        $siteId ??= $record instanceof Page ? $record->site_id : ResolvePageCreationSiteAction::run()?->id;
+        $languageIds = CapellCoreHelper::getSiteLanguagesForRecord($record instanceof Pageable ? $record : null, $siteId)
+            ->map(static fn (Language $language): int => $language->id)
+            ->all();
+
+        // A site without words of its own still has its main language.
+        $siteLanguageId = $siteId === null ? null : SiteAccess::current()->query(Site::class)->whereKey($siteId)->value('language_id');
+
+        if (is_numeric($siteLanguageId) && ! in_array((int) $siteLanguageId, $languageIds, true)) {
+            array_unshift($languageIds, (int) $siteLanguageId);
+        }
+
+        return $languageIds;
     }
 
     /**

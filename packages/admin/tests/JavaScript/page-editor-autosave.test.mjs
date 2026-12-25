@@ -21,7 +21,22 @@ const editor = (t, { framed = false } = {}) => {
         querySelector: () => (framed ? {} : null),
         visibilityState: 'visible',
     }
-    let changed
+    const watchers = {}
+    const closed = []
+    let answered
+    globalThis.window = {
+        dispatchEvent: (event) => {
+            assert.equal(event.type, 'close-notification')
+            closed.push(event.detail.id)
+        },
+        Livewire: {
+            interceptMessage(callback) {
+                callback({ onSuccess: (listener) => (answered = listener) })
+
+                return () => (answered = null)
+            },
+        },
+    }
     const $wire = {
         id: 'editor',
         data: { text: 'Published' },
@@ -32,7 +47,7 @@ const editor = (t, { framed = false } = {}) => {
 
             return Promise.resolve()
         },
-        $watch: (name, callback) => (changed = callback),
+        $watch: (name, callback) => (watchers[name] = callback),
     }
     const state = new Function('$wire', `return (${attribute('x-data')})`)(
         $wire,
@@ -53,6 +68,16 @@ const editor = (t, { framed = false } = {}) => {
     return {
         $wire,
         state,
+        closed,
+        answer: () => answered?.({ onRender: (callback) => callback() }),
+        published(words) {
+            $wire.__instance.canonical.data = words
+            run(attribute('x-on:page-editor-saved.window'))
+        },
+        notKept: (value) => {
+            $wire.wordsAreNotKept = value
+            watchers.wordsAreNotKept(value)
+        },
         hide() {
             page.visibilityState = 'hidden'
             listeners.visibilitychange()
@@ -70,7 +95,7 @@ const editor = (t, { framed = false } = {}) => {
             }),
         change: (text) => {
             $wire.data = { text }
-            changed()
+            watchers.data()
         },
         wait: () => t.mock.timers.tick(3000),
     }
@@ -197,4 +222,97 @@ test('a refused save is not called saved, and is tried again once the page is fr
     await new Promise(setImmediate)
     assert.equal(page.$wire.saves, 2)
     assert.equal(page.state.unsaved, false)
+})
+
+test('words the database refused are not called saved, and are tried again', async (t) => {
+    const page = editor(t)
+    page.$wire.wordsAreNotKept = true
+    page.fire('input')
+    page.fire('focusout')
+    await new Promise(setImmediate)
+    assert.equal(page.$wire.saves, 1)
+    assert.equal(page.state.unsaved, true)
+
+    t.mock.timers.tick(14000)
+    assert.equal(page.$wire.saves, 1)
+    page.$wire.wordsAreNotKept = false
+    t.mock.timers.tick(1000)
+    await new Promise(setImmediate)
+    assert.equal(page.$wire.saves, 2)
+    assert.equal(page.state.unsaved, false)
+})
+
+test('words refused together with a button are tried again too', (t) => {
+    const page = editor(t)
+    page.notKept(true)
+    assert.equal(page.state.unsaved, true)
+    t.mock.timers.tick(15000)
+    assert.equal(page.$wire.saves, 1)
+})
+
+test('an earlier message that the page is published goes once something newer is typed', (t) => {
+    const page = editor(t)
+    const closed = () => page.closed.filter((id) => id === 'page-published')
+    page.published({ text: 'Published' })
+    page.answer()
+    assert.equal(closed().length, 0)
+
+    page.change('Published, and more')
+    page.fire('input')
+    assert.equal(closed().length, 1)
+
+    // It arrives late, when something newer is typed already.
+    page.answer()
+    assert.equal(closed().length, 2)
+
+    page.published({ text: 'Published, and more' })
+    page.answer()
+    assert.equal(closed().length, 2)
+
+    page.change('Typed while it was published')
+    page.published({ text: 'Published, and more' })
+    page.answer()
+    assert.equal(closed().length, 3)
+
+    page.state.destroy()
+    page.answer()
+    assert.equal(closed().length, 3)
+})
+
+test('a message that something was not saved goes once that is no longer true', (t) => {
+    const page = editor(t)
+    const closed = () => page.closed.filter((id) => id !== 'page-published')
+    page.notKept(true)
+    assert.deepEqual(closed(), [])
+
+    // The words are kept as a draft now. That a page was not published is still true.
+    page.notKept(false)
+    assert.deepEqual(closed(), ['words-not-kept'])
+
+    page.published({ text: 'Published' })
+    assert.deepEqual(closed().slice(1), [
+        'save-stopped',
+        'page-save-undone',
+        'words-not-kept',
+    ])
+})
+
+test('words that were published in the meantime are not kept as a draft again', (t) => {
+    const page = editor(t)
+    page.notKept(true)
+    t.mock.timers.tick(10000)
+    page.notKept(false)
+    t.mock.timers.tick(15000)
+    assert.equal(page.$wire.saves, 0)
+    assert.equal(page.state.unsaved, false)
+})
+
+test('something newer that waits is kept, also when the refused words were published', (t) => {
+    const page = editor(t)
+    page.notKept(true)
+    page.change('Typed after it')
+    page.fire('input')
+    page.notKept(false)
+    page.wait()
+    assert.equal(page.$wire.saves, 1)
 })
