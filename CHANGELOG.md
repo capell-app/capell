@@ -7,6 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- The History of a page says what changed in the words of the form: the words first, then settings such as picture, layout, address and dates, with the changed words marked. It listed stored keys such as "Attributes / Meta / Image Id", most of them empty before and after, because the form saves every field it shows. The rest is under "Technical details", and a version in which nothing you know has changed says "No visible change". The question before a restore shows each field "Now" and "After restoring". The activity of a site, a layout and other records reads the same. Packages can name their own fields with `NamesChangedFields`.
 - What you type in the page editor is kept while the database is busy. The save is tried again a few times. If that does not help, the editor says that the page was not published, your words stay in the box and in your draft, and it goes on trying to keep them. "Published" is said only for what visitors see, and the message goes once you type on.
 - "Not saved" on a site, layout, media or settings form goes once that form is saved. It stayed until somebody closed it.
 - Words typed in a language you just added stay when the first save of that language comes back. The ones typed during that save were lost.

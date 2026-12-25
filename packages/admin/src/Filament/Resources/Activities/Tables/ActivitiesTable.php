@@ -15,6 +15,7 @@ use Capell\Admin\Filament\ListKit\ListKit;
 use Capell\Admin\Support\Activity\ActivityChangeDetailsPresenter;
 use Capell\Admin\Support\Activity\ActivityPageAccess;
 use Capell\Admin\Support\Activity\DefaultActivityDecorator;
+use Capell\Admin\Support\Activity\Readable\ReadableChanges;
 use Capell\Admin\Support\Permissions\CapellAbility;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Filament\Actions\Action;
@@ -190,6 +191,7 @@ final class ActivitiesTable
                     'activity' => $record,
                     'changeSet' => $changeSet,
                     'fieldDiffs' => resolve(ActivityChangeDetailsPresenter::class)->fields($changeSet),
+                    'readable' => resolve(ReadableChanges::class)->from($changeSet->fields, self::subjectClass($record)),
                 ])->render());
             })
             ->modalFooterActions(fn (Activity $record): array => $forOneRecord ? [] : self::modalFooterActions($record));
@@ -326,6 +328,14 @@ final class ActivitiesTable
         request()->attributes->set($cacheKey, $cachedChangeSets);
 
         return $changeSet;
+    }
+
+    /** The class of the record that changed, also when the record itself has been deleted since. */
+    private static function subjectClass(Activity $activity): string
+    {
+        $type = (string) $activity->subject_type;
+
+        return Relation::getMorphedModel($type) ?? $type;
     }
 
     private static function activityCacheKey(Activity $activity): string
