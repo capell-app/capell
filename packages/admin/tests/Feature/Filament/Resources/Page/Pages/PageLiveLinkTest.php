@@ -23,9 +23,8 @@ it('links to the page only while visitors can open it', function (DateTimeInterf
     $address = $page->pageUrl->fullUrl();
 
     $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
-    $subheading = (string) $editor->instance()->getSubheading();
 
-    expect(str_contains($subheading, 'href="' . $address . '"'))->toBe($isLinked);
+    expect(preg_match('/<a\s+href="' . preg_quote($address, '/') . '"[^>]*page-title-with-slug-link/', $editor->html()) === 1)->toBe($isLinked);
 
     $editor->callAction($isLinked ? 'save' : 'saveDraft')->assertHasNoFormErrors();
     resolve(NotificationMailbox::class)->flush();

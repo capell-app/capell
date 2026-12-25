@@ -85,7 +85,91 @@
     }
 }
 
-/* Page editor on a phone: the saved status, then Save, Save draft, Preview and More, sit in a bar
+/* The top of an edit screen: breadcrumbs, then the name with its badge, and the buttons at the right. The
+   name gives way when room is short, so the badge and the buttons never move, whatever the badge says. */
+.capell-record-editor .fi-header > div:first-child:not(.fi-header-actions-ctn) {
+    display: grid;
+    flex: 1 1 0;
+    grid-template-columns: minmax(0, max-content) max-content minmax(0, 1fr);
+    align-items: center;
+    column-gap: 0.75rem;
+    width: auto;
+    min-width: 0;
+}
+
+.capell-record-editor
+    .fi-header
+    > div:first-child
+    > :not(.fi-header-heading, .capell-record-badge) {
+    grid-column: 1 / -1;
+}
+
+.capell-record-editor .fi-header .fi-header-heading {
+    grid-column: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-size: 1.5rem;
+    line-height: 2rem;
+}
+
+.capell-record-badge {
+    display: grid;
+    align-items: center;
+    justify-items: start;
+}
+
+.capell-record-badge > * {
+    grid-area: 1 / 1;
+    white-space: nowrap;
+}
+
+.capell-record-badge > .invisible {
+    visibility: hidden;
+}
+
+@media (min-width: 48rem) {
+    .capell-record-editor .fi-header {
+        flex-wrap: nowrap;
+    }
+}
+
+/* A button keeps its width while it works: the turning circle takes the room before the words. */
+.capell-record-editor
+    .fi-header
+    .fi-btn:not(:has(> .fi-icon:not(.fi-loading-indicator))) {
+    position: relative;
+}
+
+.capell-record-editor
+    .fi-header
+    .fi-btn:not(:has(> .fi-icon:not(.fi-loading-indicator)))
+    > .fi-loading-indicator {
+    position: absolute;
+    inset-inline-start: 0;
+    width: 0.75rem;
+    height: 0.75rem;
+}
+
+/* Beside the menu there is room for the words of the buttons, not for their pictures as well. */
+@media (max-width: 79.99rem) {
+    .capell-page-editor .fi-header .fi-header-actions-ctn {
+        gap: 0.5rem;
+    }
+
+    .capell-page-editor .fi-header .fi-ac {
+        gap: 0.5rem;
+    }
+
+    .capell-page-editor
+        .fi-header
+        .fi-ac
+        .fi-btn
+        > .fi-icon:not(.fi-loading-indicator) {
+        display: none;
+    }
+}
+
+/* Page editor on a phone: Publish with its arrow, Preview, Visual editor and More sit in a bar
    fixed to the bottom of the screen, so saving never means scrolling back to the top. */
 @media (max-width: 39.99rem) {
     .capell-page-editor .fi-header .fi-header-actions-ctn {
@@ -106,6 +190,11 @@
 
     .capell-page-editor .fi-header .fi-header-actions-ctn .fi-ac {
         flex-wrap: nowrap;
+    }
+
+    .capell-page-editor .fi-header .fi-header-heading {
+        font-size: 1.25rem;
+        line-height: 1.75rem;
     }
 
     .capell-page-editor {

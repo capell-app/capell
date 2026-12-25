@@ -160,11 +160,14 @@ it('prints the autosave timer once in the page editor itself', function (): void
     expect(substr_count(Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->html(), 'data-page-editor-autosave'))->toBe(1);
 });
 
-it('says that a draft was saved after the buttons, so that Publish keeps its place', function (): void {
+it('says that a draft was saved in the badge beside the name, never among the buttons, so that Publish keeps its place', function (): void {
     [$page] = draftImagePage();
-    $header = str(Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->html())->after('fi-header-actions-ctn');
+    $html = str(Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->html());
+    $buttons = $html->after('fi-header-actions-ctn')->before('</header>')->toString();
 
-    expect($header->before('data-page-editor-autosave')->toString())->toContain(__('capell-admin::button.publish'), __('capell-admin::button.more'));
+    expect($html->after('fi-header-heading')->before('fi-header-actions-ctn')->toString())->toContain('data-page-editor-autosave')
+        ->and($buttons)->toContain(__('capell-admin::button.publish'), __('capell-admin::button.more'))
+        ->not->toContain('data-page-editor-autosave');
 });
 
 it('shows the notice above the form for a draft that was there, not for the one somebody is typing', function (): void {
