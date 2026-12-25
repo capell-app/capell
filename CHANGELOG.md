@@ -7,6 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- Links in page text have the theme's link colour, the focus ring its brand colour, and the small line on an error page is dark enough to read.
 - The list of a page's addresses no longer links to a draft, or to an address that is switched off.
 - Cleaning up old page drafts leaves records alone whose key is not a number, which PostgreSQL refused to compare.
 - The search in the admin finds Themes by "color" too, and says which field a result shows ("Site: Barn") when it lists screens above it.

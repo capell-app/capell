@@ -44,11 +44,11 @@
 .capell-interaction--primary {
     background: var(
         --theme-color-primary,
-        rgb(var(--color-primary, 8 119 101))
+        var(--color-primary, rgb(8 119 101))
     );
     border-color: var(
         --theme-color-primary,
-        rgb(var(--color-primary, 8 119 101))
+        var(--color-primary, rgb(8 119 101))
     );
     color: var(--theme-color-on-primary, rgb(248 255 251));
 }
