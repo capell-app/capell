@@ -7,6 +7,8 @@ use Symfony\Component\Finder\Finder;
 it('puts the files of an extension in place wherever one is installed or turned on', function (): void {
     // Bug caught: a new way to install an extension that leaves its scripts and styles answering 404.
     $coveredElsewhere = [
+        // Each of its callers does it, after the setup: they are looked for below.
+        'core/src/Actions/Extensions/InstallAndSetUpExtensionAction.php',
         // capell:install puts the files of all its packages in place once, in InstallStepExecutor.
         'core/src/Actions/Install/InstallPackagesAction.php',
         // A trait none of Capell's own commands uses.
@@ -23,7 +25,7 @@ it('puts the files of an extension in place wherever one is installed or turned 
         $path = str_replace(dirname(__DIR__, 3) . '/', '', $file->getPathname());
         $source = $file->getContents();
 
-        if (preg_match('/\b(Install|Enable)PackageAction::(run|make|dispatch)/', $source) !== 1) {
+        if (preg_match('/\b(InstallPackage|EnablePackage|InstallAndSetUpExtension)Action::(run|make|dispatch)/', $source) !== 1) {
             continue;
         }
 

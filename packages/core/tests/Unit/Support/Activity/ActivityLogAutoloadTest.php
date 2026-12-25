@@ -89,10 +89,14 @@ PHP);
 it('loads a User model written for version 4 of the activity log when version 5 is installed', function (): void {
     $root = dirname(__DIR__, 6);
     $temporary = sys_get_temp_dir() . '/capell-activity-names-' . bin2hex(random_bytes(8));
-    $version5 = getenv('CAPELL_ACTIVITYLOG_SOURCE') ? getenv('CAPELL_ACTIVITYLOG_SOURCE') . '/src' : $root . '/packages/core/tests/fixtures/activitylog-version-5';
+    $version5 = getenv('CAPELL_ACTIVITYLOG_SOURCE') ? getenv('CAPELL_ACTIVITYLOG_SOURCE') . '/src' : $temporary . '/version-5';
 
     try {
-        File::ensureDirectoryExists($temporary);
+        foreach (['Models/Concerns/LogsActivity.php', 'Support/LogOptions.php'] as $file) {
+            File::ensureDirectoryExists(dirname($temporary . '/version-5/' . $file));
+            File::copy($root . '/packages/core/tests/fixtures/activitylog-version-5/' . $file . '.stub', $temporary . '/version-5/' . $file);
+        }
+
         File::put($temporary . '/User.php', <<<'PHP'
 <?php
 
