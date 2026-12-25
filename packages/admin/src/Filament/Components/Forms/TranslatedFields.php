@@ -37,6 +37,11 @@ class TranslatedFields extends Group
     /** @var array<Component>|Closure(): array<Component> */
     private array|Closure $fields = [];
 
+    private ?TranslationsRepeater $shownRepeater = null;
+
+    /** @var list<array-key> The languages the fields were last built for, by their key in the repeater's state. */
+    private array $shownItems = [];
+
     #[Override]
     protected function setUp(): void
     {
@@ -117,6 +122,25 @@ class TranslatedFields extends Group
         return $keys;
     }
 
+    /**
+     * The first save of a new language gives it another key. Fields that still had the old one would put a language
+     * without a name back in the form, and the next save would be refused because of it.
+     */
+    #[Override]
+    protected function areCachedDefaultChildSchemasFresh(): bool
+    {
+        return ! $this->shownRepeater instanceof TranslationsRepeater
+            || $this->shownItems === $this->itemKeys($this->shownRepeater);
+    }
+
+    /** @return list<array-key> */
+    private function itemKeys(TranslationsRepeater $repeater): array
+    {
+        $state = $repeater->getRawState();
+
+        return is_array($state) ? array_keys($state) : [];
+    }
+
     /** @return list<Component> */
     private function perLanguageGroups(): array
     {
@@ -135,6 +159,8 @@ class TranslatedFields extends Group
         $relative = filled($containerPath) ? substr((string) $repeaterPath, strlen($containerPath) + 1) : $repeaterPath;
 
         $items = array_keys($repeater->getItems());
+        $this->shownRepeater = $repeater;
+        $this->shownItems = $this->itemKeys($repeater);
         $groups = [];
         foreach ($items as $index => $uuid) {
             $absolutePath = implode('.', array_filter([$repeaterPath, (string) $uuid, $this->base], filled(...)));
