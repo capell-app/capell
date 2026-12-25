@@ -26,9 +26,9 @@ final class RecordSaves
     /** Every save, publish and schedule of a page records a version, including saves that only change its content. */
     public static function version(Model $record): int
     {
-        $uuid = $record->getAttribute('uuid');
+        $uuid = self::uuidOf($record);
 
-        if (! is_string($uuid) || $uuid === '') {
+        if ($uuid === null) {
             return 0;
         }
 
@@ -44,7 +44,7 @@ final class RecordSaves
     public static function versionsAfter(Model $record, int $version, array $workspaces = []): Builder
     {
         return StoredEvent::query()->toBase()
-            ->where('aggregate_uuid', $record->getAttribute('uuid'))
+            ->where('aggregate_uuid', self::uuidOf($record))
             ->where('aggregate_version', '>', $version)
             ->where(static fn (Builder $query): Builder => $query
                 ->whereNull(self::WORKSPACE)
@@ -57,7 +57,7 @@ final class RecordSaves
         $workspace = self::workspaceOf($record);
 
         return StoredEvent::query()->toBase()
-            ->where('aggregate_uuid', $record->getAttribute('uuid'))
+            ->where('aggregate_uuid', self::uuidOf($record))
             ->where(static fn (Builder $query): Builder => $query
                 ->where(self::WORKSPACE, $workspace)
                 ->when($workspace === 0, static fn (Builder $ofPage): Builder => $ofPage->orWhereNull(self::WORKSPACE)));
@@ -67,7 +67,7 @@ final class RecordSaves
     public static function versionsOfOtherCopies(Model $record): Builder
     {
         return StoredEvent::query()->toBase()
-            ->where('aggregate_uuid', $record->getAttribute('uuid'))
+            ->where('aggregate_uuid', self::uuidOf($record))
             ->whereNotNull('aggregate_version')
             ->whereNotNull(self::WORKSPACE)
             ->whereNotIn(self::WORKSPACE, [0, self::workspaceOf($record)]);
@@ -121,5 +121,13 @@ final class RecordSaves
     public static function latest(Model $record): int
     {
         return self::version($record) ?: (int) self::savedAt($record)?->getTimestamp();
+    }
+
+    /** Its versions are kept under this. A record of a kind that has no such column, such as a menu, keeps none. */
+    private static function uuidOf(Model $record): ?string
+    {
+        $uuid = $record->getAttributes()['uuid'] ?? null;
+
+        return is_string($uuid) && $uuid !== '' ? $uuid : null;
     }
 }

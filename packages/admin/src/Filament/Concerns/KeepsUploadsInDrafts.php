@@ -129,7 +129,8 @@ trait KeepsUploadsInDrafts
 
     /**
      * A stored file that a draft names may have been replaced or deleted since, and saving would be refused
-     * because of it. A box left with none shows the files the page has now.
+     * because of it. The same goes for a name the page never had: refused once, it must not come back with the draft.
+     * A box left with none shows the files the page has now.
      */
     protected function leaveOutDeletedFiles(): void
     {
@@ -145,7 +146,7 @@ trait KeepsUploadsInDrafts
             }
 
             $stored = $upload->storedFiles();
-            $left = array_filter($files, static fn (mixed $file): bool => ! Str::isUuid($file) || in_array(strtolower((string) $file), $stored, true));
+            $left = array_filter($files, static fn (mixed $file): bool => ! is_string($file) || TemporaryUploadedFile::canUnserialize($file) || in_array(strtolower((string) $file), $stored, true));
 
             if (count($left) === count($files)) {
                 continue;

@@ -411,6 +411,27 @@ it('can be published after "Keep mine" when the photo in the draft was replaced 
         ->and($page->name)->toBe('From the first tab');
 });
 
+it('can be saved again after a file name the page never had was refused', function (string $name): void {
+    $page = draftPhotoPage();
+    publishPhoto($page, 'first.jpg');
+
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->set('data.name', 'Typed on')
+        ->set('data.image', [(string) Str::uuid() => $name])
+        ->call('save')
+        ->assertHasErrors();
+    expect(livePhotos($page))->toBe(['first']);
+
+    // The draft keeps the words, and the box shows the page's own photo again.
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->assertSet('data.name', 'Typed on')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect(livePhotos($page))->toBe(['first'])
+        ->and($page->refresh()->name)->toBe('Typed on');
+})->with(['../../../.env', '/etc/passwd', 'private-elsewhere://other-owner/secret.png']);
+
 it('names the photo and the language added elsewhere that "Keep mine" takes off the page', function (): void {
     $page = draftPhotoPage();
     $first = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
