@@ -13,6 +13,7 @@ return [
     'earlier_user_name_ok' => 'Ihre Anwendung findet alle Datensätze zu ihren Personen.',
     'earlier_user_name_found' => 'Ihre Anwendung hat einige eigene Datensätze zu Personen als „:name“ gespeichert, während ein früheres Capell installiert war, und findet sie nicht mehr: :columns. Ändern Sie in diesen Spalten „:name“ in „:model“, damit sie wieder gelten. Die Anweisungen stehen in der Upgrade-Anleitung. Capell ändert sie nie selbst.',
     'list_or' => ' oder ',
+    'action_refused' => 'Das wurde nicht ausgeführt',
     'page_changes_need_review' => 'Ihre Änderungen wurden nicht auf der Seite gespeichert',
     'page_changes_need_review_body' => 'Besucher sehen diese Seite, und Änderungen daran müssen geprüft werden. Mit „Entwurf speichern“ behalten Sie sie in einer Kopie zur Prüfung, mit „Zur Prüfung einreichen“ senden Sie sie an eine Prüferin oder einen Prüfer. Die Seite bleibt unverändert, bis die Änderungen veröffentlicht werden.',
     'staged_page_locked' => 'Diese Änderungen können nicht mehr bearbeitet werden',

@@ -17,11 +17,18 @@ class ExtractTextContentAction
      * Extracts plain text from a string, array, or JSON-encoded content.
      * Optionally applies a length limit to the extracted text.
      *
+     * The text keeps coded characters such as `&amp;` unless `$decode` asks for the characters themselves.
+     * Decoded text may spell out a tag, so whatever prints it has to escape it.
+     *
      * @param  string|array<mixed>|null  $content
      */
-    public function handle(string|array|null $content, ?int $limit = null): string
+    public function handle(string|array|null $content, ?int $limit = null, bool $decode = false): string
     {
         $text = $this->extract($content);
+
+        if ($decode) {
+            $text = trim(str_replace("\u{00A0}", ' ', html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8')));
+        }
 
         if ($limit !== null && $limit > 0) {
             return $this->limitWithoutSplittingWords($text, $limit);

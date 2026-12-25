@@ -268,6 +268,7 @@ use Capell\Admin\Support\Livewire\LivewireSiteScope;
 use Capell\Admin\Support\Livewire\ReplaceResourcePageView;
 use Capell\Admin\Support\Livewire\SayPagesAreBusy;
 use Capell\Admin\Support\Livewire\ShortCircuitingPersistentMiddleware;
+use Capell\Admin\Support\Livewire\ShowUnplacedMessages;
 use Capell\Admin\Support\Livewire\StoppedSave;
 use Capell\Admin\Support\Locale\SiteOwnLocale;
 use Capell\Admin\Support\Makers\AdminBladeComponentMaker;
@@ -903,6 +904,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         on('flush-state', ContainWidgetRenderFailure::flush(...));
         on('exception', static function (mixed $component, Throwable $throwable, callable $stopPropagation): void {
             StoppedSave::note($component, $throwable);
+            ShowUnplacedMessages::handle($component, $throwable);
 
             if (! SayPagesAreBusy::handle($component, $throwable, $stopPropagation)) {
                 ContainWidgetRenderFailure::contain($component, $throwable, $stopPropagation);

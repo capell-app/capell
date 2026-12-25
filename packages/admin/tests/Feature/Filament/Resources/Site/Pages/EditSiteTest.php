@@ -44,7 +44,6 @@ it('can retrieve data', function (): void {
         ->assertSee(__('capell-admin::generic.site_content_description'))
         ->assertSee(__('capell-admin::generic.related_sites_description'))
         ->assertSee(__('capell-admin::generic.site_contact_description'))
-        ->assertSee(__('capell-admin::generic.footer_copy_info'))
         ->assertSee(__('capell-admin::generic.site_brand_description'))
         ->assertSee(__('capell-admin::generic.site_media_description'))
         ->assertSchemaStateSet([
@@ -152,7 +151,6 @@ it('can edit database-backed site fields from the admin form', function (): void
                 'business_name' => 'Example Site Ltd',
                 'email' => 'hello@example.com',
                 'phone' => '0123456789',
-                'footer_content' => 'Footer content here',
                 'social_links' => [
                     [
                         'type' => 'facebook',
@@ -181,7 +179,6 @@ it('can edit database-backed site fields from the admin form', function (): void
                 ->and($state['meta']['business_name'])->toBe('Example Site Ltd')
                 ->and($state['meta']['email'])->toBe('hello@example.com')
                 ->and($state['meta']['phone'])->toBe('0123456789')
-                ->and($state['meta']['footer_content'])->toBe('Footer content here')
                 ->and(collect($state['meta']['social_links'])->first()['type'])->toBe('facebook')
                 ->and($state['admin']['require_translations'])->toBe([$language->code])
                 ->and($state['order'])->toBe(3.0)
@@ -198,7 +195,6 @@ it('can edit database-backed site fields from the admin form', function (): void
                 'business_name' => 'Example Site Studio',
                 'email' => 'studio@example.com',
                 'phone' => '02000000000',
-                'footer_content' => 'Updated footer content.',
                 'social_links' => [
                     [
                         'type' => 'instagram',
@@ -230,7 +226,6 @@ it('can edit database-backed site fields from the admin form', function (): void
             'business_name' => 'Example Site Studio',
             'email' => 'studio@example.com',
             'phone' => '02000000000',
-            'footer_content' => 'Updated footer content.',
             'social_links' => [
                 [
                     'type' => 'instagram',

@@ -99,3 +99,12 @@ it('leaves block types and editor state out of the text of any builder block', f
 
     expect(ExtractTextContentAction::run($input))->toBe('Before After');
 });
+
+it('writes coded characters as themselves when asked, and counts them as one', function (): void {
+    $input = '<p>Hollin &amp; Rudge&nbsp;fit stoves</p>';
+
+    expect(ExtractTextContentAction::run($input))->toBe('Hollin &amp; Rudge&nbsp;fit stoves')
+        ->and(ExtractTextContentAction::run($input, decode: true))->toBe('Hollin & Rudge fit stoves')
+        ->and(ExtractTextContentAction::run($input, 16, decode: true))->toBe('Hollin & Rudge')
+        ->and(ExtractTextContentAction::run('&lt;b&gt;', decode: true))->toBe('<b>');
+});

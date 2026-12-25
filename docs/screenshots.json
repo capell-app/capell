@@ -133,7 +133,8 @@
             "output": "docs/images/generated/admin/admin-site-edit-form.png",
             "colorSchemes": ["light"],
             "required": false,
-            "notes": "Shows the site-level edit surface for branding, domains, language, and contact details."
+            "notes": "Shows the site-level edit surface for branding, domains, language, and contact details. The Footer copy box and its button that removes words of an earlier box live on this form; the button shows only on a site that still holds such words, and the capture does not claim it is open.",
+            "covers": ["packages/admin/src/Filament/Components/Forms/Site/FooterLineInput.php"]
         },
         {
             "id": "admin-extensions-page",

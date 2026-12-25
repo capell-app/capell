@@ -22,6 +22,9 @@ class CreateSiteAction
     use AsFake;
     use AsObject;
 
+    /** The line at the bottom of a new site. The name and the year are filled in when a page is shown. */
+    public const string FOOTER_LINE = '© :year :name';
+
     /**
      * @param  Collection<int, Language>|null  $languages
      */
@@ -68,7 +71,7 @@ class CreateSiteAction
         ], [
             'title' => $name,
             'meta' => [
-                'footer_copy' => sprintf('<p>&copy; :year %s</p>', $name),
+                'footer_copy' => self::FOOTER_LINE,
             ],
         ]);
 
@@ -102,7 +105,7 @@ class CreateSiteAction
             ], [
                 'title' => $site->name,
                 'meta' => [
-                    'footer_copy' => sprintf('<p>&copy; :year %s</p>', $site->name),
+                    'footer_copy' => self::FOOTER_LINE,
                 ],
             ]);
 
@@ -142,7 +145,7 @@ class CreateSiteAction
             ], [
                 'title' => $site->name,
                 'meta' => [
-                    'footer_copy' => sprintf('<p>&copy; :year %s</p>', $site->name),
+                    'footer_copy' => self::FOOTER_LINE,
                 ],
             ]);
 
