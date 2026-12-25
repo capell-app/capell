@@ -10,6 +10,7 @@ use Capell\Core\Contracts\Pageable;
 use Capell\Core\Events\PageUrlsRewritten;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Support\Permissions\SiteAccess;
+use Capell\Core\Support\Publishing\HasBeenLive;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Illuminate\Database\Eloquent\Model;
@@ -19,7 +20,7 @@ use Lorisleiva\Actions\Concerns\AsObject;
 /**
  * Tells the editor that a page's old addresses already send people to the new one, and
  * hands back only the changes that still have no redirect, so nobody is asked to add one
- * that exists.
+ * that exists. A page that was never live needs none: nobody can have kept its address.
  */
 final class NotifyForwardedAddressesAction
 {
@@ -38,7 +39,7 @@ final class NotifyForwardedAddressesAction
             ARRAY_FILTER_USE_BOTH,
         );
 
-        if ($missing !== []) {
+        if ($missing !== [] && ! $this->needsNoRedirect($rewrite)) {
             return new PageUrlsRewritten(
                 page: $rewrite->page,
                 urlChanges: $missing,
@@ -56,7 +57,7 @@ final class NotifyForwardedAddressesAction
                 ? __('capell-admin::page_address.changed')
                 : __('capell-admin::page_address.changed_unpublished'))
             ->body($pagesUnder > 0 ? trans_choice('capell-admin::page_address.pages_under', $pagesUnder) : null)
-            ->actions(RedirectResource::canAccess() ? [
+            ->actions($missing === [] && RedirectResource::canAccess() ? [
                 Action::make('redirects')
                     ->label(__('capell-admin::page_address.redirects'))
                     ->url(RedirectResource::getUrl('index'))
@@ -66,6 +67,47 @@ final class NotifyForwardedAddressesAction
             ->send();
 
         return null;
+    }
+
+    /** A page under it can be live, and then its old address still needs a redirect. */
+    private function needsNoRedirect(PageUrlsRewritten $rewrite): bool
+    {
+        if (! $rewrite->page instanceof Model || HasBeenLive::check($rewrite->page)) {
+            return false;
+        }
+
+        if ($rewrite->descendantUrlChanges === []) {
+            return true;
+        }
+
+        $pagesUnder = SiteAccess::current()->query($rewrite->page::class)
+            ->whereKey(array_keys($rewrite->descendantUrlChanges))
+            ->get();
+
+        if ($pagesUnder->count() !== count($rewrite->descendantUrlChanges)) {
+            return false;
+        }
+
+        foreach ($pagesUnder as $under) {
+            if ($this->lacksRedirect($under, $rewrite->descendantUrlChanges[$under->getKey()] ?? [])) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * @param  Model|Pageable<covariant Model>  $page
+     * @param  array<int, array{old: string, new: string}>  $changes
+     */
+    private function lacksRedirect(Model|Pageable $page, array $changes): bool
+    {
+        if (! $page instanceof Model || ! $page instanceof Pageable || ! HasBeenLive::check($page)) {
+            return false;
+        }
+
+        return array_any($changes, fn (array $change, int $languageId): bool => ! $this->forwards($page, $languageId, $change['old']));
     }
 
     /** @param Pageable<covariant Model> $page */

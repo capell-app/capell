@@ -1,6 +1,6 @@
 # Extension stability
 
-The extension surface catalogue has 219 entries: 45 stable, 172 experimental and 2 internal. Generated from the [extension surface catalogue](extension-surface-catalog.md) by `scripts/build-extension-surface-catalog.php`; do not edit it by hand.
+The extension surface catalogue has 221 entries: 45 stable, 174 experimental and 2 internal. Generated from the [extension surface catalogue](extension-surface-catalog.md) by `scripts/build-extension-surface-catalog.php`; do not edit it by hand.
 
 Build on a stable surface and it follows the deprecation promise in [Extension API versioning](extension-api-versioning.md). An experimental surface can change in a minor release, so depend on it only when you accept that. An internal surface is not an extension API.
 
@@ -105,12 +105,14 @@ A registry marked as planned works with contracts that may still be experimental
 | `HealthCheckRegistry`                               | registry       | `capell-app/core`        | Planned, no date         |
 | `HidesPublicPageText`                               | contract       | `capell-app/core`        | No plan                  |
 | `InteractionTargetCapabilityContributor`            | contract       | `capell-app/core`        | No plan                  |
+| `KeepsRecordsOutOfLists`                            | contract       | `capell-app/core`        | No plan                  |
 | `MarketplaceComposerChangePublisher`                | contract       | `capell-app/marketplace` | No plan                  |
 | `MarketplaceComposerRemovalAuthorizer`              | contract       | `capell-app/marketplace` | No plan                  |
 | `MarketplaceComposerRequirementRemover`             | contract       | `capell-app/marketplace` | No plan                  |
 | `MetricScopeAuthorizer`                             | contract       | `capell-app/core`        | No plan                  |
 | `OutboundEventRegistry`                             | registry       | `capell-app/core`        | No plan                  |
 | `PublicArtefactFence`                               | contract       | `capell-app/core`        | No plan                  |
+| `PublicListingRegistry`                             | registry       | `capell-app/core`        | No plan                  |
 | `PublicPageReadEligibility`                         | contract       | `capell-app/core`        | No plan                  |
 | `PublicPageReadEligibilityRegistry`                 | registry       | `capell-app/core`        | No plan                  |
 | `PublicPageTextRegistry`                            | registry       | `capell-app/core`        | No plan                  |

@@ -15,15 +15,16 @@ final class PageListingCache
 
     /**
      * Fetch the ordered page IDs for the given spec, populating the cache when
-     * it is absent. The $loader closure must return int[].
+     * it is absent. The $loader closure must return int[]. $variant names what
+     * else the list depends on.
      *
      * @param  Closure(): int[]  $loader
      * @return int[]
      */
-    public function getIds(PageListingSpec $spec, Closure $loader): array
+    public function getIds(PageListingSpec $spec, Closure $loader, string $variant = ''): array
     {
         $generation = $this->currentGeneration($spec->siteId ?? 0, $spec->languageId);
-        $key = CacheEnum::pageIds($spec->toCacheKey(), $generation);
+        $key = CacheEnum::pageIds($spec->toCacheKey() . ($variant === '' ? '' : '-' . $variant), $generation);
 
         /** @var int[]|null $cached */
         $cached = $this->rememberCache($key, fn (): array => $loader());

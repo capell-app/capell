@@ -225,7 +225,8 @@ class TitleWithSlugInput
             ->dehydrated(false)
             ->afterStateHydrated(
                 fn (Hidden $component, string $operation, ?Model $record): Hidden => $component->state(
-                    $operation === 'edit' && filled($record),
+                    // A tab can start with an address that no title may change.
+                    $component->getState() === true || ($operation === 'edit' && filled($record)),
                 ),
             );
 

@@ -15,6 +15,7 @@ use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\CapellCoreHelper;
 use Capell\Core\Support\Permissions\SiteAccess;
+use Capell\Core\Support\Slug\HomePageAddress;
 use Capell\Core\Support\TableName;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
@@ -252,6 +253,20 @@ class TranslationsRepeater extends BaseTranslationsRepeater
             && $key === (string) (array_keys($state)[$this->getActiveTab() - 1] ?? '');
     }
 
+    /** The home page starts with the start of the new language's address, and no title changes that. */
+    #[Override]
+    public function withStartingValues(array $data): array
+    {
+        $page = $this->getRecord();
+        $languageId = $data['language_id'] ?? null;
+
+        if (! $page instanceof Page || ! is_numeric($languageId) || ! HomePageAddress::isFor($page, (int) $languageId)) {
+            return $data;
+        }
+
+        return [...$data, 'meta' => ['slug' => HomePageAddress::SLUG], 'slug_auto_update_disabled' => true];
+    }
+
     #[Override]
     public function getDefaultTab(): ?int
     {
@@ -323,8 +338,8 @@ class TranslationsRepeater extends BaseTranslationsRepeater
 
         $words = Arr::except($row, ['title', 'language_id', 'slug_auto_update_disabled', 'is_slug_changed_manually']);
 
-        // An address the title gave by itself is nobody's words.
-        if (! (bool) ($row['slug_auto_update_disabled'] ?? false)) {
+        // An address the title gave by itself, or the start of a language, is nobody's words.
+        if (! (bool) ($row['slug_auto_update_disabled'] ?? false) || data_get($words, 'meta.slug') === HomePageAddress::SLUG) {
             Arr::forget($words, 'meta.slug');
         }
 

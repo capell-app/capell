@@ -653,6 +653,16 @@
             "contractTestId": null
         },
         {
+            "id": "core.contract.keeps-records-out-of-lists",
+            "kind": "contract",
+            "identifier": "Capell\\Core\\Contracts\\PublicRead\\KeepsRecordsOutOfLists",
+            "ownerPackage": "capell-app/core",
+            "stability": "experimental",
+            "introducedVersion": "1.0.0",
+            "summary": "Package-owned answer to which open records stay out of public lists.",
+            "contractTestId": null
+        },
+        {
             "id": "core.contract.metric-scope-authorizer",
             "kind": "contract",
             "identifier": "Capell\\Core\\Contracts\\Metrics\\MetricScopeAuthorizer",
@@ -1601,6 +1611,16 @@
             "introducedVersion": "1.0.0",
             "summary": "Runtime registry for portable project build artifact handlers.",
             "contractTestId": "core.project-build-artifact-handler-registry"
+        },
+        {
+            "id": "core.registry.public-listing",
+            "kind": "registry",
+            "identifier": "Capell\\Core\\Support\\PublicRead\\PublicListingRegistry",
+            "ownerPackage": "capell-app/core",
+            "stability": "experimental",
+            "introducedVersion": "1.0.0",
+            "summary": "Record types that can be open and stay out of lists; asked through the public-read eligibility registry.",
+            "contractTestId": null
         },
         {
             "id": "core.registry.public-page-read-eligibility",

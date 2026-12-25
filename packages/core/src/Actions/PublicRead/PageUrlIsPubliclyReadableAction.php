@@ -21,6 +21,6 @@ final class PageUrlIsPubliclyReadableAction
 
     public function handle(PageUrl $pageUrl): bool
     {
-        return PageUrlsArePubliclyReadableAction::run([$pageUrl])[0];
+        return PageUrlsArePubliclyReadableAction::run([$pageUrl], forList: false)[0];
     }
 }

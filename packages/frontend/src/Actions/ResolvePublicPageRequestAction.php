@@ -18,6 +18,7 @@ use Capell\Core\Models\Language;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
+use Capell\Core\Support\Renderables\PageKinds;
 use Capell\Core\Support\SiteDomains\SiteDomainAddressing;
 use Capell\Core\Support\Url\PageUrlSpelling;
 use Capell\Frontend\Data\OwnPageAddressData;
@@ -109,6 +110,26 @@ final class ResolvePublicPageRequestAction
         return $this->missingPage($input, $wildcardResolution->attemptedWildcard);
     }
 
+    /** The redirect made for exactly this path, for an address where no page can be. */
+    public function redirectOnly(PublicPageResolutionInputData $input): ?RedirectResponse
+    {
+        $remembered = 'redirect:' . $input->url;
+
+        if (PublicUrlMissCache::knowsMiss($input->site, $input->language, $remembered)) {
+            return null;
+        }
+
+        $redirect = $this->resolveRedirect($input->site, $input->language, $input->url, null);
+
+        if ($redirect instanceof RedirectResponse && ! $this->leadsBack($input, $redirect)) {
+            return $redirect;
+        }
+
+        PublicUrlMissCache::rememberMiss($input->site, $input->language, $remembered);
+
+        return null;
+    }
+
     private function isAnswer(PageResolutionData $resolution): bool
     {
         return $resolution->page instanceof Pageable || $resolution->redirect instanceof RedirectResponse;
@@ -135,7 +156,21 @@ final class ResolvePublicPageRequestAction
         $resolution = $this->resolvePage($input, $pageUrl);
 
         if ($resolution->page instanceof Pageable) {
-            return new PageResolutionData(page: $resolution->page);
+            return new PageResolutionData(page: $this->canBeShown($resolution->page) ? $resolution->page : null);
+        }
+
+        // Only for the log line. A record type whose extension is gone has no class to load.
+        $recordType = $pageUrl?->pageable_type;
+
+        if ($pageUrl instanceof PageUrl
+            && $pageUrl->type === null
+            && is_string($recordType)
+            && class_exists(Relation::getMorphedModel($recordType) ?? $recordType)) {
+            $unshown = $pageUrl->pageable;
+
+            if ($unshown instanceof Pageable) {
+                $this->canBeShown($unshown);
+            }
         }
 
         $translatedRedirect = $this->redirectToTranslatedUrl($input, $resolution);
@@ -145,6 +180,25 @@ final class ResolvePublicPageRequestAction
         }
 
         return new PageResolutionData(page: null);
+    }
+
+    /**
+     * False while the extension that shows this kind of page is off or gone.
+     *
+     * @param  Pageable<Model>  $page
+     */
+    private function canBeShown(Pageable $page): bool
+    {
+        $pageKinds = resolve(PageKinds::class);
+        $missing = $pageKinds->missingComponent($page);
+
+        if ($missing === null) {
+            return true;
+        }
+
+        $pageKinds->logMissing($missing);
+
+        return false;
     }
 
     /**
@@ -483,7 +537,7 @@ final class ResolvePublicPageRequestAction
             language: $input->language,
         );
 
-        if (! $page instanceof Pageable) {
+        if (! $page instanceof Pageable || ! $this->canBeShown($page)) {
             return new PageResolutionData(page: null, attemptedWildcard: true);
         }
 
@@ -652,7 +706,7 @@ final class ResolvePublicPageRequestAction
                 'pageable',
                 $publicPageableMorphTypes,
                 fn (BuilderContract $pageableQuery): BuilderContract => $pageableQuery
-                    ->whereHas('blueprint', fn (BuilderContract $blueprintQuery): BuilderContract => $blueprintQuery->enabled())
+                    ->whereHas('blueprint', fn (BuilderContract $blueprintQuery): BuilderContract => $blueprintQuery->enabled()->scopes(['showable']))
                     // Asked here as well as on loading, because a page that was open a moment ago can still be remembered as open.
                     ->publishedDate(),
             )

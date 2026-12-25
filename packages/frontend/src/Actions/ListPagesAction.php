@@ -18,6 +18,7 @@ use Capell\Frontend\Data\PageListingRequestData;
 use Capell\Frontend\Data\PageListingSpec;
 use Capell\Frontend\Support\Cache\PageHydrator;
 use Capell\Frontend\Support\Cache\PageListingCache;
+use Capell\Frontend\Support\Loader\ListedPages;
 use Closure;
 use Illuminate\Contracts\Database\Eloquent\Builder as BuilderContract;
 use Illuminate\Database\Eloquent\Builder;
@@ -73,7 +74,9 @@ final class ListPagesAction
             effectiveOrdering: $ordering,
         );
 
-        $idLoader = fn (): array => $this->buildIdQuery(
+        $listedPages = resolve(ListedPages::class);
+        // Closed pages leave before the list is cut, so it is still filled and its total is right.
+        $idLoader = fn (): array => $listedPages->among($model, array_values($this->buildIdQuery(
             model: $model,
             language: $request->language,
             site: $request->site,
@@ -88,11 +91,18 @@ final class ListPagesAction
             optionalLanguage: $request->optionalLanguage,
             onlyListableTypes: $request->onlyListableTypes,
             modifyQuery: $request->modifyQuery,
-        )->pluck('id')->map(fn ($id): int => (int) $id)->all();
+        )->pluck('id')->map(fn ($id): int => (int) $id)->all()), $request->language, $request->withPagination ? null : $limit);
 
         $useCache = $request->canUseCache();
         $listingCache = resolve(PageListingCache::class);
-        $allIds = $useCache ? $listingCache->getIds($spec, $idLoader) : $idLoader();
+        $variant = $useCache ? $listedPages->cacheVariant($request->site?->id) : null;
+
+        // A list with page numbers stores every id and one without stores only its first few, so they never share an entry.
+        if ($variant !== null && $request->withPagination) {
+            $variant = ltrim($variant . '-paged', '-');
+        }
+
+        $allIds = $variant !== null ? $listingCache->getIds($spec, $idLoader, $variant) : $idLoader();
 
         if (! $request->withPagination && $limit !== null) {
             $allIds = array_slice($allIds, 0, $limit);

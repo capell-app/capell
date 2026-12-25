@@ -46,6 +46,7 @@ use Capell\Core\Contracts\ProjectBuild\ProjectBuildPackageInstaller;
 use Capell\Core\Contracts\PublicRead\EvaluatesPublicPageReadCandidatesIndividually;
 use Capell\Core\Contracts\PublicRead\FingerprintsPublicReadRules;
 use Capell\Core\Contracts\PublicRead\HidesPublicPageText;
+use Capell\Core\Contracts\PublicRead\KeepsRecordsOutOfLists;
 use Capell\Core\Contracts\PublicRead\PublicArtefactFence;
 use Capell\Core\Contracts\PublicRead\PublicPageReadEligibility;
 use Capell\Core\Contracts\PublicRead\SchedulesPublicReadTransitions;
@@ -138,6 +139,7 @@ use Capell\Core\Support\Packages\AbstractPackageServiceProvider;
 use Capell\Core\Support\ProjectBuild\ProjectBuildArtifactHandlerRegistry;
 use Capell\Core\Support\ProjectBuild\ProjectBuildManifestSchema;
 use Capell\Core\Support\PublicRead\PublicArtefactPermit;
+use Capell\Core\Support\PublicRead\PublicListingRegistry;
 use Capell\Core\Support\PublicRead\PublicPageReadEligibilityRegistry;
 use Capell\Core\Support\PublicRead\PublicPageTextRegistry;
 use Capell\Core\Support\PublicRead\PublicReadEligibilityRevision;
@@ -230,6 +232,8 @@ final class BuildExtensionSurfaceCatalogAction
             $this->entry('core.contract.database-schema-dialect', 'contract', DatabaseSchemaDialect::class, ExtensionSurfaceStability::Experimental, 'Portable database schema capability boundary.'),
             $this->entry('core.contract.public-page-read-eligibility', 'contract', PublicPageReadEligibility::class, ExtensionSurfaceStability::Experimental, 'Package-owned anonymous public-read eligibility for page addresses in public projections.'),
             $this->entry('core.registry.public-page-read-eligibility', 'registry', PublicPageReadEligibilityRegistry::class, ExtensionSurfaceStability::Experimental, 'Fail-closed public-read eligibility registry consulted by public page projections.'),
+            $this->entry('core.contract.keeps-records-out-of-lists', 'contract', KeepsRecordsOutOfLists::class, ExtensionSurfaceStability::Experimental, 'Package-owned answer to which open records stay out of public lists.'),
+            $this->entry('core.registry.public-listing', 'registry', PublicListingRegistry::class, ExtensionSurfaceStability::Experimental, 'Record types that can be open and stay out of lists; asked through the public-read eligibility registry.'),
             $this->entry('core.contract.hides-public-page-text', 'contract', HidesPublicPageText::class, ExtensionSurfaceStability::Experimental, "Package-owned answer to whether a page's own text is hidden from visitors."),
             $this->entry('core.registry.public-page-text', 'registry', PublicPageTextRegistry::class, ExtensionSurfaceStability::Experimental, "Fail-closed registry of packages that can hide a page's own text."),
             $this->entry('core.action.resolve-public-page-text', 'action', ResolvePublicPageTextAction::class, ExtensionSurfaceStability::Experimental, 'The body, summary and description of a page that may be published outside the rendered page.'),

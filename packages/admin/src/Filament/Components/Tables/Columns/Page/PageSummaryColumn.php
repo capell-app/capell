@@ -11,6 +11,7 @@ use Capell\Admin\Support\PageUrlPresenter;
 use Capell\Core\Models\Layout;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
+use Capell\Core\Support\Renderables\PageKinds;
 
 use function Filament\Support\generate_href_html;
 
@@ -156,12 +157,34 @@ class PageSummaryColumn extends TextColumn
         }
 
         return collect([
+            $this->missingExtension($page),
             $this->urlWarning($page),
             $this->hasTitle($page) ? null : $this->warningChip((string) __('capell-admin::table.page_health_missing_title')),
             $this->pageLayout($page) instanceof Layout ? null : $this->warningChip((string) __('capell-admin::table.page_health_missing_layout')),
         ])
             ->filter()
             ->implode('');
+    }
+
+    /** The extension that shows this kind of page is off or gone, so visitors get "not found". */
+    private function missingExtension(Page $page): ?string
+    {
+        $page->loadMissing('blueprint');
+        $pageKinds = resolve(PageKinds::class);
+        $component = $pageKinds->missingComponent($page);
+
+        if ($component === null) {
+            return null;
+        }
+
+        $extension = $pageKinds->extensionOf($component);
+
+        return $this->warningChip(
+            $extension === null
+                ? (string) __('capell-admin::table.page_health_needs_an_extension')
+                : (string) __('capell-admin::table.page_health_needs_extension', ['extension' => $extension]),
+            (string) __('capell-admin::table.page_health_needs_extension_tooltip'),
+        );
     }
 
     private function urlWarning(Page $page): ?string

@@ -23,6 +23,11 @@ final class ConfiguratorResolver
     {
         $key = $type->admin['configurator'] ?? $fallbackKey;
 
+        // The form of an extension that is off or gone: its records open in the form every record has.
+        if (! AdminSurfaceLookup::hasConfigurator($target, $key)) {
+            $key = $fallbackKey;
+        }
+
         return AdminSurfaceLookup::configurator($target, $key);
     }
 

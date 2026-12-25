@@ -8,6 +8,7 @@ use Capell\Core\Contracts\Pageable;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
+use Capell\Frontend\Support\Loader\ListedPages;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
@@ -60,6 +61,10 @@ final class PageHydrator
 
         if ($withChildren) {
             $this->loadChildren($models, $site);
+        }
+
+        if ($withParent || $withChildren || $withChildrenCount) {
+            resolve(ListedPages::class)->amongRelatives($models, $language, $withParent, $withChildren, $withChildrenCount);
         }
 
         if ($withDate) {
