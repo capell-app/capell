@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Capell\Core\Support\Process;
 
+use Symfony\Component\Process\ExecutableFinder;
+
 /**
  * Answers the one question every "can this host shell out?" caller asks.
  *
@@ -57,5 +59,11 @@ final class ProcessExecutionSupport
             ),
             static fn (string $function): bool => $function !== '',
         ));
+    }
+
+    /** Whether a program, for example npm, is on this machine's PATH. */
+    public static function hasExecutable(string $name): bool
+    {
+        return new ExecutableFinder()->find($name) !== null;
     }
 }

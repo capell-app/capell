@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace Capell\Core\Actions;
 
 use Capell\Core\Actions\Assets\PlaceFinishedStylesAction;
+use Capell\Core\Support\Process\ProcessExecutionSupport;
 use Illuminate\Contracts\Process\ProcessResult;
 use Illuminate\Support\Facades\Process;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 use RuntimeException;
-use Symfony\Component\Process\ExecutableFinder;
 
 class RunNpmBuildAction
 {
@@ -23,7 +23,7 @@ class RunNpmBuildAction
     {
         $this->ensureNpmHost();
 
-        if (! $isDev && new ExecutableFinder()->find('npm') === null && PlaceFinishedStylesAction::run()) {
+        if (! $isDev && ! ProcessExecutionSupport::hasExecutable('npm') && PlaceFinishedStylesAction::run()) {
             return;
         }
 

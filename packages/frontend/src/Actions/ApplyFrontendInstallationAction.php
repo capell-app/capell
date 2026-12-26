@@ -7,6 +7,7 @@ namespace Capell\Frontend\Actions;
 use Capell\Core\Actions\Assets\PlaceFinishedStylesAction;
 use Capell\Core\Actions\RuntimeRefresh\RestartQueueWorkersAction;
 use Capell\Core\Contracts\ProgressReporter;
+use Capell\Core\Support\Process\ProcessExecutionSupport;
 use Capell\Frontend\Data\Assets\FrontendDependencyPlanData;
 use Capell\Frontend\Enums\FrontendPackageManager;
 use Capell\Frontend\Exceptions\FrontendResourcePlanException;
@@ -15,7 +16,6 @@ use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Process;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
-use Symfony\Component\Process\ExecutableFinder;
 use Throwable;
 
 final class ApplyFrontendInstallationAction
@@ -29,7 +29,7 @@ final class ApplyFrontendInstallationAction
 
     public function handle(FrontendDependencyPlanData $plan, bool $development = false, ?ProgressReporter $reporter = null): void
     {
-        $canBuild = $development || new ExecutableFinder()->find($plan->manager->value) !== null;
+        $canBuild = $development || ProcessExecutionSupport::hasExecutable($plan->manager->value);
         // Its closing line asks for an npm build, which a machine without npm cannot run.
         PrepareFrontendInstallationAction::run($plan, $canBuild ? $reporter : null);
 
