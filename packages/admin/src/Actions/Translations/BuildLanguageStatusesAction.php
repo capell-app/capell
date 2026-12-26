@@ -18,7 +18,7 @@ use Lorisleiva\Actions\Concerns\AsObject;
  * on what the list loaded and asks the database nothing: a language the site has and the record lacks is named
  * only when the list loaded the site's languages.
  *
- * @method static list<LanguageStatusData> run(iterable<Translation> $translations, ?Site $site)
+ * @method static list<LanguageStatusData> run(iterable<object> $translations, ?Site $site)
  */
 final class BuildLanguageStatusesAction
 {
@@ -26,7 +26,8 @@ final class BuildLanguageStatusesAction
     use AsObject;
 
     /**
-     * @param  iterable<Translation>  $translations  The record's translations, with their languages.
+     * @param  iterable<object>  $translations  The record's translations, with their languages. A table of an extension may give
+     *                                          objects of its own: they are named, without a status.
      * @param  Site|null  $site  The record's site, or null for a record without one.
      * @return list<LanguageStatusData>
      */
@@ -37,16 +38,16 @@ final class BuildLanguageStatusesAction
         $statuses = [];
 
         foreach ($translations as $translation) {
-            $language = $translation->getRelationValue('language');
+            $language = data_get($translation, 'language');
 
             // The words of a deleted language stay stored, and there is nothing left to name them by.
-            if (! $language instanceof Language) {
+            if (! is_object($language)) {
                 continue;
             }
 
             $statuses[] = $this->status(
                 $language,
-                $reference instanceof Translation ? ResolveTranslationBoardStatusAction::run($translation, $reference) : null,
+                $translation instanceof Translation && $reference instanceof Translation ? ResolveTranslationBoardStatusAction::run($translation, $reference) : null,
             );
         }
 
@@ -63,16 +64,17 @@ final class BuildLanguageStatusesAction
             ->sortBy([['order', 'asc'], ['name', 'asc']]);
 
         foreach ($missing as $language) {
-            $statuses[] = $this->status($language, ResolveTranslationBoardStatusAction::run(null, $reference));
+            $statuses[] = $this->status($language, TranslationBoardStatus::Missing);
         }
 
         return $statuses;
     }
 
-    private function status(Language $language, ?TranslationBoardStatus $status): LanguageStatusData
+    private function status(object $language, ?TranslationBoardStatus $status): LanguageStatusData
     {
-        $flag = $language->getAttribute('flag');
+        $name = data_get($language, 'name');
+        $flag = data_get($language, 'flag');
 
-        return new LanguageStatusData((string) $language->name, is_string($flag) && $flag !== '' ? $flag : null, $status);
+        return new LanguageStatusData(is_string($name) ? $name : '', is_string($flag) && $flag !== '' ? $flag : null, $status);
     }
 }
