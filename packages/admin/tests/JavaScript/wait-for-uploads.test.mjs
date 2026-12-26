@@ -19,8 +19,9 @@ function pageEditor({
 } = {}) {
     const heard = {}
     const looks = []
-    const alarm = { rings: null, set: 0 }
+    const alarm = { rings: null, set: 0, left: 0 }
     const cancelled = []
+    const problems = []
     const asked = []
     const formHeard = {}
     const said = []
@@ -91,15 +92,17 @@ function pageEditor({
         Blob: class {},
         XMLHttpRequest,
         Alpine: { $data: () => box },
-        Livewire: { interceptMessage: (listener) => asked.push(listener) },
+        Livewire: { interceptAction: (listener) => asked.push(listener) },
     }
 
     vm.runInNewContext(published, {
         window,
+        console: { error: (problem) => problems.push(problem) },
         // A slow server: each look at the form waits until the test lets it happen.
         setTimeout: (callback, delay) => {
-            if (delay === 60000) {
+            if (delay >= 60000) {
                 alarm.set++
+                alarm.left = delay
 
                 return (alarm.rings = callback)
             }
@@ -128,6 +131,7 @@ function pageEditor({
         form,
         said,
         cancelled,
+        problems,
         looksHeld: () => attributes.has('data-capell-uploading'),
         choose(name, how = 'change') {
             heard[how]({ target: file, clipboardData: { files: [name] } })
@@ -140,28 +144,50 @@ function pageEditor({
             sent.status = 3
             heard['form-processing-started']({ target: form })
         },
-        /** A request of the component that has no answer yet. */
-        ask(name, ...params) {
-            const request = {
-                actions: new Set([{ name, params }]),
+        /** A call of the component that has no answer yet. A queued one waits behind another request of the page. */
+        ask(name, params = [], { isQueued = false } = {}) {
+            const call = {
+                name,
+                params,
                 component: {
                     $wire: { cancelUpload: (upload) => cancelled.push(upload) },
                 },
+                message: null,
+                isSent: false,
+                isCancelled: false,
+                // Livewire sends a call whose turn has come, also when it was cancelled.
+                fire() {
+                    call.isSent = true
+                    call.message = {
+                        cancel() {
+                            call.isCancelled = true
+                            call.finish()
+                        },
+                    }
+                },
                 cancel() {
-                    this.isCancelled = true
-                    this.finish()
+                    call.isCancelled = true
+                    call.finish()
                 },
             }
 
             for (const listener of asked)
                 listener({
-                    message: request,
-                    onFinish: (answer) => (request.finish = answer),
-                    onSuccess() {},
+                    action: call,
+                    onFinish: (answer) => (call.finish = answer),
                 })
 
-            return request
+            if (!isQueued) call.fire()
+
+            return call
         },
+        /** Filament asks for the stored photo to be taken out of the form. */
+        takeOut: (fileKey, options) =>
+            page.ask(
+                'callSchemaComponentMethod',
+                ['form.photo', 'deleteUploadedFile', { fileKey }],
+                options,
+            ),
         /** Sends the file itself, and returns the request, whose progress can then be told. */
         send() {
             const request = new XMLHttpRequest()
@@ -174,18 +200,30 @@ function pageEditor({
         /** How often the minute has started anew. */
         count: () => alarm.set,
         minute() {
+            alarm.left -= 60000
+
+            if (alarm.left > 0) return
+
             alarm.rings()
             stopped.splice(0).forEach((tell) => tell())
         },
         arrive() {
+            sent.status = 5
             box.state = { two: this.chosen }
             formHeard['form-processing-finished']()
         },
+        /** The box has its file, and its form has not heard so yet. */
+        finishQuietly(state) {
+            sent.status = 5
+            box.state = state
+        },
         fail() {
+            sent.status = 6
             pondHeard.error()
             formHeard['form-processing-finished']?.()
         },
         stop() {
+            sent.status = 2
             pondHeard.processfileabort?.()
             formHeard['form-processing-finished']?.()
         },
@@ -307,7 +345,7 @@ test('a photo without any progress for a minute is given up, and the one that wa
 test('a picture in a text box that never arrives is stopped, so the box and the buttons work again', () => {
     const page = pageEditor()
     page.start()
-    const request = page.ask('_startUpload', 'attachments.text.one', [])
+    const request = page.ask('_startUpload', ['attachments.text.one', []])
 
     page.minute()
     assert.deepEqual(page.cancelled, ['attachments.text.one'])
@@ -321,11 +359,7 @@ test('a stored photo stays when the request that takes it out of the form is nev
     const page = pageEditor({ stored: { one: 'old.jpg' }, isSlow: true })
     page.choose('new.jpg')
     page.start()
-    const removal = page.ask(
-        'callSchemaComponentMethod',
-        'form.photo',
-        'deleteUploadedFile',
-    )
+    const removal = page.takeOut('one')
 
     page.minute()
     assert.equal(removal.isCancelled, true)
@@ -336,7 +370,7 @@ test('a stored photo stays when the request that takes it out of the form is nev
 test('a slow upload goes on for as long as it moves, and other requests are left alone', () => {
     const page = pageEditor()
     page.start()
-    page.ask('_startUpload', 'photo.one', []).finish()
+    page.ask('_startUpload', ['photo.one', []]).finish()
     const save = page.ask('autosave')
 
     const file = page.send()
@@ -347,13 +381,140 @@ test('a slow upload goes on for as long as it moves, and other requests are left
     counts.push(page.count())
     assert.equal(new Set(counts).size, 3)
 
-    page.ask('_finishUpload', 'photo.one', []).finish()
+    page.ask('_finishUpload', ['photo.one', []]).finish()
     page.arrive()
     assert.equal(page.isCounting(), false)
-    assert.equal(save.isCancelled, undefined)
+    assert.equal(save.isCancelled, false)
 
     // What has arrived is not stopped later, together with another one.
     page.start()
     page.minute()
     assert.deepEqual(page.cancelled, [])
+})
+
+test('a server that has the whole file gets five minutes to answer', () => {
+    // Bug caught: a file that had left was given up after a minute, and each new try ended the same way.
+    const page = pageEditor({ stored: { one: 'old.jpg' } })
+    page.choose('new.jpg')
+    page.start()
+    page.ask('_startUpload', ['photo.one', []]).finish()
+    const file = page.send()
+    file.progress()
+    file.load()
+
+    for (let minute = 0; minute < 4; minute++) page.minute()
+    assert.deepEqual(page.cancelled, [])
+    assert.equal(page.press(), false)
+
+    // A sign of another upload does not make that wait shorter.
+    page.ask('_startUpload', ['text.two', []])
+    for (let minute = 0; minute < 4; minute++) page.minute()
+    assert.deepEqual(page.cancelled, [])
+
+    // The answer to the file is followed by a call that says it is there.
+    file.loadend()
+    const finish = page.ask('_finishUpload', ['photo.one', []])
+    for (let minute = 0; minute < 4; minute++) page.minute()
+    assert.equal(finish.isCancelled, false)
+
+    page.minute()
+    assert.equal(finish.isCancelled, true)
+    assert.deepEqual(page.cancelled, ['photo.one', 'text.two'])
+    assert.deepEqual({ ...page.box.state }, { one: 'old.jpg' })
+    assert.equal(page.press(), true)
+})
+
+test('a file that is still being handed over is given up after a minute without progress', () => {
+    const page = pageEditor()
+    page.start()
+    page.ask('_startUpload', ['photo.one', []]).finish()
+    page.send().progress()
+
+    page.minute()
+    assert.deepEqual(page.cancelled, ['photo.one'])
+    assert.equal(page.press(), true)
+})
+
+for (const isQueued of [false, true])
+    test(`the stored photo stays when the request that takes it out is ${isQueued ? 'waiting for its turn' : 'open'} after half a minute`, () => {
+        // Bug caught: the buttons worked again, and the late answer took the photo out just before the page was saved.
+        const page = pageEditor({ stored: { one: 'old.jpg' }, isSlow: true })
+        page.choose('too-large.jpg')
+        const removal = page.takeOut('one', { isQueued })
+        const other = page.takeOut('of another box')
+        page.fail()
+
+        page.wait(599)
+        assert.equal(removal.isCancelled, false)
+        assert.equal(page.press(), false)
+
+        page.wait(1)
+        assert.equal(page.press(), true)
+        assert.equal(removal.isCancelled, true)
+        assert.equal(other.isCancelled, false)
+        assert.deepEqual({ ...page.box.state }, { one: 'old.jpg' })
+
+        // Its turn comes after all: it must not leave.
+        removal.isSent = false
+        removal.fire()
+        assert.equal(removal.isSent, false)
+    })
+
+test('another photo chosen during that half minute takes the place of the stored one', () => {
+    const page = pageEditor({ stored: { one: 'old.jpg' }, isSlow: true })
+    page.choose('too-large.jpg')
+    const removal = page.takeOut('one')
+    page.fail()
+    page.wait(1)
+
+    page.choose('new.jpg')
+    page.start()
+    page.wait(600)
+    assert.equal(removal.isCancelled, false)
+
+    page.box.state = {}
+    page.wait(1)
+    page.arrive()
+    assert.deepEqual({ ...page.box.state }, { two: 'new.jpg' })
+    assert.equal(page.press(), true)
+})
+
+test('one call that cannot be stopped does not keep the stored photo from coming back', () => {
+    const page = pageEditor({ stored: { one: 'old.jpg' } })
+    page.choose('new.jpg')
+    page.start()
+    const start = page.ask('_startUpload', ['photo.one', []])
+    start.message.cancel = () => {
+        throw new Error('Not now')
+    }
+
+    page.minute()
+    assert.equal(page.problems.length, 1)
+    assert.deepEqual({ ...page.box.state }, { one: 'old.jpg' })
+    assert.deepEqual(page.said, ['Not uploaded'])
+    assert.equal(page.press(), true)
+})
+
+test('a photo that did arrive is not called lost when its end is told late', () => {
+    const page = pageEditor()
+    page.start()
+    page.finishQuietly({ two: 'new.jpg' })
+
+    page.minute()
+    assert.deepEqual(page.said, [])
+    assert.equal(page.press(), true)
+    assert.deepEqual({ ...page.box.state }, { two: 'new.jpg' })
+})
+
+test('the stored photo comes back when its cropped copy does not arrive', () => {
+    // Bug caught: the picture editor sends its copy without a choice, so nothing had remembered the photo.
+    const page = pageEditor({ stored: { one: 'old.jpg' } })
+    const removal = page.takeOut('one')
+    page.box.state = {}
+    removal.finish()
+    page.start()
+    page.fail()
+
+    assert.deepEqual({ ...page.box.state }, { one: 'old.jpg' })
+    assert.deepEqual(page.said, ['Not uploaded'])
 })

@@ -5,18 +5,26 @@ const WAITS = 'data-capell-waits-for-uploads'
 const FAILED = 'data-capell-upload-failed'
 // An upload without any progress for a minute is given up. A line that died does not say so by itself.
 const SILENCE = 60000
+// Once the whole file is handed over, nothing tells how far the server is. It has five minutes to answer.
+const ANSWER = 300000
 // A stored file that is on its way out of the form is looked for every 50 milliseconds, for half a minute at most.
 const LOOKS = 600
 // FilePond's numbers for a file that is being sent, and for one that waits for its turn.
 const ON_ITS_WAY = [3, 9]
-// What an upload asks of the server, and what takes the file that it replaces out of the form.
+// What takes the file that an upload replaces out of the form.
+const REMOVALS = ['deleteUploadedFile', 'removeUploadedFile']
+// That, and what the upload itself asks of the server.
 const UPLOAD_CALLS = [
+    ...REMOVALS,
     '_startUpload',
     '_finishUpload',
     '_uploadErrored',
     '_removeUpload',
-    'deleteUploadedFile',
-    'removeUploadedFile',
+    'getUploadedFileAttachmentTemporaryUrl',
+]
+// The ones that are asked once the server has the whole file.
+const AFTER_THE_FILE = [
+    '_finishUpload',
     'getUploadedFileAttachmentTemporaryUrl',
 ]
 
@@ -28,14 +36,27 @@ const filesOnTheirWay = (box) =>
     (box?.pond?.getFiles?.() ?? []).filter(({ status }) =>
         ON_ITS_WAY.includes(status),
     )
+const holdsFile = (box) => Object.keys(box?.state ?? {}).length > 0
+// One that cannot be stopped keeps neither the others going nor the stored photo from coming back.
+const stopEach = (things, stop) => {
+    for (const thing of [...things]) {
+        try {
+            stop(thing)
+        } catch (error) {
+            console.error(error)
+        }
+    }
+}
 
 export function waitForUploads(root = document) {
     let forms = []
     let silence = null
     const kept = new WeakMap()
     const givenUp = new WeakSet()
-    // The requests of uploads that have no answer yet, and the uploads that Livewire was asked for.
-    const requests = new Set()
+    // The calls of uploads that have no answer yet, the files that were handed over whole and have none, and the uploads
+    // that Livewire was asked for.
+    const calls = new Map()
+    const handedOver = new Set()
     const uploads = new Map()
     const button = () => root.querySelector(`[${WAITS}]`)
     // A form that has left the page takes its uploads with it.
@@ -49,47 +70,71 @@ export function waitForUploads(root = document) {
             'data-capell-uploading',
             isUploading(),
         )
+    // Livewire holds the next save until a call is answered. A late answer would also take the stored file out of the
+    // form just before that save. Without an answer, the form stays as it is.
+    const drop = (call) => {
+        calls.delete(call)
+        // A call that waits for its turn behind another request is sent even after it was cancelled.
+        call.fire = () => {}
+
+        if (call.message) call.message.cancel()
+        else call.cancel()
+    }
     const giveUp = () => {
         if (!isUploading()) return
 
         const stuck = new Set(forms)
         forms = []
 
-        // Livewire holds the next save until these are answered. A late answer would also take the stored file out of
-        // the form just before that save. Without an answer, the form stays as it is.
-        for (const message of [...requests]) message.cancel()
+        const boxes = [...stuck]
+            .flatMap((form) => [...form.querySelectorAll('.filepond--root')])
+            .map((file) => [file, filesOnTheirWay(window.Alpine?.$data(file))])
+            .filter(([, files]) => files.length > 0)
+        const sent = [...uploads]
+        // In a hidden tab the end of an upload can be told late. Then nothing is left to stop, and the file is there.
+        const isStopped = calls.size + sent.length + boxes.length > 0
 
-        requests.clear()
+        stopEach(calls.keys(), drop)
 
-        for (const form of stuck) {
-            for (const file of form.querySelectorAll('.filepond--root')) {
-                const files = filesOnTheirWay(window.Alpine?.$data(file))
-
-                if (files.length === 0) continue
-
-                givenUp.add(file)
-                files.forEach((item) => item.abortProcessing())
-                kept.get(file)?.putBack(LOOKS)
-            }
+        for (const [file, files] of boxes) {
+            givenUp.add(file)
+            stopEach(files, (item) => item.abortProcessing())
+            kept.get(file)?.putBack(LOOKS)
         }
 
         // A text box has no cross to stop an upload with, and it stays locked until the upload ends.
-        for (const [name, component] of [...uploads])
-            component.$wire.cancelUpload(name)
+        stopEach(sent, ([name, component]) =>
+            component.$wire.cancelUpload(name),
+        )
 
         uploads.clear()
+        handedOver.clear()
         show()
-        say(button()?.getAttribute(FAILED), 'danger')
 
+        const words = isStopped ? button()?.getAttribute(FAILED) : null
+
+        say(words, 'danger')
+
+        // Whoever follows the form learns whether the page has said it, so that it is said once.
         for (const form of stuck)
             form.dispatchEvent(
-                new CustomEvent('capell-upload-given-up', { bubbles: true }),
+                new CustomEvent('capell-upload-given-up', {
+                    bubbles: true,
+                    detail: {
+                        said: Boolean(words && window.FilamentNotification),
+                    },
+                }),
             )
     }
-    // Each sign of life starts the minute anew.
+    const isWithServer = () =>
+        handedOver.size > 0 ||
+        [...calls.values()].some(({ name }) => AFTER_THE_FILE.includes(name))
+    // Each sign of life starts the wait anew. One clock serves the page, so the longer wait of one upload holds for all.
     const moved = () => {
         clearTimeout(silence)
-        silence = isUploading() ? setTimeout(giveUp, SILENCE) : null
+        silence = isUploading()
+            ? setTimeout(giveUp, isWithServer() ? ANSWER : SILENCE)
+            : null
     }
     const begin = (form) => {
         forms.push(form)
@@ -143,8 +188,7 @@ export function waitForUploads(root = document) {
 
         if (!box?.pond || box.pond.allowMultiple || !button()) return
 
-        const holdsFile = () => Object.keys(box.state ?? {}).length > 0
-        const stored = holdsFile()
+        const stored = holdsFile(box)
             ? JSON.parse(JSON.stringify(box.state))
             : null
 
@@ -160,14 +204,34 @@ export function waitForUploads(root = document) {
             // The request that takes the stored file out may still be under way, on a slow line for many seconds. The
             // buttons wait for its answer.
             putBack(attempt = 0) {
-                if (known.stored && holdsFile() && attempt < LOOKS) {
+                // Another file was chosen meanwhile, and the stored one has to make room for it.
+                const isReplaced =
+                    attempt > 0 &&
+                    attempt < LOOKS &&
+                    filesOnTheirWay(box).length > 0
+
+                if (
+                    known.stored &&
+                    !isReplaced &&
+                    holdsFile(box) &&
+                    attempt < LOOKS
+                ) {
                     setTimeout(() => known.putBack(attempt + 1), 50)
 
                     return
                 }
 
-                if (known.stored) {
-                    if (!holdsFile()) box.state = known.stored
+                if (known.stored && !isReplaced) {
+                    // Still no answer: the buttons work again, so that request must not take the file out any more.
+                    if (holdsFile(box))
+                        stopEach(
+                            [...calls.keys()].filter(
+                                (call) =>
+                                    calls.get(call).fileKey in known.stored,
+                            ),
+                            drop,
+                        )
+                    else box.state = known.stored
 
                     isPutBack = true
                 }
@@ -229,38 +293,52 @@ export function waitForUploads(root = document) {
                 (body instanceof window.FormData || body instanceof window.Blob)
             ) {
                 this.upload.addEventListener('progress', moved)
-                this.addEventListener('loadend', moved)
+                this.upload.addEventListener('load', () => {
+                    handedOver.add(this)
+                    moved()
+                })
+                this.addEventListener('loadend', () => {
+                    handedOver.delete(this)
+                    moved()
+                })
             }
 
             return send.apply(this, arguments)
         }
     }
 
-    // The steps before and after the file itself are requests of the component.
+    // The steps before and after the file itself are calls of the component. A call is known from the moment it is made,
+    // also while it waits for its turn behind another request.
     return (livewire) => {
-        if (typeof livewire?.interceptMessage !== 'function') return
+        if (typeof livewire?.interceptAction !== 'function') return
 
-        livewire.interceptMessage(({ message, onFinish }) => {
-            const calls = [...message.actions].map(({ name, params }) => ({
-                name: name === 'callSchemaComponentMethod' ? params?.[1] : name,
-                upload: params?.[0],
-            }))
+        livewire.interceptAction(({ action: call, onFinish }) => {
+            const [first, method, details] = call.params ?? []
+            const name =
+                call.name === 'callSchemaComponentMethod' ? method : call.name
 
-            if (!calls.some(({ name }) => UPLOAD_CALLS.includes(name))) return
+            if (!UPLOAD_CALLS.includes(name)) return
 
-            for (const { name, upload } of calls)
-                if (name === '_startUpload')
-                    uploads.set(upload, message.component)
+            if (name === '_startUpload') uploads.set(first, call.component)
 
-            requests.add(message)
+            // The picture editor of a box sends its copy without a choice, a drop or a paste. It takes the stored photo
+            // out first, as they all do, and here the box still holds it.
+            if (REMOVALS.includes(name))
+                for (const file of root.querySelectorAll('.filepond--root'))
+                    if (
+                        details?.fileKey in
+                        (window.Alpine?.$data(file)?.state ?? {})
+                    )
+                        keepStored({ target: file })
+
+            calls.set(call, { name, fileKey: details?.fileKey })
             moved()
 
             onFinish(() => {
-                requests.delete(message)
+                calls.delete(call)
 
-                for (const { name, upload } of calls)
-                    if (['_finishUpload', '_uploadErrored'].includes(name))
-                        uploads.delete(upload)
+                if (['_finishUpload', '_uploadErrored'].includes(name))
+                    uploads.delete(first)
 
                 moved()
             })

@@ -128,6 +128,33 @@ test('a photo the server turns away is mentioned, and the letters stay', async (
     assert.ok(box.said.includes('form-processing-finished'))
 })
 
+test('a photo that the page gave up is mentioned once', async () => {
+    // Bug caught: the page said that the file was not uploaded, and the text box said it once more.
+    const givenUp = (said) =>
+        Object.assign(new Event('capell-upload-given-up'), { detail: { said } })
+    const editor = textBox('Hello')
+    const box = { ...settings(), form: new EventTarget() }
+    const sent = upload()
+    const added = addPhotos(editor, [photo(1000)], 5, box, sent.send)
+
+    box.form.dispatchEvent(givenUp(true))
+    sent.reject(new Error('stopped'))
+    await added
+
+    assert.ok(!box.said.includes('Try again.'))
+    assert.equal(box.said.at(-1), 'rich-editor-uploaded-file')
+
+    // On a screen where the page has nothing to say it with, the text box still says it.
+    const next = upload()
+    const again = addPhotos(editor, [photo(1000)], 5, box, next.send)
+
+    box.form.dispatchEvent(givenUp(false))
+    next.reject(new Error('stopped'))
+    await again
+
+    assert.equal(box.said.at(-1), 'Try again.')
+})
+
 test('a text box closed while a photo is sent lets its form go again', async () => {
     const editor = textBox('Hello')
     const box = settings()
