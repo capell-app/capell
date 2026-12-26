@@ -60,6 +60,9 @@ return [
     'by_hand_paid' => 'Für bezahlte Erweiterungen braucht der Befehl gültige Zugangsdaten zum Herunterladen. Sie gelten 30 Minuten. Ohne sie bricht der Befehl ab, und auch Core wird nicht aktualisiert.',
     'by_hand_held_back' => 'Der Befehl kann ohne Fehler enden und trotzdem eine alte Version stehen lassen. Wird eine Aktualisierung nach erneutem Prüfen noch angezeigt, suchen Sie in composer.json nach einer festen Version oder nach einer Erweiterung, die die ältere braucht.',
     'command_again' => '„Erneut versuchen“ holt zuerst die neuesten Versionen, falls eine davon den Fehler behebt. Sie können auch diesen Befehl auf dem Server im Ordner Ihrer Website ausführen:',
+    'command_opened' => 'Hat jemand die Aktualisierung von Hand beendet oder die alten Versionen und die Kopie zurückgespielt, wählen Sie „Ausblenden“. Führen Sie sonst diesen Befehl auf dem Server im Ordner Ihrer Website aus. Er schließt die Website wieder für Besucher, bis die Aktualisierung fertig ist. Erstellen Sie vorher eine neue Kopie der Datenbank, denn in der von vor der Aktualisierung fehlt alles, was seitdem geschrieben wurde:',
+    'same_again' => 'Bleibt es wieder an derselben Stelle stehen, ändern Sie die Datenbank nicht von Hand. Versuchen Sie es erneut, wenn eine Version da ist, die den Fehler behebt, oder gehen Sie zurück: Dafür brauchen Sie die Kopie der Datenbank und die alten Versionen zusammen. Wie das geht, steht in der Anleitung unter „Going back“. Alles, was nach der Kopie auf der Website geschrieben wurde, geht dann verloren.',
+    'way_in' => 'Über diese Adresse kommen Sie auf die geschlossene Website. Behalten Sie sie für sich und notieren Sie sie, denn Ihr Zugang endet nach zwölf Stunden: :address',
     'command_back' => '„Erneut versuchen“ startet die Aktualisierung noch einmal und holt die Zugangsdaten für eine bezahlte Erweiterung selbst. Oder führen Sie diesen Befehl auf dem Server im Ordner Ihrer Website aus. Er stellt die alten Versionen wieder her und öffnet die Website. Für eine bezahlte Erweiterung braucht er gültige Zugangsdaten zum Herunterladen:',
     'again_soon' => 'Die Website versucht es innerhalb einer Minute erneut. Sie können auch diesen Befehl auf dem Server im Ordner Ihrer Website ausführen:',
     'taken_title' => 'Das ist nicht mehr möglich',
@@ -112,6 +115,7 @@ return [
         'could_not_go_back' => 'Die alten Versionen konnten nicht vollständig wiederhergestellt werden.',
     ],
     'notes' => [
+        'composer' => 'Composer konnte keine neueren Versionen holen. Die Aktualisierung lief deshalb mit den vorhandenen weiter. Die Antwort von Composer steht im Laravel-Log.',
         'scripts' => 'Eines Ihrer eigenen Composer-Skripte ist fehlgeschlagen. Die Aktualisierung lief ohne es weiter.',
         'styles' => 'Die Stile wurden nicht neu gebaut. Wenn Seiten falsch aussehen, führen Sie aus: php artisan capell:frontend-after-install --apply',
         'refresh' => 'Die Caches wurden nicht vollständig erneuert. Führen Sie aus: php artisan capell:runtime-refresh',

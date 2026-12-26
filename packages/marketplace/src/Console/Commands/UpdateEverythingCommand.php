@@ -14,7 +14,7 @@ use Illuminate\Console\Command;
 final class UpdateEverythingCommand extends Command
 {
     protected $signature = 'capell:update-everything
-        {--continue : Take up the update that stopped, from the step it stopped at}
+        {--continue : Take up the update that stopped. One that failed fetches the newest versions first}
         {--scheduled : Only when its process has died, or somebody asked for it on the Upgrade page}';
 
     protected $description = 'Take up an update of Core and all extensions that was started on the Upgrade page';
@@ -27,7 +27,8 @@ final class UpdateEverythingCommand extends Command
 
         return match ($run?->status) {
             UpdateEverythingStatus::Running => $store->hasStopped($run),
-            UpdateEverythingStatus::Closed => $run->continueRequested,
+            // Whoever opened the site by hand after asking has it in use, so it is not closed again behind their back.
+            UpdateEverythingStatus::Closed => $run->continueRequested && app()->isDownForMaintenance(),
             default => false,
         };
     }

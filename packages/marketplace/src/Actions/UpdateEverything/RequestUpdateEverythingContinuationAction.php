@@ -13,7 +13,7 @@ use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 
 /**
- * Try the failed step again. Queue workers rest while a site is closed, so the scheduler does it, within a minute.
+ * Try the update again, from the newest versions on. Queue workers rest while a site is closed, so the scheduler does it, within a minute.
  */
 final class RequestUpdateEverythingContinuationAction
 {

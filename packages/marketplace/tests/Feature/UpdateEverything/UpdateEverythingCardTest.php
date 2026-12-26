@@ -132,6 +132,41 @@ it('says where the copy is and which command to run when the site had to stay cl
     expect($this->site->run()->continueRequested)->toBeTrue();
 });
 
+it('says what to do when the same fault comes back, and how to get in after the cookie has run out', function (): void {
+    app()->maintenanceMode()->activate(['secret' => 'the-secret']);
+    $this->site->stored(UpdateEverythingStatus::Closed, [
+        'stage' => UpdateEverythingStage::Upgrade,
+        'databaseChanged' => true,
+        'reason' => 'upgrade_failed',
+        'command' => 'php artisan capell:update-everything --continue',
+    ]);
+
+    updateCard()
+        ->assertSee(updateText('same_again'))
+        ->assertSee(updateText('way_in', ['address' => url('the-secret')]));
+
+    // Closed by somebody else, with another secret or none.
+    app()->maintenanceMode()->activate([]);
+
+    updateCard()->assertDontSee(url('the-secret'));
+});
+
+it('says before the command that it closes a site which somebody has opened', function (): void {
+    $this->site->stored(UpdateEverythingStatus::Closed, [
+        'stage' => UpdateEverythingStage::Upgrade,
+        'databaseChanged' => true,
+        'continueRequested' => true,
+        'reason' => 'upgrade_failed',
+        'command' => 'php artisan capell:update-everything --continue',
+    ]);
+
+    updateCard()
+        ->assertSee(updateText('command_opened'))
+        ->assertDontSee(updateText('again_soon'))
+        ->assertDontSee(updateText('same_again'))
+        ->assertSeeHtml('wire:click="clear"');
+});
+
 it('offers another try when the old versions could not be put back', function (): void {
     app()->maintenanceMode()->activate([]);
     $this->site->stored(UpdateEverythingStatus::Closed, [
