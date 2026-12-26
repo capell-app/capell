@@ -13,6 +13,7 @@ use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\Testing\TestAction;
+use Filament\Notifications\Notification;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Factories\Sequence;
@@ -145,9 +146,49 @@ it('says that nobody was deleted when the only deletion fails', function (): voi
     Livewire::test(ListUsers::class)
         ->selectTableRecords([$person->getKey()])
         ->callAction(TestAction::make(DeleteBulkAction::class)->table()->bulk())
+        ->assertNotified(
+            Notification::make()
+                ->danger()
+                ->title(trans_choice('filament-actions::delete.multiple.notifications.deleted_none.title', 1, ['count' => '1', 'total' => '1']))
+                ->body('<p>' . trans_choice('capell-admin::users_list.deletion_undone', 1, ['count' => 1]) . '</p>')
+                ->persistent(),
+        );
+
+    assertModelExists($person);
+});
+
+it('gives a person their roles back when a listener refuses the deletion without an error', function (): void {
+    $person = UserFactory::new()->createOne();
+    $person->roles()->attach((new RoleFactory)->create(['name' => 'Member']));
+    Event::listen('eloquent.deleting: ' . User::class, function (User $user): bool {
+        // The permission package takes the roles away before a later listener is asked.
+        $user->roles()->detach();
+
+        return false;
+    });
+
+    Livewire::test(ListUsers::class)
+        ->selectTableRecords([$person->getKey()])
+        ->callAction(TestAction::make(DeleteBulkAction::class)->table()->bulk())
         ->assertNotified(trans_choice('filament-actions::delete.multiple.notifications.deleted_none.title', 1, ['count' => '1', 'total' => '1']));
 
     assertModelExists($person);
+    expect($person->roles()->count())->toBe(1);
+});
+
+it('says that a person was deleted when only work after the commit fails', function (): void {
+    $person = UserFactory::new()->createOne();
+    Event::listen('eloquent.deleted: ' . User::class, function (): void {
+        // An extension starts its job in a transaction of its own, for after the commit.
+        DB::transaction(fn () => DB::afterCommit(fn (): never => throw new RuntimeException('The queue is down.')));
+    });
+
+    Livewire::test(ListUsers::class)
+        ->selectTableRecords([$person->getKey()])
+        ->callAction(TestAction::make(DeleteBulkAction::class)->table()->bulk())
+        ->assertNotified(__('filament-actions::delete.multiple.notifications.deleted.title'));
+
+    assertModelMissing($person);
 });
 
 it('can filter users by role', function (): void {
