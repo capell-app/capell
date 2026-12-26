@@ -304,6 +304,7 @@ the `Update Changelog` workflow.
 - The language filter on the Pages list offers every language on the **All** tab. With more than one site it was empty there.
 
 - An erasure receipt's retained records accept a lower-case canonical UUID as well as a positive integer id, so packages whose records use UUID keys can report what they kept. Any other string, including upper-case, braced or nil UUIDs, is refused.
+- A new title or new words on a published page show on the next visit when pages are stored for visitors. If nothing else on the page had changed, visitors kept getting the old copy, although the editor said "Published". The stored copy did not list the page it shows, only what stands around it.
 - Permanently deleting a site is refused while a package holds records that must be kept, such as form submissions under legal hold, which the database would otherwise delete with the site. Packages report such records by tagging a `Capell\Core\Contracts\Privacy\RetainsSiteRecords` implementation with `RetainsSiteRecords::TAG`. The site policy also denies `forceDelete` in that case.
 
 ### Added

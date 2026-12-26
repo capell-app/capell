@@ -8,17 +8,19 @@ use Dotenv\Dotenv;
 use Symfony\Component\Process\Process;
 use Symfony\Component\Yaml\Yaml;
 
-it('runs the editor journey on tags, nightly on main and on request, and retains bounded failure evidence', function (): void {
+it('runs the editor journey on tags, nightly on main, on request and before an editor change merges, and retains bounded failure evidence', function (): void {
     /** @var array<string, mixed> $workflow */
     $workflow = Yaml::parseFile(dirname(__DIR__, 2) . '/.github/workflows/editor-public-golden-path.yml');
-    expect(array_keys($workflow['on']))->toEqualCanonicalizing(['push', 'schedule', 'workflow_dispatch'])
+    expect(array_keys($workflow['on']))->toEqualCanonicalizing(['pull_request', 'push', 'schedule', 'workflow_dispatch'])
+        ->and($workflow['on']['pull_request']['paths'])->toContain('packages/core/**', 'packages/admin/**', 'packages/frontend/**', 'tests/Browser/**')
         ->and($workflow['on']['push'])->toBe(['tags' => ['*']])
         ->and($workflow['on']['schedule'])->toHaveCount(1)
         // Every night, not on chosen days.
         ->and($workflow['on']['schedule'][0]['cron'])->toMatch('/^\d+ \d+ \* \* \*$/');
     $job = $workflow['jobs']['editor-public-golden-path'];
-    // A condition could skip the nightly run, and a skipped run reads as a green one.
-    expect($job)->not->toHaveKey('if');
+    // A condition could skip the nightly run, and a skipped run reads as a green one. The only
+    // one allowed leaves out pull requests that cannot read the companion packages.
+    expect($job['if'])->toBe("\${{ github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]') }}");
     expect($job['defaults']['run']['working-directory'])->toBe('repositories/capell');
 
     $checkouts = array_values(array_filter($job['steps'], static fn (array $step): bool => str_starts_with($step['uses'] ?? '', 'actions/checkout@')));
