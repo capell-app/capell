@@ -21,7 +21,7 @@ final readonly class PersonSiteRoles
 {
     /** @param  list<PersonSiteRolesData>  $sites */
     private function __construct(
-        private bool $superAdmin,
+        public bool $superAdmin,
         private bool $seesEverySite,
         private int $siteCount,
         public array $sites,
@@ -122,12 +122,41 @@ final readonly class PersonSiteRoles
         return (string) __('capell-admin::site_permissions.person.roles_count_everywhere', ['roles' => RoleLabel::sentence($all)]);
     }
 
-    /** What still counts on this site whatever role is chosen for it, when every site shares its roles. */
+    /** What still counts on this site whatever role is chosen for it. */
     public function stillCountsNotice(int $siteId): ?string
     {
-        $names = resolve(PermissionRegistrar::class)->teams ? [] : $this->namesHeldBeside($siteId);
+        if (resolve(PermissionRegistrar::class)->teams) {
+            return $this->elsewhere->accountWide === [] ? null : (string) __('capell-admin::site_permissions.person.still_counts_account_wide', ['roles' => RoleLabel::sentence(array_values($this->elsewhere->accountWide))]);
+        }
+
+        $names = $this->namesHeldBeside($siteId);
 
         return $names === [] ? null : (string) __('capell-admin::site_permissions.person.still_counts', ['roles' => RoleLabel::sentence($names)]);
+    }
+
+    /**
+     * Where roles are kept per site, a role of the application's own goes with the site it is held on: left there, it
+     * would keep the site open.
+     *
+     * @return array<int, string> role id => name
+     */
+    public function applicationRolesTakenAway(): array
+    {
+        if (! resolve(PermissionRegistrar::class)->teams) {
+            return [];
+        }
+
+        $onSites = array_merge(...array_map(static fn (PersonSiteRolesData $site): array => $site->roleIds, $this->sites));
+
+        return array_intersect_key($this->elsewhere->outsideCapell, array_flip($onSites));
+    }
+
+    /** @return array<int, string> role id => name of the application's own roles that a change to all sites leaves */
+    public function applicationRolesKept(): array
+    {
+        return resolve(PermissionRegistrar::class)->teams
+            ? array_diff_key($this->elsewhere->outsideCapell, $this->applicationRolesTakenAway(), $this->elsewhere->onGoneSites)
+            : $this->elsewhere->outsideCapell;
     }
 
     /**

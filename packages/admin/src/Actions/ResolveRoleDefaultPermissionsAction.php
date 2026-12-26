@@ -4,17 +4,9 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Actions;
 
-use Capell\Admin\Enums\CapellPermission;
-use Capell\Admin\Enums\FilamentWidgetEnum;
-use Capell\Admin\Enums\PageEnum;
-use Capell\Admin\Enums\ResourceEnum;
-use Capell\Admin\Enums\RolePreset;
-use Capell\Admin\Filament\Resources\Roles\RoleResource;
-use Capell\Admin\Support\Permissions\AdminRoleTemplatePermissions;
-use Capell\Core\Data\PackageData;
+use Capell\Admin\Support\Permissions\CapellPermissionNames;
 use Capell\Core\Data\Permissions\PermissionData;
 use Capell\Core\Data\Permissions\PermissionSetData;
-use Capell\Core\Facades\CapellCore;
 use Capell\Core\Support\Packages\TrustedCorePackages;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -46,7 +38,7 @@ final class ResolveRoleDefaultPermissionsAction
                 continue;
             }
 
-            $owned ??= $this->ownedByCapell();
+            $owned ??= CapellPermissionNames::own();
             $refused = array_filter(
                 $set->permissions,
                 static fn (PermissionData $permission): bool => array_any($owned, static fn (string $name): bool => Str::is($permission->key, $name, ignoreCase: true)),
@@ -64,22 +56,5 @@ final class ResolveRoleDefaultPermissionsAction
         }
 
         return $declared;
-    }
-
-    /** @return list<string> */
-    private function ownedByCapell(): array
-    {
-        $templates = resolve(AdminRoleTemplatePermissions::class);
-
-        return array_values(array_unique([
-            ...CapellPermission::names(),
-            ...resolve(AssignPermissionsToRole::class)->names([...ResourceEnum::cases(), RoleResource::class], PageEnum::cases(), FilamentWidgetEnum::cases()),
-            ...array_merge(...array_map(static fn (RolePreset $role): array => $templates->ownPermissionsFor($role->template()), RolePreset::cases())),
-            ...CapellCore::getPackages(withoutCore: false)
-                ->filter(static fn (PackageData $package): bool => $package->isCore())
-                ->flatMap(static fn (PackageData $package): array => $package->manifest->permissions ?? $package->permissions)
-                ->filter(static fn (mixed $name): bool => is_string($name))
-                ->all(),
-        ]));
     }
 }
