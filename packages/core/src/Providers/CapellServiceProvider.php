@@ -246,6 +246,7 @@ use Capell\Core\Support\Install\Patches\CoreInstallPatches;
 use Capell\Core\Support\Install\UnavailableAdminPanelUrlResolver;
 use Capell\Core\Support\Links\LinkableContentRegistry;
 use Capell\Core\Support\Links\PageLinkableContentProvider;
+use Capell\Core\Support\Locale\LanguageFallback;
 use Capell\Core\Support\Makers\BuiltIn\ActionMaker;
 use Capell\Core\Support\Makers\BuiltIn\AssetBladeComponentMaker;
 use Capell\Core\Support\Makers\BuiltIn\BlueprintMaker;
@@ -617,6 +618,8 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
     #[Override]
     public function packageRegistered(): void
     {
+        LanguageFallback::register($this->app);
+
         // Protected providers need the merged Marketplace instance configuration at first registration.
         $this->app->make(PackageRegistryBootstrapper::class)->bootstrap();
         $this->app->booted(static fn (Application $app) => $app->make(PackageCacheFreshness::class)->reportLeftOut());

@@ -27,7 +27,12 @@
         <span
             class="pagination-range font-semibold tracking-normal dark:text-white"
         >
-            {{ ($results->currentPage() - 1) * $results->perPage() + 1 }} to {{ ($results->currentPage() - 1) * $results->perPage() + count($results->items()) }}
+            {{
+                __('capell-frontend::messages.result_range', [
+                    'from' => ($results->currentPage() - 1) * $results->perPage() + 1,
+                    'to' => ($results->currentPage() - 1) * $results->perPage() + count($results->items()),
+                ])
+            }}
         </span>
         {{ __('capell-frontend::messages.of') }}
         <span

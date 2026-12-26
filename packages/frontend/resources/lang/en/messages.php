@@ -14,6 +14,7 @@ return [
     'of' => 'of',
     'pagination_info' => 'Showing :from to :to of :total results',
     'results_found' => 'results',
+    'result_range' => ':from to :to',
     'showing' => 'Showing',
     'consent_frame_waiting' => 'This embedded content loads once you allow the cookies it needs.',
     'consent_frame_manage' => 'Choose cookie settings',

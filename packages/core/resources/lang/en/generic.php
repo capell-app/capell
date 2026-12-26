@@ -29,6 +29,7 @@ return [
     'info' => 'Info',
     'light_gray' => 'Light gray',
     'maintenance' => 'Maintenance',
+    'maintenance_content' => '<p>We are making a few updates. Please check back soon.</p>',
     'maintenance_meta_description' => 'This site is being updated and will be back shortly.',
     'monthly' => 'Monthly',
     'never' => 'Never',
