@@ -514,6 +514,22 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         ))->disabled(fn (): bool => $this->autosaveIsStale || $this->opensForReading() || $this->isTrashedRecord());
     }
 
+    /**
+     * A notice above the form comes and goes: publishing clears the stored copy of a page, and the notice about it with
+     * it. Its place stays on the page, hidden while it is empty. Without it, Livewire takes the form for the notices,
+     * builds everything below them again and lists each column of the tables twice.
+     */
+    #[Override]
+    #[Unexposed]
+    public function headerWidgets(Schema $schema): Schema
+    {
+        return parent::headerWidgets($schema)
+            ->hidden(false)
+            ->extraAttributes(fn (): array => ($this->cachedHeaderWidgetsSchemaComponents ??= $this->getWidgetsSchemaComponents($this->getHeaderWidgets())) === []
+                ? ['hidden' => true]
+                : []);
+    }
+
     #[Override]
     public function content(Schema $schema): Schema
     {

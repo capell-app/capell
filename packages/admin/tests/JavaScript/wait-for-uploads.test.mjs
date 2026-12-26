@@ -213,6 +213,9 @@ function pageEditor({
                 ['form.photo', 'deleteUploadedFile', { fileKey }],
                 options,
             ),
+        /** A form that waits with a button of its own says that its stored files stay. */
+        keepStoredFiles: (files) =>
+            heard['capell-keep-stored-files']?.({ detail: { files } }),
         /** Sends the file itself, and returns the request, whose progress can then be told. */
         send() {
             const request = new XMLHttpRequest()
@@ -484,6 +487,52 @@ for (const isQueued of [false, true])
         removal.fire()
         assert.equal(removal.isSent, false)
     })
+
+test('a form with a button of its own can keep its stored photo from a late answer', () => {
+    // Bug caught: only the page's own buttons had this. A panel's Save worked again after half a minute, and the late
+    // answer took the photo out just before the save.
+    const page = pageEditor({ stored: { one: 'old.jpg' }, isSlow: true })
+    const removal = page.takeOut('one')
+    const other = page.takeOut('of another box')
+    const start = page.ask('_startUpload', ['text.two', []])
+
+    page.keepStoredFiles({ one: 'old.jpg' })
+    assert.equal(removal.isCancelled, true)
+    assert.equal(other.isCancelled, false)
+    assert.equal(start.isCancelled, false)
+    assert.deepEqual({ ...page.box.state }, { one: 'old.jpg' })
+
+    // Bug caught: anything but a list of files threw an error in the page, as the event is open to every package.
+    assert.doesNotThrow(() => page.keepStoredFiles('one'))
+    assert.equal(other.isCancelled, false)
+})
+
+test('a second photo chosen while the first is still uploading does not forget the stored one', () => {
+    // Bug caught: the first upload had taken the stored photo out of the form, so the second choice remembered an empty
+    // form. When the second file did not arrive either, nothing was put back and the next save removed the photo.
+    const page = pageEditor({ stored: { one: 'old.jpg' } })
+    page.choose('first.jpg')
+    page.start()
+    page.choose('too-large.jpg')
+    page.stop()
+    page.fail()
+
+    assert.deepEqual({ ...page.box.state }, { one: 'old.jpg' })
+    assert.equal(page.press(), true)
+})
+
+test('a photo taken out on purpose is not put back when the next file does not arrive', () => {
+    // The guard above must not bring back what the person removed: nothing is on its way when the next file is chosen.
+    const page = pageEditor({ stored: { one: 'old.jpg' } })
+    page.choose('first.jpg')
+    page.start()
+    page.arrive()
+    page.box.state = {}
+    page.choose('too-large.jpg')
+    page.fail()
+
+    assert.deepEqual({ ...page.box.state }, {})
+})
 
 test('another photo chosen during that half minute takes the place of the stored one', () => {
     const page = pageEditor({ stored: { one: 'old.jpg' }, isSlow: true })
