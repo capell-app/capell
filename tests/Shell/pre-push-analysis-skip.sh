@@ -116,6 +116,11 @@ push_hook
 ran || fail 'a changed trait was skipped at push, though no commit analysed the classes that use it'
 grep -q 'packages/demo/Shared.php packages/demo/User.php' "$scratch/rec/composer" || fail "the class that uses the changed trait was not analysed: $(cat "$scratch/rec/composer")"
 
+# The same when the class is changed too, in a commit of its own: neither commit's analysis read both files.
+commit_php User.php $'user\nnamespace Demo;\nclass User\n{\n    use Shared;\n}'
+push_hook
+ran || fail 'a changed trait was skipped at push, though its class was analysed in another commit'
+
 # A failing pre-commit analysis records nothing.
 COMMIT_ENV=(PHPSTAN_FAKE_EXIT=1)
 if commit_php Four.php four; then fail 'the failing analysis let the commit through'; fi

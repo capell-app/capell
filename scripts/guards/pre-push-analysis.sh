@@ -44,14 +44,16 @@ fi
 
 # PHPStan reads a trait only inside the classes that use it, so those are analysed with it.
 changed_count="${#files[@]}"
+declares_trait="$(grep -lE '^[[:space:]]*trait[[:space:]]+[A-Za-z_]' -- "${files[@]}" || true)"
 listed="$(scripts/guards/with-trait-users.py "${files[@]}")"
 files=()
 while IFS= read -r file; do files+=("$file"); done <<< "$listed"
 
 # Skip when the pre-commit analysis already passed every commit being pushed. A commit made
 # with --no-verify, rebased, amended or cherry-picked has no recorded tree and is analysed here.
-# The pre-commit analysis reads only the committed files, never the other classes that use a changed trait.
-if [ "${#files[@]}" -eq "$changed_count" ] && scripts/guards/analysed-trees.sh covered "$base..HEAD"; then
+# The pre-commit analysis reads only the files of one commit, so a changed trait may never have been read together with
+# the classes that use it, also when those are in another commit of this push.
+if [ -z "$declares_trait" ] && scripts/guards/analysed-trees.sh covered "$base..HEAD"; then
     echo "pre-push analysis: every commit in $base..HEAD was analysed cleanly at commit; skipping."
     exit 0
 fi
