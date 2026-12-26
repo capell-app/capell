@@ -324,6 +324,18 @@ it('is not held up by the lock of the process that was stopped', function (): vo
     expect(Cache::lock('capell-marketplace:composer-install', 10)->get())->toBeTrue();
 });
 
+it('lets an extension that is being updated finish before a closed update goes on', function (): void {
+    Cache::lock('capell-marketplace:composer-install', 60)->get();
+    $this->site->stored(UpdateEverythingStatus::Closed, ['stage' => UpdateEverythingStage::Upgrade, 'databaseChanged' => true, 'continueRequested' => true]);
+
+    RunUpdateEverythingAction::run('the-run');
+
+    expect($this->site->processes->commands)->toBe([])
+        ->and($this->site->run()->status)->toBe(UpdateEverythingStatus::Closed)
+        ->and($this->site->run()->continueRequested)->toBeTrue()
+        ->and(Cache::lock('capell-marketplace:composer-install', 60)->get())->toBeFalse();
+});
+
 it('gives up on an update whose process keeps dying', function (): void {
     app()->maintenanceMode()->activate(['secret' => 'the-secret']);
     $this->site->stored(UpdateEverythingStatus::Running, [

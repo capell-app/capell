@@ -8,6 +8,7 @@ use Capell\Marketplace\Enums\UpdateEverythingCopy;
 use Capell\Marketplace\Enums\UpdateEverythingStage;
 use Capell\Marketplace\Enums\UpdateEverythingStatus;
 use Capell\Marketplace\Filament\Livewire\UpdateEverythingCard;
+use Capell\Marketplace\Http\Controllers\UpdateEverythingProgressController;
 use Capell\Marketplace\Jobs\UpdateEverythingJob;
 use Capell\Marketplace\Tests\Support\UpdateEverythingSite;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
@@ -15,6 +16,7 @@ use Filament\Support\Facades\FilamentView;
 use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Http\MaintenanceModeBypassCookie;
+use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\Queue;
@@ -22,6 +24,8 @@ use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 
 use function Pest\Laravel\get;
+
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 uses(CreatesAdminUser::class);
 
@@ -143,6 +147,13 @@ it('gives the progress to people with the right only, and never a secret', funct
     test()->actingAsUser();
 
     get($address)->assertForbidden();
+
+    // Somebody the panel lets in without the right to run upgrades.
+    $request = Request::create($address);
+    $request->setUserResolver(static fn (): mixed => test()->createUser());
+
+    expect(static fn (): mixed => app()->call(new UpdateEverythingProgressController, ['request' => $request]))
+        ->toThrow(HttpException::class);
 });
 
 it('looks for a stopped update every minute, also while the site is closed', function (): void {
@@ -205,4 +216,13 @@ it('puts a button there that names the list the person read', function (): void 
     Livewire::test(UpdateEverythingCard::class, ['command' => 'composer update'])
         ->assertSeeHtml('wire:click="start(\'the-run\')"')
         ->assertDontSeeHtml('@js');
+});
+
+it('says nothing about a quiet queue worker once the site is up to date', function (): void {
+    $this->site->stored(UpdateEverythingStatus::Succeeded);
+    $this->site->readiness('queue_worker', MarketplaceReadinessStatus::Warn);
+
+    updateCard()
+        ->assertSee(updateText('succeeded_title'))
+        ->assertDontSee(updateText('obstacles.queue_worker'));
 });

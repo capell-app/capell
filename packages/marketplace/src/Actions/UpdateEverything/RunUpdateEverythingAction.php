@@ -90,13 +90,15 @@ final class RunUpdateEverythingAction
             $lock = Cache::lock('capell-marketplace:composer-install', $run->status === UpdateEverythingStatus::Looking ? 1200 : 7200);
 
             // The process that was stopped still holds it. This one has its place: the file lock says that it is gone.
-            if (in_array($run->status, [UpdateEverythingStatus::Running, UpdateEverythingStatus::Closed], true)) {
+            if ($run->status === UpdateEverythingStatus::Running) {
                 $lock->forceRelease();
-                $lock->get();
             }
 
-            if (in_array($run->status, [UpdateEverythingStatus::Looking, UpdateEverythingStatus::Queued], true) && ! $lock->get()) {
-                $this->end($run, UpdateEverythingStatus::Refused, 'busy');
+            if (! $lock->get()) {
+                // A closed site keeps what it says, and the scheduler asks again in a minute.
+                if (in_array($run->status, [UpdateEverythingStatus::Looking, UpdateEverythingStatus::Queued], true)) {
+                    $this->end($run, UpdateEverythingStatus::Refused, 'busy');
+                }
 
                 return false;
             }

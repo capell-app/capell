@@ -94,7 +94,7 @@ final class UpdateEverythingCard extends Component
                 default => $run->status->value,
             },
             // Asked only where the answer decides what is shown.
-            'obstacles' => $status?->isActive() === true || $status === UpdateEverythingStatus::Closed ? [] : ListUpdateEverythingObstaclesAction::run(),
+            'obstacles' => $status?->isActive() === true || in_array($status, [UpdateEverythingStatus::Closed, UpdateEverythingStatus::Succeeded], true) ? [] : ListUpdateEverythingObstaclesAction::run(),
             'progress' => $progress->describe($run),
             'progressUrl' => route('capell-marketplace.update-everything.progress'),
             'changes' => $changes->filter($isNamed)->values()->all(),
