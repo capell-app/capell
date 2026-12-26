@@ -539,7 +539,10 @@ it('shows one command that updates Core and every extension the page lists, and 
 
     Livewire::test(UpgradePage::class)
         ->assertSee(__('capell-admin::generic.update_everything'))
-        ->assertSee("composer update 'capell-app/*' vendor/reports --with-all-dependencies && php artisan capell:upgrade --force");
+        ->assertSee("composer update 'capell-app/*' vendor/reports --with-all-dependencies && php artisan capell:upgrade --force")
+        ->assertSee('Make a backup of the database and the files first.')
+        ->assertSee('Without one the command stops, and Core is not updated either.')
+        ->assertSee('The command can finish and still leave an old version in place, without an error.');
 });
 
 it('keeps the server commands collapsed and says the new package versions are deployed first', function (): void {

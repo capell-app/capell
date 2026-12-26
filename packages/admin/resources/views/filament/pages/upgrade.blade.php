@@ -178,6 +178,12 @@
                     >
                         {{ $this->updateEverythingCommand() }}
                     </p>
+                    <p class="mt-3 text-sm text-gray-600 dark:text-gray-400">
+                        {{ __('capell-admin::generic.update_everything_paid') }}
+                    </p>
+                    <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">
+                        {{ __('capell-admin::generic.update_everything_held_back') }}
+                    </p>
                 </div>
                 <div class="space-y-2">
                     @foreach ($allNotices as $notice)
