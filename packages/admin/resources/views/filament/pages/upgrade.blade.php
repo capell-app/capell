@@ -13,6 +13,7 @@
     $readinessReport = $this->readinessReport();
     $currentUpgradeRun = $this->currentOrLastUpgradeRun();
     $recentUpgradeRunEvents = $this->recentUpgradeRunEvents($currentUpgradeRun);
+    $updateEverythingBox = $this->updateEverythingBox();
 @endphp
 
 <x-filament-panels::page>
@@ -145,6 +146,8 @@
                 </a>
             </div>
 
+            {!! $updateEverythingBox !!}
+
             @if ($allNotices->isEmpty())
                 <div
                     class="rounded-lg border border-gray-200 p-4 dark:border-white/10"
@@ -161,30 +164,32 @@
                     </p>
                 </div>
             @else
-                <div
-                    class="rounded-lg border border-gray-200 bg-white p-4 dark:border-white/10 dark:bg-gray-900"
-                    data-update-everything
-                >
-                    <h3
-                        class="text-sm font-semibold text-gray-950 dark:text-white"
+                @if ($updateEverythingBox === '')
+                    <div
+                        class="rounded-lg border border-gray-200 bg-white p-4 dark:border-white/10 dark:bg-gray-900"
+                        data-update-everything
                     >
-                        {{ __('capell-admin::generic.update_everything') }}
-                    </h3>
-                    <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">
-                        {{ __('capell-admin::generic.update_everything_info') }}
-                    </p>
-                    <p
-                        class="mt-3 overflow-auto rounded-md bg-gray-950 px-3 py-2 font-mono text-xs text-gray-100 select-all"
-                    >
-                        {{ $this->updateEverythingCommand() }}
-                    </p>
-                    <p class="mt-3 text-sm text-gray-600 dark:text-gray-400">
-                        {{ __('capell-admin::generic.update_everything_paid') }}
-                    </p>
-                    <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">
-                        {{ __('capell-admin::generic.update_everything_held_back') }}
-                    </p>
-                </div>
+                        <h3
+                            class="text-sm font-semibold text-gray-950 dark:text-white"
+                        >
+                            {{ __('capell-admin::generic.update_everything') }}
+                        </h3>
+                        <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">
+                            {{ __('capell-admin::generic.update_everything_info') }}
+                        </p>
+                        <p
+                            class="mt-3 overflow-auto rounded-md bg-gray-950 px-3 py-2 font-mono text-xs text-gray-100 select-all"
+                        >
+                            {{ $this->updateEverythingCommand() }}
+                        </p>
+                        <p class="mt-3 text-sm text-gray-600 dark:text-gray-400">
+                            {{ __('capell-admin::generic.update_everything_paid') }}
+                        </p>
+                        <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">
+                            {{ __('capell-admin::generic.update_everything_held_back') }}
+                        </p>
+                    </div>
+                @endif
                 <div class="space-y-2">
                     @foreach ($allNotices as $notice)
                         <article

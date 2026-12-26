@@ -142,3 +142,26 @@ it('restores the manifests again and withholds composer output when recovery fai
         ->not->toContain('PRIVATE_RECOVERY_VALUE')
         ->and($filesystem->get($this->snapshotDirectory . '/composer.lock'))->toBe('{"packages":[{"name":"vendor/before"}]}');
 });
+
+it('goes back from a folder that another process kept it in', function (): void {
+    $filesystem = composerSnapshotFilesystem([
+        $this->snapshotDirectory . '/composer.json' => '{"require":{"vendor/before":"^1.0"}}',
+        $this->snapshotDirectory . '/composer.lock' => '{"packages":[{"name":"vendor/before"}]}',
+    ]);
+    $kept = $this->snapshotDirectory . '/kept';
+
+    expect(ComposerStateSnapshot::loadFrom($filesystem, $kept, $this->snapshotDirectory))->toBeNull();
+
+    ComposerStateSnapshot::capture($filesystem, $this->snapshotDirectory)->saveTo($kept);
+    $filesystem->put($this->snapshotDirectory . '/composer.json', '{"require":{"vendor/after":"^2.0"}}');
+    $filesystem->put($this->snapshotDirectory . '/composer.lock', '{"packages":[]}');
+
+    $snapshot = ComposerStateSnapshot::loadFrom($filesystem, $kept, $this->snapshotDirectory);
+
+    expect($snapshot?->matchesDisk())->toBeFalse();
+
+    $snapshot?->restoreFiles();
+
+    expect($snapshot?->matchesDisk())->toBeTrue()
+        ->and($filesystem->get($this->snapshotDirectory . '/composer.lock'))->toBe('{"packages":[{"name":"vendor/before"}]}');
+});
