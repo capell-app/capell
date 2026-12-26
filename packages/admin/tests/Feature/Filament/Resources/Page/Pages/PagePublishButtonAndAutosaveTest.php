@@ -28,6 +28,7 @@ use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
+use Filament\Notifications\NotificationMailbox;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -162,6 +163,26 @@ it('does not ask again when Publish saves a page that is already live', function
         ->mountAction('save')
         ->assertActionNotMounted();
 });
+
+it('answers each publish with a message of its own, so a closed one never hides the next', function (Closure $page, string $method): void {
+    $editor = Livewire::test(EditPage::class, ['record' => $page()->getRouteKey()]);
+    $messages = [];
+
+    foreach (['Typed once', 'Typed again'] as $name) {
+        $editor->fillForm(['name' => $name])->call($method)->assertHasNoFormErrors();
+
+        resolve(NotificationMailbox::class)->flush();
+        $sent = resolve(NotificationMailbox::class)->pull();
+        expect($sent)->toHaveCount(1);
+        $editor->assertSet('publishedMessageId', $sent[0]['id']);
+        $messages[] = $sent[0]['id'];
+    }
+
+    expect($messages[1])->not->toBe($messages[0]);
+})->with([
+    'saving a live page' => [publishButtonLivePage(...), 'save'],
+    'publishing a draft' => [fn (): Page => Page::factory()->pending()->withTranslations()->createOne(), 'saveAndPublish'],
+]);
 
 it('offers Publish on a live page, with Unpublish in its menu and no Schedule or Save version', function (): void {
     $page = publishButtonLivePage();

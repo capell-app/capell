@@ -273,6 +273,77 @@ test.describe('editor to anonymous golden path', () => {
             diagnostics.assertHealthy('republish')
         })
 
+        await diagnostics.step('publish again at once', async () => {
+            // A busy server: the notifications are still waiting for an earlier answer when the
+            // message above closes and the next one is ready, so both travel in one request.
+            const updates = /\/livewire-[a-z0-9-]+\/update$/i
+            let letGo
+            const isFree = new Promise((resolve) => (letGo = resolve))
+            await adminPage.route(updates, async (route) => {
+                const { components } = route.request().postDataJSON()
+                const calls = JSON.stringify(components.map((c) => c.calls))
+
+                if (calls.includes('an-earlier-message')) {
+                    await isFree
+                }
+
+                await route.continue()
+            })
+            const isWaiting = adminPage.waitForRequest((request) =>
+                (request.postData() ?? '').includes('an-earlier-message'),
+            )
+            await adminPage.evaluate(() => {
+                const heard = (name, matches = () => true) =>
+                    new Promise((resolve) =>
+                        window.addEventListener(
+                            name,
+                            (event) => matches(event) && resolve(),
+                        ),
+                    )
+                window.closedAndSaved = Promise.all([
+                    heard(
+                        'notificationsClosed',
+                        ({ detail }) =>
+                            !detail.ids.includes('an-earlier-message'),
+                    ),
+                    heard('page-editor-saved'),
+                ])
+                window.dispatchEvent(
+                    new CustomEvent('notificationsClosed', {
+                        detail: { ids: ['an-earlier-message'] },
+                    }),
+                )
+            })
+            await isWaiting
+
+            await adminPage
+                .locator('input[id="form.name"]')
+                .first()
+                .fill(`${pageFixture.internalName} again`)
+            // The messages lie over the button for a moment, so publish from the keyboard.
+            await adminPage.keyboard.press('ControlOrMeta+s')
+            await adminPage.evaluate(async () => {
+                await window.closedAndSaved
+                // The next message is asked for right after the save.
+                await new Promise((resolve) => setTimeout(resolve, 250))
+            })
+            const answered = adminPage.waitForResponse((response) =>
+                (response.request().postData() ?? '').includes(
+                    'pullNotifications',
+                ),
+            )
+            letGo()
+            await answered
+            await expect(
+                adminPage
+                    .locator('.fi-no-notification')
+                    .getByText('Published', { exact: true })
+                    .last(),
+            ).toBeVisible()
+            await adminPage.unroute(updates)
+            diagnostics.assertHealthy('publish again at once')
+        })
+
         await diagnostics.step(
             'republish invalidates cached delivery',
             async () => {

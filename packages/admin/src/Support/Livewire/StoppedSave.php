@@ -13,6 +13,7 @@ use Filament\Notifications\Notification;
 use Filament\Notifications\NotificationMailbox;
 use Filament\Schemas\Contracts\HasSchemas;
 use Illuminate\Support\Sleep;
+use Illuminate\Support\Str;
 use Livewire\Component;
 use Throwable;
 
@@ -25,6 +26,9 @@ final class StoppedSave
 {
     /** The message that a save was stopped. The form takes it away once it is saved. */
     public const string MESSAGE = 'save-stopped';
+
+    /** The message that what somebody typed is not kept. The page editor takes it away once it is. */
+    private const string WORDS_MESSAGE = 'words-not-kept';
 
     private const int RETRIES = 2;
 
@@ -55,6 +59,9 @@ final class StoppedSave
 
     /** Whether that last run kept the words after all, so nothing is left to say to somebody who only typed. */
     private static bool $hasKeptWords = false;
+
+    /** @var array<string, string> The message of the last run by its kind, for the form to remember. */
+    private static array $messageIds = [];
 
     /** Livewire's exception hook, which is the only place that knows the component the error came from. */
     public static function note(mixed $component, Throwable $throwable): void
@@ -125,6 +132,8 @@ final class StoppedSave
             report($throwable);
             $body = method_exists($component, 'stoppedSaveBody') ? $component->stoppedSaveBody() : null;
             $keepsWords = self::keepsWords($component) ? [['method' => self::KEEP_WORDS, 'params' => [], 'metadata' => []]] : [];
+            $onlyKeptWords = self::onlyKeptWords($component, $calls);
+            $messageId = self::nameMessage($component, $onlyKeptWords ? self::WORDS_MESSAGE : self::MESSAGE);
             self::$isExplaining = true;
             self::$hasKeptWords = false;
 
@@ -133,14 +142,13 @@ final class StoppedSave
                 $result = $update($keepsWords);
             } finally {
                 self::$isExplaining = false;
+                self::$messageIds = [];
                 self::$kept = [];
             }
 
-            $onlyKeptWords = self::onlyKeptWords($component, $calls);
-
             // The database let go in time for this run: the words are kept, and "not saved" would be untrue.
             if (! $onlyKeptWords || ! self::$hasKeptWords) {
-                self::tell($isUndone, $body, $onlyKeptWords ? 'words-not-kept' : self::MESSAGE);
+                self::tell($isUndone, $body, $messageId);
             }
 
             return $result;
@@ -161,6 +169,12 @@ final class StoppedSave
     public static function isExplaining(): bool
     {
         return self::$isExplaining;
+    }
+
+    /** @return array<string, string> For the form in the last run: the message that the person is about to get. */
+    public static function messageIds(): array
+    {
+        return self::$messageIds;
     }
 
     /** For the form in the last run: whether its words are kept now. The last answer of the run counts. */
@@ -229,6 +243,25 @@ final class StoppedSave
 
             return $method === self::KEEP_WORDS || (is_string($method) && str_starts_with($method, '$'));
         });
+    }
+
+    /**
+     * A form that takes its message away needs a new id for the next one, which would be hidden with the closed one.
+     * On any other form the message only goes when somebody closes it, so there the next one replaces it.
+     */
+    private static function nameMessage(object $component, string $kind): string
+    {
+        if (! in_array(SavesAllOrNothing::class, class_uses_recursive($component), true)) {
+            return $kind;
+        }
+
+        $earlier = data_get($component, 'notSavedMessages.' . $kind);
+        // The editor tries refused words again by itself. Their message is still there then, and stays as it is.
+        $isStillTrue = $kind === self::WORDS_MESSAGE && data_get($component, 'wordsAreNotKept') === true;
+        $id = $isStillTrue && is_string($earlier) ? $earlier : $kind . '-' . Str::uuid();
+        self::$messageIds = [$kind => $id];
+
+        return $id;
     }
 
     private static function tell(bool $isUndone, ?string $body, string $id): void
