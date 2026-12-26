@@ -33,7 +33,7 @@ final class GiveRoleTemplateAction
             ->color('gray')
             ->modalHeading(fn (?Model $record): string => (string) __('capell-admin::role_presets.action.heading', ['name' => (string) $record?->getAttribute('name')]))
             ->modalDescription(__('capell-admin::role_presets.action.description'))
-            ->visible(fn (?Model $record): bool => $record instanceof User && SiteAccessFields::siteOptions() !== [])
+            ->visible(fn (?Model $record): bool => $record instanceof User && SiteAccessFields::mayGiveTo($record) && SiteAccessFields::siteOptions() !== [])
             ->extraModalFooterActions([
                 Action::make('seeRoleTemplates')
                     ->label(__('capell-admin::role_presets.action.see_all'))

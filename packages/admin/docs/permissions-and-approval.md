@@ -151,8 +151,14 @@ $user->assignRoleForSite($site, 'author');
 GrantPanelAccessAction::run($user);
 ```
 
+`GrantUserSiteAccessAction::run($actor, $user, $grants)` does both for a signed-in person, with the checks the screens make,
+and returns what changed.
+
 `PeopleCanWorkCheck` (`admin.people.can_work`) counts people for whom one of the two is missing, on Site Health and in
-`capell:doctor`.
+`capell:doctor`. It also says how many people look after every site, which is information and never a warning.
+
+`RoleGrantGuard` holds the rules for giving a role: nobody gives one that allows more than their own, and only somebody who
+looks after every site gives one to their own account. An action of your own that gives roles asks it too.
 
 ## Teams-enabled hosts
 

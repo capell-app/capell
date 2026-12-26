@@ -115,6 +115,8 @@ You can change, delete or copy someone's account when you work on every site the
 
 The same goes for roles. On a site you can give or remove only roles that allow no more than your own, and a stronger role someone already has is shown but stays as it is. On the **Roles** screen you can change, reset or delete only a role that allows no more than yours, and add to it only permissions you hold yourself. If a role allows more, saving it changes nothing and the message says to ask a super admin. A role can hold a permission the screen does not show, such as one from a package. It counts too, and it stays on the role whenever the role is saved.
 
+You cannot give your own account a role, on any screen: ask somebody who looks after every site. A super admin can.
+
 You can change your own account if your role opens the **Users** screen. An Author or Editor cannot open it, so someone who can changes their account for them. A super admin can change anyone.
 
 ## Change a user's password
@@ -160,9 +162,11 @@ Roles are shared by every site unless your developer has turned on roles per sit
 
 A role says what a person can do, not which sites they can open. Only a super admin can open every site. Anyone else with a role but no site signs in and sees no pages. This includes people invited to all sites before invitations gave the role on each site.
 
-The Users list says **Cannot open any site yet** under their status, and so does the top of their own page. Choose **Give site access** there, then pick each site and what they can do on it. They can sign in from then on.
+The Users list says **Cannot open any site yet** under their status, and so does the top of their own page. Choose **Give site access** there, then pick each site and what they can do on it. They can sign in from then on, also when they already had that role on the site. The page says what changed: a role added, only the sign-in, or nothing.
 
-**Site Health** says how many people have a role but cannot open their site or sign in. Somebody who looks after every site sees it there.
+**Site Health** says how many people have a role but cannot open their site or sign in, and how many people look after every site. Somebody who looks after every site sees it there. **Fix it** opens the Users list with only the people it counted. The same filter, **Has a role but cannot work yet**, is on the list itself.
+
+When an upgrade gives people their site, the activity log has one entry for each of them, with the name of the site.
 
 ### Account-wide roles
 

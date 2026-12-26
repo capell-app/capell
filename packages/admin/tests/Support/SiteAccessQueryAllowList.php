@@ -8,7 +8,6 @@ use BezhanSalleh\FilamentShield\Support\Utils;
 use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Support\Auth\AdminLoginLinks;
 use Capell\Admin\Support\Editor\StoredHtml\StoredHtmlDocument;
-use Capell\Admin\Support\Users\RolesThatOpenAdmin;
 use Capell\Core\Enums\ExtensionHealthAlertSeverity;
 use Capell\Core\Enums\UrlTypeEnum;
 use Capell\Core\Facades\CapellCore;
@@ -30,6 +29,7 @@ use Capell\Core\Support\TableName;
 use Capell\Marketplace\Support\MarketplaceQueueWorkerCommand;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Arr;
@@ -48,13 +48,14 @@ final class SiteAccessQueryAllowList
             'packages/admin/src/Support/Upgrade/GiveSiteToRolesStoredWithoutOneStep.php' => [
                 'onlySite|' . Site::class . '::query()->withTrashed()->limit(2)->get()',
                 'activity|$model::query()',
-                'roleRows|' . DB::class . '::table($this->pivot())->where(\'model_type\', $user?->getMorphClass())',
+                'roleRows|' . DB::class . '::table($this->pivot())->whereIn(\'model_type\', $user instanceof ' . Model::class . ' ? array_values(array_unique([$user::class, $user->getMorphClass()])) : [])',
+                // Only the people peopleToMend() found, read again without those in the bin, to give them the site and log it.
+                'run|$this->userModel()?->newQuery()->whereKey($ids)->get()',
             ],
             // Health counts people whose role names no site as well, whom no site would show. It returns numbers, never people,
             // and Site Health shows them only to somebody who looks after every site.
             'packages/admin/src/Support/Users/PeopleWhoCannotWork.php' => [
-                'count|' . DB::class . '::table($pivot)->where(\'model_type\', $prototype->getMorphClass())->whereIn(\'role_id\', ' . RolesThatOpenAdmin::class . "::ids())->distinct()->pluck('model_id')->all()",
-                'count|$userModel::query()->whereKey(array_diff($working, $withoutSite, $signsIn))->limit(self::MOST_ASKED)->get()',
+                'count|$userModel::query()',
             ],
             'packages/admin/src/Actions/Pages/AdoptAutosaveAsPageDraftAction.php' => [
                 // The page form has authorised this page; only drafts of this one record are read or moved.
@@ -441,7 +442,7 @@ final class SiteAccessQueryAllowList
             'packages/admin/src/Support/Users/UserListState.php' => [
                 // Account keys only, to say who can open no site at all. Scoping either read to the viewer would call
                 // someone with a site the viewer cannot see siteless; the Users list has already chosen whom to show.
-                'noSiteUserIdsQuery|' . DB::class . '::connection($model->getConnectionName())->table($pivot)->where(\'model_type\', $model->getMorphClass())->select(\'model_id\')',
+                'assignmentsOf|' . DB::class . '::connection($model->getConnectionName())->table((string) config(\'permission.table_names.model_has_roles\', \'model_has_roles\'))->whereIn(\'model_type\', array_values(array_unique([$model::class, $model->getMorphClass()])))->select(\'model_id\')',
                 'noSiteUserIdsQuery|' . Site::class . "::query()->select('id')",
             ],
             'packages/admin/src/Support/Users/HiddenRoles.php' => [

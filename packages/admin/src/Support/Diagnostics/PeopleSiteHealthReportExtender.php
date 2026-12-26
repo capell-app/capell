@@ -7,6 +7,7 @@ namespace Capell\Admin\Support\Diagnostics;
 use Capell\Admin\Contracts\Diagnostics\SiteHealthReportExtender;
 use Capell\Admin\Data\Diagnostics\DiagnosticCheckData;
 use Capell\Admin\Data\Diagnostics\DiagnosticSectionData;
+use Capell\Admin\Filament\Resources\Users\Tables\UsersTable;
 use Capell\Admin\Filament\Resources\Users\UserResource;
 use Capell\Admin\Support\Users\PeopleWhoCannotWork;
 use Capell\Core\Enums\Install\InstallMode;
@@ -32,7 +33,7 @@ final readonly class PeopleSiteHealthReportExtender implements SiteHealthReportE
             label: (string) __('capell-admin::message.people_can_work_label'),
             detail: $people->message(),
             remediation: $people->remedy(),
-            fixUrl: $people->total() > 0 && UserResource::canViewAny() ? UserResource::getUrl() : null,
+            fixUrl: $people->total() > 0 && UserResource::canViewAny() ? UserResource::getUrl('index', ['filters' => [UsersTable::CANNOT_WORK_FILTER => ['isActive' => true]]]) : null,
         )])];
     }
 }

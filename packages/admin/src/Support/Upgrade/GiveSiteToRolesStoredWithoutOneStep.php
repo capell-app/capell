@@ -6,6 +6,7 @@ namespace Capell\Admin\Support\Upgrade;
 
 use Capell\Admin\Enums\RolePreset;
 use Capell\Admin\Support\Users\AccountWideRoles;
+use Capell\Admin\Support\Users\RoleLabel;
 use Capell\Admin\Support\Users\UserListState;
 use Capell\Core\Data\UpgradeContext;
 use Capell\Core\Enums\Install\InstallMode;
@@ -28,9 +29,16 @@ use Spatie\Permission\PermissionRegistrar;
  * where there is and only ever was one site. The role then opens that site and nothing more. Anybody else is left to the owner,
  * and Site health says so: people on an install that has or had several sites, roles an application made itself, and
  * people who have changed something here before, because an owner may have taken them off the site on purpose.
+ *
+ * It decides once, on the first upgrade, whether or not there is anybody to mend. A role given for the whole account
+ * after that is what the owner chose, so a later upgrade leaves it as it is.
+ *
+ * The activity log gets one entry for each person, so the owner can see whom it was and take the site away again.
  */
 final class GiveSiteToRolesStoredWithoutOneStep extends AbstractUpgradeStep
 {
+    private const int AT_ONCE = 250;
+
     public function id(): string
     {
         return 'capell-admin.site-for-roles-stored-without-one';
@@ -47,25 +55,57 @@ final class GiveSiteToRolesStoredWithoutOneStep extends AbstractUpgradeStep
         return 'capell-app/admin';
     }
 
-    #[Override]
-    public function shouldRun(UpgradeContext $context): bool
-    {
-        return $this->onlySite() instanceof Site && $this->peopleToMend() !== [];
-    }
-
     public function run(UpgradeContext $context): bool
     {
         $site = $this->onlySite();
-        $people = $site instanceof Site ? $this->peopleToMend() : [];
+        $keepsLog = $this->activity() instanceof EloquentBuilder;
+        $given = 0;
 
-        if (! $site instanceof Site || $people === []) {
+        if (! $site instanceof Site) {
             return true;
         }
 
-        $this->rolesWithoutSite()->whereIn('model_id', $people)->update([$this->siteColumn() => $site->getKey()]);
-        $context->addNote(trans_choice('capell-admin::message.upgrade_site_for_roles_given', count($people), ['site' => $site->name]));
+        foreach (array_chunk($this->peopleToMend(), self::AT_ONCE) as $ids) {
+            // The model's own query leaves out accounts in the bin, which the owner would not find in Users.
+            $people = $this->userModel()?->newQuery()->whereKey($ids)->get() ?? [];
+
+            foreach ($people as $person) {
+                $roles = $this->give($person, $site);
+                $keepsLog && $this->record($person, $site, $roles);
+                $given++;
+            }
+        }
+
+        if ($given > 0) {
+            $context->addNote(trans_choice('capell-admin::message.upgrade_site_for_roles_given', $given, ['site' => $site->name]));
+        }
 
         return true;
+    }
+
+    /** @return list<string> the names of the roles that were given the site */
+    private function give(Model $person, Site $site): array
+    {
+        $rows = fn (): Builder => $this->rolesWithoutSite()->where('model_id', $person->getKey());
+        $roles = Role::query()->whereIn('id', $rows()->pluck('role_id')->all())->orderBy('name')->pluck('name')->all();
+        $rows()->update([$this->siteColumn() => $site->getKey()]);
+
+        return array_values(array_map(strval(...), $roles));
+    }
+
+    /** @param  list<string>  $roles */
+    private function record(Model $person, Site $site, array $roles): void
+    {
+        activity('support')
+            ->event('site_given_by_upgrade')
+            // Nobody signed in did this.
+            ->causedByAnonymous()
+            ->performedOn($person)
+            ->withProperties(['site_id' => $site->getKey(), 'site' => $site->name, 'roles' => $roles])
+            ->log((string) __('capell-admin::message.upgrade_site_for_roles_logged', [
+                'roles' => implode(', ', array_map(RoleLabel::label(...), $roles)),
+                'site' => $site->name,
+            ]));
     }
 
     /** The one site of an install that shares its roles between sites. A site in the bin counts as a second one. */
@@ -85,6 +125,11 @@ final class GiveSiteToRolesStoredWithoutOneStep extends AbstractUpgradeStep
     /** A role could have been given for a site that has since been deleted for good. */
     private function hadAnotherSite(Site $site): bool
     {
+        // A role still stored for another site says so where the activity log was emptied or never kept.
+        if ($this->roleRows($this->userModel())->whereNotNull($this->siteColumn())->where($this->siteColumn(), '!=', $site->getKey())->exists()) {
+            return true;
+        }
+
         return $this->activity()
             ?->where('subject_type', $site->getMorphClass())
             ->where('subject_id', '!=', $site->getKey())
@@ -146,7 +191,8 @@ final class GiveSiteToRolesStoredWithoutOneStep extends AbstractUpgradeStep
 
     private function roleRows(?Model $user): Builder
     {
-        return DB::table($this->pivot())->where('model_type', $user?->getMorphClass());
+        // Some rows hold the full name of the model rather than its short one.
+        return DB::table($this->pivot())->whereIn('model_type', $user instanceof Model ? array_values(array_unique([$user::class, $user->getMorphClass()])) : []);
     }
 
     private function userModel(): ?Model

@@ -20,6 +20,7 @@ use Capell\Admin\Support\Users\OutrankingRoles;
 use Capell\Admin\Support\Users\RoleLabel;
 use Capell\Admin\Support\Users\SuperAdminProtection;
 use Capell\Admin\Support\Users\UserListState;
+use Capell\Core\Enums\Install\InstallMode;
 use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
 use Filament\Actions\DeleteBulkAction;
@@ -47,6 +48,9 @@ use Override;
 
 class UsersTable implements TableConfigurator
 {
+    /** People with a role who have no site or cannot sign in. */
+    public const string CANNOT_WORK_FILTER = 'cannot_work';
+
     #[Override]
     public static function configure(Table $table): Table
     {
@@ -169,6 +173,12 @@ class UsersTable implements TableConfigurator
                     ->query(fn (Builder $query, array $data): Builder => filled($data['value'] ?? null)
                         ? UserListState::whereStatus($query, UserAccountStatus::from((string) $data['value']))
                         : $query),
+                // Site Health links here with the same people it counted.
+                Filter::make(self::CANNOT_WORK_FILTER)
+                    ->label(__('capell-admin::users_list.cannot_work_filter'))
+                    ->toggle()
+                    ->visible(! InstallMode::isEmbedded())
+                    ->query(fn (Builder $query): Builder => UserListState::whereCannotWork($query)),
                 ...($tracksTwoFactor ? [
                     TernaryFilter::make('two_factor')
                         ->label(__('capell-admin::users_list.columns.two_factor'))

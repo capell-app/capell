@@ -12,7 +12,6 @@ use Filament\Facades\Filament;
 use Filament\Panel;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Throwable;
 
@@ -25,7 +24,13 @@ final readonly class PeopleWhoCannotWork
     /** As many people as one check asks the User model about. */
     private const int MOST_ASKED = 250;
 
-    private function __construct(public int $withoutSite, public int $withoutSignIn) {}
+    /** @param  int|null  $everySite  How many people look after every site, or null where the application keeps the accounts. */
+    private function __construct(
+        public int $withoutSite,
+        public int $withoutSignIn,
+        public bool $stoppedEarly = false,
+        public ?int $everySite = null,
+    ) {}
 
     public static function count(): self
     {
@@ -39,19 +44,16 @@ final readonly class PeopleWhoCannotWork
         }
 
         $prototype = new $userModel;
-        $working = DB::table($pivot)
-            ->where('model_type', $prototype->getMorphClass())
-            ->whereIn('role_id', RolesThatOpenAdmin::ids())
-            ->distinct()
-            ->pluck('model_id')
-            ->all();
-        $withoutSite = array_keys(UserListState::noSiteUserIds($prototype));
-        $signsIn = array_keys(UserListState::adminAccessUserIds($prototype) ?? []);
-        $asked = $userModel::query()->whereKey(array_diff($working, $withoutSite, $signsIn))->limit(self::MOST_ASKED)->get();
+        $key = $prototype->getQualifiedKeyName();
+        // The model's own query leaves out accounts in the bin and roles left behind by accounts that are gone.
+        $withoutSite = UserListState::whereNoSite(UserListState::whereHoldsWorkingRole($userModel::query()))->pluck($key)->all();
+        $toAsk = UserListState::whereCannotWork($userModel::query())->whereNotIn($key, $withoutSite)->orderBy($key)->limit(self::MOST_ASKED + 1)->get();
 
         return new self(
-            count(array_intersect($working, $withoutSite)),
-            $asked->filter(static fn (Model $person): bool => self::isShutOut($person))->count(),
+            withoutSite: count($withoutSite),
+            withoutSignIn: $toAsk->take(self::MOST_ASKED)->filter(static fn (Model $person): bool => self::isShutOut($person))->count(),
+            stoppedEarly: $toAsk->count() > self::MOST_ASKED,
+            everySite: SuperAdminProtection::superAdminCount($prototype),
         );
     }
 
@@ -63,9 +65,12 @@ final readonly class PeopleWhoCannotWork
     public function message(): string
     {
         return implode(' ', array_filter([
+            $this->total() === 0 && ! $this->stoppedEarly ? (string) __('capell-admin::message.people_can_work_ok') : null,
             $this->withoutSite > 0 ? trans_choice('capell-admin::message.people_can_work_no_site', $this->withoutSite) : null,
             $this->withoutSignIn > 0 ? trans_choice('capell-admin::message.people_can_work_no_sign_in', $this->withoutSignIn) : null,
-        ])) ?: (string) __('capell-admin::message.people_can_work_ok');
+            $this->stoppedEarly ? (string) __('capell-admin::message.people_can_work_stopped', ['count' => self::MOST_ASKED]) : null,
+            $this->everySite === null ? null : trans_choice('capell-admin::message.people_can_work_every_site', $this->everySite),
+        ]));
     }
 
     /** What the owner can do about it, or null when there is nothing to do. */

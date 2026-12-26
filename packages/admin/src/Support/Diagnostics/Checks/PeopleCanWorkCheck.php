@@ -26,7 +26,14 @@ final class PeopleCanWorkCheck implements DoctorCheck
             remediation: $people->remedy(),
             id: 'admin.people.can_work',
             severity: DoctorCheckSeverity::Warning,
-            evidence: ['warning_count' => $people->total(), 'no_site' => $people->withoutSite, 'no_sign_in' => $people->withoutSignIn],
+            evidence: [
+                'warning_count' => $people->total(),
+                'no_site' => $people->withoutSite,
+                'no_sign_in' => $people->withoutSignIn,
+                'stopped_early' => $people->stoppedEarly,
+                // A fact and no warning: an unexpected number is for the owner to notice.
+                'every_site' => $people->everySite,
+            ],
         );
     }
 }

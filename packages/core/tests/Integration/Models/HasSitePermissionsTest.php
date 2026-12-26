@@ -293,9 +293,10 @@ function sitesARoleIsStoredFor(HasSitePermissionsTestUser $user, string $role): 
     return array_values(DB::table('model_has_roles')
         ->where('model_id', $user->getKey())
         ->where('role_id', Role::query()->where('name', $role)->valueOrFail('id'))
-        ->orderBy('team_id')
         ->pluck('team_id')
         ->map(static fn (mixed $id): ?int => is_numeric($id) ? (int) $id : null)
+        // Sorted here: databases disagree on where a row without a site comes.
+        ->sort()
         ->all());
 }
 

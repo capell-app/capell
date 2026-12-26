@@ -6,6 +6,7 @@ namespace Capell\Admin\Actions\Users;
 
 use Capell\Admin\Actions\Sites\SyncSitePermissionsAction;
 use Capell\Admin\Enums\RolePreset;
+use Capell\Admin\Support\Users\RoleGrantGuard;
 use Capell\Core\Contracts\Permissions\RoleTemplatePermissions;
 use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Enums\Install\InstallMode;
@@ -34,6 +35,7 @@ final class ApplyRoleTemplateAction
     public function handle(User $actor, User $user, RolePreset $role, Site $site): void
     {
         if (InstallMode::isEmbedded()) {
+            resolve(RoleGrantGuard::class)->refuseOwnAccount($actor, $user);
             throw_unless($actor->can('managePermissions', $site), AuthorizationException::class);
             throw_unless($this->actorHoldsEverything($actor, $role, $site), AuthorizationException::class);
             resolve(UserAccess::class)->assignOnSite($user, $site, $role->template()->value);
