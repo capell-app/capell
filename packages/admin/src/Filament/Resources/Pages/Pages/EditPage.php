@@ -394,6 +394,14 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
 
     private ?PublishPanelViewData $publishViewData = null;
 
+    /**
+     * What this person may do with the page, kept only while the editor is drawn: every button asks it several
+     * times, and nothing changes the page or its rights then. Null outside that time, so an action asks again.
+     *
+     * @var array<string, bool>|null
+     */
+    private ?array $answersWhileDrawing = null;
+
     /** @return class-string<PageResource> */
     #[Override]
     public static function getResource(): string
@@ -1175,7 +1183,17 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
      */
     public function editsNeedReview(): bool
     {
-        return PageReviewGuard::requiresReview($this->currentUser(), $this->record);
+        return $this->answerWhileDrawing('review', fn (): bool => PageReviewGuard::requiresReview($this->currentUser(), $this->record));
+    }
+
+    public function rendering(): void
+    {
+        $this->answersWhileDrawing = [];
+    }
+
+    public function rendered(): void
+    {
+        $this->answersWhileDrawing = null;
     }
 
     /**
@@ -3274,16 +3292,28 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
      */
     private function canChangePublication(): bool
     {
-        $user = $this->currentUser();
+        return $this->answerWhileDrawing('publication', function (): bool {
+            $user = $this->currentUser();
 
-        return $user instanceof Authenticatable
-            && $this->record instanceof Publishable
-            && ! $this->isTrashedRecord()
-            && ! $this->isWorkspaceRow()
-            && ! $this->editsNeedReview()
-            && ! PageReviewGuard::refusesPublicationChange($user, $this->record)
-            && Gate::forUser($user)->allows('update', $this->record)
-            && $this->canPublishRecord();
+            return $user instanceof Authenticatable
+                && $this->record instanceof Publishable
+                && ! $this->isTrashedRecord()
+                && ! $this->isWorkspaceRow()
+                && ! $this->editsNeedReview()
+                && ! PageReviewGuard::refusesPublicationChange($user, $this->record)
+                && Gate::forUser($user)->allows('update', $this->record)
+                && $this->canPublishRecord();
+        });
+    }
+
+    /** @param  Closure(): bool  $ask */
+    private function answerWhileDrawing(string $question, Closure $ask): bool
+    {
+        if ($this->answersWhileDrawing === null) {
+            return $ask();
+        }
+
+        return $this->answersWhileDrawing[$question] ??= $ask();
     }
 
     /**
@@ -3326,11 +3356,13 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
 
     private function canPublishRecord(): bool
     {
-        $actor = Auth::user();
+        return $this->answerWhileDrawing('publish', function (): bool {
+            $actor = Auth::user();
 
-        return $actor instanceof User
-            && $this->record instanceof Publishable
-            && PublishAbility::allows($actor, $this->record);
+            return $actor instanceof User
+                && $this->record instanceof Publishable
+                && PublishAbility::allows($actor, $this->record);
+        });
     }
 
     private function isTrashedRecord(): bool

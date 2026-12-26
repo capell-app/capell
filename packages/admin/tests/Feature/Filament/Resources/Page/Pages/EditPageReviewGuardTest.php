@@ -973,3 +973,50 @@ it('keeps the dates of a page a creator makes inside an open workspace, which go
         ->and(Page::query()->where('name', 'Workspace copy')->firstOrFail()->publishVisibilityState())->not->toBe(PublishVisibilityStateEnum::draft)
         ->and($created->exists)->toBeTrue();
 });
+
+it('asks who may publish a page only a few times to draw its editor, and asks again afterwards', function (): void {
+    $page = livePageForReviewGuard();
+    signInPageContributor($page);
+    $asked = 0;
+    $mayPublish = true;
+    Gate::before(function (Authenticatable $user, string $ability) use (&$asked, &$mayPublish): ?bool {
+        if ($ability !== 'publish') {
+            return null;
+        }
+
+        $asked++;
+
+        return $mayPublish;
+    });
+
+    $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->assertOk();
+
+    expect($asked)->toBeLessThanOrEqual(30)
+        ->and($editor->instance()->editsNeedReview())->toBeFalse();
+
+    $mayPublish = false;
+
+    expect($editor->instance()->editsNeedReview())->toBeTrue();
+});
+
+it('refuses a save by somebody who lost the right to publish after opening the page', function (): void {
+    $page = livePageForReviewGuard();
+    signInPageContributor($page);
+    $name = $page->name;
+    $mayPublish = true;
+    Gate::before(function (Authenticatable $user, string $ability) use (&$mayPublish): ?bool {
+        return $ability === 'publish' ? $mayPublish : null;
+    });
+
+    $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->assertActionVisible('save')
+        ->fillForm(['name' => 'Not allowed any more']);
+
+    $mayPublish = false;
+
+    $editor->call('save')
+        ->assertNotified(__('capell-admin::message.page_changes_need_review'))
+        ->assertActionHidden('save');
+
+    expect($page->refresh()->name)->toBe($name);
+});

@@ -7,6 +7,13 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- A page's Markdown copy, and everything else that reads a stored page, shows new words at once after a save, also in an application whose `config/cache.php` has no `serializable_classes` setting. There the old words stayed for up to an hour, because a process that only reads looked for the stored page under another key than the one a save clears.
+- Deleting a page says apart how many addresses, redirects, menus, and pages or blocks go or link to it.
+- The Extensions screen starts with the bundles closed, so the list of extensions is near the top.
+- The words about who can work on which site are in German too.
+- The review before pages are imported names the site each page goes to. It showed a dash or a number.
+- The page editor opens with far fewer database queries: it asks once, not for every button, whether somebody may publish the page.
+- The message that somebody else is saving at the same moment fits every kind of content, and is in German too.
 - Where Capell runs in an application's own panel and a record about somebody is there twice, `capell:upgrade` makes one record of the two, and a block, a suspension or an opt-out in either of them holds for it. `capell:doctor` names records of an extension that was off during the upgrade, and the next upgrade changes them.
 - Deleting a user from the Users list and what follows from it, for example in an extension, happen together. When a step fails, that person stays as they were, the message says that they were not deleted, and you can try again. Before, the person was gone while the rest was not done.
 - The description a page gets by itself, for search engines and shared links, holds only the words of its blocks. Settings such as `h2` stood between them. The same goes for the summary a page gets by itself in lists. A description or summary you typed stays as it is.
