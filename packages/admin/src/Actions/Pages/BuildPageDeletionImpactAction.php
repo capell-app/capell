@@ -19,6 +19,7 @@ use Illuminate\Support\Facades\Gate;
 use LogicException;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
+use Throwable;
 
 final class BuildPageDeletionImpactAction
 {
@@ -170,8 +171,19 @@ final class BuildPageDeletionImpactAction
     /** @param  list<Model&Pageable<covariant Model>>  $pages */
     private function menuCount(array $pages): int
     {
-        $counter = $pages !== [] && app()->bound(self::MENU_COUNTER) ? resolve(self::MENU_COUNTER) : null;
-        $count = is_callable($counter) ? $counter($pages) : 0;
+        if ($pages === [] || ! app()->bound(self::MENU_COUNTER)) {
+            return 0;
+        }
+
+        try {
+            $counter = resolve(self::MENU_COUNTER);
+            $count = is_callable($counter) ? $counter($pages) : 0;
+        } catch (Throwable $throwable) {
+            // A package that cannot count its menus must not keep anybody from deleting a page.
+            report($throwable);
+
+            return 0;
+        }
 
         return is_int($count) ? max(0, $count) : 0;
     }

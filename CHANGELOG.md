@@ -8,7 +8,7 @@ the `Update Changelog` workflow.
 ## Unreleased
 
 - A page's Markdown copy, and everything else that reads a stored page, shows new words at once after a save, also in an application whose `config/cache.php` has no `serializable_classes` setting. There the old words stayed for up to an hour, because a process that only reads looked for the stored page under another key than the one a save clears.
-- Deleting a page says apart how many addresses, redirects, menus, and pages or blocks go or link to it.
+- Deleting a page says apart how many addresses, redirects, menus, and pages or blocks go or link to it. It says so in German too.
 - The Extensions screen starts with the bundles closed, so the list of extensions is near the top.
 - The words about who can work on which site are in German too.
 - The review before pages are imported names the site each page goes to. It showed a dash or a number.

@@ -18,6 +18,7 @@ use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Support\Facades\Exceptions;
 
 uses(CreatesAdminUser::class);
 
@@ -82,6 +83,20 @@ it('names addresses, redirects, menus and pages apart, for one page and for seve
     expect($one->affectedLabel)->toBe('1 known page URL, 2 redirects, 2 menus link here, 1 page or block links here')
         ->and($one->knownReferenceCount)->toBe(6)
         ->and(BuildPageDeletionImpactAction::make()->handleMany([$page])->affectedLabel)->toBe($one->affectedLabel);
+});
+
+it('still describes the delete when the package that has the menus cannot count them', function (): void {
+    $this->actingAsAdmin();
+    Exceptions::fake();
+    $page = Page::factory()->createOne();
+    $page->pageUrls()->delete();
+    linkTo($page, Page::factory()->createOne(['site_id' => $page->site_id]));
+
+    app()->instance(BuildPageDeletionImpactAction::MENU_COUNTER, static fn (): int => throw new RuntimeException('The menus cannot be read.'));
+
+    expect(BuildPageDeletionImpactAction::run($page->refresh())->affectedLabel)->toBe('1 page or block links here');
+
+    Exceptions::assertReported(RuntimeException::class);
 });
 
 it('does not count links from pages in the same delete', function (): void {
