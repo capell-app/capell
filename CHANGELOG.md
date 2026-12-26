@@ -7,6 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- `capell:upgrade --dry-run --strict` passes on a healthy site. It failed on a site that was never upgraded once the nightly activity count had run, and on a site with a package added since the last upgrade. Such a package is a note now. A package that is gone, a downgrade, or an upgrade that stopped still fails, and the report says which.
 - A page opens when several people ask for it at once before its copy is stored, or while something it shows is being saved. They queued for one lock that was held as long as the page took to build, and after ten seconds a visitor got an error page. When a page takes long to build, two visits at most build it and the others wait for the first copy. A change to the page still shows on the next visit.
 - An article or an event saves again in an installation that has strict models on. The form asked it for settings that only pages have.
 - The top of a page's edit screen is calm: the name, one small badge that says where the page stands (Draft, Published, "Scheduled for 14 Mar 2031, 09:30" or "Unpublished changes"), and at most four buttons. Publish has its arrow, Preview is an icon with its name as a hint, and Visual editor and More follow. Save version is behind the arrow when there is another main button. Everything rarer is in More, in groups, with Delete last and apart. The same goes for sites, layouts and records that packages add.

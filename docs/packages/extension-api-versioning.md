@@ -57,7 +57,7 @@ Two generated files in this directory define the surface:
 
 The baseline check rebuilds the snapshot from current code and diffs it against the committed file. Drift is reported as `removed class: X` or `changed public signature: X`, and also as a bare section name — `manifestRequirements`, `packageConstraints`, `migrations`, or `configKeys` — so adding a core migration or changing a core Composer constraint counts as drift too.
 
-Drift only passes with an explicit compatibility decision record in `stable-extension-api-decision.json` whose `drift` entries match the detected drift exactly. Running the script without `--check` does rewrite the baseline, so the guarantee ultimately rests on reviewing the committed baseline diff rather than on the script alone.
+Drift only passes with an explicit compatibility decision record in `stable-extension-api-decision.json` whose `drift` entries match the detected drift exactly. Running the script without `--check` does rewrite the baseline; empty the `drift` list in the same change, so the old decision cannot let a later change through. So the guarantee ultimately rests on reviewing the committed baseline diff rather than on the script alone.
 
 A stable surface does not lose a class or change a public signature without a recorded, reviewed compatibility decision.
 

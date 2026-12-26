@@ -50,7 +50,7 @@ final class ReportCapellUpgradeDryRunAction
         $this->reportStoredPeople($reporter);
         $reporter->line('Back up the database before you upgrade. This report does not check for a backup.');
 
-        return $strict && ($requirements !== [] || $manifestFindings !== [] || ($versionAudit instanceof VersionAudit && $versionAudit->hasHistory && $versionAudit->hasIssues()))
+        return $strict && ($requirements !== [] || $manifestFindings !== [] || ($versionAudit instanceof VersionAudit && $versionAudit->hasProblems()))
             ? Command::FAILURE
             : Command::SUCCESS;
     }
@@ -277,7 +277,17 @@ final class ReportCapellUpgradeDryRunAction
             return;
         }
 
+        if ($versionAudit->composerOnly !== [] && ! $versionAudit->addedSinceUpgrade) {
+            $reporter->error('  No full upgrade has finished with these packages, so their versions are not recorded. Run php artisan capell:upgrade.');
+        }
+
         foreach ($versionAudit->composerOnly as $package) {
+            if ($versionAudit->addedSinceUpgrade) {
+                $reporter->line(sprintf('  %s => %s — added since the last upgrade. The next one records its version.', $package, $composerVersions[$package] ?? 'unknown'));
+
+                continue;
+            }
+
             $reporter->error(sprintf('  %s => %s — Composer package has no ledger entry.', $package, $composerVersions[$package] ?? 'unknown'));
         }
 

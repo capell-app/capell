@@ -35,6 +35,9 @@ final class RunCapellUpgradeAction
 
     public const int UPGRADE_LOCKED = 75;
 
+    /** The stored event of a run that ended without recording versions. The version audit reads it. */
+    public const string VERSION_LEDGER_SKIPPED = 'Version ledger phase skipped.';
+
     public function handle(UpgradeRunOptions $options, ?UpgradeReporter $reporter = null): int
     {
         $io = new UpgradePipelineIo($reporter ?? new NullUpgradeReporter);
@@ -546,7 +549,7 @@ final class RunCapellUpgradeAction
 
     private function skipVersionLedger(string $reason, UpgradePipelineIo $io): void
     {
-        $io->stage(UpgradeStage::VersionLedger, 'Version ledger phase skipped.');
+        $io->stage(UpgradeStage::VersionLedger, self::VERSION_LEDGER_SKIPPED);
         $io->line('<fg=blue;options=bold>Phase 5: Record versions</>');
         $io->line(sprintf('  %s', $reason));
         $io->newLine();
