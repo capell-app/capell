@@ -78,6 +78,7 @@ return [
     ],
     'account_not_yours_to_change' => 'You cannot change this account. Ask a super admin to make the change.',
     'role_beyond_yours' => 'You cannot change this account, because it has a role that allows more than yours: :roles.',
+    'deletion_undone' => '{1} 1 person was not deleted, because something that has to happen with it failed. Try again. If it happens again, ask your developer to look in the error log.|[2,*] :count people were not deleted, because something that has to happen with it failed. Try again. If it happens again, ask your developer to look in the error log.',
     'protection' => [
         'own_account' => 'You cannot delete your own account. Ask another super admin to do it.',
         'last_super_admin' => 'This would remove the last super admin, and nobody could manage the site. Give someone else the Super admin role first.',

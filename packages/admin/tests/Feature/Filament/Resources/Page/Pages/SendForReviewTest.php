@@ -13,6 +13,7 @@ use Capell\Admin\Actions\Publishing\SendPageForReviewAction;
 use Capell\Admin\Actions\Publishing\UnpublishRecordAction;
 use Capell\Admin\Actions\SeedDefaultRolesAction;
 use Capell\Admin\Contracts\Dashboard\DashboardApprovalsDataProvider;
+use Capell\Admin\Contracts\Extenders\ResourceHeaderActionExtender;
 use Capell\Admin\Data\Dashboard\DashboardApprovalItemData;
 use Capell\Admin\Enums\PageEnum;
 use Capell\Admin\Enums\ResourceEnum;
@@ -35,6 +36,7 @@ use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Fixtures\Models\UserWithoutNotifications;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Carbon\CarbonImmutable;
+use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -134,6 +136,60 @@ it('gives an author one main button, which saves the page and hands it to the pe
     Livewire::test(PublishStatusPanel::class, ['recordClass' => Page::class, 'recordId' => $this->page->getKey()])
         ->assertSee('Waiting for review.');
 });
+
+/** A package's own button for the same thing. It gives up when the buttons ask each other for ever, so the test ends. */
+function addReviewButtonOfAPackage(bool $isShown): void
+{
+    app()->instance('tests.review-button', new class($isShown) implements ResourceHeaderActionExtender
+    {
+        private int $timesAsked = 0;
+
+        public function __construct(private readonly bool $isShown) {}
+
+        public function supports(string $pageClass): bool
+        {
+            return is_a($pageClass, EditPage::class, true);
+        }
+
+        /** @return list<Action> */
+        public function actions(): array
+        {
+            return [Action::make('submitPageForReview')->visible(function (): bool {
+                throw_if(++$this->timesAsked > 500, RuntimeException::class, 'The buttons ask each other for ever.');
+
+                return $this->isShown;
+            })];
+        }
+    });
+    app()->tag(['tests.review-button'], ResourceHeaderActionExtender::TAG);
+}
+
+it('finishes the editor when an author sends a page, whatever review button a package adds', function (?bool $packageButtonIsShown): void {
+    $packageButtonIsShown === null || addReviewButtonOfAPackage(isShown: false);
+    $editor = Livewire::test(EditPage::class, ['record' => $this->page->getRouteKey()])
+        ->callAction('sendForReview')
+        ->assertNotified('Sent for review')
+        ->assertActionVisible('sendForReview')
+        ->assertActionDisabled('sendForReview');
+
+    if ($packageButtonIsShown === true) {
+        addReviewButtonOfAPackage(isShown: true);
+        $editor = Livewire::test(EditPage::class, ['record' => $this->page->getRouteKey()]);
+        $editor->assertActionVisible('submitPageForReview')->assertActionHidden('sendForReview');
+    }
+
+    $editor->assertOk();
+})->with(['no package' => null, 'a hidden button' => false, 'a button that is shown' => true]);
+
+it('opens a page that waits for review', function (RolePreset $role, ?bool $packageButtonIsShown): void {
+    $packageButtonIsShown === null || addReviewButtonOfAPackage($packageButtonIsShown);
+    SendPageForReviewAction::run($this->page, $this->author);
+    workAs(reviewPerson('Olive Opener', $this->site, $role));
+
+    Livewire::test(EditPage::class, ['record' => $this->page->getRouteKey()])
+        ->assertOk()
+        ->{$role === RolePreset::Author && $packageButtonIsShown !== true ? 'assertActionVisible' : 'assertActionHidden'}('sendForReview');
+})->with([RolePreset::Author, RolePreset::Editor, RolePreset::Administrator])->with(['no package' => null, 'a hidden button' => false, 'a button that is shown' => true]);
 
 it('says a sent page is waiting for review instead of offering to send it again, and tells people once', function (): void {
     $editor = Livewire::test(EditPage::class, ['record' => $this->page->getRouteKey()])->callAction('sendForReview');
