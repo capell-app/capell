@@ -6,6 +6,7 @@ namespace Capell\Admin\Support\Users;
 
 use Capell\Admin\Enums\RolePreset;
 use Capell\Admin\Support\Permissions\CapellPermissionNames;
+use Capell\Core\Models\PageRoleRestriction;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Str;
@@ -13,7 +14,8 @@ use Spatie\Permission\Models\Role;
 
 /**
  * Roles the application keeps for itself on the same accounts, such as one for its wholesale customers. They hold no
- * permission Capell or an extension asks for, so a change to what somebody can do on their sites leaves them alone.
+ * permission Capell or an extension asks for and no page type is kept for them, so a change to what somebody can do on
+ * their sites leaves them alone.
  */
 final class RolesOutsideCapell
 {
@@ -30,8 +32,10 @@ final class RolesOutsideCapell
             return [];
         }
 
+        // A page type can be kept for a role, which then opens its pages without holding any permission.
+        $openPageTypes = PageRoleRestriction::query()->whereIn('role_id', array_keys($candidates))->pluck('role_id')->all();
         $known = CapellPermissionNames::withExtensions();
-        $outside = Role::query()->with('permissions')->whereKey(array_keys($candidates))->get()
+        $outside = Role::query()->with('permissions')->whereKey(array_keys($candidates))->whereKeyNot($openPageTypes)->get()
             // A permission such as "page.*" can stand for one of Capell's, so it is read as a pattern.
             ->reject(static fn (Role $role): bool => $role->permissions->contains(
                 static fn (Model $permission): bool => array_any($known, static fn (string $name): bool => Str::is((string) $permission->getAttribute('name'), $name, ignoreCase: true)),

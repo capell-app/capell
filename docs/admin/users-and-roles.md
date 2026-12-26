@@ -154,6 +154,8 @@ A super admin also has these buttons:
 
 The two "all sites" buttons also clear roles left on sites that are in the bin or deleted, so a site you bring back stays closed to them until you give access again. When roles are shared by every site, they clear the person's account-wide roles too, except **Super admin**.
 
+Roles of your own application that allow nothing in Capell stay, and the box names them. A role that a page type is kept for counts as one of Capell's. Where each site keeps its own roles, a role held on a site goes with the site, and the box says so.
+
 Each button says what will change, including each account-wide role it clears, and asks you to confirm. Either every site changes or none does. If someone else changes the person's access while the box is open, nothing is saved and you are asked to look again. You cannot use these buttons on your own account.
 
 Roles are shared by every site unless your developer has turned on roles per site. While they are shared, a person's roles count on all their sites: an Editor on one site and an Author on another can do an Editor's work on both. The page and the **Change role** box warn you when it matters. To let someone do less, use **Change role on all sites**.

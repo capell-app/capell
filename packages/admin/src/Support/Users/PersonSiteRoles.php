@@ -131,6 +131,31 @@ final readonly class PersonSiteRoles
     }
 
     /**
+     * Where roles are kept per site, a role of the application's own goes with the site it is held on: left there, it
+     * would keep the site open.
+     *
+     * @return array<int, string> role id => name
+     */
+    public function applicationRolesTakenAway(): array
+    {
+        if (! resolve(PermissionRegistrar::class)->teams) {
+            return [];
+        }
+
+        $onSites = array_merge(...array_map(static fn (PersonSiteRolesData $site): array => $site->roleIds, $this->sites));
+
+        return array_intersect_key($this->elsewhere->outsideCapell, array_flip($onSites));
+    }
+
+    /** @return array<int, string> role id => name of the application's own roles that a change to all sites leaves */
+    public function applicationRolesKept(): array
+    {
+        return resolve(PermissionRegistrar::class)->teams
+            ? array_diff_key($this->elsewhere->outsideCapell, $this->applicationRolesTakenAway(), $this->elsewhere->onGoneSites)
+            : $this->elsewhere->outsideCapell;
+    }
+
+    /**
      * @param  list<int>  $siteIds
      * @return array<int, array<int, string>> site id => role id => role name
      */

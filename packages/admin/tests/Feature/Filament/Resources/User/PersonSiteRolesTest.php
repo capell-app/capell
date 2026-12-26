@@ -17,6 +17,7 @@ use Capell\Admin\Filament\Resources\Users\UserResource;
 use Capell\Admin\Support\Users\PersonSiteRoles;
 use Capell\Admin\Tests\Fixtures\Models\RealSiteScopedAdminResourceUser as Person;
 use Capell\Core\Contracts\Permissions\UserAccess;
+use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Permissions\SiteAccess;
@@ -702,6 +703,16 @@ it('says in the box for one site who can still sign in', function (array $roles,
     'roles per site, sign-in on Alpha only' => [['editor', 'editor'], true, true, null],
 ]);
 
+it('speaks of other sites only to somebody who has them', function (string $action, array $roles, bool $perSite): void {
+    keepRolesPerSite($perSite);
+    test()->actingAs(personWith(['account' => 'super_admin'], 'Owner'));
+    $box = personPage(personWith($roles))->mountAction(onOneSite($action, $this->sites[0]))->assertMountedActionModalSee('Alpha');
+
+    count($roles) > 1
+        ? $box->assertMountedActionModalSee('Their other sites stay as they are.')
+        : $box->assertMountedActionModalDontSee('other sites');
+})->with([SiteRoleActions::CHANGE_ON_ONE, SiteRoleActions::REMOVE_FROM_ONE])->with(['their only site' => [['editor']], 'one of two' => [['editor', 'editor']]])->with('role storage');
+
 /** A role of the application's own, for the same accounts. */
 function applicationRole(?string $permission): Role
 {
@@ -765,6 +776,69 @@ it('takes a role away that allows something in Capell, whoever made it', functio
 
     expect(storedRoles($person)['account'])->toBe(['panel_user']);
 })->with('changes to all sites')->with(['Publish:Page', 'View:Media', 'page.*']);
+
+it('takes a role away that a page type is kept for', function (string $action, ?string $newRole, int|string $where): void {
+    test()->actingAs(personWith(['account' => 'super_admin'], 'Owner'));
+    $legal = applicationRole(null);
+    $type = Blueprint::factory()->page()->createOne();
+    $type->syncRoleRestrictions([(int) $legal->getKey()]);
+
+    $page = Page::factory()->site($this->sites[1])->type($type)->createOne();
+    $person = personWith(['editor', 'editor', $where => $legal->name]);
+
+    $box = personPage($person)
+        ->mountAction(onEverySite($action))
+        ->assertMountedActionModalDontSee('which allow nothing in Capell');
+
+    if ($newRole !== null) {
+        $box->setActionData(['role_id' => roleIdOf($newRole)]);
+    }
+
+    $box->callMountedAction()->assertNotified('Site access changed');
+
+    expect(storedRoles($person)['account'])->toBe(['panel_user'])
+        ->and($page->isAccessibleByUser($person))->toBeFalse();
+})->with('changes to all sites')->with(['for the whole account' => ['account'], 'on another site' => [2]]);
+
+it('says which roles of the application stay where each site keeps its own roles', function (string $action, ?string $newRole, int|string $where, string $says, string $doesNotSay, array $left): void {
+    keepRolesPerSite(true);
+    test()->actingAs(personWith(['account' => 'super_admin'], 'Owner'));
+    $person = personWith(['editor', 'editor', $where => applicationRole(null)->name]);
+
+    $box = personPage($person)
+        ->mountAction(onEverySite($action))
+        ->assertMountedActionModalSee($says)
+        ->assertMountedActionModalDontSee($doesNotSay);
+
+    if ($newRole !== null) {
+        $box->setActionData(['role_id' => roleIdOf($newRole)]);
+    }
+
+    $box->callMountedAction()->assertNotified('Site access changed');
+
+    expect(storedRoles($person)['account'])->toBe($left)
+        ->and(opensPageOf($person, $this->sites[2]))->toBe($newRole !== null && $where === 2);
+})->with('changes to all sites')->with([
+    'for the whole account' => ['account', 'They keep these roles, which allow nothing in Capell: Wholesale customer.', 'This also takes away', ['panel_user', 'wholesale_customer']],
+    'on a site' => [2, 'This also takes away these roles on those sites: Wholesale customer.', 'They keep these roles', ['panel_user']],
+]);
+
+it('lets somebody sign in as the box says, also when their role stays the same', function (string $action, bool $perSite): void {
+    keepRolesPerSite($perSite);
+    test()->actingAs(personWith(['account' => 'super_admin'], 'Owner'));
+    $person = personWith(['editor', 'editor']);
+    DB::table('model_has_roles')->where('model_id', $person->getKey())->where('role_id', roleIdOf('panel_user'))->delete();
+    expect(maySignIn($person))->toBeFalse();
+
+    personPage($person)
+        ->mountAction($action === SiteRoleActions::CHANGE_ON_ALL ? onEverySite($action) : onOneSite($action, $this->sites[0]))
+        ->assertMountedActionModalSee('With a role that works in the admin, they can sign in after this change.')
+        ->callMountedAction()
+        ->assertNotified('Site access changed');
+
+    expect(maySignIn($person))->toBeTrue()
+        ->and(storedRoles($person))->toBe(['account' => ['panel_user'], 'Alpha' => ['editor'], 'Beta' => ['editor']]);
+})->with([SiteRoleActions::CHANGE_ON_ALL, SiteRoleActions::CHANGE_ON_ONE])->with('role storage');
 
 it('leaves a role of the application under a number of its own, and none on a site in the bin', function (bool $perSite): void {
     keepRolesPerSite($perSite);
