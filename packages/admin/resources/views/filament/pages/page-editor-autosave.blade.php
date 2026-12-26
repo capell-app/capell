@@ -82,13 +82,22 @@
                 this.closeMessage($wire.publishedMessageId)
             }
         },
+        closeNotSaved(...kinds) {
+            kinds.forEach((kind) => {
+                const id = $wire.notSavedMessages?.[kind]
+
+                if (id) {
+                    this.closeMessage(id)
+                }
+            })
+        },
         closeMessage(id) {
             window.dispatchEvent(
                 new CustomEvent('close-notification', { detail: { id } }),
             )
         },
         wordsWereKept() {
-            this.closeMessage('words-not-kept')
+            this.closeNotSaved('words-not-kept')
 
             if (this.isRepeat) {
                 clearTimeout(this.timer)
@@ -97,9 +106,7 @@
             }
         },
         pageWasSaved() {
-            this.closeMessage('save-stopped')
-            this.closeMessage('page-save-undone')
-            this.closeMessage('words-not-kept')
+            this.closeNotSaved('save-stopped', 'page-save-undone', 'words-not-kept')
             this.isNewer =
                 JSON.stringify($wire.__instance?.canonical?.data) !==
                 JSON.stringify($wire.data)

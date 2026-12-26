@@ -178,7 +178,7 @@ it('says that the words are not saved while the draft stays refused, and keeps t
         ->and($page->translations()->sole()->title)->toBe($title)
         ->and($editor->get('wordsAreNotKept'))->toBeTrue()
         ->and(array_column(shownMessages(), 'title', 'id'))->toBe([
-            $button === null ? 'words-not-kept' : 'save-stopped' => __('capell-admin::message.save_stopped'),
+            $editor->get('notSavedMessages')[$button === null ? 'words-not-kept' : 'save-stopped'] => __('capell-admin::message.save_stopped'),
         ]);
 
     $this->timesBusy = 0;
@@ -188,6 +188,42 @@ it('says that the words are not saved while the draft stays refused, and keeps t
         ->and($editor->get('wordsAreNotKept'))->toBeFalse()
         ->and(shownTitles())->toBe([]);
 })->with('busy databases')->with(['typing' => null, 'publishing' => 'save']);
+
+it('leaves the message alone while the words stay refused, and has a new one when later words are refused', function (): void {
+    $page = pageWithLiveWords();
+    $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
+    refuseInserts('page_drafts', times: 99, message: BUSY_LOCK_WAIT);
+    typeAndPress($editor, titleField($page), 'The last words');
+    $first = array_column(shownMessages(), 'id');
+
+    $editor->call('autosave')->assertNotDispatched('close-notification');
+
+    expect($first)->toHaveCount(1)
+        ->and(array_column(shownMessages(), 'id'))->toBe($first);
+
+    $this->timesBusy = 0;
+    $editor->call('save');
+    shownMessages();
+    $this->timesBusy = 99;
+    typeAndPress($editor, titleField($page), 'Words after it');
+    $second = array_column(shownMessages(), 'id');
+
+    expect($second)->toHaveCount(1)
+        ->and($second)->not->toBe($first);
+});
+
+it('says that a save was undone with a message of its own each time', function (): void {
+    $page = pageWithLiveWords();
+    $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
+    Event::listen(RecordSaved::class, static fn () => throw (new Halt)->rollBackDatabaseTransaction());
+
+    typeAndPress($editor, titleField($page), 'The last words', 'save');
+    [$first] = array_column(shownMessages(), 'id');
+    $editor->call('save')->assertDispatched('close-notification', id: $first);
+    [$second] = array_column(shownMessages(), 'id');
+
+    expect($second)->not->toBe($first);
+});
 
 it('does not make somebody wait again after a long wait', function (string $message): void {
     $page = pageWithLiveWords();

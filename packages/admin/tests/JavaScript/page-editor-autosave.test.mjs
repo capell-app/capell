@@ -296,18 +296,23 @@ test('publishing again without typing puts the next message in the place of the 
 test('a message that something was not saved goes once that is no longer true', (t) => {
     const page = editor(t)
     const closed = () => page.closed
+    page.$wire.notSavedMessages = {
+        'words-not-kept': 'words-second',
+        'save-stopped': 'stopped-second',
+        'page-save-undone': 'undone-second',
+    }
     page.notKept(true)
     assert.deepEqual(closed(), [])
 
     // The words are kept as a draft now. That a page was not published is still true.
     page.notKept(false)
-    assert.deepEqual(closed(), ['words-not-kept'])
+    assert.deepEqual(closed(), ['words-second'])
 
     page.published({ text: 'Published' }, 'first')
     assert.deepEqual(closed().slice(1), [
-        'save-stopped',
-        'page-save-undone',
-        'words-not-kept',
+        'stopped-second',
+        'undone-second',
+        'words-second',
     ])
 })
 

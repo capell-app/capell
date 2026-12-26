@@ -12,6 +12,7 @@ use Closure;
 use Filament\Support\Components\Attributes\Unexposed;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
+use Livewire\Attributes\Locked;
 use Override;
 use Throwable;
 
@@ -23,6 +24,15 @@ use Throwable;
  */
 trait SavesAllOrNothing
 {
+    /**
+     * The last message of each kind that something was not saved. Each one has an id of its own: a closed message
+     * stays closed in the browser, so the next one with the same id could arrive without being seen.
+     *
+     * @var array<string, string>
+     */
+    #[Locked]
+    public array $notSavedMessages = [];
+
     private bool $isInsideOneSave = false;
 
     private bool $undoesThisSave = false;
@@ -35,6 +45,15 @@ trait SavesAllOrNothing
     private ?string $storedBefore = null;
 
     private ?string $storedBeforeUndoneSave = null;
+
+    /** When the form is shown again because its save was stopped, it remembers the message that says so. */
+    #[Unexposed]
+    public function hydrateSavesAllOrNothing(): void
+    {
+        foreach (StoppedSave::messageIds() as $kind => $id) {
+            $this->rememberNotSaved($kind, $id);
+        }
+    }
 
     #[Override]
     #[Unexposed]
@@ -68,6 +87,18 @@ trait SavesAllOrNothing
     public function storedBeforeUndoneSave(): ?string
     {
         return $this->storedBeforeUndoneSave;
+    }
+
+    /** A message that something was not saved takes the place of the last one of its kind. */
+    protected function rememberNotSaved(string $kind, string $id): void
+    {
+        $earlier = $this->notSavedMessages[$kind] ?? null;
+
+        if ($earlier !== null && $earlier !== $id) {
+            $this->dispatch('close-notification', id: $earlier);
+        }
+
+        $this->notSavedMessages[$kind] = $id;
     }
 
     /** Something this form does beside its save was undone by the database, all of it, so it can be done again. */
@@ -126,7 +157,10 @@ trait SavesAllOrNothing
             $this->hasCommittedSave = true;
             $this->storedBefore = null;
             // An earlier "Not saved" of this form stays until it is closed, and is not true any more.
-            $this->dispatch('close-notification', id: StoppedSave::MESSAGE);
+            if (isset($this->notSavedMessages[StoppedSave::MESSAGE])) {
+                $this->dispatch('close-notification', id: $this->notSavedMessages[StoppedSave::MESSAGE]);
+            }
+
             resolve(FilesOfOneSave::class)->finish();
         });
 

@@ -226,7 +226,10 @@ trait SharesPageDraft
                 $this->keepWords();
             }
 
-            Notification::make('page-save-undone')
+            $messageId = 'page-save-undone-' . Str::uuid();
+            $this->rememberNotSaved('page-save-undone', $messageId);
+
+            Notification::make($messageId)
                 ->warning()
                 ->title(__('capell-admin::message.save_undone'))
                 ->body(__('capell-admin::message.save_undone_body'))
