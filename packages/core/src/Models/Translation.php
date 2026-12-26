@@ -359,7 +359,7 @@ class Translation extends Model implements HasMedia, HasMediaContract, Userstamp
         $content = $this->content;
 
         if (! is_array($content)) {
-            return ExtractTextContentAction::run($content, decode: true);
+            return ExtractTextContentAction::run($content, decode: true, withoutSettings: true);
         }
 
         $contentValues = array_map(
@@ -373,6 +373,6 @@ class Translation extends Model implements HasMedia, HasMediaContract, Userstamp
             $content,
         );
 
-        return ExtractTextContentAction::run($contentValues, decode: true);
+        return ExtractTextContentAction::run($contentValues, decode: true, withoutSettings: true);
     }
 }

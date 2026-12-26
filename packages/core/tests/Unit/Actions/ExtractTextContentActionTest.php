@@ -136,3 +136,16 @@ it('makes the automatic description of a page from words, not from the settings 
     $translation->meta = ['description' => 'h2 on purpose'];
     expect($translation->meta_description)->toBe('h2 on purpose');
 });
+
+it('makes the automatic summary of a page from words, not from the settings of its blocks', function (): void {
+    $translation = new Translation;
+    $translation->content = json_encode([
+        ['type' => 'cards', 'data' => ['heading_level' => 'h2', 'heading' => 'Our stoves']],
+        ['type' => 'content', 'data' => ['content' => '<p>roses</p>']],
+    ], JSON_THROW_ON_ERROR);
+
+    expect($translation->summary)->toBe('Our stoves roses');
+
+    $translation->meta = ['summary' => 'h2 on purpose'];
+    expect($translation->summary)->toBe('h2 on purpose');
+});
