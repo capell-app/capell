@@ -14,7 +14,8 @@ use Lorisleiva\Actions\Concerns\AsObject;
  * Puts the finished stylesheets of the installed packages where a Vite build would put its own, so a site without
  * Node.js is styled. Pages and the admin read them through the same manifest, and a later build replaces them.
  *
- * A build that this action did not make is the site's own and is never touched.
+ * A build that this action did not make is the site's own and is never touched. A site with a lockfile builds its own
+ * styles, so an empty build directory, as in every new release directory, does not start using the finished ones.
  *
  * @method static bool run(bool $onlyRefresh = false)
  */
@@ -28,6 +29,9 @@ class PlaceFinishedStylesAction
 
     /** Laravel's own entries. A theme can link them, and a page fails when the manifest lacks one it links. */
     private const array APPLICATION_ENTRIES = ['resources/css/app.css', 'resources/js/app.js'];
+
+    /** A new Laravel application has none of these: the first install with Node.js writes one. */
+    private const array LOCKFILES = ['package-lock.json', 'pnpm-lock.yaml', 'yarn.lock', 'bun.lock', 'bun.lockb'];
 
     public function __construct(
         private readonly Filesystem $files,
@@ -47,11 +51,12 @@ class PlaceFinishedStylesAction
         }
 
         $placed = false;
+        $mayStart = ! $onlyRefresh && ! $this->siteBuildsItsOwn();
 
         foreach ($this->buildDirectories() as $directory => $entries) {
             $wanted = $entries === null ? $stylesheets : array_intersect_key($stylesheets, array_flip($entries));
             $manifest = $directory . '/manifest.json';
-            $mayPlace = $this->files->exists($manifest) ? $this->isFinished($directory) : ! $onlyRefresh;
+            $mayPlace = $this->files->exists($manifest) ? $this->isFinished($directory) : $mayStart;
 
             if ($wanted === []) {
                 continue;
@@ -75,6 +80,11 @@ class PlaceFinishedStylesAction
 
         return $this->files->isFile($manifest)
             && ($this->note($directory)['manifest'] ?? null) === hash('xxh128', $this->files->get($manifest));
+    }
+
+    private function siteBuildsItsOwn(): bool
+    {
+        return array_any(self::LOCKFILES, fn (string $lockfile): bool => $this->files->isFile(base_path($lockfile)));
     }
 
     /** @return array<string, list<string>|null> public directory => the entries it holds, null for all */

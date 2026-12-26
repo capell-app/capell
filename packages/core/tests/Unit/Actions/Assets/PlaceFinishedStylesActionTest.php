@@ -55,6 +55,19 @@ it('never touches a build of the site itself', function (bool $onlyRefresh): voi
         ->and(File::files(public_path('build/assets')))->toHaveCount(1);
 })->with(['install' => false, 'update' => true]);
 
+it('does not start using the finished styles on a site that builds its own', function (): void {
+    // Bug caught: a deploy into a new release directory that does not find npm went live without the site's own styles.
+    $lockfile = base_path('package-lock.json');
+    File::put($lockfile, '{}');
+
+    try {
+        expect(PlaceFinishedStylesAction::run())->toBeFalse()
+            ->and(File::exists(public_path('build/manifest.json')))->toBeFalse();
+    } finally {
+        File::delete($lockfile);
+    }
+});
+
 it('leaves a build the site made over the finished styles, even when the note is still there', function (): void {
     PlaceFinishedStylesAction::run();
     File::put(public_path('build/manifest.json'), '{"own":{"file":"assets/own.css"}}');

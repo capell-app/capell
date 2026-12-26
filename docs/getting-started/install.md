@@ -37,7 +37,7 @@ composer create-project laravel/laravel capell-site && cd capell-site && compose
 The install asks one question: your email. It then sets up everything else, including the site's styles.
 
 <a id="without-nodejs"></a>
-PHP and Composer are all it needs. Without Node.js, the site and its admin use the finished styles that come with Capell. They cover Capell's own themes and packages, and colours, fonts and logos you choose in Admin still apply. Install Node.js when you write CSS, JavaScript or templates of your own, then run `php artisan capell:frontend-after-install --apply` to build them.
+PHP and Composer are all it needs. Without Node.js, the site and its admin use the finished styles that come with Capell. They cover Capell's own themes and packages, except the React and Vue adapters, which need a build. Colours, fonts and logos you choose in Admin still apply. Install Node.js when you write CSS, JavaScript or templates of your own, then run `php artisan capell:frontend-after-install --apply` to build them.
 
 To use another database, or to stop between steps, run the parts yourself. Set `APP_URL` and the database, cache, session and queue values in `.env` before the last command:
 

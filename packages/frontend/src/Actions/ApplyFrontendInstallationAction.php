@@ -11,6 +11,7 @@ use Capell\Core\Support\Process\ProcessExecutionSupport;
 use Capell\Frontend\Data\Assets\FrontendDependencyPlanData;
 use Capell\Frontend\Enums\FrontendPackageManager;
 use Capell\Frontend\Exceptions\FrontendResourcePlanException;
+use Capell\Frontend\Support\Assets\FrontendViteInputRegistry;
 use Capell\Frontend\Support\Assets\PreviousViteBuild;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Process;
@@ -25,7 +26,10 @@ final class ApplyFrontendInstallationAction
 
     private const int PROCESS_TIMEOUT_SECONDS = 900;
 
-    public function __construct(private readonly Filesystem $files) {}
+    public function __construct(
+        private readonly Filesystem $files,
+        private readonly FrontendViteInputRegistry $viteInputs,
+    ) {}
 
     public function handle(FrontendDependencyPlanData $plan, bool $development = false, ?ProgressReporter $reporter = null): void
     {
@@ -67,9 +71,21 @@ final class ApplyFrontendInstallationAction
         $this->refreshStoredPages($reporter);
     }
 
-    /** False when the packages bring no finished styles, or the site has a build of its own, which is left as it is. */
+    /** False when the packages bring no finished styles or need a build, or when the site builds its own styles. */
     private function useFinishedStyles(FrontendPackageManager $manager, ?ProgressReporter $reporter): bool
     {
+        $needBuild = $this->viteInputs->all();
+
+        // A page that links one of these loses every stylesheet while the manifest lacks it.
+        if ($needBuild !== []) {
+            $reporter?->report((string) __('capell-core::install.finished_styles.needs_build', [
+                'manager' => $manager->value,
+                'files' => implode(', ', $needBuild),
+            ]));
+
+            return false;
+        }
+
         if (! PlaceFinishedStylesAction::run()) {
             $reporter?->report((string) __('capell-core::install.finished_styles.not_used', ['manager' => $manager->value]));
 

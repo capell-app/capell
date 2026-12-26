@@ -79,7 +79,8 @@ return [
     ],
     'finished_styles' => [
         'used' => ":manager is not installed, so this site uses the finished styles that come with Capell. To change a theme's own styles or scripts, install Node.js and run php artisan capell:frontend-after-install --apply.",
-        'not_used' => ':manager is not installed and this site has a build of its own, so its styles were left as they are. Run the build where Node.js is installed.',
+        'not_used' => ':manager is not installed and this site builds its own styles, so nothing was replaced. Run the build where Node.js is installed.',
+        'needs_build' => ':manager is not installed, and an extension brings files that need a build: :files. Install Node.js, or remove the extension.',
         'ready' => 'Styles and scripts are ready.',
     ],
     'simple' => [

@@ -197,8 +197,13 @@ it('applies the plan without asking for confirmation when apply is given in an i
     Process::assertRan(fn ($process): bool => $process->command === ['npm', 'run', 'build']);
 });
 
-it('uses the finished styles when the package manager is not installed, and says so', function (bool $ownBuild, int $exitCode, string $message): void {
+it('uses the finished styles when the package manager is not installed, and says so', function (bool $ownBuild, ?string $viteInput, int $exitCode, string $message): void {
     File::put($this->viteConfigPath, viteConfigWithCapellInputs());
+
+    if ($viteInput !== null) {
+        resolve(FrontendViteInputRegistry::class)->register($viteInput, 'vendor/stand-in');
+    }
+
     $manifest = public_path('build/manifest.json');
     $kept = File::exists(public_path('build')) ? public_path('build') . '-kept-by-test' : null;
     $kept === null || File::moveDirectory(public_path('build'), $kept);
@@ -215,7 +220,7 @@ it('uses the finished styles when the package manager is not installed, and says
     try {
         $exit = Artisan::call('capell:frontend-after-install', ['--no-interaction' => true, '--apply' => true]);
         $output = Artisan::output();
-        $written = File::get($manifest);
+        $written = File::exists($manifest) ? File::get($manifest) : '';
     } finally {
         putenv('PATH=' . $path);
         File::deleteDirectory(public_path('build'));
@@ -225,10 +230,11 @@ it('uses the finished styles when the package manager is not installed, and says
     expect($exit)->toBe($exitCode)
         ->and($output)->toContain($message)->not->toContain('run npm install')
         ->and(str_contains($written, '"own"'))->toBe($ownBuild)
-        ->and(str_contains($written, 'resources/css/capell/frontend.css'))->toBe(! $ownBuild);
+        ->and(str_contains($written, 'resources/css/capell/frontend.css'))->toBe($exitCode === 0);
 })->with([
-    'a site without a build' => [false, 0, 'npm is not installed, so this site uses the finished styles'],
-    'a site with its own build' => [true, 1, 'this site has a build of its own, so its styles were left as they are'],
+    'a site without a build' => [false, null, 0, 'npm is not installed, so this site uses the finished styles'],
+    'a site with its own build' => [true, null, 1, 'this site builds its own styles, so nothing was replaced'],
+    'an extension that needs a build' => [false, 'resources/js/stand-in.js', 1, 'an extension brings files that need a build: resources/js/stand-in.js'],
 ]);
 
 it('returns package-manager failure output unchanged and adds separate remediation', function (): void {
