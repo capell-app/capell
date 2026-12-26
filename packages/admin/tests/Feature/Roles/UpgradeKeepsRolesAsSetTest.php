@@ -11,11 +11,13 @@ use Capell\Admin\Data\Shield\RolePermissionChangeSetData;
 use Capell\Admin\Enums\PageEnum;
 use Capell\Admin\Enums\PermissionSyncMode;
 use Capell\Admin\Filament\Resources\Redirects\RedirectResource;
+use Capell\Admin\Support\Upgrade\RefreshAdminPanelUpgradeTask;
 use Capell\Admin\Tests\Fixtures\Models\RealSiteScopedAdminResourceUser as Person;
 use Capell\Admin\Tests\Fixtures\Permissions\AuthorWritingPermissions;
 use Capell\Admin\Tests\Fixtures\Permissions\DeclaredReportsPermissions;
 use Capell\Admin\Tests\Fixtures\Permissions\OrdersPermissions;
 use Capell\Core\Data\Permissions\AddedExtensionsData;
+use Capell\Core\Data\UpgradeContext;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Manifest\CapellManifestData;
@@ -348,6 +350,45 @@ it('gives a default of Capell once, also when it was taken away in code', functi
     upgradeKeepingRoles();
     expect(roleMay($role, $permission))->toBeTrue();
 })->with([['editor', 'page.rollback'], ['administrator', 'ManagePermissions:Site']])->with(['since an upgrade' => false, 'since the install' => true]);
+
+it('gives each default role its own permission again after the site lost it', function (string $role, string $permission): void {
+    upgradeKeepingRoles();
+    changeOnRolesScreen('editor', 'ViewAny:PageUrl', holds: false);
+    Permission::query()->whereIn('name', [$permission, 'ViewAny:PageUrl'])->delete();
+    resolve(PermissionRegistrar::class)->forgetCachedPermissions();
+
+    // As capell:upgrade does it: Shield makes the permissions of screens anew before Capell looks at the roles.
+    $upgrade = static function (): void {
+        resolve(RefreshAdminPanelUpgradeTask::class)->run(new UpgradeContext(composerVersions: [], ledgerVersions: [], appliedStepIds: []));
+        resolve(PermissionRegistrar::class)->forgetCachedPermissions();
+    };
+    $kept = static fn (): array => [
+        DB::table('role_has_permissions')->orderBy('role_id')->orderBy('permission_id')->get()->map(fn (object $row): array => (array) $row)->all(),
+        DB::table(TableName::resolve('admin_permission_default_role_grants'))->orderBy('id')->get()->map(fn (object $row): array => (array) $row)->all(),
+        Activity::query()->count(),
+    ];
+    $upgrade();
+
+    expect(roleMay($role, $permission))->toBeTrue()
+        ->and(roleMay('author', $permission))->toBeFalse()
+        ->and(roleMay('super_admin', $permission))->toBeTrue()
+        // What the owner took away on the Roles screen stays away.
+        ->and(roleMay('editor', 'ViewAny:PageUrl'))->toBeFalse();
+
+    // Given once: the next upgrade changes no role, no note and nothing in the log.
+    $afterFirst = $kept();
+    $upgrade();
+    expect($kept())->toBe($afterFirst);
+
+    // And what is taken away after that stays away.
+    Role::findByName($role, 'web')->revokePermissionTo($permission);
+    $upgrade();
+    expect(roleMay($role, $permission))->toBeFalse();
+})->with([
+    'Editor' => ['editor', 'page.rollback'],
+    'Administrator' => ['administrator', 'ManagePermissions:Site'],
+    'Administrator, made by Shield' => ['administrator', 'Delete:PageUrl'],
+]);
 
 it('leaves away what an owner took when the extension is added again', function (): void {
     changeOnRolesScreen('editor', 'Update:Order', holds: false);

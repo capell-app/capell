@@ -106,6 +106,25 @@ class GrantCapellDefaultRolePermissionsAction
         }
     }
 
+    /**
+     * Forgets the note for each of Capell's own permissions the site no longer has, before an upgrade makes them again.
+     * No role can hold those, and nobody took them from one role, so each default role is given its own once more.
+     */
+    public function forgetLostPermissions(): void
+    {
+        $table = TableName::resolve('admin_permission_default_role_grants');
+        $guard = (string) config('auth.defaults.guard', 'web');
+
+        if (! Schema::hasTable($table)) {
+            return;
+        }
+
+        $names = array_values(array_unique([...Arr::flatten($this->rolePermissionMap(PermissionSyncMode::Upgrade, $guard)), ...self::pageUrlPermissions()]));
+        $held = Permission::query()->where('guard_name', $guard)->whereIn('name', $names)->pluck('name')->all();
+
+        DB::table($table)->where('guard_name', $guard)->whereIn('permission', array_diff($names, $held))->delete();
+    }
+
     /** @return list<string> */
     private static function pageUrlPermissions(): array
     {

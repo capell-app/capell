@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Support\Upgrade;
 
+use Capell\Admin\Actions\GrantCapellDefaultRolePermissionsAction;
 use Capell\Admin\Actions\Shield\ResolveDefaultRolePermissionsAction;
 use Capell\Admin\Actions\SyncCapellPermissionsAction;
 use Capell\Admin\Enums\CapellPermission;
@@ -49,6 +50,8 @@ final readonly class RefreshAdminPanelUpgradeTask implements UpgradeTaskContract
 
         // An embedded install leaves the host's permission tables alone: Shield would write to them.
         if (! InstallMode::isEmbedded()) {
+            // Shield makes some of Capell's own permissions, so this looks at what the site has before that.
+            resolve(GrantCapellDefaultRolePermissionsAction::class)->forgetLostPermissions();
             $this->call('shield:generate', [
                 '--all' => true,
                 '--ignore-existing-policies' => true,
