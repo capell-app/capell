@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Core\Support\Translations;
 
+use Capell\Core\Actions\Translations\FingerprintTranslationFieldsAction;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Translation;
 use Illuminate\Database\Eloquent\Builder;
@@ -17,6 +18,19 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 final class ReferenceTranslation
 {
+    /** Stands beside the fingerprints of the fields: the language they were taken from. */
+    public const string LANGUAGE_KEY = 'language_id';
+
+    /**
+     * What a translation remembers of its source: the fingerprint of every field, and the language they are in.
+     *
+     * @return array<string, int|string>
+     */
+    public static function fingerprints(Translation $source): array
+    {
+        return [...FingerprintTranslationFieldsAction::run($source), self::LANGUAGE_KEY => (int) $source->language_id];
+    }
+
     /** The default language of the site a record belongs to, or null for a record without a site. */
     public static function siteLanguageId(Model $record): ?int
     {

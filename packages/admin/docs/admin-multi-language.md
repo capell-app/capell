@@ -130,7 +130,7 @@ Each badge carries a tooltip explaining what it does and does not mean.
 
 ### Needs another look
 
-A translation is measured against the row in the default language of its record's site, or of the installation where the record has no site or no row in that language (`ReferenceTranslation`). Saving a translation stores a fingerprint of every field of that row in `source_fingerprints`; a field whose fingerprint differs later has changed. A row without fingerprints is compared by `updated_at`.
+A translation is measured against the row in the default language of its record's site, or of the installation where the record has no site or no row in that language (`ReferenceTranslation`). Saving a translation stores a fingerprint of every field of that row in `source_fingerprints`; a field whose fingerprint differs later has changed. The language they were taken from is stored with them. A row without fingerprints, or with fingerprints of another language than the one it is measured against now, is compared by `updated_at`.
 
 `AcknowledgeTranslationSourceAction` stores the fingerprints without a save, for **I have checked it**. It takes the version the person was shown and records nothing when the source is a different one by then.
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Core\Actions\Translations;
 
 use Capell\Core\Models\Translation;
+use Capell\Core\Support\Translations\ReferenceTranslation;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 
@@ -34,6 +35,6 @@ final class RecordTranslationSourceFingerprintsAction
             return;
         }
 
-        $translation->setAttribute('source_fingerprints', FingerprintTranslationFieldsAction::run($default));
+        $translation->setAttribute('source_fingerprints', ReferenceTranslation::fingerprints($default));
     }
 }

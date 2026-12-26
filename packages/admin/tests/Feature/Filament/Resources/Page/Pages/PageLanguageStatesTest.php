@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Filament\Resources\Pages\Pages\ListPages;
+use Capell\Core\Actions\Translations\ResolveChangedSourceFieldsAction;
 use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
@@ -53,6 +54,19 @@ function listedLanguageStates(): array
     preg_match_all('~data-translation-status="([^"]*)"~', (string) $html, $states);
 
     return $states[1];
+}
+
+/** @return list<array<array-key, mixed>> what the buttons of an action on the edit page send when somebody clicks them */
+function sentByButtons(Page $page, string $action): array
+{
+    $html = (string) Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->html();
+    preg_match_all(sprintf('~wire:click="mountAction\\(\'%s\', (.+?), JSON\\.parse\\(\'[^\']*form\\.translations[^\']*\'\\)\\)"~', $action), $html, $clicks);
+
+    return array_map(static function (string $sent): array {
+        $json = str(html_entity_decode($sent))->after("JSON.parse('")->beforeLast("')")->replace('\\u0022', '"')->toString();
+
+        return (array) json_decode($json, true, flags: JSON_THROW_ON_ERROR);
+    }, $clicks[1]);
 }
 
 it('shows the state of each language in the Pages list', function (?string $englishTitle, bool $germanChanges, string $state): void {
@@ -125,6 +139,21 @@ it('asks the database no more for a longer list', function (): void {
     expect($queries())->toBe($short);
 });
 
+it('says with each button which language it is for', function (): void {
+    $french = Language::factory()->createOne(['name' => 'Français', 'code' => 'fr', 'default' => false, 'order' => 3]);
+    $this->site->translations()->save(Translation::factory()->language($french)->make(['title' => 'Site']));
+    $wanted = array_map(static fn (Language $language): array => ['language_id' => $language->getKey()], [$this->english, $french]);
+
+    // Once in the menu of the tabs and once under them.
+    expect(sentByButtons(languageStatePage(null), 'add'))->toEqualCanonicalizing([...$wanted, ...$wanted]);
+
+    $page = languageStatePage('Menu');
+    changeGermanTitle($page, 'Unsere Speisekarte');
+    $english = $page->translations()->where('language_id', $this->english->getKey())->firstOrFail();
+
+    expect(sentByButtons($page, 'markChecked'))->toBe([['item' => 'record-' . $english->getKey()]]);
+});
+
 it('closes a language with "I have checked it" and opens it again on the next change', function (): void {
     $page = languageStatePage('Menu');
     changeGermanTitle($page, 'Unsere Speisekarte');
@@ -158,4 +187,39 @@ it('keeps a language open when the source changes while the person looks at it',
         ->assertNotified(__('capell-admin::translation_review.changed_meanwhile', ['source' => 'Deutsch']));
 
     expect(listedLanguageStates())->toBe(['done', 'needs_update']);
+});
+
+it('does not call a switched-off language missing, and lists a page with words in a deleted one', function (): void {
+    $welsh = Language::factory()->createOne(['name' => 'Cymraeg', 'code' => 'cy', 'default' => false]);
+    $french = Language::factory()->createOne(['name' => 'Français', 'code' => 'fr', 'default' => false, 'status' => false]);
+    $this->site->translations()->save(Translation::factory()->language($french)->make(['title' => 'Site']));
+    $page = languageStatePage('Menu');
+    Translation::factory()->translatable($page)->language($welsh)->createOne(['title' => 'Bwydlen', 'content' => null, 'meta' => null]);
+    $welsh->delete();
+
+    expect(listedLanguageStates())->toBe(['done', 'done']);
+});
+
+it('counts languages written in one save as written together, whichever tab is saved first', function (): void {
+    // The installation's default language has the first tab, and is saved before the German text it is measured against.
+    $page = languageStatePage('Menu');
+    $page->translations()->get()->each(
+        static fn (Translation $translation): bool => $translation->update(['meta' => ['slug' => 'menu-' . $translation->language_id]]),
+    );
+    $keys = $page->translations()->get()->mapWithKeys(
+        static fn (Translation $translation): array => [$translation->language_id => 'record-' . $translation->getKey()],
+    );
+
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->set('data.translations.' . $keys[$this->german->getKey()] . '.title', 'Unsere Speisekarte')
+        ->set('data.translations.' . $keys[$this->english->getKey()] . '.title', 'Our menu')
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    $english = $page->translations()->where('language_id', $this->english->getKey())->firstOrFail();
+    $german = $page->translations()->where('language_id', $this->german->getKey())->firstOrFail();
+
+    expect($english->title)->toBe('Our menu')
+        ->and($german->title)->toBe('Unsere Speisekarte')
+        ->and(ResolveChangedSourceFieldsAction::run($english, $german))->toBe([]);
 });

@@ -100,7 +100,7 @@ Saving the translation clears it. When the translation is right as it is, choose
 
 Three tools help you work through a backlog.
 
-**The Languages column.** On **Admin → Pages**, switch on the **Languages** column. It shows a flag for each language of the page's site: plain when it is done, with an amber ring when it is incomplete, copied or needs another look, and faded with a dashed line when the page is missing in that language. Point at a flag to read its state. The edit page names the missing languages under the tabs, each with a button that adds it.
+**The Languages column.** On **Admin → Pages**, the **Languages** column is there as soon as a site has a second language; the column menu switches it off. It shows a flag for each language of the page's site: plain when it is done, with an amber ring when it is incomplete, copied or needs another look, and faded with a dashed line when the page is missing in that language. Point at a flag to read its state. The edit page names the missing languages under the tabs, each with a button that adds it.
 
 **The untranslated filter.** On **Admin → Pages**, the **Untranslated into** filter takes a language and shows pages that have no usable translation for it — either no translation row at all, or a row with both an empty title and empty content.
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Core\Actions\Translations;
 
 use Capell\Core\Models\Translation;
+use Capell\Core\Support\Translations\ReferenceTranslation;
 use Illuminate\Support\Facades\DB;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
@@ -43,7 +44,7 @@ final class AcknowledgeTranslationSourceAction
                 return false;
             }
 
-            $translation->setAttribute('source_fingerprints', FingerprintTranslationFieldsAction::run($source));
+            $translation->setAttribute('source_fingerprints', ReferenceTranslation::fingerprints($source));
 
             Translation::query()->whereKey($translation->getKey())->toBase()
                 ->update(['source_fingerprints' => $translation->getAttributes()['source_fingerprints']]);

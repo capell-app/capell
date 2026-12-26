@@ -16,7 +16,7 @@ return [
     'no_pages_heading' => 'No pages yet',
     'no_pages_body' => 'Pages you create on this site appear here with their status in each language.',
     'status_done' => 'Done',
-    'status_done_info' => 'Translated, and nothing has changed in the default language since it was saved.',
+    'status_done_info' => 'Translated, and nothing has changed in the default language since it was last saved or checked.',
     'status_needs_update' => 'Needs another look',
     'status_needs_update_info' => 'The default language changed after this translation was last saved or checked. See whether it needs the same change.',
     'status_copied' => 'Copied',

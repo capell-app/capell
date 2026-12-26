@@ -54,7 +54,8 @@ final class ResolveTranslationBoardStatusAction
 
     /**
      * An editor saves an emptied text as an empty paragraph, and a title can be a single space: neither is a
-     * translation. A title or a text that the default language has and this one lacks leaves it unfinished.
+     * translation, and neither are the settings of a block without words. A title or a text that the default
+     * language has and this one lacks leaves it unfinished.
      */
     private function hasWords(Translation $translation, ?Translation $defaultTranslation): bool
     {
@@ -80,7 +81,7 @@ final class ResolveTranslationBoardStatusAction
         $value = $translation->getAttribute($attribute);
 
         return (is_string($value) || is_array($value))
-            && preg_match('~[^\s\p{Z}\p{C}]~u', (string) ExtractTextContentAction::run($value, decode: true)) === 1;
+            && preg_match('~[^\s\p{Z}\p{C}]~u', (string) ExtractTextContentAction::run($value, decode: true, withoutSettings: true)) === 1;
     }
 
     private function isOutdated(Translation $translation, Translation $defaultTranslation): bool

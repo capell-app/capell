@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Capell\Core\Actions\Translations\AcknowledgeTranslationSourceAction;
+use Capell\Core\Actions\Translations\FingerprintTranslationFieldsAction;
 use Capell\Core\Actions\Translations\ResolveChangedSourceFieldsAction;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
@@ -65,4 +66,23 @@ it('keeps a translation open when the source changed between the look and the cl
 
     expect(AcknowledgeTranslationSourceAction::run($translation->refresh(), $seen))->toBeFalse()
         ->and(ResolveChangedSourceFieldsAction::run($translation->refresh(), $source->refresh()))->toBe(['title']);
+});
+
+it('does not call a translation outdated because it was measured against another language before', function (): void {
+    [$source, $english] = acknowledgedTranslations();
+    $french = Translation::factory()->translatable($source->translatable)->language(Language::factory()->createOne(['default' => false]))
+        ->createOne(['title' => 'Carte', 'content' => null, 'meta' => null]);
+
+    // As an earlier version stored it: the fields of the installation's default language, without naming the language.
+    Translation::query()->whereKey($french->getKey())->toBase()
+        ->update(['source_fingerprints' => json_encode(FingerprintTranslationFieldsAction::run($english->refresh()), JSON_THROW_ON_ERROR)]);
+
+    expect(ResolveChangedSourceFieldsAction::run($french->refresh(), $source->refresh()))->toBeNull()
+        ->and(ResolveChangedSourceFieldsAction::run($french, $english))->toBe([]);
+
+    // The site is written in French first from now on: what was remembered of the German text says nothing about that.
+    $english->update(['title' => 'Our menu']);
+
+    expect(ResolveChangedSourceFieldsAction::run($english->refresh(), $source))->toBe([])
+        ->and(ResolveChangedSourceFieldsAction::run($english, $french))->toBeNull();
 });

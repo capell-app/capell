@@ -37,8 +37,15 @@ final class BuildLanguageStatusesAction
         $statuses = [];
 
         foreach ($translations as $translation) {
+            $language = $translation->getRelationValue('language');
+
+            // The words of a deleted language stay stored, and there is nothing left to name them by.
+            if (! $language instanceof Language) {
+                continue;
+            }
+
             $statuses[] = $this->status(
-                $translation->language,
+                $language,
                 $reference instanceof Translation ? ResolveTranslationBoardStatusAction::run($translation, $reference) : null,
             );
         }
@@ -50,6 +57,8 @@ final class BuildLanguageStatusesAction
         /** @var Collection<int, Language> $missing */
         $missing = $site->getRelation('languages')
             ->unique('id')
+            // A language that is switched off is not offered on the edit page either.
+            ->where('status', true)
             ->whereNotIn('id', $translations->pluck('language_id')->all())
             ->sortBy([['order', 'asc'], ['name', 'asc']]);
 

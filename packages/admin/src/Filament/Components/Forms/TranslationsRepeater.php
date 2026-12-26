@@ -20,6 +20,7 @@ use Capell\Admin\Support\Loader\LanguageLoader;
 use Capell\Core\Actions\Content\ExtractTextContentAction;
 use Capell\Core\Actions\Translations\AcknowledgeTranslationSourceAction;
 use Capell\Core\Actions\Translations\ResolveChangedSourceFieldsAction;
+use Capell\Core\Actions\Translations\ResolveDefaultTranslationAction;
 use Capell\Core\Enums\ContentStructure;
 use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Contracts\Blueprintable;
@@ -187,7 +188,7 @@ class TranslationsRepeater extends RepeaterTabs
 
         $action = $this->getAction('markChecked');
 
-        return $action instanceof Action && $action->isVisible() ? (clone $action)->arguments(['item' => $itemKey]) : null;
+        return $action instanceof Action && $action->isVisible() ? $action(['item' => $itemKey]) : null;
     }
 
     /**
@@ -307,6 +308,8 @@ class TranslationsRepeater extends RepeaterTabs
                     throw_unless($savedTranslation instanceof Translation, RuntimeException::class, 'The saved translation is missing.');
                     $this->saveRestoredTranslationRelationships($item, $savedTranslation);
                 }
+
+                $this->recordSourcesOfWrittenTranslations();
             });
         } catch (Throwable $throwable) {
             $this->state($originalState);
@@ -715,6 +718,32 @@ class TranslationsRepeater extends RepeaterTabs
     private function saveRestoredTranslationRelationships(Schema $item, Translation $translation): void
     {
         $item->model($translation)->saveRelationships();
+    }
+
+    /**
+     * The tabs are saved one after the other, and the source can come last. Languages written in one save belong
+     * together, so each of them has caught up with the source as that save left it.
+     */
+    private function recordSourcesOfWrittenTranslations(): void
+    {
+        $record = $this->getRecord();
+        $translations = $record instanceof Model ? ($record->getRelations()['translations'] ?? null) : null;
+
+        foreach (is_iterable($translations) ? $translations : [] as $translation) {
+            if (! $translation instanceof Translation) {
+                continue;
+            }
+
+            if (! $translation->wasRecentlyCreated && ! $translation->wasChanged(['title', 'content', 'meta'])) {
+                continue;
+            }
+
+            $source = ResolveDefaultTranslationAction::run($translation);
+
+            if ($source instanceof Translation) {
+                AcknowledgeTranslationSourceAction::run($translation, AcknowledgeTranslationSourceAction::version($source));
+            }
+        }
     }
 
     private function savedTranslation(string|int $itemKey): ?Translation
