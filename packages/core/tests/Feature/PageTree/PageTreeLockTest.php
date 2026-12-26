@@ -89,3 +89,13 @@ it('takes its turn before it reads the tree, and only when a page gets a new pla
         ->and($reads)->toBeGreaterThan($turn)
         ->and(array_filter($saving, static fn (string $query): bool => str_contains($query, $lock)))->toBe([]);
 });
+
+it('says somebody else is saving in words that fit a page and a section alike', function (string $locale, string $notSaved, string $pages): void {
+    app()->setLocale($locale);
+
+    expect((new PageTreeBusyException)->getMessage())->toContain($notSaved)
+        ->not->toContain($pages);
+})->with([
+    'English' => ['en', 'this was not saved', 'pages'],
+    'German' => ['de', 'nicht gespeichert', 'Seiten'],
+]);

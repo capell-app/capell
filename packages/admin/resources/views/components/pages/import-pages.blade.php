@@ -82,8 +82,8 @@
                                     {{ $reviewRow['primary_url'] ?? '—' }}
                                 </td>
                                 <td class="px-3 py-2 text-sm">
-                                    {{ $reviewRow['site_ref'] ?? '—' }}
-                                    @if (! empty($reviewRow['resolved_site_id']))
+                                    {{ $reviewRow['site_name'] ?? $reviewRow['site_ref'] ?? '—' }}
+                                    @if (empty($reviewRow['site_name']) && ! empty($reviewRow['resolved_site_id']))
                                         <span class="text-xs text-gray-500">
                                             #{{ $reviewRow['resolved_site_id'] }}
                                         </span>
