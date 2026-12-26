@@ -356,11 +356,13 @@ use Capell\Core\Models\SiteDomain;
 use Capell\Core\Models\Theme;
 use Capell\Core\Providers\CapellServiceProvider;
 use Capell\Core\Settings\CoreSettings;
+use Capell\Core\Support\Assets\FinishedStylesheetRegistry;
 use Capell\Core\Support\Cache\AfterSave;
 use Capell\Core\Support\Extensions\ExtensionContributionReceiptContext;
 use Capell\Core\Support\Extensions\ExtensionContributionReceiptRegistry;
 use Capell\Core\Support\Extensions\ExtensionOrderingAudit;
 use Capell\Core\Support\Extensions\ExtensionPosition;
+use Capell\Core\Support\Install\FilamentThemeViteConfig;
 use Capell\Core\Support\Packages\AbstractPackageServiceProvider;
 use Capell\Core\Support\Packages\InstalledRuntimeLifecycle;
 use Capell\Core\Support\Packages\PackageSurfaceRegistrar;
@@ -973,6 +975,8 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         $publishDirectory = realpath(__DIR__ . '/../../publishes');
 
         throw_if($publishDirectory === false, RuntimeException::class, 'Publish directory not found.');
+
+        $this->app->make(FinishedStylesheetRegistry::class)->register(FilamentThemeViteConfig::THEME_PATH, $publishDirectory . '/styles/admin-theme.css');
 
         // A fresh host panel gains the plugin after its install-time asset copy.
         // Register request-loaded assets here so publication does not depend on

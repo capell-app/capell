@@ -64,7 +64,7 @@ composer require capell-app/capell
 php artisan capell:install
 ```
 
-The install asks only for your email, then sets up everything else. It ends with the site link and a sign-in link, which opens **Set up your site**: there you name the site and say what it is for. It needs PHP 8.4+, Node.js 20.19+ or 22.12+, and a database Laravel can reach. On an application you already run, back up the database first and see [Existing Laravel applications](docs/getting-started/install-matrix.md#existing-laravel-applications).
+The install asks only for your email, then sets up everything else. It ends with the site link and a sign-in link, which opens **Set up your site**: there you name the site and say what it is for. It needs PHP 8.4+, Composer and a database Laravel can reach; SQLite is enough. Node.js 20.19+ or 22.12+ is needed only to build styles and scripts of your own. On an application you already run, back up the database first and see [Existing Laravel applications](docs/getting-started/install-matrix.md#existing-laravel-applications).
 
 [Open the guided demo](https://capell.app/demo) · [Try a disposable demo locally](docs/getting-started/install-matrix.md#try-the-demo) · [Create your first page](docs/getting-started/create-your-first-page.md) · [Add a custom page field](docs/getting-started/add-a-custom-page-field.md) · [Documentation](docs/README.md)
 
@@ -157,7 +157,7 @@ Read these before production:
 | Laravel  | 13.x                                                          |
 | Filament | 5.12.1+ (`^5.12.1`)                                           |
 | Database | MySQL 8+, MariaDB 10.5+, PostgreSQL 16+, or SQLite            |
-| Node.js  | 20.19+ or 22.12+                                              |
+| Node.js  | Optional, for your own styles and scripts: 20.19+ or 22.12+   |
 | Composer | 2.7+                                                          |
 | Runtime  | PHP-FPM or Laravel Octane (Swoole, RoadRunner, or FrankenPHP) |
 

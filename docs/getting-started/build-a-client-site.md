@@ -4,7 +4,7 @@ This guide takes a new Laravel project to a branded Capell site with a custom pa
 
 ## Before you start
 
-You need PHP 8.4+, Composer, Node.js 20.19+ or 22.12+, and SQLite. [Install Capell](install.md#requirements) lists the full requirements.
+You need PHP 8.4+, Composer and SQLite, and Node.js 20.19+ or 22.12+ to build your own templates. [Install Capell](install.md#requirements) lists the full requirements.
 
 ## 1. Create the project
 

@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace Capell\Core\Actions;
 
+use Capell\Core\Actions\Assets\PlaceFinishedStylesAction;
 use Illuminate\Contracts\Process\ProcessResult;
 use Illuminate\Support\Facades\Process;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 use RuntimeException;
+use Symfony\Component\Process\ExecutableFinder;
 
 class RunNpmBuildAction
 {
@@ -20,6 +22,11 @@ class RunNpmBuildAction
     public function handle(bool $isDev = false): void
     {
         $this->ensureNpmHost();
+
+        if (! $isDev && new ExecutableFinder()->find('npm') === null && PlaceFinishedStylesAction::run()) {
+            return;
+        }
+
         $installResult = $this->runCommand('npm install');
         if (! $installResult->successful()) {
             $this->throwBuildFailedException($installResult);

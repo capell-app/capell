@@ -197,6 +197,40 @@ it('applies the plan without asking for confirmation when apply is given in an i
     Process::assertRan(fn ($process): bool => $process->command === ['npm', 'run', 'build']);
 });
 
+it('uses the finished styles when the package manager is not installed, and says so', function (bool $ownBuild, int $exitCode, string $message): void {
+    File::put($this->viteConfigPath, viteConfigWithCapellInputs());
+    $manifest = public_path('build/manifest.json');
+    $kept = File::exists(public_path('build')) ? public_path('build') . '-kept-by-test' : null;
+    $kept === null || File::moveDirectory(public_path('build'), $kept);
+
+    if ($ownBuild) {
+        File::ensureDirectoryExists(dirname($manifest));
+        File::put($manifest, '{"own":{"file":"own.css"}}');
+    }
+
+    Process::fake(['*' => Process::result(errorOutput: 'npm: not found', exitCode: 127)]);
+    $path = getenv('PATH');
+    putenv('PATH=' . storage_path('framework'));
+
+    try {
+        $exit = Artisan::call('capell:frontend-after-install', ['--no-interaction' => true, '--apply' => true]);
+        $output = Artisan::output();
+        $written = File::get($manifest);
+    } finally {
+        putenv('PATH=' . $path);
+        File::deleteDirectory(public_path('build'));
+        $kept === null || File::moveDirectory($kept, public_path('build'));
+    }
+
+    expect($exit)->toBe($exitCode)
+        ->and($output)->toContain($message)->not->toContain('run npm install')
+        ->and(str_contains($written, '"own"'))->toBe($ownBuild)
+        ->and(str_contains($written, 'resources/css/capell/frontend.css'))->toBe(! $ownBuild);
+})->with([
+    'a site without a build' => [false, 0, 'npm is not installed, so this site uses the finished styles'],
+    'a site with its own build' => [true, 1, 'this site has a build of its own, so its styles were left as they are'],
+]);
+
 it('returns package-manager failure output unchanged and adds separate remediation', function (): void {
     File::put($this->viteConfigPath, viteConfigWithCapellInputs());
     resolve(FrontendPackageDependencyRegistry::class)->register(new FrontendPackageDependencyData('swiper', '^12.0.0', FrontendPackageDependencyType::Runtime, 'capell-app/gallery'));

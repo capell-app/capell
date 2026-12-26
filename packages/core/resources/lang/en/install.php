@@ -77,6 +77,11 @@ return [
         'inspect' => 'Review the remaining work with :command. Resolve the failed step before rerunning installation; do not repeat --force or demo setup on a partial installation.',
         'build_failed' => 'Frontend dependency installation or build failed.',
     ],
+    'finished_styles' => [
+        'used' => ":manager is not installed, so this site uses the finished styles that come with Capell. To change a theme's own styles or scripts, install Node.js and run php artisan capell:frontend-after-install --apply.",
+        'not_used' => ':manager is not installed and this site has a build of its own, so its styles were left as they are. Run the build where Node.js is installed.',
+        'ready' => 'Styles and scripts are ready.',
+    ],
     'simple' => [
         'app_url_manual' => 'Set APP_URL=:url in your environment: this application has no .env file to update.',
         'app_url_change' => 'Set APP_URL=:url after confirmation',
@@ -239,7 +244,7 @@ return [
         'homepage_kept' => 'Keep your own home page: routes/web.php has a route for / and it is not changed',
         'homepage_welcome' => "Replace Laravel's welcome page: its route in routes/web.php is removed and Capell serves the home page",
         'package_cache' => 'Refresh package discovery cache',
-        'build_assets' => 'Install frontend dependencies and build assets',
+        'build_assets' => 'Build the styles and scripts, or use the finished ones when Node.js is not installed',
         'sitemap' => 'Generate sitemap',
         'tooling_selected' => 'Ensure Laravel Boost and Capell Agent Bridge are installed',
         'database_fresh' => 'DELETE ALL TABLES AND DATA, then reinstall',

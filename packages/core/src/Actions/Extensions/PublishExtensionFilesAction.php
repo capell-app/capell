@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Core\Actions\Extensions;
 
+use Capell\Core\Actions\Assets\PlaceFinishedStylesAction;
 use Capell\Core\Contracts\AdminExtensionFiles;
 use Capell\Core\Support\Extensions\ExtensionFileList;
 use Illuminate\Contracts\Foundation\Application;
@@ -62,6 +63,13 @@ final class PublishExtensionFilesAction
             } catch (Throwable $throwable) {
                 $failed['admin'] = $throwable->getMessage();
             }
+        }
+
+        // A site without Node.js gets the styles of the release it now runs. One with its own build keeps that build.
+        try {
+            PlaceFinishedStylesAction::run(onlyRefresh: true);
+        } catch (Throwable $throwable) {
+            $failed['styles'] = $throwable->getMessage();
         }
 
         $this->list->note($list);

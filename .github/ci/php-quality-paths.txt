@@ -1,6 +1,10 @@
 tests/**/*.php
 packages/**/*.php
 packages/**/composer.json
+packages/*/resources/css/**
+packages/*/publishes/styles/**
+package-lock.json
+scripts/build-finished-styles.mjs
 composer.json
 composer.lock
 *.md
