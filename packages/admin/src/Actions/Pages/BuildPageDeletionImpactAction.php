@@ -161,7 +161,7 @@ final class BuildPageDeletionImpactAction
      */
     private function redirectCount(array $pages): int
     {
-        return $pages === [] ? 0 : PageUrl::query()
+        return $pages === [] ? 0 : SiteAccess::current()->query(PageUrl::class)
             ->redirects()
             ->where('pageable_type', $pages[0]->getMorphClass())
             ->whereIn('pageable_id', array_map(static fn (Model $page): int => (int) $page->getKey(), $pages))
