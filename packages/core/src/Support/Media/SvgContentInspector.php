@@ -50,6 +50,11 @@ final class SvgContentInspector
             return false;
         }
 
+        // XML itself names five characters. SVG files are checked the way a browser reads them.
+        if (preg_match('/&(?!(?:amp|lt|gt|quot|apos);)[^\s&;#<>"\']++;/', $contents) !== 0) {
+            return false;
+        }
+
         $document = new DOMDocument;
         $previous = libxml_use_internal_errors(true);
         try {

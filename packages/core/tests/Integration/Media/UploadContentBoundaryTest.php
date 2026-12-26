@@ -68,7 +68,21 @@ it('checks SVG files the way a browser reads them', function (string $svg, bool 
     'style' => ['<svg xmlns="http://www.w3.org/2000/svg"><rect width="1" height="1" style="fill:url(/a.svg#b)"/></svg>', false],
     'style, written another way' => ['<svg xmlns="http://www.w3.org/2000/svg"><rect width="1" height="1" style="fill:\\75 rl(https://example.com/a.svg#b)"/></svg>', false],
     'style sheet, written another way' => ['<svg xmlns="http://www.w3.org/2000/svg"><style>@\\69mport "https://example.com/a.css";</style></svg>', false],
+    'named character' => ['<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd"><svg xmlns="http://www.w3.org/2000/svg" aria-label="Capell &copy; 2026"><rect width="1" height="1"/></svg>', false],
+    'usual characters' => ['<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd"><svg xmlns="http://www.w3.org/2000/svg" aria-label="Bed &amp; Breakfast &#169; 2026"><rect width="1" height="1"/></svg>', true],
     'path of the file on a computer' => ['<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:export-filename="C:\\40\\logo (1).png"><rect width="1" height="1"/></svg>', true],
+]);
+
+it('says that a font or picture has to be in the SVG file', function (string $locale, string $words): void {
+    app()->setLocale($locale);
+    $svg = '<svg xmlns="http://www.w3.org/2000/svg"><rect width="1" height="1" fill="url(https://example.com/a.svg#b)"/></svg>';
+
+    expect(resolve(UploadContentPolicy::class)->refusalForUpload(UploadedFile::fake()->createWithContent('logo.svg', $svg))?->getMessage())
+        ->toContain('logo.svg')
+        ->toContain($words);
+})->with([
+    'English' => ['en', 'a font or picture that is not in the file'],
+    'German' => ['de', 'eine Schrift oder ein Bild, das nicht in der Datei liegt'],
 ]);
 
 it('accepts a design-tool SVG that is only a drawing', function (): void {

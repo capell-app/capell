@@ -74,8 +74,10 @@ it('accepts a real temporary upload through both adapters', function (bool $medi
     Storage::fake('local');
     config()->set('livewire.temporary_file_upload.disk', 'local');
     // Livewire embeds the client file name in every temporary upload name.
-    $name = TemporaryUploadedFile::generateHashNameWithOriginalNameEmbedded(UploadedFile::fake()->create('security-upload.txt'));
-    Storage::disk('local')->put('livewire-tmp/' . $name, 'Uploaded content');
+    // A picture box takes pictures only.
+    $upload = $media ? UploadedFile::fake()->image('security-upload.jpg') : UploadedFile::fake()->createWithContent('security-upload.txt', 'Uploaded content');
+    $name = TemporaryUploadedFile::generateHashNameWithOriginalNameEmbedded($upload);
+    Storage::disk('local')->put('livewire-tmp/' . $name, (string) $upload->getContent());
     $temporary = new TemporaryUploadedFile($name, 'local');
     $field = $media ? MediaLibraryFileUpload::make('image') : FileUpload::make('icon');
     Schema::make(Livewire::make())->components([$field])->getFlatComponents();
