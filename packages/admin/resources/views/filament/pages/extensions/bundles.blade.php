@@ -7,6 +7,7 @@
     <x-filament::section
         :heading="__('capell-admin::generic.extension_bundles_heading')"
         collapsible
+        collapsed
         compact
         data-capell-extension-bundles
     >

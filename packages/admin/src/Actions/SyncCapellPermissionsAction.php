@@ -38,6 +38,10 @@ class SyncCapellPermissionsAction
             return null;
         }
 
+        if ($mode === PermissionSyncMode::Upgrade) {
+            resolve(GrantCapellDefaultRolePermissionsAction::class)->forgetLostPermissions();
+        }
+
         $declared = ResolveDeclaredPermissionsAction::run();
         $declaredKeys = array_values(array_unique(array_merge(...array_map(
             static fn (PermissionSetData $set): array => $set->keys(),
@@ -84,6 +88,7 @@ class SyncCapellPermissionsAction
 
         if ($mode === PermissionSyncMode::Install) {
             SeedDefaultRolesAction::run();
+            resolve(GrantCapellDefaultRolePermissionsAction::class)->recordGiven();
         }
 
         if ($mode === PermissionSyncMode::Upgrade) {

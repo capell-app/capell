@@ -44,6 +44,14 @@ it('offers bundles above the single extensions, each with what it gives the owne
         ->assertSee('Add bundle');
 });
 
+it('keeps the bundles closed at first, so the list of extensions starts near the top', function (): void {
+    $html = Livewire::test(ExtensionsPage::class)->assertSee('Start with a bundle')->html();
+    preg_match('/<section[^>]*data-capell-extension-bundles[^>]*>/s', $html, $block);
+    preg_match('/isCollapsed:\s*(true|false)/', $block[0] ?? '', $collapsed);
+
+    expect($collapsed[1] ?? 'no block')->toBe('true');
+});
+
 it('keeps the commands for packages this site does not have closed until someone asks for them', function (): void {
     $html = Livewire::test(ExtensionsPage::class)
         ->assertSuccessful()

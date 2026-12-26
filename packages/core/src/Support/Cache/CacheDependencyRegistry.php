@@ -10,10 +10,12 @@ use Capell\Core\Support\Registries\AbstractKeyedRegistry;
 
 /**
  * The cache keys and wildcard patterns a package's public output depends on, per
- * model class. A package declares them here while booting, from any provider
- * bucket, without depending on Frontend; Frontend's cache invalidation reads
- * these declarations when the model changes. A pattern containing `*` is retired
- * by generation, any other entry is forgotten as an exact key.
+ * model class. A package declares them here while booting, from a `runtime`
+ * provider, without depending on Frontend: a stored key counts the patterns its
+ * process knows, so every process has to know the same ones. Frontend's cache
+ * invalidation reads these declarations when the model changes. A pattern
+ * containing `*` is retired by generation, any other entry is forgotten as an
+ * exact key.
  *
  * @experimental
  *
