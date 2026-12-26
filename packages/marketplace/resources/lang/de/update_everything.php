@@ -29,6 +29,8 @@ return [
     'went_back_body' => 'Die alten Versionen sind zurück, die Datenbank wurde nicht geändert, und die Website ist offen.',
     'closed_title' => 'Die Aktualisierung ist stehen geblieben, und die Website ist geschlossen',
     'closed_body' => 'Besucher sehen einen Hinweis, bis das hier erledigt ist.',
+    'opened_title' => 'Die Website ist wieder geöffnet',
+    'opened_body' => 'Jemand hat sie auf dem Server geöffnet. Die Aktualisierung ist nicht fertig geworden.',
     'step_waiting' => 'wartet',
     'step_now' => 'jetzt',
     'step_done' => 'fertig',

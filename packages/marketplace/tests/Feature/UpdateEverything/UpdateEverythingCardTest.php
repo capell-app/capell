@@ -150,6 +150,22 @@ it('offers another try when the old versions could not be put back', function ()
     expect($this->site->run()->continueRequested)->toBeTrue();
 });
 
+it('says that the site is open once somebody has put the old versions back on the server', function (): void {
+    $this->site->stored(UpdateEverythingStatus::Closed, [
+        'stage' => UpdateEverythingStage::Composer,
+        'reason' => 'could_not_go_back',
+        'command' => 'composer install && php artisan up',
+    ]);
+
+    updateCard()
+        ->assertSee(updateText('opened_title'))
+        ->assertSee(updateText('opened_body'))
+        ->assertDontSee(updateText('closed_title'))
+        ->assertDontSee(updateText('closed_body'))
+        ->assertDontSee('composer install && php artisan up')
+        ->assertSeeHtml('wire:click="clear"');
+});
+
 it('gives the progress to people with the right only, and never a secret', function (): void {
     $this->site->stored(UpdateEverythingStatus::Running, ['stage' => UpdateEverythingStage::Composer, 'detail' => 'inner words']);
     $address = route('capell-marketplace.update-everything.progress');

@@ -29,6 +29,8 @@ return [
     'went_back_body' => 'The old versions are back, the database was not changed, and the site is open.',
     'closed_title' => 'The update stopped, and the site is closed',
     'closed_body' => 'Visitors see a notice until this is finished.',
+    'opened_title' => 'The site is open again',
+    'opened_body' => 'Somebody opened it on the server. The update did not finish.',
     'step_waiting' => 'waits',
     'step_now' => 'now',
     'step_done' => 'done',

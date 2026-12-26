@@ -1,5 +1,7 @@
 @php
     $text = static fn (string $key, array $replace = []): string => (string) __('capell-marketplace::update_everything.' . $key, $replace);
+    // Somebody ran the command on the server, or opened the site by hand.
+    $openedByHand = $state === 'closed' && ! $siteIsClosed;
 @endphp
 
 <div
@@ -8,13 +10,15 @@
     data-update-everything-state="{{ $state }}"
 >
     <h3 class="text-base font-semibold text-gray-950 dark:text-white">
-        {{ $text($state === 'idle' ? 'title' : $state . '_title') }}
+        {{ $text(match (true) { $state === 'idle' => 'title', $openedByHand => 'opened_title', default => $state . '_title' }) }}
     </h3>
 
     @if ($state === 'idle')
         <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">{{ $text($obstacles === [] ? 'idle_body' : 'cannot_body') }}</p>
     @elseif ($state === 'ready' && $run->reason !== null)
         <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">{{ $text('failures.' . $run->reason) }}</p>
+    @elseif ($openedByHand)
+        <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">{{ $text('opened_body') }}</p>
     @elseif (in_array($state, ['refused', 'went_back', 'closed'], true))
         <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">{{ $text('failures.' . ($run->reason ?? 'unknown')) }}</p>
         <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">{{ $text($state . '_body') }}</p>
@@ -210,7 +214,7 @@
         @endforeach
     @endif
 
-    @if ($state === 'closed')
+    @if ($state === 'closed' && ($siteIsClosed || $run->databaseChanged))
         <p class="mt-3 text-sm text-gray-600 dark:text-gray-400">{{ $text($run->continueRequested ? 'again_soon' : ($run->databaseChanged ? 'command_again' : 'command_back')) }}</p>
         <p class="mt-2 overflow-auto rounded-md bg-gray-950 px-3 py-2 font-mono text-xs text-gray-100 select-all">{{ $run->command }}</p>
     @endif
@@ -240,7 +244,7 @@
             >
         @endif
 
-        @if (in_array($state, ['ready', 'refused', 'succeeded', 'went_back', 'unanswered'], true) || ($state === 'closed' && ! $siteIsClosed))
+        @if (in_array($state, ['ready', 'refused', 'succeeded', 'went_back', 'unanswered'], true) || $openedByHand)
             <x-filament::button
                 color="gray"
                 wire:click="clear"
