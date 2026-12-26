@@ -17,12 +17,21 @@ final class ReportTextCleaner
     /** What a password or key is called, in both languages. */
     private const string SECRET = '(?:[\w-]*(?:passwords?|passw[oö]rt(?:er)?|passwd|kennw[oö]rt(?:er)?|secrets?|tokens?|credentials?)|passcodes?|passphrase|zugangsdaten|geheimnis|(?:api|app|access|private|licen[cs]e|activation)[ _-]?keys?|[\w-]*schlüssel|lizenz(?:nummer|code)?|pass|pwd|pw|pin)';
 
-    /** "for the admin account", "für den Shop". */
-    private const string WHOSE = '(?:\s+(?:for|of|to|on|für|von|vom|zum|zur|auf|bei|des|der)(?:\s+(?!(?:and|und)\b)[^\s:=.!?]+){1,4}?)?';
+    /** "for the admin account", "für den Shop", "for jane@example.com". */
+    private const string WHOSE = '(?:\s+(?:for|of|to|on|für|von|vom|zum|zur|auf|bei|des|der)(?:\s+(?!(?:and|und)\b)[^\s:=.!?]+(?:\.[^\s:=.!?]+)*){1,4}?)?';
+
+    /** "Password (new):". */
+    private const string NOTE = '(?:\s*\([^()\r\n]{1,40}\))?';
 
     private const string SAYS = '(?:is|are|was|were|ist|sind|war|waren|lautete?n?|heißt|heisst|hieß)\b';
 
     private const string QUOTED = '(?:"[^"\r\n]*"|\'[^\'\r\n]*\'|`[^`\r\n]*`|[„“”][^“”\r\n]*[“”]|[‚‘][^‘’\r\n]*[‘’]|[«»‹›][^«»‹›\r\n]*[«»‹›])';
+
+    /** One word with a digit or a sign in it, as an ordinary word has neither. */
+    private const string UNUSUAL_WORD = '(?=\S*(?:\d|[#$%&*+=@^§€]|!\S))[^\s()]{4,}';
+
+    /** What a report says about a password without naming it: "is not accepted", "ist falsch". */
+    private const string STATE = '(?:(?:not|never|always|still|now|too|nicht|nie|immer|noch|jetzt|zu)\s+){0,2}(?:accepted|refused|rejected|wrong|incorrect|correct|right|invalid|valid|empty|missing|gone|expired|saved|shown|set|required|short|long|weak|falsch|richtig|korrekt|ungültig|gültig|leer|weg|abgelaufen|gespeichert|angezeigt|angenommen|akzeptiert|abgelehnt|gesetzt|kurz|lang|schwach)(?=\s*(?:[.,;!?)]|\R|\z)|\s+(?:and|but|or|und|aber|oder)\s)';
 
     /** An exclamation mark can belong to a password, so it does not end the sentence. */
     private const string SENTENCE_CHARACTER = '(?!\s(?:and|und|but|aber)\s|[.?;](?:\s|\z))[^\r\n]';
@@ -30,7 +39,7 @@ final class ReportTextCleaner
     private const string SENTENCE = '(?:' . self::SENTENCE_CHARACTER . ')+';
 
     /** Where a pasted database error or statement begins. */
-    private const string DATABASE = '(?:SQLSTATE\[|\bduplicate (?:entry|key value)\b|\bDETAIL:|\((?:Connection|SQL|Host|Database)\s?:|\bSQL:|\binsert\s+into\s+\S+\s*(?:\(|values\b)|\b(?:from|into|update)\s+[`"\[]\w|\bupdate\s+\S+\s+set\s+\S+\s*=|\bselect\s+\*|\b(?:select\s[^\r\n]*?|delete\s+)from\s+\S+\s+where\s+\S+\s*(?:[=<>]|like\b|in\s*\())';
+    private const string DATABASE = '(?:SQLSTATE\[|\bduplicate (?:entry\s+["\'‘“]|key value\b)|\bDETAIL:|\((?:Connection|SQL|Host|Database)\s?:|\bSQL:|\binsert\s+into\s+\S+\s*(?:\(|values\b)|\b(?:from|into|update)\s+`\w|\b(?:from|into|update)\s+["\[][\w."\[\]]+\s+(?:where\s+\S+\s*(?:[=<>]|like\b|in\s*\()|set\s+\S+\s*=|values\b|(?:inner|left|right)\s+join\b|(?:order|group)\s+by\b|limit\s+\d)|\bupdate\s+\S+\s+set\s+\S+\s*=|\bselect\s+\*|\b(?:select\s[^\r\n]*?|delete\s+)from\s+\S+\s+where\s+\S+\s*(?:[=<>]|like\b|in\s*\())';
 
     /** @var list<string> */
     private const array PATTERNS = [
@@ -39,11 +48,17 @@ final class ReportTextCleaner
         '~\b([A-Z][A-Z\d]*(?:_[A-Z\d]+)+\s*=\s*)[^\r\n]+~u',
         '~\b([\w-]*(?:session|cookie)[\w-]*\s*[:=]+\s*)[^\r\n]+~iu',
         // What stands after "Password:", "Passwort für den Shop =" or "Login:", to the end of the sentence.
-        '~\b((?:' . self::SECRET . self::WHOSE . '|(?:user|benutzer|nutzer|anmelde|login)[ _-]?(?:name)?|login)["\']?\s*(?:' . self::SAYS . '\s*)?(?:[:=]+>?|→|[–—-]+>?(?=\s))\s*)(?:' . self::QUOTED . '|' . self::SENTENCE . ')~iu',
+        '~\b((?:' . self::SECRET . self::WHOSE . self::NOTE . '|(?:user|benutzer|nutzer|anmelde|login)[ _-]?(?:name)?|login)["\']?\s*(?:' . self::SAYS . '\s*)?(?:[:=]+>?|→|[–—-]+>?(?=\s))\s*)(?:' . self::QUOTED . '|' . self::SENTENCE . ')~iu',
         // "My password is now …", "Das Kennwort für den Shop lautet …", to the end of the clause.
-        '~\b(' . self::SECRET . self::WHOSE . '\s+' . self::SAYS . '\s+)(?:' . self::QUOTED . '|(?:(?!,\s)' . self::SENTENCE_CHARACTER . ')+)~iu',
+        '~\b(' . self::SECRET . self::WHOSE . self::NOTE . '\s+' . self::SAYS . '\s++)(?!' . self::STATE . ')(?:' . self::QUOTED . '|(?:(?!,\s)' . self::SENTENCE_CHARACTER . ')+)~iu',
         // Straight after the word: "password hunter2", "Passwort „Sommer 2026“".
-        '~\b(' . self::SECRET . self::WHOSE . '\s+\(?)(?:' . self::QUOTED . '|(?=\S*\d)[^\s()]{4,})~iu',
+        '~\b(' . self::SECRET . self::WHOSE . '\s+\(?)(?:' . self::QUOTED . '|' . self::UNUSUAL_WORD . ')~iu',
+        // "I changed my password to …", "Ich habe das Passwort auf … geändert".
+        '~\b(' . self::SECRET . self::WHOSE . '\s+(?:from|to|von|auf|in|zu)\s+)(?:' . self::QUOTED . '|' . self::UNUSUAL_WORD . ')~iu',
+        // "define('DB_PASSWORD', '…')".
+        '~\b(' . self::SECRET . '["\']\s*,\s*)' . self::QUOTED . '~iu',
+        // The second of two: "password hunter2 or hunter3", "from … to …".
+        '~\b(' . self::SECRET . '\b[^\r\n]{0,60}?\[…\],?\s+(?:and|or|to|und|oder|auf|zu|in)\s+)(?:' . self::QUOTED . '|' . self::UNUSUAL_WORD . ')~iu',
         // A line of a stack trace can hold the values a function was called with.
         '~^\s*#\d+\s[^\r\n]*(?:\(\d+\):|->|::)[^\r\n]*~mu',
         '~\b[A-Z\d]{4,}(?:-[A-Z\d]{4,}){2,}\b~u',
