@@ -7,6 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- Where Capell runs in an application's own panel and a record about somebody is there twice, `capell:upgrade` makes one record of the two, and a block, a suspension or an opt-out in either of them holds for it. `capell:doctor` names records of an extension that was off during the upgrade, and the next upgrade changes them.
 - Deleting a user from the Users list and what follows from it, for example in an extension, happen together. When a step fails, that person stays as they were, the message says that they were not deleted, and you can try again. Before, the person was gone while the rest was not done.
 - The description a page gets by itself, for search engines and shared links, holds only the words of its blocks. Settings such as `h2` stood between them. The same goes for the summary a page gets by itself in lists. A description or summary you typed stays as it is.
 - Core does not install beside Theme Foundation 1.0.65 or earlier. Such a site would have shown `:name` at the bottom of every page instead of the name of the business. Update every Capell package in one step, as the upgrade guide says.

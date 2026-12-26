@@ -13,8 +13,8 @@ use Illuminate\Support\Str;
 /**
  * Changes one column of a row in one of Capell's tables, where a unique rule may already have a row with the new value.
  *
- * The two are then one record kept twice. The older row stays as it is, everything that belongs to the newer one is
- * moved to it, and the newer row goes.
+ * The two are then one record kept twice. The older row stays with its content, everything that belongs to the newer one
+ * is moved to it, and the newer row goes. A block, a suspension or an opt-out in either row holds for the one that stays.
  */
 final class StoredPeopleTable
 {
@@ -93,6 +93,11 @@ final class StoredPeopleTable
             [$kept, $dropped] = $this->isOlder($double, $row) ? [$double, $row] : [$row, $double];
             $this->moveWhatBelongsTo($dropped, $kept);
             $this->where($this->keyOf($dropped))->delete();
+            $limits = StoredPeopleLimits::carriedOver($dropped, $kept);
+
+            if ($limits !== []) {
+                $this->where($this->keyOf($kept))->update($limits);
+            }
 
             if ($kept === $double) {
                 return true;
