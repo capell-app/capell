@@ -424,6 +424,7 @@ return [
         'alert_heading' => 'Package operations',
         'alert_summary' => '{0} No package operations need attention.|[1,*] :active active, :attention needing attention.',
         'attention_count' => '{1} :count needs attention|[2,*] :count need attention',
+        'update_first' => 'Update :blocking first, then try this again. This version of :package does not work with :blocking :version, which is on this site. Nothing was changed.',
         'cancel' => 'Cancel',
         'cancel_confirm' => 'Cancel this package install? Queued installs will be cancelled before Composer starts. Running installs may finish Composer first, then skip extension lifecycle work.',
         'cancelled_after_composer' => 'Installation was cancelled after Composer finished. Package files may now exist locally; extension lifecycle work was skipped.',
@@ -1055,5 +1056,9 @@ return [
         'theme_will_be_created' => 'This theme has not been added to the Themes table yet. Applying it will create the theme record first.',
         'title' => ':theme sites',
         'usage_summary' => '{0} No site uses :theme yet.|{1} :count of :total sites uses :theme.|[2,*] :count of :total sites use :theme.',
+    ],
+    'waits_for_upgrade' => [
+        'heading' => 'Finish adding the Marketplace',
+        'body' => 'Its files are here, but its part of the database is not. On your server, run: php artisan capell:upgrade. Then reload this page.',
     ],
 ];

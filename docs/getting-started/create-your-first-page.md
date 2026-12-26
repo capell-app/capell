@@ -26,11 +26,24 @@ Setup first asks **How are you building this site?** Choose **I am building this
 
 [Light](../images/generated/admin/guided-setup-developer.png) · [Dark](../images/generated/admin/guided-setup-developer-dark.png)
 
+### Change your home page in the visual editor
+
+This is the first thing to do on a new site. You change the page by clicking what you see on it.
+
+1. On setup's last step, select **Publish site** and confirm. Your home page goes live and opens in the visual editor. To come back to it later, open the page from **Pages** and select **Visual editor**.
+2. Click the headline. Its settings open beside the page. Type your own words in **Title**.
+3. Open **Picture** in the same panel and choose a photo of your own in place of the sample.
+4. Select **Save changes** at the bottom of the panel. The page beside it shows your words.
+
+![The home page in the visual editor, with the headline selected and its settings beside the page](../images/capell-visual-editor.jpg)
+
+The dashboard lists the same two changes as **Change the headline** and **Swap the photo**, and ticks each one when it is done.
+
 ### Publish, change a line and bring it back
 
 Once the pages exist, setup's last step lists three things to do. Each one ticks itself when it is done.
 
-1. **Publish**: **Publish site** puts your home page live and opens it in the editor. Its text is finished and says only what you told setup. The other pages stay private drafts with advice on what to write; each joins the menu when you publish it from **Pages**. If you took the home page offline, Publish site changes nothing and says how to put it back. **Write your own home page** stays beside it if you would rather start the home page yourself.
+1. **Publish**: **Publish site** puts your home page live and opens it in the [visual editor](#change-your-home-page-in-the-visual-editor). Its text is finished and says only what you told setup. The other pages stay private drafts with advice on what to write; each joins the menu when you publish it from **Pages**. If you took the home page offline, Publish site changes nothing and says how to put it back. **Write your own home page** stays beside it if you would rather start the home page yourself.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../images/generated/admin/guided-setup-last-step-created-dark.png"><img src="../images/generated/admin/guided-setup-last-step-created.png" alt="The last step of guided setup straight after the pages are created, with Publish site as the only action"></picture>
 

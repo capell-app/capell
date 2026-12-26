@@ -18,6 +18,13 @@ use Override;
  */
 final readonly class LibraryUploadRule implements ValidationRule
 {
+    /**
+     * What a picture box takes: the pictures every browser shows. A phone's HEIC is not one of them.
+     *
+     * @var list<string>
+     */
+    public const array PICTURE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif', 'image/svg+xml'];
+
     /** The smallest of the library's own limit, the upload rules and what the server lets through. */
     public static function maximumKilobytes(): int
     {

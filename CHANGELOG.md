@@ -7,6 +7,14 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- The installer recommends only packages a new site gets for free. Paid ones, such as SEO Suite and the shop packages, are optional and say that they are paid. The brochure site type promised SEO that it then left out.
+- The Extensions screen opens on a site where Marketplace was added with Composer and `capell:upgrade` has not run yet, and says to run it. It answered with an error page. `capell:doctor` now finds the database changes that wait for the upgrade; it said every table existed. `capell:extension-install` says what to run for Admin, Frontend and Marketplace instead of calling them unknown.
+- When an update from the Marketplace is refused because another package on the site is too old, the screen names the package to update first. It showed Composer's own answer.
+- The messages about a requirement that is not enabled name the command that adds it: `capell:extension-install`.
+- A photo in HEIC, the format of an iPhone, is refused in every picture box with the formats that work. It was taken and then stopped the page from saving. A drawing in SVG saves in those boxes; it stopped the page in the same way.
+- One click on the cross removes the picture beside a page. The picture was drawn so small that the pencil lay over the cross.
+- `capell:doctor` warns when PHP takes uploads of less than 8 MB, which is less than many photos from a phone (`core.uploads.limit`).
+- The README and the getting-started guide show the visual editor, and changing the home page in it is the first task.
 - The description a page gets by itself, for search engines and shared links, holds only the words of its blocks. Settings such as `h2` stood between them. The same goes for the summary a page gets by itself in lists. A description or summary you typed stays as it is.
 - Core does not install beside Theme Foundation 1.0.65 or earlier. Such a site would have shown `:name` at the bottom of every page instead of the name of the business. Update every Capell package in one step, as the upgrade guide says.
 - Invited people can open the pages of their site however they were given their role. A role given by the installer, by an extension or in your own code is stored with its site, and somebody given a role from the Users screens or from a site can sign in. An Administrator of a site can change what the people invited to it do there. Site Health says when people have a role but cannot open their site or sign in, and how to put it right. Upgrade note: with one site, the next upgrade gives an Author, Editor or Administrator whose role names no site that site, and says how many people it was. The activity log has one entry for each of them. It decides this once, on the first upgrade.

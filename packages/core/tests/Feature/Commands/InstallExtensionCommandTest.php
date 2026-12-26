@@ -385,3 +385,9 @@ it('accepts an extension that is already installed, and says how to get the file
 
     expect($installs)->toBe(0);
 });
+
+it('says what to run for a part of Capell itself, instead of calling it unknown', function (): void {
+    expect(fn (): int => Artisan::call('capell:extension-install', ['extension' => 'capell-app/marketplace', '--no-interaction' => true]))
+        ->not->toThrow(Throwable::class)
+        ->and(Artisan::output())->toContain('part of Capell itself')->toContain('php artisan capell:upgrade')->not->toContain('unknown');
+});

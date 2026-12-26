@@ -1988,3 +1988,32 @@ it('keeps a succeeded install succeeded and tells the operator when its admin pe
         ->and($attempt->events()->where('message', __('capell-marketplace::marketplace.operations.timeline_extension_files_failed', ['command' => PutExtensionFilesInPlaceAction::COMMAND]))->exists())->toBeTrue()
         ->and($attempt->events()->where('message', __('capell-marketplace::marketplace.operations.timeline_notification_sent'))->exists())->toBeTrue();
 });
+
+it('names the package to update first when Composer will not move it', function (): void {
+    $attempt = marketplaceOperationAttempt();
+    // Word for word what Composer 2 answers.
+    $answer = <<<'TEXT'
+        Your requirements could not be resolved to an installable set of packages.
+
+          Problem 1
+            - Root composer.json requires capell-app/blog 1.0.70 -> satisfiable by capell-app/blog[1.0.70].
+            - capell-app/publishing-studio is locked to version 1.0.60 and an update of this package was not requested.
+            - capell-app/blog 1.0.70 conflicts with capell-app/publishing-studio <1.0.69.
+        TEXT;
+
+    app()->instance(MarketplaceComposerRunner::class, new readonly class($answer) implements MarketplaceComposerRunner
+    {
+        public function __construct(private string $answer) {}
+
+        public function require(string $composerName, string $versionConstraint, int $timeoutSeconds): MarketplaceComposerResultData
+        {
+            return new MarketplaceComposerResultData(exitCode: 2, output: '', errorOutput: $this->answer);
+        }
+    });
+
+    new RunMarketplaceInstallAttemptJob((int) $attempt->getKey())->handle(resolve(MarketplaceComposerRunner::class));
+
+    expect($attempt->refresh()->failure_reason)->toStartWith('Update capell-app/publishing-studio first')
+        ->toContain('This version of capell-app/blog does not work with capell-app/publishing-studio 1.0.60')
+        ->and($attempt->error_excerpt)->toContain('is locked to version 1.0.60');
+});

@@ -37,6 +37,7 @@ use Capell\Core\Support\Diagnostics\Checks\SecurityPostureCheck;
 use Capell\Core\Support\Diagnostics\Checks\SeedDataCheck;
 use Capell\Core\Support\Diagnostics\Checks\SharedCacheStoreCheck;
 use Capell\Core\Support\Diagnostics\Checks\StorageDisksWritableCheck;
+use Capell\Core\Support\Diagnostics\Checks\UploadLimitCheck;
 use Capell\Core\Support\Diagnostics\Checks\ViteInputsCheck;
 use Illuminate\Support\Collection;
 use Lorisleiva\Actions\Concerns\AsFake;
@@ -80,6 +81,7 @@ final class BuildDoctorReportAction
         HostingPlatformCheck::class,
         QueueWorkerCheck::class,
         HostLoadCheck::class,
+        UploadLimitCheck::class,
     ];
 
     public function handle(bool $installSummary = false, bool $includePackageDoctors = true): DoctorReportData

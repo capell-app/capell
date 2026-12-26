@@ -161,6 +161,7 @@ return [
     'upload_credit_helper' => 'Who owns or licensed these files. Applied to every item in this upload.',
     'upload_files_field' => 'Files',
     'upload_files_helper' => 'Drag several files here at once, or browse for them. Each file can be up to :limit.',
+    'upload_picture_types' => 'This is not a picture that every browser shows. Save it as a JPG or PNG, then choose it again. WebP, GIF, AVIF and SVG work too.',
     'upload_file_limit' => 'Up to :limit.',
     'upload_file_too_large' => '":file" was not uploaded: it is over :limit. Make it smaller and upload it again.',
     'upload_files_or_video_required' => 'Choose files to upload or paste a video link.',

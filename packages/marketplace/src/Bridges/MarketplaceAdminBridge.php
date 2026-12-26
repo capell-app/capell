@@ -4,13 +4,16 @@ declare(strict_types=1);
 
 namespace Capell\Marketplace\Bridges;
 
+use Capell\Admin\Data\AdminZoneContributionData;
 use Capell\Admin\Data\Bridges\AdminBridgeContextData;
 use Capell\Admin\Data\Extensions\ExtensionManagementSurfaceData;
+use Capell\Admin\Enums\AdminZone;
 use Capell\Admin\Enums\DashboardEnum;
 use Capell\Admin\Filament\Pages\ExtensionsPage;
 use Capell\Admin\Support\Bridges\AbstractAdminBridge;
 use Capell\Admin\Support\Bridges\AdminBridgeRegistrar;
 use Capell\Core\Support\Settings\SettingsGroupMetadata;
+use Capell\Marketplace\Actions\BuildMarketplaceInstallOperationsSummaryAction;
 use Capell\Marketplace\Filament\Actions\ConnectMarketplaceAccountAction;
 use Capell\Marketplace\Filament\Actions\CreateMarketplaceAccountAction;
 use Capell\Marketplace\Filament\Actions\MarketplaceConnectionFormModel;
@@ -33,6 +36,7 @@ use Capell\Marketplace\Settings\MarketplaceSettings;
 use Capell\Marketplace\Support\MarketplaceExtensionRemovalCoordinator;
 use Capell\Marketplace\Support\PendingMarketplaceThemeInstallProvider;
 use Filament\Actions\Action;
+use Filament\Schemas\Components\Callout;
 use Filament\Support\Icons\Heroicon;
 use Override;
 
@@ -86,6 +90,19 @@ final class MarketplaceAdminBridge extends AbstractAdminBridge
         // Registered here rather than bound by admin, because admin must not
         // know this class exists.
         $registrar->extensionRemovalCoordinator(MarketplaceExtensionRemovalCoordinator::class);
+
+        $registrar->zone(new AdminZoneContributionData(
+            zone: AdminZone::ExtensionsDashboardContentBefore,
+            key: 'capell-marketplace.waits-for-upgrade',
+            resolver: static fn (): array => [
+                Callout::make((string) __('capell-marketplace::marketplace.waits_for_upgrade.heading'))
+                    ->description((string) __('capell-marketplace::marketplace.waits_for_upgrade.body'))
+                    ->warning(),
+            ],
+            visibility: static fn (): bool => BuildMarketplaceInstallOperationsSummaryAction::run()->waitsForUpgrade,
+            owner: MarketplaceServiceProvider::$packageName,
+            source: self::class,
+        ));
 
         $registrar->extensionsPageHeaderAction(
             fn (): Action => OpenMarketplaceAction::make(resolve(MarketplaceConnectionFormModel::class)),

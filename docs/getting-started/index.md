@@ -5,7 +5,7 @@ Five pages take you from nothing to a live site.
 | Step | Page | You finish with |
 | --- | --- | --- |
 | 1 | [Install](install.md) | Capell running locally |
-| 2 | [Create your first page](create-your-first-page.md) | A published page |
+| 2 | [Create your first page](create-your-first-page.md) | Your home page, changed in the visual editor, and a published page |
 | 3 | [Your theme](your-theme.md) | The site looking like yours |
 | 4 | [A widget](add-a-widget.md) | Your own component on a page |
 | 5 | [Go live](go-live.md) | The site on its domain |

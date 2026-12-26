@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use Capell\Core\Actions\Diagnostics\ResolvePendingMigrationsAction;
+use Capell\Core\Actions\Upgrade\ResolvePendingSettingsMigrationsAction;
+use Capell\Core\Actions\Upgrade\ResolvePendingUpgradeMigrationsAction;
 use Capell\Core\Data\Install\InstallStoppedStepData;
 use Capell\Core\Enums\ExtensionStatusEnum;
 use Capell\Core\Enums\Install\InstallMode;
@@ -56,7 +58,8 @@ function withPendingMigration(Closure $callback): void
 beforeEach(function (): void {
     // The Testbench harness ships migrations of its own that it never runs; a healthy install has none pending.
     $migrations = resolve(Migrator::class)->getRepository();
-    foreach (ResolvePendingMigrationsAction::run() as $migration) {
+    $upgrade = ResolvePendingUpgradeMigrationsAction::run();
+    foreach (array_unique([...ResolvePendingMigrationsAction::run(), ...array_keys([...$upgrade->core, ...$upgrade->published, ...ResolvePendingSettingsMigrationsAction::run($migrations->getRan())])]) as $migration) {
         $migrations->log($migration, $migrations->getNextBatchNumber());
     }
 
@@ -168,6 +171,26 @@ it('passes when no migration is pending and every table exists', function (): vo
 
     expect(resolve(MigrationsCheck::class)->check()->passed)->toBeTrue();
 });
+
+it('says to run the upgrade when a package was added and its own migrations have not run', function (string $folder): void {
+    $directory = storage_path('framework/testing/added-package-' . uniqid());
+    File::ensureDirectoryExists($directory . '/database/' . $folder);
+    File::put($directory . '/database/' . $folder . '/2099_01_01_000001_create_added_package_table.php', '<?php');
+    $marketplace = CapellCore::getPackage('capell-app/marketplace');
+    $path = $marketplace->path;
+    $marketplace->path = $directory;
+
+    try {
+        $result = resolve(MigrationsCheck::class)->check();
+    } finally {
+        $marketplace->path = $path;
+        File::deleteDirectory($directory);
+    }
+
+    expect($result->passed)->toBeFalse()
+        ->and($result->message)->toContain('2099_01_01_000001_create_added_package_table')
+        ->and($result->remediation)->toBe('Run php artisan capell:upgrade.');
+})->with(['migrations', 'settings']);
 
 it('lists a migration as pending until it has run', function (): void {
     withPendingMigration(function (Migrator $migrator, string $directory): void {

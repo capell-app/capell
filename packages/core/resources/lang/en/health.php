@@ -16,6 +16,8 @@ return [
         'embedded_leftovers' => '{1} :count migration file left by an earlier upgrade would change the roles, permissions or users tables that belong to your application. Capell does not run it, but a plain php artisan migrate would.|[2,*] :count migration files left by an earlier upgrade would change the roles, permissions or users tables that belong to your application. Capell does not run them, but a plain php artisan migrate would.',
         'embedded_leftovers_remediation' => 'Do not run php artisan migrate until you have deleted: :files.',
         'embedded_leftovers_then_migrate_remediation' => 'First delete: :files. Then run php artisan migrate for the other pending migrations.',
+        'waiting_for_upgrade' => '{1} A Capell package was added or updated, but its database change has not run: :examples. Screens that need it do not open.|[2,*] Capell packages were added or updated, but :count database changes have not run, for example :examples. Screens that need them do not open.',
+        'waiting_for_upgrade_remediation' => 'Run php artisan capell:upgrade.',
         'missing_tables' => 'These required tables do not exist although no migration is pending: :tables. Capell cannot read or save content without them.',
         'missing_tables_remediation' => 'The Capell migrations have not been published to this application. Run php artisan capell:install to publish and run them.',
     ],
@@ -139,5 +141,12 @@ return [
         'memory' => 'A queue worker holds almost all the memory it may use: :queues. Laravel stops a worker that reaches its limit, so jobs run slowly or wait.',
         'memory_remediation' => 'Start the worker with --memory=512, for example in its systemd or Supervisor file, then restart it.',
         'remediation' => 'Start or restart the queue worker for these queues (php artisan queue:work --queue=<name> --memory=512), keep it running under systemd or Supervisor, and run php artisan queue:restart after every deploy.',
+    ],
+    'upload_limit' => [
+        'label' => 'Photo uploads',
+        'no_limit' => 'PHP sets no limit on the size of an upload.',
+        'limit' => 'PHP takes uploads of up to :limit MB.',
+        'small' => 'PHP takes uploads of up to :limit MB, so an ordinary photo from a phone is refused.',
+        'small_remediation' => 'Set upload_max_filesize and post_max_size to at least 16M in the php.ini of your website, then restart PHP. The command line and the website can each have a php.ini of their own.',
     ],
 ];
