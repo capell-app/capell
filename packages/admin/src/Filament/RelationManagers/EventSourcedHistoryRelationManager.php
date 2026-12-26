@@ -237,7 +237,7 @@ final class EventSourcedHistoryRelationManager extends RelationManager
     private function changedFieldsFor(PageRevision $record): ?array
     {
         $key = sprintf(
-            'capell:page-version-changes:3:%s:%s:%d:%d',
+            'capell:page-version-changes:4:%s:%s:%d:%d',
             $this->namesFingerprint ??= resolve(ReadableChanges::class)->fingerprint($this->getOwnerRecord()::class),
             $record->page_uuid,
             $record->getKey(),
