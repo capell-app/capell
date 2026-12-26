@@ -1,0 +1,37 @@
+<?php
+
+declare(strict_types=1);
+
+return [
+    'menu_item' => 'Problem melden',
+    'title' => 'Problem melden',
+    'subheading' => 'Capell schreibt den Bericht, Sie prüfen ihn. Nichts verlässt diese Website, bevor Sie es selbst absenden.',
+    'security_heading' => 'Eine Sicherheitslücke gefunden?',
+    'security_body' => 'Bitte melden Sie sie nicht hier: Dieser Bericht ist öffentlich. Senden Sie sie stattdessen vertraulich.',
+    'security_link' => 'So melden Sie sie vertraulich',
+    'what_happened' => 'Was haben Sie getan, und was ging schief?',
+    'what_happened_help' => 'Zum Beispiel: „Ich habe das Bild einer Seite geändert und auf Speichern geklickt. Die Seite blieb leer.“',
+    'error' => 'Fehlermeldung hinzufügen',
+    'error_placeholder' => 'Keine Fehlermeldung',
+    'error_help' => 'Die letzten Fehler dieser Installation. Wählen Sie einen aus, wenn er zur selben Zeit auftrat.',
+    'error_none' => 'Es wurden keine aktuellen Fehler gefunden.',
+    'prepare' => 'Bericht schreiben',
+    'prepare_again' => 'Neu schreiben',
+    'check_heading' => 'Bericht prüfen',
+    'check_description' => 'Auf GitHub ist alles öffentlich. Adressen, Passwörter, Namen und die eigenen Wörter Ihrer Website wurden durch […] ersetzt. Lesen Sie den Bericht durch und ändern Sie, was Sie möchten.',
+    'report_title' => 'Titel',
+    'report_text' => 'Bericht',
+    'open_github' => 'Auf GitHub öffnen',
+    'open_github_help' => 'Öffnet GitHub in einem neuen Tab mit diesem Text. Absenden können Sie ihn dort mit Ihrem GitHub-Konto.',
+    'copy' => 'Kopieren',
+    'copied' => 'Kopiert',
+    'copy_failed' => 'Ihr Browser hat das Kopieren nicht erlaubt. Der Bericht ist markiert: Drücken Sie Strg+C oder ⌘C.',
+    'copy_help' => 'Kein GitHub-Konto? Kopieren Sie den Bericht und senden Sie ihn an die Person, die Ihre Website betreut.',
+    'too_long' => 'Dieser Bericht ist zu lang, um ihn auf GitHub auszufüllen. Kopieren Sie ihn, öffnen Sie GitHub und fügen Sie ihn dort ein.',
+    'body_what_happened' => 'Was passiert ist',
+    'body_versions' => 'Versionen',
+    'body_error' => 'Fehlermeldung',
+    'body_other_extensions' => '{1} :count Erweiterung eines anderen Herstellers|[2,*] :count Erweiterungen anderer Hersteller',
+    'body_development_version' => '(Entwicklungsversion)',
+    'body_own_code' => 'In den eigenen Dateien dieser Anwendung',
+];

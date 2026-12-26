@@ -1,0 +1,37 @@
+<?php
+
+declare(strict_types=1);
+
+return [
+    'menu_item' => 'Report a problem',
+    'title' => 'Report a problem',
+    'subheading' => 'Capell writes the report for you to check. Nothing leaves this site until you send it yourself.',
+    'security_heading' => 'Found a security fault?',
+    'security_body' => 'Please don’t report it here: this report is public. Send it privately instead.',
+    'security_link' => 'How to report it privately',
+    'what_happened' => 'What did you do, and what went wrong?',
+    'what_happened_help' => 'For example: “I changed the picture on a page and pressed Save. The page stayed empty.”',
+    'error' => 'Add an error',
+    'error_placeholder' => 'No error',
+    'error_help' => 'The latest errors on this installation. Choose one if it happened at the same time.',
+    'error_none' => 'No recent errors were found.',
+    'prepare' => 'Write the report',
+    'prepare_again' => 'Write it again',
+    'check_heading' => 'Check the report',
+    'check_description' => 'Everything on GitHub is public. Addresses, passwords, names and your site’s own words were replaced with […]. Read it through and change whatever you like.',
+    'report_title' => 'Title',
+    'report_text' => 'Report',
+    'open_github' => 'Open on GitHub',
+    'open_github_help' => 'Opens GitHub in a new tab with this text filled in. You send it there with your GitHub account.',
+    'copy' => 'Copy',
+    'copied' => 'Copied',
+    'copy_failed' => 'Your browser didn’t allow copying. The report is selected: press Ctrl+C or ⌘C.',
+    'copy_help' => 'No GitHub account? Copy the report and send it to whoever looks after your site.',
+    'too_long' => 'This report is too long for GitHub to fill in. Copy it, open GitHub, and paste it there.',
+    'body_what_happened' => 'What happened',
+    'body_versions' => 'Versions',
+    'body_error' => 'Error',
+    'body_other_extensions' => '{1} :count extension from another maker|[2,*] :count extensions from other makers',
+    'body_development_version' => '(development version)',
+    'body_own_code' => 'In this application’s own files',
+];

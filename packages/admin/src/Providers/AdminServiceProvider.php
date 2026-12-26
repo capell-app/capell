@@ -92,6 +92,7 @@ use Capell\Admin\Filament\Livewire\SuggestedRedirectsTable;
 use Capell\Admin\Filament\Pages\CapellDashboard;
 use Capell\Admin\Filament\Pages\Extensions\Tables\ExtensionsTable;
 use Capell\Admin\Filament\Pages\ExtensionsPage;
+use Capell\Admin\Filament\Pages\ReportProblemPage;
 use Capell\Admin\Filament\Pages\Reports\AccessibilityReadinessReport;
 use Capell\Admin\Filament\Pages\Reports\DemoInstallHealthReport;
 use Capell\Admin\Filament\Pages\Reports\PackageReadinessReport;
@@ -1329,6 +1330,10 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         config()->push('filament-shield.pages.exclude', SettingsListPage::class);
         CapellAdmin::contributeToAdminSurface(AdminSurfaceContributionData::page(SettingsListPage::class));
 
+        // Whoever may open Site health for every site may use it, so it has no permission of its own either.
+        config()->push('filament-shield.pages.exclude', ReportProblemPage::class);
+        CapellAdmin::contributeToAdminSurface(AdminSurfaceContributionData::page(ReportProblemPage::class));
+
         return $this->registerAdminSurfaceCases(
             PageEnum::cases(),
             static fn (PageEnum $pageEnum): AdminSurfaceContributionData => AdminSurfaceContributionData::page($pageEnum->value),
@@ -1591,6 +1596,16 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
             icon: Heroicon::OutlinedChatBubbleLeftRight,
             url: 'https://github.com/capell-app/capell/discussions',
             sort: 910,
+            group: 'help',
+        );
+
+        CapellAdmin::registerUserMenuItem(
+            key: 'report-problem',
+            label: static fn (): string => (string) __('capell-admin::report_problem.menu_item'),
+            icon: Heroicon::OutlinedExclamationTriangle,
+            url: static fn (): string => ReportProblemPage::getUrl(),
+            visible: static fn (): bool => ReportProblemPage::canAccess(),
+            sort: 920,
             group: 'help',
         );
 

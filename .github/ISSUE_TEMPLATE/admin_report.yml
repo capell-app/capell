@@ -1,0 +1,18 @@
+name: Report from the Capell admin
+description: Filled in by "Report a problem" in the Capell admin
+labels: ['bug', 'triage']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This report is public. Please do **not** use it for a security
+        vulnerability — see
+        [SECURITY.md](https://github.com/capell-app/capell/security/policy)
+        instead.
+  - type: textarea
+    id: report
+    attributes:
+      label: Report
+      description: Read it through once more before you send it, and remove anything that should not be public.
+    validations:
+      required: true

@@ -9,6 +9,7 @@ use Capell\Admin\Enums\PageEnum;
 use Capell\Admin\Enums\PermissionSyncMode;
 use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Facades\CapellAdmin;
+use Capell\Admin\Filament\Pages\ReportProblemPage;
 use Capell\Admin\Filament\Pages\SettingsListPage;
 use Capell\Admin\Filament\Resources\Roles\RoleResource;
 use Capell\Core\Actions\Permissions\ResolveDeclaredPermissionsAction;
@@ -106,6 +107,6 @@ class SyncCapellPermissionsAction
      */
     private function pagesWithPermission(array $pages): array
     {
-        return array_values(array_filter($pages, static fn (PageEnum|string $page): bool => $page !== SettingsListPage::class));
+        return array_values(array_filter($pages, static fn (PageEnum|string $page): bool => ! in_array($page, [SettingsListPage::class, ReportProblemPage::class], true)));
     }
 }
