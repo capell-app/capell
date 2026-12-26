@@ -11,6 +11,7 @@ use Capell\Core\Models\CapellExtension;
 use Capell\Core\Support\Diagnostics\Checks\InstallLifecycleCheck;
 use Capell\Core\Support\Diagnostics\Checks\MigrationsCheck;
 use Capell\Core\Support\Install\InstallRunState;
+use Capell\Tests\Support\RecordedMigrations;
 use Illuminate\Database\Migrations\Migrator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
@@ -54,11 +55,7 @@ function withPendingMigration(Closure $callback): void
 }
 
 beforeEach(function (): void {
-    // The Testbench harness ships migrations of its own that it never runs; a healthy install has none pending.
-    $migrations = resolve(Migrator::class)->getRepository();
-    foreach (ResolvePendingMigrationsAction::run() as $migration) {
-        $migrations->log($migration, $migrations->getNextBatchNumber());
-    }
+    RecordedMigrations::asOnAHealthyInstall();
 
     InstallRunState::clearStoppedStep();
 });
@@ -168,6 +165,26 @@ it('passes when no migration is pending and every table exists', function (): vo
 
     expect(resolve(MigrationsCheck::class)->check()->passed)->toBeTrue();
 });
+
+it('says to run the upgrade when a package was added and its own migrations have not run', function (string $folder): void {
+    $directory = storage_path('framework/testing/added-package-' . uniqid());
+    File::ensureDirectoryExists($directory . '/database/' . $folder);
+    File::put($directory . '/database/' . $folder . '/2099_01_01_000001_create_added_package_table.php', '<?php');
+    $marketplace = CapellCore::getPackage('capell-app/marketplace');
+    $path = $marketplace->path;
+    $marketplace->path = $directory;
+
+    try {
+        $result = resolve(MigrationsCheck::class)->check();
+    } finally {
+        $marketplace->path = $path;
+        File::deleteDirectory($directory);
+    }
+
+    expect($result->passed)->toBeFalse()
+        ->and($result->message)->toContain('2099_01_01_000001_create_added_package_table')
+        ->and($result->remediation)->toBe('Run php artisan capell:upgrade.');
+})->with(['migrations', 'settings']);
 
 it('lists a migration as pending until it has run', function (): void {
     withPendingMigration(function (Migrator $migrator, string $directory): void {

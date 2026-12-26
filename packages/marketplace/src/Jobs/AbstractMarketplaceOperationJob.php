@@ -26,6 +26,7 @@ use Capell\Core\Support\Packages\TrustedCorePackages;
 use Capell\Marketplace\Actions\AssertMarketplaceUpdateConstraintAction;
 use Capell\Marketplace\Actions\CapturePreOperationPackageStateAction;
 use Capell\Marketplace\Actions\ClaimMarketplaceInstallAttemptAction;
+use Capell\Marketplace\Actions\DescribeComposerPackageInTheWayAction;
 use Capell\Marketplace\Actions\EvaluateMarketplaceEnvironmentReadinessAction;
 use Capell\Marketplace\Actions\FinalizeMarketplaceInstallAttemptAction;
 use Capell\Marketplace\Actions\FinalizeMarketplaceInstallOperationTelemetryAction;
@@ -1546,7 +1547,7 @@ abstract class AbstractMarketplaceOperationJob implements ShouldBeUnique, Should
             : MarketplaceInstallIntentStatus::Failed;
         $reason = $result->timedOut
             ? (string) __('capell-marketplace::marketplace.operations.composer_timed_out')
-            : (trim($result->errorOutput) ?: trim($result->output) ?: (string) __('capell-marketplace::marketplace.operations.composer_failed'));
+            : (DescribeComposerPackageInTheWayAction::run($result) ?? trim($result->errorOutput) ?: trim($result->output) ?: (string) __('capell-marketplace::marketplace.operations.composer_failed'));
         TransitionMarketplaceInstallAttemptAction::run(
             $attempt,
             new MarketplaceInstallAttemptTransitionData(

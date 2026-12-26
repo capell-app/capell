@@ -33,6 +33,14 @@ Capell is an open-source Laravel CMS, built from the ground up on Filament. It c
 
 Search, SEO, forms, publishing workflow, themes and more are available as [extensions in the Marketplace](https://capell.app/extensions).
 
+### Edit on the page itself
+
+Click a headline, a picture or a section on the page and change it in the panel beside it. The visual editor shows your real theme, on desktop, tablet and phone widths. It comes with the free Layout Builder package, which a standard install adds.
+
+![A home page in the visual editor, with the headline selected and its settings beside the page](docs/images/capell-visual-editor.jpg)
+
+[Change your home page in the visual editor](docs/getting-started/create-your-first-page.md#change-your-home-page-in-the-visual-editor)
+
 ## What Capell replaces in a custom Filament build
 
 Custom Filament resources are a good fit for a few stable records. Capell earns

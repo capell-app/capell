@@ -16,6 +16,7 @@ use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Capell\Tests\Support\FilamentNotificationSnapshots;
 use Filament\Support\Enums\Width;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Schema;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
 
@@ -484,4 +485,21 @@ it('renders safe commercial status when connection details are explicitly availa
         ->not->toContain('https://capell.test/support/request')
         ->not->toContain('secret-value')
         ->not->toContain('acct_123');
+});
+
+it('opens the Extensions screen and says what to run when Marketplace was added but its tables are not there yet', function (): void {
+    grantInstalledExtensionsPageManagementAccessForMarketplaceTest();
+    Schema::drop('marketplace_install_attempt_events');
+    Schema::drop('marketplace_install_attempts');
+
+    Livewire::test(ExtensionsPage::class)
+        ->assertOk()
+        ->assertSee('php artisan capell:upgrade')
+        ->assertActionHidden('marketplaceInstallOperations');
+});
+
+it('says nothing about an upgrade once the tables are there', function (): void {
+    grantInstalledExtensionsPageManagementAccessForMarketplaceTest();
+
+    Livewire::test(ExtensionsPage::class)->assertOk()->assertDontSee('Finish adding the Marketplace');
 });

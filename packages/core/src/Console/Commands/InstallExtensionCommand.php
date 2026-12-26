@@ -19,6 +19,7 @@ use Capell\Core\Support\Extensions\ExtensionLifecycleRepository;
 use Capell\Core\Support\Install\ConsoleProgressReporter;
 use Capell\Core\Support\Install\PackageWorkflowPlanner;
 use Capell\Core\Support\Json\JsonCodec;
+use Capell\Core\Support\Packages\TrustedCorePackages;
 use Illuminate\Console\Command;
 use Illuminate\Support\Collection;
 use InvalidArgumentException;
@@ -205,9 +206,18 @@ class InstallExtensionCommand extends Command
             $extensionName = $this->promptForExtension($packages);
         }
 
+        if (! $packages->has($extensionName) && TrustedCorePackages::contains($extensionName)) {
+            throw new InvalidArgumentException(sprintf(
+                CapellCore::hasPackage($extensionName)
+                    ? '[%s] is part of Capell itself, not an extension. To finish adding it, run: php artisan capell:upgrade'
+                    : '[%s] is part of Capell itself, and it is not on this site yet. Run: composer require %1$s, then: php artisan capell:upgrade',
+                $extensionName,
+            ));
+        }
+
         if (! $packages->has($extensionName)) {
             throw new InvalidArgumentException(sprintf(
-                'Extension [%s] is unknown or part of Capell itself. If it was removed, put its files back first: composer require %1$s',
+                'Extension [%s] is unknown. If it was removed, put its files back first: composer require %1$s',
                 $extensionName,
             ));
         }

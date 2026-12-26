@@ -6,6 +6,7 @@ namespace Capell\Admin\Filament\Components\Forms;
 
 use Capell\Admin\Actions\Media\ResolveAdminUploadOriginalPathsAction;
 use Capell\Admin\Filament\Components\Forms\Concerns\ShowsUploadsFromDrafts;
+use Capell\Admin\Support\Media\LibraryUploadRule;
 use Filament\Forms\Components\SpatieMediaLibraryFileUpload as FilamentSpatieMediaLibraryFileUpload;
 use Illuminate\Database\Eloquent\Model;
 use Override;
@@ -14,6 +15,19 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
 class SpatieMediaLibraryFileUpload extends FilamentSpatieMediaLibraryFileUpload
 {
     use ShowsUploadsFromDrafts;
+
+    /** "Any image" would let a phone photo in HEIC finish its upload, and fail when the form is saved. */
+    #[Override]
+    public function image(): static
+    {
+        return $this->acceptedFileTypes(LibraryUploadRule::PICTURE_TYPES)
+            ->validationMessages([
+                // A form can still ask for a video or fewer kinds of picture, and then this advice is wrong.
+                'mimetypes' => static fn (self $component): ?string => $component->getAcceptedFileTypes() === LibraryUploadRule::PICTURE_TYPES
+                    ? (string) __('capell-admin::media.upload_picture_types')
+                    : null,
+            ]);
+    }
 
     /** @return list<string> */
     #[Override]

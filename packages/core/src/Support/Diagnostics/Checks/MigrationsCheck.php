@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace Capell\Core\Support\Diagnostics\Checks;
 
 use Capell\Core\Actions\Diagnostics\ResolvePendingMigrationsAction;
+use Capell\Core\Actions\Upgrade\ResolvePendingSettingsMigrationsAction;
+use Capell\Core\Actions\Upgrade\ResolvePendingUpgradeMigrationsAction;
 use Capell\Core\Data\Diagnostics\DoctorCheckResultData;
 use Capell\Core\Enums\Diagnostics\DoctorCheckSeverity;
 use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Support\Diagnostics\CapellRuntimeSchemaContract;
+use Illuminate\Database\Migrations\Migrator;
 
 final class MigrationsCheck extends AbstractDoctorCheck
 {
@@ -70,6 +73,37 @@ final class MigrationsCheck extends AbstractDoctorCheck
             );
         }
 
+        $waiting = $this->waitingForUpgrade();
+
+        if ($waiting !== []) {
+            return new DoctorCheckResultData(
+                label: $label,
+                passed: false,
+                message: trans_choice('capell-core::health.migrations.waiting_for_upgrade', count($waiting), ['examples' => implode(', ', array_slice($waiting, 0, self::EXAMPLE_LIMIT))]),
+                remediation: __('capell-core::health.migrations.waiting_for_upgrade_remediation'),
+                evidence: [...$evidence, 'waiting_for_upgrade' => $waiting],
+            );
+        }
+
         return new DoctorCheckResultData(label: $label, passed: true, message: __('capell-core::health.migrations.passed'), evidence: $evidence);
+    }
+
+    /**
+     * A package added with Composer keeps its migrations to itself until the upgrade publishes them, so a plain
+     * migrate does not know them.
+     *
+     * @return list<string>
+     */
+    private function waitingForUpgrade(): array
+    {
+        $repository = resolve(Migrator::class)->getRepository();
+
+        if (! $repository->repositoryExists()) {
+            return [];
+        }
+
+        $schema = ResolvePendingUpgradeMigrationsAction::run();
+
+        return array_keys([...$schema->core, ...$schema->published, ...ResolvePendingSettingsMigrationsAction::run($repository->getRan())]);
     }
 }

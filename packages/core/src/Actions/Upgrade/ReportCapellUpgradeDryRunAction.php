@@ -7,11 +7,8 @@ namespace Capell\Core\Actions\Upgrade;
 use Capell\Core\Actions\Packages\FindUnmetPackageRequirementsAction;
 use Capell\Core\Contracts\UpgradeReporter;
 use Capell\Core\Data\VersionAudit;
-use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Exceptions\ForeignTableException;
-use Capell\Core\Facades\CapellCore;
 use Capell\Core\Support\Extensions\CapellExtensionApi;
-use Capell\Core\Support\Migration\MigrationFileScanner;
 use Capell\Core\Support\Permissions\HostUserType;
 use Composer\InstalledVersions;
 use Composer\Semver\Semver;
@@ -193,29 +190,7 @@ final class ReportCapellUpgradeDryRunAction
         $reporter->line('<fg=blue;options=bold>Pending published host/application and package schema migrations</>');
         $this->reportMigrationNames($pending->published, $reporter);
         $reporter->line('<fg=blue;options=bold>Pending settings migrations</>');
-        $this->reportMigrationNames($this->pendingSettingsMigrations($repository->getRan()), $reporter);
-    }
-
-    /**
-     * The settings migrations the upgrade publishes and then runs: Core's, each installed package's and any already
-     * in the application. They are recorded beside the schema migrations.
-     *
-     * @param  array<array-key, string>  $ran
-     * @return array<string, string>
-     */
-    private function pendingSettingsMigrations(array $ran): array
-    {
-        $names = [...CapellCore::getSettingMigrations(), ...MigrationFileScanner::names(database_path('settings'), includeStubs: false)];
-        foreach (CapellCore::getInstalledPackages() as $package) {
-            if ($package->path !== null) {
-                array_push($names, ...MigrationFileScanner::names($package->path . '/database/settings'));
-            }
-        }
-
-        $pending = array_values(array_diff(InstallMode::withoutHostPermissionMigrations(array_values(array_unique($names))), $ran));
-        sort($pending);
-
-        return array_combine($pending, $pending);
+        $this->reportMigrationNames(ResolvePendingSettingsMigrationsAction::run($repository->getRan()), $reporter);
     }
 
     /** @param array<string, string> $migrations */

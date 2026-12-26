@@ -458,7 +458,7 @@ php artisan migrate:status
 php artisan capell:doctor
 ```
 
-`capell:doctor` fails `core.migrations` ("Migrations are up to date") when a migration is pending or a table Capell needs does not exist, and names up to three pending migrations; when none is pending, it lists the required tables that do not exist.
+`capell:doctor` fails `core.migrations` ("Migrations are up to date") when a migration is pending or a table Capell needs does not exist, and names up to three pending migrations; when none is pending, it lists the required tables that do not exist. It also fails when a package was added or updated and `capell:upgrade` has not run since; a plain `migrate` does not fix that.
 
 **Run:**
 

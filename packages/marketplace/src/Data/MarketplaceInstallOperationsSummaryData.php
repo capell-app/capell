@@ -17,5 +17,6 @@ final readonly class MarketplaceInstallOperationsSummaryData
         public int $operationsCount,
         public int $activeCount,
         public int $attentionCount,
+        public bool $waitsForUpgrade = false,
     ) {}
 }

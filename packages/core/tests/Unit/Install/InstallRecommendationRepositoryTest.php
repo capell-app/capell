@@ -403,3 +403,19 @@ it('installs the layout editor with every site type', function (): void {
         expect($siteType['packages'])->toContain('capell-app/layout-builder');
     }
 });
+
+it('recommends only packages a new site gets for free, and calls every paid one paid', function (): void {
+    $bundles = (new InstallSiteTypes)->extensionBundles();
+    $paid = ['capell-app/comments', 'capell-app/newsletter', 'capell-app/seo-suite', 'capell-app/shop', 'capell-app/shop-storefront', 'capell-app/shop-stripe'];
+
+    foreach ($bundles as $key => $bundle) {
+        // A default install that skips a recommended package tells a newcomer about licences they never asked for.
+        expect(array_intersect(array_keys($bundle['recommended'] ?? []), $paid))->toBe([], $key);
+
+        foreach ($bundle['optional'] ?? [] as $package => $reason) {
+            expect(str_starts_with((string) $reason, 'Paid. '))->toBe(in_array($package, $paid, true), $key . ': ' . $package);
+        }
+    }
+
+    expect($bundles['marketing']['suite_description'])->not->toContain('SEO');
+});

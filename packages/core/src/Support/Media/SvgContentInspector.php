@@ -36,10 +36,22 @@ final class SvgContentInspector
     /** @var list<string> */
     private const array URL_ATTRIBUTES = ['href', 'src', 'action', 'formaction', 'data', 'base', 'to', 'from', 'by', 'values'];
 
+    /** @var list<string> The encodings that SVG files use. */
+    private const array SHARED_ENCODINGS = ['utf-8', 'utf8', 'us-ascii', 'iso-8859-1', 'windows-1252'];
+
     public function isStatic(string $contents): bool
     {
         // Parsing cost grows with size; a drawing larger than this is not inspected.
         if (trim($contents) === '' || strlen($contents) > self::MAXIMUM_BYTES) {
+            return false;
+        }
+
+        if (str_contains($contents, "\0")) {
+            return false;
+        }
+
+        // XML itself names five characters. SVG files are checked the way a browser reads them.
+        if (preg_match('/&(?!(?:amp|lt|gt|quot|apos);)[^\s&;#<>"\']++;/', $contents) !== 0) {
             return false;
         }
 
@@ -55,6 +67,11 @@ final class SvgContentInspector
         }
 
         if (! $loaded || ! $document->documentElement instanceof DOMElement) {
+            return false;
+        }
+
+        // SVG files are checked the way a browser reads them.
+        if (! in_array(strtolower($document->xmlEncoding ?? 'utf-8'), self::SHARED_ENCODINGS, true)) {
             return false;
         }
 
@@ -120,6 +137,11 @@ final class SvgContentInspector
                 return false;
             }
 
+            // fill="url(#fade)" is a style too. A design tool's own attributes have a namespace and are not.
+            if ($attribute->namespaceURI === null && str_contains($attribute->value, '(') && ! $this->styleAddressesAreInternal($attribute->value)) {
+                return false;
+            }
+
             // An image converter on the server resolves these references when it
             // renders the drawing, so they may only point inside the file itself.
             if ($attributeName === 'href' && in_array($name, self::EMBEDDING_ELEMENTS, true) && ! $this->referenceIsInternal($attribute->value)) {
@@ -170,11 +192,42 @@ final class SvgContentInspector
     private function styleIsActive(string $style): bool
     {
         $normalised = strtolower((string) preg_replace('/[\x00-\x20\x7f]+|\\\\/', '', $style));
+        if (! $this->styleAddressesAreInternal($style)) {
+            return true;
+        }
 
-        return str_contains($normalised, 'javascript:')
-            || str_contains($normalised, 'vbscript:')
-            || str_contains($normalised, 'expression(')
-            || str_contains($normalised, '@import')
-            || str_contains($normalised, '-moz-binding');
+        if (str_contains($normalised, 'javascript:')) {
+            return true;
+        }
+
+        if (str_contains($normalised, 'vbscript:')) {
+            return true;
+        }
+
+        if (str_contains($normalised, 'expression(')) {
+            return true;
+        }
+
+        if (str_contains($normalised, '@import')) {
+            return true;
+        }
+
+        return str_contains($normalised, '-moz-binding');
+    }
+
+    /**
+     * Whether a style only uses parts of the drawing, or a picture or font in the file.
+     */
+    private function styleAddressesAreInternal(string $style): bool
+    {
+        // SVG files are checked the way a browser reads them.
+        if (preg_match('/\\\\(?:0{4}[2-7][0-9a-f]|0{0,3}[2-7][0-9a-f](?![0-9a-f]))/i', $style) === 1) {
+            return false;
+        }
+
+        $normalised = strtolower((string) preg_replace('/[\x00-\x20\x7f]+|\\\\/', '', $style));
+
+        return ! str_contains($normalised, 'image-set(')
+            && preg_match('~url\((?!["\']?(?:\#|\)|["\']\)|data:(?:image/(?:png|jpe?g|gif|webp|avif)|font/|application/(?:x-)?font)))~', $normalised) !== 1;
     }
 }

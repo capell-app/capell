@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use Capell\Core\Actions\Diagnostics\BuildDoctorReportAction;
-use Capell\Core\Actions\Diagnostics\ResolvePendingMigrationsAction;
 use Capell\Core\Actions\Extensions\AuditExtensionContractsAction;
 use Capell\Core\Actions\Extensions\VerifyInstalledExtensionAction;
 use Capell\Core\Actions\Install\CallArtisanCommandAction;
@@ -26,9 +25,9 @@ use Capell\Core\Models\Theme;
 use Capell\Core\Support\Diagnostics\Checks\SeedDataCheck;
 use Capell\Core\Support\Runtime\RuntimeRoleCachePaths;
 use Capell\Tests\Fixtures\Models\User;
+use Capell\Tests\Support\RecordedMigrations;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Relations\Relation;
-use Illuminate\Database\Migrations\Migrator;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -39,11 +38,7 @@ use Symfony\Component\Console\Command\Command;
 
 function seedHealthyDoctorInstall(): void
 {
-    // The Testbench harness ships migrations of its own that it never runs; a healthy install has none pending.
-    $migrations = resolve(Migrator::class)->getRepository();
-    foreach (ResolvePendingMigrationsAction::run() as $migration) {
-        $migrations->log($migration, $migrations->getNextBatchNumber());
-    }
+    RecordedMigrations::asOnAHealthyInstall();
 
     config()->set('queue.connections.database.retry_after', 900);
 

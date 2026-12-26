@@ -7,7 +7,8 @@ declare(strict_types=1);
  * Capell\Core\Support\Install\InstallSiteTypes. This file is data, not configuration: a host cannot
  * override it. `packages` always install; `recommended` entries are pre-ticked and `optional`
  * entries are offered unticked, each with a one-line reason (package => reason). Each site type
- * names the free theme it starts from.
+ * names the free theme it starts from. A recommended package is always a free one, so nobody is told
+ * at the end of an install that something was left out; a paid one is optional and its reason says so.
  */
 
 // Every site type edits its pages in the layout editor, so first run can open the homepage in it.
@@ -23,17 +24,16 @@ return [
         'marketing' => [
             'label' => 'Brochure',
             'description' => 'A business or organisation site with the admin and public pages.',
-            'suite_description' => 'Pages, forms, menus and SEO for a business or organisation.',
+            'suite_description' => 'Pages, forms and menus for a business or organisation.',
             'packages' => [...$base],
             'recommended' => [
                 ...$everySite,
                 'capell-app/form-builder' => 'Spam-filtered forms with a submissions inbox.',
                 'capell-app/navigation' => 'A visual menu builder for every site and language.',
-                'capell-app/seo-suite' => 'SEO scoring, structured data and redirect management.',
             ],
             'optional' => [
-                'capell-app/hero' => 'A responsive home hero with video or overlay backgrounds.',
-                'capell-app/newsletter' => 'Collect and segment subscribers with double opt-in.',
+                'capell-app/seo-suite' => 'Paid. SEO scoring, structured data and redirect management.',
+                'capell-app/newsletter' => 'Paid. Collect and segment subscribers with double opt-in.',
             ],
             'theme' => 'default',
             'demo' => true,
@@ -47,13 +47,13 @@ return [
             'recommended' => [
                 ...$everySite,
                 'capell-app/blog' => 'Article publishing, archive pages and article widgets.',
-                'capell-app/seo-suite' => 'SEO scoring, structured data and redirect management.',
                 'capell-app/search' => 'A themeable results page and header search field.',
             ],
             'optional' => [
+                'capell-app/seo-suite' => 'Paid. SEO scoring, structured data and redirect management.',
                 'capell-app/tags' => 'Shared tags across pages and articles.',
-                'capell-app/newsletter' => 'Collect and segment subscribers with double opt-in.',
-                'capell-app/comments' => 'Moderated, threaded discussion on articles.',
+                'capell-app/newsletter' => 'Paid. Collect and segment subscribers with double opt-in.',
+                'capell-app/comments' => 'Paid. Moderated, threaded discussion on articles.',
             ],
             'theme' => 'blog',
             'demo' => true,
@@ -68,11 +68,11 @@ return [
                 ...$everySite,
                 'capell-app/form-builder' => 'Spam-filtered forms with a submissions inbox.',
                 'capell-app/navigation' => 'A visual menu builder for every site and language.',
-                'capell-app/seo-suite' => 'SEO scoring, structured data and redirect management.',
             ],
             'optional' => [
+                'capell-app/seo-suite' => 'Paid. SEO scoring, structured data and redirect management.',
                 'capell-app/blog' => 'Article publishing for release notes and news.',
-                'capell-app/newsletter' => 'Collect and segment subscribers with double opt-in.',
+                'capell-app/newsletter' => 'Paid. Collect and segment subscribers with double opt-in.',
             ],
             'theme' => 'default',
             'demo' => true,
@@ -90,7 +90,7 @@ return [
                 'capell-app/navigation' => 'A visual menu builder for every site and language.',
             ],
             'optional' => [
-                'capell-app/seo-suite' => 'SEO scoring, structured data and redirect management.',
+                'capell-app/seo-suite' => 'Paid. SEO scoring, structured data and redirect management.',
             ],
             'theme' => 'default',
             'demo' => true,
@@ -129,12 +129,12 @@ return [
         ],
         'shop' => [
             'label' => 'Shop',
-            'description' => 'Products, shop pages and checkout through Stripe.',
+            'description' => 'Products, shop pages and checkout through Stripe. These packages are paid.',
             'packages' => [],
             'optional' => [
-                'capell-app/shop' => 'The base the other shop packages build on.',
-                'capell-app/shop-storefront' => 'Shop pages for the public site.',
-                'capell-app/shop-stripe' => 'Checkout through Stripe.',
+                'capell-app/shop' => 'Paid. The base the other shop packages build on.',
+                'capell-app/shop-storefront' => 'Paid. Shop pages for the public site.',
+                'capell-app/shop-stripe' => 'Paid. Checkout through Stripe.',
             ],
             'order' => 70,
         ],

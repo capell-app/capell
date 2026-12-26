@@ -6,7 +6,6 @@ use Capell\Admin\Actions\Reports\BuildDemoInstallHealthReportAction;
 use Capell\Admin\Enums\Reports\ReportFindingSeverity;
 use Capell\Core\Actions\Diagnostics\BuildDoctorReportAction;
 use Capell\Core\Actions\Diagnostics\ResolveCapellInstallationStateAction;
-use Capell\Core\Actions\Diagnostics\ResolvePendingMigrationsAction;
 use Capell\Core\Actions\SetupPageUrlsAction;
 use Capell\Core\Data\Diagnostics\DoctorCheckResultData;
 use Capell\Core\Data\Diagnostics\DoctorReportData;
@@ -23,7 +22,7 @@ use Capell\Core\Models\Theme;
 use Capell\Core\Support\Database\RuntimeSchemaState;
 use Capell\Core\Support\Runtime\RuntimeRoleCachePaths;
 use Capell\Tests\Fixtures\Models\User;
-use Illuminate\Database\Migrations\Migrator;
+use Capell\Tests\Support\RecordedMigrations;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
 use Spatie\Permission\Models\Role;
@@ -221,11 +220,7 @@ it('returns the empty snapshot for a truly uninstalled app', function (): void {
 
 function demoInstallHealthSeedInstall(): void
 {
-    // The Testbench harness ships migrations of its own that it never runs; a healthy install has none pending.
-    $migrations = resolve(Migrator::class)->getRepository();
-    foreach (ResolvePendingMigrationsAction::run() as $migration) {
-        $migrations->log($migration, $migrations->getNextBatchNumber());
-    }
+    RecordedMigrations::asOnAHealthyInstall();
 
     // A stale capell-runtime manifest set (e.g. left behind by a killed
     // PackageCacheCommandTest run against the shared Testbench skeleton) makes

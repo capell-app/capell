@@ -182,7 +182,8 @@ class ImageSourcePicker extends Group
                 ->columnSpanFull(),
             FileUpload::make($uploadPath)
                 ->label(__('capell-admin::form.image_source_upload'))
-                ->image()
+                ->acceptedFileTypes(LibraryUploadRule::PICTURE_TYPES)
+                ->validationMessages(['mimetypes' => __('capell-admin::media.upload_picture_types')])
                 // This file is served from the site origin, so an SVG must be a static drawing.
                 ->rule(new LibraryUploadRule)
                 ->maxSize(LibraryUploadRule::maximumKilobytes())
