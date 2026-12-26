@@ -1,0 +1,416 @@
+<?php
+
+declare(strict_types=1);
+
+use Capell\Core\Enums\Upgrade\UpgradeRunEventLevel;
+use Capell\Core\Enums\Upgrade\UpgradeRunStatus;
+use Capell\Core\Enums\Upgrade\UpgradeStage;
+use Capell\Core\Models\UpgradeRun;
+use Capell\Marketplace\Actions\UpdateEverything\ListUpdateEverythingObstaclesAction;
+use Capell\Marketplace\Actions\UpdateEverything\LookUpdateEverythingAction;
+use Capell\Marketplace\Actions\UpdateEverything\RunUpdateEverythingAction;
+use Capell\Marketplace\Actions\UpdateEverything\StartUpdateEverythingAction;
+use Capell\Marketplace\Enums\MarketplaceReadinessStatus;
+use Capell\Marketplace\Enums\UpdateEverythingCopy;
+use Capell\Marketplace\Enums\UpdateEverythingStage;
+use Capell\Marketplace\Enums\UpdateEverythingStatus;
+use Capell\Marketplace\Jobs\UpdateEverythingJob;
+use Capell\Marketplace\Support\UpdateEverything\ComposerChanges;
+use Capell\Marketplace\Support\UpdateEverything\DatabaseCopy;
+use Capell\Marketplace\Support\UpdateEverything\UpdateEverythingStore;
+use Capell\Marketplace\Tests\Support\UpdateEverythingSite;
+use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Sleep;
+use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\HttpException;
+
+uses(CreatesAdminUser::class);
+
+beforeEach(function (): void {
+    Queue::fake();
+    $this->site = new UpdateEverythingSite;
+    $this->owner = $this->site->signInOwner();
+});
+
+afterEach(function (): void {
+    app()->maintenanceMode()->deactivate();
+    $this->site->remove();
+});
+
+it('needs every part of the server that the update uses', function (string $check): void {
+    expect(ListUpdateEverythingObstaclesAction::run())->toBe([]);
+
+    $this->site->readiness($check, MarketplaceReadinessStatus::Warn);
+
+    expect(ListUpdateEverythingObstaclesAction::run())->toBe([$check])
+        ->and(__('capell-marketplace::update_everything.obstacles.' . $check))->not->toContain('update_everything')
+        ->and(fn (): mixed => LookUpdateEverythingAction::run($this->owner))->toThrow(HttpException::class);
+    Queue::assertNothingPushed();
+})->with(['process_execution', 'release_root_writable', 'queue_worker', 'shared_cache', 'timeout_chain']);
+
+it('needs free disk space, free memory and a web server that takes the new code', function (?int $disk, ?int $memory, array $obstacles, bool $keepsOldCode = false): void {
+    $this->site->host($disk, $memory, $keepsOldCode);
+
+    expect(ListUpdateEverythingObstaclesAction::run())->toBe($obstacles);
+})->with([
+    'enough of both' => [ListUpdateEverythingObstaclesAction::DISK_BYTES, ListUpdateEverythingObstaclesAction::MEMORY_BYTES, []],
+    'too little disk' => [ListUpdateEverythingObstaclesAction::DISK_BYTES - 1, null, ['disk']],
+    'too little memory' => [null, ListUpdateEverythingObstaclesAction::MEMORY_BYTES - 1, ['memory']],
+    'old code stays in memory' => [null, null, ['old_code'], true],
+]);
+
+it('refuses people without the right on every click', function (): void {
+    $this->site->stored(UpdateEverythingStatus::Ready);
+    $other = test()->createUser();
+
+    expect(fn (): mixed => LookUpdateEverythingAction::run($other))->toThrow(HttpException::class)
+        ->and(fn (): mixed => StartUpdateEverythingAction::run($other, 'the-run', true))->toThrow(HttpException::class)
+        ->and($this->site->run()->status)->toBe(UpdateEverythingStatus::Ready);
+    Queue::assertNothingPushed();
+});
+
+it('asks for the right again when the worker starts, and changes nothing without it', function (): void {
+    $this->site->stored(UpdateEverythingStatus::Queued, ['changes' => ComposerChanges::parse(UpdateEverythingSite::LIST)]);
+    $this->owner->syncPermissions([]);
+    $this->owner->syncRoles([]);
+
+    RunUpdateEverythingAction::run('the-run');
+
+    expect($this->site->run()->status)->toBe(UpdateEverythingStatus::Refused)
+        ->and($this->site->run()->reason)->toBe('no_right')
+        ->and($this->site->processes->ran('composer'))->toBe(0)
+        ->and(app()->isDownForMaintenance())->toBeFalse();
+});
+
+it('looks first and lists what Composer would change', function (): void {
+    expect(LookUpdateEverythingAction::run($this->owner))->toBeTrue();
+    Queue::assertPushed(UpdateEverythingJob::class, 1);
+
+    RunUpdateEverythingAction::run($this->site->run()->id);
+
+    expect($this->site->run()->status)->toBe(UpdateEverythingStatus::Ready)
+        ->and($this->site->run()->changes)->toBe([
+            ['name' => 'capell-app/core', 'from' => 'v1.0.99', 'to' => 'v1.0.100'],
+            ['name' => 'acme/helper', 'from' => '1.0.0', 'to' => '1.1.0'],
+            ['name' => 'acme/new', 'from' => null, 'to' => '2.0.0'],
+        ])
+        ->and($this->site->processes->ran('update capell-app/* --with-all-dependencies'))->toBe(1)
+        ->and($this->site->processes->ran('--dry-run'))->toBe(1)
+        ->and(app()->isDownForMaintenance())->toBeFalse();
+});
+
+it('says what Composer refuses and leaves the site alone', function (): void {
+    $this->site->processes->answers = ['--dry-run' => [2, 'Your requirements could not be resolved: acme/reports needs core 1.0.99']];
+    LookUpdateEverythingAction::run($this->owner);
+
+    RunUpdateEverythingAction::run($this->site->run()->id);
+
+    expect($this->site->run()->status)->toBe(UpdateEverythingStatus::Refused)
+        ->and($this->site->run()->reason)->toBe('composer_refused')
+        ->and($this->site->run()->detail)->toContain('acme/reports needs core 1.0.99')
+        ->and(app()->isDownForMaintenance())->toBeFalse();
+});
+
+it('does not offer an update it could not check afterwards', function (): void {
+    $this->site->adminStatus = 500;
+    LookUpdateEverythingAction::run($this->owner);
+
+    RunUpdateEverythingAction::run($this->site->run()->id);
+
+    expect($this->site->run()->reason)->toBe('pages_unreachable')
+        ->and($this->site->processes->ran('--dry-run'))->toBe(0);
+});
+
+it('starts once, however many people press the button', function (): void {
+    $this->site->stored(UpdateEverythingStatus::Ready);
+
+    expect(StartUpdateEverythingAction::run($this->owner, 'the-run', true))->toBeString()
+        ->and(StartUpdateEverythingAction::run($this->owner, 'the-run', true))->toBeNull()
+        ->and(LookUpdateEverythingAction::run($this->owner))->toBeFalse();
+    Queue::assertPushed(UpdateEverythingJob::class, 1);
+});
+
+it('does not start from a list that is too old or was replaced', function (): void {
+    $this->site->stored(UpdateEverythingStatus::Ready);
+
+    expect(StartUpdateEverythingAction::run($this->owner, 'another-list', true))->toBeNull();
+
+    $this->travel(StartUpdateEverythingAction::LIST_SECONDS + 1)->seconds();
+
+    expect(StartUpdateEverythingAction::run($this->owner, 'the-run', true))->toBeNull();
+    Queue::assertNothingPushed();
+});
+
+it('needs the word of the person where nothing can copy the database', function (): void {
+    $this->site->stored(UpdateEverythingStatus::Ready);
+
+    expect(fn (): mixed => StartUpdateEverythingAction::run($this->owner, 'the-run'))->toThrow(ValidationException::class)
+        ->and($this->site->run()->status)->toBe(UpdateEverythingStatus::Ready);
+});
+
+it('closes the site, copies, updates, upgrades, checks and opens again, in that order', function (): void {
+    $closed = [];
+    $note = function () use (&$closed): void {
+        $closed[] = app()->isDownForMaintenance();
+    };
+    $this->site->processes->answers = [
+        '--dry-run' => [0, UpdateEverythingSite::LIST, $note],
+        'composer update' => [0, '', $note],
+        'capell:upgrade' => [0, '', $note],
+        'capell:runtime-refresh' => [0, '', $note],
+    ];
+    queuedUpdate($this->site);
+
+    RunUpdateEverythingAction::run('the-run');
+
+    $order = array_values(array_filter(array_map(
+        static fn (string $line): ?string => preg_match('/(--dry-run|composer update|health-probe|capell:upgrade|runtime-refresh)/', str_contains($line, '--dry-run') ? '--dry-run' : $line, $match) === 1 ? $match[1] : null,
+        $this->site->processes->commands,
+    )));
+
+    expect($this->site->run()->status)->toBe(UpdateEverythingStatus::Succeeded)
+        ->and($order)->toBe(['--dry-run', 'composer update', 'health-probe', 'capell:upgrade', 'runtime-refresh'])
+        ->and($closed)->toBe([false, true, true, false])
+        ->and(app()->isDownForMaintenance())->toBeFalse()
+        ->and(is_file(storage_path('framework/maintenance.php')))->toBeFalse()
+        // The pages were asked behind the notice that visitors see.
+        ->and(end($this->site->cookies))->toStartWith('laravel_maintenance=');
+});
+
+it('shows the new list instead of updating to something the person has not read', function (): void {
+    $this->site->stored(UpdateEverythingStatus::Queued, ['changes' => [['name' => 'capell-app/core', 'from' => 'v1.0.98', 'to' => 'v1.0.99']]]);
+
+    RunUpdateEverythingAction::run('the-run');
+
+    expect($this->site->run()->status)->toBe(UpdateEverythingStatus::Ready)
+        ->and($this->site->run()->reason)->toBe('list_changed')
+        ->and($this->site->run()->changes[0]['to'])->toBe('v1.0.100')
+        ->and(app()->isDownForMaintenance())->toBeFalse();
+});
+
+it('goes back by itself when a step before the database fails', function (string $command, string $reason): void {
+    $this->site->processes->answers = ['--dry-run' => [0, UpdateEverythingSite::LIST], $command => [1, 'It broke here']];
+    // The old versions start again once they are back.
+    $this->site->restore = function () use ($command): bool {
+        unset($this->site->processes->answers[$command]);
+
+        return true;
+    };
+    queuedUpdate($this->site);
+
+    RunUpdateEverythingAction::run('the-run');
+
+    expect($this->site->run()->status)->toBe(UpdateEverythingStatus::WentBack)
+        ->and($this->site->run()->reason)->toBe($reason)
+        ->and($this->site->run()->detail)->toContain('It broke here')
+        ->and($this->site->restores)->toBe(1)
+        ->and($this->site->processes->ran('capell:upgrade'))->toBe(0)
+        ->and(app()->isDownForMaintenance())->toBeFalse();
+})->with([
+    'Composer' => ['composer update', 'composer_failed'],
+    'the new versions do not start' => ['capell:health-probe', 'does_not_start'],
+]);
+
+it('stays closed and says how to put the old versions back when that fails', function (): void {
+    $this->site->restore = fn () => throw new RuntimeException('No network');
+    $this->site->processes->answers = ['--dry-run' => [0, UpdateEverythingSite::LIST], 'composer update' => [1, 'It broke here']];
+    queuedUpdate($this->site);
+
+    RunUpdateEverythingAction::run('the-run');
+
+    expect($this->site->run()->status)->toBe(UpdateEverythingStatus::Closed)
+        ->and($this->site->run()->reason)->toBe('could_not_go_back')
+        ->and($this->site->run()->command)->toBe('composer install && php artisan up')
+        ->and(app()->isDownForMaintenance())->toBeTrue();
+});
+
+it('never puts old code on a database that has changed', function (): void {
+    $this->site->processes->answers = [
+        '--dry-run' => [0, UpdateEverythingSite::LIST],
+        'capell:upgrade' => [1, 'SQLSTATE: no such column', fn () => recordedUpgrade(UpgradeStage::Migrations)],
+    ];
+    queuedUpdate($this->site);
+
+    RunUpdateEverythingAction::run('the-run');
+
+    expect($this->site->run()->status)->toBe(UpdateEverythingStatus::Closed)
+        ->and($this->site->run()->reason)->toBe('upgrade_failed')
+        ->and($this->site->run()->detail)->toContain('no such column')
+        ->and($this->site->restores)->toBe(0)
+        ->and($this->site->run()->command)->toBe('php artisan capell:update-everything --continue')
+        ->and(app()->isDownForMaintenance())->toBeTrue();
+});
+
+it('goes back when the upgrade refused before it touched the database', function (): void {
+    $this->site->restore = fn (): bool => false;
+    $this->site->processes->answers = [
+        '--dry-run' => [0, UpdateEverythingSite::LIST],
+        'capell:upgrade' => [1, 'A requirement is missing', fn () => recordedUpgrade(null)],
+    ];
+    queuedUpdate($this->site);
+
+    RunUpdateEverythingAction::run('the-run');
+
+    expect($this->site->run()->status)->toBe(UpdateEverythingStatus::WentBack)
+        ->and($this->site->restores)->toBe(1)
+        ->and(app()->isDownForMaintenance())->toBeFalse();
+});
+
+it('keeps the site closed when a page is broken after the upgrade', function (): void {
+    $this->site->processes->answers = [
+        '--dry-run' => [0, UpdateEverythingSite::LIST],
+        'capell:upgrade' => [0, '', function (): void {
+            $this->site->homeStatus = 500;
+        }],
+    ];
+    queuedUpdate($this->site);
+
+    RunUpdateEverythingAction::run('the-run');
+
+    expect($this->site->run()->reason)->toBe('pages_broken')
+        ->and($this->site->run()->status)->toBe(UpdateEverythingStatus::Closed)
+        ->and(app()->isDownForMaintenance())->toBeTrue();
+});
+
+it('takes a stopped update up at the step it stopped at', function (): void {
+    app()->maintenanceMode()->activate(['secret' => 'the-secret']);
+    $this->site->stored(UpdateEverythingStatus::Running, ['stage' => UpdateEverythingStage::Upgrade, 'databaseChanged' => true, 'starts' => 1]);
+
+    expect(Artisan::call('capell:update-everything --scheduled'))->toBe(0);
+
+    expect($this->site->run()->status)->toBe(UpdateEverythingStatus::Succeeded)
+        ->and($this->site->processes->ran('composer update'))->toBe(0)
+        ->and($this->site->processes->ran('capell:upgrade'))->toBe(1)
+        ->and(app()->isDownForMaintenance())->toBeFalse();
+});
+
+it('leaves a running update to the process that does it', function (): void {
+    $this->site->stored(UpdateEverythingStatus::Running, ['stage' => UpdateEverythingStage::Composer]);
+
+    $this->site->store()->whileWorking(function (): void {
+        expect($this->site->store()->hasStopped($this->site->run()))->toBeFalse();
+
+        RunUpdateEverythingAction::run('the-run');
+        expect(Artisan::call('capell:update-everything --continue'))->toBe(1);
+    });
+
+    expect($this->site->processes->commands)->toBe([])
+        ->and($this->site->store()->hasStopped($this->site->run()))->toBeTrue();
+});
+
+it('waits for the first slow visit after an update', function (): void {
+    app()->maintenanceMode()->activate(['secret' => 'the-secret']);
+    $this->site->stored(UpdateEverythingStatus::Running, ['stage' => UpdateEverythingStage::Check, 'databaseChanged' => true]);
+    $this->site->homeStatus = 504;
+    Sleep::whenFakingSleep(function (): void {
+        $this->site->homeStatus = 200;
+    });
+
+    RunUpdateEverythingAction::run('the-run');
+
+    expect($this->site->run()->status)->toBe(UpdateEverythingStatus::Succeeded);
+});
+
+it('is not held up by the lock of the process that was stopped', function (): void {
+    Cache::lock('capell-marketplace:composer-install', 7200)->get();
+    $this->site->stored(UpdateEverythingStatus::Running, ['stage' => UpdateEverythingStage::Open]);
+
+    RunUpdateEverythingAction::run('the-run');
+
+    expect(Cache::lock('capell-marketplace:composer-install', 10)->get())->toBeTrue();
+});
+
+it('gives up on an update whose process keeps dying', function (): void {
+    app()->maintenanceMode()->activate(['secret' => 'the-secret']);
+    $this->site->stored(UpdateEverythingStatus::Running, [
+        'stage' => UpdateEverythingStage::Upgrade, 'databaseChanged' => true, 'starts' => RunUpdateEverythingAction::MAX_STARTS,
+    ]);
+
+    RunUpdateEverythingAction::run('the-run');
+
+    expect($this->site->run()->reason)->toBe('stopped_often')
+        ->and($this->site->run()->status)->toBe(UpdateEverythingStatus::Closed)
+        ->and($this->site->processes->commands)->toBe([]);
+});
+
+it('leaves a failed update alone until somebody asks', function (): void {
+    $this->site->stored(UpdateEverythingStatus::Closed, ['stage' => UpdateEverythingStage::Upgrade, 'databaseChanged' => true]);
+
+    expect(Artisan::call('capell:update-everything --scheduled'))->toBe(0);
+
+    expect($this->site->run()->status)->toBe(UpdateEverythingStatus::Closed)
+        ->and($this->site->processes->commands)->toBe([]);
+});
+
+it('waits its turn while an extension is being installed', function (): void {
+    queuedUpdate($this->site);
+    Cache::lock('capell-marketplace:composer-install', 60)->get();
+
+    RunUpdateEverythingAction::run('the-run');
+
+    expect($this->site->run()->reason)->toBe('busy')
+        ->and($this->site->processes->commands)->toBe([]);
+});
+
+it('copies a SQLite database by itself into a folder only the site can read', function (): void {
+    $database = $this->site->directory . '/site.sqlite';
+    new PDO('sqlite:' . $database)->exec("create table posts (title text); insert into posts values ('Hello')");
+    config()->set('database.connections.live', ['driver' => 'sqlite', 'database' => $database]);
+    $default = config('database.default');
+    config()->set('database.default', 'live');
+
+    try {
+        $copy = resolve(DatabaseCopy::class);
+        $kind = $copy->kind();
+        $path = $copy->make($kind);
+    } finally {
+        config()->set('database.default', $default);
+    }
+
+    $copied = new PDO('sqlite:' . $path)->query('select title from posts', PDO::FETCH_COLUMN, 0);
+
+    expect($kind)->toBe(UpdateEverythingCopy::Automatic)
+        ->and($path)->toStartWith(storage_path('app/capell-update/copies/'))
+        ->and($copied instanceof PDOStatement ? iterator_to_array($copied) : [])->toBe(['Hello'])
+        ->and(fileperms($path) & 0777)->toBe(0600);
+});
+
+it('changes nothing when the copy of the database fails', function (): void {
+    queuedUpdate($this->site, ['copy' => UpdateEverythingCopy::Backup]);
+
+    RunUpdateEverythingAction::run('the-run');
+
+    expect($this->site->run()->status)->toBe(UpdateEverythingStatus::WentBack)
+        ->and($this->site->run()->reason)->toBe('no_copy')
+        ->and($this->site->processes->ran('--dry-run'))->toBe(1)
+        ->and($this->site->processes->ran('composer update'))->toBe(1)
+        ->and(app()->isDownForMaintenance())->toBeFalse();
+});
+
+it('keeps the state in a file that the database and the cache cannot take away', function (): void {
+    $this->site->stored(UpdateEverythingStatus::Running, ['stage' => UpdateEverythingStage::Upgrade]);
+    Cache::flush();
+
+    expect(resolve(UpdateEverythingStore::class)->read()?->stage)->toBe(UpdateEverythingStage::Upgrade)
+        ->and(fileperms(storage_path('app/capell-update/run.json')) & 0777)->toBe(0600);
+});
+
+/** @param  array<string, mixed>  $values */
+function queuedUpdate(UpdateEverythingSite $site, array $values = []): void
+{
+    $site->stored(UpdateEverythingStatus::Queued, ['changes' => ComposerChanges::parse(UpdateEverythingSite::LIST), ...$values]);
+}
+
+function recordedUpgrade(?UpgradeStage $reached): void
+{
+    $run = UpgradeRun::query()->create(['status' => UpgradeRunStatus::Failed, 'dry_run' => false]);
+    $run->events()->create([
+        'level' => UpgradeRunEventLevel::Info,
+        'stage' => $reached,
+        'message' => 'Recorded by the upgrade',
+        'occurred_at' => now(),
+    ]);
+}

@@ -28,6 +28,7 @@ use Capell\Core\Support\TableName;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use Filament\Support\Facades\FilamentView;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Query\Builder as QueryBuilder;
@@ -44,6 +45,9 @@ use UnitEnum;
 class UpgradePage extends Page
 {
     use HasCapellPageShield;
+
+    /** Where a package that can run the update shows its button. What it renders takes the place of the command. */
+    public const string UPDATE_EVERYTHING_HOOK = 'capell-admin::upgrade.update-everything';
 
     private const string UPDATE_NOTICE_DISMISSALS_TABLE = 'marketplace_update_notice_dismissals';
 
@@ -491,6 +495,15 @@ class UpgradePage extends Page
 
         // On a production site Laravel asks first, with No already chosen, so the command to copy says --force.
         return ComposerUpdateCommand::for(array_values(array_unique($names))) . ' && php artisan capell:upgrade --force';
+    }
+
+    /** The box of a package that can run the update, or an empty string where none can or this person may not. */
+    public function updateEverythingBox(): string
+    {
+        return trim(FilamentView::renderHook(self::UPDATE_EVERYTHING_HOOK, data: [
+            'command' => $this->updateEverythingCommand(),
+            'hasUpdates' => [...$this->securityAdvisories(), ...$this->bugAdvisories(), ...$this->updateNotices()] !== [],
+        ])->toHtml());
     }
 
     /**

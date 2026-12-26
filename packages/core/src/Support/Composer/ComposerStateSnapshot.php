@@ -67,6 +67,48 @@ final class ComposerStateSnapshot
         );
     }
 
+    /** The snapshot that saveTo() kept, or null when that folder has none. */
+    public static function loadFrom(Filesystem $files, string $directory, ?string $applicationPath = null): ?self
+    {
+        $root = rtrim($applicationPath ?? base_path(), DIRECTORY_SEPARATOR);
+        $kept = static fn (string $name): ?string => $files->exists($directory . DIRECTORY_SEPARATOR . $name)
+            ? $files->get($directory . DIRECTORY_SEPARATOR . $name)
+            : null;
+
+        if ($kept('composer.json') === null) {
+            return null;
+        }
+
+        return new self(
+            files: $files,
+            applicationPath: $root,
+            composerPath: $root . DIRECTORY_SEPARATOR . 'composer.json',
+            lockPath: $root . DIRECTORY_SEPARATOR . 'composer.lock',
+            composerContents: $kept('composer.json'),
+            lockContents: $kept('composer.lock'),
+            installedManifestPath: implode(DIRECTORY_SEPARATOR, [$root, 'vendor', 'composer', 'installed.json']),
+            installedManifestContents: $kept('installed.json'),
+        );
+    }
+
+    /** Keep the snapshot in a folder, for a run that may have to go back from another process. */
+    public function saveTo(string $directory): void
+    {
+        foreach ([
+            'installed.json' => $this->installedManifestContents,
+            'composer.lock' => $this->lockContents,
+            // Last: loadFrom() takes this file as the sign that the others are there.
+            'composer.json' => $this->composerContents,
+        ] as $name => $contents) {
+            if ($contents === null) {
+                continue;
+            }
+
+            $this->files->ensureDirectoryExists($directory, 0700);
+            $this->files->replace($directory . DIRECTORY_SEPARATOR . $name, $contents);
+        }
+    }
+
     /**
      * Whether the Composer state on disk is still byte-identical to the snapshot.
      *

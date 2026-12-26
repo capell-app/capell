@@ -2,6 +2,37 @@
 
 Check the [support window and LTS policy](support-policy.md) for supported Foundation lines, security coverage and stable API deprecation commitments before choosing a target release.
 
+## From the Upgrade page
+
+When updates are waiting, **Update everything** on the Upgrade page can do the [standard flow](#standard-flow) for you. Only people who may run upgrades see the button.
+
+The first click changes nothing. A queue worker asks Composer what would change, and the page lists it: the new versions, what does not fit, and what cannot be undone. A copy of the database comes first. Capell makes one of a SQLite database, or one with the [backups](backups.md) you have set up. Otherwise you tick that you have one from today.
+
+After **Update now** visitors see a notice, and these steps follow: copy, Composer, a test that the new versions start, `capell:upgrade`, a look at the home page and the admin, and the site opens. You can reload the page or close it.
+
+The button is there only when all of this is true. Otherwise the page shows the command and says what is missing.
+
+- `CAPELL_SERVER_SIDE_TOOLING` is `true`, `CAPELL_RELEASE_ROOT_MODE` is `mutable`, and the site's files may be written. A site whose versions are built elsewhere updates there.
+- PHP may start other programs, and Composer is installed.
+- A worker for the Marketplace queue has answered in the last minutes, its connection has a `retry_after` that is long enough, and the scheduler runs. See [Marketplace hosting](marketplace-hosting.md).
+- 1 GB of disk space is free, and 512 MB of memory where the server tells how much there is.
+- The server can open the home page and the admin of its own site.
+- PHP notices changed files. Octane, and OPcache with `opcache.validate_timestamps=0`, keep the old code until somebody restarts them.
+
+### When it does not work
+
+If a step before `capell:upgrade` fails, the old versions come back and the site opens. Nothing else is needed.
+
+If `capell:upgrade` or the look at the pages fails, the site stays closed, because old code on a changed database can lose content. The page says what the server reported and where the copy is. When the cause is gone, press **Try again**, or run this on the server:
+
+```bash
+php artisan capell:update-everything --continue
+```
+
+It goes on at the step that failed and opens the site at the end. To go back instead, follow [Going back](#going-back). The copy of a SQLite database is in `storage/app/capell-update/copies`, which keeps the last three. The `composer.json` and `composer.lock` from before are in the folder there whose name begins with `before-`.
+
+If the server stops the process, the scheduler takes the update up within a minute or two. If Composer was stopped in the middle and `php artisan` does not start any more, run `composer install` first and then the command above.
+
 ## Standard flow
 
 Do this on a copy of the site first. On the live site, run the steps in this order.
