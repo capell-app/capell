@@ -518,6 +518,33 @@ it('keeps saying a Core update is available after its notice is dismissed', func
         ->assertDontSee('No newer version has been reported');
 });
 
+it('shows one command that updates Core and every extension the page lists, and none when nothing is waiting', function (): void {
+    MarketplaceUpdateAdvisorySnapshotTable::ensure();
+    ensureUpdateNoticeDismissalTable();
+    test()->actingAsAdmin();
+    test()->authenticatedUser()->givePermissionTo(Permission::findOrCreate('View:UpgradePage', 'web'));
+
+    Livewire::test(UpgradePage::class)->assertDontSeeHtml('data-update-everything');
+
+    $update = static fn (string $name): array => ['composer_name' => $name, 'title' => $name, 'installed_version' => '1.0.0', 'recommended_version' => '1.1.0'];
+    DB::table('marketplace_update_advisory_snapshots')->insert([
+        'source' => 'heartbeat',
+        'checked_at' => now(),
+        'capell_version' => '1.0.0',
+        'updates' => json_encode([$update('capell-app/core'), $update('capell-app/blog'), $update('vendor/reports')], JSON_THROW_ON_ERROR),
+        'advisories' => '[]',
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    Livewire::test(UpgradePage::class)
+        ->assertSee(__('capell-admin::generic.update_everything'))
+        ->assertSee("composer update 'capell-app/*' vendor/reports --with-all-dependencies && php artisan capell:upgrade --force")
+        ->assertSee('Make a backup of the database and the files first.')
+        ->assertSee('Without one the command stops, and Core is not updated either.')
+        ->assertSee('The command can finish and still leave an old version in place, without an error.');
+});
+
 it('keeps the server commands collapsed and says the new package versions are deployed first', function (): void {
     MarketplaceUpdateAdvisorySnapshotTable::ensure();
     ensureUpdateNoticeDismissalTable();

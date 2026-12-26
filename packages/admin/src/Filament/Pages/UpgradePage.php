@@ -480,6 +480,19 @@ class UpgradePage extends Page
         return ComposerUpdateCommand::for(array_values($composerNames));
     }
 
+    /** The one command for everything the page lists: Core and all extensions together, other makers' included. */
+    public function updateEverythingCommand(): string
+    {
+        $names = [];
+
+        foreach ([...$this->securityAdvisories(), ...$this->bugAdvisories(), ...$this->updateNotices()] as $notice) {
+            $names = [...$names, ...$this->noticeComposerNames($notice)];
+        }
+
+        // On a production site Laravel asks first, with No already chosen, so the command to copy says --force.
+        return ComposerUpdateCommand::for(array_values(array_unique($names))) . ' && php artisan capell:upgrade --force';
+    }
+
     /**
      * @param  Notice  $notice
      */
