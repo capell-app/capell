@@ -21,24 +21,24 @@ use Illuminate\Support\Facades\Event;
 beforeEach(function (): void {
     Date::setTestNow('2026-12-26 14:10:00');
     $this->desk = new PageDraftDesk;
-    $this->ways = static fn (PageSavingData $saving): array => [$saving->standing, $saving->main, $saving->beside, $saving->menu];
+    $this->ways = static fn (PageSavingData $saving): array => [$saving->standing, $saving->main, $saving->menu, $saving->hasPreview];
 });
 
 afterEach(function (): void {
     $this->desk->close();
 });
 
-it('gives a live page Save, and a page that is not live Publish with Save draft beside it', function (): void {
+it('gives a live page Save, and a page that is not live Publish with Save draft behind its arrow', function (): void {
     $live = ResolvePageSavingAction::run($this->desk->page, $this->desk->editor);
     $new = ResolvePageSavingAction::run($this->desk->pageNamed('New', ['visible_from' => PagePublishSentinel::draftValue()]), $this->desk->editor);
     $down = ResolvePageSavingAction::run($this->desk->pageNamed('Old', ['visible_until' => now()->subHour()]), $this->desk->editor);
 
-    expect(($this->ways)($live))->toBe([PageStandingEnum::Live, SaveButtonEnum::Save, null, [SaveMenuEnum::SaveAsDraft, SaveMenuEnum::Schedule, SaveMenuEnum::Unpublish]])
+    expect(($this->ways)($live))->toBe([PageStandingEnum::Live, SaveButtonEnum::Save, [SaveMenuEnum::SaveAsDraft, SaveMenuEnum::Schedule, SaveMenuEnum::Unpublish], false])
         ->and($live->line)->toBeNull()
         ->and($live->shortcut())->toBe(SaveButtonEnum::Save)
-        ->and(($this->ways)($new))->toBe([PageStandingEnum::Draft, SaveButtonEnum::Publish, SaveButtonEnum::SaveDraft, [SaveMenuEnum::Schedule]])
+        ->and(($this->ways)($new))->toBe([PageStandingEnum::Draft, SaveButtonEnum::Publish, [SaveMenuEnum::SaveDraft, SaveMenuEnum::Schedule], true])
         ->and($new->shortcut())->toBe(SaveButtonEnum::SaveDraft)
-        ->and(($this->ways)($down))->toBe([PageStandingEnum::NotLive, SaveButtonEnum::Publish, SaveButtonEnum::SaveDraft, [SaveMenuEnum::Schedule]]);
+        ->and(($this->ways)($down))->toBe([PageStandingEnum::NotLive, SaveButtonEnum::Publish, [SaveMenuEnum::SaveDraft, SaveMenuEnum::Schedule], true]);
 });
 
 it('says whose draft waits on a live page, and publishes that', function (): void {
@@ -46,7 +46,7 @@ it('says whose draft waits on a live page, and publishes that', function (): voi
 
     $saving = ResolvePageSavingAction::run($this->desk->page, $this->desk->editor);
 
-    expect(($this->ways)($saving))->toBe([PageStandingEnum::Live, SaveButtonEnum::Publish, SaveButtonEnum::SaveDraft, [SaveMenuEnum::Schedule, SaveMenuEnum::Unpublish]])
+    expect(($this->ways)($saving))->toBe([PageStandingEnum::Live, SaveButtonEnum::Publish, [SaveMenuEnum::SaveDraft, SaveMenuEnum::Schedule, SaveMenuEnum::Unpublish], true])
         ->and($saving->line?->text)->toBe('You have changes that are not live')
         ->and($saving->line?->draftBy)->toBe('Draft by Ada Author, today 14:10')
         ->and($saving->line?->liveUrl)->toBeString()
@@ -58,7 +58,7 @@ it('says when a page goes live and comes down, and leaves the dates to who may p
 
     $saving = ResolvePageSavingAction::run($page, $this->desk->editor);
 
-    expect(($this->ways)($saving))->toBe([PageStandingEnum::Scheduled, SaveButtonEnum::Publish, SaveButtonEnum::SaveDraft, []])
+    expect(($this->ways)($saving))->toBe([PageStandingEnum::Scheduled, SaveButtonEnum::Publish, [SaveMenuEnum::SaveDraft], true])
         ->and($saving->line?->text)->toBe('Goes live 3 January 2027, 09:00. Comes down 31 January 2027, 18:00')
         ->and($saving->line?->canChangeSchedule)->toBeTrue()
         ->and(ResolvePageSavingAction::run($page, $this->desk->author)->line?->canChangeSchedule)->toBeFalse();
@@ -68,7 +68,7 @@ it('gives somebody who may not publish only Save draft, or Send for review where
     foreach ([$this->desk->page, $this->desk->pageNamed('New', ['visible_from' => PagePublishSentinel::draftValue()])] as $page) {
         $saving = ResolvePageSavingAction::run($page, $this->desk->author);
 
-        expect([$saving->main, $saving->beside, $saving->menu])->toBe([SaveButtonEnum::SaveDraft, null, []]);
+        expect([$saving->main, $saving->menu, $saving->shortcut()])->toBe([SaveButtonEnum::SaveDraft, [], SaveButtonEnum::SaveDraft]);
     }
 
     app()->instance(PageApprovals::class, new class implements PageApprovals
@@ -84,7 +84,7 @@ it('gives somebody who may not publish only Save draft, or Send for review where
     $author = ResolvePageSavingAction::run($this->desk->page, $this->desk->author);
     $editor = ResolvePageSavingAction::run($this->desk->page, $this->desk->editor);
 
-    expect([$author->main, $author->beside, $author->menu])->toBe([SaveButtonEnum::SendForReview, SaveButtonEnum::SaveDraft, []])
+    expect([$author->main, $author->menu, $author->shortcut()])->toBe([SaveButtonEnum::SendForReview, [SaveMenuEnum::SaveDraft], SaveButtonEnum::SaveDraft])
         ->and($editor->main)->toBe(SaveButtonEnum::Save);
 });
 

@@ -28,8 +28,8 @@ use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 
 /**
- * The one place that decides how somebody saves a page: the main button, the quieter one beside it, what the arrow
- * holds, the badge and the one line above the form. The page form, the visual editor and the article form all ask here,
+ * The one place that decides how somebody saves a page: the main button, what its arrow holds,
+ * the badge, whether there is something to preview, and the one line above the form. The page form, the visual editor and the article form all ask here,
  * so they offer the same. It only says what to show: each way of saving checks the person's rights again itself.
  *
  * @method static PageSavingData run(Model&Publishable $record, ?Authenticatable $person)
@@ -56,24 +56,24 @@ final class ResolvePageSavingAction
         $mayPublish = PageReviewGuard::mayPublish($person, $record);
         $line = $this->line($record, $standing, $draft, $mayPublish);
 
+        $isLive = $standing === PageStandingEnum::Live;
+        $hasPreview = ! $isLive || $draft instanceof PageDraft;
+
         if (! $mayPublish) {
             return $stages || $this->needsApproval($record)
-                ? new PageSavingData($standing, SaveButtonEnum::SendForReview, SaveButtonEnum::SaveDraft, line: $line)
-                : new PageSavingData($standing, SaveButtonEnum::SaveDraft, line: $line);
+                ? new PageSavingData($standing, SaveButtonEnum::SendForReview, [SaveMenuEnum::SaveDraft], $line, $hasPreview)
+                : new PageSavingData($standing, SaveButtonEnum::SaveDraft, line: $line, hasPreview: $hasPreview);
         }
 
-        $isLive = $standing === PageStandingEnum::Live;
         $isScheduled = $isLive ? $draft?->goes_live_at !== null : $standing === PageStandingEnum::Scheduled;
+        $savesAtOnce = $isLive && ! $draft instanceof PageDraft;
 
-        if ($isLive && ! $draft instanceof PageDraft) {
-            return new PageSavingData($standing, SaveButtonEnum::Save, menu: SaveMenuEnum::cases(), line: $line);
-        }
-
-        return new PageSavingData($standing, SaveButtonEnum::Publish, SaveButtonEnum::SaveDraft, array_values(array_filter([
+        return new PageSavingData($standing, $savesAtOnce ? SaveButtonEnum::Save : SaveButtonEnum::Publish, array_values(array_filter([
+            $savesAtOnce ? SaveMenuEnum::SaveAsDraft : SaveMenuEnum::SaveDraft,
             // The line has Change and Cancel then.
             $isScheduled ? null : SaveMenuEnum::Schedule,
             $isLive ? SaveMenuEnum::Unpublish : null,
-        ])), $line);
+        ])), $line, $hasPreview);
     }
 
     private function standing(Model&Publishable $record): PageStandingEnum

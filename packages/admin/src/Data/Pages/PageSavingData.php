@@ -14,22 +14,22 @@ final readonly class PageSavingData
 {
     /**
      * @param  SaveButtonEnum|null  $main  null when this person cannot save the page here
-     * @param  SaveButtonEnum|null  $beside  the quieter button beside it
-     * @param  list<SaveMenuEnum>  $menu  what the arrow holds; without anything there is no arrow
+     * @param  list<SaveMenuEnum>  $menu  what the arrow on it holds first, in this order
+     * @param  bool  $hasPreview  whether visitors do not see all of the page yet, so there is something to preview before anything is typed
      */
     public function __construct(
         public PageStandingEnum $standing,
         public ?SaveButtonEnum $main = null,
-        public ?SaveButtonEnum $beside = null,
         public array $menu = [],
         public ?PageSavingLineData $line = null,
+        public bool $hasPreview = false,
     ) {}
 
+    /** Whether this way of saving is the main button or in its menu. */
     public function offers(SaveButtonEnum|SaveMenuEnum $way): bool
     {
-        return $way instanceof SaveMenuEnum
-            ? in_array($way, $this->menu, true)
-            : in_array($way, [$this->main, $this->beside], true);
+        return in_array($way, [$this->main, ...$this->menu], true)
+            || ($way === SaveButtonEnum::SaveDraft && in_array(SaveMenuEnum::SaveDraft, $this->menu, true));
     }
 
     /** What Cmd/Ctrl+S does. It never puts a page or a draft live that was not live before. */
