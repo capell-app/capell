@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 return [
     'version' => [
+        // Only for TinyMCE's own service, see licence_key. Otherwise the site serves the version Composer installed.
         'tiny' => '8.0.2',
         'language' => [
             // https://cdn.jsdelivr.net/npm/tinymce-i18n@latest/
@@ -12,6 +13,7 @@ return [
         ],
         'licence_key' => env('TINY_LICENSE_KEY', 'no-api-key'),
     ],
+    // Only read with a licence key. Without one the site serves TinyMCE itself, whatever this says.
     'provider' => 'cloud', // cloud|vendor
     // 'direction' => 'rtl',
 
@@ -56,12 +58,10 @@ return [
     ],
 
     /**
-     * this option will load optional language file based on you app locale
-     * example:
-     * languages => [
-     *      'fa' => 'https://cdn.jsdelivr.net/npm/tinymce-i18n@25.8.4/langs7/fa.min.js',
-     *      'es' => 'https://cdn.jsdelivr.net/npm/tinymce-i18n@25.8.4/langs7/es.min.js',
-     *      'ja' => asset('assets/ja.min.js')
+     * The labels of the text box come in English and German. For another language of the admin, name a file with
+     * TinyMCE's labels here, for example one in the public folder of the site:
+     * 'languages' => [
+     *      'fr' => '/assets/tinymce/fr.js',
      * ]
      */
     'languages' => [],
