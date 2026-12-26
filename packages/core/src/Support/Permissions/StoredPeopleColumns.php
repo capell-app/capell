@@ -38,6 +38,22 @@ final class StoredPeopleColumns
         return $columns;
     }
 
+    /** @return array<string, int> "table.column" => rows of Capell's own that an upgrade still has to change */
+    public static function leftUnderEarlierName(): array
+    {
+        if (HostUserType::nameInUse() === null) {
+            return [];
+        }
+
+        $left = [];
+
+        foreach (self::ofCapell() as ['connection' => $connection, 'table' => $table, 'type' => $column]) {
+            $left[$table . '.' . $column] = HostUserType::whereEarlierName($connection->table($table), $column)->count();
+        }
+
+        return array_filter($left);
+    }
+
     /** @return array<string, list<string>> table => type columns, in tables that belong to the application */
     public static function ofTheApplication(): array
     {
