@@ -22,6 +22,13 @@ class TinyEditor extends \AmidEsfahani\FilamentTinyEditor\TinyEditor
             ->refuseLostImages();
     }
 
+    /** Visitors see the pictures, so they go to the public folder, as in the other text box, where Laravel's default is a private one. */
+    #[Override]
+    public function getDefaultFileAttachmentsDiskName(): ?string
+    {
+        return parent::getDefaultFileAttachmentsDiskName() ?? (config('filament.default_filesystem_disk') === 'local' ? 'public' : null);
+    }
+
     #[Override]
     public function getInterfaceLanguage(): string
     {
@@ -43,11 +50,18 @@ class TinyEditor extends \AmidEsfahani\FilamentTinyEditor\TinyEditor
     {
         $component = 'x-load-src="' . e(FilamentAsset::getAlpineComponentSrc('text-box', TinyMceFiles::PACKAGE)) . '"'
             . ' data-tinymce="' . e(TinyMceFiles::scriptUrl()) . '"'
-            . ' data-tinyeditor="' . e(FilamentAsset::getAlpineComponentSrc('tinyeditor', 'amidesfahani/filament-tinyeditor')) . '"';
+            . ' data-tinyeditor="' . e(FilamentAsset::getAlpineComponentSrc('tinyeditor', 'amidesfahani/filament-tinyeditor')) . '"'
+            . (TinyMceFiles::comesFromTinyMce() ? '' : ' data-tinymce-own');
 
-        return (string) preg_replace_callback_array([
+        $html = (string) preg_replace_callback_array([
             '/\bx-load-src="[^"]*"/' => static fn (): string => $component,
             '/\bx-load-js="[^"]*"/' => static fn (): string => '',
         ], parent::toHtml());
+
+        if (TinyMceFiles::areCopied()) {
+            return $html;
+        }
+
+        return '<p class="text-sm text-danger-600 dark:text-danger-400" role="alert">' . e(__('capell-admin::message.text_box_files_missing')) . '</p>' . $html;
     }
 }

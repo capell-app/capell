@@ -59,7 +59,8 @@ return [
 
     /**
      * The labels of the text box come in English and German. For another language of the admin, name a file with
-     * TinyMCE's labels here, for example one in the public folder of the site:
+     * TinyMCE's labels here, for example one in the public folder of the site. Take a file made for TinyMCE 8: older
+     * ones call the language fr_FR instead of fr-FR, and the box then stays in English.
      * 'languages' => [
      *      'fr' => '/assets/tinymce/fr.js',
      * ]

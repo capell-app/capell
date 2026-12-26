@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Support\Editor;
 
+use AmidEsfahani\FilamentTinyEditor\TinyEditor as PackageTextBox;
+use Capell\Admin\Filament\Components\Forms\Editor\TinyEditor;
 use Composer\InstalledVersions;
+use Filament\Support\Assets\AlpineComponent;
 use Filament\Support\Assets\AssetManager;
 use Filament\Support\Assets\Js;
 use Filament\Support\Facades\FilamentAsset;
@@ -85,6 +88,21 @@ final class TinyMceFiles
                 $asset->loadedOnRequest();
             }
         });
+
+        // An application may use the package's own box in its forms. That one expects TinyMCE on the page.
+        app()->bind(PackageTextBox::class, TinyEditor::class);
+    }
+
+    /** Whether the files the box starts with are in the public folder. Files on another address cannot be looked for. */
+    public static function areCopied(): bool
+    {
+        if (filled(config('app.asset_url'))) {
+            return true;
+        }
+
+        $needed = self::comesFromTinyMce() ? ['text-box'] : ['text-box', 'tinymce/tinymce.min'];
+
+        return array_all([...FilamentAsset::getAlpineComponents([self::PACKAGE]), ...FilamentAsset::getScripts([self::PACKAGE])], fn (AlpineComponent|Js $asset): bool => ! in_array($asset->getId(), $needed, true) || is_file($asset->getPublicPath()));
     }
 
     /** Where the box loads TinyMCE from: this site, or TinyMCE's own service where the site has a licence key for it. */
@@ -116,9 +134,11 @@ final class TinyMceFiles
         return in_array($language, self::LANGUAGES, true) ? self::url('langs/' . $language) : null;
     }
 
+    /** Filament adds its own version to the address, which stays the same when only TinyMCE is updated. */
     private static function url(string $file): string
     {
-        return FilamentAsset::getScriptSrc('tinymce/' . $file, self::PACKAGE);
+        return FilamentAsset::getScriptSrc('tinymce/' . $file, self::PACKAGE)
+            . '&tinymce=' . rawurlencode((string) InstalledVersions::getPrettyVersion('tinymce/tinymce'));
     }
 
     /** @return list<string> */

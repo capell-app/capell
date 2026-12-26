@@ -331,6 +331,7 @@ return [
     'newer_save_blocked_body' => 'Your changes are kept. Reload the page to choose which version to use.',
     'text_copied' => 'Your text is copied.',
     'text_copy_failed' => 'Your browser did not allow copying. Select your text here and copy it.',
+    'text_box_files_missing' => 'This text box cannot open, because its files are missing on the server. Your text is kept. Whoever runs the site can add the files with this command: php artisan filament:assets',
     'content_lock_taken_over' => 'You are now editing this page.',
     'content_lock_takeover_confirmation' => 'Take over this page? The other person can no longer save their changes here.',
     'widget_has_page_assets' => 'Element has :total page assets.',

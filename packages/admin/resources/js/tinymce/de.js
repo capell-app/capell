@@ -1,5 +1,5 @@
 /** The German labels of the TinyMCE text box, written for Capell. A label that is not here is shown in English. */
-tinymce.addI18n('de', {
+window.tinymce.addI18n('de', {
     Accessibility: 'Barrierefreiheit',
     Accordion: 'Aufklappbereich',
     'Accordion body...': 'Inhalt des Aufklappbereichs …',
@@ -42,6 +42,7 @@ tinymce.addI18n('de', {
     Bottom: 'Unten',
     'Browse files': 'Dateien durchsuchen',
     'Browse for a file': 'Datei auswählen',
+    'Browse for an image': 'Bild auswählen',
     'Browse links': 'Links durchsuchen',
     'Bullet list': 'Aufzählung',
     Cancel: 'Abbrechen',
@@ -105,6 +106,7 @@ tinymce.addI18n('de', {
     Document: 'Dokument',
     Dotted: 'Gepunktet',
     Double: 'Doppelt',
+    'Drop a file here': 'Datei hier ablegen',
     'Drop an image here': 'Bild hier ablegen',
     Edit: 'Bearbeiten',
     "Editor's height: {0} pixels": 'Höhe des Textfelds: {0} Pixel',
@@ -339,6 +341,7 @@ tinymce.addI18n('de', {
     Underline: 'Unterstrichen',
     Undo: 'Rückgängig',
     Upload: 'Hochladen',
+    'Image uploading...': 'Bild wird hochgeladen …',
     'Uploading image': 'Bild wird hochgeladen',
     'Upper Alpha': 'Großbuchstaben',
     'Upper Roman': 'Große römische Zahlen',

@@ -2,8 +2,16 @@
  * The TinyMCE text box. It loads TinyMCE itself, and only on a page that shows the box, before the package's own
  * component starts it.
  */
-const { tinymce: script, tinyeditor: component } =
-    document.querySelector('[data-tinymce]').dataset
+const shownBox = () => document.querySelector('[data-tinymce]')
+
+// The box can leave the page while this file loads, for example with a window that is closed. A browser does not run a
+// file again that failed, until the page is loaded again, so this one waits for the next box.
+while (!shownBox()) {
+    await new Promise((resolve) => setTimeout(resolve, 200))
+}
+
+const { dataset } = shownBox()
+const { tinymce: script, tinyeditor: component } = dataset
 
 const { default: textBox } = await import(component)
 
@@ -24,7 +32,8 @@ const load = (src) =>
         document.head.append(element)
     }))
 
-const isOwnFile = new URL(script, document.baseURI).origin === location.origin
+// A site may serve its files from another address, so the address does not tell whose file it is.
+const isOwnFile = 'tinymceOwn' in dataset
 
 async function loadTinyMce({ skin, content_css: content }) {
     await load(script)
@@ -51,8 +60,12 @@ async function loadTinyMce({ skin, content_css: content }) {
     )
 }
 
-export default (config) => {
-    const box = textBox(config)
+export default function (config) {
+    // Every box takes the list of open boxes when it is made, and the package adds that list only when a box starts.
+    window.filamentTinyEditors ??= {}
+
+    // The package's component uploads pictures through the page it is given as `this`.
+    const box = textBox.call(this, config)
     const start = box.init
 
     return Object.defineProperties(

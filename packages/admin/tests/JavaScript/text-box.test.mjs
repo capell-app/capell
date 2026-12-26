@@ -9,7 +9,13 @@ const source = await readFile(
 let copy = 0
 
 /** A page with one text box. `styles` are the styles TinyMCE has already. */
-async function page({ script, styles = [], fails = null }) {
+async function page({
+    script,
+    styles = [],
+    fails = null,
+    isOwn = true,
+    away = 0,
+}) {
     const asked = []
     const known = new Set(styles)
     const defaults = {}
@@ -21,12 +27,13 @@ async function page({ script, styles = [], fails = null }) {
     globalThis.document = {
         baseURI: location.href,
         querySelector: (selector) =>
-            selector === '[data-tinymce]'
+            selector === '[data-tinymce]' && away-- <= 0
                 ? {
                       dataset: {
                           tinymce: script,
+                          ...(isOwn ? { tinymceOwn: '' } : {}),
                           tinyeditor:
-                              'data:text/javascript,export default (config) => ({ config, get name() { return config.name }, init() { starts.push(this.name) } })',
+                              'data:text/javascript,export default function (config) { return { config, get name() { return config.name }, page: () => this.$wire, init() { starts.push(this.name) } } }',
                       },
                   }
                 : null,
@@ -42,7 +49,9 @@ async function page({ script, styles = [], fails = null }) {
                     }
                 }
                 queueMicrotask(() =>
-                    element.src === fails ? element.onerror() : element.onload(),
+                    element.src === fails
+                        ? element.onerror()
+                        : element.onload(),
                 )
             },
         },
@@ -104,10 +113,46 @@ test('a box that left the page while it loaded is not started', async () => {
 
 test("with a licence key TinyMCE's own service brings the styles", async () => {
     const cloud = 'https://cdn.tiny.cloud/1/key/tinymce/8/tinymce.min.js'
-    const { box, asked, starts } = await page({ script: cloud })
+    const { box, asked, starts } = await page({
+        script: cloud,
+        isOwn: false,
+    })
 
     await Object.assign(box(light), { $el: { isConnected: true } }).init()
     assert.deepEqual(asked, [cloud])
+    assert.deepEqual(starts, ['body'])
+})
+
+test('a site that serves its files from another address gets the styles too', async () => {
+    const { box, asked } = await page({
+        script: 'https://files.test/js/capell-admin/tinymce/tinymce.min.js?v=1',
+    })
+
+    await Object.assign(box(light), { $el: { isConnected: true } }).init()
+    assert.equal(asked.length, 4)
+})
+
+test("the package's component keeps the page it uploads pictures through", async () => {
+    const { box } = await page({ script: own })
+
+    assert.equal(box.call({ $wire: 'the page' }, light).page(), 'the page')
+})
+
+test('boxes made before the first one starts share one list', async () => {
+    const { box } = await page({ script: own })
+
+    box(light)
+    const list = window.filamentTinyEditors
+    box({ ...light, name: 'summary' })
+
+    assert.ok(list)
+    assert.equal(window.filamentTinyEditors, list)
+})
+
+test('a box that left before the file arrived does not stop the next one', async () => {
+    const { box, starts } = await page({ script: own, away: 1 })
+
+    await Object.assign(box(light), { $el: { isConnected: true } }).init()
     assert.deepEqual(starts, ['body'])
 })
 

@@ -2,12 +2,16 @@
 
 declare(strict_types=1);
 
+use AmidEsfahani\FilamentTinyEditor\TinyEditor as PackageTextBox;
 use Capell\Admin\Filament\Components\Forms\Editor\TinyEditor;
 use Capell\Admin\Support\Editor\TinyMceFiles;
 use Capell\Admin\Tests\Fixtures\Livewire;
+use Composer\InstalledVersions;
 use Filament\Schemas\Schema;
 use Filament\Support\Assets\Js;
 use Filament\Support\Facades\FilamentAsset;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Str;
 use Illuminate\Support\ViewErrorBag;
 
 beforeEach(function (): void {
@@ -45,8 +49,9 @@ it('loads everything for the text box from the site itself', function (string $l
     $elsewhere = array_filter(addressesIn($html), static fn (string $address): bool => ! str_starts_with($address, url('/')));
 
     expect($elsewhere)->toBe([])
-        ->and($html)->toContain('data-tinymce="' . e(FilamentAsset::getScriptSrc('tinymce/tinymce.min', 'capell-admin')) . '"')
+        ->and($html)->toContain('data-tinymce="' . e(TinyMceFiles::scriptUrl()) . '"')
         ->toContain('x-load-src="' . e(FilamentAsset::getAlpineComponentSrc('text-box', 'capell-admin')) . '"')
+        ->toContain(' data-tinymce-own')
         ->toContain('data-tinyeditor="' . e(FilamentAsset::getAlpineComponentSrc('tinyeditor', 'amidesfahani/filament-tinyeditor')) . '"')
         ->not->toContain('x-load-js');
 })->with(['en', 'de', 'fr'])->with(['default', 'simple', 'minimal', 'full']);
@@ -95,9 +100,51 @@ it('knows when a site has a licence key for TinyMCE and takes it from there', fu
     config(['filament-tinyeditor.version.licence_key' => $key]);
 
     expect(TinyMceFiles::comesFromTinyMce())->toBe($fromTinyMce)
-        ->and(TinyMceFiles::scriptUrl())->toBe(FilamentAsset::getScriptSrc($fromTinyMce ? 'tinymce' : 'tinymce/tinymce.min', $fromTinyMce ? 'amidesfahani/filament-tinyeditor' : 'capell-admin'));
+        ->and(str_starts_with(TinyMceFiles::scriptUrl(), $fromTinyMce
+            ? FilamentAsset::getScriptSrc('tinymce', 'amidesfahani/filament-tinyeditor')
+            : FilamentAsset::getScriptSrc('tinymce/tinymce.min', 'capell-admin')))->toBeTrue();
 })->with([
     'no key' => ['no-api-key', false],
     'an empty key' => ['', false],
     'a key' => ['abc123', true],
+]);
+
+it('asks for the files again after an update of TinyMCE alone', function (): void {
+    $version = rawurlencode((string) InstalledVersions::getPrettyVersion('tinymce/tinymce'));
+
+    expect(TinyMceFiles::scriptUrl())->toEndWith('&tinymce=' . $version)
+        ->and(TinyMceFiles::languageUrl('de'))->toEndWith('&tinymce=' . $version);
+});
+
+it("gives an application that uses the package's own box the same box", function (): void {
+    expect(PackageTextBox::make('content'))->toBeInstanceOf(TinyEditor::class);
+});
+
+it('says why the text box cannot open while its files are missing on the server', function (): void {
+    $publicPath = sys_get_temp_dir() . '/text-box-' . Str::random(12);
+    $message = e(__('capell-admin::message.text_box_files_missing'));
+    app()->usePublicPath($publicPath);
+
+    try {
+        expect(drawnTextBox())->toContain($message);
+
+        foreach (['components/text-box.js', 'tinymce/tinymce.min.js'] as $file) {
+            File::ensureDirectoryExists(dirname($publicPath . '/js/capell-admin/' . $file));
+            File::put($publicPath . '/js/capell-admin/' . $file, '');
+        }
+
+        expect(drawnTextBox())->not->toContain($message);
+    } finally {
+        File::deleteDirectory($publicPath);
+    }
+});
+
+it('keeps a picture where visitors can see it', function (string $default, ?string $chosen, string $disk): void {
+    config(['filament.default_filesystem_disk' => $default]);
+
+    expect(TinyEditor::make('content')->fileAttachmentsDisk($chosen)->getFileAttachmentsDiskName())->toBe($disk);
+})->with([
+    "Laravel's default" => ['local', null, 'public'],
+    'the disk of the site' => ['s3', null, 's3'],
+    'a disk chosen for this box' => ['local', 'media', 'media'],
 ]);
