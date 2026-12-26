@@ -9,6 +9,7 @@ the `Update Changelog` workflow.
 
 - When a statement fails after a table was changed in the same transaction, MySQL and MariaDB sites see that statement's own error. Capell reported a deadlock that had not happened, for example in an extension's tests.
 - The installer no longer calls a User model ready when it repeats the activity log's `$activitylogOptions` property with the type from version 4 and version 5 is installed. PHP cannot load such a model.
+- `AdminListSweep` works on MySQL and MariaDB in a test that makes a table of its own. It stopped with an error about a missing savepoint.
 - `capell:upgrade --dry-run --strict` passes on a healthy site. It failed on a site that was never upgraded once the nightly activity count had run, and on a site with a package added since the last upgrade. Such a package is a note now. A package that is gone, a downgrade, or an upgrade that stopped still fails, and the report says which.
 - A page opens when several people ask for it at once before its copy is stored, or while something it shows is being saved. They queued for one lock that was held as long as the page took to build, and after ten seconds a visitor got an error page. When a page takes long to build, two visits at most build it and the others wait for the first copy. A change to the page still shows on the next visit.
 - An article or an event saves again in an installation that has strict models on. The form asked it for settings that only pages have.

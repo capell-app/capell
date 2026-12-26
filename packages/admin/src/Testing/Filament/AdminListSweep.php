@@ -96,6 +96,12 @@ final class AdminListSweep
         }
 
         $try = static function (string $step, Closure $attempt) use (&$problems): void {
+            // MySQL and MariaDB end the test's transaction when the test makes a table, and then a step cannot be undone.
+            $database = DB::connection()->getPdo();
+            if (DB::transactionLevel() > 0 && ! $database->inTransaction()) {
+                $database->beginTransaction();
+            }
+
             DB::beginTransaction();
 
             try {
