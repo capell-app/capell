@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Capell\Core\Models\Language;
+use Capell\Core\Models\Site;
 use Capell\Core\Support\Deployment\ReleaseRootWriteGuard;
 use Capell\Core\Support\Hosting\MultiNodeTopologyGuard;
 use Capell\Core\Support\Security\LockdownStaticCacheSwitcher;
@@ -135,3 +137,17 @@ it('puts the live page cache back when writing the lockdown cache fails', functi
         ->and(File::exists($root . '/.capell-lockdown-cache.json'))->toBeFalse()
         ->and(glob($root . '.capell-live-*'))->toBe([]);
 });
+
+it('writes the closed page in the language of the default site, not in that of whoever closes it', function (string $admin, string $code, string $locale, string $tag, string $words): void {
+    app()->setLocale($admin);
+    $language = Language::factory()->forCountry($code, $locale, $code, $code)->create();
+    Site::factory()->default()->create(['language_id' => $language->id]);
+    $root = config('filesystems.disks.page_cache.root');
+
+    new LockdownStaticCacheSwitcher(new Filesystem, new MultiNodeTopologyGuard, new ReleaseRootWriteGuard)->activate();
+
+    expect(File::get($root . '/index.html'))->toContain('<html lang="' . $tag . '">')->toContain('<p>' . $words . '</p>');
+})->with([
+    'a German site' => ['en', 'de', 'de_DE', 'de-DE', 'Diese Website ist vorübergehend nicht erreichbar.'],
+    'an English site' => ['de', 'en', 'en_GB', 'en-GB', 'This site is temporarily unavailable.'],
+]);

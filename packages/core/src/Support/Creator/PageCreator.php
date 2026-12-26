@@ -107,12 +107,12 @@ class PageCreator implements PageCreatable
                 $page->translations()->firstOrCreate([
                     'language_id' => $language->id,
                 ], [
-                    'title' => __('capell::generic.page_not_found'),
-                    'content' => __('capell::generic.page_not_found_content'),
+                    'title' => __('capell::generic.page_not_found', [], $this->localeOf($language)),
+                    'content' => __('capell::generic.page_not_found_content', [], $this->localeOf($language)),
                     'meta' => [
                         'slug' => 'not-found',
-                        'description' => __('capell::generic.page_not_found_meta_description', [], $language->code),
-                        'error_status_copy' => $this->errorStatusCopyDefaults(),
+                        'description' => __('capell::generic.page_not_found_meta_description', [], $this->localeOf($language)),
+                        'error_status_copy' => $this->errorStatusCopyDefaults($this->localeOf($language)),
                     ],
                 ]);
             });
@@ -170,11 +170,11 @@ class PageCreator implements PageCreatable
                 $page->translations()->firstOrCreate([
                     'language_id' => $language->id,
                 ], [
-                    'title' => __('capell::generic.maintenance'),
-                    'content' => '<p>We are making a few updates. Please check back soon.</p>',
+                    'title' => __('capell::generic.maintenance', [], $this->localeOf($language)),
+                    'content' => __('capell::generic.maintenance_content', [], $this->localeOf($language)),
                     'meta' => [
                         'slug' => 'maintenance',
-                        'description' => __('capell::generic.maintenance_meta_description', [], $language->code),
+                        'description' => __('capell::generic.maintenance_meta_description', [], $this->localeOf($language)),
                     ],
                 ]);
             });
@@ -229,8 +229,8 @@ class PageCreator implements PageCreatable
                     'content' => sprintf('<p>Welcome to %s</p>', $title),
                     'meta' => [
                         'slug' => '/',
-                        'description' => __('capell::generic.home_meta_description', ['site' => $title], $language->code),
-                        'label' => __('capell::generic.home'),
+                        'description' => __('capell::generic.home_meta_description', ['site' => $title], $this->localeOf($language)),
+                        'label' => __('capell::generic.home', [], $this->localeOf($language)),
                         'title' => ':site',
                         'hero' => sprintf('<p>Welcome to %s</p>', $title),
                     ],
@@ -278,11 +278,11 @@ class PageCreator implements PageCreatable
                 $page->translations()->firstOrCreate([
                     'language_id' => $language->id,
                 ], [
-                    'title' => __('capell::generic.welcome'),
-                    'content' => __('capell::generic.welcome_content'),
+                    'title' => __('capell::generic.welcome', [], $this->localeOf($language)),
+                    'content' => __('capell::generic.welcome_content', [], $this->localeOf($language)),
                     'meta' => [
                         'slug' => 'welcome',
-                        'description' => __('capell::generic.welcome_meta_description', [], $language->code),
+                        'description' => __('capell::generic.welcome_meta_description', [], $this->localeOf($language)),
                     ],
                 ]);
             });
@@ -399,6 +399,12 @@ class PageCreator implements PageCreatable
         return $this->typeCreator->createPageType($key);
     }
 
+    /** A visitor reads these words, so they are in the language of the page and not in that of whoever creates it. */
+    private function localeOf(Language $language): string
+    {
+        return filled($language->locale) ? $language->locale : (string) $language->code;
+    }
+
     /**
      * Per-status headline + description defaults keyed by HTTP status.
      *
@@ -407,14 +413,14 @@ class PageCreator implements PageCreatable
      *
      * @return array<int, array{headline: string, description: string}>
      */
-    private function errorStatusCopyDefaults(): array
+    private function errorStatusCopyDefaults(string $locale): array
     {
         $copy = [];
 
         foreach (self::ERROR_PAGE_STATUSES as $status) {
             $copy[$status] = [
-                'headline' => (string) __(sprintf('capell::generic.error_%s_headline', $status)),
-                'description' => (string) __(sprintf('capell::generic.error_%s_description', $status)),
+                'headline' => (string) __(sprintf('capell::generic.error_%s_headline', $status), [], $locale),
+                'description' => (string) __(sprintf('capell::generic.error_%s_description', $status), [], $locale),
             ];
         }
 

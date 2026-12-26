@@ -40,7 +40,10 @@
                     hidden
                 >
                     @foreach ($banner->languages as $targetLanguage)
-                        @php $targetTag = $targetLanguage['tag']; @endphp
+                        @php
+                            $targetTag = $targetLanguage['tag'];
+                            $targetName = $banner->nameIn($uiTag, $targetTag, $targetLanguage['name']);
+                        @endphp
 
                         <p
                             class="capell-language-banner__message"
@@ -48,16 +51,15 @@
                             hidden
                         >
                             <span>
-                                {{ trans('capell-frontend::languages.suggestion_message', ['language' => $targetLanguage['name']], $uiTag) }}
+                                {{ trans('capell-frontend::languages.suggestion_message', ['language' => $targetName], $uiTag) }}
                             </span>
                             <a
                                 class="capell-language-banner__action"
                                 data-capell-language-switch
-                                lang="{{ $targetTag }}"
                                 href="#"
                                 rel="alternate nofollow"
                                 hreflang="{{ $targetTag }}"
-                                >{{ trans('capell-frontend::languages.suggestion_switch', ['language' => $targetLanguage['name']], $uiTag) }}</a
+                                >{{ trans('capell-frontend::languages.suggestion_switch', ['language' => $targetName], $uiTag) }}</a
                             >
                         </p>
 
@@ -70,16 +72,15 @@
                                  visitor was sent), while the link offers the language they
                                  came FROM. --}}
                             <span>
-                                {{ trans('capell-frontend::languages.redirected_message', ['language' => $banner->pageLanguageName], $uiTag) }}
+                                {{ trans('capell-frontend::languages.redirected_message', ['language' => $banner->nameIn($uiTag, $banner->pageTag, $banner->pageLanguageName)], $uiTag) }}
                             </span>
                             <a
                                 class="capell-language-banner__action"
                                 data-capell-language-revert
-                                lang="{{ $targetTag }}"
                                 href="#"
                                 rel="alternate nofollow"
                                 hreflang="{{ $targetTag }}"
-                                >{{ trans('capell-frontend::languages.redirected_revert', ['language' => $targetLanguage['name']], $uiTag) }}</a
+                                >{{ trans('capell-frontend::languages.redirected_revert', ['language' => $targetName], $uiTag) }}</a
                             >
                         </p>
                     @endforeach

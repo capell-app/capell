@@ -30,6 +30,7 @@ final class RedirectOldFileAddress
 
         try {
             [$site, $language, , $url] = SiteResolver::resolve($request->fullUrl(), SiteLoader::getSites());
+            ErrorPageLanguage::remember($request, $language);
 
             return resolve(ResolvePublicPageRequestAction::class)->redirectOnly(new PublicPageResolutionInputData(
                 site: $site,

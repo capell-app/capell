@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Capell\Core\Support\Security;
 
+use Capell\Core\Models\Language;
+use Capell\Core\Models\Site;
 use Capell\Core\Support\Deployment\ReleaseRootWriteGuard;
 use Capell\Core\Support\Hosting\MultiNodeTopologyGuard;
 use Capell\Core\Support\Json\JsonCodec;
@@ -192,9 +194,20 @@ final class LockdownStaticCacheSwitcher
 
     private function lockdownHtml(): string
     {
-        return '<!doctype html><html lang="' . e(HtmlLanguageAttribute::current())
-            . '"><head><meta charset="utf-8"><title>Service unavailable</title></head>'
-            . '<body><main><h1>Service unavailable</h1><p>This site is temporarily unavailable.</p></main></body></html>';
+        $language = $this->visitorLanguage();
+        $locale = $language instanceof Language ? ($language->locale ?: $language->code) : null;
+        $title = e((string) __('capell-core::security.lockdown_page.title', [], $locale));
+        $message = e((string) __('capell-core::security.lockdown_page.message', [], $locale));
+
+        return '<!doctype html><html lang="' . e(HtmlLanguageAttribute::forLanguage($language))
+            . '"><head><meta charset="utf-8"><title>' . $title . '</title></head>'
+            . '<body><main><h1>' . $title . '</h1><p>' . $message . '</p></main></body></html>';
+    }
+
+    /** Visitors read this page, so it goes by the default site and not by whoever closes it. Closing never fails over it. */
+    private function visitorLanguage(): ?Language
+    {
+        return rescue(static fn (): ?Language => Site::getDefault()?->loadMissing('language')->language, null, report: false);
     }
 
     private function stringValue(mixed $value): ?string

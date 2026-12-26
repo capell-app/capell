@@ -1,5 +1,6 @@
 @php
     use Capell\Frontend\Support\Error\ErrorPageFallbackManifest;
+    use Capell\Frontend\Support\Error\ErrorPageLanguage;
 
     $host = strtolower(request()->getHost());
     $status = trim($__env->yieldContent('code'));
@@ -9,13 +10,13 @@
     $manifestCopy = $fallbackManifest['copy'];
     $showHomepageLink = request()->getPathInfo() !== '/';
     $headline = ($manifestCopy['headline'] ?? null)
-        ?: trim($__env->yieldContent('headline', __('capell-frontend::errors.default_headline')));
+        ?: trim($__env->yieldContent('headline', __('capell-frontend::errors.default_headline', [], ErrorPageLanguage::locale())));
     $description = ($manifestCopy['description'] ?? null)
-        ?: trim($__env->yieldContent('description', __('capell-frontend::errors.default_description')));
+        ?: trim($__env->yieldContent('description', __('capell-frontend::errors.default_description', [], ErrorPageLanguage::locale())));
 @endphp
 
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+<html lang="{{ ErrorPageLanguage::htmlLanguage() }}">
 <head>
     <meta charset="utf-8" />
     <meta
@@ -155,7 +156,7 @@
                     class="error-page__home"
                     href="{{ url('/') }}"
                 >
-                    {{ __('capell-frontend::errors.back_to_homepage') }}
+                    {{ __('capell-frontend::errors.back_to_homepage', [], ErrorPageLanguage::locale()) }}
                 </a>
             @endif
         </section>

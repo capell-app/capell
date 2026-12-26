@@ -13,6 +13,7 @@ use Capell\Admin\Filament\Concerns\HasConfigurator;
 use Capell\Core\Actions\Translations\ValidateLanguageFallbackAction;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Site;
+use Capell\Core\Support\Locale\UsualLocale;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Closure;
 use Filament\Forms\Components\Checkbox;
@@ -23,6 +24,8 @@ use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Illuminate\Validation\Rules\Exists;
 use Illuminate\Validation\Rules\Unique;
@@ -102,6 +105,18 @@ class DefaultLanguageConfigurator implements ConfiguratorInterface
                         ->helperText(__('capell-admin::generic.iso_639_1'))
                         ->required()
                         ->maxLength(12)
+                        ->live(onBlur: true)
+                        ->afterStateUpdated(function (?string $state, ?string $old, Get $get, Set $set) use ($schema): void {
+                            // A site is already drawn in the locale of a language that exists.
+                            if (in_array($schema->getOperation(), ['edit', 'editOption'], true)) {
+                                return;
+                            }
+
+                            // What somebody typed stays; what was filled in for the code before follows the new one.
+                            if (blank($get('locale')) || $get('locale') === UsualLocale::of((string) $old)) {
+                                $set('locale', UsualLocale::of((string) $state));
+                            }
+                        })
                         ->unique(
                             table: Language::class,
                             ignoreRecord: $schema->getOperation() !== 'replicate',

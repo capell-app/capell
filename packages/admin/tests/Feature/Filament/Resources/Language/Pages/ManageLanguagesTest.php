@@ -510,3 +510,22 @@ it('rejects a fallback language that leads back to the language', function (): v
 
     expect($english->refresh()->fallback_language_id)->toBeNull();
 });
+
+it('fills in the usual locale for a language code, and leaves one that somebody typed', function (): void {
+    $page = Livewire::test(ManageLanguages::class)->mountAction('create');
+
+    foreach (['de' => 'de_DE', 'fr' => 'fr_FR', 'de-AT' => 'de_AT', 'en' => 'en_GB', 'sv' => null, 'cs' => 'cs_CZ'] as $code => $locale) {
+        $page->fillForm(['code' => $code])->assertSchemaStateSet(['locale' => $locale]);
+    }
+
+    $page->fillForm(['locale' => 'de_CH'])->fillForm(['code' => 'de'])->assertSchemaStateSet(['locale' => 'de_CH']);
+});
+
+it('leaves the locale of a language that exists when its code changes', function (): void {
+    $english = Language::factory()->english()->createOne(['locale' => 'en_GB']);
+
+    Livewire::test(ManageLanguages::class)
+        ->mountAction(TestAction::make(EditAction::class)->table($english))
+        ->fillForm(['code' => 'uk'])
+        ->assertSchemaStateSet(['code' => 'uk', 'locale' => 'en_GB']);
+});
