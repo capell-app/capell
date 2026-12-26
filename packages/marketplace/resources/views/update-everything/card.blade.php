@@ -215,8 +215,15 @@
     @endif
 
     @if ($state === 'closed' && ($siteIsClosed || $run->databaseChanged))
-        <p class="mt-3 text-sm text-gray-600 dark:text-gray-400">{{ $text($run->continueRequested ? 'again_soon' : ($run->databaseChanged ? 'command_again' : 'command_back')) }}</p>
+        <p class="mt-3 text-sm text-gray-600 dark:text-gray-400">{{ $text(match (true) { $openedByHand => 'command_opened', $run->continueRequested => 'again_soon', $run->databaseChanged => 'command_again', default => 'command_back' }) }}</p>
         <p class="mt-2 overflow-auto rounded-md bg-gray-950 px-3 py-2 font-mono text-xs text-gray-100 select-all">{{ $run->command }}</p>
+        @if ($siteIsClosed && $run->databaseChanged)
+            <p class="mt-3 text-sm text-gray-600 dark:text-gray-400">{{ $text('same_again') }}</p>
+        @endif
+
+        @if ($wayIn !== null)
+            <p class="mt-3 text-sm break-words text-gray-600 dark:text-gray-400">{{ $text('way_in', ['address' => $wayIn]) }}</p>
+        @endif
     @endif
 
     <div class="mt-4 flex flex-wrap gap-3">

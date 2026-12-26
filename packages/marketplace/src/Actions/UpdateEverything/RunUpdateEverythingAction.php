@@ -188,8 +188,15 @@ final class RunUpdateEverythingAction
 
     private function takeUp(UpdateEverythingRunData $run): void
     {
-        // A person who asks again starts the count afresh.
-        $run->starts = $run->status === UpdateEverythingStatus::Closed ? 1 : $run->starts + 1;
+        if ($run->status === UpdateEverythingStatus::Closed) {
+            // A person asks again. Composer has to fetch the release that mends what failed, and what was done is skipped.
+            $run->stage = UpdateEverythingStage::Close;
+            $run->starts = 0;
+            // What the last try could not do, this one may.
+            $run->notes = [];
+        }
+
+        $run->starts++;
         $run->status = UpdateEverythingStatus::Running;
         $run->continueRequested = false;
         $run->reason = null;
@@ -323,6 +330,12 @@ final class RunUpdateEverythingAction
             return;
         }
 
+        // The site was in use since the copy, on a database that is still the old one, so a new copy is the better way back.
+        if (! $run->databaseChanged && $run->copyLocation !== null) {
+            $run->copyLocation = null;
+            $this->store->write($run);
+        }
+
         // The page is drawn now and served without Laravel, so visitors see it while Composer replaces Laravel.
         $exitCode = Artisan::call('down', [
             '--secret' => $run->secret,
@@ -352,9 +365,26 @@ final class RunUpdateEverythingAction
             SnapshotComposerStateAction::run()->saveTo($this->snapshotDirectory($run));
         }
 
+        $before = SnapshotComposerStateAction::run();
+        $wereInPlace = $run->databaseChanged && $run->packagesInPlace;
+        $run->packagesInPlace = false;
+        $this->store->write($run);
+
         $result = $this->composer->update(dryRun: false, timeoutSeconds: AbstractMarketplaceOperationJob::composerTimeoutSeconds());
 
-        throw_unless($result->successful(), UpdateEverythingFailedException::class, 'composer_failed', $this->composerWords($result));
+        if (! $result->successful()) {
+            // Without an answer from its sources Composer replaces nothing. The upgrade can still go on with what is in
+            // place, and the site does not stay closed only because nothing newer could be fetched.
+            throw_unless($wereInPlace && $before->matchesDisk(), UpdateEverythingFailedException::class, 'composer_failed', $this->composerWords($result));
+
+            $run->notes[] = 'composer';
+            Log::warning('Update everything: no newer versions could be fetched, so the update goes on with those in place.', [
+                'run' => $run->id,
+                'detail' => $this->readable($this->composerWords($result)),
+            ]);
+        }
+
+        $run->packagesInPlace = true;
 
         $this->rebuildPackageList();
 

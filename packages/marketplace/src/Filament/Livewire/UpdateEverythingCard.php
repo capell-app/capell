@@ -104,6 +104,7 @@ final class UpdateEverythingCard extends Component
                 ->pluck('name')
                 ->all(),
             'siteIsClosed' => app()->isDownForMaintenance(),
+            'wayIn' => $status === UpdateEverythingStatus::Closed ? $this->wayIn($run->secret) : null,
         ]);
     }
 
@@ -112,6 +113,16 @@ final class UpdateEverythingCard extends Component
         $major = static fn (?string $version): ?string => preg_match('/^v?(\d+)\./', (string) $version, $match) === 1 ? $match[1] : null;
 
         return $major($from) !== null && $major($to) !== null && $major($from) !== $major($to);
+    }
+
+    /** The address that lets a person into the closed site. The cookie from the start lasts twelve hours, a mended release can take longer. */
+    private function wayIn(?string $secret): ?string
+    {
+        if ($secret === null || ! app()->isDownForMaintenance()) {
+            return null;
+        }
+
+        return (app()->maintenanceMode()->data()['secret'] ?? null) === $secret ? url($secret) : null;
     }
 
     private function person(): Authenticatable

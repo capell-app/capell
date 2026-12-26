@@ -28,8 +28,10 @@ use Capell\Marketplace\Support\UpdateEverything\UpdateEverythingStore;
 use Capell\Marketplace\Tests\Support\UpdateEverythingSite;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Illuminate\Http\Client\Factory;
+use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -315,6 +317,128 @@ it('starts with Composer again after going back has failed', function (): void {
     expect(Artisan::call('capell:update-everything --continue'))->toBe(0)
         ->and($this->site->run()->status)->toBe(UpdateEverythingStatus::Succeeded)
         ->and($this->site->processes->ran('composer update'))->toBe(1);
+});
+
+it('fetches a mended release when somebody tries again after the database upgrade failed', function (): void {
+    $this->site->processes->answers = [
+        '--dry-run' => [0, UpdateEverythingSite::LIST],
+        'capell:upgrade' => [1, 'SQLSTATE: Duplicate column name', fn () => recordedUpgrade(UpgradeStage::Migrations)],
+    ];
+    queuedUpdate($this->site);
+
+    RunUpdateEverythingAction::run('the-run');
+
+    expect($this->site->run()->status)->toBe(UpdateEverythingStatus::Closed)
+        ->and($this->site->run()->stage)->toBe(UpdateEverythingStage::Upgrade);
+
+    // Somebody opened the site in the meantime.
+    app()->maintenanceMode()->deactivate();
+    $closedDuringComposer = null;
+    $this->site->processes->commands = [];
+    $this->site->processes->answers = ['composer update' => [0, '', function () use (&$closedDuringComposer): void {
+        $closedDuringComposer = app()->isDownForMaintenance();
+    }]];
+
+    expect(Artisan::call('capell:update-everything --continue'))->toBe(0)
+        ->and($this->site->run()->status)->toBe(UpdateEverythingStatus::Succeeded)
+        ->and($this->site->processes->ran('composer update'))->toBe(1)
+        ->and($this->site->processes->ran('capell:upgrade'))->toBe(1)
+        ->and($closedDuringComposer)->toBeTrue()
+        ->and($this->site->restores)->toBe(0)
+        ->and(app()->isDownForMaintenance())->toBeFalse();
+});
+
+it('goes on with the versions in place when a second try cannot fetch newer ones', function (bool $halfReplaced, UpdateEverythingStatus $status, int $upgrades): void {
+    $this->site->processes->answers = [
+        '--dry-run' => [0, UpdateEverythingSite::LIST],
+        'capell:upgrade' => [1, 'The server ran out of time', fn () => recordedUpgrade(UpgradeStage::Migrations)],
+    ];
+    queuedUpdate($this->site);
+    RunUpdateEverythingAction::run('the-run');
+
+    $this->site->processes->commands = [];
+    $this->site->processes->answers = ['composer update' => [1, 'Could not resolve host', function () use ($halfReplaced): void {
+        if ($halfReplaced) {
+            file_put_contents($this->site->directory . '/root/composer.lock', '{"packages":[{"name":"capell-app/core"}]}');
+        }
+    }]];
+
+    Artisan::call('capell:update-everything --continue');
+
+    expect($this->site->run()->status)->toBe($status)
+        ->and($this->site->processes->ran('capell:upgrade'))->toBe($upgrades)
+        ->and(in_array('composer', $this->site->run()->notes, true))->toBe(! $halfReplaced)
+        ->and(app()->isDownForMaintenance())->toBe($halfReplaced);
+
+    if (! $halfReplaced) {
+        return;
+    }
+
+    // Nobody knows what is in place now, so a Composer that fails once more must not lead to the upgrade.
+    $this->site->processes->answers = ['composer update' => [1, 'Could not resolve host']];
+    Artisan::call('capell:update-everything --continue');
+
+    expect($this->site->run()->reason)->toBe('composer_failed')
+        ->and($this->site->processes->ran('capell:upgrade'))->toBe(0);
+})->with([
+    'nothing was replaced' => [false, UpdateEverythingStatus::Succeeded, 1],
+    'Composer stopped in the middle' => [true, UpdateEverythingStatus::Closed, 0],
+]);
+
+it('keeps the way into the closed site off the page visitors see and out of the log', function (): void {
+    $logged = [];
+    Event::listen(MessageLogged::class, function (MessageLogged $entry) use (&$logged): void {
+        $logged[] = $entry->message . json_encode($entry->context);
+    });
+    $this->site->processes->answers = [
+        '--dry-run' => [0, UpdateEverythingSite::LIST],
+        'capell:upgrade' => [1, 'It broke here', fn () => recordedUpgrade(UpgradeStage::Migrations)],
+    ];
+    queuedUpdate($this->site);
+    RunUpdateEverythingAction::run('the-run');
+
+    $this->site->processes->answers['composer update'] = [1, 'Could not resolve host'];
+    Artisan::call('capell:update-everything --continue');
+
+    $secret = (string) $this->site->run()->secret;
+
+    expect($secret)->not->toBe('')
+        ->and(app()->maintenanceMode()->data()['template'])
+        ->toContain(__('capell-marketplace::update_everything.closed_page_title'))
+        ->not->toContain($secret)
+        // The site stays closed twice, and Composer is not reached once.
+        ->and($logged)->toHaveCount(3)
+        ->and(implode("\n", $logged))->not->toContain($secret);
+});
+
+it('makes a new copy when the site was in use on its old database, and keeps the good one otherwise', function (bool $databaseChanged, ?string $copyLocation): void {
+    $this->site->stored(UpdateEverythingStatus::Closed, [
+        'stage' => UpdateEverythingStage::Composer,
+        'databaseChanged' => $databaseChanged,
+        'copyLocation' => '/copies/before.sqlite',
+        'notes' => ['styles'],
+    ]);
+
+    expect(Artisan::call('capell:update-everything --continue'))->toBe(0)
+        // The person makes the copy on this site, so a new one has no place here.
+        ->and($this->site->run()->copyLocation)->toBe($copyLocation)
+        ->and($this->site->run()->notes)->toBe([]);
+})->with([
+    'the old database' => [false, null],
+    'a database that has changed' => [true, '/copies/before.sqlite'],
+]);
+
+it('does not close a site again that somebody opened after asking for another try', function (): void {
+    $this->site->stored(UpdateEverythingStatus::Closed, ['stage' => UpdateEverythingStage::Upgrade, 'databaseChanged' => true, 'continueRequested' => true]);
+
+    expect(Artisan::call('capell:update-everything --scheduled'))->toBe(0)
+        ->and($this->site->processes->commands)->toBe([])
+        ->and(app()->isDownForMaintenance())->toBeFalse();
+
+    app()->maintenanceMode()->activate(['secret' => 'the-secret']);
+
+    expect(Artisan::call('capell:update-everything --scheduled'))->toBe(0)
+        ->and($this->site->run()->status)->toBe(UpdateEverythingStatus::Succeeded);
 });
 
 it('stays closed when another upgrade held the lock and this one then fails', function (): void {
