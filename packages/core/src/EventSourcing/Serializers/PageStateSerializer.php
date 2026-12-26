@@ -12,7 +12,9 @@ use Capell\Core\Data\Properties\PropertyConstraintsData;
 use Capell\Core\Data\Properties\PropertyValueData;
 use Capell\Core\EventSourcing\Concerns\SerializesTranslationsAndUrls;
 use Capell\Core\EventSourcing\Contracts\EventSourcedStateSerializer;
+use Capell\Core\EventSourcing\Contracts\LimitsRestoredState;
 use Capell\Core\EventSourcing\Contracts\PageStateContributor;
+use Capell\Core\EventSourcing\Rollback\RollbackIssueData;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PagePropertyValue;
 use Capell\Core\Models\Term;
@@ -142,6 +144,36 @@ final class PageStateSerializer implements EventSourcedStateSerializer
 
             throw $throwable;
         }
+    }
+
+    /**
+     * The state as a restore would leave it now, and what stays as it is because a package cannot put it back.
+     *
+     * @param  array<string, mixed>  $state
+     * @return array{array<string, mixed>, list<RollbackIssueData>}
+     */
+    public function restorable(Page $page, array $state): array
+    {
+        $issues = [];
+
+        foreach ($this->contributors() as $key => $contributor) {
+            if (! $contributor instanceof LimitsRestoredState) {
+                continue;
+            }
+
+            if (! is_array($state[$key] ?? null)) {
+                continue;
+            }
+
+            $section = $contributor->restorable($page, $state[$key]);
+            $state[$key] = $section->state;
+
+            foreach ($section->notes as $note) {
+                $issues[] = RollbackIssueData::warning('section_stays', $note, $key);
+            }
+        }
+
+        return [$state, $issues];
     }
 
     /**

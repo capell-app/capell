@@ -23,25 +23,31 @@ final class PageVersionContext
 
     private ?int $workspaceId = null;
 
+    private bool $isRestorable = true;
+
     /**
      * @template TResult
      *
      * @param  Closure(): TResult  $callback
+     * @param  bool  $isRestorable  false for a version that must not be offered to go back to
      * @return TResult
      */
-    public function run(PageVersionSource $source, ?string $label, Closure $callback): mixed
+    public function run(PageVersionSource $source, ?string $label, Closure $callback, bool $isRestorable = true): mixed
     {
         $previousSource = $this->source;
         $previousLabel = $this->label;
+        $wasRestorable = $this->isRestorable;
 
         $this->source = $source;
         $this->label = $label;
+        $this->isRestorable = $isRestorable;
 
         try {
             return $callback();
         } finally {
             $this->source = $previousSource;
             $this->label = $previousLabel;
+            $this->isRestorable = $wasRestorable;
         }
     }
 
@@ -75,6 +81,11 @@ final class PageVersionContext
     public function label(): ?string
     {
         return $this->label;
+    }
+
+    public function isRestorable(): bool
+    {
+        return $this->isRestorable;
     }
 
     /** The workspace of the row being recorded, 0 for the page itself, or null when nobody said. */

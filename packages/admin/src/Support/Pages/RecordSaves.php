@@ -8,6 +8,7 @@ use Capell\Core\EventSourcing\Aggregates\CapellAggregateRoot;
 use Capell\Core\EventSourcing\Models\StoredEvent;
 use Capell\Core\EventSourcing\Support\EventSourcedRegistry;
 use Capell\Core\Models\Contracts\Translatable;
+use Capell\Core\Models\PageRevision;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Query\Builder;
@@ -71,6 +72,17 @@ final class RecordSaves
             ->whereNotNull('aggregate_version')
             ->whereNotNull(self::WORKSPACE)
             ->whereNotIn(self::WORKSPACE, [0, self::workspaceOf($record)]);
+    }
+
+    /** For the version in the row of the outer query: 1 when it says it cannot be restored, otherwise nothing. */
+    public static function notRestorable(): Builder
+    {
+        return StoredEvent::query()->toBase()
+            ->selectRaw('1')
+            ->whereColumn('aggregate_uuid', (new PageRevision)->qualifyColumn('page_uuid'))
+            ->whereColumn('aggregate_version', (new PageRevision)->qualifyColumn('version'))
+            ->where('meta_data->' . CapellAggregateRoot::META_IS_RESTORABLE, false)
+            ->limit(1);
     }
 
     /** The workspace this record is staged in, or 0 for the page itself. */
