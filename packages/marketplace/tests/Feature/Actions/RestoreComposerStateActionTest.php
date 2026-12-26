@@ -49,7 +49,7 @@ it('does not shell out to Composer when the operation never changed the manifest
     expect($rebuilt)->toBeFalse();
 });
 
-it('restores the manifests and rebuilds vendor when the operation did change them', function (): void {
+it('restores the manifests and rebuilds vendor when the operation did change them', function (?string $home): void {
     $filesystem = marketplaceRollbackFilesystem([
         base_path('composer.json') => '{"require":{"capell-app/core":"^1.0"}}',
         base_path('composer.lock') => '{"packages":[{"name":"capell-app/core"}]}',
@@ -78,7 +78,7 @@ it('restores the manifests and rebuilds vendor when the operation did change the
         ->andReturn($process);
     app()->instance(ProcessFactoryInterface::class, $factory);
 
-    $rebuilt = RestoreComposerStateAction::run($snapshot, 60);
+    $rebuilt = RestoreComposerStateAction::run($snapshot, 60, [], $home);
 
     expect($rebuilt)->toBeTrue()
         ->and($filesystem->contents[base_path('composer.json')])->toBe('{"require":{"capell-app/core":"^1.0"}}')
@@ -86,8 +86,11 @@ it('restores the manifests and rebuilds vendor when the operation did change the
         // The rollback has to reach the network and the Composer cache the same
         // way the install it is undoing did.
         ->and($capturedEnvironment['COMPOSER_CACHE_DIR'] ?? null)->toBeString()
-        ->and($capturedEnvironment['COMPOSER_HOME'] ?? null)->toBe(storage_path('framework/composer'));
-});
+        ->and($capturedEnvironment['COMPOSER_HOME'] ?? null)->toBe($home ?? storage_path('framework/composer'));
+})->with([
+    'without credentials' => [null],
+    'with the home that holds the credentials' => [sys_get_temp_dir()],
+]);
 
 it('throws rather than reporting a rollback it could not complete', function (): void {
     $filesystem = marketplaceRollbackFilesystem([

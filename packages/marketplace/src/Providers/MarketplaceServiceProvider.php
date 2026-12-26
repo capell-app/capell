@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Marketplace\Providers;
 
 use Capell\Admin\Contracts\Dashboard\DashboardAlertContributor;
+use Capell\Admin\Filament\Pages\UpgradePage;
 use Capell\Admin\Support\AdminRuntimeActivator;
 use Capell\Admin\Support\Bridges\AdminBridgeRegistry;
 use Capell\Core\Contracts\Marketplace\ExtensionEntitlements;
@@ -19,12 +20,14 @@ use Capell\Marketplace\Console\Commands\MarketplaceDoctorCommand;
 use Capell\Marketplace\Console\Commands\MarketplaceExtensionsLifecycleQaCommand;
 use Capell\Marketplace\Console\Commands\MarketplaceHeartbeatCommand;
 use Capell\Marketplace\Console\Commands\MarketplaceResumeDeployedOperationsCommand;
+use Capell\Marketplace\Console\Commands\UpdateEverythingCommand;
 use Capell\Marketplace\Contracts\MarketplaceComposerRunner;
 use Capell\Marketplace\Contracts\MarketplaceComposerScriptRunner;
 use Capell\Marketplace\Contracts\MarketplaceInstalledPackageVersionResolver;
 use Capell\Marketplace\Contracts\MarketplaceRuntimeRefresher;
 use Capell\Marketplace\Contracts\MarketplaceSelectionRecordProvider;
 use Capell\Marketplace\Filament\Livewire\MarketplaceExtensionsBrowser;
+use Capell\Marketplace\Filament\Livewire\UpdateEverythingCard;
 use Capell\Marketplace\Filament\Support\MarketplaceCatalogueRecordProvider;
 use Capell\Marketplace\Jobs\RecordMarketplaceWorkerHeartbeatJob;
 use Capell\Marketplace\Settings\MarketplaceSettings;
@@ -37,7 +40,10 @@ use Capell\Marketplace\Support\MarketplaceInstanceResolver;
 use Capell\Marketplace\Support\MarketplaceQueueWorkerCommand;
 use Capell\Marketplace\Support\ProcessMarketplaceComposerRunner;
 use Capell\Marketplace\Support\ProcessMarketplaceComposerScriptRunner;
+use Capell\Marketplace\Support\UpdateEverything\UpdateEverythingStore;
+use Filament\Support\Facades\FilamentView;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Event;
 use Override;
 use Spatie\LaravelPackageTools\Package;
@@ -59,6 +65,7 @@ class MarketplaceServiceProvider extends AbstractPackageServiceProvider
             ->hasCommand(CheckSiteLicenceCommand::class)
             ->hasCommand(MarketplaceResumeDeployedOperationsCommand::class)
             ->hasCommand(MarketplaceExtensionsLifecycleQaCommand::class)
+            ->hasCommand(UpdateEverythingCommand::class)
             ->hasRoutes(['marketplace', 'domain-proof'])
             ->hasViews(self::$name)
             ->hasTranslations()
@@ -137,14 +144,44 @@ class MarketplaceServiceProvider extends AbstractPackageServiceProvider
         $this->scheduleSiteLicenceCheck();
         $this->scheduleAutomaticUpdates();
         $this->scheduleDeployedOperationResume();
+        $this->offerUpdateEverything();
 
         return $this->registerLivewireComponentDefinitions([
             'capell-marketplace.marketplace-extensions-browser' => MarketplaceExtensionsBrowser::class,
             'capell-marketplace::marketplace-extensions-browser' => MarketplaceExtensionsBrowser::class,
+            'capell-marketplace.update-everything-card' => UpdateEverythingCard::class,
         ], [
             'namespace' => 'capell-marketplace',
             'classNamespace' => 'Capell\\Marketplace\\Filament\\Livewire',
         ]);
+    }
+
+    /**
+     * The box on the Upgrade page, and the scheduler's look for an update whose process has died.
+     *
+     * It has to run while the site is closed: that is when a stopped update leaves it so, and queue workers rest then.
+     * On a site without one it reads a file that is not there.
+     */
+    private function offerUpdateEverything(): void
+    {
+        FilamentView::registerRenderHook(
+            UpgradePage::UPDATE_EVERYTHING_HOOK,
+            static fn (array $data): string => UpdateEverythingCard::canView()
+                && (($data['hasUpdates'] ?? false) === true || resolve(UpdateEverythingStore::class)->read() !== null)
+                ? Blade::render('@livewire($name, $properties)', [
+                    'name' => 'capell-marketplace.update-everything-card',
+                    'properties' => ['command' => $data['command'] ?? ''],
+                ])
+                : '',
+        );
+
+        $this->callAfterResolving(Schedule::class, static function (Schedule $schedule): void {
+            $schedule->command('capell:update-everything --scheduled')
+                ->everyMinute()
+                ->evenInMaintenanceMode()
+                ->runInBackground()
+                ->when(static fn (): bool => UpdateEverythingCommand::hasWork(resolve(UpdateEverythingStore::class)));
+        });
     }
 
     /** The once-a-day licence check the licence terms describe; onOneServer() so a cluster sends it once. */

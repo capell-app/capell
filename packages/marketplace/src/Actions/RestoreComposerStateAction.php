@@ -34,6 +34,7 @@ final class RestoreComposerStateAction
     /**
      * @param  array<string, string|null>  $expectedContentHashes  Pre-operation content hash per changed package;
      *                                                             null means the package was not installed before.
+     * @param  string|null  $composerHome  Where Composer finds the credentials for paid packages, when the caller has some.
      * @return bool Without expected hashes: whether vendor/ actually had to be
      *              rebuilt (false means the manifests were never changed). With
      *              them: whether every listed package now holds exactly the
@@ -43,17 +44,18 @@ final class RestoreComposerStateAction
         ComposerStateSnapshot $snapshot,
         int $timeoutSeconds = ComposerStateSnapshot::DEFAULT_TIMEOUT_SECONDS,
         array $expectedContentHashes = [],
+        ?string $composerHome = null,
     ): bool {
         if ($expectedContentHashes !== []) {
-            $this->restore($snapshot, $timeoutSeconds);
+            $this->restore($snapshot, $timeoutSeconds, $composerHome);
 
             return $this->restoredBytesMatch($expectedContentHashes);
         }
 
-        return $this->restore($snapshot, $timeoutSeconds);
+        return $this->restore($snapshot, $timeoutSeconds, $composerHome);
     }
 
-    private function restore(ComposerStateSnapshot $snapshot, int $timeoutSeconds): bool
+    private function restore(ComposerStateSnapshot $snapshot, int $timeoutSeconds, ?string $composerHome): bool
     {
         // A failure before Composer ever wrote anything — a lifecycle action
         // that threw on a package that was already downloaded, say — leaves the
@@ -67,7 +69,7 @@ final class RestoreComposerStateAction
         $snapshot->restoreFiles();
 
         $environment = new MarketplaceComposerEnvironment;
-        $composerHome = storage_path('framework/composer');
+        $composerHome ??= storage_path('framework/composer');
         $authWorkspace = new MarketplaceComposerAuthWorkspace;
         $authWorkspace->ensureDirectory($composerHome);
         $authWorkspace->ensureDirectory($environment->cacheDirectory());
