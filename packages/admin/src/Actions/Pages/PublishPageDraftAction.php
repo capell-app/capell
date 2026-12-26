@@ -65,7 +65,7 @@ final class PublishPageDraftAction
         bool $makesVisible = true,
     ): void {
         DB::transaction(fn () => ConcurrencyErrors::whileTriedAgain(function () use ($record, $actor, $openedRevision, $accepted, $openParts, $makesVisible): void {
-            [$stored, $draft] = LockPageDraftAction::run($record, $actor, $openedRevision);
+            [$stored, $draft] = LockPageDraftAction::run($record, $actor, $openedRevision, writesPage: true);
 
             if ($makesVisible && ! PageReviewGuard::mayPublish($actor, $stored)) {
                 throw new AuthorizationException((string) __('capell-admin::message.publish_not_allowed'));
