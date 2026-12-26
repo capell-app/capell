@@ -14,10 +14,12 @@ use DateTimeInterface;
 use Error;
 use Illuminate\Cache\ArrayStore;
 use Illuminate\Cache\Repository;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Contracts\Cache\Repository as CacheRepository;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Sleep;
 use LogicException;
 use RuntimeException;
 use Throwable;
@@ -27,6 +29,9 @@ final class CapellCacheManager
     private const int SAMPLED_KEY_LIMIT = 8;
 
     private const int TELEMETRY_TTL_SECONDS = 86400;
+
+    /** How often a request that waits for a slow value looks whether it is ready. */
+    private const int LATE_WAIT_MILLISECONDS = 250;
 
     /** Five years: `add` is atomic on every store only when it is given an expiry. */
     private const int SHARED_COUNTER_TTL_SECONDS = 157_680_000;
@@ -104,7 +109,8 @@ final class CapellCacheManager
      * @param  (Closure(mixed): bool)|null  $accepts  Whether a stored value may still be used. A refused one is
      *                                                built again as a missing one is: once, while others wait.
      * @param  int|null  $waitSeconds  How long to wait for another request that is resolving the same value before
-     *                                 resolving it here too. Null waits as long as that request may take.
+     *                                 one of those waiting may resolve it too. The others wait for whichever is
+     *                                 ready first. Null keeps all of them waiting for that request.
      */
     public function rememberCache(
         string|BackedEnum $key,
@@ -665,88 +671,110 @@ final class CapellCacheManager
     ): mixed {
         $callbackStarted = false;
         $lockSeconds = max(1, (int) config('capell.cache_lock_seconds', 30));
-        $lockWaitSeconds = $waitSeconds ?? max(
+        $longestWaitSeconds = max(
             $lockSeconds + 1,
             (int) config('capell.cache_lock_wait_seconds', 10),
         );
+        $waitsUntil = now()->addSeconds($longestWaitSeconds);
+        $lockName = 'capell.cache.remember.' . $normalizedKey;
+
+        $resolve = function () use ($cache, $normalizedKey, $callback, $ttl, $sentinel, $accepts, &$callbackStarted): mixed {
+            $cached = $this->usableCopy($cache, $normalizedKey, $sentinel, $accepts);
+
+            if ($cached !== null) {
+                return $cached === $sentinel ? null : $cached;
+            }
+
+            $callbackStarted = true;
+
+            return $this->resolveAndStore($cache, $normalizedKey, $callback, $ttl, $sentinel);
+        };
 
         try {
-            return Cache::lock(
-                'capell.cache.remember.' . $normalizedKey,
-                $lockSeconds,
-            )->block(
-                $lockWaitSeconds,
-                function () use ($cache, $normalizedKey, $callback, $ttl, $sentinel, $accepts, &$callbackStarted): mixed {
-                    $cached = $cache->get($normalizedKey);
+            try {
+                return Cache::lock($lockName, $lockSeconds)->block($waitSeconds ?? $longestWaitSeconds, $resolve);
+            } catch (LockTimeoutException $lockTimeoutException) {
+                throw_if($callbackStarted || $waitSeconds === null, $lockTimeoutException);
+            }
 
-                    if (! $this->accepted($cached, $sentinel, $accepts)) {
-                        $cached = null;
+            // Two requests at most resolve a slow value at a time, and the rest wait for either of them.
+            while (now()->lessThan($waitsUntil)) {
+                $cached = $this->usableCopy($cache, $normalizedKey, $sentinel, $accepts);
+
+                if ($cached !== null) {
+                    return $cached === $sentinel ? null : $cached;
+                }
+
+                foreach ([$lockName, $lockName . '.late'] as $name) {
+                    $lock = Cache::lock($name, $lockSeconds);
+
+                    if ($lock->get()) {
+                        try {
+                            return $resolve();
+                        } finally {
+                            $lock->release();
+                        }
                     }
+                }
 
-                    if ($cached === $sentinel) {
-                        return null;
-                    }
-
-                    if ($cached !== null && (! is_object($cached) || $cached::class !== '__PHP_Incomplete_Class')) {
-                        return $cached;
-                    }
-
-                    if (is_object($cached) && $cached::class === '__PHP_Incomplete_Class') {
-                        $cache->forget($normalizedKey);
-                    }
-
-                    $callbackStarted = true;
-                    $resolved = $callback();
-                    $this->cacheFillCount++;
-
-                    try {
-                        $this->saveToCache($cache, $normalizedKey, $resolved, $ttl, $sentinel);
-                    } catch (Throwable $throwable) {
-                        $this->rethrowUnlessCacheFailure($throwable);
-                        $this->cacheBackendFailureCount++;
-                    }
-
-                    return $resolved;
-                },
-            );
+                Sleep::for(self::LATE_WAIT_MILLISECONDS)->milliseconds();
+            }
         } catch (Throwable $throwable) {
             throw_if($callbackStarted, $throwable);
             ConcurrencyErrors::rethrow($throwable);
 
-            $this->cacheBackendFailureCount++;
-
-            try {
-                $cached = $cache->get($normalizedKey);
-            } catch (Throwable $throwable) {
-                $this->rethrowUnlessCacheFailure($throwable);
-                $this->cacheBackendFailureCount++;
-                $cached = null;
-            }
-
-            if (! $this->accepted($cached, $sentinel, $accepts)) {
-                $cached = null;
-            }
-
-            if ($cached === $sentinel) {
-                return null;
-            }
-
-            if ($cached !== null && (! is_object($cached) || $cached::class !== '__PHP_Incomplete_Class')) {
-                return $cached;
-            }
-
-            $resolved = $callback();
-            $this->cacheFillCount++;
-
-            try {
-                $this->saveToCache($cache, $normalizedKey, $resolved, $ttl, $sentinel);
-            } catch (Throwable $throwable) {
-                $this->rethrowUnlessCacheFailure($throwable);
+            // A request that waited in vain says nothing about the store.
+            if (! $throwable instanceof LockTimeoutException) {
                 $this->cacheBackendFailureCount++;
             }
-
-            return $resolved;
         }
+
+        try {
+            $cached = $this->usableCopy($cache, $normalizedKey, $sentinel, $accepts);
+        } catch (Throwable $throwable) {
+            $this->rethrowUnlessCacheFailure($throwable);
+            $this->cacheBackendFailureCount++;
+            $cached = null;
+        }
+
+        if ($cached !== null) {
+            return $cached === $sentinel ? null : $cached;
+        }
+
+        return $this->resolveAndStore($cache, $normalizedKey, $callback, $ttl, $sentinel);
+    }
+
+    /**
+     * The stored copy that may be used, or null when there is none. A stored null is the sentinel.
+     *
+     * @param  (Closure(mixed): bool)|null  $accepts
+     */
+    private function usableCopy(CacheRepository $cache, string $normalizedKey, string $sentinel, ?Closure $accepts): mixed
+    {
+        $cached = $cache->get($normalizedKey);
+
+        if (is_object($cached) && $cached::class === '__PHP_Incomplete_Class') {
+            $cache->forget($normalizedKey);
+
+            return null;
+        }
+
+        return $this->accepted($cached, $sentinel, $accepts) ? $cached : null;
+    }
+
+    private function resolveAndStore(CacheRepository $cache, string $normalizedKey, Closure $callback, DateTimeInterface|DateInterval|int $ttl, string $sentinel): mixed
+    {
+        $resolved = $callback();
+        $this->cacheFillCount++;
+
+        try {
+            $this->saveToCache($cache, $normalizedKey, $resolved, $ttl, $sentinel);
+        } catch (Throwable $throwable) {
+            $this->rethrowUnlessCacheFailure($throwable);
+            $this->cacheBackendFailureCount++;
+        }
+
+        return $resolved;
     }
 
     private function getCacheInstance(): CacheRepository

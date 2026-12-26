@@ -39,7 +39,7 @@ final class PublicPageRenderDataCache
 {
     use HasCache;
 
-    /** How long a visit waits for another one that is building the same page before it builds its own. */
+    /** How long visits wait for another one that is building the same page before one of them builds it too. */
     private const int BUILD_WAIT_SECONDS = 5;
 
     /**

@@ -38,9 +38,11 @@ use Capell\Frontend\Support\ModelServing\NullRenderedModelTracker;
 use Capell\Frontend\Support\Render\PublicRenderDataContributorRegistry;
 use Capell\Frontend\Support\State\FrontendState;
 use Capell\Frontend\Tests\Fixtures\RecordingRenderedModelTracker;
+use Carbon\CarbonInterval;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Sleep;
 
@@ -631,6 +633,87 @@ it('serves two visits that build the same page at once', function (string $addre
     'at the same address' => ['http://localhost/', 5],
     'at another address of the site' => ['https://www.example.test/', 0],
 ]);
+
+/**
+ * Serve visits to one page that arrive while it is being built, on a clock of their own.
+ *
+ * @param  list<int>  $arrivals  The second each visit arrives.
+ * @return array{pages: list<mixed>, servedAt: list<float>, builds: int}
+ */
+function visitsToASlowPage(array $arrivals, int $buildSeconds): array
+{
+    $listing = publicRenderDataListingThatShowsAnotherPage();
+    $cache = resolve(PublicPageRenderDataCache::class);
+    $opened = now()->toImmutable();
+    $second = 0.0;
+    $builds = 0;
+    $pages = [];
+    $servedAt = [];
+    $visits = [];
+
+    // A visit that sleeps lets the others go on, as separate requests do.
+    Sleep::fake();
+    Sleep::whenFakingSleep(static fn (CarbonInterval $duration): mixed => Fiber::suspend($duration->totalSeconds));
+
+    foreach (array_keys($arrivals) as $number) {
+        $visits[$number] = new Fiber(function () use ($number, $listing, $cache, $buildSeconds, &$second, &$builds, &$pages, &$servedAt): void {
+            resolve(CapellCacheManager::class)->flushLocalCache();
+            $pages[$number] = $cache->remember($listing['context'], function () use ($listing, $buildSeconds, &$builds): PublicPageRenderData {
+                $builds++;
+                Sleep::for($buildSeconds)->seconds();
+
+                return $listing['builder']();
+            });
+            $servedAt[$number] = $second;
+        });
+    }
+
+    $wakesAt = array_map(floatval(...), $arrivals);
+
+    while ($wakesAt !== []) {
+        $second = min($wakesAt);
+        $number = array_search($second, $wakesAt, true);
+        Date::setTestNow($opened->addMilliseconds((int) round($second * 1000)));
+        $sleeps = $visits[$number]->isStarted() ? $visits[$number]->resume() : $visits[$number]->start();
+        $wakesAt[$number] = $second + $sleeps;
+
+        if ($visits[$number]->isTerminated()) {
+            unset($wakesAt[$number]);
+        }
+    }
+
+    ksort($pages);
+    ksort($servedAt);
+
+    return ['pages' => array_values($pages), 'servedAt' => array_values($servedAt), 'builds' => $builds];
+}
+
+it('lets one late visit build a slow page while the others wait for the first copy', function (array $arrivals): void {
+    // Bug caught: every visit that had waited five seconds built the page too, all at once.
+    $visits = visitsToASlowPage($arrivals, buildSeconds: 8);
+
+    expect($visits['builds'])->toBe(2)
+        ->and($visits['pages'])->toHaveCount(count($arrivals))->each->toBeInstanceOf(PublicPageRenderData::class)
+        // The first copy is stored in the eighth second, and whoever waits looks four times a second.
+        ->and(max(array_slice($visits['servedAt'], 2)))->toBeLessThanOrEqual(8.5);
+})->with([
+    'three visits' => [[0, 1, 2]],
+    'ten visits' => [[0, 1, 1, 2, 2, 3, 4, 5, 6, 7]],
+]);
+
+it('does not count a visit that waited for another as a failure of the cache store', function (): void {
+    visitsToASlowPage([0, 1], buildSeconds: 8);
+
+    expect(resolve(CapellCacheManager::class)->runtimeDiagnostics()->backendFailureCount)->toBe(0);
+});
+
+it('serves every visit to a page that takes longer to build than a visit may wait', function (): void {
+    $visits = visitsToASlowPage([0, 1, 2, 3], buildSeconds: 60);
+
+    expect($visits['pages'])->toHaveCount(4)->each->toBeInstanceOf(PublicPageRenderData::class)
+        // The longest wait, and then a build of its own.
+        ->and(max($visits['servedAt']))->toBeLessThanOrEqual(3 + 31 + 60);
+});
 
 it('declares every model a cached render shows when the next request is served from cache', function (): void {
     $listing = publicRenderDataListingThatShowsAnotherPage();

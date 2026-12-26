@@ -7,7 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
-- A page opens when several people ask for it at once before its copy is stored, or while something it shows is being saved. They queued for one lock that was held as long as the page took to build, and after ten seconds a visitor got an error page. A change to the page still shows on the next visit.
+- A page opens when several people ask for it at once before its copy is stored, or while something it shows is being saved. They queued for one lock that was held as long as the page took to build, and after ten seconds a visitor got an error page. When a page takes long to build, two visits at most build it and the others wait for the first copy. A change to the page still shows on the next visit.
 - An article or an event saves again in an installation that has strict models on. The form asked it for settings that only pages have.
 - The top of a page's edit screen is calm: the name, one small badge that says where the page stands (Draft, Published, "Scheduled for 14 Mar 2031, 09:30" or "Unpublished changes"), and at most four buttons. Publish has its arrow, Preview is an icon with its name as a hint, and Visual editor and More follow. Save version is behind the arrow when there is another main button. Everything rarer is in More, in groups, with Delete last and apart. The same goes for sites, layouts and records that packages add.
 - The address of a page is shown once, under its title. "2 more addresses" beside it opens the others. It used to stand under the page's name too, next to a count of addresses.

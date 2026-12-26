@@ -35,6 +35,9 @@ final class PublicRenderDataCacheDependencyRegistry
      *
      * Most visits find it noted already and take no lock. False means that nothing was noted, because
      * the record stayed busy or the cache store failed: the render can be shown, but must not be stored.
+     *
+     * A clearing can take the note away again before the render is stored. The change numbers the render
+     * carries then keep it from being used once it is old, and the next visit notes it again.
      */
     public function register(PublicRenderDataCacheDependencyData $dependency, string $cacheKey): bool
     {
@@ -50,7 +53,7 @@ final class PublicRenderDataCacheDependencyRegistry
             return false;
         } catch (Throwable $throwable) {
             ConcurrencyErrors::rethrow($throwable);
-            report($throwable);
+            $this->reportOnceAMinute($throwable);
 
             return false;
         }
@@ -150,6 +153,18 @@ final class PublicRenderDataCacheDependencyRegistry
                 $this->cache->removeCacheKey($this->surrogateIndexKey($dependency));
             }
         }));
+    }
+
+    /** A store that cannot lock fails on every visit, and would fill the log. */
+    private function reportOnceAMinute(Throwable $throwable): void
+    {
+        try {
+            $isFirst = Cache::add(self::CACHE_PREFIX . 'reported:' . hash('sha256', $throwable::class), true, 60);
+        } catch (Throwable) {
+            $isFirst = true;
+        }
+
+        report_if($isFirst, $throwable);
     }
 
     private function indexKey(PublicRenderDataCacheDependencyData $dependency): string
