@@ -176,6 +176,23 @@ it('lays out an unpublished page header as Publish and its menu, Preview and Mor
         ->and(moreMenuNames($component))->toContain('create', 'replicate', EditPage::VERSION_HISTORY_ACTION, 'delete');
 });
 
+it('holds each button that saves or publishes while a file is still uploading', function (): void {
+    // Bug caught: a page published during an upload lost its photo, because Filament holds only a button inside the form.
+    test()->actingAsAdmin();
+    contributeEditPageHeaderActions([Action::make('submitPageForReview'), Action::make('somethingElse')]);
+
+    $component = editorFor(unpublishedPage());
+    $held = collect($component->getCachedHeaderActions())
+        ->flatMap(static fn (Action|ActionGroup $action): array => $action instanceof ActionGroup ? $action->getFlatActions() : [$action])
+        ->filter(static fn (Action $action): bool => ($action->getExtraAttributes()['data-capell-waits-for-uploads'] ?? null) === __('capell-admin::message.wait_for_upload')
+            && $action->getExtraAttributes()['data-capell-upload-failed'] === __('capell-admin::message.upload_failed'))
+        ->map(static fn (Action $action): string => (string) $action->getName());
+
+    expect($held)->toContain('save', 'saveDraft', 'schedulePublish', 'sendForReview', 'submitPageForReview')
+        ->not->toContain('previewDraftPage')
+        ->not->toContain('somethingElse');
+});
+
 it('lays out a live page header with Publish and its menu first, then Preview, More last and no Save version', function (): void {
     test()->actingAsAdmin();
 

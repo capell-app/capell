@@ -11,6 +11,8 @@ use Filament\Actions\ActionGroup;
 
 trait HasConfigurableFormActionPosition
 {
+    use HoldsSavesDuringUploads;
+
     /**
      * @return array<Action | ActionGroup>
      */
@@ -25,7 +27,7 @@ trait HasConfigurableFormActionPosition
             return [];
         }
 
-        return $this->getPositionedFormActions();
+        return $this->holdSavesDuringUploads($this->getPositionedFormActions());
     }
 
     /**
@@ -38,7 +40,7 @@ trait HasConfigurableFormActionPosition
         }
 
         return [
-            ...$this->getPositionedHeaderFormActions(),
+            ...$this->holdSavesDuringUploads($this->getPositionedHeaderFormActions()),
             ...$this->getBaseHeaderActions(),
         ];
     }

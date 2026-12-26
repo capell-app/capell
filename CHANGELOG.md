@@ -49,6 +49,7 @@ the `Update Changelog` workflow.
 - Links in page text have the theme's link colour, the focus ring its brand colour, and the small line on an error page is dark enough to read.
 - The list of a page's addresses no longer links to a draft, or to an address that is switched off.
 - Cleaning up old page drafts leaves records alone whose key is not a number, which PostgreSQL refused to compare.
+- Publish and the other save buttons of a page wait for a photo that is still uploading, and say so. The page said "Published" and the photo was gone. When a file does not arrive, the page says that too, and the photo that was there stays. It also stays when you stop an upload half-way. An upload that makes no progress for a minute is given up: the page says so, and the buttons work again. Once the whole file has left, the site has five minutes to answer.
 - The search in the admin finds Themes by "color" too, and says which field a result shows ("Site: Barn") when it lists screens above it.
 - A social link of a kind that Capell does not know, or a new one that is still empty, no longer stops the site's form with an error.
 - A page that was taken off the site can be given a day to come back: Schedule is offered for it again, in the editor and in the publishing panel.

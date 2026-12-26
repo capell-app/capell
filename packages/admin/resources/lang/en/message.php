@@ -364,6 +364,8 @@ return [
     'publish_stopped_body' => 'What you typed is still here, but visitors do not see it yet. Publish it again.',
     'save_undone' => 'Not saved: something on this page stopped it',
     'save_undone_body' => 'What you typed is still here, but visitors do not see it. Check the page, then save it again.',
+    'wait_for_upload' => 'A file is still uploading. Try again when it has arrived.',
+    'upload_failed' => 'The file was not uploaded. Choose it again. Everything else is as it was.',
     'save_may_be_incomplete' => 'This may not be saved completely: someone else was saving at the same moment',
     'save_may_be_incomplete_body' => 'What you entered is still here. Check it, then save it again.',
 ];

@@ -90,7 +90,7 @@ export async function addPhotos(
     settings,
     upload = uploadPhoto,
 ) {
-    const { messages, refuse, tellBox, tellForm } = settings
+    const { form, messages, refuse, tellBox, tellForm } = settings
     const problem = photoProblem(files, settings)
 
     if (problem) {
@@ -103,9 +103,20 @@ export async function addPhotos(
     tellForm('form-processing-started', { message: messages.uploading })
     tellBox('rich-editor-uploading-file')
 
+    // The page stops an upload that has made no progress for a minute. Where it has said so itself, once is enough.
+    let isSaid = false
+    const givenUp = ({ detail }) => {
+        isSaid = detail?.said === true
+    }
+
+    form?.addEventListener('capell-upload-given-up', givenUp)
+
     const results = await Promise.allSettled(
         files.map((file) => upload(file, settings)),
     )
+
+    form?.removeEventListener('capell-upload-given-up', givenUp)
+
     const photos = results
         .filter(({ status }) => status === 'fulfilled')
         .map(({ value }) => value)
@@ -125,7 +136,7 @@ export async function addPhotos(
         })
     }
 
-    if (photos.length < files.length) {
+    if (photos.length < files.length && !isSaid) {
         refuse(messages.failed)
     }
 }
@@ -158,6 +169,7 @@ function openBox(target) {
         settings: {
             ...JSON.parse(box.dataset.textImages),
             key,
+            form,
             wire: window.Livewire.find(livewireId),
             tellBox: (name, detail = {}) =>
                 send(text, name, { key, livewireId, ...detail }),

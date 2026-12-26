@@ -66,6 +66,7 @@ use Capell\Admin\Filament\Concerns\HasBlueprintRelationManagers;
 use Capell\Admin\Filament\Concerns\HasCreateActionOnEditPage;
 use Capell\Admin\Filament\Concerns\HasDynamicEventListeners;
 use Capell\Admin\Filament\Concerns\HasExtensibleRecordHeading;
+use Capell\Admin\Filament\Concerns\HoldsSavesDuringUploads;
 use Capell\Admin\Filament\Concerns\KeepsImagesInDrafts;
 use Capell\Admin\Filament\Concerns\KeepsUploadsInDrafts;
 use Capell\Admin\Filament\Concerns\RestoresRecoveredFormState;
@@ -186,6 +187,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     use HasCreateActionOnEditPage;
     use HasDynamicEventListeners;
     use HasExtensibleRecordHeading;
+    use HoldsSavesDuringUploads;
     use KeepsImagesInDrafts;
     use KeepsUploadsInDrafts;
     use PageValidation;
@@ -1710,6 +1712,13 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             $slot = $this->headerActionPlacement[spl_object_id($action)] ?? self::SLOT_MENU_CONTRIBUTED;
             $slots[$slot][] = $action;
         }
+
+        // Whatever saves or publishes, and a package's own button for it wherever it stands.
+        $this->holdSavesDuringUploads([
+            ...$slots[self::SLOT_PRIMARY] ?? [],
+            ...$slots[self::SLOT_PUBLISH_MENU] ?? [],
+            ...array_filter($slots[self::SLOT_MENU_CONTRIBUTED] ?? [], static fn (Action|ActionGroup $action): bool => $action instanceof Action && in_array($action->getName(), ['submitPageForReview', 'saveAsDraft'], true)),
+        ]);
 
         foreach ([...$slots[self::SLOT_PREVIEW] ?? [], ...$slots[self::SLOT_VISUAL_EDITOR] ?? []] as $action) {
             $action->color('gray');

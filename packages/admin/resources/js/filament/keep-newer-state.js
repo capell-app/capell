@@ -1,3 +1,5 @@
+import { waitForUploads } from './wait-for-uploads.js'
+
 // An upload box asks for its files in a request of its own, beside any other the page sends.
 // Livewire then puts the whole component back as it was when that request left. When the answer
 // comes last, it undoes what happened in between: a question on screen loses its answer buttons,
@@ -103,8 +105,10 @@ export function keepWordsOfNewLanguages(livewire) {
 
 if (typeof window !== 'undefined' && !window.capellKeepsNewerState) {
     window.capellKeepsNewerState = true
+    const followUploads = waitForUploads()
 
     const install = () => {
+        followUploads(window.Livewire)
         keepNewerState(window.Livewire)
         keepWordsOfNewLanguages(window.Livewire)
     }
