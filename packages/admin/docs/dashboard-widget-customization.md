@@ -103,7 +103,8 @@ page, and returns `FirstRunTaskData` items. Work out `complete` from data the in
 already holds so the task ticks itself, and pass a `url` only when the actor may open
 it. Contributed tasks appear after the built-in tasks and before **Publish your
 site**. A key that is already in use is skipped, and a contributor that throws is
-reported and left out, so the checklist always renders. `tasks()` runs on every dashboard render while a site is being
+reported and left out, so the checklist always renders. A task with the key `headline`
+takes the place of **Make the homepage yours** in the list. `tasks()` runs on every dashboard render while a site is being
 set up, so keep it to a few indexed queries for that site: no remote calls and no
 scans across sites.
 
