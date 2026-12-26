@@ -120,6 +120,13 @@ the `Update Changelog` workflow.
 - The text box writes text that is put in while a form is open the way it writes typed text. Since text from an import keeps its own markup, such text kept its own markup too.
 - What you save in a tab is never called "a newer version" than your changes in that tab. The page asked after **Edit with blocks** and after your own **Publish**, and stayed locked. It asks when somebody else saved the page, or when you saved it in another tab, and then says when. Both answers let you go on at once, and it does not ask again when you reload.
 - Publishing Studio 1.0.68 and earlier would say that your page was saved to a workspace, or send it for review, when the editor had refused to save it. This release does not install beside them, so update Publishing Studio together with it. The editor also keeps your words now, whatever a package says. When somebody else changed the copy in the workspace, the editor asks after a reload before your words replace theirs.
+- A page's Markdown copy, and everything else that reads a stored page, shows new words at once after a save, also in an application whose `config/cache.php` has no `serializable_classes` setting. There the old words stayed for up to an hour, because a process that only reads looked for the stored page under another key than the one a save clears.
+- Deleting a page says apart how many addresses, redirects, menus, and pages or blocks go or link to it. It says so in German too.
+- The Extensions screen starts with the bundles closed, so the list of extensions is near the top.
+- The words about who can work on which site are in German too.
+- The review before pages are imported names the site each page goes to. It showed a dash or a number.
+- The page editor opens with far fewer database queries: it asks once, not for every button, whether somebody may publish the page.
+- The message that somebody else is saving at the same moment fits every kind of content, and is in German too.
 - An answer to "A newer version has been saved" only covers the changes it asked about. When you typed in another tab meanwhile, both are kept. **Restore changes** says when the page was saved after them and names the photos and languages your next save would take off.
 - With a page open in two tabs, the older tab no longer saves over what you saved in the other. It says when you saved there, keeps your words, and asks which version to use once you reload. A photo you added in the other tab stays until you choose.
 - Saving a copy in a workspace is no longer refused for no reason. While the page's **History** was still empty, the editor could say that somebody had saved the copy after you opened it when nobody had.

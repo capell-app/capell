@@ -37,3 +37,23 @@ it('renders the dispatch import button without leaking Blade directives', functi
     'ready' => [[], 0],
     'blocked' => [['Resolve the conflict first.'], 1],
 ]);
+
+it('shows the name of the site a page goes to, and its reference only where no name came with it', function (?string $name, string $shown, string $hidden): void {
+    $component = new class extends Page
+    {
+        public string $step = 'review';
+
+        /** @var list<array<string, mixed>> */
+        public array $reviewRows = [];
+
+        protected string $view = 'capell-admin::components.pages.import-pages';
+    };
+
+    Livewire::test($component::class, ['reviewRows' => [[
+        'uuid' => 'page-1', 'title' => 'About', 'primary_url' => '/about', 'site_ref' => 'site:0f6c', 'site_name' => $name,
+        'resolved_site_id' => 71, 'collision_state' => 'none',
+    ]]])->assertSee($shown)->assertDontSee($hidden);
+})->with([
+    'named' => ['Acme Weddings', 'Acme Weddings', 'site:0f6c'],
+    'not named' => [null, 'site:0f6c', 'Acme Weddings'],
+]);

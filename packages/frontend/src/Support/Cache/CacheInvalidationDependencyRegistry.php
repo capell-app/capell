@@ -53,6 +53,12 @@ final class CacheInvalidationDependencyRegistry
         private readonly CacheDependencyRegistry $declarations,
     ) {}
 
+    /** @return list<string> */
+    public static function builtInPatterns(): array
+    {
+        return array_values(array_unique(array_merge(...array_values(self::BUILT_IN_DEPENDENCIES))));
+    }
+
     public static function isNavigation(string $modelClass): bool
     {
         return $modelClass === self::NAVIGATION;
