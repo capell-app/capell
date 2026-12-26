@@ -62,6 +62,7 @@ use Capell\Core\Support\Manifest\CapellManifestData;
 use Capell\Core\Support\Marketplace\MarketplaceAssetUrl;
 use Capell\Core\Support\Metrics\MetricCollectorRegistry;
 use Capell\Core\Support\PackageRegistry\CapellPackageRegistry;
+use Capell\Core\Support\PackageRegistry\PackageCacheFreshness;
 use Capell\Core\Support\Packages\InstalledRuntimeLifecycle;
 use Capell\Core\Support\Packages\PackageSurfaceRegistrar;
 use Capell\Core\Support\Process\ProcessFactoryInterface;
@@ -93,6 +94,17 @@ use Symfony\Component\Process\Process;
 require_once dirname(__DIR__, 6) . '/tests/Support/DomQuery.php';
 
 uses(CreatesAdminUser::class)->group('extension');
+
+dataset('package list', ['cached' => [true], 'not cached' => [false]]);
+
+afterEach(function (): void {
+    $before = $this->packageListBefore ?? null;
+
+    if ($before !== null) {
+        $path = resolve(PackageCacheFreshness::class)->cachePath();
+        is_string($before) ? File::put($path, $before) : File::delete($path);
+    }
+});
 
 function grantExtensionsPageAccess(): void
 {
@@ -144,6 +156,17 @@ function extensionPackagePath(): string
 function useInRequestExtensionRemoval(): void
 {
     app()->bind(ExtensionRemovalCoordinator::class, InRequestExtensionRemovalCoordinator::class);
+}
+
+/**
+ * Production has its list of packages cached, and so has this suite after `optimize`: a removal then builds the list again
+ * in a process of its own. The file belongs to the whole test process, so afterEach puts back what was there.
+ */
+function cachePackageList(bool $isCached): void
+{
+    $path = resolve(PackageCacheFreshness::class)->cachePath();
+    test()->packageListBefore = File::exists($path) ? File::get($path) : false;
+    $isCached ? File::put($path, '<?php return [];') : File::delete($path);
 }
 
 function fakeExtensionsPageComposerAvailability(): void
@@ -1484,7 +1507,7 @@ it('shows an unavailable package modal for registry-missing installed records', 
     expect(CapellExtension::query()->where('composer_name', 'vendor/missing-extension')->exists())->toBeTrue();
 });
 
-it('can uninstall one extension and remove its Composer package files when requested', function (): void {
+it('can uninstall one extension and remove its Composer package files when requested', function (bool $isPackageListCached): void {
     grantExtensionsPageManagementAccess();
     fakeExtensionsPageComposerAvailability();
 
@@ -1495,6 +1518,7 @@ it('can uninstall one extension and remove its Composer package files when reque
     );
     CapellCore::markPackageInstalled('vendor/local-extension');
     CapellAdmin::registerExtensionPage('vendor/local-extension', UpgradePage::class);
+    cachePackageList($isPackageListCached);
     bindSuccessfulExtensionsPageComposerRemoveProcess('vendor/local-extension');
 
     // Ticking "delete the package files" turns this uninstall into a
@@ -1517,7 +1541,7 @@ it('can uninstall one extension and remove its Composer package files when reque
 
     expect(CapellExtension::query()->where('composer_name', 'vendor/local-extension')->exists())->toBeFalse()
         ->and(CapellCore::isPackageInstalled('vendor/local-extension'))->toBeFalse();
-});
+})->with('package list');
 
 it('refuses a web triggered uninstall that deletes the package when server side tooling is disabled', function (): void {
     grantExtensionsPageManagementAccess();
@@ -1551,7 +1575,7 @@ it('refuses a web triggered uninstall that deletes the package when server side 
         ]));
 });
 
-it('shows a focused failure notification when Composer package deletion fails', function (): void {
+it('shows a focused failure notification when Composer package deletion fails', function (bool $isPackageListCached): void {
     grantExtensionsPageManagementAccess();
     fakeExtensionsPageComposerAvailability();
 
@@ -1562,6 +1586,7 @@ it('shows a focused failure notification when Composer package deletion fails', 
     );
     CapellCore::markPackageInstalled('vendor/local-extension');
     CapellAdmin::registerExtensionPage('vendor/local-extension', UpgradePage::class);
+    cachePackageList($isPackageListCached);
     bindFailingExtensionsPageComposerRemoveProcess('vendor/local-extension');
 
     // The admin panel's deletion is a web-triggered Composer write, so the host
@@ -1581,7 +1606,7 @@ it('shows a focused failure notification when Composer package deletion fails', 
 
     expect(CapellExtension::query()->where('composer_name', 'vendor/local-extension')->exists())->toBeFalse()
         ->and(CapellCore::isPackageInstalled('vendor/local-extension'))->toBeFalse();
-});
+})->with('package list');
 
 it('refuses a web triggered package deletion when server side tooling is disabled', function (): void {
     grantExtensionsPageManagementAccess();
@@ -2109,6 +2134,16 @@ function bindMixedExtensionsPageComposerRemoveProcesses(array $packageOutcomes):
 
             return extensionsPageComposerRemoveProcess($packageName, $packageOutcomes[$packageName] ?? false);
         });
+
+    // The list of packages is built again after a removal, whether or not Composer succeeded, where it is cached.
+    $rebuild = Mockery::mock(Process::class)->shouldIgnoreMissing();
+    $rebuild->shouldReceive('getExitCode')->andReturn(0);
+
+    $factory
+        ->shouldReceive('make')
+        ->with(Mockery::on(static fn (array $command): bool => in_array('capell:package-cache', $command, true)), Mockery::type('string'), Mockery::type('array'))
+        ->times(File::exists(resolve(PackageCacheFreshness::class)->cachePath()) ? count($packageOutcomes) : 0)
+        ->andReturn($rebuild);
 
     app()->instance(ProcessFactoryInterface::class, $factory);
 }
