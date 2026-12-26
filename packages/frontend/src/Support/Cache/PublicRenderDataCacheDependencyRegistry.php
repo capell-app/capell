@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace Capell\Frontend\Support\Cache;
 
 use Capell\Core\Support\Cache\CapellCacheManager;
+use Capell\Core\Support\Database\ConcurrencyErrors;
 use Capell\Frontend\Data\CacheInvalidationRule;
 use Capell\Frontend\Data\PublicRenderDataCacheDependencyData;
 use Closure;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Cache;
+use Throwable;
 
 /** Persists the exact public render cache destinations touched by a model.
  *
@@ -19,13 +22,53 @@ final class PublicRenderDataCacheDependencyRegistry
 {
     private const string CACHE_PREFIX = 'capell.frontend.public-render-dependencies:';
 
+    /** A command or a save can wait for its turn. */
+    private const int WAIT_SECONDS = 10;
+
+    /** A visitor cannot: past this the page is built for them alone. */
+    private const int VISIT_WAIT_SECONDS = 1;
+
     public function __construct(private readonly CapellCacheManager $cache) {}
 
-    public function register(PublicRenderDataCacheDependencyData $dependency, string $cacheKey): void
+    /**
+     * Note that a stored render depends on this record, so that a change to the record clears it.
+     *
+     * Most visits find it noted already and take no lock. False means that nothing was noted, because
+     * the record stayed busy or the cache store failed: the render can be shown, but must not be stored.
+     *
+     * A clearing can take the note away again before the render is stored. The change numbers the render
+     * carries then keep it from being used once it is old, and the next visit notes it again.
+     */
+    public function register(PublicRenderDataCacheDependencyData $dependency, string $cacheKey): bool
     {
-        $this->withLock($dependency, function () use ($dependency, $cacheKey): void {
-            $this->registerUnlocked($dependency, $cacheKey);
-        });
+        if (in_array($cacheKey, $this->destinations($this->indexKey($dependency)), true)) {
+            return true;
+        }
+
+        try {
+            $this->withLock($dependency, function () use ($dependency, $cacheKey): void {
+                $this->registerDestinationUnlocked($this->indexKey($dependency), $cacheKey);
+            }, self::VISIT_WAIT_SECONDS);
+        } catch (LockTimeoutException) {
+            return false;
+        } catch (Throwable $throwable) {
+            ConcurrencyErrors::rethrow($throwable);
+            $this->reportOnceAMinute($throwable);
+
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * Note a render against every record it depends on, and stop at the first one that is busy.
+     *
+     * @param  list<PublicRenderDataCacheDependencyData>  $dependencies
+     */
+    public function registerAll(array $dependencies, string $cacheKey): bool
+    {
+        return array_all($dependencies, fn (PublicRenderDataCacheDependencyData $dependency): bool => $this->register($dependency, $cacheKey));
     }
 
     /** @param list<string> $surrogateKeys */
@@ -97,7 +140,7 @@ final class PublicRenderDataCacheDependencyRegistry
             $dependencies[$dependency->identity()] = $dependency;
         }
 
-        // In the order a render takes the same locks, so neither waits for the other for ever.
+        // In the order a static export takes the same locks, so neither waits for the other for ever.
         ksort($dependencies);
         $dependencies = array_values($dependencies);
 
@@ -112,18 +155,16 @@ final class PublicRenderDataCacheDependencyRegistry
         }));
     }
 
-    /** @param list<PublicRenderDataCacheDependencyData> $dependencies */
-    public function remember(array $dependencies, string $cacheKey, Closure $callback): mixed
+    /** A store that cannot lock fails on every visit, and would fill the log. */
+    private function reportOnceAMinute(Throwable $throwable): void
     {
-        usort($dependencies, static fn (PublicRenderDataCacheDependencyData $left, PublicRenderDataCacheDependencyData $right): int => $left->identity() <=> $right->identity());
+        try {
+            $isFirst = Cache::add(self::CACHE_PREFIX . 'reported:' . hash('sha256', $throwable::class), true, 60);
+        } catch (Throwable) {
+            $isFirst = true;
+        }
 
-        return $this->withDependencyLocks($dependencies, 0, function () use ($dependencies, $cacheKey, $callback): mixed {
-            foreach ($dependencies as $dependency) {
-                $this->registerUnlocked($dependency, $cacheKey);
-            }
-
-            return $callback();
-        });
+        report_if($isFirst, $throwable);
     }
 
     private function indexKey(PublicRenderDataCacheDependencyData $dependency): string
@@ -144,13 +185,9 @@ final class PublicRenderDataCacheDependencyRegistry
     /** @return list<CacheInvalidationRule> */
     private function rulesForUnlocked(PublicRenderDataCacheDependencyData $dependency): array
     {
-        $cacheKeys = $this->cache->getFreshFromCache($this->indexKey($dependency));
-
-        $cacheKeys = is_array($cacheKeys) ? $cacheKeys : [];
-
         $rules = array_values(array_map(
             static fn (mixed $cacheKey): CacheInvalidationRule => CacheInvalidationRule::forgetKey((string) $cacheKey),
-            array_filter($cacheKeys, static fn (mixed $cacheKey): bool => is_string($cacheKey) && $cacheKey !== ''),
+            array_filter($this->destinations($this->indexKey($dependency)), static fn (mixed $cacheKey): bool => is_string($cacheKey) && $cacheKey !== ''),
         ));
 
         $staticFiles = $this->cache->getFreshFromCache($this->staticIndexKey($dependency));
@@ -170,15 +207,17 @@ final class PublicRenderDataCacheDependencyRegistry
         return $rules;
     }
 
-    private function registerUnlocked(PublicRenderDataCacheDependencyData $dependency, string $cacheKey): void
+    /** @return array<array-key, mixed> */
+    private function destinations(string $indexKey): array
     {
-        $this->registerDestinationUnlocked($this->indexKey($dependency), $cacheKey);
+        $destinations = $this->cache->getFreshFromCache($indexKey);
+
+        return is_array($destinations) ? $destinations : [];
     }
 
     private function registerDestinationUnlocked(string $indexKey, string $destination): void
     {
-        $cacheKeys = $this->cache->getFreshFromCache($indexKey);
-        $cacheKeys = is_array($cacheKeys) ? $cacheKeys : [];
+        $cacheKeys = $this->destinations($indexKey);
 
         if (! in_array($destination, $cacheKeys, true)) {
             $cacheKeys[] = $destination;
@@ -204,11 +243,11 @@ final class PublicRenderDataCacheDependencyRegistry
         return $this->withLock($dependencies[$index], fn (): mixed => $this->withDependencyLocks($dependencies, $index + 1, $callback));
     }
 
-    private function withLock(PublicRenderDataCacheDependencyData $dependency, Closure $callback): mixed
+    private function withLock(PublicRenderDataCacheDependencyData $dependency, Closure $callback, int $waitSeconds = self::WAIT_SECONDS): mixed
     {
         return Cache::lock(
             'capell.frontend.public-render-dependency.' . hash('sha256', $dependency->identity()),
             30,
-        )->block(10, $callback);
+        )->block($waitSeconds, $callback);
     }
 }

@@ -23,6 +23,7 @@ use Capell\Frontend\Observers\ErrorPageModelInvalidationObserver;
 use Capell\Frontend\Support\Cache\CacheInvalidationRegistry;
 use Capell\Frontend\Support\Cache\FrontendCacheInvalidationObserver;
 use Capell\Frontend\Support\Cache\PageCacheInvalidator;
+use Capell\Frontend\Support\Cache\PublicRenderDataCacheDependencyRegistry;
 use Capell\Frontend\Support\Cache\RenderedModelChangeLog;
 use Capell\Frontend\Support\Cache\RenderedModelChangeObserver;
 use Capell\Frontend\Support\ModelServing\CapturingRenderedModelTracker;
@@ -49,6 +50,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Sleep;
 
 /** A site with one published home page. */
 function noticeSite(string $domain): Site
@@ -286,6 +288,117 @@ it('never reuses a render that read the old words before the change', function (
         ->and(noticeWords())->toBe('New words')
         ->and($this->board->builds)->toBe(2);
 })->with(['changed once read' => 'read', 'changed while built' => 'built']);
+
+it('opens a page while others keep a record it shows busy', function (bool $noted, int $buildsMeanwhile): void {
+    $this->freezeTime();
+    Sleep::fake(syncWithCarbon: true);
+    $notice = notice();
+    $page = Page::query()->where('site_id', $this->site->getKey())->firstOrFail();
+    $records = resolve(PublicRenderDataCacheDependencyRegistry::class);
+    $noted ? noticeWords() : $records->forget($page);
+    $this->board->builds = 0;
+    $words = [];
+    $waited = 0;
+
+    // A clearing holds the record until everything that shows it is cleared.
+    $records->invalidate($page, function () use (&$words, &$waited): void {
+        $opened = now();
+        $words = [noticeWords(), noticeWords()];
+        $waited = $opened->diffInSeconds(now());
+    });
+
+    expect($words)->toBe(['Old words', 'Old words'])
+        ->and($waited)->toBeLessThanOrEqual(2)
+        ->and($this->board->builds)->toBe($buildsMeanwhile);
+
+    // Once the record is free the page is stored again, and renewed when its words change.
+    noticeWords();
+    $builds = $this->board->builds;
+    expect(noticeWords())->toBe('Old words')->and($this->board->builds)->toBe($builds);
+
+    $notice->update(['words' => 'New words']);
+
+    expect(noticeWords())->toBe('New words')->and(noticeWords())->toBe('New words')
+        ->and($this->board->builds)->toBe($builds + 1);
+})->with([
+    'its stored render is noted with the record' => [true, 0],
+    'nothing is noted yet, so nothing is stored' => [false, 2],
+]);
+
+it('opens a page when the cache store fails to lock a record it shows', function (): void {
+    Exceptions::fake();
+    // As the file store does when its directory is removed or made by another request at that moment.
+    Cache::extend('unlockable', fn (): Repository => Cache::repository(new class extends ArrayStore
+    {
+        #[Override]
+        public function lock($name, $seconds = 0, $owner = null)
+        {
+            throw_if(str_contains($name, 'public-render-dependency'), ErrorException::class, 'Failed to open stream');
+
+            return parent::lock($name, $seconds, $owner);
+        }
+    }));
+    config(['cache.default' => 'unlockable', 'cache.stores.unlockable' => ['driver' => 'unlockable']]);
+    noticesShownBefore();
+    $notice = notice();
+
+    expect(noticeWords())->toBe('Old words');
+    $notice->newQuery()->whereKey($notice->getKey())->update(['words' => 'New words']);
+
+    // Nothing was stored, so even a change that nobody announced shows at once.
+    expect(noticeWords())->toBe('New words');
+    Exceptions::assertReported(static fn (ErrorException $exception): bool => $exception->getMessage() === 'Failed to open stream');
+    // Two visits, and one line in the log: a store that never locks would fill it.
+    Exceptions::assertReportedCount(1);
+});
+
+it('lets a record it never loads change while the page is built, and builds the page again', function (): void {
+    $unseen = notice(['workspace_id' => 1]);
+    $this->board->dependsOn = [$unseen];
+    $this->board->once['built'] = fn (): bool => $unseen->update(['words' => 'New words']);
+
+    noticeWords();
+    noticeWords();
+    noticeWords();
+
+    expect($this->board->builds)->toBe(2);
+});
+
+it('renews a page that was stored after a clearing took its note away', function (): void {
+    $notice = notice();
+    $page = Page::query()->where('site_id', $this->site->getKey())->firstOrFail();
+    $records = resolve(PublicRenderDataCacheDependencyRegistry::class);
+    // A clearing of the page's record ends while the page is being built: nothing is stored yet, and the note goes.
+    $this->board->once['built'] = fn () => $records->invalidate($page, static function (): void {});
+
+    expect(noticeWords())->toBe('Old words')
+        ->and($records->rulesFor($page))->toBeEmpty();
+
+    // The next visit uses what was stored, and notes it again before it does.
+    expect(noticeWords())->toBe('Old words')
+        ->and($this->board->builds)->toBe(1)
+        ->and($records->rulesFor($page))->not->toBeEmpty();
+
+    $notice->update(['words' => 'New words']);
+
+    expect(noticeWords())->toBe('New words')
+        ->and(noticeWords())->toBe('New words')
+        ->and($this->board->builds)->toBe(2);
+});
+
+it('never shows again a record that was withdrawn while the page was built', function (Closure $withdraw): void {
+    $notice = notice();
+    $this->board->once['built'] = fn () => $withdraw($notice);
+
+    // This visit read the words before they were withdrawn, and is stored afterwards with no record held.
+    expect(noticeWords())->toBe('Old words')
+        ->and(noticeWords())->toBe('')
+        ->and(noticeWords())->toBe('')
+        ->and($this->board->builds)->toBe(2);
+})->with([
+    'deleted' => [static fn (PublicNotice $notice): mixed => $notice->delete()],
+    'deleted for good' => [static fn (PublicNotice $notice): mixed => $notice->forceDelete()],
+]);
 
 it('is already up to date when a package clears its stored pages', function (string $event, Closure $change): void {
     $notice = notice();
