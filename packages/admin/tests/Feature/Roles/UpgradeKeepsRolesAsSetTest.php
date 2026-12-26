@@ -161,10 +161,8 @@ it('leaves away what an owner took from a role, and gives the other roles theirs
 ])->with('role storage on upgrade');
 
 /** The entry release 1.0.91 wrote when its Roles screen was saved without "View Any" for redirects, copied from such a site. */
-it('reads the entry an earlier release wrote, and gives back what its screen dropped without a tick box', function (bool $hadTickBox): void {
-    if ($hadTickBox) {
-        config(['filament-shield.shield_resource.tabs.custom_permissions' => true, 'filament-shield.custom_permissions' => ['page.rollback' => 'Roll back']]);
-    }
+it('reads the entry an earlier release wrote, and gives back what its screen dropped without a tick box', function (bool $hadTickBox, array $settings): void {
+    config($settings);
 
     $kept = ['Create:Media', 'Create:Page', 'Create:PageUrl', 'Update:Media', 'Update:Page', 'Update:PageUrl', 'View:Media', 'View:Navigation', 'View:Page', 'View:PageUrl', 'ViewAny:Media', 'ViewAny:Navigation', 'ViewAny:Page'];
     $editor = Role::findByName('editor', 'web');
@@ -195,7 +193,12 @@ it('reads the entry an earlier release wrote, and gives back what its screen dro
         ->and(roleMay('editor', 'Create:PageUrl'))->toBeTrue()
         ->and(roleMay('administrator', 'ViewAny:PageUrl'))->toBeTrue()
         ->and(auth()->user()?->can('ViewAny:PageUrl'))->toBeFalse();
-})->with(['as Capell set the screen up' => false, 'on a site that listed it as a custom permission' => true]);
+})->with([
+    'as Capell set the screen up' => [false, []],
+    // The box was for `PageRollback`, so nobody could take this one away.
+    'on a site that published the settings of Capell' => [false, ['filament-shield.shield_resource.tabs.custom_permissions' => true, 'filament-shield.custom_permissions' => ['page.rollback', 'Publish:Page']]],
+    'on a site that showed it under its own name' => [true, ['filament-shield.shield_resource.tabs.custom_permissions' => true, 'filament-shield.permissions.format_custom_permission_keys' => false, 'filament-shield.custom_permissions' => ['page.rollback' => 'Roll back']]],
+]);
 
 it('gives back what the earlier screen dropped without a tick box', function (string $role, string $permission): void {
     changeOnRolesScreen($role, $permission, holds: false);
@@ -230,10 +233,30 @@ it('leaves away what a site had a tick box for in its own settings', function (s
     expect(roleMay('editor', $permission))->toBeFalse()
         ->and(roleMay('administrator', $permission))->toBeTrue();
 })->with([
-    'a custom permission by name' => ['acme.orders.approve', ['filament-shield.shield_resource.tabs.custom_permissions' => true, 'filament-shield.custom_permissions' => ['acme.orders.approve']]],
+    'a custom permission by name' => ['acme.orders.approve', ['filament-shield.shield_resource.tabs.custom_permissions' => true, 'filament-shield.permissions.format_custom_permission_keys' => false, 'filament-shield.custom_permissions' => ['acme.orders.approve']]],
     'a custom permission with a label' => ['Approve:Order', ['filament-shield.shield_resource.tabs.custom_permissions' => true, 'filament-shield.custom_permissions' => ['Approve:Order' => 'Approve orders']]],
     'an action on every resource' => ['Approve:Order', ['filament-shield.policies.methods' => ['viewAny', 'approve']]],
     'an action on one resource' => ['Approve:Order', ['filament-shield.resources.manage' => [RedirectResource::class => ['approve']]]],
+]);
+
+it('gives back what the screen dropped of an extension whose permissions were noted already', function (string $permission, bool $logged, bool $given): void {
+    DB::table(TableName::resolve('admin_permission_default_grants'))->insert(['package' => 'vendor/orders', 'permission' => $permission, 'guard_name' => 'web', 'granted_at' => now()->subYear()]);
+
+    if ($logged) {
+        changeOnRolesScreen('editor', $permission, holds: false);
+    }
+
+    upgradeKeepingRoles();
+    expect(roleMay('editor', $permission))->toBe($given);
+
+    // Given back once: what is taken away in code after that stays away.
+    Role::findByName('editor', 'web')->revokePermissionTo($permission);
+    upgradeKeepingRoles();
+    expect(roleMay('editor', $permission))->toBeFalse();
+})->with([
+    'dropped without a tick box' => ['EditContent:Layout', true, true],
+    'taken away with a tick box' => ['Update:Order', true, false],
+    'missing without a word in the log' => ['EditContent:Layout', false, false],
 ]);
 
 it('gives back a custom permission the site named but did not show', function (): void {

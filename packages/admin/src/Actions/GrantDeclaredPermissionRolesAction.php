@@ -164,7 +164,8 @@ class GrantDeclaredPermissionRolesAction
     /**
      * Gives an already-granted permission to each default role created after that first grant and not
      * given it since. A role that existed at the first grant is left alone, so a permission an
-     * administrator removed from it is never handed back.
+     * administrator removed from it is never handed back. What the earlier Roles screen dropped
+     * by itself, without a tick box, is given back once.
      *
      * @param  array<string, Role|null>  $roles
      */
@@ -197,12 +198,15 @@ class GrantDeclaredPermissionRolesAction
                 continue;
             }
 
-            if (! $createdAt instanceof DateTimeInterface) {
-                continue;
-            }
+            // A role from before the first grant had its turn then, unless the earlier Roles screen dropped it by itself.
+            if (! $this->history($role)->droppedByItself($permission->key)) {
+                if (! $createdAt instanceof DateTimeInterface) {
+                    continue;
+                }
 
-            if (Date::parse($firstGrantedAt)->greaterThanOrEqualTo($createdAt)) {
-                continue;
+                if (Date::parse($firstGrantedAt)->greaterThanOrEqualTo($createdAt)) {
+                    continue;
+                }
             }
 
             if (! $role->hasPermissionTo($permission->key, $guard) && ! $this->history($role)->keepsAway($permission->key, $permissionCreatedAt)) {

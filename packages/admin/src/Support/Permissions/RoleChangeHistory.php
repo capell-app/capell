@@ -12,6 +12,7 @@ use Carbon\CarbonInterface;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Str;
 use Spatie\Permission\Contracts\Role;
 use Spatie\Permission\Models\Role as StoredRole;
 
@@ -27,19 +28,22 @@ final readonly class RoleChangeHistory
     /** The actions with a tick box on every resource. */
     private const array ACTIONS = ['viewAny', 'view', 'create', 'update', 'delete', 'deleteAny', 'restore', 'forceDelete', 'forceDeleteAny', 'restoreAny', 'replicate', 'reorder'];
 
-    /** @param  array<string, true>  $takenAway */
-    private function __construct(private array $takenAway, private ?CarbonInterface $silentBefore) {}
+    /**
+     * @param  array<string, true>  $takenAway
+     * @param  array<string, true>  $dropped
+     */
+    private function __construct(private array $takenAway, private array $dropped, private ?CarbonInterface $silentBefore) {}
 
     public static function of(Role $role): self
     {
         if (! $role instanceof Model) {
-            return new self([], null);
+            return new self([], [], null);
         }
 
         $activity = new (ActivityLogCompat::activityModelClass());
 
         if (! $activity->getConnection()->getSchemaBuilder()->hasTable($activity->getTable())) {
-            return new self([], null);
+            return new self([], [], null);
         }
 
         $takenAway = [];
@@ -55,7 +59,15 @@ final readonly class RoleChangeHistory
             $takenAway = array_diff_key($takenAway, array_flip($after)) + array_fill_keys(array_diff($before, $after), true);
         }
 
-        return new self(array_filter($takenAway, self::hadTickBox(...), ARRAY_FILTER_USE_KEY), self::silentBefore($activity, $role));
+        $chosen = array_filter($takenAway, self::hadTickBox(...), ARRAY_FILTER_USE_KEY);
+
+        return new self($chosen, array_diff_key($takenAway, $chosen), self::silentBefore($activity, $role));
+    }
+
+    /** Whether the last change to a permission was that the screen dropped it, without a tick box for it. */
+    public function droppedByItself(string $permission): bool
+    {
+        return isset($this->dropped[$permission]);
     }
 
     /** @param  mixed  $permissionMadeAt  when the site got the permission; without a date it counts as an old one */
@@ -85,12 +97,14 @@ final readonly class RoleChangeHistory
     }
 
     /**
-     * Whether the Roles screen of 1.0.78 to 1.0.91, the releases that could change a default role, can have shown a tick
+     * Whether the Roles screen of 1.0.91 and earlier, the releases that could change a default role, can have shown a tick
      * box for a permission. It listed the actions on each resource, the pages and the widgets. A site could add names on
      * Shield's tab for custom permissions, as Capell's own settings for Shield do where a site published them. Saving a
      * role there dropped everything else, and the log calls that removed although nobody chose it.
      *
      * Only the form of the name counts, not whether such a resource exists: in doubt somebody took the permission away.
+     * Shield writes a custom name in the case of the site, so in Pascal case its box for `page.rollback` was for another
+     * permission, `PageRollback`, and nobody could take the first one away there.
      */
     private static function hadTickBox(string $permission): bool
     {
@@ -112,12 +126,15 @@ final readonly class RoleChangeHistory
             return false;
         }
 
-        $named = collect((array) config('filament-shield.custom_permissions'))->map(static fn (mixed $label, int|string $key): mixed => is_int($key) ? $label : $key);
-        if ($named->contains($permission)) {
+        if (array_key_exists($permission, FilamentShield::transformCustomPermissions())) {
             return true;
         }
 
-        return array_key_exists($permission, FilamentShield::getCustomPermissions() ?? []);
+        $named = collect((array) config('filament-shield.custom_permissions'))->map(static fn (mixed $label, int|string $key): mixed => is_int($key) ? $label : $key);
+
+        // Earlier versions of Shield wrote some names another way, so where it can have used this one, somebody chose it.
+        return $named->contains($permission)
+            && (data_get($shield, 'permissions.case') !== 'pascal' || Str::studly($permission) === $permission);
     }
 
     /** @return list<string> */
