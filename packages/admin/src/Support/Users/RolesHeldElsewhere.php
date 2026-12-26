@@ -23,7 +23,7 @@ use Spatie\Permission\PermissionRegistrar;
 final readonly class RolesHeldElsewhere
 {
     /**
-     * @param  array<int, string>  $accountWide  role id => name; empty where roles are kept per site, as they add nothing there
+     * @param  array<int, string>  $accountWide  role id => name; where roles are kept per site only those a page type is kept for, as the others add nothing there
      * @param  array<int, string>  $onGoneSites  role id => name
      * @param  array<int, string>  $outsideCapell  role id => name of the application's own roles, wherever the person holds them
      */
@@ -39,7 +39,8 @@ final readonly class RolesHeldElsewhere
     public static function by(Model $person, ?Authenticatable $viewer): self
     {
         $outside = RolesOutsideCapell::heldBy($person);
-        $accountWide = resolve(PermissionRegistrar::class)->teams ? [] : self::named(AccountWideRoles::idsForUser($person));
+        $accountWideIds = AccountWideRoles::idsForUser($person);
+        $accountWide = self::named(resolve(PermissionRegistrar::class)->teams ? RolesOutsideCapell::keptForPageTypes($accountWideIds) : $accountWideIds);
         $content = AccountWideRoles::namesForUser($person);
         $onGoneSites = SiteAccess::forActor($viewer, acrossAssignedSites: true)->isGlobal()
             ? self::named(self::goneSiteRows($person, $viewer, array_keys($outside))->pluck('role_id')->all())

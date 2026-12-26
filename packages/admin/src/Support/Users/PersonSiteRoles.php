@@ -122,10 +122,14 @@ final readonly class PersonSiteRoles
         return (string) __('capell-admin::site_permissions.person.roles_count_everywhere', ['roles' => RoleLabel::sentence($all)]);
     }
 
-    /** What still counts on this site whatever role is chosen for it, when every site shares its roles. */
+    /** What still counts on this site whatever role is chosen for it. */
     public function stillCountsNotice(int $siteId): ?string
     {
-        $names = resolve(PermissionRegistrar::class)->teams ? [] : $this->namesHeldBeside($siteId);
+        if (resolve(PermissionRegistrar::class)->teams) {
+            return $this->elsewhere->accountWide === [] ? null : (string) __('capell-admin::site_permissions.person.still_counts_account_wide', ['roles' => RoleLabel::sentence(array_values($this->elsewhere->accountWide))]);
+        }
+
+        $names = $this->namesHeldBeside($siteId);
 
         return $names === [] ? null : (string) __('capell-admin::site_permissions.person.still_counts', ['roles' => RoleLabel::sentence($names)]);
     }

@@ -56,6 +56,7 @@ return [
         'change_one_description' => 'Now: :roles. The role you choose replaces it on :site.',
         'other_sites_stay' => 'Their other sites stay as they are.',
         'still_counts' => "This person's roles count on all their sites. Whatever you choose here, they can still do everything these roles allow: :roles. To let them do less, use Change role on all sites.",
+        'still_counts_account_wide' => 'Whatever you choose here, they keep the roles they hold for the whole account: :roles. To take those away too, use Change role on all sites.',
         'takes_away_account_wide' => 'This also takes away the roles they hold for the whole account: :roles.',
         'takes_away_gone_sites' => 'This also takes away what they could do on sites that are in the bin or deleted.',
         'lets_in' => 'They cannot sign in now. With a role that works in the admin, they can sign in after this change.',

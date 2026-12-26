@@ -32,10 +32,9 @@ final class RolesOutsideCapell
             return [];
         }
 
-        // A page type can be kept for a role, which then opens its pages without holding any permission.
-        $openPageTypes = PageRoleRestriction::query()->whereIn('role_id', array_keys($candidates))->pluck('role_id')->all();
+        $keptForPageTypes = self::keptForPageTypes(array_keys($candidates));
         $known = CapellPermissionNames::withExtensions();
-        $outside = Role::query()->with('permissions')->whereKey(array_keys($candidates))->whereKeyNot($openPageTypes)->get()
+        $outside = Role::query()->with('permissions')->whereKey(array_keys($candidates))->whereKeyNot($keptForPageTypes)->get()
             // A permission such as "page.*" can stand for one of Capell's, so it is read as a pattern.
             ->reject(static fn (Role $role): bool => $role->permissions->contains(
                 static fn (Model $permission): bool => array_any($known, static fn (string $name): bool => Str::is((string) $permission->getAttribute('name'), $name, ignoreCase: true)),
@@ -43,6 +42,22 @@ final class RolesOutsideCapell
             ->modelKeys();
 
         return array_intersect_key($candidates, array_flip($outside));
+    }
+
+    /**
+     * A page type can be kept for a role, which then counts there without holding any permission.
+     *
+     * @param  list<int>  $roleIds
+     * @return list<int> those of them that a page type is kept for
+     */
+    public static function keptForPageTypes(array $roleIds): array
+    {
+        return array_values(PageRoleRestriction::query()
+            ->whereIn('role_id', $roleIds)
+            ->pluck('role_id')
+            ->map(static fn (mixed $id): int => (int) $id)
+            ->unique()
+            ->all());
     }
 
     /** @return array<int, string> role id => name, held by this person for the whole account or on any site */

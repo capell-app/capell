@@ -777,7 +777,8 @@ it('takes a role away that allows something in Capell, whoever made it', functio
     expect(storedRoles($person)['account'])->toBe(['panel_user']);
 })->with('changes to all sites')->with(['Publish:Page', 'View:Media', 'page.*']);
 
-it('takes a role away that a page type is kept for', function (string $action, ?string $newRole, int|string $where): void {
+it('takes a role away that a page type is kept for', function (string $action, ?string $newRole, int|string $where, bool $perSite): void {
+    keepRolesPerSite($perSite);
     test()->actingAs(personWith(['account' => 'super_admin'], 'Owner'));
     $legal = applicationRole(null);
     $type = Blueprint::factory()->page()->createOne();
@@ -790,6 +791,10 @@ it('takes a role away that a page type is kept for', function (string $action, ?
         ->mountAction(onEverySite($action))
         ->assertMountedActionModalDontSee('which allow nothing in Capell');
 
+    if ($where === 'account') {
+        $box->assertMountedActionModalSee('This also takes away the roles they hold for the whole account: Wholesale customer.');
+    }
+
     if ($newRole !== null) {
         $box->setActionData(['role_id' => roleIdOf($newRole)]);
     }
@@ -798,7 +803,23 @@ it('takes a role away that a page type is kept for', function (string $action, ?
 
     expect(storedRoles($person)['account'])->toBe(['panel_user'])
         ->and($page->isAccessibleByUser($person))->toBeFalse();
-})->with('changes to all sites')->with(['for the whole account' => ['account'], 'on another site' => [2]]);
+})->with('changes to all sites')->with(['for the whole account' => ['account'], 'on another site' => [2]])->with('role storage');
+
+it('names a role that a page type is kept for in the box for one site too', function (bool $kept): void {
+    keepRolesPerSite(true);
+    test()->actingAs(personWith(['account' => 'super_admin'], 'Owner'));
+    $legal = applicationRole(null);
+
+    if ($kept) {
+        Blueprint::factory()->page()->createOne()->syncRoleRestrictions([(int) $legal->getKey()]);
+    }
+
+    $box = personPage(personWith(['editor', 'editor', 'account' => $legal->name]))->mountAction(onOneSite(SiteRoleActions::CHANGE_ON_ONE, $this->sites[0]));
+
+    $kept
+        ? $box->assertMountedActionModalSee('they keep the roles they hold for the whole account: Wholesale customer.')
+        : $box->assertMountedActionModalDontSee('for the whole account');
+})->with(['kept for a page type' => true, 'kept for none' => false]);
 
 it('says which roles of the application stay where each site keeps its own roles', function (string $action, ?string $newRole, int|string $where, string $says, string $doesNotSay, array $left): void {
     keepRolesPerSite(true);
