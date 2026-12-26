@@ -198,3 +198,11 @@ it('has words for every step, state, reason and note', function (): void {
         ->and($notes[1])->not->toBe([])
         ->and(array_values(array_diff($needed, array_keys($words))))->toBe([]);
 });
+
+it('puts a button there that names the list the person read', function (): void {
+    $this->site->stored(UpdateEverythingStatus::Ready);
+
+    Livewire::test(UpdateEverythingCard::class, ['command' => 'composer update'])
+        ->assertSeeHtml('wire:click="start(\'the-run\')"')
+        ->assertDontSeeHtml('@js');
+});

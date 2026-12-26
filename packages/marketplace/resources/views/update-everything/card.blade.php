@@ -226,7 +226,7 @@
 
         @if ($state === 'ready' && $obstacles === [])
             <x-filament::button
-                wire:click="start(@js($run->id))"
+                wire:click="start('{{ $run->id }}')"
                 wire:loading.attr="disabled"
                 >{{ $text('start') }}</x-filament::button
             >

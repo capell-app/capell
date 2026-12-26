@@ -221,6 +221,7 @@ use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Contracts\View\Factory;
+use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Filesystem\Filesystem;
@@ -671,6 +672,8 @@ final class FrontendServiceProvider extends AbstractPackageServiceProvider
         Route::aliasMiddleware('frontend.resolve', ResolveFrontendMiddleware::class);
         Route::aliasMiddleware('frontend.application', ResolveApplicationPageContext::class);
         Route::aliasMiddleware('frontend.maintenance', ServeStaticMaintenancePage::class);
+        // Laravel signs this cookie and never encrypts it; decrypting would empty it before that middleware reads it.
+        EncryptCookies::except('laravel_maintenance');
         Route::aliasMiddleware('workspace.context', NullWorkspaceContextMiddleware::class);
 
         return $this;

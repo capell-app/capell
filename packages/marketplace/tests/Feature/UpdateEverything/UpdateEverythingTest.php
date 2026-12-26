@@ -22,6 +22,7 @@ use Capell\Marketplace\Tests\Support\UpdateEverythingSite;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Sleep;
 use Illuminate\Validation\ValidationException;
@@ -414,3 +415,13 @@ function recordedUpgrade(?UpgradeStage $reached): void
         'occurred_at' => now(),
     ]);
 }
+
+it('leaves a trace and the run itself when the queue gives up', function (): void {
+    $log = Log::spy();
+    $this->site->stored(UpdateEverythingStatus::Running, ['stage' => UpdateEverythingStage::Composer]);
+
+    new UpdateEverythingJob('the-run')->failed(new RuntimeException('Killed'));
+
+    $log->shouldHaveReceived('error')->once()->withArgs(static fn (string $message, array $context): bool => $context['run'] === 'the-run');
+    expect($this->site->run()->status)->toBe(UpdateEverythingStatus::Running);
+});

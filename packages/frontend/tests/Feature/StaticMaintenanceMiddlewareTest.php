@@ -11,10 +11,12 @@ use Capell\Frontend\Support\Routing\FrontendRouteMiddlewareRegistry;
 use Capell\Frontend\Tests\Support\FencesTestArtefactStore;
 use Capell\Frontend\Tests\Support\PublishesStaticArtefacts;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Foundation\Http\MaintenanceModeBypassCookie;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Route;
 use Symfony\Component\HttpFoundation\Cookie;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
@@ -681,3 +683,18 @@ function lockdownTestUser(): Authenticatable
         }
     };
 }
+
+it('lets the person with the maintenance pass through a whole public request', function (): void {
+    Route::middleware(['web', 'frontend.maintenance'])->get('/pass-check', static fn (): string => 'fresh html');
+    app()->maintenanceMode()->activate(['secret' => 'the-secret', 'status' => 503]);
+
+    try {
+        $this->get('/pass-check')->assertServiceUnavailable();
+        $this->withUnencryptedCookie('laravel_maintenance', (string) MaintenanceModeBypassCookie::create('the-secret')->getValue())
+            ->get('/pass-check')
+            ->assertOk()
+            ->assertSee('fresh html');
+    } finally {
+        app()->maintenanceMode()->deactivate();
+    }
+});

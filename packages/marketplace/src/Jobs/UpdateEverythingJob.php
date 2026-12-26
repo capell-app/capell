@@ -11,6 +11,8 @@ use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 
 /**
  * One turn of a worker at Update everything: the look, or the update itself.
@@ -24,7 +26,10 @@ final class UpdateEverythingJob implements ShouldQueue
     use InteractsWithQueue;
     use Queueable;
 
-    public int $tries = 1;
+    /** Coming again does no harm: a run in good hands is left alone, a stopped one goes on at its step. */
+    public int $tries = 3;
+
+    public int $backoff = 60;
 
     /** Longer than every step together. Being stopped in the middle is worse than being slow. */
     public int $timeout = 7200;
@@ -43,5 +48,14 @@ final class UpdateEverythingJob implements ShouldQueue
         MarketplaceWorkerHeartbeat::record();
 
         RunUpdateEverythingAction::run($this->runId);
+    }
+
+    /** The run stays as it is: the scheduler takes it up. This is the trace for whoever looks after the server. */
+    public function failed(?Throwable $throwable): void
+    {
+        Log::error('Update everything: the queue gave up on this run.', [
+            'run' => $this->runId,
+            'exception' => $throwable,
+        ]);
     }
 }
