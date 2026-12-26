@@ -59,7 +59,8 @@ it('keeps the picture types when a form asks for "any image"', function (): void
     assert($field instanceof SpatieMediaLibraryFileUpload);
 
     expect($field->image()->getAcceptedFileTypes())->toBe(LibraryUploadRule::PICTURE_TYPES)
-        ->and($field->getAcceptedFileTypes())->not->toContain('image/*', 'image/heic');
+        ->and($field->getAcceptedFileTypes())->not->toContain('image/*')
+        ->and($field->getAcceptedFileTypes())->not->toContain('image/heic');
 });
 
 it('stores a drawing, which has no size of its own to read', function (): void {
