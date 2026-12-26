@@ -13,6 +13,7 @@ use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Spatie\Permission\Contracts\Role as RoleContract;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
 
@@ -314,7 +315,7 @@ trait HasSitePermissions
      * Without site teams Spatie writes no site and treats a role held on one site as held already everywhere,
      * so the assignment is written here, as the Users screens do.
      */
-    private function storeRoleWithoutTeams(?int $siteId, string|Role $role): void
+    private function storeRoleWithoutTeams(?int $siteId, string|RoleContract $role): void
     {
         $role = $this->getStoredRole($role);
         $this->ensureModelSharesGuard($role);
