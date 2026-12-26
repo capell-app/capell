@@ -62,20 +62,26 @@ final class RenameStoredPeopleAction
     private function rename(Connection $connection, string $table, string $column, string $name): array
     {
         $stored = new StoredPeopleTable($connection, $table);
+        $key = count($stored->key) === 1 ? $stored->key[0] : null;
         $changed = 0;
         $twice = 0;
+        $last = null;
 
         do {
-            [$rows, $doubles] = $connection->transaction(function () use ($connection, $stored, $table, $column, $name): array {
-                $rows = $this->inOrder($this->earlier($connection, $table, $column), $stored)->limit(self::ROWS_AT_A_TIME)->lockForUpdate()->get();
+            [$rows, $doubles, $last] = $connection->transaction(function () use ($connection, $stored, $table, $column, $name, $key, $last): array {
+                $rows = $this->inOrder($this->earlier($connection, $table, $column), $stored)
+                    // Goes on after the last row of the round before, and reads no row a second time.
+                    ->when($key !== null && $last !== null, static fn (Builder $query): Builder => $query->where((string) $key, '>', $last))
+                    ->limit(self::ROWS_AT_A_TIME)->lockForUpdate()->get();
+                $last = $key === null ? null : $rows->last()?->{$key};
 
-                if (count($stored->key) === 1 && ! $stored->isUniqueBy($column)) {
-                    $connection->table($table)->whereIn($stored->key[0], $rows->pluck($stored->key[0])->all())->update([$column => $name]);
+                if ($key !== null && ! $stored->isUniqueBy($column)) {
+                    $connection->table($table)->whereIn($key, $rows->pluck($key)->all())->update([$column => $name]);
 
-                    return [$rows->count(), 0];
+                    return [$rows->count(), 0, $last];
                 }
 
-                return [$rows->count(), $rows->filter(static fn (object $row): bool => $stored->change((array) $row, $column, $name))->count()];
+                return [$rows->count(), $rows->filter(static fn (object $row): bool => $stored->change((array) $row, $column, $name))->count(), $last];
             }, self::TRIES);
 
             $changed += $rows;
@@ -89,13 +95,18 @@ final class RenameStoredPeopleAction
     private function count(Connection $connection, string $table, string $column, string $name): array
     {
         $stored = new StoredPeopleTable($connection, $table);
-        $rows = $this->earlier($connection, $table, $column)->count();
+        $earlier = $this->earlier($connection, $table, $column);
+        $rows = $earlier->count();
 
-        return [$rows, $stored->isUniqueBy($column)
-            ? $this->inOrder($this->earlier($connection, $table, $column), $stored)->lazy(self::ROWS_AT_A_TIME)
-                ->filter(static fn (object $row): bool => $stored->double((array) $row, $column, $name) !== null)
-                ->count()
-            : 0];
+        if (! $stored->isUniqueBy($column)) {
+            return [$rows, 0];
+        }
+
+        $each = count($stored->key) === 1
+            ? $earlier->lazyById(self::ROWS_AT_A_TIME, $stored->key[0])
+            : $this->inOrder($earlier, $stored)->lazy(self::ROWS_AT_A_TIME);
+
+        return [$rows, $each->filter(static fn (object $row): bool => $stored->double((array) $row, $column, $name) !== null)->count()];
     }
 
     private function earlier(Connection $connection, string $table, string $column): Builder
