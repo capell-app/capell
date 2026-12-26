@@ -63,8 +63,7 @@ beforeEach(function (): void {
             $table->unsignedBigInteger($column)->nullable();
         }
 
-        $table->timestamp('visible_from')->nullable();
-        $table->timestamp('visible_until')->nullable();
+        $table->visibleDates();
         $table->softDeletes();
         $table->timestamps();
     });

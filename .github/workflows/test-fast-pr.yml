@@ -30,7 +30,8 @@ jobs:
       CACHE_STORE: array
       PAO_DISABLE: 1
     strategy:
-      fail-fast: true
+      # A pull request stops at its first red shard. The nightly run lets every shard end, so that one night names every failure.
+      fail-fast: ${{ !inputs.fresh-dependencies }}
       matrix:
         include:
           - php: 8.4

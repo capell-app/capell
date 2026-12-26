@@ -17,6 +17,7 @@ use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Resources\Pages\ListRecords;
+use Illuminate\Support\Facades\DB;
 
 uses(CreatesAdminUser::class);
 
@@ -67,6 +68,8 @@ it('opens, sorts, searches, filters and saves on every admin list without an err
 
     $problems = [];
     $empty = [];
+    // MySQL and MariaDB ended this test's transaction when the table above was made.
+    $inTransaction = DB::getPdo()->inTransaction();
 
     foreach (AdminListSweep::registeredLists() as $list) {
         foreach (AdminListSweep::problems($list) as $step => $problem) {
@@ -80,5 +83,7 @@ it('opens, sorts, searches, filters and saves on every admin list without an err
 
     // A list with no record has no row to try, so every new list needs a record above.
     expect($empty)->toBe([])
-        ->and($problems)->toBe([]);
+        ->and($problems)->toBe([])
+        // The sweep leaves the connection as it found it, so a test's own tidying after it is not undone.
+        ->and(DB::getPdo()->inTransaction())->toBe($inTransaction);
 });

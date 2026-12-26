@@ -126,7 +126,7 @@ it('reads the roles of everyone on the page at once', function (): void {
 
     DB::enableQueryLog();
     $names = ListedRoles::namesFor([$viewer, ...$people], $viewer);
-    $queries = array_filter(DB::getQueryLog(), static fn (array $query): bool => str_contains($query['query'], 'as "person"'));
+    $queries = array_filter(DB::getQueryLog(), static fn (array $query): bool => str_contains($query['query'], 'as ' . DB::getQueryGrammar()->wrap('person')));
     DB::disableQueryLog();
 
     expect($queries)->toHaveCount(1)

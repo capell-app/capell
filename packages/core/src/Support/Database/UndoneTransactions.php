@@ -24,6 +24,9 @@ use WeakMap;
  * So when a statement fails inside a transaction and the code carries on, the database is asked before the
  * next statement, and before the commit, whether the transaction is still there. If it is not, everything
  * after it fails too until the save has ended. A save in which nothing fails is not asked about.
+ *
+ * MySQL and MariaDB also end the transaction, and keep what it wrote, when a table changes in it. A statement that
+ * fails after that undid nothing, so its own error is the one to see.
  */
 final class UndoneTransactions
 {
@@ -69,7 +72,8 @@ final class UndoneTransactions
         $this->undone[$connection] = false;
         $connection->beforeExecuting(function (string $query, array $bindings, Connection $connection): void {
             $this->stopWhenUndone($connection);
-            $this->unanswered[$connection] = $query;
+            // The driver knows this from the last answer, so it costs no question.
+            $this->unanswered[$connection] = $connection->transactionLevel() > 0 && $connection->getPdo()->inTransaction() ? $query : null;
         });
     }
 

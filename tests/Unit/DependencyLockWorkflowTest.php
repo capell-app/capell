@@ -122,3 +122,26 @@ it('wires the newest releases into the nightly run only', function (): void {
         ->and($shards['Install locked PHP dependencies']['run'])->toBe($locked['run'])
         ->and(json_encode($shards))->not->toContain('composer update');
 });
+
+it('lets every job of the nightly run end after a failure, and stops a pull request at the first one', function (): void {
+    $workflows = dirname(__DIR__, 2) . '/.github/workflows/';
+    $stopsAtFirst = Yaml::parseFile($workflows . 'test-fast-pr.yml')['jobs']['test']['strategy']['fail-fast'];
+    $jobs = Yaml::parseFile($workflows . 'test-full.yml')['jobs'];
+    $runsAfterRedSentinel = static fn (string $job, bool $latest): bool => new WorkflowConditionEvaluator([
+        'github.actor' => 'somebody',
+        'github.event_name' => $latest ? 'schedule' : 'merge_group',
+        'inputs.cell' => '',
+        'inputs.latest-dependencies' => $latest,
+        'needs.matrix.result' => 'success',
+        'needs.sentinel.result' => 'failure',
+    ])->evaluate($jobs[$job]['if']);
+
+    expect(new WorkflowConditionEvaluator(['inputs.fresh-dependencies' => true])->evaluate($stopsAtFirst))->toBeFalse()
+        ->and(new WorkflowConditionEvaluator(['inputs.fresh-dependencies' => false])->evaluate($stopsAtFirst))->toBeTrue();
+
+    foreach (['test-behaviour', 'test-unit', 'test-portability'] as $job) {
+        expect($jobs[$job]['strategy']['fail-fast'])->toBeFalse()
+            ->and($runsAfterRedSentinel($job, true))->toBeTrue()
+            ->and($runsAfterRedSentinel($job, false))->toBeFalse();
+    }
+});
