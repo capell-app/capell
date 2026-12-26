@@ -6,6 +6,7 @@ namespace Capell\Core\Actions\Upgrade;
 
 use Capell\Core\Data\VersionAudit;
 use Capell\Core\Enums\Upgrade\UpgradeRunStatus;
+use Capell\Core\Enums\Upgrade\UpgradeStage;
 use Capell\Core\Models\UpgradeLogEntry;
 use Capell\Core\Models\UpgradeRun;
 use Lorisleiva\Actions\Concerns\AsFake;
@@ -87,27 +88,49 @@ class AuditInstalledVersionsAction
 
     /**
      * A full upgrade records every installed package when it ends. One that failed, or is still running, may have
-     * left a new package half set up. Runs of only the migrations or only the steps record nothing, so they neither
-     * hide a stopped upgrade nor count as one.
+     * left a new package half set up, and so may the newest run of any kind when it did not succeed. A run of only
+     * the migrations or only the steps that ended well records nothing, so it does not hide a stopped upgrade. A full
+     * run whose steps were declined at the prompt ends well and records nothing either: it did not finish.
      */
     private function lastFullUpgradeStopped(): bool
     {
         try {
-            $run = UpgradeRun::query()
+            $runs = UpgradeRun::query()
                 ->select(['id', 'status', 'options'])
                 ->where('dry_run', false)
                 ->whereNotNull('started_at')
                 ->orderByDesc('id')
-                ->lazy(100)
-                ->first(static fn (UpgradeRun $run): bool => array_filter(
+                ->lazy(100);
+
+            $newest = true;
+
+            foreach ($runs as $run) {
+                if ($newest && $run->status !== UpgradeRunStatus::Succeeded) {
+                    return true;
+                }
+
+                $newest = false;
+
+                $partial = array_filter(
                     array_intersect_key($run->options ?? [], array_flip(['skip_migrations', 'skip_steps', 'only_migrations', 'only_steps'])),
-                ) === []);
+                ) !== [];
+
+                if ($partial) {
+                    continue;
+                }
+
+                return $run->status !== UpgradeRunStatus::Succeeded
+                    || $run->events()
+                        ->where('stage', UpgradeStage::VersionLedger->value)
+                        ->where('message', RunCapellUpgradeAction::VERSION_LEDGER_SKIPPED)
+                        ->exists();
+            }
         } catch (Throwable) {
             // A site from before upgrade runs were recorded has no such table, and so no run to find.
             return false;
         }
 
-        return $run instanceof UpgradeRun && $run->status !== UpgradeRunStatus::Succeeded;
+        return false;
     }
 
     private function isComparableVersion(string $version): bool

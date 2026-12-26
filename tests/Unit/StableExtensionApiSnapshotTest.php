@@ -38,8 +38,11 @@ it('keeps no accepted drift that the baseline already holds', function (): void 
         static fn (string $migration): bool => ! str_contains((string) $decision['reason'], basename($migration, '.php')),
     );
 
-    expect(array_values($unexplained))->toBe([])
-        ->and($decision['drift'])->toEqualCanonicalizing(capellStableApiDrift($baseline, capellStableApiSnapshot($root)));
+    expect(array_values($unexplained))->toBe([], 'A new Core migration is not recorded. Either run `php scripts/check-stable-extension-api.php` to add it to docs/packages/stable-extension-api-baseline.json and leave "drift" empty in docs/packages/stable-extension-api-decision.json, or add "migrations" to "drift" there and name the migration file in "reason" with what it does to stored data.')
+        ->and($decision['drift'])->toEqualCanonicalizing(
+            capellStableApiDrift($baseline, capellStableApiSnapshot($root)),
+            'The "drift" list in docs/packages/stable-extension-api-decision.json must name exactly what differs from the baseline now. After the baseline is generated again nothing differs, so empty the list.',
+        );
 });
 
 it('hashes only the declared action entrypoint and excludes dependency trait methods and constructors', function (): void {
