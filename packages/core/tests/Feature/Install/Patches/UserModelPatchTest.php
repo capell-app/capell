@@ -325,7 +325,7 @@ it('accepts a prepared Core User for admin installs without writes on either maj
     expect(File::get($path))->toBe($contents);
 });
 
-it('checks legacy logging references throughout the unchanged User against the installed major', function (string $imports, string $members, bool $vendorTrait): void {
+it('checks legacy logging references throughout the unchanged User against the installed major', function (string $imports, string $members, bool $vendorTrait, bool $earlierNamesOnly = false): void {
     $contents = preparedUserForAdminReadinessTest(
         $vendorTrait ? 'Spatie\\Activitylog\\Traits\\LogsActivity' : 'Capell\\Core\\Support\\Activity\\LogsActivity',
         'Capell\\Core\\Support\\Activity\\LogOptions',
@@ -335,11 +335,12 @@ it('checks legacy logging references throughout the unchanged User against the i
     $contents = substr_replace($contents, $members, strrpos($contents, '}'), 0);
 
     $path = writeSetupUserModelForPatchTest($contents);
-    $legacyInstalled = method_exists(ActivityLogCompat::logOptionsClass(), 'dontSubmitEmptyLogs');
+    // With version 5, Core still answers to the names version 4 had, so a User that only uses those runs with either.
+    $ready = $earlierNamesOnly || method_exists(ActivityLogCompat::logOptionsClass(), 'dontSubmitEmptyLogs');
     $patch = new UserModelPatch;
 
-    expect($patch->isReadyForAdmin())->toBe($legacyInstalled);
-    if ($legacyInstalled) {
+    expect($patch->isReadyForAdmin())->toBe($ready);
+    if ($ready) {
         expect(loadPatchedUserModelForTest($path))->toMatchArray(['logged_name' => 'After', 'relation_count' => 2]);
         assertUserModelAdminReadiness(true);
     } else {
@@ -354,19 +355,19 @@ it('checks legacy logging references throughout the unchanged User against the i
     'vendor trait with legacy property' => ['', 'protected ?\\Spatie\\Activitylog\\LogOptions $activitylogOptions;', true],
     'legacy static call in casts' => ['', <<<'PHP'
 #[\Override] protected function casts(): array { \Spatie\Activitylog\LogOptions::defaults()->dontSubmitEmptyLogs(); return []; }
-PHP, false],
-    'legacy parameter type' => ['', 'public function audit(\\Spatie\\Activitylog\\LogOptions $options): void {}', false],
+PHP, false, true],
+    'legacy parameter type' => ['', 'public function audit(\\Spatie\\Activitylog\\LogOptions $options): void {}', false, true],
     'legacy class constant' => ['', <<<'PHP'
 private const string OPTIONS = \Spatie\Activitylog\LogOptions::class;
-PHP, false],
-    'unused legacy import' => ['use Spatie\\Activitylog\\LogOptions as AuditOptions;', '', false],
-    'unused grouped legacy import' => ['use Spatie\\Activitylog\\{LogOptions as AuditOptions};', '', false],
+PHP, false, true],
+    'unused legacy import' => ['use Spatie\\Activitylog\\LogOptions as AuditOptions;', '', false, true],
+    'unused grouped legacy import' => ['use Spatie\\Activitylog\\{LogOptions as AuditOptions};', '', false, true],
     'Core alias with legacy method in casts' => ['', '#[\\Override] protected function casts(): array { \\Capell\\Core\\Support\\Activity\\LogOptions::defaults()->dontSubmitEmptyLogs(); return []; }', false],
     'Core alias parameter with legacy method' => ['', 'public function audit(\\Capell\\Core\\Support\\Activity\\LogOptions $options): void { $options->dontSubmitEmptyLogs(); }', false],
     'Core alias union parameter with legacy method' => ['', 'public function audit(\\Capell\\Core\\Support\\Activity\\LogOptions|\\stdClass $options): void { $options->dontSubmitEmptyLogs(); }', false],
     'Core options method result with legacy method' => ['', '#[\\Override] protected function casts(): array { $this->getActivitylogOptions()->dontSubmitEmptyLogs(); return []; }', false],
     'Core alias variable with legacy method' => ['', '#[\\Override] protected function casts(): array { $options = \\Capell\\Core\\Support\\Activity\\LogOptions::defaults(); $options->dontSubmitEmptyLogs(); return []; }', false],
-    'legacy reference outside User' => ['', '} function audit(\\Spatie\\Activitylog\\LogOptions $options): void {', false],
+    'legacy reference outside User' => ['', '} function audit(\\Spatie\\Activitylog\\LogOptions $options): void {', false, true],
 ]);
 
 it('rejects installed-major vendor Users with invalid options for admin installs unchanged', function (string $expression): void {

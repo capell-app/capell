@@ -126,7 +126,8 @@ that updates the lock.
 Nightly main (`.github/workflows/nightly-main.yml`) runs every night and by
 manual dispatch. It tests the newest releases `composer.json` allows instead of
 the lock: the Fast PR gate with a fresh update (no vendor cache) followed by
-`composer audit`, and Test All with `latest-dependencies: true`. A failure on
+`composer audit`, and Test All with `latest-dependencies: true`. Every shard and
+cell runs to its end after a failure, so one night names all of them. A failure on
 `main` opens or comments on a single issue labelled `nightly-failure`; the next
 passing run closes it. To reproduce one locally, run
 `scripts/latest-dependencies-check.sh <pest path>`.

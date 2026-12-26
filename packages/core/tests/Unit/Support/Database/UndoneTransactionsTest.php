@@ -19,6 +19,10 @@ beforeEach(function (): void {
     Schema::connection('undone')->create('lines', static function ($table): void {
         $table->string('text');
     });
+    Schema::connection('undone')->create('taken', static function ($table): void {
+        $table->unsignedInteger('place')->primary();
+    });
+    $this->saves->table('taken')->insert(['place' => 1]);
 });
 
 afterEach(fn () => DB::purge('undone'));
@@ -27,8 +31,7 @@ afterEach(fn () => DB::purge('undone'));
 function deadlockCaughtOnTheWay(): void
 {
     try {
-        DB::connection('undone')->getPdo()->exec('ROLLBACK');
-        DB::connection('undone')->insert('insert into missing_table values (1)');
+        DB::connection('undone')->insert('insert or rollback into taken values (1)');
     } catch (QueryException) {
         // Carries on.
     }
@@ -110,6 +113,20 @@ it('lets a save go on after an error that undid nothing, and the next save start
     $this->saves->transaction(fn () => $this->saves->table('lines')->insert(['text' => 'the next']));
 
     expect(lines())->toBe(2);
+});
+
+it('does not call a save undone when a change to a table had ended its transaction before anything failed', function (): void {
+    $this->saves->beginTransaction();
+    // MySQL and MariaDB save everything so far and end the transaction when a table changes.
+    $this->saves->getPdo()->exec('COMMIT');
+    $this->saves->table('lines')->insert(['text' => 'saved at once']);
+
+    expect(fn () => $this->saves->insert('insert into missing_table values (1)'))->toThrow(QueryException::class)
+        ->and(fn () => $this->saves->insert('insert into missing_table values (2)'))->toThrow(QueryException::class)
+        ->and(lines())->toBe(1);
+
+    $this->saves->getPdo()->exec('BEGIN');
+    $this->saves->rollBack();
 });
 
 it('sees an error in a step that ran while an earlier statement was being reported', function (): void {
