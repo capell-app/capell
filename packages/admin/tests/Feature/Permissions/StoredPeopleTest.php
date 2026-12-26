@@ -14,12 +14,17 @@ use Capell\Core\Data\UpgradeContext;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Permissions\HostUserType;
 use Capell\Core\Support\Permissions\StoredPeopleColumns;
+use Capell\Core\Support\Permissions\StoredPeopleLimits;
 use Capell\Core\Support\Permissions\StoredPeopleTable;
 use Capell\Core\Support\Upgrade\RenameStoredPeopleUpgradeTask;
+use Illuminate\Database\Eloquent\Factories\Factory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Iterator;
@@ -178,6 +183,78 @@ final class StoredPeopleTest extends HostPanelTestCase
         } finally {
             // MySQL and MariaDB do not take a new table back with the rest of the test.
             Schema::drop('acme_people');
+        }
+    }
+
+    /** The customer portal keeps which emails somebody wants in one encrypted column. */
+    public function test_a_no_among_stored_preferences_is_kept(): void
+    {
+        $plain = static fn (array $choices): string => json_encode($choices, JSON_THROW_ON_ERROR);
+        $encrypted = static fn (array $choices): string => Crypt::encryptString($plain($choices));
+        $dropped = ['email_updates' => false, 'newsletter' => true];
+
+        foreach ([[$encrypted, Crypt::decryptString(...)], [$plain, static fn (string $stored): string => $stored]] as [$store, $read]) {
+            foreach ([
+                [$store(['email_updates' => true, 'language' => 'de']), ['email_updates' => false, 'language' => 'de']],
+                [$store([]), ['email_updates' => false]],
+                [null, ['email_updates' => false]],
+            ] as [$kept, $expected]) {
+                $carried = StoredPeopleLimits::carriedOver(['preferences' => $store($dropped)], ['preferences' => $kept])['preferences'] ?? null;
+
+                $this->assertIsString($carried);
+                $this->assertSame($expected, json_decode($read($carried), true));
+            }
+
+            // Nothing to write: the same "no" is there already, only a "yes" goes, or the kept value cannot be read.
+            $this->assertSame([], StoredPeopleLimits::carriedOver(['preferences' => $store($dropped)], ['preferences' => $store(['email_updates' => false])]));
+            $this->assertSame([], StoredPeopleLimits::carriedOver(['preferences' => $store(['newsletter' => true])], ['preferences' => $store([])]));
+            $this->assertSame([], StoredPeopleLimits::carriedOver(['preferences' => $store($dropped)], ['preferences' => 'unreadable']));
+        }
+    }
+
+    /** The columns and the unique rule are those of the customer portal's accounts, and so is the way the choices are stored. */
+    public function test_a_no_in_the_encrypted_column_of_an_account_is_kept(): void
+    {
+        Schema::create('acme_accounts', function (Blueprint $table): void {
+            $table->id();
+            $table->unsignedBigInteger('site_id');
+            $table->nullableMorphs('owner');
+            $table->longText('preferences')->nullable();
+            $table->string('status')->default('active');
+            $table->unique(['site_id', 'owner_type', 'owner_id']);
+        });
+        $account = new class extends Model
+        {
+            /** @use HasFactory<Factory<static>> */
+            use HasFactory;
+
+            public $timestamps = false;
+
+            protected $table = 'acme_accounts';
+
+            protected $guarded = [];
+
+            /** @var array<string, string> */
+            protected $casts = ['preferences' => 'encrypted:array'];
+        };
+
+        try {
+            foreach ([['User', HostMember::class], [HostMember::class, 'User']] as [$older, $newer]) {
+                $account->newQuery()->delete();
+                $account->newQuery()->create(['site_id' => 1, 'owner_type' => $older, 'owner_id' => 5, 'preferences' => ['email_updates' => true, 'language' => 'de']]);
+                $account->newQuery()->create(['site_id' => 1, 'owner_type' => $newer, 'owner_id' => 5, 'preferences' => ['email_updates' => false, 'language' => 'en']]);
+                $row = (array) DB::table('acme_accounts')->where('owner_type', 'User')->sole();
+
+                $this->assertStringNotContainsString('email_updates', (string) $row['preferences']);
+                $this->assertTrue(DB::transaction(fn (): bool => new StoredPeopleTable(DB::connection(), 'acme_accounts')->change($row, 'owner_type', HostMember::class)));
+
+                $kept = $account->newQuery()->sole();
+                $this->assertSame(HostMember::class, $kept->getAttribute('owner_type'));
+                $this->assertSame(['email_updates' => false, 'language' => 'de'], $kept->getAttribute('preferences'));
+                $this->assertStringNotContainsString('email_updates', (string) DB::table('acme_accounts')->value('preferences'));
+            }
+        } finally {
+            Schema::drop('acme_accounts');
         }
     }
 
