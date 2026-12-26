@@ -7,6 +7,7 @@ namespace Capell\Admin\Filament\Widgets\Dashboard;
 use Capell\Admin\Actions\Dashboard\DismissFirstRunChecklistAction;
 use Capell\Admin\Contracts\CapellFilamentWidgetContract;
 use Capell\Admin\Data\Dashboard\FirstRunStateData;
+use Capell\Admin\Data\Dashboard\FirstRunTaskData;
 use Capell\Admin\Filament\Concerns\GatedByRoleAndSettings;
 use Capell\Admin\Support\Dashboard\AdminDashboardDataRequestCache;
 use Capell\Admin\Support\Workspace\AdminWorkspacePreferenceStore;
@@ -74,7 +75,21 @@ final class FirstRunChecklistFilamentWidget extends Widget implements CapellFila
 
     public function state(): FirstRunStateData
     {
-        return self::resolveState();
+        $state = self::resolveState();
+
+        // A theme that asks for the headline says what "Make the homepage yours" says, only plainer. The task
+        // itself stays, because a sign-in opens the homepage by it.
+        if (! array_any($state->tasks, static fn (FirstRunTaskData $task): bool => $task->key === 'headline')) {
+            return $state;
+        }
+
+        return new FirstRunStateData(
+            $state->isFirstRun,
+            array_values(array_filter($state->tasks, static fn (FirstRunTaskData $task): bool => $task->key !== 'homepage')),
+            $state->hiddenByActor,
+            $state->hasLiveSite,
+            $state->siteName,
+        );
     }
 
     public function hide(): void

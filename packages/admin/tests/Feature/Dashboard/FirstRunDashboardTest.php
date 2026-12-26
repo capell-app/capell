@@ -8,6 +8,8 @@ use Capell\Admin\Actions\Users\SeedRolePresetRolesAction;
 use Capell\Admin\Contracts\Dashboard\DashboardAnalyticsDataProvider;
 use Capell\Admin\Contracts\Dashboard\FirstRunTaskContributor;
 use Capell\Admin\Data\Dashboard\DashboardScopePreferenceData;
+use Capell\Admin\Data\Dashboard\FirstRunTaskContextData;
+use Capell\Admin\Data\Dashboard\FirstRunTaskData;
 use Capell\Admin\Enums\DashboardAnalyticsAvailabilityEnum;
 use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Filament\Pages\CapellDashboard;
@@ -356,6 +358,27 @@ it('adds package tasks before Publish your site and ignores keys already in use'
         ->assertSeeInOrder(['Check the contact form', __('capell-admin::dashboard.first_run_task_publish_title')])
         ->assertSee(__('capell-admin::dashboard.first_run_description', ['done' => 0, 'total' => 6]))
         ->assertDontSee('Check the contact form again');
+});
+
+it('leaves Make the homepage yours out of the list when a package asks for the headline', function (): void {
+    $this->actingAsAdmin();
+    unpublishedDashboardSite();
+    app()->instance('tests.headline-task', new class implements FirstRunTaskContributor
+    {
+        public function tasks(FirstRunTaskContextData $context): array
+        {
+            return [new FirstRunTaskData('headline', 'Change the headline', 'Visitors read it first.', 'Change', false, 'https://example.test/admin/pages/1')];
+        }
+    });
+    app()->tag(['tests.headline-task'], FirstRunTaskContributor::TAG);
+
+    Livewire::test(FirstRunChecklistFilamentWidget::class)
+        ->assertSee('Change the headline')
+        ->assertDontSee(__('capell-admin::dashboard.first_run_task_homepage_title'))
+        ->assertSee(__('capell-admin::dashboard.first_run_description', ['done' => 0, 'total' => 5]));
+
+    // The sign-in that opens the homepage finds it by this task.
+    expect(array_map(static fn (FirstRunTaskData $task): string => $task->key, ResolveFirstRunStateAction::run(auth()->user())->tasks))->toContain('homepage');
 });
 
 it('reports a failing task contributor and still shows the checklist', function (): void {
