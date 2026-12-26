@@ -83,6 +83,7 @@ class SyncCapellPermissionsAction
 
         if ($mode === PermissionSyncMode::Install) {
             SeedDefaultRolesAction::run();
+            resolve(GrantCapellDefaultRolePermissionsAction::class)->recordGiven();
         }
 
         if ($mode === PermissionSyncMode::Upgrade) {

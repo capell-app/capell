@@ -10,8 +10,14 @@ use Capell\Admin\Enums\PageEnum;
 use Capell\Admin\Enums\PermissionSyncMode;
 use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Policies\Concerns\ResolvesShieldPermission;
+use Capell\Admin\Support\Permissions\RoleChangeHistory;
+use Capell\Core\Support\TableName;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
+use Spatie\Permission\Contracts\Role as RoleContract;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
@@ -59,20 +65,61 @@ class GrantCapellDefaultRolePermissionsAction
         foreach ($this->rolePermissionMap($mode, $guard) as $roleKey => $permissionNames) {
             $role = Role::findOrCreate($this->roleName($roleKey), $guard);
 
-            foreach ($permissionNames as $permissionName) {
-                if (! $role->hasPermissionTo($permissionName, $guard)) {
-                    $role->givePermissionTo($permissionName);
-                }
+            $missing = array_values(array_filter($permissionNames, static fn (string $name): bool => ! $role->hasPermissionTo($name, $guard)));
+
+            // The super admin always holds everything. The other default roles stay as the site set them: a permission
+            // given before, or taken away on the Roles screen, is not given again.
+            if ($missing !== [] && $mode === PermissionSyncMode::Upgrade && $roleKey !== 'super_admin') {
+                $history = RoleChangeHistory::of($role);
+                $given = $this->recorded($role);
+                $createdAt = Permission::query()->where('guard_name', $guard)->whereIn('name', $missing)->get()->pluck('created_at', 'name')->all();
+                $missing = array_filter($missing, static fn (string $name): bool => ! in_array($name, $given, true) && ! $history->keepsAway($name, $createdAt[$name] ?? null));
+            }
+
+            foreach ($missing as $permissionName) {
+                $role->givePermissionTo($permissionName);
             }
         }
 
+        $this->recordGiven();
+
         resolve(PermissionRegistrar::class)->forgetCachedPermissions();
+    }
+
+    /** Notes what an upgrade would give each default role, so that none is given what it had once and lost since. */
+    public function recordGiven(): void
+    {
+        $table = TableName::resolve('admin_permission_default_role_grants');
+        $guard = (string) config('auth.defaults.guard', 'web');
+
+        if (! Schema::hasTable($table)) {
+            return;
+        }
+
+        foreach (Arr::except($this->rolePermissionMap(PermissionSyncMode::Upgrade, $guard), 'super_admin') as $roleKey => $permissionNames) {
+            DB::table($table)->insertOrIgnore(array_map(fn (string $name): array => [
+                'permission' => $name,
+                'guard_name' => $guard,
+                'role_name' => $this->roleName($roleKey),
+                'granted_at' => now(),
+            ], $permissionNames));
+        }
     }
 
     /** @return list<string> */
     private static function pageUrlPermissions(): array
     {
         return array_map(ResourceEnum::PageUrl->permission(...), ['view_any', 'view', 'create', 'update']);
+    }
+
+    /** @return list<string> */
+    private function recorded(RoleContract $role): array
+    {
+        $table = TableName::resolve('admin_permission_default_role_grants');
+
+        return Schema::hasTable($table)
+            ? array_values(DB::table($table)->where('guard_name', $role->guard_name)->where('role_name', $role->name)->pluck('permission')->map(strval(...))->all())
+            : [];
     }
 
     /** The configured name of a `capell.roles` key, so a host that renames a role keeps its permissions. */
