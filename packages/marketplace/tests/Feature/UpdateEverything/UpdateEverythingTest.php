@@ -3,12 +3,14 @@
 declare(strict_types=1);
 
 use Capell\Core\Actions\Upgrade\RunCapellUpgradeAction;
+use Capell\Core\Enums\CacheEnum;
 use Capell\Core\Enums\Upgrade\UpgradeRunEventLevel;
 use Capell\Core\Enums\Upgrade\UpgradeRunStatus;
 use Capell\Core\Enums\Upgrade\UpgradeStage;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\UpgradeRun;
 use Capell\Core\Support\Json\JsonCodec;
+use Capell\Core\Support\Upgrade\DatabaseUpgradeLock;
 use Capell\Marketplace\Actions\UpdateEverything\ListUpdateEverythingObstaclesAction;
 use Capell\Marketplace\Actions\UpdateEverything\LookUpdateEverythingAction;
 use Capell\Marketplace\Actions\UpdateEverything\RunUpdateEverythingAction;
@@ -286,14 +288,52 @@ it('stays closed and says how to put the old versions back when that fails', fun
 
     RunUpdateEverythingAction::run('the-run');
 
+    $kept = storage_path('app/capell-update/before-the-run');
+
     expect($this->site->run()->status)->toBe(UpdateEverythingStatus::Closed)
         ->and($this->site->run()->reason)->toBe('could_not_go_back')
-        ->and($this->site->run()->command)->toBe($command)
+        // With the old composer files: without them this would install the new versions on the old database.
+        ->and($this->site->run()->command)->toBe(sprintf("cp '%s/composer.json' '%s/composer.lock' . && %s", $kept, $kept, $command))
         ->and(app()->isDownForMaintenance())->toBeTrue();
 })->with([
     'with development packages' => ['{"packages":[],"dev":true}', 'composer install && php artisan up'],
     'without them' => ['{"packages":[],"dev":false}', 'composer install --no-dev && php artisan up'],
 ]);
+
+it('starts with Composer again after going back has failed', function (): void {
+    $this->site->processes->answers = ['--dry-run' => [0, UpdateEverythingSite::LIST], 'capell:health-probe' => [1, 'It broke here']];
+    queuedUpdate($this->site);
+
+    RunUpdateEverythingAction::run('the-run');
+
+    expect($this->site->run()->status)->toBe(UpdateEverythingStatus::Closed)
+        ->and($this->site->run()->stage)->toBe(UpdateEverythingStage::Composer);
+
+    $this->site->processes->answers = [];
+    $this->site->processes->commands = [];
+
+    expect(Artisan::call('capell:update-everything --continue'))->toBe(0)
+        ->and($this->site->run()->status)->toBe(UpdateEverythingStatus::Succeeded)
+        ->and($this->site->processes->ran('composer update'))->toBe(1);
+});
+
+it('stays closed when another upgrade held the lock and this one then fails', function (): void {
+    $this->site->processes->answers = [
+        '--dry-run' => [0, UpdateEverythingSite::LIST],
+        'capell:upgrade' => [RunCapellUpgradeAction::UPGRADE_LOCKED, 'Another upgrade is running.'],
+    ];
+    Sleep::whenFakingSleep(function (): void {
+        $this->site->processes->answers['capell:upgrade'] = [1, 'A requirement is missing', fn () => recordedUpgrade(null)];
+    });
+    queuedUpdate($this->site);
+
+    RunUpdateEverythingAction::run('the-run');
+
+    expect($this->site->run()->status)->toBe(UpdateEverythingStatus::Closed)
+        ->and($this->site->run()->reason)->toBe('upgrade_failed')
+        ->and($this->site->restores)->toBe(0)
+        ->and(app()->isDownForMaintenance())->toBeTrue();
+});
 
 it('never puts old code on a database that has changed', function (): void {
     $this->site->processes->answers = [
@@ -359,13 +399,21 @@ it('waits for the lock that a killed upgrade leaves behind', function (): void {
     app()->maintenanceMode()->activate(['secret' => 'the-secret']);
     $this->site->stored(UpdateEverythingStatus::Running, ['stage' => UpdateEverythingStage::Upgrade, 'databaseChanged' => true, 'starts' => 1]);
     $this->site->processes->answers = ['capell:upgrade' => [RunCapellUpgradeAction::UPGRADE_LOCKED, 'Another upgrade is running.']];
-    Sleep::whenFakingSleep(function (): void {
-        $this->site->processes->answers = [];
+
+    $lock = resolve(DatabaseUpgradeLock::class);
+    $token = $lock->acquire(CacheEnum::UpgradeLock->value, 60);
+    $waits = 0;
+    Sleep::whenFakingSleep(function () use (&$waits, $lock, $token): void {
+        if (++$waits === 3) {
+            $lock->release(CacheEnum::UpgradeLock->value, (string) $token);
+            $this->site->processes->answers = [];
+        }
     });
 
     RunUpdateEverythingAction::run('the-run');
 
     expect($this->site->run()->status)->toBe(UpdateEverythingStatus::Succeeded)
+        // Every try leaves an upgrade in the history, so there is none while the lock is held.
         ->and($this->site->processes->ran('capell:upgrade'))->toBe(2);
 });
 
@@ -417,7 +465,22 @@ it('lets an extension that is being updated finish before a closed update goes o
         ->and(Cache::lock('capell-marketplace:composer-install', 60)->get())->toBeFalse();
 });
 
+it('hands over to a person when going back keeps dying too', function (): void {
+    app()->maintenanceMode()->activate(['secret' => 'the-secret']);
+    $this->site->stored(UpdateEverythingStatus::Running, [
+        'stage' => UpdateEverythingStage::Composer, 'starts' => 2 * RunUpdateEverythingAction::MAX_STARTS,
+    ]);
+
+    RunUpdateEverythingAction::run('the-run');
+
+    expect($this->site->run()->status)->toBe(UpdateEverythingStatus::Closed)
+        ->and($this->site->run()->reason)->toBe('could_not_go_back')
+        ->and($this->site->run()->command)->toBe('php artisan up')
+        ->and(app()->isDownForMaintenance())->toBeTrue();
+});
+
 it('gives up on an update whose process keeps dying', function (): void {
+    $log = Log::spy();
     app()->maintenanceMode()->activate(['secret' => 'the-secret']);
     $this->site->stored(UpdateEverythingStatus::Running, [
         'stage' => UpdateEverythingStage::Upgrade, 'databaseChanged' => true, 'starts' => RunUpdateEverythingAction::MAX_STARTS,
@@ -425,6 +488,8 @@ it('gives up on an update whose process keeps dying', function (): void {
 
     RunUpdateEverythingAction::run('the-run');
 
+    $log->shouldHaveReceived('error')->once()->withArgs(static fn (string $message, array $context): bool => $context['reason'] === 'stopped_often'
+        && $context['command'] === 'php artisan capell:update-everything --continue');
     expect($this->site->run()->reason)->toBe('stopped_often')
         ->and($this->site->run()->status)->toBe(UpdateEverythingStatus::Closed)
         ->and($this->site->processes->commands)->toBe([]);

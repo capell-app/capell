@@ -26,6 +26,8 @@ A site with two or more paid extensions sees the button, but the first look is r
 
 If a step before `capell:upgrade` fails, the old versions come back and the site opens. Nothing else is needed.
 
+If the old versions cannot be put back either, the site stays closed. The page shows the command that puts them back, and **Try again** starts the update once more. Whenever the site stays closed, the reason and the command are in the Laravel log too.
+
 If `capell:upgrade` or the look at the pages fails, the site stays closed, because old code on a changed database can lose content. The page says what the server reported and where the copy is. When the cause is gone, press **Try again**, or run this on the server:
 
 ```bash

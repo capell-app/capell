@@ -58,7 +58,7 @@ return [
     'by_hand_paid' => 'If you have paid extensions, the command needs a valid download credential for them. A credential lasts 30 minutes. Without one the command stops, and Core is not updated either.',
     'by_hand_held_back' => 'The command can finish and still leave an old version in place, without an error. If an update is still listed after you check again, look in composer.json for a fixed version, or for an extension that needs the older one.',
     'command_again' => 'Try again goes on at the step that failed. You can also run this on the server, in the folder of your site:',
-    'command_back' => 'Run this on the server, in the folder of your site. It puts the old versions back and opens the site:',
+    'command_back' => 'Try again starts the update once more and fetches the download credential of a paid extension itself. Or run this on the server, in the folder of your site. It puts the old versions back and opens the site, and needs a valid download credential if you have a paid extension:',
     'again_soon' => 'The site tries again within a minute. You can also run this on the server, in the folder of your site:',
     'taken_title' => 'That is no longer possible',
     'taken_body' => 'Somebody else has started an update, or the list is too old. Reload this page to see how things stand.',

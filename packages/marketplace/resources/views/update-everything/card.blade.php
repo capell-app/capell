@@ -232,7 +232,7 @@
             >
         @endif
 
-        @if ($state === 'closed' && $run->databaseChanged && ! $run->continueRequested && $siteIsClosed)
+        @if ($state === 'closed' && ! $run->continueRequested && $siteIsClosed)
             <x-filament::button
                 wire:click="again"
                 wire:loading.attr="disabled"

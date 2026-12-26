@@ -8,6 +8,7 @@ use Capell\Admin\Actions\Upgrade\ReadLatestUpgradeSnapshotAction;
 use Capell\Admin\Data\Upgrade\UpgradeAdvisorySnapshotData;
 use Capell\Admin\Data\Upgrade\UpgradeNoticeData;
 use Capell\Core\Actions\Upgrade\RunCapellUpgradeAction;
+use Capell\Core\Enums\CacheEnum;
 use Capell\Core\Enums\Upgrade\UpgradeStage;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\UpgradeRun;
@@ -17,6 +18,7 @@ use Capell\Core\Support\Composer\ComposerStateSnapshot;
 use Capell\Core\Support\Json\JsonCodec;
 use Capell\Core\Support\Process\ArtisanProcessEnvironment;
 use Capell\Core\Support\Process\ArtisanSubprocessRunner;
+use Capell\Core\Support\Upgrade\DatabaseUpgradeLock;
 use Capell\Marketplace\Actions\RedactMarketplaceDiagnosticContextAction;
 use Capell\Marketplace\Actions\RestoreComposerStateAction;
 use Capell\Marketplace\Actions\SnapshotComposerStateAction;
@@ -38,6 +40,7 @@ use Capell\Marketplace\Support\UpdateEverything\UpdateEverythingStore;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Sleep;
 use Illuminate\Support\Str;
 use Lorisleiva\Actions\Concerns\AsFake;
@@ -194,6 +197,13 @@ final class RunUpdateEverythingAction
         $run->command = null;
 
         $this->store->write($run);
+
+        if ($run->starts > 2 * self::MAX_STARTS) {
+            // Going back is stopped every time as well, so a person has to do it.
+            $this->stayClosed($run);
+
+            return;
+        }
 
         if ($run->starts > self::MAX_STARTS) {
             $this->fail($run, 'stopped_often');
@@ -378,10 +388,11 @@ final class RunUpdateEverythingAction
         $run->databaseChanged = true;
         $this->store->write($run);
 
-        [$exitCode, $output] = $this->commandUpgrade();
+        [$exitCode, $output, $waited] = $this->commandUpgrade();
 
         if ($exitCode !== 0) {
-            $run->databaseChanged = $before || ! $this->stoppedBeforeTheDatabase($lastUpgrade);
+            // Whoever held the lock may have changed the database, and the record of this upgrade does not say so.
+            $run->databaseChanged = $before || $waited || ! $this->stoppedBeforeTheDatabase($lastUpgrade);
 
             throw new UpdateEverythingFailedException('upgrade_failed', $output);
         }
@@ -397,7 +408,7 @@ final class RunUpdateEverythingAction
      * The lock of an upgrade that was killed stays until it runs out, so a taken-up run waits for that instead of leaving
      * the site closed.
      *
-     * @return array{0: int, 1: string}
+     * @return array{0: int, 1: string, 2: bool} The last one says whether another upgrade held the lock.
      */
     private function commandUpgrade(): array
     {
@@ -407,11 +418,14 @@ final class RunUpdateEverythingAction
             $answer = $this->command(['capell:upgrade', '--force', '--no-interaction'], self::UPGRADE_SECONDS);
 
             if ($answer[0] !== RunCapellUpgradeAction::UPGRADE_LOCKED || $waited > RunCapellUpgradeAction::UPGRADE_LOCK_SECONDS) {
-                return $answer;
+                return [$answer[0], $answer[1], $waited > 0];
             }
 
-            Sleep::for(self::LOCK_WAIT_SECONDS)->seconds();
-            $waited += self::LOCK_WAIT_SECONDS;
+            // Every try leaves a failed upgrade in the history, so the next one waits until the lock is free.
+            do {
+                Sleep::for(self::LOCK_WAIT_SECONDS)->seconds();
+                $waited += self::LOCK_WAIT_SECONDS;
+            } while ($waited <= RunCapellUpgradeAction::UPGRADE_LOCK_SECONDS && resolve(DatabaseUpgradeLock::class)->isHeld(CacheEnum::UpgradeLock->value));
         }
     }
 
@@ -472,12 +486,18 @@ final class RunUpdateEverythingAction
         try {
             $snapshot = $this->snapshot($run);
 
-            if ($snapshot instanceof ComposerStateSnapshot && $this->putBack($snapshot)) {
-                $this->rebuildPackageList();
-                $this->assertNewCodeStarts();
-                // What the new versions put in public and compiled from their views does not fit the old ones.
-                $this->replayRootScripts();
-                $this->command(['view:clear'], self::COMMAND_SECONDS);
+            if ($snapshot instanceof ComposerStateSnapshot) {
+                // From here on nobody knows which versions are in place, so whoever takes this up starts with Composer.
+                $run->stage = UpdateEverythingStage::Composer;
+                $this->store->write($run);
+
+                if ($this->putBack($snapshot)) {
+                    $this->rebuildPackageList();
+                    $this->assertNewCodeStarts();
+                    // What the new versions put in public and compiled from their views does not fit the old ones.
+                    $this->replayRootScripts();
+                    $this->command(['view:clear'], self::COMMAND_SECONDS);
+                }
             }
 
             if (app()->isDownForMaintenance()) {
@@ -485,15 +505,41 @@ final class RunUpdateEverythingAction
             }
         } catch (Throwable $throwable) {
             report($throwable);
-            $this->end($run, UpdateEverythingStatus::Closed, 'could_not_go_back', trim($detail . "\n\n" . $throwable->getMessage()), $this->snapshot($run)?->hasDevelopmentPackages() === false
-                ? 'composer install --no-dev && php artisan up'
-                : 'composer install && php artisan up');
+            $this->stayClosed($run, trim($detail . "\n\n" . $throwable->getMessage()));
 
             return;
         }
 
         $this->open();
         $this->end($run, UpdateEverythingStatus::WentBack, $reason, $detail);
+    }
+
+    private function stayClosed(UpdateEverythingRunData $run, ?string $detail = null): void
+    {
+        $this->end($run, UpdateEverythingStatus::Closed, 'could_not_go_back', $detail, $this->commandToGoBack($run));
+    }
+
+    /** It puts composer.json and composer.lock back too, because going back may have failed before it got to them. */
+    private function commandToGoBack(UpdateEverythingRunData $run): string
+    {
+        $snapshot = $this->snapshot($run);
+
+        // Kept before Composer starts, so without it Composer has changed nothing.
+        if (! $snapshot instanceof ComposerStateSnapshot) {
+            return 'php artisan up';
+        }
+
+        $kept = [$this->snapshotDirectory($run) . '/composer.json'];
+
+        if ($snapshot->lockContents !== null) {
+            $kept[] = $this->snapshotDirectory($run) . '/composer.lock';
+        }
+
+        return sprintf(
+            'cp %s . && composer install%s && php artisan up',
+            implode(' ', array_map(escapeshellarg(...), $kept)),
+            $snapshot->hasDevelopmentPackages() ? '' : ' --no-dev',
+        );
     }
 
     /** The old version of a paid extension has to be downloaded again as well. */
@@ -571,6 +617,15 @@ final class RunUpdateEverythingAction
         $run->command = $command;
 
         $this->store->write($run);
+
+        // For whoever looks after the server. The page can be out of reach for them while the site is closed.
+        if ($status === UpdateEverythingStatus::Closed) {
+            Log::error('Update everything: the site stays closed until somebody acts.', [
+                'run' => $run->id,
+                'reason' => $reason,
+                'command' => $command,
+            ]);
+        }
     }
 
     private function readable(?string $detail): ?string
@@ -607,6 +662,8 @@ final class RunUpdateEverythingAction
         foreach ([
             RestoreComposerStateAction::class,
             RunCapellUpgradeAction::class,
+            DatabaseUpgradeLock::class,
+            CacheEnum::class,
             SnapshotComposerStateAction::class,
             RedactMarketplaceDiagnosticContextAction::class,
             UpdateEverythingFailedException::class,
@@ -618,6 +675,7 @@ final class RunUpdateEverythingAction
             ComposerProcessEnvironment::class,
             ArtisanProcessEnvironment::class,
             JsonCodec::class,
+            Log::class,
             MarketplaceComposerAuthWorkspace::class,
             MarketplaceComposerEnvironment::class,
             ProcessTimedOutException::class,

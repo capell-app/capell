@@ -132,6 +132,24 @@ it('says where the copy is and which command to run when the site had to stay cl
     expect($this->site->run()->continueRequested)->toBeTrue();
 });
 
+it('offers another try when the old versions could not be put back', function (): void {
+    app()->maintenanceMode()->activate([]);
+    $this->site->stored(UpdateEverythingStatus::Closed, [
+        'stage' => UpdateEverythingStage::Composer,
+        'reason' => 'could_not_go_back',
+        'command' => 'composer install && php artisan up',
+    ]);
+
+    updateCard()
+        ->assertSee(updateText('command_back'))
+        ->assertSee('composer install && php artisan up')
+        ->assertSeeHtml('wire:click="again"')
+        ->call('again')
+        ->assertSee(updateText('again_soon'));
+
+    expect($this->site->run()->continueRequested)->toBeTrue();
+});
+
 it('gives the progress to people with the right only, and never a secret', function (): void {
     $this->site->stored(UpdateEverythingStatus::Running, ['stage' => UpdateEverythingStage::Composer, 'detail' => 'inner words']);
     $address = route('capell-marketplace.update-everything.progress');

@@ -58,7 +58,7 @@ return [
     'by_hand_paid' => 'Für bezahlte Erweiterungen braucht der Befehl gültige Zugangsdaten zum Herunterladen. Sie gelten 30 Minuten. Ohne sie bricht der Befehl ab, und auch Core wird nicht aktualisiert.',
     'by_hand_held_back' => 'Der Befehl kann ohne Fehler enden und trotzdem eine alte Version stehen lassen. Wird eine Aktualisierung nach erneutem Prüfen noch angezeigt, suchen Sie in composer.json nach einer festen Version oder nach einer Erweiterung, die die ältere braucht.',
     'command_again' => '„Erneut versuchen“ macht bei dem Schritt weiter, der nicht geklappt hat. Sie können auch diesen Befehl auf dem Server im Ordner Ihrer Website ausführen:',
-    'command_back' => 'Führen Sie diesen Befehl auf dem Server im Ordner Ihrer Website aus. Er stellt die alten Versionen wieder her und öffnet die Website:',
+    'command_back' => '„Erneut versuchen“ startet die Aktualisierung noch einmal und holt die Zugangsdaten für eine bezahlte Erweiterung selbst. Oder führen Sie diesen Befehl auf dem Server im Ordner Ihrer Website aus. Er stellt die alten Versionen wieder her und öffnet die Website. Für eine bezahlte Erweiterung braucht er gültige Zugangsdaten zum Herunterladen:',
     'again_soon' => 'Die Website versucht es innerhalb einer Minute erneut. Sie können auch diesen Befehl auf dem Server im Ordner Ihrer Website ausführen:',
     'taken_title' => 'Das ist nicht mehr möglich',
     'taken_body' => 'Jemand anderes hat eine Aktualisierung gestartet, oder die Liste ist zu alt. Laden Sie diese Seite neu, um den Stand zu sehen.',
