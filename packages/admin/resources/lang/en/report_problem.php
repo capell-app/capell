@@ -18,7 +18,7 @@ return [
     'prepare' => 'Write the report',
     'prepare_again' => 'Write it again',
     'check_heading' => 'Check the report',
-    'check_description' => 'Everything on GitHub is public. Addresses, passwords, names and your site’s own words were replaced with […]. Read it through and change whatever you like.',
+    'check_description' => 'Everything on GitHub is public. Capell puts […] in place of the addresses, passwords and names it recognises, but it can miss some. Read the report through and change what you like before you send it.',
     'report_title' => 'Title',
     'report_text' => 'Report',
     'open_github' => 'Open on GitHub',

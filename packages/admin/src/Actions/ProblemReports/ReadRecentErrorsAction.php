@@ -70,10 +70,11 @@ final class ReadRecentErrorsAction
         $errors = [];
 
         foreach (array_slice($entries, -50) as [, $time, $entry]) {
+            // The log writes the exception as JSON, so quotes and the backslashes of a class are doubled in it.
             $isException = preg_match('~\[object\] \(([\w\\\\]+)\(code: [^)]*\): (.*?) at (\S[^\r\n]*?):(\d+)\)~s', $entry, $match) === 1;
 
             $error = $isException
-                ? $this->error($time, stripslashes($match[1]), $match[2], $match[3], $match[4], $entry)
+                ? $this->error($time, stripslashes($match[1]), stripslashes($match[2]), $match[3], $match[4], $entry)
                 : $this->error($time, null, $entry, '', 0, '');
 
             if ($error instanceof RecentErrorData) {
@@ -129,7 +130,7 @@ final class ReadRecentErrorsAction
 
         $class = $class !== null && PublicCode::isClass($class) ? $class : null;
         $message = $this->cleaner->clean($message);
-        $location = PublicCode::location($path, $line);
+        $location = $path === '' ? '' : PublicCode::location($path, $line);
 
         return new RecentErrorData(
             key: hash('xxh128', implode('|', [$class, $message, $path, $line])),

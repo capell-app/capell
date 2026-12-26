@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Capell\Admin\Actions\ProblemReports\PrepareProblemReportAction;
+use Capell\Admin\Actions\ProblemReports\ReadRecentErrorsAction;
 use Capell\Admin\Actions\ProblemReports\ResolveSiteWordsAction;
 use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Filament\Pages\ReportProblemPage;
@@ -176,6 +178,28 @@ it('knows the name of a page however its first letter was typed', function (): v
 
     expect(ResolveSiteWordsAction::run('Die Seite über uns bleibt leer'))->toContain('Über uns')
         ->and(ResolveSiteWordsAction::run('Die Seite bleibt leer'))->not->toContain('Über uns');
+});
+
+it('keeps a class of Capell from the log, and names no file when the log has none', function (): void {
+    writeProblemLog(<<<'LOG'
+        [2026-12-26 09:12:13] production.ERROR: No query results {"exception":"[object] (Illuminate\\Database\\Eloquent\\ModelNotFoundException(code: 0): No query results for model [Capell\\Core\\Models\\Page] unsere-speisekarte at /var/www/huber-live/app/Bread.php:12)
+        [stacktrace]
+        #0 {main}
+        "}
+        [2026-12-26 09:10:11] production.ERROR: Connection failed
+
+        LOG);
+    actingAsProblemReporter();
+
+    [$exception, $plain] = ReadRecentErrorsAction::run();
+
+    expect($exception->message)->toBe('No query results for model [Capell\Core\Models\Page] […]')
+        ->and($exception->location)->toBeNull()
+        ->and(PrepareProblemReportAction::run('Saving failed', $exception)->body)
+        ->toContain(__('capell-admin::report_problem.body_own_code'))
+        ->and(PrepareProblemReportAction::run('Saving failed', $plain)->body)
+        ->toContain('Connection failed')
+        ->not->toContain(__('capell-admin::report_problem.body_own_code'));
 });
 
 it('ignores a chosen error that is not on offer', function (): void {

@@ -14,11 +14,39 @@ final class ReportTextCleaner
     /** The same mark in every language, so the report reads the same for whoever opens it. */
     public const string REMOVED = '[…]';
 
+    /** What a password or key is called, in both languages. */
+    private const string SECRET = '(?:[\w-]*(?:passwords?|passw[oö]rt(?:er)?|passwd|kennw[oö]rt(?:er)?|secrets?|tokens?|credentials?)|passcodes?|passphrase|zugangsdaten|geheimnis|(?:api|app|access|private|licen[cs]e|activation)[ _-]?keys?|[\w-]*schlüssel|lizenz(?:nummer|code)?|pass|pwd|pw|pin)';
+
+    /** "for the admin account", "für den Shop". */
+    private const string WHOSE = '(?:\s+(?:for|of|to|on|für|von|vom|zum|zur|auf|bei|des|der)(?:\s+(?!(?:and|und)\b)[^\s:=.!?]+){1,4}?)?';
+
+    private const string SAYS = '(?:is|are|was|were|ist|sind|war|waren|lautete?n?|heißt|heisst|hieß)\b';
+
+    private const string QUOTED = '(?:"[^"\r\n]*"|\'[^\'\r\n]*\'|`[^`\r\n]*`|[„“”][^“”\r\n]*[“”]|[‚‘][^‘’\r\n]*[‘’]|[«»‹›][^«»‹›\r\n]*[«»‹›])';
+
+    /** An exclamation mark can belong to a password, so it does not end the sentence. */
+    private const string SENTENCE_CHARACTER = '(?!\s(?:and|und|but|aber)\s|[.?;](?:\s|\z))[^\r\n]';
+
+    private const string SENTENCE = '(?:' . self::SENTENCE_CHARACTER . ')+';
+
+    /** Where a pasted database error or statement begins. */
+    private const string DATABASE = '(?:SQLSTATE\[|\bduplicate (?:entry|key value)\b|\bDETAIL:|\((?:Connection|SQL|Host|Database)\s?:|\bSQL:|\binsert\s+into\s+\S+\s*(?:\(|values\b)|\b(?:from|into|update)\s+[`"\[]\w|\bupdate\s+\S+\s+set\s+\S+\s*=|\bselect\s+\*|\b(?:select\s[^\r\n]*?|delete\s+)from\s+\S+\s+where\s+\S+\s*(?:[=<>]|like\b|in\s*\())';
+
     /** @var list<string> */
     private const array PATTERNS = [
         '~-----BEGIN [^-]+-----.*?(?:-----END [^-]+-----|\z)~su',
-        // A key or password that is named: "password is …", "Passwort: …", "API_KEY=…". Both languages.
-        '~\b((?:[\w-]*(?:password|passwort|passwd|kennwort|secret|token|credential)|zugangsdaten|geheimnis|(?:api|app|access|private|licen[cs]e|activation)[ _-]?key|[\w-]*schlüssel|lizenz(?:nummer|code)?|pwd|pin)["\']?\s*(?:[:=]+|\bis\b|\bwas\b|\bist\b|\bwar\b|\blautet\b)\s*)(?:"[^"\r\n]*"|\'[^\'\r\n]*\'|„[^“\r\n]*“|\S+)~iu',
+        // A setting of the server, such as DB_USERNAME=…, and a session or cookie.
+        '~\b([A-Z][A-Z\d]*(?:_[A-Z\d]+)+\s*=\s*)[^\r\n]+~u',
+        '~\b([\w-]*(?:session|cookie)[\w-]*\s*[:=]+\s*)[^\r\n]+~iu',
+        // What stands after "Password:", "Passwort für den Shop =" or "Login:", to the end of the sentence.
+        '~\b((?:' . self::SECRET . self::WHOSE . '|(?:user|benutzer|nutzer|anmelde|login)[ _-]?(?:name)?|login)["\']?\s*(?:' . self::SAYS . '\s*)?(?:[:=]+>?|→|[–—-]+>?(?=\s))\s*)(?:' . self::QUOTED . '|' . self::SENTENCE . ')~iu',
+        // "My password is now …", "Das Kennwort für den Shop lautet …", to the end of the clause.
+        '~\b(' . self::SECRET . self::WHOSE . '\s+' . self::SAYS . '\s+)(?:' . self::QUOTED . '|(?:(?!,\s)' . self::SENTENCE_CHARACTER . ')+)~iu',
+        // Straight after the word: "password hunter2", "Passwort „Sommer 2026“".
+        '~\b(' . self::SECRET . self::WHOSE . '\s+\(?)(?:' . self::QUOTED . '|(?=\S*\d)[^\s()]{4,})~iu',
+        // A line of a stack trace can hold the values a function was called with.
+        '~^\s*#\d+\s[^\r\n]*(?:\(\d+\):|->|::)[^\r\n]*~mu',
+        '~\b[A-Z\d]{4,}(?:-[A-Z\d]{4,}){2,}\b~u',
         '~\b(?:Bearer|Basic)\s+[\w.+/=-]{8,}~iu',
         '~\b[a-z][a-z0-9+.-]*://[^\s<>"]+~iu',
         '~[^\s<>"\'(),;:„“]+@[^\s<>"\'(),;:„“]+~u',
@@ -49,6 +77,13 @@ final class ReportTextCleaner
     public function clean(string $text, array $siteWords = []): string
     {
         $text = mb_convert_encoding($text, 'UTF-8', 'UTF-8');
+
+        // It holds the statement with the values in it, up to its last bracket. Only known technical words stay.
+        $text = preg_replace_callback(
+            '~' . self::DATABASE . '(?:(?:(?!\R\s*\R).)*\))?[^\r\n]*~sui',
+            static fn (array $match): string => new ErrorMessageCleaner()->clean($match[0]),
+            $text,
+        ) ?? self::REMOVED;
 
         foreach (self::PATTERNS as $pattern) {
             // A pattern that fails must not let the text through as it was.

@@ -18,7 +18,7 @@ return [
     'prepare' => 'Bericht schreiben',
     'prepare_again' => 'Neu schreiben',
     'check_heading' => 'Bericht prüfen',
-    'check_description' => 'Auf GitHub ist alles öffentlich. Adressen, Passwörter, Namen und die eigenen Wörter Ihrer Website wurden durch […] ersetzt. Lesen Sie den Bericht durch und ändern Sie, was Sie möchten.',
+    'check_description' => 'Auf GitHub ist alles öffentlich. Capell ersetzt Adressen, Passwörter und Namen, die es erkennt, durch […], kann aber etwas übersehen. Lesen Sie den Bericht durch und ändern Sie, was Sie möchten, bevor Sie ihn absenden.',
     'report_title' => 'Titel',
     'report_text' => 'Bericht',
     'open_github' => 'Auf GitHub öffnen',
