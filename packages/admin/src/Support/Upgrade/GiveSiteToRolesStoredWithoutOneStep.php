@@ -131,7 +131,7 @@ final class GiveSiteToRolesStoredWithoutOneStep extends AbstractUpgradeStep
         }
 
         return $this->activity()
-            ?->where('subject_type', $site->getMorphClass())
+            ?->whereIn('subject_type', $this->namesOf($site))
             ->where('subject_id', '!=', $site->getKey())
             ->exists() ?? false;
     }
@@ -162,10 +162,11 @@ final class GiveSiteToRolesStoredWithoutOneStep extends AbstractUpgradeStep
     private function whoHaveWorkedHere(Model $user, array $people): array
     {
         // Their own account changes whenever they sign in, so it says nothing about work on the site.
+        // An earlier entry can hold the full name of the model, as a role row can.
         return $this->activity()
-            ?->where('causer_type', $user->getMorphClass())
+            ?->whereIn('causer_type', $this->namesOf($user))
             ->whereIn('causer_id', $people)
-            ->where('subject_type', '!=', $user->getMorphClass())
+            ->whereNotIn('subject_type', $this->namesOf($user))
             ->distinct()
             ->pluck('causer_id')
             ->all() ?? [];
@@ -193,6 +194,12 @@ final class GiveSiteToRolesStoredWithoutOneStep extends AbstractUpgradeStep
     {
         // Some rows hold the full name of the model rather than its short one.
         return DB::table($this->pivot())->whereIn('model_type', $user instanceof Model ? array_values(array_unique([$user::class, $user->getMorphClass()])) : []);
+    }
+
+    /** @return list<string> the short and the full name a stored entry can hold for this model */
+    private function namesOf(Model $model): array
+    {
+        return array_values(array_unique([$model::class, $model->getMorphClass()]));
     }
 
     private function userModel(): ?Model

@@ -498,6 +498,16 @@ describe('on the next upgrade', function (): void {
             roleWithoutItsSite($person, 'author');
             activity()->causedBy($person)->performedOn($site)->log('updated');
         }],
+        'a person whose earlier work is stored under the full name of the model' => [function (Person $person, Site $site): void {
+            roleWithoutItsSite($person, 'author');
+            activity()->causedBy($person)->performedOn($site)->log('updated');
+            Activity::query()->where('causer_id', $person->getKey())->update(['causer_type' => Person::class]);
+        }],
+        'another site was deleted for good, and the log holds the full name of the model' => [function (Person $person, Site $site): void {
+            Site::factory()->createOne()->forceDelete();
+            Activity::query()->where('subject_type', $site->getMorphClass())->update(['subject_type' => Site::class]);
+            roleWithoutItsSite($person, 'author');
+        }],
         'only the sign-in role' => [function (Person $person): void {
             GrantPanelAccessAction::run($person);
         }],
