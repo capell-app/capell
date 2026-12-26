@@ -218,6 +218,41 @@ it('uses the names a package gives its fields and reads the others sensibly', fu
     $history->assertMountedActionModalSee('Widget reference');
 });
 
+it('says which section changed instead of the fields nobody named in it', function (): void {
+    // Bug caught: "Home url, Items, Cta url and 2 more changed" for a page that keeps its own navigation.
+    app()->bind('test.section-field-names', fn (): NamesChangedFields => new class implements NamesChangedFields
+    {
+        public function changedFieldNames(string $modelClass): array
+        {
+            return ['meta.navigation.brand' => 'Name in the menu'];
+        }
+    });
+    app()->tag(['test.section-field-names'], NamesChangedFields::TAG);
+
+    $navigation = static fn (string $word): array => [
+        'brand' => $word . ' Café',
+        'homeUrl' => '/' . $word,
+        'items' => [['label' => $word . ' menu', 'url' => '/menu']],
+        'ctaUrl' => '/book-' . $word,
+        'button' => ['label' => 'Book ' . $word],
+    ];
+    $page = pageWithReadableHistory(page: ['meta' => ['navigation' => $navigation('harbour')]]);
+    $page->forceFill(['meta' => ['navigation' => $navigation('garden')]]);
+
+    $version = recordReadableVersion($page);
+
+    $history = readableHistory($page)
+        ->assertTableColumnStateSet('summary', __('capell-admin::event-sourcing.changed_fields', ['fields' => 'Name in the menu and Navigation']), $version)
+        ->mountAction(TestAction::make('compare')->table($version));
+    $changes = readableModal($history);
+
+    expect($changes)->toContain('Name in the menu', 'garden', 'Navigation')
+        ->and($changes)->not->toContain('Home url')
+        ->and($changes)->not->toContain('Cta url')
+        ->and($changes)->not->toContain('Items');
+    $history->assertMountedActionModalSee(['Home url', '/garden', 'Cta url']);
+});
+
 it('reads a change to a site the same way', function (): void {
     $site = Site::factory()->createOne(['name' => 'Harbour Café']);
     $activity = activity()->performedOn($site)->event('updated')->withProperties([

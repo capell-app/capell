@@ -115,7 +115,7 @@ final class ReadableChanges
                 $found = [[...$found[0], ...$inside[0]], [...$found[1], ...$inside[1]]];
             }
 
-            return $found;
+            return $this->isSection($path) ? $this->section($path, $found, $modelClass, $language) : $found;
         }
 
         $label = $this->names->label($modelClass, $path) . $language;
@@ -127,6 +127,41 @@ final class ReadableChanges
         return [[['path' => $path, 'change' => $this->value->isDate($path)
             ? $this->dateChange($label, $path, $after)
             : $this->change($label, $this->value->text($path, $before), $this->value->text($path, $after))]], []];
+    }
+
+    /** A group of settings that is kept as one, such as the navigation of a page. */
+    private function isSection(string $path): bool
+    {
+        return preg_match('/^(translations\.)?((meta|admin)\.)?[^.]+$/', $path) === 1
+            && ! in_array($path, ['meta', 'admin', 'translations', 'translations.meta'], true);
+    }
+
+    /**
+     * Of the fields in a section that nobody named, an editor reads only which section it was: "Home url" is
+     * nothing they ever filled in. The fields themselves go to the technical details.
+     *
+     * @param  array{list<array{path: string, change: ReadableChangeData}>, list<ReadableChangeData>}  $found
+     * @return array{list<array{path: string, change: ReadableChangeData}>, list<ReadableChangeData>}
+     */
+    private function section(string $path, array $found, string $modelClass, string $language): array
+    {
+        [$changes, $technical] = $found;
+        $named = array_values(array_filter($changes, fn (array $change): bool => $this->names->isNamed($modelClass, $change['path'])));
+        $unnamed = array_values(array_filter($changes, fn (array $change): bool => ! $this->names->isNamed($modelClass, $change['path'])));
+
+        if ($unnamed === []) {
+            return $found;
+        }
+
+        $section = new ReadableChangeData(
+            $this->names->label($modelClass, $path) . $language,
+            sentence: (string) __('capell-admin::event-sourcing.changed'),
+        );
+
+        return [
+            [...$named, ['path' => $path, 'change' => $section]],
+            [...array_column($unnamed, 'change'), ...$technical],
+        ];
     }
 
     /**
