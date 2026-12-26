@@ -224,7 +224,7 @@ it('says which section changed instead of the fields nobody named in it', functi
     {
         public function changedFieldNames(string $modelClass): array
         {
-            return ['meta.navigation.brand' => 'Name in the menu'];
+            return ['meta.starter.navigation.brand' => 'Name in the menu'];
         }
     });
     app()->tag(['test.section-field-names'], NamesChangedFields::TAG);
@@ -236,8 +236,8 @@ it('says which section changed instead of the fields nobody named in it', functi
         'ctaUrl' => '/book-' . $word,
         'button' => ['label' => 'Book ' . $word],
     ];
-    $page = pageWithReadableHistory(page: ['meta' => ['navigation' => $navigation('harbour')]]);
-    $page->forceFill(['meta' => ['navigation' => $navigation('garden')]]);
+    $page = pageWithReadableHistory(page: ['meta' => ['starter' => ['navigation' => $navigation('harbour')]]]);
+    $page->forceFill(['meta' => ['starter' => ['navigation' => $navigation('garden')]]]);
 
     $version = recordReadableVersion($page);
 
@@ -249,7 +249,8 @@ it('says which section changed instead of the fields nobody named in it', functi
     expect($changes)->toContain('Name in the menu', 'garden', 'Navigation')
         ->and($changes)->not->toContain('Home url')
         ->and($changes)->not->toContain('Cta url')
-        ->and($changes)->not->toContain('Items');
+        ->and($changes)->not->toContain('Items')
+        ->and($changes)->not->toContain('Starter');
     $history->assertMountedActionModalSee(['Home url', '/garden', 'Cta url']);
 });
 
