@@ -5,14 +5,15 @@ declare(strict_types=1);
 namespace Capell\Admin\Data\Translations;
 
 use Capell\Admin\Enums\TranslationBoardStatus;
+use Spatie\LaravelData\Data;
 
 /** One language of a record in a list. The status is null where there is nothing to measure it against. */
-final readonly class LanguageStatusData
+final class LanguageStatusData extends Data
 {
     public function __construct(
-        public string $name,
-        public ?string $flag,
-        public ?TranslationBoardStatus $status,
+        public readonly string $name,
+        public readonly ?string $flag,
+        public readonly ?TranslationBoardStatus $status,
     ) {}
 
     public function needsLook(): bool
