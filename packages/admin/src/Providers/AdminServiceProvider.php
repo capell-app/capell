@@ -233,6 +233,7 @@ use Capell\Admin\Support\Diagnostics\Checks\AdminUserAccessCheck;
 use Capell\Admin\Support\Diagnostics\Checks\EarlierUserNameCheck;
 use Capell\Admin\Support\Diagnostics\Checks\HostAccountPolicyCheck;
 use Capell\Admin\Support\Diagnostics\Checks\PeopleCanWorkCheck;
+use Capell\Admin\Support\Diagnostics\Checks\StoredPeopleCheck;
 use Capell\Admin\Support\Diagnostics\ExtensionHealthSiteHealthWidget;
 use Capell\Admin\Support\Diagnostics\HostLoadSiteHealthReportExtender;
 use Capell\Admin\Support\Diagnostics\PageTreeSiteHealthReportExtender;
@@ -614,7 +615,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
             'Capell\\Admin\\Support\\Media\\LegacyAdminMediaFieldFactoryAdapter',
         );
         $this->app->bind(AdminPanelUrlResolver::class, FilamentAdminPanelUrlResolver::class);
-        $this->app->tag([AdminUserAccessCheck::class, AdminRouteOwnershipCheck::class, AdminPanelUserRoleCheck::class, HostAccountPolicyCheck::class, EarlierUserNameCheck::class, PeopleCanWorkCheck::class], DoctorCheck::TAG);
+        $this->app->tag([AdminUserAccessCheck::class, AdminRouteOwnershipCheck::class, AdminPanelUserRoleCheck::class, HostAccountPolicyCheck::class, EarlierUserNameCheck::class, StoredPeopleCheck::class, PeopleCanWorkCheck::class], DoctorCheck::TAG);
         $this->app->singleton(InstalledPanelRuntime::class);
         // Asked for as soon as the application has started, before a request sets anybody's language.
         $this->app->singleton(SiteOwnLocale::class, static fn (): SiteOwnLocale => new SiteOwnLocale((string) config('app.locale', 'en')));
