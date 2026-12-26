@@ -137,6 +137,29 @@ A redirect sends visitors on as soon as it is saved. Adding one, changing one an
 
 The install and upgrade permission sync grants this permission to `super_admin` by default. Assign it deliberately to editors who understand delivery/performance tradeoffs.
 
+## Giving a role on a site in code
+
+An ordinary install runs with `permission.teams` off. `assignRoleForSite($site, $role)` stores the role with
+its site either way, and `removeRoleForSite()` takes it away on that site only. Do not call Spatie's
+`assignRole()` for a content role: it names no site, so the person sees no pages.
+
+A role on a site does not let anybody sign in. The Users screens and the site's own permissions form add the sign-in role
+for any role that may open the Pages list. In code, call `GrantPanelAccessAction::run($user)` as well:
+
+```php
+$user->assignRoleForSite($site, 'author');
+GrantPanelAccessAction::run($user);
+```
+
+`GrantUserSiteAccessAction::run($actor, $user, $grants)` does both for a signed-in person, with the checks the screens make,
+and returns what changed.
+
+`PeopleCanWorkCheck` (`admin.people.can_work`) counts people for whom one of the two is missing, on Site Health and in
+`capell:doctor`. It also says how many people look after every site, which is information and never a warning.
+
+`RoleGrantGuard` holds the rules for giving a role: nobody gives one that allows more than their own, and only somebody who
+looks after every site gives one to their own account. An action of your own that gives roles asks it too.
+
 ## Teams-enabled hosts
 
 `permission.teams = true` uses the Site primary key as the permission team ID.

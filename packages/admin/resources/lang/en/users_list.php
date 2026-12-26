@@ -15,6 +15,7 @@ return [
         'no_admin_access' => 'No admin access',
     ],
     'no_site_yet' => 'Cannot open any site yet',
+    'cannot_work_filter' => 'Has a role but cannot work yet',
     'tiles' => [
         'super_admins' => 'Super admins',
         'editors' => 'Editors',
