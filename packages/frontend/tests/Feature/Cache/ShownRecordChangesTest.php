@@ -23,6 +23,7 @@ use Capell\Frontend\Observers\ErrorPageModelInvalidationObserver;
 use Capell\Frontend\Support\Cache\CacheInvalidationRegistry;
 use Capell\Frontend\Support\Cache\FrontendCacheInvalidationObserver;
 use Capell\Frontend\Support\Cache\PageCacheInvalidator;
+use Capell\Frontend\Support\Cache\PublicRenderDataCacheDependencyRegistry;
 use Capell\Frontend\Support\Cache\RenderedModelChangeLog;
 use Capell\Frontend\Support\Cache\RenderedModelChangeObserver;
 use Capell\Frontend\Support\ModelServing\CapturingRenderedModelTracker;
@@ -49,6 +50,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Sleep;
 
 /** A site with one published home page. */
 function noticeSite(string $domain): Site
@@ -286,6 +288,54 @@ it('never reuses a render that read the old words before the change', function (
         ->and(noticeWords())->toBe('New words')
         ->and($this->board->builds)->toBe(2);
 })->with(['changed once read' => 'read', 'changed while built' => 'built']);
+
+it('opens a page while others keep a record it shows busy', function (bool $noted, int $buildsMeanwhile): void {
+    $this->freezeTime();
+    Sleep::fake(syncWithCarbon: true);
+    $notice = notice();
+    $page = Page::query()->where('site_id', $this->site->getKey())->firstOrFail();
+    $records = resolve(PublicRenderDataCacheDependencyRegistry::class);
+    $noted ? noticeWords() : $records->forget($page);
+    $this->board->builds = 0;
+    $words = [];
+    $waited = 0;
+
+    // A clearing holds the record until everything that shows it is cleared.
+    $records->invalidate($page, function () use (&$words, &$waited): void {
+        $opened = now();
+        $words = [noticeWords(), noticeWords()];
+        $waited = $opened->diffInSeconds(now());
+    });
+
+    expect($words)->toBe(['Old words', 'Old words'])
+        ->and($waited)->toBeLessThanOrEqual(2)
+        ->and($this->board->builds)->toBe($buildsMeanwhile);
+
+    // Once the record is free the page is stored again, and renewed when its words change.
+    noticeWords();
+    $builds = $this->board->builds;
+    expect(noticeWords())->toBe('Old words')->and($this->board->builds)->toBe($builds);
+
+    $notice->update(['words' => 'New words']);
+
+    expect(noticeWords())->toBe('New words')->and(noticeWords())->toBe('New words')
+        ->and($this->board->builds)->toBe($builds + 1);
+})->with([
+    'its stored render is noted with the record' => [true, 0],
+    'nothing is noted yet, so nothing is stored' => [false, 2],
+]);
+
+it('lets a record it never loads change while the page is built, and builds the page again', function (): void {
+    $unseen = notice(['workspace_id' => 1]);
+    $this->board->dependsOn = [$unseen];
+    $this->board->once['built'] = fn (): bool => $unseen->update(['words' => 'New words']);
+
+    noticeWords();
+    noticeWords();
+    noticeWords();
+
+    expect($this->board->builds)->toBe(2);
+});
 
 it('is already up to date when a package clears its stored pages', function (string $event, Closure $change): void {
     $notice = notice();

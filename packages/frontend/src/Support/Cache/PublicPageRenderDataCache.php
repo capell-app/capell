@@ -21,6 +21,7 @@ use Capell\Frontend\Contracts\RenderedModelTracker;
 use Capell\Frontend\Data\CachedPublicPageRenderData;
 use Capell\Frontend\Data\FrontendRenderContextData;
 use Capell\Frontend\Data\PublicPageRenderData;
+use Capell\Frontend\Data\PublicRenderDataCacheDependencyData;
 use Capell\Frontend\Data\PublicRenderDataContributionMetadataData;
 use Capell\Frontend\Data\RenderedModelIdentitiesData;
 use Capell\Frontend\Enums\CacheEnum;
@@ -37,6 +38,9 @@ use ReflectionParameter;
 final class PublicPageRenderDataCache
 {
     use HasCache;
+
+    /** How long a visit waits for another one that is building the same page before it builds its own. */
+    private const int BUILD_WAIT_SECONDS = 5;
 
     /**
      * @var array<string, array<int, string>>
@@ -68,39 +72,33 @@ final class PublicPageRenderDataCache
             return $builder();
         }
 
-        foreach ($metadata->cacheDependencies as $dependency) {
-            $this->dependencies->register($dependency, $key);
+        // Without the number this request opened with, nothing could tell a later change from an
+        // earlier one, so nothing is stored. The same goes for a page that could not be noted
+        // against a record it depends on, because others keep that record busy.
+        $openedAt = $this->changes->openedAt();
+
+        if ($openedAt === null || ! $this->dependencies->registerAll($metadata->cacheDependencies, $key)) {
+            return $builder();
         }
 
         $this->rememberKeyForIdentity($context, $key);
-
-        // Without the number this request opened with, nothing could tell a later change from an
-        // earlier one, so nothing is stored.
-        $openedAt = $this->changes->openedAt();
-
-        if ($openedAt === null) {
-            return $builder();
-        }
 
         $tracker = resolve(RenderedModelTracker::class);
         $capturing = $tracker instanceof CapturesRenderedModelIdentities ? $tracker : null;
         $built = false;
 
+        // The records stay free while the page is built. A change made meanwhile takes a higher
+        // number than this request opened with, so what is stored here is not used after it.
         /** @var CachedPublicPageRenderData $entry */
-        $entry = $this->dependencies->remember(
-            $metadata->cacheDependencies,
+        $entry = resolve(CapellCacheManager::class)->rememberCache(
             $key,
-            function () use ($key, $context, $builder, $capturing, $openedAt, &$built): CachedPublicPageRenderData {
-                return resolve(CapellCacheManager::class)->rememberCache(
-                    $key,
-                    function () use ($context, $builder, $capturing, $openedAt, &$built): CachedPublicPageRenderData {
-                        $built = true;
+            function () use ($context, $builder, $capturing, $openedAt, $metadata, &$built): CachedPublicPageRenderData {
+                $built = true;
 
-                        return $this->build($context, $builder, $capturing, $openedAt);
-                    },
-                    accepts: fn (mixed $entry): bool => $this->isCurrent($entry, $capturing),
-                );
+                return $this->build($context, $builder, $capturing, $openedAt, $metadata->cacheDependencies);
             },
+            accepts: fn (mixed $entry): bool => $this->isCurrent($entry, $capturing),
+            waitSeconds: self::BUILD_WAIT_SECONDS,
         );
 
         // A hit retrieves none of the models the render showed: declare them again so
@@ -183,8 +181,9 @@ final class PublicPageRenderDataCache
 
     /**
      * @param  Closure(): PublicPageRenderData  $builder
+     * @param  list<PublicRenderDataCacheDependencyData>  $dependencies
      */
-    private function build(FrontendRenderContextData $context, Closure $builder, ?CapturesRenderedModelIdentities $capturing, int $openedAt): CachedPublicPageRenderData
+    private function build(FrontendRenderContextData $context, Closure $builder, ?CapturesRenderedModelIdentities $capturing, int $openedAt, array $dependencies): CachedPublicPageRenderData
     {
         $renderData = null;
         $this->changes->noteDeclaredRecords();
@@ -204,6 +203,12 @@ final class PublicPageRenderDataCache
             if ($identities instanceof RenderedModelIdentitiesData) {
                 $this->recorder->includeIdentities($identities);
             }
+
+            // A package can name a record it depends on without loading it.
+            $this->recorder->add(array_values(array_filter(array_map(
+                static fn (PublicRenderDataCacheDependencyData $dependency): ?string => RenderedModelChangeLog::identityOfMorph($dependency->modelType, $dependency->modelId),
+                $dependencies,
+            ), is_string(...))), null);
 
             $recording = $this->recorder->stop();
         }

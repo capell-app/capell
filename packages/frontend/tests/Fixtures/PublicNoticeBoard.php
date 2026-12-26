@@ -11,6 +11,7 @@ use Capell\Frontend\Contracts\FrontendContextReader;
 use Capell\Frontend\Contracts\PublicRenderDataContributor;
 use Capell\Frontend\Contracts\RenderedModelTracker;
 use Capell\Frontend\Data\FrontendRenderContextData;
+use Capell\Frontend\Data\PublicRenderDataCacheDependencyData;
 use Capell\Frontend\Data\PublicRenderDataContributionData;
 use Capell\Frontend\Data\PublicRenderDataContributionMetadataData;
 use Capell\Frontend\Enums\RenderHookLocation;
@@ -49,6 +50,9 @@ final class PublicNoticeBoard implements PublicRenderDataContributor, RenderHook
 
     /** Declare the notices kept in the package's own cache while the render is built, rather than when they are read. */
     public bool $declaresWhileBuilding = false;
+
+    /** @var list<PublicNotice> Notices the board depends on without loading them. */
+    public array $dependsOn = [];
 
     /** @var (Closure(FrontendContextResolved): string)|null What to show of the page's own site and theme, before the notices. */
     public ?Closure $describes = null;
@@ -108,7 +112,10 @@ final class PublicNoticeBoard implements PublicRenderDataContributor, RenderHook
 
     public function metadata(FrontendRenderContextData $context): PublicRenderDataContributionMetadataData
     {
-        return new PublicRenderDataContributionMetadataData('notices-v1');
+        return new PublicRenderDataContributionMetadataData(
+            'notices-v1',
+            cacheDependencies: array_map(PublicRenderDataCacheDependencyData::forModel(...), $this->dependsOn),
+        );
     }
 
     public function contribute(FrontendRenderContextData $context): PublicRenderDataContributionData
@@ -126,7 +133,7 @@ final class PublicNoticeBoard implements PublicRenderDataContributor, RenderHook
 
     public function cacheDependencyModelTypes(): array
     {
-        return [];
+        return [PublicNotice::class];
     }
 
     public function render(RenderHookContext $context): string

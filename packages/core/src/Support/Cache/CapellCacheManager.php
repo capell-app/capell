@@ -103,12 +103,15 @@ final class CapellCacheManager
     /**
      * @param  (Closure(mixed): bool)|null  $accepts  Whether a stored value may still be used. A refused one is
      *                                                built again as a missing one is: once, while others wait.
+     * @param  int|null  $waitSeconds  How long to wait for another request that is resolving the same value before
+     *                                 resolving it here too. Null waits as long as that request may take.
      */
     public function rememberCache(
         string|BackedEnum $key,
         Closure $callback,
         Closure|DateTimeInterface|DateInterval|int|null $ttl = null,
         ?Closure $accepts = null,
+        ?int $waitSeconds = null,
     ): mixed {
         if (config('capell.disable_cache') === true) {
             return $callback();
@@ -194,7 +197,7 @@ final class CapellCacheManager
             return $resolved;
         }
 
-        $value = $this->rememberCacheMiss($cache, $normalizedKey, $callback, $ttl, $sentinel, $accepts);
+        $value = $this->rememberCacheMiss($cache, $normalizedKey, $callback, $ttl, $sentinel, $accepts, $waitSeconds);
 
         // Keep local cache in sync with backend save (use sentinel for null)
         $this->localCache[$normalizedKey] = $value ?? $sentinel;
@@ -658,10 +661,11 @@ final class CapellCacheManager
         DateTimeInterface|DateInterval|int $ttl,
         string $sentinel,
         ?Closure $accepts = null,
+        ?int $waitSeconds = null,
     ): mixed {
         $callbackStarted = false;
         $lockSeconds = max(1, (int) config('capell.cache_lock_seconds', 30));
-        $lockWaitSeconds = max(
+        $lockWaitSeconds = $waitSeconds ?? max(
             $lockSeconds + 1,
             (int) config('capell.cache_lock_wait_seconds', 10),
         );

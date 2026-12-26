@@ -42,6 +42,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Sleep;
 
 it('builds deterministic render data cache keys from page site language strategy and content version', function (): void {
     $page = Page::factory()
@@ -601,6 +602,35 @@ function publicRenderDataListingThatShowsAnotherPage(): array
 
     return ['context' => $context, 'embedded' => $embedded, 'builder' => $builder, 'calls' => $calls];
 }
+
+it('serves two visits that build the same page at once', function (string $address, int $longestWait): void {
+    $this->freezeTime();
+    Sleep::fake(syncWithCarbon: true);
+    $listing = publicRenderDataListingThatShowsAnotherPage();
+    $cache = resolve(PublicPageRenderDataCache::class);
+    $second = null;
+    $waited = null;
+
+    $first = $cache->remember($listing['context'], function () use ($listing, $cache, $address, &$second, &$waited): PublicPageRenderData {
+        // The other visitor arrives while this page is still being built.
+        $request = resolve('request');
+        app()->instance('request', Request::create($address));
+        resolve(CapellCacheManager::class)->flushLocalCache();
+        $arrived = now();
+        $second = $cache->remember($listing['context'], $listing['builder']);
+        $waited = $arrived->diffInSeconds(now());
+        app()->instance('request', $request);
+
+        return $listing['builder']();
+    });
+
+    expect($first)->toBeInstanceOf(PublicPageRenderData::class)
+        ->and($second)->toBeInstanceOf(PublicPageRenderData::class)
+        ->and($waited)->toBeLessThanOrEqual($longestWait);
+})->with([
+    'at the same address' => ['http://localhost/', 5],
+    'at another address of the site' => ['https://www.example.test/', 0],
+]);
 
 it('declares every model a cached render shows when the next request is served from cache', function (): void {
     $listing = publicRenderDataListingThatShowsAnotherPage();
