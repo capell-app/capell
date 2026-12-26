@@ -75,9 +75,17 @@ test.describe('editor to anonymous golden path', () => {
                 .first()
                 .fill(admin.password)
             await adminPage.locator('button[type="submit"]').last().click()
-            await adminPage.waitForURL(
-                (url) => !url.pathname.endsWith('/admin/login'),
-            )
+            // Signing in to a site nobody has set up opens guided setup. Its form fetches
+            // more scripts after the page has loaded, so let them arrive: going on to
+            // another page sooner cuts them off.
+            await adminPage.waitForURL((url) => url.pathname === '/admin/setup')
+            await expect(
+                adminPage.getByRole('heading', {
+                    name: 'Set up your site',
+                    exact: true,
+                }),
+            ).toBeVisible()
+            await adminPage.waitForLoadState('networkidle')
             diagnostics.assertHealthy('sign in')
         })
 
@@ -85,10 +93,6 @@ test.describe('editor to anonymous golden path', () => {
         let editPath
 
         await diagnostics.step('create draft', async () => {
-            diagnostics.allowLivewireRedirectOnce({
-                page: adminPage,
-                destinationPathname: '/admin/pages/create',
-            })
             await adminPage.goto(`${baseUrl}/admin/pages/create`, {
                 waitUntil: 'domcontentloaded',
             })
