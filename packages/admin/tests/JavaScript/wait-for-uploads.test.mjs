@@ -213,6 +213,9 @@ function pageEditor({
                 ['form.photo', 'deleteUploadedFile', { fileKey }],
                 options,
             ),
+        /** A form that waits with a button of its own says that its stored files stay. */
+        keepStoredFiles: (files) =>
+            heard['capell-keep-stored-files']?.({ detail: { files } }),
         /** Sends the file itself, and returns the request, whose progress can then be told. */
         send() {
             const request = new XMLHttpRequest()
@@ -484,6 +487,21 @@ for (const isQueued of [false, true])
         removal.fire()
         assert.equal(removal.isSent, false)
     })
+
+test('a form with a button of its own can keep its stored photo from a late answer', () => {
+    // Bug caught: only the page's own buttons had this. A panel's Save worked again after half a minute, and the late
+    // answer took the photo out just before the save.
+    const page = pageEditor({ stored: { one: 'old.jpg' }, isSlow: true })
+    const removal = page.takeOut('one')
+    const other = page.takeOut('of another box')
+    const start = page.ask('_startUpload', ['text.two', []])
+
+    page.keepStoredFiles({ one: 'old.jpg' })
+    assert.equal(removal.isCancelled, true)
+    assert.equal(other.isCancelled, false)
+    assert.equal(start.isCancelled, false)
+    assert.deepEqual({ ...page.box.state }, { one: 'old.jpg' })
+})
 
 test('another photo chosen during that half minute takes the place of the stored one', () => {
     const page = pageEditor({ stored: { one: 'old.jpg' }, isSlow: true })

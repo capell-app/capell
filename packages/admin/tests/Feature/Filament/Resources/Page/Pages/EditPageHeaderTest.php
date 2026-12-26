@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use BezhanSalleh\FilamentShield\Facades\FilamentShield;
 use BezhanSalleh\FilamentShield\Support\Utils;
+use Capell\Admin\Contracts\Extenders\PageEditExtender;
 use Capell\Admin\Contracts\Extenders\PagePreviewActionExtender;
 use Capell\Admin\Contracts\Extenders\ResourceHeaderActionExtender;
 use Capell\Admin\Enums\CapellPermission;
@@ -18,6 +19,7 @@ use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Filament\Resources\Pages\RelationManagers\UrlsRelationManager;
 use Capell\Admin\Support\AdminSurfaceLookup;
 use Capell\Admin\Tests\Fixtures\EditPageWithAppendedHeaderAction;
+use Capell\Admin\Tests\Fixtures\Widgets\PassingNoticeWidget;
 use Capell\Core\Contracts\Themes\ThemePreviewRendererInterface;
 use Capell\Core\Enums\ContentGraph\ContentGraphEdgeKind;
 use Capell\Core\Enums\ContentGraph\ContentGraphEdgeStrength;
@@ -191,6 +193,34 @@ it('holds each button that saves or publishes while a file is still uploading', 
     expect($held)->toContain('save', 'saveDraft', 'schedulePublish', 'sendForReview', 'submitPageForReview')
         ->not->toContain('previewDraftPage')
         ->not->toContain('somethingElse');
+});
+
+it('keeps the place of the notices above the form when the last one goes', function (): void {
+    // Bug caught: publishing took the notice about the stored copy away. Livewire then took the form for the notices and
+    // built the form and the tables again: each column stood in the column menu twice, and the browser logged errors.
+    test()->actingAsAdmin();
+    $extender = Mockery::mock(PageEditExtender::class)->shouldIgnoreMissing([]);
+    $extender->shouldReceive('getHeaderWidgets')->andReturn([PassingNoticeWidget::class]);
+    app()->instance('tests.passing-notice-extender', $extender);
+    app()->tag(['tests.passing-notice-extender'], PageEditExtender::TAG);
+
+    PassingNoticeWidget::$shows = true;
+
+    $component = Livewire::test(EditPage::class, ['record' => unpublishedPage()->getRouteKey()]);
+    $parts = static fn (): array => array_map(
+        static fn (Element $part): bool => $part->hasAttribute('hidden'),
+        iterator_to_array(HTMLDocument::createFromString($component->html(), LIBXML_NOERROR)->querySelectorAll('.fi-page-content > *')),
+    );
+    $withNotice = $parts();
+
+    PassingNoticeWidget::$shows = false;
+    $component->call('$refresh');
+    $withoutNotice = $parts();
+
+    // The place that is empty now takes no room above the form.
+    expect($withNotice)->not->toContain(true)
+        ->and($withoutNotice)->toHaveCount(count($withNotice))
+        ->and(array_filter($withoutNotice))->toHaveCount(1);
 });
 
 it('lays out a live page header with Publish and its menu first, then Preview, More last and no Save version', function (): void {

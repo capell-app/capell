@@ -93,6 +93,12 @@ export function waitForUploads(root = document) {
 
         stopEach(all, drop)
     }
+    const dropRemovals = (stored) =>
+        dropAll(
+            [...calls.keys()].filter(
+                (call) => calls.get(call).fileKey in stored,
+            ),
+        )
     const giveUp = () => {
         if (!isUploading()) return
 
@@ -236,13 +242,7 @@ export function waitForUploads(root = document) {
 
                 if (known.stored && !isReplaced) {
                     // Still no answer: the buttons work again, so that request must not take the file out any more.
-                    if (holdsFile(box))
-                        dropAll(
-                            [...calls.keys()].filter(
-                                (call) =>
-                                    calls.get(call).fileKey in known.stored,
-                            ),
-                        )
+                    if (holdsFile(box)) dropRemovals(known.stored)
                     else box.state = known.stored
 
                     isPutBack = true
@@ -290,6 +290,12 @@ export function waitForUploads(root = document) {
             }
         },
         true,
+    )
+
+    // A form whose own button waits, like a panel beside the page, puts its stored file back itself. Only this script
+    // knows the request that is still to take that file out, so the form says here that it must not do so any more.
+    root.addEventListener('capell-keep-stored-files', ({ detail }) =>
+        dropRemovals(detail?.files ?? {}),
     )
 
     // Livewire sends the file itself with an XMLHttpRequest and tells only the box how far it is. A text box shows
