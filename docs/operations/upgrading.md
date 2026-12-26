@@ -443,7 +443,7 @@ If you maintain a theme package, search its `resources/views` as well. In JavaSc
 
 The installer used to write the name itself into the line at the bottom of every page. The upgrade puts `:name` in its place, and only in a line that is exactly the one the installer wrote. Visitors then read the business name from the Site screen, or the title of the site when there is no business name. A line that somebody wrote stays as it is. To use other words, change **Footer copy** on the Site screen.
 
-Update every Capell package in one step, as in the [standard flow](#standard-flow), so that the theme knows which name to print. A theme that has its own footer view must fill in `:name` and `:year` itself, and escape the name.
+Update every Capell package in one step, as in the [standard flow](#standard-flow), so that the theme knows which name to print. This release does not install beside Theme Foundation 1.0.65 or earlier, which would print `:name` itself. A theme that has its own footer view must fill in `:name` and `:year` itself, and escape the name.
 
 If the site keeps [stored pages](web-server.md), clear them after the upgrade, because they still hold the old line:
 
