@@ -11,12 +11,14 @@ use Capell\Core\Exceptions\Backup\ScratchRestoreFailedException;
 use Capell\Core\Support\Backup\BackupArtifactStore;
 use Capell\Core\Support\Backup\BackupTemporaryFiles;
 use Capell\Core\Support\Backup\DatabaseBackupDriverRegistry;
+use Capell\Core\Support\Diagnostics\Checks\MigrationsCheck;
 use Capell\Core\Support\Process\ProcessFactoryInterface;
 use Capell\Core\Tests\Support\BackupSigningTestKeys;
 use Capell\Core\Tests\Support\Stubs\RecordingBackupFilesystem;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use League\Flysystem\UnableToCreateDirectory;
 
@@ -566,6 +568,175 @@ it('names the partially populated scratch targets when media restore fails part 
 
     expect($this->doctorProcesses->commands)->toBeEmpty()
         ->and(backupRestoredValue($this->databasePath))->toBe('original');
+});
+
+/** What the doctor really reports when the installed code has a migration that the restored database has not run. */
+function doctorReportWithPendingMigration(bool $withAnotherFailure = false): string
+{
+    $directory = storage_path('framework/testing/newer-code-' . uniqid());
+    File::ensureDirectoryExists($directory . '/migrations');
+    File::put($directory . '/migrations/2099_01_01_000000_create_newer_table.php', '<?php');
+    $original = database_path();
+    app()->useDatabasePath($directory);
+
+    try {
+        $check = resolve(MigrationsCheck::class)->check()->toArray();
+    } finally {
+        app()->useDatabasePath($original);
+        File::deleteDirectory($directory);
+    }
+
+    return json_encode(['status' => 'failed', 'checks' => [
+        $check,
+        ...($withAnotherFailure ? [['id' => 'core.theme', 'label' => 'Theme', 'passed' => false, 'message' => 'A column is missing.', 'remediation' => null, 'evidence' => []]] : []),
+    ]], JSON_THROW_ON_ERROR);
+}
+
+function recordMigrationInBackupSource(): void
+{
+    DB::connection('backup_test')->statement('CREATE TABLE migrations (id INTEGER PRIMARY KEY, migration TEXT, batch INTEGER)');
+    DB::connection('backup_test')->table('migrations')->insert(['migration' => '2026_01_01_000000_first', 'batch' => 1]);
+}
+
+it('says that the data is back and what comes next when the installed code is newer than the backup', function (bool $withAnotherFailure): void {
+    recordMigrationInBackupSource();
+    $manifest = CreateBackupAction::run();
+    $this->doctorProcesses->process = ['/bin/sh', '-c', 'printf %s "$1"; exit 1', 'sh', doctorReportWithPendingMigration($withAnotherFailure)];
+
+    $exitCode = Artisan::call('capell:backup:restore', ['snapshot' => $manifest->snapshotId, 'scratch-database' => 'capell_restore_older']);
+    $output = (string) preg_replace('/\s+/', ' ', Artisan::output());
+
+    expect($exitCode)->toBe(0)
+        ->and($output)->toContain('The data is back', 'capell_restore_older', 'newer than this backup', 'php artisan capell:upgrade', 'composer install')
+        ->and($output)->toContain('php artisan down', 'php artisan config:clear', 'it stops there again', 'php artisan up')
+        ->and($output)->toContain('DB_DATABASE=' . $this->scratchDirectory . '/capell_restore_older.sqlite')
+        ->and($output)->not->toContain('ERROR')
+        ->and($output)->not->toContain('failed')
+        ->and($output)->not->toContain('Retry')
+        ->and(str_contains($output, 'A column is missing'))->toBe($withAnotherFailure)
+        ->and(backupRestoredValue($this->scratchDirectory . '/capell_restore_older.sqlite'))->toBe('original');
+})->with([
+    'only the migrations' => false,
+    'and a check that needs them' => true,
+]);
+
+it('fails when the backup itself is not whole although migrations are waiting', function (bool $recordsMigrations, array $missingTables, string $expected): void {
+    if ($recordsMigrations) {
+        recordMigrationInBackupSource();
+    }
+
+    $manifest = CreateBackupAction::run();
+    $this->doctorProcesses->process = ['/usr/bin/printf', '%s', json_encode(['status' => 'failed', 'checks' => [
+        ['id' => 'core.migrations', 'label' => 'Migrations', 'passed' => false, 'message' => 'One has not run', 'remediation' => null, 'evidence' => [
+            'pending_migrations' => ['2099_01_01_000000_create_newer_table'],
+            'missing_tables' => $missingTables,
+        ]],
+    ]], JSON_THROW_ON_ERROR)];
+
+    $exitCode = Artisan::call('capell:backup:restore', ['snapshot' => $manifest->snapshotId, 'scratch-database' => 'capell_restore_not_whole']);
+    $output = (string) preg_replace('/\s+/', ' ', Artisan::output());
+
+    expect($exitCode)->toBe(1)
+        ->and($output)->toContain($expected)
+        ->and($output)->not->toContain('The data is back');
+})->with([
+    'a table is missing that the waiting migration does not create' => [true, ['newer', 'pages'], 'lacks tables that Capell needs: pages.'],
+    'no migration is recorded' => [false, [], 'One has not run'],
+]);
+
+/** @param array<string, list<string>> $evidence */
+function doctorReportWithMigrationsEvidence(array $evidence): string
+{
+    return json_encode(['status' => 'failed', 'checks' => [
+        ['id' => 'core.migrations', 'label' => 'Migrations', 'passed' => false, 'message' => 'One has not run', 'remediation' => 'Run php artisan migrate.', 'evidence' => $evidence],
+    ]], JSON_THROW_ON_ERROR);
+}
+
+it('fails and names the tables when the copy is empty, also when the backup does not say which migrations it had', function (): void {
+    $manifest = CreateBackupAction::run(databaseOnly: true);
+    $path = 'capell-backups/' . $manifest->snapshotId . '/manifest.json';
+    $payload = Storage::disk('backups')->json($path);
+    unset($payload['application'], $payload['signature']);
+    $payload['format_version'] = 1;
+    Storage::disk('backups')->put($path, json_encode(SignBackupManifestAction::run($payload), JSON_THROW_ON_ERROR));
+    $this->doctorProcesses->process = ['/usr/bin/printf', '%s', doctorReportWithMigrationsEvidence([
+        'pending_migrations' => ['2026_05_10_190832_05_create_sites_table', '2026_05_10_190832_12_create_pages_table'],
+        'missing_tables' => ['sites', 'pages'],
+        'required_tables' => ['sites', 'pages'],
+    ])];
+
+    $exitCode = Artisan::call('capell:backup:restore', ['snapshot' => $manifest->snapshotId, 'scratch-database' => 'capell_restore_empty']);
+    $output = (string) preg_replace('/\s+/', ' ', Artisan::output());
+
+    expect($exitCode)->toBe(1)
+        ->and($output)->toContain('lacks tables that Capell needs: sites, pages.')
+        ->and($output)->not->toContain('The data is back')
+        ->and($output)->not->toContain('php artisan migrate');
+});
+
+it('is not misled by a waiting migration for a table with a similar name', function (): void {
+    recordMigrationInBackupSource();
+    $manifest = CreateBackupAction::run();
+    $this->doctorProcesses->process = ['/usr/bin/printf', '%s', doctorReportWithMigrationsEvidence([
+        'pending_migrations' => ['2026_06_26_000002_create_snapshots_table'],
+        'missing_tables' => ['layout_content_snapshots', 'snapshots'],
+        'required_tables' => ['sites', 'layout_content_snapshots', 'snapshots'],
+    ])];
+
+    $exitCode = Artisan::call('capell:backup:restore', ['snapshot' => $manifest->snapshotId, 'scratch-database' => 'capell_restore_similar']);
+    $output = (string) preg_replace('/\s+/', ' ', Artisan::output());
+
+    expect($exitCode)->toBe(1)
+        ->and($output)->toContain('lacks tables that Capell needs: layout_content_snapshots.');
+});
+
+it('accepts a whole older copy when the site gives the waiting tables names of its own', function (): void {
+    recordMigrationInBackupSource();
+    config([
+        'capell.database.table_prefix' => 'cms_',
+        'capell.database.table_aliases' => ['page_revisions' => 'history'],
+        'capell.database.external_tables.stored_events' => 'recorded',
+    ]);
+    $manifest = CreateBackupAction::run();
+    $this->doctorProcesses->process = ['/usr/bin/printf', '%s', doctorReportWithMigrationsEvidence([
+        'pending_migrations' => ['2026_06_26_000001_create_stored_events_table', '2026_06_26_000003_create_page_workflow_states_table', '2026_06_26_000004_create_page_revisions_table'],
+        'missing_tables' => ['cms_page_workflow_states', 'history', 'recorded'],
+        'required_tables' => ['cms_sites', 'cms_page_workflow_states', 'history', 'recorded'],
+    ])];
+
+    expect(Artisan::call('capell:backup:restore', ['snapshot' => $manifest->snapshotId, 'scratch-database' => 'capell_restore_named']))->toBe(0)
+        ->and(Artisan::output())->toContain('The data is back');
+});
+
+it('warns against the upgrade when the versions are those of the backup and newer migration files are left', function (): void {
+    recordMigrationInBackupSource();
+    $lock = base_path('composer.lock');
+    $originalLock = is_file($lock) ? file_get_contents($lock) : null;
+
+    try {
+        file_put_contents($lock, '{"packages": []}');
+        $manifest = CreateBackupAction::run();
+        $this->doctorProcesses->process = ['/bin/sh', '-c', 'printf %s "$1"; exit 1', 'sh', doctorReportWithPendingMigration()];
+
+        $exitCode = Artisan::call('capell:backup:restore', ['snapshot' => $manifest->snapshotId, 'scratch-database' => 'capell_restore_same']);
+        $output = (string) preg_replace('/\s+/', ' ', Artisan::output());
+    } finally {
+        $originalLock === null ? @unlink($lock) : file_put_contents($lock, $originalLock);
+    }
+
+    expect($exitCode)->toBe(0)
+        ->and($output)->toContain('The data is back', 'do not run capell:upgrade', 'core.migrations', 'DB_DATABASE=')
+        ->and($output)->not->toContain('newer than this backup');
+});
+
+it('still fails when tables are missing that no waiting migration explains', function (): void {
+    $manifest = CreateBackupAction::run();
+    $this->doctorProcesses->process = ['/usr/bin/printf', '%s', json_encode(['status' => 'failed', 'checks' => [
+        ['id' => 'core.migrations', 'label' => 'Migrations', 'passed' => false, 'message' => 'Missing: sites.', 'remediation' => null, 'evidence' => ['pending_migrations' => [], 'missing_tables' => ['sites']]],
+    ]], JSON_THROW_ON_ERROR)];
+
+    expect(Artisan::call('capell:backup:restore', ['snapshot' => $manifest->snapshotId, 'scratch-database' => 'capell_restore_missing']))->toBe(1)
+        ->and(Artisan::output())->toContain('Missing: sites');
 });
 
 it('prints the failed check, the retained scratch targets and a safe retry on the restore command', function (): void {

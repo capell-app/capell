@@ -345,6 +345,13 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     #[Locked]
     public bool $wordsAreNotKept = false;
 
+    /**
+     * The last message that the page was saved or published. Each one has an id of its own: a closed message
+     * stays closed in the browser, so the next one with the same id could arrive without being seen.
+     */
+    #[Locked]
+    public ?string $publishedMessageId = null;
+
     protected bool $wasSavedInThisRequest = false;
 
     /** A host's panel need not ask before somebody leaves with unsaved words; the page editor always does. */
@@ -1300,10 +1307,12 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             return;
         }
 
-        Notification::make('page-published')
+        $notification = Notification::make()
             ->success()
             ->title(__('capell-admin::message.published_notification'))
             ->send();
+
+        $this->publishedMessageId = $notification->getId();
 
         $this->dispatch('page-publish-state-changed', pageId: (int) $this->record->getKey());
         $this->dispatch('page-editor-saved', pageId: (int) $this->record->getKey(), recordClass: $this->record::class);
@@ -1490,7 +1499,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         }
 
         // The editor takes this message away once something newer is typed.
-        $notification->id('page-published');
+        $this->publishedMessageId = $notification->getId();
 
         $status = $this->savedStatus();
 

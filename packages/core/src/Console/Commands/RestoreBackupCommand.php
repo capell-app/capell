@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Core\Console\Commands;
 
 use Capell\Core\Actions\Backup\RestoreBackupAction;
+use Capell\Core\Data\Backup\BackupRestoreResultData;
 use Capell\Core\Exceptions\Backup\ScratchRestoreFailedException;
 use Illuminate\Console\Command;
 use Symfony\Component\Console\Command\Command as CommandAlias;
@@ -43,13 +44,45 @@ final class RestoreBackupCommand extends Command
             return CommandAlias::FAILURE;
         }
 
-        $this->components->info('Scratch restore verified: ' . $result->snapshotId);
+        $codeIsNewer = $result->doctorStatus === BackupRestoreResultData::CODE_IS_NEWER;
+        $filesAreWaiting = $result->doctorStatus === BackupRestoreResultData::FILES_ARE_WAITING;
+
+        $this->components->info($codeIsNewer || $filesAreWaiting ? (string) __('capell-core::backup.restore_data_is_back', ['snapshot' => $result->snapshotId]) : 'Scratch restore verified: ' . $result->snapshotId);
         $this->components->twoColumnDetail('Scratch database', $result->database);
         $this->components->twoColumnDetail('Media files', number_format($result->mediaFiles));
 
         if ($result->applicationDifferences !== []) {
             $this->components->warn((string) __('capell-core::backup.state_differs_heading'));
             $this->components->bulletList($result->applicationDifferences);
+        }
+
+        if ($codeIsNewer) {
+            $this->components->warn((string) __('capell-core::backup.restore_code_is_newer'));
+            $this->components->bulletList([
+                (string) __('capell-core::backup.restore_next_upgrade'),
+                (string) __('capell-core::backup.restore_next_go_back'),
+            ]);
+        }
+
+        if ($filesAreWaiting) {
+            $this->components->warn((string) __('capell-core::backup.restore_files_are_waiting'));
+            $this->components->bulletList([
+                (string) __('capell-core::backup.restore_next_delete_files'),
+                (string) __('capell-core::backup.restore_next_run_files'),
+            ]);
+        }
+
+        if ($codeIsNewer || $filesAreWaiting) {
+            // A plain line, because the components shorten a path, and SQLite needs the whole one.
+            $this->line('DB_DATABASE=' . $result->database);
+        }
+
+        if ($result->checksAfterUpgrade !== []) {
+            $this->components->warn((string) __('capell-core::backup.restore_checks_after_upgrade'));
+            $this->components->bulletList(array_map(
+                static fn (array $check): string => (string) __('capell-core::backup.restore_failed_check', ['label' => $check['label'], 'id' => $check['id'], 'message' => $check['message']]),
+                $result->checksAfterUpgrade,
+            ));
         }
 
         return CommandAlias::SUCCESS;

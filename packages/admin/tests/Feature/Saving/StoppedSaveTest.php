@@ -79,6 +79,15 @@ function toldToPerson(): array
     return array_values(array_column($mailbox->pull(), 'title'));
 }
 
+/** @return list<string> */
+function idsToldToPerson(): array
+{
+    $mailbox = resolve(NotificationMailbox::class);
+    $mailbox->flush();
+
+    return array_values(array_column($mailbox->pull(), 'id'));
+}
+
 /** @return array{Testable, string, Closure(): mixed} The form with new words in it, where they are, and what is saved. */
 function editedForm(string $form): array
 {
@@ -169,9 +178,24 @@ it('saves the words that were kept when the person saves again, and takes "Not s
 
     $edited->call('save')->assertNotDispatched('close-notification');
     expect($saved())->toBe('Before');
+    [$told] = idsToldToPerson();
 
-    $edited->call('save')->assertHasNoFormErrors()->assertDispatched('close-notification', id: 'save-stopped');
+    $edited->call('save')->assertHasNoFormErrors()->assertDispatched('close-notification', id: $told);
     expect($saved())->toBe('After');
+})->with(['page', 'site', 'layout', 'media', 'settings']);
+
+it('says "Not saved" with a message of its own each time, so a closed one never hides the next', function (string $form): void {
+    Exceptions::fake();
+    [$edited] = editedForm($form);
+    stopSaves(times: 99);
+
+    $edited->call('save');
+    [$first] = idsToldToPerson();
+    $edited->call('save')->assertDispatched('close-notification', id: $first);
+    [$second] = idsToldToPerson();
+
+    expect($second)->not->toBe($first);
+    $edited->assertSet('notSavedMessages', ['save-stopped' => $second]);
 })->with(['page', 'site', 'layout', 'media', 'settings']);
 
 it('does not make the person wait a second time for rows that stay locked', function (): void {

@@ -165,6 +165,29 @@ Completed transfer temporary files are released as
 soon as their write and checksum work finishes, so media scratch usage is bounded
 by the active artifact rather than the entire collection.
 
+If the installed code is newer than the backup, for example when you go back
+after an update, the restored database lacks the newest migrations. The command
+then says that the data is back, exits with zero and names two ways to go on. Keep
+the site closed until one of them is done:
+
+- Keep the installed versions: put the printed `DB_DATABASE` line into `.env`, run
+  `php artisan config:clear` and `php artisan capell:upgrade --force`, then
+  `php artisan up`. If the update stopped in `capell:upgrade`, it stops there again
+  until the cause is gone. If **Update everything** closed the site, run
+  `php artisan capell:update-everything --continue` instead of the last two
+  commands. It opens the site at the end.
+- [Go back](upgrading.md#going-back) to the versions of the backup. The database
+  comes after the files and `composer install`.
+
+If you already went back, but files of the newer version are left in
+`database/migrations` or `database/settings`, the command says so. Delete them and
+do not run `capell:upgrade`: it would change the database for code that is no
+longer installed.
+
+Checks that fail together with the missing migrations are listed, to be judged
+after that step. A backup that itself lacks a table Capell needs, or records no
+migration at all, is a failure with a non-zero exit code.
+
 The command deliberately cannot restore over a live database or media disk.
 If media restore or doctor verification fails, scratch data is left in place for
 diagnosis and the command exits non-zero. It names the scratch database, the

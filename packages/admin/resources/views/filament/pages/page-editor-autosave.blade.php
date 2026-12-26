@@ -14,7 +14,8 @@
     and the draft is tried again a little later.
 
     "Published" is only true for what was typed before it. The message goes once something newer is
-    typed, also when it arrives late. A message that something was not saved stays until it is.
+    typed, also when it arrives late, and the next one takes its place. A message that something was not
+    saved stays until it is.
 
     It is the badge beside the name: where the page stands, or what happens to the words typed since. Its
     messages lie on top of each other, so it always takes the room of the longest one, and neither the name
@@ -77,9 +78,18 @@
             this.timer = setTimeout(() => this.flush(), wait)
         },
         closeOldNews() {
-            if (this.isNewer) {
-                this.closeMessage('page-published')
+            if (this.isNewer && $wire.publishedMessageId) {
+                this.closeMessage($wire.publishedMessageId)
             }
+        },
+        closeNotSaved(...kinds) {
+            kinds.forEach((kind) => {
+                const id = $wire.notSavedMessages?.[kind]
+
+                if (id) {
+                    this.closeMessage(id)
+                }
+            })
         },
         closeMessage(id) {
             window.dispatchEvent(
@@ -87,7 +97,7 @@
             )
         },
         wordsWereKept() {
-            this.closeMessage('words-not-kept')
+            this.closeNotSaved('words-not-kept')
 
             if (this.isRepeat) {
                 clearTimeout(this.timer)
@@ -96,9 +106,7 @@
             }
         },
         pageWasSaved() {
-            this.closeMessage('save-stopped')
-            this.closeMessage('page-save-undone')
-            this.closeMessage('words-not-kept')
+            this.closeNotSaved('save-stopped', 'page-save-undone', 'words-not-kept')
             this.isNewer =
                 JSON.stringify($wire.__instance?.canonical?.data) !==
                 JSON.stringify($wire.data)
@@ -156,6 +164,11 @@
         $wire.$watch('wordsAreNotKept', (areNotKept) => {
             unsaved = areNotKept
             areNotKept ? saveSoon(15000) : wordsWereKept()
+        })
+        $wire.$watch('publishedMessageId', (id, earlier) => {
+            if (earlier) {
+                closeMessage(earlier)
+            }
         })
         stopListening = window.Livewire?.interceptMessage?.(({ onSuccess }) =>
             onSuccess(({ onRender }) => onRender(() => closeOldNews())),
