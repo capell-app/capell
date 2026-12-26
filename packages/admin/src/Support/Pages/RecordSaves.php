@@ -73,6 +73,17 @@ final class RecordSaves
             ->whereNotIn(self::WORKSPACE, [0, self::workspaceOf($record)]);
     }
 
+    /** For the version in the row of the outer query: 1 when it says it cannot be restored, otherwise nothing. */
+    public static function notRestorable(): Builder
+    {
+        return StoredEvent::query()->toBase()
+            ->selectRaw('1')
+            ->whereColumn('aggregate_uuid', 'page_revisions.page_uuid')
+            ->whereColumn('aggregate_version', 'page_revisions.version')
+            ->where('meta_data->' . CapellAggregateRoot::META_IS_RESTORABLE, false)
+            ->limit(1);
+    }
+
     /** The workspace this record is staged in, or 0 for the page itself. */
     public static function workspaceOf(Model $record): int
     {

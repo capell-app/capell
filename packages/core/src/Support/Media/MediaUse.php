@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Core\Support\Media;
 
+use Capell\Core\Contracts\Media\KeepsMediaInTrash;
 use Capell\Core\Data\Database\SqlFragment;
 use Capell\Core\Enums\Database\DatabaseFamily;
 use Capell\Core\Enums\MediaCollectionEnum;
@@ -43,8 +44,8 @@ final class MediaUse
     }
 
     /**
-     * Whether a file in the trash is still needed there: something points at it, or the record it belongs to is in
-     * the bin and was put there first, so bringing that record back brings the file back.
+     * Whether a file in the trash is still needed there: something points at it, a package may bring it back, or the
+     * record it belongs to is in the bin and was put there first, so bringing that record back brings the file back.
      */
     public static function isNeededInTrash(Media $media): bool
     {
@@ -57,6 +58,12 @@ final class MediaUse
 
         if ($pointsAtFile->exists()) {
             return true;
+        }
+
+        foreach (app()->tagged(KeepsMediaInTrash::TAG) as $keeper) {
+            if ($keeper instanceof KeepsMediaInTrash && $keeper->needsInTrash($media)) {
+                return true;
+            }
         }
 
         return self::ownerWaitsInBin($media);

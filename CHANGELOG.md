@@ -7,6 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- A package can keep a change it makes to what a page shows as one version of the page, with `RecordPageChangeAction`. What was there before is recorded first when no version has it yet. The package can say in the history what changed (`ReadsPackageChanges`), keep back what a restore must not touch (`LimitsRestoredState`), and mark a version that cannot be restored, which then has no **Restore** button. A picture in the trash that a version still shows is not deleted for good (`KeepsMediaInTrash`).
 - `capell:upgrade --dry-run --strict` passes on a healthy site. It failed on a site that was never upgraded once the nightly activity count had run, and on a site with a package added since the last upgrade. Such a package is a note now. A package that is gone, a downgrade, or an upgrade that stopped still fails, and the report says which.
 - A page opens when several people ask for it at once before its copy is stored, or while something it shows is being saved. They queued for one lock that was held as long as the page took to build, and after ten seconds a visitor got an error page. When a page takes long to build, two visits at most build it and the others wait for the first copy. A change to the page still shows on the next visit.
 - An article or an event saves again in an installation that has strict models on. The form asked it for settings that only pages have.

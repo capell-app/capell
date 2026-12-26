@@ -91,7 +91,9 @@ final class EventSourcedHistoryRelationManager extends RelationManager
         return $table
             ->recordTitleAttribute('summary')
             // Eager-load the actor so the "Changed by" column does not N+1.
-            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with('actor')->whereNotIn('version', $this->unlistedVersions()))
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with('actor')
+                ->addSelect(['is_not_restorable' => RecordSaves::notRestorable()])
+                ->whereNotIn('version', $this->unlistedVersions()))
             ->columns([
                 // Phones keep the summary, when and the live marker; the rest pushed those off the right edge.
                 TextColumn::make('version')
@@ -431,6 +433,8 @@ final class EventSourcedHistoryRelationManager extends RelationManager
             // user lacks permission.
             ->visible(fn (PageRevision $record): bool => $record->version !== $headVersion
                 && $this->directionFor($record, $activeContentVersion) !== RollbackDirection::Current
+                // A package recorded it for a change that reached further than this page. The engine refuses it too.
+                && ! isset($record->getAttributes()['is_not_restorable'])
                 && $this->canRollBackVersions())
             // Server-side guard: visibility alone hides the button but does not
             // stop a forged action request from executing the restore.

@@ -14,6 +14,7 @@ use Capell\Core\EventSourcing\Exceptions\EventSourcingException;
 use Capell\Core\EventSourcing\Exceptions\RollbackBlocked;
 use Capell\Core\EventSourcing\Rollback\Support\RestorableState;
 use Capell\Core\EventSourcing\Rollback\Support\StateDiffer;
+use Capell\Core\EventSourcing\Serializers\PageStateSerializer;
 use Capell\Core\EventSourcing\Support\PageVersionContext;
 use Capell\Core\Exceptions\PageUrlCollisionException;
 use Capell\Core\Models\Page;
@@ -56,13 +57,22 @@ final class RollbackService
                 recordedIn: $recorded['workspaceId'],
                 ownWorkspace: (int) ($model->getAttributes()['workspace_id'] ?? 0),
             );
+            $serializer = $model->eventSourcedSerializer();
+            [$targetState, $limits] = $serializer instanceof PageStateSerializer && $model instanceof Page
+                ? $serializer->restorable($model, $restorable->state)
+                : [$restorable->state, []];
 
             return new RollbackPreviewData(
                 toVersion: $toVersion,
                 currentVersion: $this->currentVersion($model->aggregateUuid()),
-                fields: $this->diffStates($currentState, $restorable->state),
-                issues: [...$restorable->notes, ...$this->validate($model, $restorable->state)],
-                targetState: $restorable->state,
+                fields: $this->diffStates($currentState, $targetState),
+                issues: [
+                    ...($recorded['isRestorable'] ? [] : [RollbackIssueData::blocking('version_not_restorable', (string) __('capell::message.version_not_restorable'), 'attributes')]),
+                    ...$restorable->notes,
+                    ...$limits,
+                    ...$this->validate($model, $targetState),
+                ],
+                targetState: $targetState,
                 isPartial: $restorable->isPartial,
                 mayBeOfStagedCopy: $restorable->mayBeOfStagedCopy,
             );
@@ -267,7 +277,7 @@ final class RollbackService
     }
 
     /**
-     * @return array{version: int, state: array<string, mixed>, workspaceId: ?int}
+     * @return array{version: int, state: array<string, mixed>, workspaceId: ?int, isRestorable: bool}
      */
     private function recordedStateAt(string $uuid, int $version): array
     {
@@ -289,7 +299,7 @@ final class RollbackService
      * @param  '<'|'<='  $operator
      * @param  ?int  $ofWorkspace  only versions of the copy in this workspace, or of the page itself with 0. One that does
      *                             not say whose it is counts as the page's.
-     * @return array{version: int, state: array<string, mixed>, workspaceId: ?int}|null
+     * @return array{version: int, state: array<string, mixed>, workspaceId: ?int, isRestorable: bool}|null
      */
     private function recordedState(string $uuid, string $operator, int $version, ?int $ofWorkspace = null): ?array
     {
@@ -316,6 +326,7 @@ final class RollbackService
                     'version' => (int) $record->getAttribute('aggregate_version'),
                     'state' => $event->state(),
                     'workspaceId' => $workspaceId === null ? null : (int) $workspaceId,
+                    'isRestorable' => $record->meta_data->get(CapellAggregateRoot::META_IS_RESTORABLE) !== false,
                 ];
             }
         }
