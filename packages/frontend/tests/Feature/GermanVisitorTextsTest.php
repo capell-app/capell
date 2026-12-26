@@ -7,6 +7,8 @@ use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Creator\PageCreator;
 use Capell\Frontend\Actions\WarmCriticalFrontendPagesAction;
+use Capell\Frontend\Http\Middleware\ServeStaticMaintenancePage;
+use Capell\Frontend\Support\Error\ErrorPageFallbackManifestStore;
 use Capell\Frontend\Support\Locale\FrontendLocaleScope;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Contracts\Http\Kernel;
@@ -16,6 +18,7 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Lang;
 use Symfony\Component\HttpFoundation\Response;
@@ -153,6 +156,62 @@ it('answers a missing page and a closed site in German', function (int $status):
 
     expect(englishLeftIn($html))->toBe([])->and($html)->toContain('lang="de-DE"');
 })->with([401, 402, 403, 404, 410, 419, 429, 500, 503]);
+
+it('answers an address that a German site does not have wholly in German, and the next site in its own language', function (string $path, string $visitor): void {
+    app()->setLocale('en');
+    siteInLanguage('de', 'de_DE', 'de.example.test');
+    siteInLanguage('en', 'en_GB', 'en.example.test');
+    $this->withHeader('User-Agent', $visitor);
+
+    for ($round = 1; $round <= 2; $round++) {
+        $german = (string) $this->get('http://de.example.test' . $path)->assertNotFound()->getContent();
+
+        expect(englishLeftIn($german))->toBe([])
+            ->and($german)->toContain('lang="de-DE"')->toContain('Zur Startseite')
+            ->and(app()->getLocale())->toBe('en')
+            ->and(Date::getLocale())->toBe('en');
+
+        $english = (string) $this->get('http://en.example.test' . $path)->assertNotFound()->getContent();
+
+        expect($english)->toContain('lang="en-GB"')->toContain('Back to homepage')->not->toContain('Zur Startseite');
+    }
+})->with([
+    'the plain answer for a crawler' => ['/gibt-es-nicht', 'Googlebot/2.1'],
+    'an old address that looks like a file' => ['/alte/seite.php', 'Mozilla/5.0'],
+]);
+
+it('takes the language of the plain error and maintenance pages from what is stored for the address, without the database', function (): void {
+    app()->setLocale('en');
+    $manifest = resolve(ErrorPageFallbackManifestStore::class);
+    $before = File::exists($manifest->path()) ? File::get($manifest->path()) : null;
+    $domain = ['scheme' => 'http', 'port' => null, 'domain' => 'shop.example.test', 'logo_url' => null, 'copy' => []];
+    $manifest->replaceSite(987_001, [[...$domain, 'path' => '/', 'site_domain_id' => 987_001, 'locale' => 'en_GB'], [...$domain, 'path' => '/de', 'site_domain_id' => 987_002, 'locale' => 'de_DE']]);
+    // The handler makes the error views known, as in the test above.
+    resolve(ExceptionHandler::class)->render(Request::create('http://shop.example.test/'), new HttpException(503));
+    DB::enableQueryLog();
+
+    try {
+        $draw = static function (string $path): string {
+            app()->instance('request', Request::create('http://shop.example.test' . $path));
+
+            return view()->file(dirname(__DIR__, 2) . '/resources/views/errors/503.blade.php', ['exception' => new HttpException(503)])->render();
+        };
+
+        expect($draw('/de/bild.png'))->toContain('lang="de-DE"')->toContain('Zur Startseite')
+            ->and(englishLeftIn($draw('/de/bild.png')))->toBe([])
+            ->and($draw('/picture.png'))->toContain('lang="en-GB"')->toContain('Back to homepage')
+            ->and(app()->getLocale())->toBe('en')
+            ->and(DB::getQueryLog())->toBe([]);
+
+        app()->instance('request', Request::create('http://shop.example.test/de'));
+        $closed = (string) new ReflectionMethod(ServeStaticMaintenancePage::class, 'lockdownFallbackResponse')->invoke(resolve(ServeStaticMaintenancePage::class))->getContent();
+
+        expect($closed)->toContain('lang="de-DE"')->and(englishLeftIn($closed))->toBe([]);
+    } finally {
+        DB::disableQueryLog();
+        $before === null ? File::delete($manifest->path()) : File::put($manifest->path(), $before);
+    }
+});
 
 it("gives a new site's own pages their words in the language of the site, whoever creates it", function (): void {
     app()->setLocale('en');

@@ -23,9 +23,13 @@ use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Illuminate\Validation\Rules\Exists;
 use Illuminate\Validation\Rules\Unique;
+use Locale;
+use ResourceBundle;
 
 class DefaultLanguageConfigurator implements ConfiguratorInterface
 {
@@ -83,6 +87,25 @@ class DefaultLanguageConfigurator implements ConfiguratorInterface
             });
     }
 
+    /** The locale a language code most likely stands for, or null where more than one country is as likely. */
+    private function usualLocale(string $code): ?string
+    {
+        $code = (string) Locale::canonicalize(trim($code));
+
+        if ($code === 'en') {
+            return 'en_GB';
+        }
+
+        if (preg_match('/\A[a-z]{2,3}_[A-Z]{2}\z/', $code) === 1) {
+            return $code;
+        }
+
+        $known = array_values(preg_grep('/\A' . preg_quote($code, '/') . '_[A-Z]{2}\z/', ResourceBundle::getLocales('') ?: []) ?: []);
+        $own = $code . '_' . strtoupper($code);
+
+        return in_array($own, $known, true) ? $own : (count($known) === 1 ? $known[0] : null);
+    }
+
     /** @return array<int, mixed> */
     private function getFormSchema(Schema $schema): array
     {
@@ -102,6 +125,13 @@ class DefaultLanguageConfigurator implements ConfiguratorInterface
                         ->helperText(__('capell-admin::generic.iso_639_1'))
                         ->required()
                         ->maxLength(12)
+                        ->live(onBlur: true)
+                        ->afterStateUpdated(function (?string $state, ?string $old, Get $get, Set $set): void {
+                            // What somebody typed stays; what was filled in for the code before follows the new one.
+                            if (blank($get('locale')) || $get('locale') === $this->usualLocale((string) $old)) {
+                                $set('locale', $this->usualLocale((string) $state));
+                            }
+                        })
                         ->unique(
                             table: Language::class,
                             ignoreRecord: $schema->getOperation() !== 'replicate',

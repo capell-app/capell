@@ -147,6 +147,7 @@ it('generates static error html per status and updates the manifests', function 
         ->and($branding['scheme'])->toBe('https')
         ->and($branding['port'])->toBeNull()
         ->and($branding['path'])->toBe('/docs')
+        ->and($branding['locale'])->toBe($language->locale)
         ->and($branding['logo_url'])->toBeString()
         ->and($branding['copy'])->toHaveKey('500')
         ->and($fallback['hosts'])->toBeEmpty()

@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Capell\Frontend\Http\Middleware;
 
-use Capell\Core\Support\Locale\HtmlLanguageAttribute;
 use Capell\Core\Support\Security\LockdownStore;
 use Capell\Frontend\Actions\UpgradeMaintenanceManifestRoutingAction;
 use Capell\Frontend\Contracts\StaticMaintenancePageStore;
+use Capell\Frontend\Support\Error\ErrorPageLanguage;
 use Capell\Frontend\Support\Maintenance\MaintenanceManifestStore;
 use Capell\Frontend\Support\Static\StaticPageDomainMatcher;
 use Closure;
@@ -211,11 +211,11 @@ final class ServeStaticMaintenancePage extends PreventRequestsDuringMaintenance
 
     private function lockdownFallbackResponse(): Response
     {
-        $title = (string) __('capell-frontend::errors.service_unavailable_title');
-        $body = (string) __('capell-frontend::errors.service_unavailable_body');
+        $title = (string) __('capell-frontend::errors.service_unavailable_title', [], ErrorPageLanguage::locale());
+        $body = (string) __('capell-frontend::errors.service_unavailable_body', [], ErrorPageLanguage::locale());
 
         return response(
-            '<!doctype html><html lang="' . e(HtmlLanguageAttribute::current())
+            '<!doctype html><html lang="' . e(ErrorPageLanguage::htmlLanguage())
                 . '"><head><meta charset="utf-8"><title>' . e($title)
                 . '</title></head><body><main><h1>' . e($title)
                 . '</h1><p>' . e($body) . '</p></main></body></html>',
