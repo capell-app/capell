@@ -9,6 +9,7 @@ use Capell\Admin\Filament\Components\Forms\ScheduleDateTimePicker;
 use Capell\Admin\Support\Notifications\BulkOutcomeTitle;
 use Capell\Admin\Support\Publishing\PublicationSkipReason;
 use Capell\Admin\Support\Publishing\ScheduleTime;
+use Capell\Admin\Support\Publishing\SetupAdviceWarning;
 use Capell\Core\Enums\Publishing\PublicationTransition;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
@@ -44,7 +45,7 @@ class BulkSchedulePagesBulkAction extends BulkAction
             ->color('warning')
             ->requiresConfirmation()
             ->modalHeading(__('capell-admin::bulk_actions.schedule_pages_heading'))
-            ->modalDescription(__('capell-admin::bulk_actions.schedule_pages_description'))
+            ->modalDescription(fn (Collection $records): string => SetupAdviceWarning::before(SetupAdviceWarning::forMany($records), (string) __('capell-admin::bulk_actions.schedule_pages_description')))
             ->schema(fn (Collection $records): array => [
                 ScheduleDateTimePicker::make('publish_at')
                     ->label(__('capell-admin::bulk_actions.schedule_pages_publish_at'))

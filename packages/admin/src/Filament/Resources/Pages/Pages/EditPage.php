@@ -100,6 +100,7 @@ use Capell\Admin\Support\Pages\VisitorAccess;
 use Capell\Admin\Support\PageUrlPresenter;
 use Capell\Admin\Support\Publishing\PagesWaitingForReview;
 use Capell\Admin\Support\Publishing\ScheduleTime;
+use Capell\Admin\Support\Publishing\SetupAdviceWarning;
 use Capell\Admin\Support\Schemas\AdminSchemaExtensionPipeline;
 use Capell\Core\Actions\EditorScratchDrafts\SaveEditorScratchDraftAction;
 use Capell\Core\Actions\GetEditPageResourceUrlAction;
@@ -1976,6 +1977,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             ->icon('heroicon-m-calendar')
             ->visible(fn (): bool => $this->canChangePublication()
                 && ! $this->publishView()->isLive())
+            ->modalDescription(fn (): ?string => $this->setupAdviceWarning())
             ->fillForm(fn (): array => ['publish_at' => $this->publishView()->goesLiveAt?->toDateTimeString()])
             ->schema([
                 ScheduleDateTimePicker::make('publish_at')
@@ -3343,14 +3345,15 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         $action
             ->modalHidden(fn (): bool => ! $this->saveAffectsOtherContent() && $this->pagesPublishedWithDraft() === [] && (! $confirmsPublish || ! $this->needsPublishing()))
             ->modalHeading(fn (): string => $this->saveAffectsOtherContent() || $this->pagesPublishedWithDraft() !== [] ? __('capell-admin::impact.heading') : __('capell-admin::impact.publish_heading'))
-            ->modalDescription(function (): string {
+            ->modalDescription(function () use ($confirmsPublish): string {
                 $pages = $this->pagesPublishedWithDraft();
+                $advice = $confirmsPublish && $this->needsPublishing() ? $this->setupAdviceWarning() : null;
 
-                return match (true) {
+                return SetupAdviceWarning::before($advice, (string) match (true) {
                     $pages !== [] => __('capell-admin::page_drafts.other_pages', ['pages' => implode(', ', $pages)]),
                     $this->saveAffectsOtherContent() => __('capell-admin::impact.description'),
                     default => __('capell-admin::impact.publish_description'),
-                };
+                });
             })
             ->modalContent(function (): ?ViewContract {
                 if (! $this->saveAffectsOtherContent()) {
@@ -3365,6 +3368,12 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             ->modalSubmitActionLabel(fn (): string => $this->saveAffectsOtherContent() ? __('capell-admin::impact.confirm') : __('capell-admin::button.publish'));
 
         return $action;
+    }
+
+    /** Reads the form, not the stored page, because Publish saves first. */
+    private function setupAdviceWarning(): ?string
+    {
+        return SetupAdviceWarning::for($this->record, is_array($this->data) ? $this->data['translations'] ?? [] : null);
     }
 
     private function isContentBlocksConversionHeaderAction(Action $action): bool
