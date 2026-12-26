@@ -6,6 +6,7 @@ namespace Capell\Admin\Actions;
 
 use BezhanSalleh\FilamentShield\Support\Utils;
 use Capell\Admin\Enums\RolePreset;
+use Capell\Admin\Support\Permissions\RoleChangeHistory;
 use Capell\Core\Data\Permissions\AddedExtensionsData;
 use Capell\Core\Data\Permissions\PermissionData;
 use Capell\Core\Data\Permissions\PermissionSetData;
@@ -34,6 +35,9 @@ use Spatie\Permission\Contracts\Role;
  * the next sync. Each role grant is recorded too, so neither a role that existed
  * at the first grant nor one given it this way ever has it handed back.
  *
+ * Where nothing is recorded, the change log of the Roles screen decides: a permission taken
+ * from a role there is recorded and not given. See RoleChangeHistory.
+ *
  * When extensions are added, only those give anything, only what the site did not hold before, and only to Capell's
  * own default roles. A role an owner made is left alone even when the extension names it.
  *
@@ -44,6 +48,9 @@ class GrantDeclaredPermissionRolesAction
     use AsFake;
     use AsObject;
 
+    /** @var array<string, RoleChangeHistory> read once per run */
+    private array $histories = [];
+
     /**
      * @param  array<string, PermissionSetData>  $declared  package name => permissions, in package order
      * @param  AddedExtensionsData|null  $added  the extensions just added, or null to handle every package
@@ -51,18 +58,18 @@ class GrantDeclaredPermissionRolesAction
      */
     public function handle(array $declared, ?string $guardName = null, ?AddedExtensionsData $added = null): array
     {
+        $this->histories = [];
         $guard = $guardName ?? Utils::getFilamentAuthGuard();
         $table = TableName::resolve('admin_permission_default_grants');
         $owners = DB::table($table)->where('guard_name', $guard)->pluck('package', 'permission')->all();
         $grantedAt = DB::table($table)->where('guard_name', $guard)->pluck('granted_at', 'permission')->all();
+        $createdAt = Utils::getPermissionModel()::query()->where('guard_name', $guard)->get()->pluck('created_at', 'name')->all();
         $roles = [];
         $gained = [];
-        $createdAt = [];
 
         if ($added instanceof AddedExtensionsData) {
             $owners += $added->ownedByOthers($declared);
             $declared = array_filter($declared, $added->has(...), ARRAY_FILTER_USE_KEY);
-            $createdAt = Utils::getPermissionModel()::query()->where('guard_name', $guard)->get()->pluck('created_at', 'name')->all();
         }
 
         foreach ($declared as $package => $set) {
@@ -81,7 +88,7 @@ class GrantDeclaredPermissionRolesAction
                     }
 
                     if (! $added instanceof AddedExtensionsData) {
-                        $this->grantToRolesCreatedSince($permission, $guard, $grantedAt[$permission->key] ?? null, $roles);
+                        $this->grantToRolesCreatedSince($permission, $guard, $grantedAt[$permission->key] ?? null, $createdAt[$permission->key] ?? null, $roles);
                     }
 
                     continue;
@@ -90,6 +97,7 @@ class GrantDeclaredPermissionRolesAction
                 $given = $this->grant(
                     $permission,
                     $guard,
+                    $createdAt[$permission->key] ?? null,
                     $roles,
                     defaultRolesOnly: $added instanceof AddedExtensionsData,
                     recordOnly: $added instanceof AddedExtensionsData && $added->heldBefore($package, $createdAt[$permission->key] ?? null),
@@ -116,7 +124,7 @@ class GrantDeclaredPermissionRolesAction
      * @param  array<string, Role|null>  $roles
      * @return list<string> the default roles that gained the permission
      */
-    private function grant(PermissionData $permission, string $guard, array &$roles, bool $defaultRolesOnly, bool $recordOnly): array
+    private function grant(PermissionData $permission, string $guard, mixed $createdAt, array &$roles, bool $defaultRolesOnly, bool $recordOnly): array
     {
         $gained = [];
 
@@ -139,7 +147,7 @@ class GrantDeclaredPermissionRolesAction
                 continue;
             }
 
-            if (! $recordOnly && ! $role->hasPermissionTo($permission->key, $guard)) {
+            if (! $recordOnly && ! $role->hasPermissionTo($permission->key, $guard) && ! $this->history($role)->keepsAway($permission->key, $createdAt)) {
                 $role->givePermissionTo($permission->key);
 
                 if ($preset instanceof RolePreset) {
@@ -156,11 +164,12 @@ class GrantDeclaredPermissionRolesAction
     /**
      * Gives an already-granted permission to each default role created after that first grant and not
      * given it since. A role that existed at the first grant is left alone, so a permission an
-     * administrator removed from it is never handed back.
+     * administrator removed from it is never handed back. What the earlier Roles screen dropped
+     * by itself, without a tick box, is given back once.
      *
      * @param  array<string, Role|null>  $roles
      */
-    private function grantToRolesCreatedSince(PermissionData $permission, string $guard, mixed $firstGrantedAt, array &$roles): void
+    private function grantToRolesCreatedSince(PermissionData $permission, string $guard, mixed $firstGrantedAt, mixed $permissionCreatedAt, array &$roles): void
     {
         if ($permission->defaultRoles === [] || ! is_string($firstGrantedAt) || ! Schema::hasTable(TableName::resolve('admin_permission_default_role_grants'))) {
             return;
@@ -189,20 +198,28 @@ class GrantDeclaredPermissionRolesAction
                 continue;
             }
 
-            if (! $createdAt instanceof DateTimeInterface) {
-                continue;
+            // A role from before the first grant had its turn then, unless the earlier Roles screen dropped it by itself.
+            if (! $this->history($role)->droppedByItself($permission->key)) {
+                if (! $createdAt instanceof DateTimeInterface) {
+                    continue;
+                }
+
+                if (Date::parse($firstGrantedAt)->greaterThanOrEqualTo($createdAt)) {
+                    continue;
+                }
             }
 
-            if (Date::parse($firstGrantedAt)->greaterThanOrEqualTo($createdAt)) {
-                continue;
-            }
-
-            if (! $role->hasPermissionTo($permission->key, $guard)) {
+            if (! $role->hasPermissionTo($permission->key, $guard) && ! $this->history($role)->keepsAway($permission->key, $permissionCreatedAt)) {
                 $role->givePermissionTo($permission->key);
             }
 
             $this->recordRoleGrant($permission->key, $guard, $roleName);
         }
+    }
+
+    private function history(Role $role): RoleChangeHistory
+    {
+        return $this->histories[(string) $role->getKey()] ??= RoleChangeHistory::of($role);
     }
 
     /** The role every site shares, never a role of the same name made for one site. */
