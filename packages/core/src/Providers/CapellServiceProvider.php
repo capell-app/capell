@@ -186,6 +186,7 @@ use Capell\Core\Octane\Resettable;
 use Capell\Core\Settings\CoreSettings;
 use Capell\Core\Support\Activity\ActivityMaintenanceLock;
 use Capell\Core\Support\Activity\DefaultActivitySettingsReader;
+use Capell\Core\Support\Assets\FinishedStylesheetRegistry;
 use Capell\Core\Support\Assets\VendorAssetConditionRegistry;
 use Capell\Core\Support\Backup\DatabaseBackupDriverRegistry;
 use Capell\Core\Support\Backup\Drivers\MySqlDatabaseBackupDriver;
@@ -432,6 +433,7 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
         $this->app->singleton(TableName::class);
         $this->app->singleton(MigrationRootRegistry::class);
         $this->app->singleton(ComponentRegistry::class);
+        $this->app->singleton(FinishedStylesheetRegistry::class);
         $this->app->singleton(ExtensionQuarantineGate::class);
         $this->app->tag([ExtensionQuarantineGate::class], Resettable::TAG);
         $this->app->alias(CapellCoreManager::class, 'capell-admin');

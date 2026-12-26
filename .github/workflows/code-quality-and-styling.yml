@@ -223,6 +223,10 @@ jobs:
       - name: Check foundation packages require sibling releases that contain the classes they use
         run: php scripts/check-sibling-floor-constraints.php
 
+      # Sites without Node.js serve these files as they are, so a changed view or style must reach them.
+      - name: Check the finished styles are what their source makes
+        run: node scripts/build-finished-styles.mjs --check
+
       - name: Check queue contract
         run: composer run check:queue-contract
 

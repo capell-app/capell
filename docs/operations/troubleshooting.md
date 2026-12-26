@@ -199,6 +199,8 @@ npm run build
 
 When preparation has not already completed, explicitly run `php artisan capell:frontend-after-install --apply --no-interaction`. This applies registered dependencies and builds assets; without `--apply`, non-interactive use is report-only. A completed setup/doctor handoff alone does not verify built assets.
 
+Without Node.js, `php artisan capell:frontend-after-install --apply` puts the finished styles that come with Capell in `public/build` instead. It never replaces a build the site made itself: it then stops and asks you to build where Node.js is installed. The finished styles cover Capell's own packages. CSS classes that only your own templates or another developer's package use are missing until you build.
+
 ### Recover missing frontend CSS
 
 Use a writable build environment with Node.js 20.19+ or 22.12+ and the package manager selected by the application. First print the dependency and build plan without changing files:

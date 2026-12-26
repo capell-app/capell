@@ -19,6 +19,7 @@ use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Octane\Resettable;
+use Capell\Core\Support\Assets\FinishedStylesheetRegistry;
 use Capell\Core\Support\Extensions\ExtensionContributionReceiptContext;
 use Capell\Core\Support\Extensions\ExtensionContributionReceiptRegistry;
 use Capell\Core\Support\Extensions\ExtensionOrderingAudit;
@@ -749,6 +750,8 @@ final class FrontendServiceProvider extends AbstractPackageServiceProvider
 
     private function registerTailwindAssets(): self
     {
+        $this->app->make(FinishedStylesheetRegistry::class)->register('resources/css/capell/frontend.css', dirname(__DIR__, 2) . '/publishes/styles/frontend.css');
+
         CapellCore::registerVendorAsset(
             VendorAssetData::tailwindImport('resources/css/capell-frontend.css', self::$packageName),
         );

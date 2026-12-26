@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace Capell\Frontend\Actions;
 
+use Capell\Core\Actions\Assets\PlaceFinishedStylesAction;
 use Capell\Core\Actions\RuntimeRefresh\RestartQueueWorkersAction;
 use Capell\Core\Contracts\ProgressReporter;
+use Capell\Core\Support\Process\ProcessExecutionSupport;
 use Capell\Frontend\Data\Assets\FrontendDependencyPlanData;
+use Capell\Frontend\Enums\FrontendPackageManager;
 use Capell\Frontend\Exceptions\FrontendResourcePlanException;
 use Capell\Frontend\Support\Assets\PreviousViteBuild;
 use Illuminate\Filesystem\Filesystem;
@@ -26,7 +29,14 @@ final class ApplyFrontendInstallationAction
 
     public function handle(FrontendDependencyPlanData $plan, bool $development = false, ?ProgressReporter $reporter = null): void
     {
-        PrepareFrontendInstallationAction::run($plan, $reporter);
+        $canBuild = $development || ProcessExecutionSupport::hasExecutable($plan->manager->value);
+        // Its closing line asks for an npm build, which a machine without npm cannot run.
+        PrepareFrontendInstallationAction::run($plan, $canBuild ? $reporter : null);
+
+        if (! $canBuild && $this->useFinishedStyles($plan->manager, $reporter)) {
+            return;
+        }
+
         $installCommands = $plan->installCommands();
         foreach ($installCommands as $command) {
             $this->runCommand($command, $reporter, 'Capell remediation: resolve the dependency constraints reported above, then re-run the exact command from the plan.');
@@ -55,6 +65,21 @@ final class ApplyFrontendInstallationAction
         }
 
         $this->refreshStoredPages($reporter);
+    }
+
+    /** False when the packages bring no finished styles, or the site has a build of its own, which is left as it is. */
+    private function useFinishedStyles(FrontendPackageManager $manager, ?ProgressReporter $reporter): bool
+    {
+        if (! PlaceFinishedStylesAction::run()) {
+            $reporter?->report((string) __('capell-core::install.finished_styles.not_used', ['manager' => $manager->value]));
+
+            return false;
+        }
+
+        $reporter?->report((string) __('capell-core::install.finished_styles.used', ['manager' => $manager->value]));
+        $this->refreshStoredPages($reporter);
+
+        return true;
     }
 
     /** Stored pages name the previous build's files, so they are rendered again with the new ones. */

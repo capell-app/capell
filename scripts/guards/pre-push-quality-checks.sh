@@ -37,6 +37,11 @@ checks=(
     'php scripts/check-lang-spelling.php'
 )
 
+# The finished styles need Filament and Tailwind as locked; a checkout without them leaves this to the hosted job.
+if [ -d vendor/filament/filament ] && [ -x node_modules/.bin/tailwindcss ]; then
+    checks+=('node scripts/build-finished-styles.mjs --check')
+fi
+
 failed=()
 for check in "${checks[@]}"; do
     if ! output="$($check 2>&1)"; then

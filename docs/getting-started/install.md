@@ -15,8 +15,10 @@ Create a Laravel application with the free Capell 1.x CMS packages and sign in t
 | Laravel     | 13.x                                               |
 | Filament    | `^5.12.1`, installed by the selected Admin package |
 | Database    | MySQL 8+, MariaDB 10.5+, PostgreSQL 16+, or SQLite |
-| Node.js     | 20.19+ or 22.12+                                   |
+| Node.js     | Optional: 20.19+ or 22.12+                         |
 | Composer    | 2.7+                                               |
+
+You need Node.js only to [change a theme's own styles or scripts](#without-nodejs).
 
 Required PHP extensions: `fileinfo`, `intl`, `mbstring`, `openssl`, `curl`, `simplexml`, `PDO`, and either `gd` or `imagick`. Enable the PDO driver for the database you selected: `pdo_sqlite` for SQLite, `pdo_mysql` for MySQL or MariaDB, or `pdo_pgsql` for PostgreSQL.
 
@@ -32,7 +34,10 @@ Run this one command. It creates a Laravel application that uses SQLite, adds Ca
 composer create-project laravel/laravel capell-site && cd capell-site && composer require capell-app/capell && php artisan capell:install --open
 ```
 
-The install asks one question: your email. It then sets up everything else, including the frontend build.
+The install asks one question: your email. It then sets up everything else, including the site's styles.
+
+<a id="without-nodejs"></a>
+PHP and Composer are all it needs. Without Node.js, the site and its admin use the finished styles that come with Capell. They cover Capell's own themes and packages, and colours, fonts and logos you choose in Admin still apply. Install Node.js when you write CSS, JavaScript or templates of your own, then run `php artisan capell:frontend-after-install --apply` to build them.
 
 To use another database, or to stop between steps, run the parts yourself. Set `APP_URL` and the database, cache, session and queue values in `.env` before the last command:
 
