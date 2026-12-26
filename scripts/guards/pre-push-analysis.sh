@@ -42,9 +42,16 @@ if [ "${#files[@]}" -eq 0 ]; then
     exit 0
 fi
 
+# PHPStan reads a trait only inside the classes that use it, so those are analysed with it.
+changed_count="${#files[@]}"
+listed="$(scripts/guards/with-trait-users.py "${files[@]}")"
+files=()
+while IFS= read -r file; do files+=("$file"); done <<< "$listed"
+
 # Skip when the pre-commit analysis already passed every commit being pushed. A commit made
 # with --no-verify, rebased, amended or cherry-picked has no recorded tree and is analysed here.
-if scripts/guards/analysed-trees.sh covered "$base..HEAD"; then
+# The pre-commit analysis reads only the committed files, never the other classes that use a changed trait.
+if [ "${#files[@]}" -eq "$changed_count" ] && scripts/guards/analysed-trees.sh covered "$base..HEAD"; then
     echo "pre-push analysis: every commit in $base..HEAD was analysed cleanly at commit; skipping."
     exit 0
 fi
@@ -79,7 +86,7 @@ else
 fi
 export HEAVY_MAX_WAIT_SECONDS="${HEAVY_MAX_WAIT_SECONDS:-7200}"
 
-echo "pre-push analysis: PHPStan over ${#files[@]} changed file(s) vs $base"
+echo "pre-push analysis: PHPStan over $changed_count changed file(s) vs $base and $((${#files[@]} - changed_count)) using a changed trait"
 if ! ${heavy_wrap[@]+"${heavy_wrap[@]}"} composer analyze:diff -- "${files[@]}"; then
     echo "Refused push: the analysis failed (PHPStan errors, or its runtime could not start; read the output above). Fix the cause; do not bypass this hook." >&2
     exit 1

@@ -80,6 +80,8 @@ jobs:
         run: python3 -B tests/Shell/test_premerge_hint.py
       - name: Test that every PHP Quality check also runs before a push
         run: python3 -B tests/Shell/test_php_quality_local_parity.py
+      - name: Test that a changed trait is analysed with the classes that use it
+        run: python3 -B tests/Shell/test_with_trait_users.py
       - name: Test that changed-file Rector runs without PHP_BINARY
         run: bash tests/Shell/rector-changed-php-binary.sh
       - name: Test that changed-file Rector checks a branch that merged main in
@@ -277,6 +279,9 @@ jobs:
             echo "No changed PHP files for PHPStan."
             exit 0
           fi
+          # PHPStan reads a trait only inside the classes that use it, so those are analysed with it.
+          listed="$(scripts/guards/with-trait-users.py "${files[@]}")"
+          mapfile -t files <<< "$listed"
           composer analyze:diff -- "${files[@]}"
 
       - name: Run PHPStan
