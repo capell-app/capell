@@ -36,6 +36,7 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
 
 /** Exact file/method/origin exceptions; an unrelated query still fails closed. */
 final class SiteAccessQueryAllowList
@@ -446,12 +447,14 @@ final class SiteAccessQueryAllowList
                 'noSiteUserIdsQuery|' . Site::class . "::query()->select('id')",
             ],
             'packages/admin/src/Support/Users/HiddenRoles.php' => [
-                // Whether one person holds the sign-in role anywhere: role assignments only, never site content.
-                'heldAnywhereBy|' . DB::class . '::table((string) config(\'permission.table_names.model_has_roles\', \'model_has_roles\'))->whereIn(\'model_type\', array_values(array_unique([$person::class, $person->getMorphClass()])))->where(\'model_id\', $person->getKey())->whereIn(\'role_id\', ' . Role::class . "::query()->whereIn('name', self::names())->pluck('id')->all())->exists()",
+                // Whether the sign-in role lets one person in: role assignments only, never site content.
+                'letIn|' . DB::class . '::table((string) config(\'permission.table_names.model_has_roles\', \'model_has_roles\'))->whereIn(\'model_type\', array_values(array_unique([$person::class, $person->getMorphClass()])))->where(\'model_id\', $person->getKey())->whereIn(\'role_id\', ' . Role::class . "::query()->whereIn('name', self::names())->pluck('id')->all())->when(resolve(" . PermissionRegistrar::class . '::class)->teams, static fn(' . QueryBuilder::class . ' $query): ' . QueryBuilder::class . ' => $query->whereNull((string) config(\'permission.column_names.team_foreign_key\', \'team_id\')))->exists()',
             ],
+            // The registered admin pages of Capell and its extensions, read for the names of their permissions.
+            'packages/admin/src/Support/Permissions/CapellPermissionNames.php' => ['withExtensions|$surfaces->pages()'],
             'packages/admin/src/Support/Users/RolesHeldElsewhere.php' => [
                 // One person's assignments on sites the viewer's SiteAccess query does not return; read only for someone who sees every site.
-                'goneSiteRows|' . DB::class . '::table((string) config(\'permission.table_names.model_has_roles\', \'model_has_roles\'))->whereIn(\'model_type\', array_values(array_unique([$person::class, $person->getMorphClass()])))->where(\'model_id\', $person->getKey())->whereNotNull($team)->whereNotIn($team, ' . SiteAccess::class . '::forActor($viewer, acrossAssignedSites: true)->query(' . Site::class . "::class)->select('id')->toBase())",
+                'goneSiteRows|' . DB::class . '::table((string) config(\'permission.table_names.model_has_roles\', \'model_has_roles\'))->whereIn(\'model_type\', array_values(array_unique([$person::class, $person->getMorphClass()])))->where(\'model_id\', $person->getKey())->whereNotNull($team)->whereNotIn($team, $sites->clone()->select(\'id\')->toBase())->when($outsideCapell !== [], static fn(' . QueryBuilder::class . ' $rows): ' . QueryBuilder::class . ' => $rows->where(static fn(' . QueryBuilder::class . ' $row): ' . QueryBuilder::class . ' => $row->whereNotIn(\'role_id\', $outsideCapell)->orWhereIn($team, $sites->clone()->onlyTrashed()->select(\'id\')->toBase())))',
             ],
             'packages/admin/src/Support/Users/ListedRoles.php' => [
                 // Role assignments of the people the scoped Users list shows; the same method then keeps only the viewer's SiteAccess sites.

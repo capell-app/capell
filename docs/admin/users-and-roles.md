@@ -150,7 +150,7 @@ A super admin also has these buttons:
 
 - **Change role on all sites** gives them one role on every site they work on, in one step. The sites stay the same.
 - **Change role** beside a site changes that site only.
-- **Remove from all sites** and **Remove access** take them off. They no longer open those sites, and still sign in if they could before. Nothing they wrote is deleted.
+- **Remove from all sites** and **Remove access** take them off. They no longer open those sites, and still sign in if they could before, which the box says before you confirm. Nothing they wrote is deleted.
 
 The two "all sites" buttons also clear roles left on sites that are in the bin or deleted, so a site you bring back stays closed to them until you give access again. When roles are shared by every site, they clear the person's account-wide roles too, except **Super admin**.
 

@@ -50,7 +50,7 @@ final class SiteRoleActions
                 'sites' => self::siteNames(self::roles($person)->sites),
             ]))
             ->fillForm(fn (): array => ['role_id' => self::sharedRoleId(self::roles($person)->sites), 'confirmed' => self::roles($person)->fingerprint()])
-            ->schema([Hidden::make('confirmed'), self::takesAwayNotice($person), self::roleField(fn (): ?int => null)])
+            ->schema([Hidden::make('confirmed'), self::takesAwayNotice($person), self::letsInNotice($person), self::roleField(fn (): ?int => null)])
             ->action(fn (array $data) => self::applyToAll($person, (int) $data['role_id'], (string) $data['confirmed']));
     }
 
@@ -70,6 +70,7 @@ final class SiteRoleActions
             ->fillForm(fn (array $arguments): array => ['role_id' => self::sharedRoleId(array_filter([self::site($person, $arguments)]))])
             ->schema(fn (array $arguments): array => [
                 self::warning(fn (): ?string => self::roles($person)->stillCountsNotice((int) ($arguments['site'] ?? 0))),
+                self::letsInNotice($person),
                 self::roleField(fn (): ?int => self::site($person, $arguments)?->siteId),
             ])
             ->action(fn (array $data, array $arguments) => self::apply($person, self::requestedSite($arguments), (int) $data['role_id']));
@@ -96,10 +97,7 @@ final class SiteRoleActions
                 ...self::name($person),
                 'site' => (string) self::site($person, $arguments)?->siteName,
             ]))
-            ->modalDescription(fn (array $arguments): string => (string) __('capell-admin::site_permissions.person.remove_one_description', [
-                ...self::name($person),
-                'site' => (string) self::site($person, $arguments)?->siteName,
-            ]))
+            ->modalDescription(fn (array $arguments): string => self::removeOneDescription($person, $arguments))
             ->action(fn (array $arguments) => self::apply($person, self::requestedSite($arguments), null));
     }
 
@@ -138,7 +136,7 @@ final class SiteRoleActions
             ->required();
     }
 
-    /** What else a change to all sites takes away, named before anyone confirms it. */
+    /** What else a change to all sites takes away or leaves, named before anyone confirms it. */
     private static function takesAwayNotice(Model $person): Callout
     {
         return self::warning(function () use ($person): string {
@@ -147,8 +145,17 @@ final class SiteRoleActions
             return implode(' ', array_filter([
                 $elsewhere->accountWide === [] ? null : (string) __('capell-admin::site_permissions.person.takes_away_account_wide', ['roles' => RoleLabel::sentence(array_values($elsewhere->accountWide))]),
                 $elsewhere->onGoneSites === [] ? null : (string) __('capell-admin::site_permissions.person.takes_away_gone_sites'),
+                $elsewhere->outsideCapell === [] ? null : (string) __('capell-admin::site_permissions.person.keeps_other_roles', ['roles' => RoleLabel::sentence(array_values($elsewhere->outsideCapell))]),
             ]));
         });
+    }
+
+    /** A role that works in the admin lets its holder sign in, so the box says when that is new. */
+    private static function letsInNotice(Model $person): Callout
+    {
+        return self::warning(fn (): ?string => self::roles($person)->superAdmin || HiddenRoles::letIn($person)
+            ? null
+            : (string) __('capell-admin::site_permissions.person.lets_in'));
     }
 
     /** @param  Closure(): ?string  $text */
@@ -166,8 +173,21 @@ final class SiteRoleActions
 
         return implode(' ', array_filter([
             $sites === [] ? null : (string) __('capell-admin::site_permissions.person.remove_all_description', [...self::name($person), 'sites' => self::siteNames($sites)]),
-            HiddenRoles::heldAnywhereBy($person) ? (string) __('capell-admin::site_permissions.person.can_still_sign_in') : null,
+            HiddenRoles::letIn($person) ? (string) __('capell-admin::site_permissions.person.can_still_sign_in') : null,
             (string) __('capell-admin::site_permissions.person.nothing_deleted'),
+        ]));
+    }
+
+    /** @param  array<string, mixed>  $arguments */
+    private static function removeOneDescription(Model $person, array $arguments): string
+    {
+        $signsIn = count(self::roles($person)->sites) > 1
+            ? 'capell-admin::site_permissions.person.can_still_sign_in_for_others'
+            : 'capell-admin::site_permissions.person.can_still_sign_in';
+
+        return implode(' ', array_filter([
+            (string) __('capell-admin::site_permissions.person.remove_one_description', [...self::name($person), 'site' => (string) self::site($person, $arguments)?->siteName]),
+            HiddenRoles::letIn($person) ? (string) __($signsIn) : null,
         ]));
     }
 
@@ -224,7 +244,9 @@ final class SiteRoleActions
             return true;
         }
 
-        return ChangeUserSiteAccessAction::allows(auth()->user(), $person) && self::roles($person)->elsewhere->onGoneSites !== [];
+        $roles = self::roles($person);
+
+        return ChangeUserSiteAccessAction::allows(auth()->user(), $person) && ! $roles->superAdmin && $roles->elsewhere->onGoneSites !== [];
     }
 
     private static function roles(Model $person): PersonSiteRoles

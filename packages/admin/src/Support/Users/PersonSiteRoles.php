@@ -21,7 +21,7 @@ final readonly class PersonSiteRoles
 {
     /** @param  list<PersonSiteRolesData>  $sites */
     private function __construct(
-        private bool $superAdmin,
+        public bool $superAdmin,
         private bool $seesEverySite,
         private int $siteCount,
         public array $sites,
