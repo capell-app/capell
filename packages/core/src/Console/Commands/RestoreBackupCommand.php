@@ -45,8 +45,9 @@ final class RestoreBackupCommand extends Command
         }
 
         $codeIsNewer = $result->doctorStatus === BackupRestoreResultData::CODE_IS_NEWER;
+        $filesAreWaiting = $result->doctorStatus === BackupRestoreResultData::FILES_ARE_WAITING;
 
-        $this->components->info($codeIsNewer ? (string) __('capell-core::backup.restore_data_is_back', ['snapshot' => $result->snapshotId]) : 'Scratch restore verified: ' . $result->snapshotId);
+        $this->components->info($codeIsNewer || $filesAreWaiting ? (string) __('capell-core::backup.restore_data_is_back', ['snapshot' => $result->snapshotId]) : 'Scratch restore verified: ' . $result->snapshotId);
         $this->components->twoColumnDetail('Scratch database', $result->database);
         $this->components->twoColumnDetail('Media files', number_format($result->mediaFiles));
 
@@ -61,6 +62,19 @@ final class RestoreBackupCommand extends Command
                 (string) __('capell-core::backup.restore_next_upgrade'),
                 (string) __('capell-core::backup.restore_next_go_back'),
             ]);
+        }
+
+        if ($filesAreWaiting) {
+            $this->components->warn((string) __('capell-core::backup.restore_files_are_waiting'));
+            $this->components->bulletList([
+                (string) __('capell-core::backup.restore_next_delete_files'),
+                (string) __('capell-core::backup.restore_next_run_files'),
+            ]);
+        }
+
+        if ($codeIsNewer || $filesAreWaiting) {
+            // A plain line, because the components shorten a path, and SQLite needs the whole one.
+            $this->line('DB_DATABASE=' . $result->database);
         }
 
         if ($result->checksAfterUpgrade !== []) {

@@ -12,6 +12,9 @@ final class BackupRestoreResultData extends Data
     /** The data is back, and the installed code has migrations it has not run. */
     public const string CODE_IS_NEWER = 'code_is_newer';
 
+    /** The data is back and the versions are those of the backup, but migration files wait that it has not run. */
+    public const string FILES_ARE_WAITING = 'files_are_waiting';
+
     public function __construct(
         public string $snapshotId,
         public string $database,
