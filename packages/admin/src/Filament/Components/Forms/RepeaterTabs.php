@@ -177,6 +177,22 @@ class RepeaterTabs extends Repeater
         ];
     }
 
+    /** A button beside the notice of one tab, for what that notice asks for. */
+    public function getTabAction(string|int $itemKey): ?Action
+    {
+        return null;
+    }
+
+    /**
+     * Tabs that are expected and not there yet, offered under the others.
+     *
+     * @return array<array-key, array<string, mixed>>
+     */
+    public function getMissingItems(): array
+    {
+        return [];
+    }
+
     /**
      * @param  array<string, mixed>  $arguments
      * @return array<string, mixed>

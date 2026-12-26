@@ -88,19 +88,19 @@ Each non-default language tab carries a badge. The default language never has on
 | **Complete**            | green          | Every tracked field is filled and the default language has not been edited since you last saved |
 | **Copied from default** | grey           | Every tracked field still matches the default language exactly — almost certainly untranslated  |
 | `72%`                   | blue/amber/red | That proportion of tracked fields is filled compared with the default language                  |
-| **May be outdated**     | amber          | The default language was edited after this translation was last saved                           |
+| **Needs another look**  | amber          | The default language was edited after this translation was last saved or checked                |
 
-### The staleness badge is deliberately coarse
+### Needs another look
 
-**May be outdated** means one thing only: the default-language translation row has a newer `updated_at` than this one.
+**Needs another look** means that the text in the site's default language changed after this translation was last saved or checked. The notice under the tab names the parts that changed. A translation saved before Capell kept track of single parts is compared by the time it was saved, and the notice then names no part.
 
-It cannot tell you which field changed, and it does not try. Page content is stored as **one JSON document per language**. There are no per-field timestamps to compare. Any edit to the default language — a typo fix in one paragraph, a changed image caption — updates the whole document, and therefore flags _every other language_ on that page as possibly outdated.
-
-So the badge is a prompt to look, not a verdict. Expect false alarms after small edits. The alternative would be to say nothing when content really has diverged, which is worse.
+Saving the translation clears it. When the translation is right as it is, choose **I have checked it**: a box shows the changed parts beside what this language says now, and **It is right as it is** clears the notice without touching the text. That counts for exactly the version shown in the box. If the default language changes while the box is open, or later, the notice stays or comes back.
 
 ## Finding what still needs work
 
-Two tools help you work through a backlog.
+Three tools help you work through a backlog.
+
+**The Languages column.** On **Admin → Pages**, switch on the **Languages** column. It shows a flag for each language of the page's site: plain when it is done, with an amber ring when it is incomplete, copied or needs another look, and faded with a dashed line when the page is missing in that language. Point at a flag to read its state. The edit page names the missing languages under the tabs, each with a button that adds it.
 
 **The untranslated filter.** On **Admin → Pages**, the **Untranslated into** filter takes a language and shows pages that have no usable translation for it — either no translation row at all, or a row with both an empty title and empty content.
 

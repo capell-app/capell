@@ -17,6 +17,8 @@ use Capell\Admin\Support\Filament\RawState;
 use Capell\Admin\Support\Filament\RecoverableSchemaComponents;
 use Capell\Admin\Support\Filament\RestoredUploads;
 use Capell\Admin\Support\Loader\LanguageLoader;
+use Capell\Core\Actions\Content\ExtractTextContentAction;
+use Capell\Core\Actions\Translations\AcknowledgeTranslationSourceAction;
 use Capell\Core\Actions\Translations\ResolveChangedSourceFieldsAction;
 use Capell\Core\Enums\ContentStructure;
 use Capell\Core\Models\Blueprint;
@@ -29,15 +31,21 @@ use Capell\Core\Models\Translation;
 use Capell\Core\Support\CapellCoreHelper;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Capell\Core\Support\TableName;
+use Capell\Core\Support\Translations\ReferenceTranslation;
 use Closure;
 use DateTimeInterface;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Field;
+use Filament\Forms\Components\Hidden;
+use Filament\Notifications\Notification;
 use Filament\Schemas\Schema;
+use Filament\Support\Enums\Size;
+use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Override;
 use RuntimeException;
@@ -162,7 +170,66 @@ class TranslationsRepeater extends RepeaterTabs
 
                 return $this->flagIcon($language);
             })
-            ->contained();
+            ->contained()
+            ->registerActions([
+                fn (self $component): Action => $component->checkedAction(),
+            ]);
+    }
+
+    #[Override]
+    public function getTabAction(string|int $itemKey): ?Action
+    {
+        $record = $this->savedTranslation($itemKey);
+
+        if (! $record instanceof Translation || $this->outdatedFieldsAgainstDefault($record, $this->resolveDefaultTranslation($record)) === []) {
+            return null;
+        }
+
+        $action = $this->getAction('markChecked');
+
+        return $action instanceof Action && $action->isVisible() ? (clone $action)->arguments(['item' => $itemKey]) : null;
+    }
+
+    /**
+     * "I have checked it": shows what changed in the default language beside this language, and records that the
+     * translation is right as it is. What the person confirms is the version shown when the box was opened.
+     */
+    public function checkedAction(): Action
+    {
+        return Action::make('markChecked')
+            ->label(__('capell-admin::translation_review.open'))
+            ->icon('heroicon-m-check')
+            ->color('warning')
+            ->size(Size::Small)
+            ->outlined()
+            ->visible(fn (self $component): bool => ! $component->isDisabled())
+            ->authorize(static fn (self $component): bool => $component->getRecord() instanceof Model && Gate::allows('update', $component->getRecord()))
+            ->modalHeading(fn (self $component, array $arguments): string => __('capell-admin::translation_review.heading', $component->reviewedLanguages($arguments)))
+            ->modalDescription(fn (self $component, array $arguments): string => __('capell-admin::translation_review.description', $component->reviewedLanguages($arguments)))
+            ->modalContent(fn (self $component, array $arguments): ?View => $component->changedSourceView($arguments))
+            ->modalSubmitActionLabel(__('capell-admin::translation_review.confirm'))
+            ->schema([Hidden::make('source_version')])
+            ->fillForm(function (self $component, array $arguments): array {
+                $record = $component->savedTranslation($arguments['item'] ?? '');
+                $source = $record instanceof Translation ? $component->resolveDefaultTranslation($record) : null;
+
+                return ['source_version' => $source instanceof Translation ? AcknowledgeTranslationSourceAction::version($source) : ''];
+            })
+            ->action(function (self $component, array $arguments, array $data): void {
+                $record = $component->savedTranslation($arguments['item'] ?? '');
+                $languages = $component->reviewedLanguages($arguments);
+
+                if ($record instanceof Translation && AcknowledgeTranslationSourceAction::run($record, (string) ($data['source_version'] ?? ''))) {
+                    Notification::make()->success()->title(__('capell-admin::translation_review.checked', $languages))->send();
+
+                    return;
+                }
+
+                Notification::make()->warning()
+                    ->title(__('capell-admin::translation_review.changed_meanwhile', $languages))
+                    ->body(__('capell-admin::translation_review.changed_meanwhile_body'))
+                    ->send();
+            });
     }
 
     /**
@@ -361,7 +428,10 @@ class TranslationsRepeater extends RepeaterTabs
      */
     public function resolveItemBadge(Translation $record, array $keys): ?array
     {
-        if ($record->language->isDefault()) {
+        $defaultTranslation = $this->resolveDefaultTranslation($record);
+
+        // The language the others are measured against has nothing to catch up with.
+        if ($defaultTranslation?->is($record) ?? $record->language->isDefault()) {
             return null;
         }
 
@@ -372,7 +442,6 @@ class TranslationsRepeater extends RepeaterTabs
             return null;
         }
 
-        $defaultTranslation = $this->resolveDefaultTranslation($record);
         $outdatedFields = $this->outdatedFieldsAgainstDefault($record, $defaultTranslation);
         $isOutdated = $outdatedFields !== [];
 
@@ -648,21 +717,91 @@ class TranslationsRepeater extends RepeaterTabs
         $item->model($translation)->saveRelationships();
     }
 
+    private function savedTranslation(string|int $itemKey): ?Translation
+    {
+        $record = $this->getRelationship() === null ? null : $this->getCachedExistingRecords()->get($itemKey);
+
+        return $record instanceof Translation ? $record : null;
+    }
+
+    /**
+     * @param  array<string, mixed>  $arguments
+     * @return array{language: string, source: string}
+     */
+    private function reviewedLanguages(array $arguments): array
+    {
+        $record = $this->savedTranslation($arguments['item'] ?? '');
+        $source = $record instanceof Translation ? $this->resolveDefaultTranslation($record) : null;
+
+        $source?->loadMissing('language');
+
+        return ['language' => (string) $record?->language->name, 'source' => (string) $source?->language->name];
+    }
+
+    /** @param  array<string, mixed>  $arguments */
+    private function changedSourceView(array $arguments): ?View
+    {
+        $record = $this->savedTranslation($arguments['item'] ?? '');
+        $source = $record instanceof Translation ? $this->resolveDefaultTranslation($record) : null;
+
+        if (! $record instanceof Translation || ! $source instanceof Translation) {
+            return null;
+        }
+
+        $source->loadMissing('language');
+
+        // A translation saved before single fields were tracked does not say what changed: show the words.
+        $fields = $this->outdatedFieldsAgainstDefault($record, $source) ?? ['title', 'content'];
+
+        return view('capell-admin::components.translations.changed-source', [
+            'sourceName' => $source->language->name,
+            'sourceDirection' => $source->language->direction(),
+            'translationName' => $record->language->name,
+            'translationDirection' => $record->language->direction(),
+            'parts' => array_map(fn (string $field): array => [
+                'label' => $this->fieldLabel($field),
+                'source' => $this->fieldText($source, $field),
+                'translation' => $this->fieldText($record, $field),
+            ], $fields),
+        ]);
+    }
+
+    private function fieldText(Translation $translation, string $field): string
+    {
+        $value = $translation->getAttribute(Str::before($field, '.'));
+
+        if (str_contains($field, '.')) {
+            $key = Str::after($field, '.');
+            $value = is_string($value) ? json_decode($value, true) : $value;
+            $value = is_array($value) ? ($value[$key] ?? null) : null;
+        }
+
+        return is_string($value) || is_array($value)
+            ? ExtractTextContentAction::run($value, 600, decode: true, withoutSettings: is_array($value))
+            : '';
+    }
+
+    private function fieldLabel(string $field): string
+    {
+        return $field === 'title'
+            ? (string) __('capell-admin::generic.translation_field_title')
+            : Str::headline(Str::after($field, '.'));
+    }
+
     private function resolveDefaultTranslation(Translation $record): ?Translation
     {
         $record->loadMissing('translatable');
 
         $translatable = $record->getRelation('translatable');
 
-        if (! $translatable instanceof TranslatableContract) {
+        if (! $translatable instanceof Model || ! $translatable instanceof TranslatableContract) {
             return null;
         }
 
-        $defaultTranslation = SiteAccess::current()->scope($translatable->translations()->getQuery())
-            ->whereRelation('language', 'default', true)
-            ->first();
-
-        return $defaultTranslation instanceof Translation ? $defaultTranslation : null;
+        return ReferenceTranslation::find(
+            SiteAccess::current()->scope($translatable->translations()->getQuery()),
+            ReferenceTranslation::siteLanguageId($translatable),
+        );
     }
 
     /**
@@ -701,12 +840,7 @@ class TranslationsRepeater extends RepeaterTabs
             return (string) __('capell-admin::generic.translation_outdated_info');
         }
 
-        $labels = array_map(
-            static fn (string $field): string => $field === 'title'
-                ? (string) __('capell-admin::generic.translation_field_title')
-                : Str::headline(Str::after($field, '.')),
-            $outdatedFields,
-        );
+        $labels = array_map($this->fieldLabel(...), $outdatedFields);
 
         return (string) __('capell-admin::generic.translation_outdated_fields_info', ['fields' => implode(', ', $labels)]);
     }

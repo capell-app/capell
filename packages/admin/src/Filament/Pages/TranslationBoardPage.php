@@ -135,7 +135,7 @@ final class TranslationBoardPage extends Page
             ->map(static fn (Language $language): TranslationBoardLanguageData => new TranslationBoardLanguageData(
                 id: (int) $language->getKey(),
                 name: (string) $language->name,
-                isDefault: (bool) $language->getAttribute('default'),
+                isDefault: (int) $language->getKey() === (int) $site->language_id,
             ))
             ->all());
     }
