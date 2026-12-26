@@ -226,3 +226,8 @@ it('says nothing about a quiet queue worker once the site is up to date', functi
         ->assertSee(updateText('succeeded_title'))
         ->assertDontSee(updateText('obstacles.queue_worker'));
 });
+
+it('takes every word from its own file, which exists in German', function (): void {
+    expect((string) file_get_contents(dirname(__DIR__, 3) . '/resources/views/update-everything/card.blade.php'))
+        ->not->toContain('capell-admin::generic');
+});

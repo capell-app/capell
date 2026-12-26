@@ -260,10 +260,10 @@
             >
                 {{ $text('by_hand') }}
             </summary>
-            <p class="mt-2 text-sm text-gray-600 dark:text-gray-400">{{ __('capell-admin::generic.update_everything_info') }}</p>
+            <p class="mt-2 text-sm text-gray-600 dark:text-gray-400">{{ $text('by_hand_info') }}</p>
             <p class="mt-2 overflow-auto rounded-md bg-gray-950 px-3 py-2 font-mono text-xs text-gray-100 select-all">{{ $command }}</p>
-            <p class="mt-2 text-sm text-gray-600 dark:text-gray-400">{{ __('capell-admin::generic.update_everything_paid') }}</p>
-            <p class="mt-2 text-sm text-gray-600 dark:text-gray-400">{{ __('capell-admin::generic.update_everything_held_back') }}</p>
+            <p class="mt-2 text-sm text-gray-600 dark:text-gray-400">{{ $text('by_hand_paid') }}</p>
+            <p class="mt-2 text-sm text-gray-600 dark:text-gray-400">{{ $text('by_hand_held_back') }}</p>
         </details>
     @endif
 </div>
