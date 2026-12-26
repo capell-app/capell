@@ -160,7 +160,9 @@ Roles are shared by every site unless your developer has turned on roles per sit
 
 A role says what a person can do, not which sites they can open. Only a super admin can open every site. Anyone else with a role but no site signs in and sees no pages. This includes people invited to all sites before invitations gave the role on each site.
 
-The Users list says **Cannot open any site yet** under their status, and so does the top of their own page. Choose **Give site access** there, then pick each site and what they can do on it.
+The Users list says **Cannot open any site yet** under their status, and so does the top of their own page. Choose **Give site access** there, then pick each site and what they can do on it. They can sign in from then on.
+
+**Site Health** says how many people have a role but cannot open their site or sign in. Somebody who looks after every site sees it there.
 
 ### Account-wide roles
 

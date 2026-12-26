@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Actions\Sites;
 
+use Capell\Admin\Actions\Users\GrantPanelAccessAction;
 use Capell\Admin\Data\SitePermissions\SitePermissionChangeData;
 use Capell\Admin\Data\SitePermissions\SitePermissionsReviewData;
 use Capell\Admin\Data\SitePermissions\SyncSitePermissionsData;
@@ -11,6 +12,7 @@ use Capell\Admin\Data\SitePermissions\UserSiteRoleAssignmentData;
 use Capell\Admin\Support\Users\AccountWideRoles;
 use Capell\Admin\Support\Users\RoleGrantGuard;
 use Capell\Admin\Support\Users\RoleLabel;
+use Capell\Admin\Support\Users\RolesThatOpenAdmin;
 use Capell\Admin\Support\Users\SiteUserVisibility;
 use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Models\Site;
@@ -245,12 +247,38 @@ final class SyncSitePermissionsAction
                 ]);
             }
 
-            return $this->reconcileRows($site, $input, $onlyUserId);
+            $changed = $this->reconcileRows($site, $input, $onlyUserId);
+            $this->letIntoTheAdmin($review->additions);
+
+            return $changed;
         });
 
         if ($changed) {
             resolve(PermissionRegistrar::class)->forgetCachedPermissions();
             $actor->unsetRelation('roles')->unsetRelation('permissions');
+        }
+    }
+
+    /**
+     * Somebody given a role that works in the admin can sign in to it, whichever screen gave the role.
+     * A role that opens nothing there, such as one for reading private pages, lets nobody in.
+     *
+     * @param  list<SitePermissionChangeData>  $additions
+     */
+    private function letIntoTheAdmin(array $additions): void
+    {
+        if ($additions === []) {
+            return;
+        }
+
+        $working = RolesThatOpenAdmin::ids();
+        $userIds = array_unique(array_map(
+            static fn (SitePermissionChangeData $change): int => $change->userId,
+            array_filter($additions, static fn (SitePermissionChangeData $change): bool => in_array($change->roleId, $working, true)),
+        ));
+
+        foreach ($userIds === [] ? [] : $this->userModelClass()::query()->whereKey($userIds)->get() as $user) {
+            GrantPanelAccessAction::run($user);
         }
     }
 

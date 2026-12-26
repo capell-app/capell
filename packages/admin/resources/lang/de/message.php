@@ -3,6 +3,14 @@
 declare(strict_types=1);
 
 return [
+    'people_can_work_section' => 'Personen',
+    'people_can_work_label' => 'Eingeladene Personen',
+    'people_can_work_ok' => 'Alle Personen mit einer Rolle können sich anmelden und die Seiten ihrer Website öffnen.',
+    'people_can_work_no_site' => '{1} 1 Person hat eine Rolle, aber keine Website, und sieht deshalb keine Seiten.|[2,*] :count Personen haben eine Rolle, aber keine Website, und sehen deshalb keine Seiten.',
+    'people_can_work_no_sign_in' => '{1} 1 Person hat eine Rolle auf einer Website, kann sich aber nicht im Adminbereich anmelden.|[2,*] :count Personen haben eine Rolle auf einer Website, können sich aber nicht im Adminbereich anmelden.',
+    'people_can_work_remediation' => 'Öffnen Sie „Benutzer“, wählen Sie die Person und dann „Rolle geben“. Damit erhält sie die Website und kann sich anmelden.',
+    'upgrade_site_for_roles_label' => 'Rollen ohne Website der einzigen vorhandenen Website zuordnen',
+    'upgrade_site_for_roles_given' => '{1} 1 Person hatte eine Rolle, aber keine Website. Ihre Rolle gilt jetzt auf :site. Ändern können Sie das unter „Benutzer“.|[2,*] :count Personen hatten eine Rolle, aber keine Website. Ihre Rollen gelten jetzt auf :site. Ändern können Sie das unter „Benutzer“.',
     'site_force_delete_retained_title' => 'Die Website wurde nicht endgültig gelöscht',
     'site_force_delete_retained_body' => ':reason Es wurde nichts gelöscht, und die Website liegt weiterhin im Papierkorb. Lösche sie erneut, sobald diese Einträge freigegeben sind.',
     'site_force_delete_retained_bulk_body' => ':reason Keine der ausgewählten Websites wurde gelöscht. Lösche sie erneut, sobald diese Einträge freigegeben sind, oder nimm die Website, die sie enthält, aus der Auswahl.',

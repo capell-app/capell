@@ -8,6 +8,7 @@ use BezhanSalleh\FilamentShield\Support\Utils;
 use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Support\Auth\AdminLoginLinks;
 use Capell\Admin\Support\Editor\StoredHtml\StoredHtmlDocument;
+use Capell\Admin\Support\Users\RolesThatOpenAdmin;
 use Capell\Core\Enums\ExtensionHealthAlertSeverity;
 use Capell\Core\Enums\UrlTypeEnum;
 use Capell\Core\Facades\CapellCore;
@@ -43,6 +44,18 @@ final class SiteAccessQueryAllowList
     public static function entries(): array
     {
         return [
+            // An upgrade has nobody signed in. It needs to know whether the install has, or had, more than one site, and who holds a role that names none.
+            'packages/admin/src/Support/Upgrade/GiveSiteToRolesStoredWithoutOneStep.php' => [
+                'onlySite|' . Site::class . '::query()->withTrashed()->limit(2)->get()',
+                'activity|$model::query()',
+                'roleRows|' . DB::class . '::table($this->pivot())->where(\'model_type\', $user?->getMorphClass())',
+            ],
+            // Health counts people whose role names no site as well, whom no site would show. It returns numbers, never people,
+            // and Site Health shows them only to somebody who looks after every site.
+            'packages/admin/src/Support/Users/PeopleWhoCannotWork.php' => [
+                'count|' . DB::class . '::table($pivot)->where(\'model_type\', $prototype->getMorphClass())->whereIn(\'role_id\', ' . RolesThatOpenAdmin::class . "::ids())->distinct()->pluck('model_id')->all()",
+                'count|$userModel::query()->whereKey(array_diff($working, $withoutSite, $signsIn))->limit(self::MOST_ASKED)->get()',
+            ],
             'packages/admin/src/Actions/Pages/AdoptAutosaveAsPageDraftAction.php' => [
                 // The page form has authorised this page; only drafts of this one record are read or moved.
                 'handle|$record->newQueryWithoutScopes()->whereKey($record->getKey())->lockForUpdate()->value($record->getKeyName())',
@@ -210,6 +223,8 @@ final class SiteAccessQueryAllowList
             // This authorised provisioning transaction locks its selected site, then
             // diffs only configured user morphs. Unrelated model pivots stay intact.
             'packages/admin/src/Actions/Sites/SyncSitePermissionsAction.php' => [
+                // Only the people this change has just given a role: review() found them and checked that the actor may give it to them.
+                'letIntoTheAdmin|$this->userModelClass()::query()->whereKey($userIds)->get()',
                 'synchronise|$site->newQuery()->whereKey($site->getKey())->lockForUpdate()->firstOrFail()',
                 'reconcileRows|' . DB::class . '::table($table)->where($teamColumn, $site->getKey())->where(\'model_type\', $row[\'model_type\'])->where(\'model_id\', $row[\'model_id\'])->where(\'role_id\', $row[\'role_id\'])->delete()',
                 'reconcileRows|' . DB::class . '::table($table)->insert([...$row, $teamColumn => $site->getKey()])',
