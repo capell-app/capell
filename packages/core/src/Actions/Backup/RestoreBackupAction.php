@@ -37,6 +37,8 @@ final class RestoreBackupAction
     use AsFake;
     use AsObject;
 
+    private const string MIGRATIONS_CHECK = 'core.migrations';
+
     public function __construct(
         private readonly Repository $config,
         private readonly FilesystemManager $filesystems,
@@ -112,9 +114,9 @@ final class RestoreBackupAction
                 );
             }
 
-            $doctorStatus = $this->runDoctor($manifest, $snapshotId, $restoredDatabase, $mediaDisk, $mediaPrefix, $mediaFiles);
+            [$doctorStatus, $failedChecks] = $this->runDoctor($manifest, $snapshotId, $restoredDatabase, $mediaDisk, $mediaPrefix, $mediaFiles);
 
-            return new BackupRestoreResultData($snapshotId, $restoredDatabase, $mediaFiles, $doctorStatus, $applicationDifferences);
+            return new BackupRestoreResultData($snapshotId, $restoredDatabase, $mediaFiles, $doctorStatus, $applicationDifferences, $failedChecks);
         } finally {
             $temporaryFiles->cleanup();
         }
@@ -356,6 +358,7 @@ final class RestoreBackupAction
         }
     }
 
+    /** @return array{0: string, 1: list<array{id: string, label: string, message: string, remediation: string|null}>} The status, and the failed checks that wait for the upgrade. */
     private function runDoctor(
         BackupManifestData $manifest,
         string $snapshotId,
@@ -363,7 +366,7 @@ final class RestoreBackupAction
         ?string $mediaDisk,
         ?string $mediaPrefix,
         int $mediaFiles,
-    ): string {
+    ): array {
         $base = new ScratchRestoreFailureData(
             ScratchRestoreStage::Doctor,
             $snapshotId,
@@ -422,7 +425,7 @@ final class RestoreBackupAction
         }
 
         if ($report['status'] === 'passed' && $process->isSuccessful()) {
-            return 'passed';
+            return ['passed', []];
         }
 
         $failedChecks = $this->failedChecks($report, $connection);
@@ -436,10 +439,37 @@ final class RestoreBackupAction
             );
         }
 
+        // The database is as it was at the backup. What the newer code misses in it comes with the upgrade.
+        if ($this->codeIsNewer($report)) {
+            return [BackupRestoreResultData::CODE_IS_NEWER, array_values(array_filter($failedChecks, static fn (array $check): bool => $check['id'] !== self::MIGRATIONS_CHECK))];
+        }
+
         throw new ScratchRestoreFailedException(
             trans_choice('capell-core::backup.restore_doctor_checks_failed', count($failedChecks), ['count' => count($failedChecks)]),
             $base->withDoctorResult('checks', '', $exitCode, $failedChecks),
         );
+    }
+
+    /**
+     * Whether the installed code has migrations that the restored database has not run.
+     *
+     * @param  array<array-key, mixed>  $report
+     */
+    private function codeIsNewer(array $report): bool
+    {
+        $checks = is_array($report['checks'] ?? null) ? $report['checks'] : [];
+
+        foreach ($checks as $check) {
+            if (is_array($check) && ($check['id'] ?? null) === self::MIGRATIONS_CHECK) {
+                $evidence = is_array($check['evidence'] ?? null) ? $check['evidence'] : [];
+
+                // Leftover files of the host's own permission tables have to be deleted, not run.
+                return array_diff((array) ($evidence['pending_migrations'] ?? []), (array) ($evidence['host_permission_migrations'] ?? [])) !== []
+                    || ($evidence['waiting_for_upgrade'] ?? []) !== [];
+            }
+        }
+
+        return false;
     }
 
     /**

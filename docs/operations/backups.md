@@ -165,6 +165,14 @@ Completed transfer temporary files are released as
 soon as their write and checksum work finishes, so media scratch usage is bounded
 by the active artifact rather than the entire collection.
 
+If the installed code is newer than the backup, for example when you go back
+after an update, the restored database lacks the newest migrations. The command
+then says that the data is back, exits with zero and names the next step: let the
+site use the database and run `php artisan capell:upgrade`, or
+[go back](upgrading.md#going-back) to the versions of the backup. Checks that
+fail together with the missing migrations are listed, to be judged after that
+step.
+
 The command deliberately cannot restore over a live database or media disk.
 If media restore or doctor verification fails, scratch data is left in place for
 diagnosis and the command exits non-zero. It names the scratch database, the
