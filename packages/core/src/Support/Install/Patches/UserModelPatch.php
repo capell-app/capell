@@ -43,6 +43,7 @@ use PhpParser\Node\Stmt\Function_;
 use PhpParser\Node\Stmt\GroupUse;
 use PhpParser\Node\Stmt\Namespace_;
 use PhpParser\Node\Stmt\Nop;
+use PhpParser\Node\Stmt\Property;
 use PhpParser\Node\Stmt\Return_;
 use PhpParser\Node\Stmt\TraitUse;
 use PhpParser\Node\Stmt\Use_;
@@ -52,6 +53,7 @@ use PhpParser\NodeTraverser;
 use PhpParser\NodeVisitor\NameResolver;
 use PhpParser\NodeVisitor\ParentConnectingVisitor;
 use PhpParser\ParserFactory;
+use ReflectionClass;
 use RuntimeException;
 use Spatie\Activitylog\Models\Activity;
 use Spatie\Permission\Traits\HasRoles;
@@ -237,6 +239,7 @@ PHP;
 
             return $presentLoggingTraits === 1 && $options instanceof ClassMethod
                 && $this->hasValidActivitylogOptions($options, installedMajor: true)
+                && ! $this->redeclaresLoggingPropertyDifferently($class)
                 && ! $this->hasLoggingReferences($editor->getAst(), installedMajor: true);
         } catch (RuntimeException) {
             return false;
@@ -717,6 +720,23 @@ PHP;
             return $node instanceof String_ && $this->isLoggingName($node->value)
                 && (! $installedMajor || (str_contains($node->value, '\\') && ! $this->isInstalledLoggingName($node->value, $node)));
         }) instanceof Node;
+    }
+
+    /**
+     * PHP refuses a class that repeats a property of its trait with another type. The version 4 name still resolves with
+     * version 5, but to a class of its own, so there the class never loads.
+     */
+    private function redeclaresLoggingPropertyDifferently(Class_ $class): bool
+    {
+        $property = $class->getProperty('activitylogOptions');
+        if (! $property instanceof Property) {
+            return false;
+        }
+
+        $declared = $this->declaredLoggingClass($property->type);
+
+        return $declared === null || ! class_exists($declared)
+            || new ReflectionClass($declared)->getName() !== ActivityLogCompat::logOptionsClass();
     }
 
     private function isInstalledLoggingName(string $name, Node $node): bool

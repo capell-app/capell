@@ -1165,7 +1165,8 @@ it('gives the chosen colour to the buttons and links of the theme visitors see',
 
     expect($theme?->key)->toBe($expected)
         ->and(data_get($theme?->meta, 'editor.tokens.headingFont'))->toBe('fraunces')
-        ->and(resolve(ThemeStudioSettings::class)->refresh()->themeOverrides)->toBe([$expected => ['radius' => 'none', 'primaryColor' => '#0f766e', 'accentColor' => '#0f766e']]);
+        // MySQL stores the keys of a JSON column in an order of its own.
+        ->and(resolve(ThemeStudioSettings::class)->refresh()->themeOverrides)->toEqual([$expected => ['radius' => 'none', 'primaryColor' => '#0f766e', 'accentColor' => '#0f766e']]);
 })->with(["the site's own theme" => [null, 'house'], 'another theme' => ['other', 'other']]);
 
 it("does not count setup's own text as the person's edit of the home page", function (): void {

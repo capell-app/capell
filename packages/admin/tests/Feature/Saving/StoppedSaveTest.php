@@ -393,7 +393,7 @@ it('takes its turn in the page tree before it locks the page, and only for a pag
     $edited->call('save')->assertHasNoFormErrors();
 
     $turn = array_find_key($queries, static fn (string $sql): bool => str_contains($sql, 'site_domain_claim_locks'));
-    $row = array_find_key($queries, static fn (string $sql): bool => str_contains($sql, 'from "pages"'));
+    $row = array_find_key($queries, static fn (string $sql): bool => str_contains($sql, 'from ' . DB::getQueryGrammar()->wrapTable('pages')));
 
     expect($page->fresh()->name)->toBe('After')
         ->and($moves ? $turn < $row : $turn === null)->toBeTrue()

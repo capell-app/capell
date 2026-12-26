@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Support\Activity\Readable;
 
+use Capell\Admin\Contracts\Activity\ReadsPackageChanges;
 use Capell\Admin\Data\Activity\ActivityChangedFieldData;
 use Capell\Admin\Data\Activity\ReadableChangeData;
 use Capell\Admin\Data\Activity\ReadableChangesData;
@@ -63,10 +64,16 @@ final class ReadableChanges
         return new ReadableChangesData(array_column($changes, 'change'), $technical);
     }
 
-    /** Changes when a name, the language of the reader or the number of languages does, so that kept summaries are made anew. */
+    /** Changes when a name, a package that reads its own part, the language of the reader or the number of languages does, so that kept summaries are made anew. */
     public function fingerprint(string $modelClass): string
     {
-        return substr(hash('xxh128', (string) json_encode([$this->names->for($modelClass), app()->getLocale()])), 0, 12);
+        $readers = [];
+
+        foreach (app()->tagged(ReadsPackageChanges::TAG) as $reader) {
+            $readers[] = $reader::class;
+        }
+
+        return substr(hash('xxh128', (string) json_encode([$this->names->for($modelClass), $readers, app()->getLocale()])), 0, 12);
     }
 
     /**
@@ -84,12 +91,14 @@ final class ReadableChanges
     {
         $before = $field->beforeValue;
         $after = $field->afterValue;
+        $reader = $this->readerOf($field->path);
 
         return match (true) {
             $field->path === 'translations' => $this->translations($this->rows($before), $this->rows($after), $modelClass),
             $field->path === 'pageUrls' => $this->addresses($this->rows($before), $this->rows($after), $modelClass),
             $field->path === 'propertyValues' => $this->properties($this->rows($before), $this->rows($after)),
             $field->path === 'terms' => $this->terms($this->rows($before), $this->rows($after)),
+            $reader instanceof ReadsPackageChanges => $this->readByPackage($reader, $field->path, $before, $after),
             $field->path === 'attributes' && (is_array($before) || is_array($after)) => $this->values('', $before, $after, $modelClass),
             $this->isPartOfAPackage($before, $after) => $this->packagePart($field->path, $before, $after, $modelClass),
             $modelClass === Translation::class => $this->values('translations.' . $field->path, $before, $after, $modelClass),
@@ -386,6 +395,28 @@ final class ReadableChanges
         return [
             [['path' => $path, 'change' => new ReadableChangeData($label, sentence: (string) __('capell-admin::event-sourcing.changed'))]],
             [$this->technical($label, $old, $new)],
+        ];
+    }
+
+    private function readerOf(string $section): ?ReadsPackageChanges
+    {
+        foreach (app()->tagged(ReadsPackageChanges::TAG) as $reader) {
+            if ($reader instanceof ReadsPackageChanges && $reader->section() === $section) {
+                return $reader;
+            }
+        }
+
+        return null;
+    }
+
+    /** @return array{list<array{path: string, change: ReadableChangeData}>, list<ReadableChangeData>} */
+    private function readByPackage(ReadsPackageChanges $reader, string $path, mixed $before, mixed $after): array
+    {
+        $read = $reader->changes($before, $after);
+
+        return [
+            array_map(static fn (ReadableChangeData $change): array => ['path' => $path, 'change' => $change], $read->changes),
+            $read->technical,
         ];
     }
 

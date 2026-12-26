@@ -1,8 +1,19 @@
 name: Editor to public golden path
 
 # Runs on every release tag, and nightly on main so a failure is seen before a release
-# rather than after it.
+# rather than after it. A pull request that changes Core, Admin or Frontend runs it too: the
+# journey signs in, writes, publishes and visits, so any of the three can break it.
 on:
+  pull_request:
+    # The same packages as postgresql-install.yml, which also publishes a page and visits it.
+    paths:
+      - 'packages/core/**'
+      - 'packages/admin/**'
+      - 'packages/frontend/**'
+      - 'tests/Browser/**'
+      - 'tests/fixtures/editor-public-golden-path.json'
+      - 'scripts/run-editor-public-golden-path.sh'
+      - '.github/workflows/editor-public-golden-path.yml'
   schedule:
     - cron: '53 2 * * *'
   workflow_dispatch:
@@ -14,12 +25,15 @@ permissions:
   contents: read
 
 concurrency:
-  group: editor-public-golden-path-${{ github.ref }}
-  cancel-in-progress: false
+  group: editor-public-golden-path-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   editor-public-golden-path:
     name: Fresh install, author, cache, and restore
+    # Pull requests from forks and Dependabot cannot read the companion packages. Every other
+    # event always runs.
+    if: ${{ github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]') }}
     # Playwright has no Chromium for ubuntu-latest (26.04) yet.
     runs-on: ubuntu-24.04
     timeout-minutes: 35

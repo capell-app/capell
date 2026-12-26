@@ -209,6 +209,7 @@ jobs:
       always()
       && needs.matrix.result == 'success'
       && (needs.sentinel.result == 'success'
+        || (inputs.latest-dependencies && needs.sentinel.result == 'failure')
         || (github.event_name == 'workflow_dispatch' && inputs.cell != ''))
       && (inputs.cell == ''
         || (!contains(inputs.cell, '-unit-') && !contains(inputs.cell, '-portability-')))
@@ -341,6 +342,7 @@ jobs:
       always()
       && needs.matrix.result == 'success'
       && (needs.sentinel.result == 'success'
+        || (inputs.latest-dependencies && needs.sentinel.result == 'failure')
         || (github.event_name == 'workflow_dispatch' && inputs.cell != ''))
       && (inputs.cell == '' || contains(inputs.cell, '-unit-'))
       ) }}
@@ -439,6 +441,7 @@ jobs:
       always()
       && needs.matrix.result == 'success'
       && (needs.sentinel.result == 'success'
+        || (inputs.latest-dependencies && needs.sentinel.result == 'failure')
         || (github.event_name == 'workflow_dispatch' && inputs.cell != ''))
       && (inputs.cell == '' || contains(inputs.cell, '-portability-'))
       ) }}
