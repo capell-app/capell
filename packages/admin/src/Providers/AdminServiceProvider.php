@@ -242,6 +242,7 @@ use Capell\Admin\Support\Diagnostics\RegisteredChecksSiteHealthReportExtender;
 use Capell\Admin\Support\Diagnostics\RegistryInspector;
 use Capell\Admin\Support\Diagnostics\ServerSettingsSiteHealthReportExtender;
 use Capell\Admin\Support\Editor\StoredHtml\TypedText;
+use Capell\Admin\Support\Editor\TinyMceFiles;
 use Capell\Admin\Support\Embedded\CapellScreen;
 use Capell\Admin\Support\Enums\CoreEnumPresentationContributor;
 use Capell\Admin\Support\Enums\EnumPresentationRegistry;
@@ -994,7 +995,11 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
             AlpineComponent::make('capell-keyboard-shortcuts', $publishDirectory . '/build/js/components/keyboard-shortcuts.js'),
             AlpineComponent::make('capell-content-lock-heartbeat', $publishDirectory . '/build/js/components/content-lock-heartbeat.js'),
             AlpineComponent::make('capell-media-drop-upload', $publishDirectory . '/build/js/components/media-drop-upload.js'),
+            AlpineComponent::make('text-box', $publishDirectory . '/build/js/components/text-box.js'),
+            ...TinyMceFiles::assets(),
         ], package: 'capell-admin');
+
+        $this->app->booted(TinyMceFiles::loadOnlyWithTheBox(...));
 
         FilamentAsset::register([
             Css::make(

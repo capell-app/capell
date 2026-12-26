@@ -7,6 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- The TinyMCE text box comes from the site itself, and only on a page that shows the box. Every admin page, the sign-in page included, asked another server for it. `capell:upgrade` and `filament:assets` copy the files, so there is nothing to do by hand. The box is labelled in English or German. For another language of the admin, name a file with TinyMCE's labels under `languages` in `config/filament-tinyeditor.php`. A site with a licence key for TinyMCE still gets it from TinyMCE's own service.
 - Where Capell runs in an application's own panel and a record about somebody is there twice, `capell:upgrade` makes one record of the two, and a block, a suspension or an opt-out in either of them holds for it. `capell:doctor` names records of an extension that was off during the upgrade, and the next upgrade changes them.
 - Deleting a user from the Users list and what follows from it, for example in an extension, happen together. When a step fails, that person stays as they were, the message says that they were not deleted, and you can try again. Before, the person was gone while the rest was not done.
 - The description a page gets by itself, for search engines and shared links, holds only the words of its blocks. Settings such as `h2` stood between them. The same goes for the summary a page gets by itself in lists. A description or summary you typed stays as it is.
