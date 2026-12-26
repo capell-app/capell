@@ -13,7 +13,7 @@ final class ComposerChanges
         $changes = [];
         $inLockFile = false;
 
-        foreach (preg_split('/\R/', $output) ?: [] as $line) {
+        foreach (explode("\n", str_replace("\r\n", "\n", $output)) as $line) {
             if (str_starts_with($line, 'Lock file operations:')) {
                 $inLockFile = true;
 

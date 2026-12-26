@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Capell\Marketplace\Support\UpdateEverything;
 
 use Capell\Core\Actions\Backup\CreateBackupAction;
+use Capell\Core\Enums\Database\DatabaseFamily;
 use Capell\Core\Support\Backup\BackupArtifactStore;
 use Capell\Core\Support\Backup\DatabaseBackupDriverRegistry;
+use Capell\Core\Support\Database\DatabasePlatformRegistry;
 use Capell\Core\Support\Filesystem\DirectoryCreator;
 use Capell\Marketplace\Enums\UpdateEverythingCopy;
 use Illuminate\Filesystem\Filesystem;
@@ -23,6 +25,7 @@ final readonly class DatabaseCopy
         private UpdateEverythingStore $store,
         private BackupArtifactStore $backups,
         private DatabaseBackupDriverRegistry $drivers,
+        private DatabasePlatformRegistry $platforms,
         private Filesystem $files,
     ) {}
 
@@ -80,6 +83,6 @@ final readonly class DatabaseCopy
         $connection = DB::connection();
         $file = $connection->getConfig('database');
 
-        return $connection->getDriverName() === 'sqlite' && is_string($file) && is_file($file) ? $file : null;
+        return $this->platforms->for($connection)->family() === DatabaseFamily::Sqlite && is_string($file) && is_file($file) ? $file : null;
     }
 }

@@ -39,7 +39,7 @@ final class UpdateEverythingCommand extends Command
         if (! $this->option('continue') && ! $this->option('scheduled')) {
             $this->components->info(__('capell-marketplace::update_everything.command_start'));
 
-            return self::INVALID;
+            return self::FAILURE;
         }
 
         $run = $store->read();
