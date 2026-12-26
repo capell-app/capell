@@ -40,6 +40,12 @@ const formComponents = [
         entry: 'components/media-drop-upload',
         output: 'components/media-drop-upload',
     },
+    // It waits for the package's component while it loads, which takes a newer target than the others.
+    {
+        entry: 'components/text-box',
+        output: 'components/text-box',
+        target: ['es2022'],
+    },
 ]
 
 formComponents.forEach((component) => {
@@ -49,6 +55,7 @@ formComponents.forEach((component) => {
         format: 'esm',
         entryPoints: [`./resources/js/${component.entry}.js`],
         outfile: `./publishes/build/js/${component.output}.js`,
+        ...(component.target ? { target: component.target } : {}),
     })
 })
 

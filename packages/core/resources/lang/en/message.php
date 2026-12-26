@@ -112,5 +112,5 @@ return [
     'version_not_restorable' => 'This version changed something that other pages show too, so it cannot be restored from this page.',
     'partial_version' => 'This version may hold only part of the page, or words that were never published. Open History on the page to see what it brings back, and restore it there.',
     'copy_out_of_reach' => 'A version of this copy can only be restored by someone who can use its workspace.',
-    'page_tree_busy' => 'Someone else is adding, moving or deleting pages at the moment, so this was not saved. Wait a few seconds, then try again.',
+    'page_tree_busy' => 'Someone else is adding, moving or deleting something at the moment, so this was not saved. Wait a few seconds, then try again.',
 ];

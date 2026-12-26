@@ -44,4 +44,5 @@ return [
     'author_can_publish' => 'Ihre Rolle „Author“ darf Seiten veröffentlichen und behält dieses Recht. Ihre Änderungen an veröffentlichten Seiten und an deren Bildern erreichen Besucher ohne Prüfung. Sollen sie auf eine Prüfung warten, öffnen Sie „Rollen“, bearbeiten Sie „Author“ und wählen Sie „Reset permissions“. Das setzt auch den Rest der Rolle auf Capells Vorgaben zurück.',
     'wait_for_upload' => 'Eine Datei wird noch hochgeladen. Versuchen Sie es erneut, sobald sie da ist.',
     'upload_failed' => 'Die Datei wurde nicht hochgeladen. Wählen Sie sie erneut aus. Alles andere ist unverändert.',
+    'text_box_files_missing' => 'Dieses Textfeld lässt sich nicht öffnen, weil seine Dateien auf dem Server fehlen. Ihr Text bleibt erhalten. Wer die Website betreibt, fügt die Dateien mit diesem Befehl hinzu: php artisan filament:assets',
 ];
