@@ -54,6 +54,23 @@ it('refuses an SVG that hides its script from a naive check', function (string $
     'markup that is not well formed' => ['<svg xmlns="http://www.w3.org/2000/svg"><script>'],
 ]);
 
+it('checks SVG files the way a browser reads them', function (string $svg, bool $accepted): void {
+    $refusal = resolve(UploadContentPolicy::class)->refusalForUpload(UploadedFile::fake()->createWithContent('logo.svg', $svg));
+
+    expect($refusal === null)->toBe($accepted);
+})->with([
+    'encoding' => ['<?xml version="1.0" encoding="UTF-7"?><svg xmlns="http://www.w3.org/2000/svg"><rect width="1" height="1"/></svg>', false],
+    'another encoding' => ['<?xml version="1.0" encoding="iso-8859-1"?><svg xmlns="http://www.w3.org/2000/svg"><rect width="1" height="1"/></svg>', true],
+    'font' => ['<svg xmlns="http://www.w3.org/2000/svg"><style>@font-face{font-family:a;src:url("https://example.com/a.woff2")}</style><text y="10">a</text></svg>', false],
+    'font in the file' => ['<svg xmlns="http://www.w3.org/2000/svg"><style>@font-face{font-family:a;src:url("data:font/woff2;base64,AAAA")}</style><text y="10">a</text></svg>', true],
+    'fill' => ['<svg xmlns="http://www.w3.org/2000/svg"><rect width="1" height="1" fill="url(https://example.com/a.svg#b)"/></svg>', false],
+    'fill in the file' => ['<svg xmlns="http://www.w3.org/2000/svg"><linearGradient id="fade"/><rect width="1" height="1" fill="url(\'#fade\')" transform="rotate(4)"/></svg>', true],
+    'style' => ['<svg xmlns="http://www.w3.org/2000/svg"><rect width="1" height="1" style="fill:url(/a.svg#b)"/></svg>', false],
+    'style, written another way' => ['<svg xmlns="http://www.w3.org/2000/svg"><rect width="1" height="1" style="fill:\\75 rl(https://example.com/a.svg#b)"/></svg>', false],
+    'style sheet, written another way' => ['<svg xmlns="http://www.w3.org/2000/svg"><style>@\\69mport "https://example.com/a.css";</style></svg>', false],
+    'path of the file on a computer' => ['<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:export-filename="C:\\40\\logo (1).png"><rect width="1" height="1"/></svg>', true],
+]);
+
 it('accepts a design-tool SVG that is only a drawing', function (): void {
     $svg = <<<'SVG_WRAP'
     <?xml version="1.0" encoding="UTF-8"?>

@@ -21,7 +21,12 @@ class SpatieMediaLibraryFileUpload extends FilamentSpatieMediaLibraryFileUpload
     public function image(): static
     {
         return $this->acceptedFileTypes(LibraryUploadRule::PICTURE_TYPES)
-            ->validationMessages(['mimetypes' => __('capell-admin::media.upload_picture_types')]);
+            ->validationMessages([
+                // A form can still ask for a video or fewer kinds of picture, and then this advice is wrong.
+                'mimetypes' => static fn (self $component): ?string => $component->getAcceptedFileTypes() === LibraryUploadRule::PICTURE_TYPES
+                    ? (string) __('capell-admin::media.upload_picture_types')
+                    : null,
+            ]);
     }
 
     /** @return list<string> */

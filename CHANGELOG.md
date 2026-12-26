@@ -12,6 +12,7 @@ the `Update Changelog` workflow.
 - When an update from the Marketplace is refused because another package on the site is too old, the screen names the package to update first. It showed Composer's own answer.
 - The messages about a requirement that is not enabled name the command that adds it: `capell:extension-install`.
 - A photo in HEIC, the format of an iPhone, is refused in every picture box with the formats that work. It was taken and then stopped the page from saving. A drawing in SVG saves in those boxes; it stopped the page in the same way.
+- SVG files are checked the way a browser reads them.
 - One click on the cross removes the picture beside a page. The picture was drawn so small that the pencil lay over the cross.
 - `capell:doctor` warns when PHP takes uploads of less than 8 MB, which is less than many photos from a phone (`core.uploads.limit`).
 - The README and the getting-started guide show the visual editor, and changing the home page in it is the first task.

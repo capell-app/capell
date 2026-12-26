@@ -63,10 +63,18 @@ it('keeps the picture types when a form asks for "any image"', function (): void
         ->and($field->getAcceptedFileTypes())->not->toContain('image/heic');
 });
 
-it('stores a drawing, which has no size of its own to read', function (): void {
+it('gives the advice about pictures only in a box that takes every kind of them', function (): void {
+    $field = resolve(AdminMediaFieldFactory::class)->make('image');
+    assert($field instanceof SpatieMediaLibraryFileUpload);
+
+    expect($field->getValidationMessages())->toHaveKey('mimetypes')
+        ->and($field->acceptedFileTypes(['video/mp4'])->getValidationMessages())->not->toHaveKey('mimetypes');
+});
+
+it('stores a drawing, which has no size of its own to read', function (string $svg): void {
     test()->actingAsAdmin();
     $page = Page::factory()->withTranslations()->createOne();
-    $drawing = UploadedFile::fake()->createWithContent('logo.svg', '<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><rect width="40" height="20"/></svg>');
+    $drawing = UploadedFile::fake()->createWithContent('logo.svg', $svg);
 
     Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
         ->set('data.meta.image_source.type', 'media')
@@ -75,7 +83,22 @@ it('stores a drawing, which has no size of its own to read', function (): void {
         ->assertHasNoErrors();
 
     expect($page->refresh()->getMedia('image'))->toHaveCount(1);
-});
+})->with([
+    'a simple logo' => ['<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><rect width="40" height="20"/></svg>'],
+    'a logo from a drawing program' => [<<<'SVG_WRAP'
+    <?xml version="1.0" encoding="UTF-8"?>
+    <svg id="Layer_1" data-name="Layer 1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 120 40">
+      <defs>
+        <style>.cls-1{fill:url(#linear-gradient);}.cls-2{fill:none;stroke:#134e4a;clip-path:url("#clip-path");}</style>
+        <linearGradient id="linear-gradient" x1="0" y1="20" x2="120" y2="20" gradientUnits="userSpaceOnUse" gradientTransform="matrix(1 0 0 1 0 0)"><stop offset="0" stop-color="#0f766e"/><stop offset="1" stop-color="#134e4a"/></linearGradient>
+        <radialGradient id="radial-gradient" xlink:href="#linear-gradient"/>
+        <clipPath id="clip-path"><rect width="120" height="40"/></clipPath>
+      </defs>
+      <g style="fill:url(#radial-gradient)" transform="translate(2 2) rotate(4)"><path class="cls-1" d="M2 2h40v30H2z"/></g>
+      <circle class="cls-2" cx="80" cy="20" r="12" fill="url(#radial-gradient)"/>
+    </svg>
+    SVG_WRAP],
+]);
 
 it('draws one picture as wide as its box, so its buttons do not lie over each other', function (): void {
     $field = resolve(AdminMediaFieldFactory::class)->make('image');

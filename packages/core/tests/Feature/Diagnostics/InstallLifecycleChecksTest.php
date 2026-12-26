@@ -3,8 +3,6 @@
 declare(strict_types=1);
 
 use Capell\Core\Actions\Diagnostics\ResolvePendingMigrationsAction;
-use Capell\Core\Actions\Upgrade\ResolvePendingSettingsMigrationsAction;
-use Capell\Core\Actions\Upgrade\ResolvePendingUpgradeMigrationsAction;
 use Capell\Core\Data\Install\InstallStoppedStepData;
 use Capell\Core\Enums\ExtensionStatusEnum;
 use Capell\Core\Enums\Install\InstallMode;
@@ -13,6 +11,7 @@ use Capell\Core\Models\CapellExtension;
 use Capell\Core\Support\Diagnostics\Checks\InstallLifecycleCheck;
 use Capell\Core\Support\Diagnostics\Checks\MigrationsCheck;
 use Capell\Core\Support\Install\InstallRunState;
+use Capell\Tests\Support\RecordedMigrations;
 use Illuminate\Database\Migrations\Migrator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
@@ -56,12 +55,7 @@ function withPendingMigration(Closure $callback): void
 }
 
 beforeEach(function (): void {
-    // The Testbench harness ships migrations of its own that it never runs; a healthy install has none pending.
-    $migrations = resolve(Migrator::class)->getRepository();
-    $upgrade = ResolvePendingUpgradeMigrationsAction::run();
-    foreach (array_unique([...ResolvePendingMigrationsAction::run(), ...array_keys([...$upgrade->core, ...$upgrade->published, ...ResolvePendingSettingsMigrationsAction::run($migrations->getRan())])]) as $migration) {
-        $migrations->log($migration, $migrations->getNextBatchNumber());
-    }
+    RecordedMigrations::asOnAHealthyInstall();
 
     InstallRunState::clearStoppedStep();
 });
