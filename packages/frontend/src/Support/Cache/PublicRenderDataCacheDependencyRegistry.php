@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace Capell\Frontend\Support\Cache;
 
 use Capell\Core\Support\Cache\CapellCacheManager;
+use Capell\Core\Support\Database\ConcurrencyErrors;
 use Capell\Frontend\Data\CacheInvalidationRule;
 use Capell\Frontend\Data\PublicRenderDataCacheDependencyData;
 use Closure;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Cache;
+use Throwable;
 
 /** Persists the exact public render cache destinations touched by a model.
  *
@@ -31,8 +33,8 @@ final class PublicRenderDataCacheDependencyRegistry
     /**
      * Note that a stored render depends on this record, so that a change to the record clears it.
      *
-     * Most visits find it noted already and take no lock. False means that the record stayed busy
-     * and nothing was noted: the render can be shown, but must not be stored.
+     * Most visits find it noted already and take no lock. False means that nothing was noted, because
+     * the record stayed busy or the cache store failed: the render can be shown, but must not be stored.
      */
     public function register(PublicRenderDataCacheDependencyData $dependency, string $cacheKey): bool
     {
@@ -45,6 +47,11 @@ final class PublicRenderDataCacheDependencyRegistry
                 $this->registerDestinationUnlocked($this->indexKey($dependency), $cacheKey);
             }, self::VISIT_WAIT_SECONDS);
         } catch (LockTimeoutException) {
+            return false;
+        } catch (Throwable $throwable) {
+            ConcurrencyErrors::rethrow($throwable);
+            report($throwable);
+
             return false;
         }
 

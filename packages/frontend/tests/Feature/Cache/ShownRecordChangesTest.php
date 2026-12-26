@@ -325,6 +325,31 @@ it('opens a page while others keep a record it shows busy', function (bool $note
     'nothing is noted yet, so nothing is stored' => [false, 2],
 ]);
 
+it('opens a page when the cache store fails to lock a record it shows', function (): void {
+    Exceptions::fake();
+    // As the file store does when its directory is removed or made by another request at that moment.
+    Cache::extend('unlockable', fn (): Repository => Cache::repository(new class extends ArrayStore
+    {
+        #[Override]
+        public function lock($name, $seconds = 0, $owner = null)
+        {
+            throw_if(str_contains($name, 'public-render-dependency'), ErrorException::class, 'Failed to open stream');
+
+            return parent::lock($name, $seconds, $owner);
+        }
+    }));
+    config(['cache.default' => 'unlockable', 'cache.stores.unlockable' => ['driver' => 'unlockable']]);
+    noticesShownBefore();
+    $notice = notice();
+
+    expect(noticeWords())->toBe('Old words');
+    $notice->newQuery()->whereKey($notice->getKey())->update(['words' => 'New words']);
+
+    // Nothing was stored, so even a change that nobody announced shows at once.
+    expect(noticeWords())->toBe('New words');
+    Exceptions::assertReported(static fn (ErrorException $exception): bool => $exception->getMessage() === 'Failed to open stream');
+});
+
 it('lets a record it never loads change while the page is built, and builds the page again', function (): void {
     $unseen = notice(['workspace_id' => 1]);
     $this->board->dependsOn = [$unseen];
