@@ -56,6 +56,9 @@ export function waitForUploads(root = document) {
     // The calls of uploads that have no answer yet, the files that were handed over whole and have none, and the uploads
     // that Livewire was asked for.
     const calls = new Map()
+    // The calls that have left in a request, and the ones that are to be cancelled the moment they leave.
+    const left = new WeakSet()
+    const doomed = new WeakSet()
     const handedOver = new Set()
     const uploads = new Map()
     const button = () => root.querySelector(`[${WAITS}]`)
@@ -74,11 +77,21 @@ export function waitForUploads(root = document) {
     // form just before that save. Without an answer, the form stays as it is.
     const drop = (call) => {
         calls.delete(call)
-        // A call that waits for its turn behind another request is sent even after it was cancelled.
-        call.fire = () => {}
 
-        if (call.message) call.message.cancel()
-        else call.cancel()
+        if (!call.message) call.cancel()
+        // Livewire takes a message that was cancelled before it left for an open one when its turn comes, and nothing
+        // ends it then: every later call of the page would wait behind it for good. So it is cancelled as it leaves.
+        else if (left.has(call)) call.message.cancel()
+        else doomed.add(call)
+    }
+    // A call that waits for its turn behind another request is sent even after it was cancelled, and the end of one
+    // call lets the next in line go. So none of them may leave any more before the first is cancelled.
+    const dropAll = (those) => {
+        const all = [...those]
+
+        for (const call of all) call.fire = () => {}
+
+        stopEach(all, drop)
     }
     const giveUp = () => {
         if (!isUploading()) return
@@ -94,7 +107,7 @@ export function waitForUploads(root = document) {
         // In a hidden tab the end of an upload can be told late. Then nothing is left to stop, and the file is there.
         const isStopped = calls.size + sent.length + boxes.length > 0
 
-        stopEach(calls.keys(), drop)
+        dropAll(calls.keys())
 
         for (const [file, files] of boxes) {
             givenUp.add(file)
@@ -224,12 +237,11 @@ export function waitForUploads(root = document) {
                 if (known.stored && !isReplaced) {
                     // Still no answer: the buttons work again, so that request must not take the file out any more.
                     if (holdsFile(box))
-                        stopEach(
+                        dropAll(
                             [...calls.keys()].filter(
                                 (call) =>
                                     calls.get(call).fileKey in known.stored,
                             ),
-                            drop,
                         )
                     else box.state = known.stored
 
@@ -312,7 +324,7 @@ export function waitForUploads(root = document) {
     return (livewire) => {
         if (typeof livewire?.interceptAction !== 'function') return
 
-        livewire.interceptAction(({ action: call, onFinish }) => {
+        livewire.interceptAction(({ action: call, onFinish, onSend }) => {
             const [first, method, details] = call.params ?? []
             const name =
                 call.name === 'callSchemaComponentMethod' ? method : call.name
@@ -333,6 +345,12 @@ export function waitForUploads(root = document) {
 
             calls.set(call, { name, fileKey: details?.fileKey })
             moved()
+
+            onSend(() => {
+                left.add(call)
+
+                if (doomed.has(call)) call.message?.cancel()
+            })
 
             onFinish(() => {
                 calls.delete(call)

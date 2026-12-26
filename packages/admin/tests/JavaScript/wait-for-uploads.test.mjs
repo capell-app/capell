@@ -21,6 +21,7 @@ function pageEditor({
     const looks = []
     const alarm = { rings: null, set: 0, left: 0 }
     const cancelled = []
+    const stuck = []
     const problems = []
     const asked = []
     const formHeard = {}
@@ -131,6 +132,7 @@ function pageEditor({
         form,
         said,
         cancelled,
+        stuck,
         problems,
         looksHeld: () => attributes.has('data-capell-uploading'),
         choose(name, how = 'change') {
@@ -144,8 +146,11 @@ function pageEditor({
             sent.status = 3
             heard['form-processing-started']({ target: form })
         },
-        /** A call of the component that has no answer yet. A queued one waits behind another request of the page. */
-        ask(name, params = [], { isQueued = false } = {}) {
+        /**
+         * A call of the component that has no answer yet. A queued one waits behind another request of the page. One
+         * behind another call gets its turn when that call ends.
+         */
+        ask(name, params = [], { isQueued = false, behind = null } = {}) {
             const call = {
                 name,
                 params,
@@ -154,16 +159,25 @@ function pageEditor({
                 },
                 message: null,
                 isSent: false,
+                hasLeft: false,
                 isCancelled: false,
-                // Livewire sends a call whose turn has come, also when it was cancelled.
+                // Livewire puts a call whose turn has come into a message, also when it was cancelled.
                 fire() {
                     call.isSent = true
                     call.message = {
                         cancel() {
+                            // Livewire takes a message that is cancelled before it has left for an open one, for good.
+                            if (!call.hasLeft) stuck.push(name)
+
                             call.isCancelled = true
                             call.finish()
                         },
                     }
+                },
+                /** The message leaves, a moment after the call's turn came. */
+                leave() {
+                    call.hasLeft = true
+                    call.tellLeft?.()
                 },
                 cancel() {
                     call.isCancelled = true
@@ -175,9 +189,20 @@ function pageEditor({
                 listener({
                     action: call,
                     onFinish: (answer) => (call.finish = answer),
+                    onSend: (answer) => (call.tellLeft = answer),
                 })
 
-            if (!isQueued) call.fire()
+            if (behind) {
+                const end = behind.finish
+
+                behind.finish = () => {
+                    end()
+                    call.fire()
+                }
+            } else if (!isQueued) {
+                call.fire()
+                call.leave()
+            }
 
             return call
         },
@@ -517,4 +542,44 @@ test('the stored photo comes back when its cropped copy does not arrive', () => 
 
     assert.deepEqual({ ...page.box.state }, { one: 'old.jpg' })
     assert.deepEqual(page.said, ['Not uploaded'])
+})
+
+test('the upload that waits behind the request that takes the photo out does not leave when both are given up', () => {
+    // Bug caught: cancelling the first gave the second its turn, and that one was cancelled before it had left. Livewire
+    // took its message for an open one from then on, and every later call of the page waited behind it: Publish did
+    // nothing until the page was loaded again.
+    const page = pageEditor({ stored: { one: 'old.jpg' } })
+    page.choose('new.jpg')
+    page.start()
+    const removal = page.takeOut('one')
+    const start = page.ask('_startUpload', ['photo.one', []], {
+        behind: removal,
+    })
+
+    page.minute()
+    assert.equal(removal.isCancelled, true)
+    assert.equal(start.isCancelled, true)
+    assert.equal(start.isSent, false)
+    assert.deepEqual(page.stuck, [])
+    assert.deepEqual({ ...page.box.state }, { one: 'old.jpg' })
+    assert.equal(page.press(), true)
+})
+
+test('a call whose turn came a moment before the wait ran out is cancelled once it has left', () => {
+    // Bug caught: its message was cancelled before it left, with the same end.
+    const page = pageEditor({ stored: { one: 'old.jpg' } })
+    page.choose('new.jpg')
+    page.start()
+    const removal = page.takeOut('one', { isQueued: true })
+    removal.fire()
+
+    page.minute()
+    assert.deepEqual(page.stuck, [])
+    assert.equal(removal.isCancelled, false)
+
+    removal.leave()
+    assert.equal(removal.isCancelled, true)
+    assert.deepEqual(page.stuck, [])
+    assert.deepEqual({ ...page.box.state }, { one: 'old.jpg' })
+    assert.equal(page.press(), true)
 })
