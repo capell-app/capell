@@ -45,6 +45,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Support\Facades\Schema;
 use Override;
+use Throwable;
 
 class UsersTable implements TableConfigurator
 {
@@ -226,10 +227,29 @@ class UsersTable implements TableConfigurator
 
                             $action->cancel();
                         }
-                    }),
+                    })
+                    ->using(self::deletePeople(...)),
             ])
             ->emptyStateHeading(__('capell-admin::generic.no_users'))
             ->emptyStateIcon('heroicon-o-users');
+    }
+
+    /**
+     * Deletes each person together with what follows from it. When a listener fails, that person stays as they were and
+     * the message after the action counts them as not deleted; the others are still deleted.
+     *
+     * @param  Collection<int, Model>  $records
+     */
+    private static function deletePeople(DeleteBulkAction $action, Collection $records): void
+    {
+        foreach ($records as $record) {
+            try {
+                $record->getConnection()->transaction(static fn (): ?bool => $record->delete()) || $action->reportBulkProcessingFailure();
+            } catch (Throwable $exception) {
+                $action->reportBulkProcessingFailure();
+                report($exception);
+            }
+        }
     }
 
     /** @return list<Model> the people on the page being shown */
