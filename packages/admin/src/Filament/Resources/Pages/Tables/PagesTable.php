@@ -334,8 +334,10 @@ class PagesTable implements TableConfigurator
                 ->searchable(query: self::applyUrlSearch(...))
                 ->getStateUsing(self::getUrlColumnState(...))
                 ->toggleable(isToggledHiddenByDefault: true),
+            // On from the start where a site has a second language, so its owner finds what is missing.
             LanguagesColumn::make('translations.language')
-                ->hidden(self::hasOneLanguagePerSite(...)),
+                ->hidden(self::hasOneLanguagePerSite(...))
+                ->toggleable(),
             TextColumn::make('layout.name')
                 ->label(__('capell-admin::table.layout'))
                 ->sortable()
@@ -730,8 +732,10 @@ class PagesTable implements TableConfigurator
             $relations['parent'] = self::includeParentType(...);
         }
 
-        if (self::isTableColumnVisible($livewire, 'translations.language')) {
+        if (self::isTableColumnVisible($livewire, 'translations.language') && ! self::hasOneLanguagePerSite()) {
             $relations[] = 'translations.language';
+            // The languages of each page's own site, so the list can name the ones a page lacks.
+            $relations['site'] = static fn (BuilderContract $site): BuilderContract => self::includeTrashedSite($site)->with('languages');
         }
 
         if (self::isTableColumnVisible($livewire, 'creator.name')) {

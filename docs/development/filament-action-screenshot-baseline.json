@@ -776,6 +776,16 @@
             "reasons": [
                 "custom action maker"
             ]
+        },
+        {
+            "repo": "current",
+            "file": "packages/admin/src/Filament/Components/Forms/TranslationsRepeater.php",
+            "actions": [
+                "Action"
+            ],
+            "reasons": [
+                "custom action maker"
+            ]
         }
     ]
 }

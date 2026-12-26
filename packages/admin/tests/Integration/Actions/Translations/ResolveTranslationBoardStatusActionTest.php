@@ -73,6 +73,17 @@ it('reports a row with no title or content as incomplete, not done', function ()
     expect(ResolveTranslationBoardStatusAction::run($empty, $default))->toBe(TranslationBoardStatus::Incomplete);
 });
 
+it('reports a row whose blocks have settings and no words as incomplete', function (): void {
+    [$page, $english, $welsh] = boardStatusPageForTest();
+    $default = boardStatusTranslationForTest($page, $english, 'Welcome');
+    $default->update(['content' => [['type' => 'heading', 'data' => ['level' => 'h2', 'text' => 'Welcome to our shop']]]]);
+
+    $row = boardStatusTranslationForTest($page, $welsh, 'Croeso');
+    $row->update(['content' => [['type' => 'heading', 'data' => ['level' => 'h2', 'text' => '']]]]);
+
+    expect(ResolveTranslationBoardStatusAction::run($row->refresh(), $default->refresh()))->toBe(TranslationBoardStatus::Incomplete);
+});
+
 /** @return array{0: Page, 1: Language, 2: Language} */
 function boardStatusPageForTest(): array
 {

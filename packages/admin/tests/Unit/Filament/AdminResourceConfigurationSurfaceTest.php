@@ -127,6 +127,10 @@ it('adds tagged page table extender bulk actions to the pages table toolbar', fu
 });
 
 it('eager loads page table relations used by visible row columns', function (): void {
+    // The Languages column is there only where a site has a second language.
+    $english = Language::factory()->english()->createOne();
+    Site::factory()->language($english)->withTranslations([$english, Language::factory()->french()->createOne()])->createOne();
+
     $livewire = new AdminResourceConfigurationPageTableLivewire;
     $method = new ReflectionMethod(PagesTable::class, 'getTableQuery');
 

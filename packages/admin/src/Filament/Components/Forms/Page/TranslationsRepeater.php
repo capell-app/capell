@@ -291,6 +291,13 @@ class TranslationsRepeater extends BaseTranslationsRepeater
         return parent::getDefaultTab();
     }
 
+    /** On a saved page, the languages of its site that the page does not have. */
+    #[Override]
+    public function getMissingItems(): array
+    {
+        return $this->getRecord() instanceof Model && $this->isAddable() ? array_values($this->getCreateItems()) : [];
+    }
+
     /**
      * @param  Builder<Language>  $query
      * @return Builder<Language>

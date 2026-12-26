@@ -52,6 +52,6 @@ it('shows the language filters and column once a site has a second language', fu
         ->assertTableColumnVisible('translations.language')
         ->instance();
 
-    // Offered, but switched off until someone turns it on.
-    expect($table->isTableColumnToggledHidden('translations.language'))->toBeTrue();
+    // On without anybody turning it on: the owner of such a site would not look for it in the column menu.
+    expect($table->isTableColumnToggledHidden('translations.language'))->toBeFalse();
 });
