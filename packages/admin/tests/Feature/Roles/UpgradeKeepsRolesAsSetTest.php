@@ -390,6 +390,37 @@ it('gives each default role its own permission again after the site lost it', fu
     'Administrator, made by Shield' => ['administrator', 'Delete:PageUrl'],
 ]);
 
+it('leaves away what was taken from a role when the site loses the permission and the log cannot tell', function (string $role, string $permission, bool $logOn): void {
+    config(['activitylog.enabled' => $logOn]);
+    $logOn ? changeOnRolesScreen($role, $permission, holds: false) : Role::findByName($role, 'web')->revokePermissionTo($permission);
+    upgradeKeepingRoles();
+    expect(roleMay($role, $permission))->toBeFalse();
+
+    if ($logOn) {
+        logStartsWith(id: 5000, at: now()->subMonth());
+    }
+
+    Permission::query()->where('name', $permission)->delete();
+    resolve(PermissionRegistrar::class)->forgetCachedPermissions();
+    upgradeKeepingRoles();
+    upgradeKeepingRoles();
+
+    expect(roleMay($role, $permission))->toBeFalse()
+        ->and(roleMay('super_admin', $permission))->toBeTrue();
+})->with([['editor', 'ViewAny:PageUrl'], ['administrator', 'View:DashboardToolsPage']])->with(['log cleared since' => true, 'log switched off' => false]);
+
+it('keeps the note of an extension for a permission Capell gives no default role', function (): void {
+    $note = ['permission' => 'page.export', 'guard_name' => 'web', 'role_name' => 'editor'];
+    $table = TableName::resolve('admin_permission_default_role_grants');
+    DB::table($table)->insert([...$note, 'granted_at' => now()]);
+    Permission::query()->where('name', 'page.export')->delete();
+    resolve(PermissionRegistrar::class)->forgetCachedPermissions();
+
+    upgradeKeepingRoles();
+
+    expect(DB::table($table)->where($note)->exists())->toBeTrue();
+});
+
 it('leaves away what an owner took when the extension is added again', function (): void {
     changeOnRolesScreen('editor', 'Update:Order', holds: false);
     // Removed together with its data, so its permission is made anew.

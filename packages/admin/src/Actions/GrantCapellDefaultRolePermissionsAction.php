@@ -12,6 +12,7 @@ use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Policies\Concerns\ResolvesShieldPermission;
 use Capell\Admin\Support\Permissions\RoleChangeHistory;
 use Capell\Core\Support\TableName;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -107,8 +108,9 @@ class GrantCapellDefaultRolePermissionsAction
     }
 
     /**
-     * Forgets the note for each of Capell's own permissions the site no longer has, before an upgrade makes them again.
-     * No role can hold those, and nobody took them from one role, so each default role is given its own once more.
+     * Forgets the note for each of Capell's own permissions the site no longer has, before an upgrade makes them again,
+     * so that a default role is given its own once more. Where the role's changes say it was taken away, or no longer go
+     * back far enough to tell, the note stays: it is all that is left to say so. Notes only an extension makes stay too.
      */
     public function forgetLostPermissions(): void
     {
@@ -119,10 +121,34 @@ class GrantCapellDefaultRolePermissionsAction
             return;
         }
 
-        $names = array_values(array_unique([...Arr::flatten($this->rolePermissionMap(PermissionSyncMode::Upgrade, $guard)), ...self::pageUrlPermissions()]));
+        $given = Arr::except($this->rolePermissionMap(PermissionSyncMode::Upgrade, $guard), 'super_admin');
+        $names = array_values(array_unique([...array_merge(...array_values($given)), ...self::pageUrlPermissions()]));
         $held = Permission::query()->where('guard_name', $guard)->whereIn('name', $names)->pluck('name')->all();
+        $lost = array_values(array_diff($names, $held));
 
-        DB::table($table)->where('guard_name', $guard)->whereIn('permission', array_diff($names, $held))->delete();
+        if ($lost === []) {
+            return;
+        }
+
+        $registrar = resolve(PermissionRegistrar::class);
+
+        foreach (array_keys($given) as $roleKey) {
+            $role = Role::query()
+                ->where('name', $this->roleName($roleKey))
+                ->where('guard_name', $guard)
+                // With roles kept per site, one site's own role of this name is not the default role.
+                ->when($registrar->teams, fn (Builder $query): Builder => $query->whereNull($registrar->teamsKey))
+                ->first();
+
+            if (! $role instanceof Role) {
+                continue;
+            }
+
+            $history = RoleChangeHistory::of($role);
+            $forgotten = array_values(array_filter($lost, static fn (string $name): bool => ! $history->keepsAway($name, null)));
+
+            DB::table($table)->where('guard_name', $guard)->where('role_name', $role->name)->whereIn('permission', $forgotten)->delete();
+        }
     }
 
     /** @return list<string> */

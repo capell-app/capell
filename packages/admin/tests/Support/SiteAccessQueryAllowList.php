@@ -205,7 +205,7 @@ final class SiteAccessQueryAllowList
             ],
             'packages/admin/src/Actions/GrantCapellDefaultRolePermissionsAction.php' => [
                 'recordGiven|' . DB::class . '::table($table)->insertOrIgnore(array_map(fn(string $name): array => [\'permission\' => $name, \'guard_name\' => $guard, \'role_name\' => $this->roleName($roleKey), \'granted_at\' => now()], $permissionNames))',
-                'forgetLostPermissions|' . DB::class . '::table($table)->where(\'guard_name\', $guard)->whereIn(\'permission\', array_diff($names, $held))->delete()',
+                'forgetLostPermissions|' . DB::class . '::table($table)->where(\'guard_name\', $guard)->where(\'role_name\', $role->name)->whereIn(\'permission\', $forgotten)->delete()',
                 'recorded|' . DB::class . '::table($table)->where(\'guard_name\', $role->guard_name)->where(\'role_name\', $role->name)->pluck(\'permission\')->map(strval(...))->all()',
             ],
             // Changes to one role definition, read by the upgrade and shown to nobody. The second asks only when the log starts.
