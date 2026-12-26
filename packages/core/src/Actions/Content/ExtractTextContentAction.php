@@ -13,6 +13,9 @@ class ExtractTextContentAction
     use AsFake;
     use AsObject;
 
+    /** A setting, an address, a colour or an id in a block: "h2", "text-center", "/shop", "https://example.com", "#0F766E". */
+    private const string SETTING = '~^(?:[a-z0-9_\-.:/#@?&=%+]*|[a-z][a-z0-9+.\-]*:\S+|#[0-9a-fA-F]{3,8}|[0-9A-Z]{26})$~D';
+
     /**
      * Extracts plain text from a string, array, or JSON-encoded content.
      * Optionally applies a length limit to the extracted text.
@@ -20,11 +23,14 @@ class ExtractTextContentAction
      * The text keeps coded characters such as `&amp;` unless `$decode` asks for the characters themselves.
      * Decoded text may spell out a tag, so whatever prints it has to escape it.
      *
+     * A block keeps its settings beside its words. `$withoutSettings` leaves out what is written like a setting, for
+     * text that people read. A block's word in small letters alone, such as "roses", goes with them.
+     *
      * @param  string|array<mixed>|null  $content
      */
-    public function handle(string|array|null $content, ?int $limit = null, bool $decode = false): string
+    public function handle(string|array|null $content, ?int $limit = null, bool $decode = false, bool $withoutSettings = false): string
     {
-        $text = $this->extract($content);
+        $text = $this->extract($content, $withoutSettings);
 
         if ($decode) {
             $text = trim(str_replace("\u{00A0}", ' ', html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8')));
@@ -40,7 +46,7 @@ class ExtractTextContentAction
     /**
      * @param  string|array<mixed>|null  $content
      */
-    private function extract(string|array|null $content): string
+    private function extract(string|array|null $content, bool $withoutSettings): string
     {
         if ($content === null) {
             return '';
@@ -49,7 +55,7 @@ class ExtractTextContentAction
         if (is_string($content)) {
             $decoded = JsonCodec::decodeArray($content);
             if ($decoded !== []) {
-                return $this->extract($decoded['content'] ?? $decoded);
+                return $this->extract($decoded['content'] ?? $decoded, $withoutSettings);
             }
 
             if (in_array(trim($content), ['[]', '{}'], true)) {
@@ -60,11 +66,11 @@ class ExtractTextContentAction
         }
 
         if (($content['type'] ?? null) === 'content') {
-            return $this->extract($content['data']['content'] ?? $content['content'] ?? null);
+            return $this->extract($content['data']['content'] ?? $content['content'] ?? null, $withoutSettings);
         }
 
         $texts = [];
-        $iterator = function (mixed $value) use (&$texts, &$iterator): void {
+        $iterator = function (mixed $value, bool $inBlock = false) use (&$texts, &$iterator, $withoutSettings): void {
             if (is_array($value)) {
                 if (($value['type'] ?? null) === 'content') {
                     $iterator($value['data']['content'] ?? $value['content'] ?? null);
@@ -75,21 +81,21 @@ class ExtractTextContentAction
                 // A builder block's type names the component, and __capell holds editor
                 // state. Neither is page copy, and this text reaches public metadata.
                 if (is_string($value['type'] ?? null) && is_array($value['data'] ?? null)) {
-                    $iterator($value['data']);
+                    $iterator($value['data'], true);
 
                     return;
                 }
 
                 foreach ($value as $key => $nestedValue) {
                     if ($key !== '__capell') {
-                        $iterator($nestedValue);
+                        $iterator($nestedValue, $inBlock);
                     }
                 }
 
                 return;
             }
 
-            if (is_string($value)) {
+            if (is_string($value) && ! ($withoutSettings && $inBlock && preg_match(self::SETTING, trim($value)) === 1)) {
                 $texts[] = $this->stripTags($value);
             }
         };

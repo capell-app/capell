@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Capell\Core\Actions\Content\ExtractTextContentAction;
+use Capell\Core\Models\Translation;
 
 it('extracts plain text from HTML strings', function (): void {
     $input = '<p>Hello <strong>World</strong></p>';
@@ -107,4 +108,31 @@ it('writes coded characters as themselves when asked, and counts them as one', f
         ->and(ExtractTextContentAction::run($input, decode: true))->toBe('Hollin & Rudge fit stoves')
         ->and(ExtractTextContentAction::run($input, 16, decode: true))->toBe('Hollin & Rudge')
         ->and(ExtractTextContentAction::run('&lt;b&gt;', decode: true))->toBe('<b>');
+});
+
+it('leaves the settings of a block out of text that people read', function (): void {
+    $input = [[
+        'type' => 'cards',
+        'data' => [
+            'heading' => 'Our stoves',
+            'heading_level' => 'h2',
+            'align' => 'text-center',
+            'link' => 'https://example.com/stoves',
+            'colour' => '#0F766E',
+            'items' => [['title' => 'Oak', 'text' => '<p>burns slowly</p>', 'icon' => 'heroicon-o-fire']],
+        ],
+    ], ['type' => 'content', 'data' => ['content' => '<p>roses</p>']]];
+
+    expect(ExtractTextContentAction::run($input, withoutSettings: true))->toBe('Our stoves Oak burns slowly roses')
+        ->and(ExtractTextContentAction::run($input))->toContain('h2');
+});
+
+it('makes the automatic description of a page from words, not from the settings of its blocks', function (): void {
+    $translation = new Translation;
+    $translation->content = json_encode([['type' => 'cards', 'data' => ['heading_level' => 'h2', 'heading' => 'Our stoves']]], JSON_THROW_ON_ERROR);
+
+    expect($translation->meta_description)->toBe('Our stoves');
+
+    $translation->meta = ['description' => 'h2 on purpose'];
+    expect($translation->meta_description)->toBe('h2 on purpose');
 });

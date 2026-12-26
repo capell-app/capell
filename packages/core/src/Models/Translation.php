@@ -305,7 +305,7 @@ class Translation extends Model implements HasMedia, HasMediaContract, Userstamp
                 return $description;
             }
 
-            return ExtractTextContentAction::run($this->content, 120, decode: true) ?? '';
+            return ExtractTextContentAction::run($this->content, 120, decode: true, withoutSettings: true) ?? '';
         });
     }
 
