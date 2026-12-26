@@ -44,7 +44,8 @@ final class InstallRecommendationData extends Data
 
     /**
      * Every recommended package a default or preset install leaves out, and why: the package is not
-     * available from the public channel, or it may need a licence the install cannot check.
+     * available from the public channel, it cannot be downloaded now, or it may need a licence the install
+     * cannot check.
      *
      * @return list<InstallSkippedPackageData>
      */
@@ -59,7 +60,12 @@ final class InstallRecommendationData extends Data
 
         foreach (array_keys($this->recommended) as $package) {
             if (! in_array($package, $preselected, true)) {
-                $skipped[] = new InstallSkippedPackageData($package, InstallSkipReason::MayNeedLicence);
+                $skipped[] = new InstallSkippedPackageData($package, match ($this->packageLicenceStates[$package] ?? null) {
+                    // Free or paid, a package nobody can download now is no question of a licence.
+                    InstallPackageLicenceState::Unavailable => InstallSkipReason::CannotBeDownloaded,
+                    InstallPackageLicenceState::Unknown => InstallSkipReason::LicenceNotStated,
+                    default => InstallSkipReason::MayNeedLicence,
+                });
             }
         }
 
