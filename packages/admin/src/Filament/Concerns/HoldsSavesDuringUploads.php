@@ -27,6 +27,7 @@ trait HoldsSavesDuringUploads
                 }
 
                 $save->extraAttributes([
+                    'class' => 'capell-waits-for-uploads',
                     'data-capell-waits-for-uploads' => __('capell-admin::message.wait_for_upload'),
                     'data-capell-upload-failed' => __('capell-admin::message.upload_failed'),
                 ], merge: true);

@@ -105,9 +105,10 @@ export function keepWordsOfNewLanguages(livewire) {
 
 if (typeof window !== 'undefined' && !window.capellKeepsNewerState) {
     window.capellKeepsNewerState = true
-    waitForUploads()
+    const followUploads = waitForUploads()
 
     const install = () => {
+        followUploads(window.Livewire)
         keepNewerState(window.Livewire)
         keepWordsOfNewLanguages(window.Livewire)
     }
