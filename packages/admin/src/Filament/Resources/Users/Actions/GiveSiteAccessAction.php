@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Filament\Resources\Users\Actions;
 
 use Capell\Admin\Actions\Users\GrantUserSiteAccessAction;
+use Capell\Admin\Data\SitePermissions\SiteAccessGivenData;
 use Capell\Admin\Support\Users\AccountWideRoles;
 use Capell\Admin\Support\Users\SiteAccessFields;
 use Capell\Admin\Support\Users\UserListState;
@@ -46,7 +47,7 @@ final class GiveSiteAccessAction
             ->color('gray')
             ->modalHeading(__('capell-admin::site_permissions.give_access'))
             ->modalDescription(fn (?Model $record): string => (string) __('capell-admin::site_permissions.give_access_description', ['name' => (string) $record?->getAttribute('name')]))
-            ->visible(fn (?Model $record): bool => $record instanceof User && SiteAccessFields::siteOptions() !== [])
+            ->visible(fn (?Model $record): bool => $record instanceof User && SiteAccessFields::mayGiveTo($record) && SiteAccessFields::siteOptions() !== [])
             ->schema([
                 SiteAccessFields::repeater()
                     ->dehydrated()
@@ -67,7 +68,7 @@ final class GiveSiteAccessAction
                 try {
                     /** @var array<int, array{site_id: int|string, role_ids: array<int, int|string>}> $grants */
                     $grants = array_values((array) ($data['site_access'] ?? []));
-                    GrantUserSiteAccessAction::run($actor, $record, $grants);
+                    $given = GrantUserSiteAccessAction::run($actor, $record, $grants);
                 } catch (AuthorizationException|ValidationException $exception) {
                     Notification::make()
                         ->danger()
@@ -78,7 +79,26 @@ final class GiveSiteAccessAction
                     return;
                 }
 
-                Notification::make()->success()->title((string) __('capell-admin::site_permissions.access_given'))->send();
+                self::sayWhatHappened($given, (string) $record->getAttribute('name'));
             });
+    }
+
+    private static function sayWhatHappened(SiteAccessGivenData $given, string $name): void
+    {
+        $message = Notification::make();
+
+        match (true) {
+            $given->rolesAdded => $message->success()
+                ->title((string) __('capell-admin::site_permissions.access_given'))
+                ->body($given->signInGiven ? (string) __('capell-admin::site_permissions.sign_in_given', ['name' => $name]) : null),
+            $given->signInGiven => $message->success()
+                ->title((string) __('capell-admin::site_permissions.sign_in_given', ['name' => $name]))
+                ->body((string) __('capell-admin::site_permissions.roles_held_already', ['name' => $name])),
+            default => $message->info()
+                ->title((string) __('capell-admin::site_permissions.nothing_given'))
+                ->body((string) __('capell-admin::site_permissions.roles_held_already', ['name' => $name])),
+        };
+
+        $message->send();
     }
 }

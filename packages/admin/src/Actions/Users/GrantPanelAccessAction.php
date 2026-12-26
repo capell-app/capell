@@ -25,28 +25,31 @@ final class GrantPanelAccessAction
     use AsFake;
     use AsObject;
 
-    public function handle(Model $user, ?string $guard = null): void
+    /** @return bool Whether the person was given the sign-in role now, and did not hold it before. */
+    public function handle(Model $user, ?string $guard = null): bool
     {
         // An embedded install leaves panel access to the host and never writes its roles table.
         if (InstallMode::isEmbedded()) {
-            return;
+            return false;
         }
 
         $access = resolve(UserAccess::class);
 
         if (! $user instanceof Authenticatable || ! $access->managesRoles($user)) {
-            return;
+            return false;
         }
 
         $roleName = Utils::getPanelUserRoleName();
 
         // The panel user role is global, even when site roles are team scoped.
-        PermissionTeamContext::run(null, function () use ($access, $user, $roleName, $guard): void {
+        return PermissionTeamContext::run(null, function () use ($access, $user, $roleName, $guard): bool {
             if ($access->holdsAnyRole($user, $roleName)) {
-                return;
+                return false;
             }
 
             $access->assign($user, Role::findOrCreate($roleName, $guard ?? (string) config('auth.defaults.guard', 'web')));
+
+            return true;
         }, $user);
     }
 }

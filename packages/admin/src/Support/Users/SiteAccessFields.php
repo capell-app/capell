@@ -21,6 +21,14 @@ use Spatie\Permission\Models\Role;
  */
 final class SiteAccessFields
 {
+    /** Whether the signed-in person may give this person a role at all: see RoleGrantGuard. */
+    public static function mayGiveTo(User $person): bool
+    {
+        $actor = auth()->user();
+
+        return $actor instanceof User && resolve(RoleGrantGuard::class)->mayGiveTo($actor, $person);
+    }
+
     /**
      * Sites the signed-in person may give access to: those they can manage permissions on.
      *
