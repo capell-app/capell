@@ -601,7 +601,9 @@ it('says that the data is back and what comes next when the installed code is ne
 
     expect($exitCode)->toBe(0)
         ->and($output)->toContain('The data is back', 'capell_restore_older', 'newer than this backup', 'php artisan capell:upgrade', 'composer install')
-        ->and($output)->not->toContain('ERROR', 'failed', 'Retry')
+        ->and($output)->not->toContain('ERROR')
+        ->and($output)->not->toContain('failed')
+        ->and($output)->not->toContain('Retry')
         ->and(str_contains($output, 'A column is missing'))->toBe($withAnotherFailure)
         ->and(backupRestoredValue($this->scratchDirectory . '/capell_restore_older.sqlite'))->toBe('original');
 })->with([
