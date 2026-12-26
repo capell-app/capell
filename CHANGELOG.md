@@ -7,7 +7,8 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
-- A new title or new words on a published page show on the next visit when pages are stored for visitors. If nothing else on the page had changed, visitors kept getting the old copy, although the editor said "Published". The stored copy did not list the page it shows, only what stands around it.
+- Invited people can open the pages of their site however they were given their role. A role given by the installer, by an extension or in your own code is stored with its site, and somebody given a role from the Users screens or from a site can sign in. An Administrator of a site can change what the people invited to it do there. Site Health says when people have a role but cannot open their site or sign in, and how to put it right. Upgrade note: with one site, the next upgrade gives an Author, Editor or Administrator whose role names no site that site, and says how many people it was. The activity log has one entry for each of them. It decides this once, on the first upgrade.
+- **Give site access** also lets somebody sign in who already had that role on the site, and the page says what changed. Nobody gives their own account a role any more, except somebody who looks after every site. Site Health and `capell:doctor` also say how many people look after every site, and **Fix it** opens the Users list with the people it counted.
 - `capell:upgrade --dry-run --strict` passes on a healthy site. It failed on a site that was never upgraded once the nightly activity count had run, and on a site with a package added since the last upgrade. Such a package is a note now. A package that is gone, a downgrade, or an upgrade that stopped still fails, and the report says which.
 - A page opens when several people ask for it at once before its copy is stored, or while something it shows is being saved. They queued for one lock that was held as long as the page took to build, and after ten seconds a visitor got an error page. When a page takes long to build, two visits at most build it and the others wait for the first copy. A change to the page still shows on the next visit.
 - An article or an event saves again in an installation that has strict models on. The form asked it for settings that only pages have.
@@ -303,6 +304,7 @@ the `Update Changelog` workflow.
 - The language filter on the Pages list offers every language on the **All** tab. With more than one site it was empty there.
 
 - An erasure receipt's retained records accept a lower-case canonical UUID as well as a positive integer id, so packages whose records use UUID keys can report what they kept. Any other string, including upper-case, braced or nil UUIDs, is refused.
+- A new title or new words on a published page show on the next visit when pages are stored for visitors. If nothing else on the page had changed, visitors kept getting the old copy, although the editor said "Published". The stored copy did not list the page it shows, only what stands around it.
 - Permanently deleting a site is refused while a package holds records that must be kept, such as form submissions under legal hold, which the database would otherwise delete with the site. Packages report such records by tagging a `Capell\Core\Contracts\Privacy\RetainsSiteRecords` implementation with `RetainsSiteRecords::TAG`. The site policy also denies `forceDelete` in that case.
 
 ### Added

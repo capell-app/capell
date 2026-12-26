@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Actions\Sites;
 
+use Capell\Admin\Actions\Users\GrantPanelAccessAction;
+use Capell\Admin\Data\SitePermissions\SiteAccessGivenData;
 use Capell\Admin\Data\SitePermissions\SitePermissionChangeData;
 use Capell\Admin\Data\SitePermissions\SitePermissionsReviewData;
 use Capell\Admin\Data\SitePermissions\SyncSitePermissionsData;
@@ -11,6 +13,7 @@ use Capell\Admin\Data\SitePermissions\UserSiteRoleAssignmentData;
 use Capell\Admin\Support\Users\AccountWideRoles;
 use Capell\Admin\Support\Users\RoleGrantGuard;
 use Capell\Admin\Support\Users\RoleLabel;
+use Capell\Admin\Support\Users\RolesThatOpenAdmin;
 use Capell\Admin\Support\Users\SiteUserVisibility;
 use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Models\Site;
@@ -45,10 +48,13 @@ final class SyncSitePermissionsAction
      * Adding roles never removes any, so no review step is needed; the same checks as
      * the Manage site permissions form still apply to the actor, the person and the roles.
      *
+     * A role that works in the admin lets the person sign in, also when they held it here already:
+     * whoever gives it asks for them to work here.
+     *
      * @param  list<int>  $roleIds
      * @param  bool  $newAccount  The actor has just created this account themselves, so it is on no site where they could see it.
      */
-    public function grant(User $actor, Site $site, User $user, array $roleIds, bool $newAccount = false): void
+    public function grant(User $actor, Site $site, User $user, array $roleIds, bool $newAccount = false): SiteAccessGivenData
     {
         $this->refuseRolesBeyondTheActor($actor, $site, $roleIds);
 
@@ -57,13 +63,13 @@ final class SyncSitePermissionsAction
         // Current roles are read after the site lock is taken: reading them first would let a
         // concurrent role removal be written straight back. Only this person's are read, so giving
         // someone many sites does not load everyone who works on each of them.
-        $this->synchronise($actor, $site, function () use ($site, $userId, $roleIds): SyncSitePermissionsData {
+        return $this->synchronise($actor, $site, function () use ($site, $userId, $roleIds): SyncSitePermissionsData {
             $heldRoleIds = array_column($this->currentRows($site, lock: true, onlyUserId: $userId), 'role_id');
 
             return SyncSitePermissionsData::fromArray([
                 'assignments' => [['user_id' => $userId, 'role_ids' => [...$heldRoleIds, ...$roleIds]]],
             ]);
-        }, onlyUserId: $userId, newUserId: $newAccount && $user->wasRecentlyCreated ? $userId : null);
+        }, onlyUserId: $userId, newUserId: $newAccount && $user->wasRecentlyCreated ? $userId : null, givenRoleIds: $roleIds);
     }
 
     /**
@@ -91,8 +97,11 @@ final class SyncSitePermissionsAction
         }, onlyUserId: $userId, revocationsConfirmed: true);
     }
 
-    /** @param  int|null  $onlyUserId  Compare this one person's roles and leave everyone else's out of the review. */
-    public function review(User $actor, Site $site, SyncSitePermissionsData $input, ?string $baseline = null, bool $lock = false, ?int $onlyUserId = null, ?int $newUserId = null): SitePermissionsReviewData
+    /**
+     * @param  int|null  $onlyUserId  Compare this one person's roles and leave everyone else's out of the review.
+     * @param  bool  $givesRole  That person is being given a role, so the actor must be allowed to change them even when they hold it already.
+     */
+    public function review(User $actor, Site $site, SyncSitePermissionsData $input, ?string $baseline = null, bool $lock = false, ?int $onlyUserId = null, ?int $newUserId = null, bool $givesRole = false): SitePermissionsReviewData
     {
         // These are the application's own roles, which Capell never changes when it is a guest in a host's panel.
         throw_if(InstallMode::isEmbedded(), AuthorizationException::class);
@@ -121,7 +130,7 @@ final class SyncSitePermissionsAction
             ->when($lock, fn ($query) => $query->lockForUpdate())->get()->keyBy('id');
 
         $this->assertAssignmentsExcludeReservedRoles($input, $site);
-        $this->assertActorMayChangeMembers($freshActor, $site, $users, $roles, $input, $rows, $newUserId);
+        $this->assertActorMayChangeMembers($freshActor, $site, $users, $roles, $input, $rows, $newUserId, $givesRole ? $onlyUserId : null);
 
         $desired = [];
         foreach ($input->assignments as $assignment) {
@@ -217,15 +226,18 @@ final class SyncSitePermissionsAction
         return $roles->reject(static fn (Role $role): bool => in_array($role->getKey(), $grantable, true));
     }
 
-    /** @param  callable(): SyncSitePermissionsData  $resolveInput  Called once the site lock is held, so it reads current assignments. */
-    private function synchronise(User $actor, Site $site, callable $resolveInput, ?string $confirmationToken = null, ?int $onlyUserId = null, bool $revocationsConfirmed = false, ?int $newUserId = null): void
+    /**
+     * @param  callable(): SyncSitePermissionsData  $resolveInput  Called once the site lock is held, so it reads current assignments.
+     * @param  list<int>  $givenRoleIds  Roles asked for by name for the one person in $onlyUserId, held already or not.
+     */
+    private function synchronise(User $actor, Site $site, callable $resolveInput, ?string $confirmationToken = null, ?int $onlyUserId = null, bool $revocationsConfirmed = false, ?int $newUserId = null, array $givenRoleIds = []): SiteAccessGivenData
     {
-        $changed = DB::transaction(function () use ($actor, $site, $resolveInput, $confirmationToken, $onlyUserId, $revocationsConfirmed, $newUserId): bool {
+        [$changed, $given] = DB::transaction(function () use ($actor, $site, $resolveInput, $confirmationToken, $onlyUserId, $revocationsConfirmed, $newUserId, $givenRoleIds): array {
             // Serialise this workflow even when the site currently has no assignments.
             $site->newQuery()->whereKey($site->getKey())->lockForUpdate()->firstOrFail();
             $input = $resolveInput();
             try {
-                $review = $this->review($actor, $site, $input, lock: true, onlyUserId: $onlyUserId, newUserId: $newUserId);
+                $review = $this->review($actor, $site, $input, lock: true, onlyUserId: $onlyUserId, newUserId: $newUserId, givesRole: $givenRoleIds !== []);
             } catch (AuthorizationException $authorizationException) {
                 if ($confirmationToken !== null) {
                     $this->stale();
@@ -245,13 +257,49 @@ final class SyncSitePermissionsAction
                 ]);
             }
 
-            return $this->reconcileRows($site, $input, $onlyUserId);
+            $changed = $this->reconcileRows($site, $input, $onlyUserId);
+            $given = array_map(static fn (SitePermissionChangeData $change): array => [$change->userId, $change->roleId], $review->additions);
+
+            if ($onlyUserId !== null) {
+                $given = [...$given, ...array_map(static fn (int $roleId): array => [$onlyUserId, $roleId], $givenRoleIds)];
+            }
+
+            return [$changed, new SiteAccessGivenData(rolesAdded: $review->additions !== [], signInGiven: $this->letIntoTheAdmin($given))];
         });
 
         if ($changed) {
             resolve(PermissionRegistrar::class)->forgetCachedPermissions();
             $actor->unsetRelation('roles')->unsetRelation('permissions');
         }
+
+        return $given;
+    }
+
+    /**
+     * Somebody given a role that works in the admin can sign in to it, whichever screen gave the role.
+     * A role that opens nothing there, such as one for reading private pages, lets nobody in.
+     *
+     * @param  list<array{int, int}>  $given  Each person with a role they are given
+     * @return bool Whether anybody was let in who was not before
+     */
+    private function letIntoTheAdmin(array $given): bool
+    {
+        if ($given === []) {
+            return false;
+        }
+
+        $working = RolesThatOpenAdmin::ids();
+        $userIds = array_unique(array_map(
+            static fn (array $pair): int => $pair[0],
+            array_filter($given, static fn (array $pair): bool => in_array($pair[1], $working, true)),
+        ));
+        $letIn = false;
+
+        foreach ($userIds === [] ? [] : $this->userModelClass()::query()->whereKey($userIds)->get() as $user) {
+            $letIn = GrantPanelAccessAction::run($user) || $letIn;
+        }
+
+        return $letIn;
     }
 
     /**
@@ -259,14 +307,16 @@ final class SyncSitePermissionsAction
      * already see in the Users resource, and never an account holding an
      * installation-wide role. Otherwise attaching a stranger would create the
      * site overlap that lets a site administrator edit that account. The roles
-     * they add or remove carry only permissions they hold on this site themselves.
+     * they add or remove carry only permissions they hold on this site themselves,
+     * and none of those they add is for their own account.
      *
      * @param  Collection<int, User>  $users
      * @param  Collection<int, Role>  $roles
      * @param  list<array{model_id: int, role_id: int, model_type: string}>  $rows
      * @param  int|null  $newUserId  An account the actor created in this same step, which is no stranger although no site shows it yet.
+     * @param  int|null  $givenToId  The one person who is being given a role, checked even when they hold it already.
      */
-    private function assertActorMayChangeMembers(User $actor, Site $site, Collection $users, Collection $roles, SyncSitePermissionsData $input, array $rows, ?int $newUserId): void
+    private function assertActorMayChangeMembers(User $actor, Site $site, Collection $users, Collection $roles, SyncSitePermissionsData $input, array $rows, ?int $newUserId, ?int $givenToId): void
     {
         if (SiteAccess::forActor($actor)->isGlobal()) {
             return;
@@ -282,8 +332,9 @@ final class SyncSitePermissionsAction
             $existing[$row['model_id']] = array_values(array_unique([...($existing[$row['model_id']] ?? []), $row['role_id']]));
         }
 
-        $changed = [];
+        $changed = $givenToId === null ? [] : [$givenToId => true];
         $changedRoleIds = [];
+        $gains = $changed;
         foreach (array_keys($desired + $existing) as $userId) {
             $before = $existing[$userId] ?? [];
             $after = $desired[$userId] ?? [];
@@ -292,6 +343,7 @@ final class SyncSitePermissionsAction
 
             if ($before !== $after) {
                 $changed[$userId] = $after !== [];
+                $gains += array_diff($after, $before) === [] ? [] : [$userId => true];
 
                 // Roles left on an account that no longer exists give nobody anything.
                 if ($users->has($userId)) {
@@ -332,6 +384,10 @@ final class SyncSitePermissionsAction
                     'roles' => $beyond->map(static fn (Role $role): string => RoleLabel::label($role->name))->unique()->implode(', '),
                 ]),
             ]);
+        }
+
+        foreach ($users->only(array_keys($gains)) as $user) {
+            resolve(RoleGrantGuard::class)->refuseOwnAccount($actor, $user);
         }
     }
 
