@@ -212,7 +212,10 @@ export function waitForUploads(root = document) {
             : null
 
         if (kept.has(file)) {
-            kept.get(file).stored = stored
+            // A box that is sending a file has let go of its stored one already. What was remembered when that file was
+            // chosen stays, so that it comes back when neither file arrives.
+            if (stored || filesOnTheirWay(box).length === 0)
+                kept.get(file).stored = stored
 
             return
         }
@@ -294,9 +297,12 @@ export function waitForUploads(root = document) {
 
     // A form whose own button waits, like a panel beside the page, puts its stored file back itself. Only this script
     // knows the request that is still to take that file out, so the form says here that it must not do so any more.
-    root.addEventListener('capell-keep-stored-files', ({ detail }) =>
-        dropRemovals(detail?.files ?? {}),
-    )
+    root.addEventListener('capell-keep-stored-files', ({ detail }) => {
+        const files = detail?.files
+
+        // Anything but a box's own list of stored files names no request.
+        if (files !== null && typeof files === 'object') dropRemovals(files)
+    })
 
     // Livewire sends the file itself with an XMLHttpRequest and tells only the box how far it is. A text box shows
     // nothing of it, so the request is asked.
