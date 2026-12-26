@@ -52,6 +52,7 @@ use Capell\Admin\Enums\PageEditorScratchDraftStatus;
 use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Enums\RollbackDirection;
 use Capell\Admin\Filament\Actions\ForceDeleteAction;
+use Capell\Admin\Filament\Actions\MenuHeading;
 use Capell\Admin\Filament\Actions\Page\CreatePageAction;
 use Capell\Admin\Filament\Actions\Page\DeletePageAction;
 use Capell\Admin\Filament\Actions\Page\FrontendResourceDiagnosticsHeaderAction;
@@ -75,6 +76,7 @@ use Capell\Admin\Filament\Concerns\SharesPageDraft;
 use Capell\Admin\Filament\Concerns\Validate\PageValidation;
 use Capell\Admin\Filament\Contracts\HasPageResource;
 use Capell\Admin\Filament\Contracts\ValidatesDelete;
+use Capell\Admin\Filament\Livewire\PublishStatusPanel;
 use Capell\Admin\Filament\RelationManagers\ActivityHistoryRelationManager;
 use Capell\Admin\Filament\RelationManagers\EventSourcedHistoryRelationManager;
 use Capell\Admin\Filament\Resources\Pages\Actions\PreviewDraftPageHeaderAction;
@@ -125,6 +127,7 @@ use Capell\Core\Support\CapellCoreHelper;
 use Capell\Core\Support\Database\ConcurrencyErrors;
 use Capell\Core\Support\Dates\DisplayDate;
 use Capell\Core\Support\PageTree\PageTreeLock;
+use Capell\Core\Support\Permissions\DeveloperTools;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Capell\Core\Support\Publishing\PageReviewGuard;
 use Capell\Core\Support\Publishing\PublishAbility;
@@ -204,8 +207,6 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
 
     private const string SLOT_PREVIEW = 'preview';
 
-    private const string SLOT_VISUAL_EDITOR = 'visual-editor';
-
     private const string SLOT_MENU_PAGE = 'menu-page';
 
     private const string SLOT_MENU_CONTRIBUTED = 'menu-contributed';
@@ -215,6 +216,9 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     private const string SLOT_MENU_DANGER = 'menu-danger';
 
     private const string SLOT_PRIMARY = 'primary';
+
+    /** Opened from elsewhere on the screen, so it is in no menu: {@see cacheInteractsWithHeaderActions()}. */
+    private const string SLOT_UNLISTED = 'unlisted';
 
     private const string SLOT_PUBLISH_MENU = 'publish-menu';
 
@@ -398,6 +402,9 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
 
     /** @var array<int, string> */
     private array $headerActionPlacement = [];
+
+    /** @var list<Action> Ready to open, though no button or menu of the header shows them. */
+    private array $unlistedHeaderActions = [];
 
     private ?PublishPanelViewData $publishViewData = null;
 
@@ -1239,7 +1246,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     /**
      * The page editor header is fixed, whatever packages contribute or a
      * subclass appends: the single primary button with its arrow, then Preview
-     * as an icon, Visual editor and More. Anything Core does not place goes under
+     * and More. Anything Core does not place goes under
      * More, so a new package cannot add another top-level or coloured button.
      */
     #[Override]
@@ -1264,6 +1271,10 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
 
             $this->cacheAction($action);
             $this->cachedHeaderActions[] = $action;
+        }
+
+        foreach ($this->unlistedHeaderActions as $action) {
+            $this->cacheAction($action);
         }
     }
 
@@ -1687,14 +1698,22 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
 
         $hierarchy = $this->hasPageHierarchy();
 
-        foreach ([
+        // Add sub-page is in the list of the page's children, whose button opens this action. A page
+        // without children, such as an article, has New page here.
+        $actions[] = $this->place(
             CreatePageAction::make()
                 ->label($hierarchy ? __('capell-admin::button.add_sub_page') : __('capell-admin::button.new_page'))
                 ->arguments($hierarchy ? ['parent_id' => $this->record->getKey()] : [])
                 ->redirectAfterCreate(),
+            $hierarchy ? self::SLOT_UNLISTED : self::SLOT_MENU_PAGE,
+        );
+
+        // History is a link in the Publish box, which opens this action.
+        $actions[] = $this->place($this->versionHistoryAction(), PublishStatusPanel::linksToHistoryOf($this->record) ? self::SLOT_UNLISTED : self::SLOT_MENU_PAGE);
+
+        foreach ([
             ReplicatePageAction::make(),
             $this->discardMyChangesAction(),
-            $this->versionHistoryAction(),
             $this->convertContentToHtmlAction(),
         ] as $action) {
             $actions[] = $this->place($action, self::SLOT_MENU_PAGE);
@@ -1704,7 +1723,11 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             $actions[] = $this->place($action, self::SLOT_MENU_CONTRIBUTED);
         }
 
-        foreach ([FrontendResourceDiagnosticsHeaderAction::make(), FrontendSourceMapHeaderAction::make()] as $action) {
+        $developerHeading = MenuHeading::make('developerTools')
+            ->label(__('capell-admin::button.for_developers'))
+            ->visible(fn (): bool => DeveloperTools::shownTo(auth()->user()));
+
+        foreach ([$developerHeading, FrontendResourceDiagnosticsHeaderAction::make(), FrontendSourceMapHeaderAction::make()] as $action) {
             $actions[] = $this->place($action, self::SLOT_MENU_DIAGNOSTICS);
         }
 
@@ -1740,10 +1763,10 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     }
 
     /**
-     * The one header layout, never more than four controls: the primary button with
-     * its arrow, Preview as an icon, Visual editor, and More last. Of the primary
-     * buttons, the first visible one in {@see PRIMARY_PRIORITY} order is the only
-     * coloured one.
+     * The one header layout, never more than three controls: the primary button with
+     * its arrow, Preview, and More last. Of the primary buttons, the first visible one
+     * in {@see PRIMARY_PRIORITY} order is the only coloured one. More never repeats
+     * what the screen shows already.
      *
      * @param  array<Action|ActionGroup>  $actions
      * @return list<Action|ActionGroup>
@@ -1764,13 +1787,12 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             ...array_filter($slots[self::SLOT_MENU_CONTRIBUTED] ?? [], static fn (Action|ActionGroup $action): bool => $action instanceof Action && in_array($action->getName(), ['submitPageForReview', 'saveAsDraft'], true)),
         ]);
 
-        foreach ([...$slots[self::SLOT_PREVIEW] ?? [], ...$slots[self::SLOT_VISUAL_EDITOR] ?? []] as $action) {
+        foreach ($slots[self::SLOT_PREVIEW] ?? [] as $action) {
             $action->color('gray');
         }
 
         // One Preview in the header: a package's live preview ("Preview changes")
-        // when it is shown, else Core's "Preview". Any other goes
-        // under More with the page's own actions.
+        // when it is shown, else Core's "Preview". It takes the place of any other.
         $previews = $slots[self::SLOT_PREVIEW] ?? [];
         $headerPreview = collect($previews)
             ->filter(fn (Action|ActionGroup $action): bool => $action instanceof Action && $action->livewire($this)->isVisible())
@@ -1778,19 +1800,22 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             ->first();
         $slots[self::SLOT_PREVIEW] = $headerPreview === null ? $previews : [$headerPreview];
 
-        // An icon, with its name as a hint and for screen readers.
+        // On a phone the icon alone, with its name as a hint and for screen readers.
         if ($headerPreview instanceof Action) {
-            $headerPreview->iconButton()->icon($headerPreview->getIcon() ?? Heroicon::OutlinedEye);
+            $headerPreview->button()->labeledFrom('sm')->icon($headerPreview->getIcon() ?? Heroicon::OutlinedEye);
 
             if (blank($headerPreview->getTooltip())) {
                 $headerPreview->tooltip(fn (Action $action): string|Htmlable|null => $action->getLabel());
             }
         }
 
-        $slots[self::SLOT_MENU_PAGE] = [
-            ...array_values(array_filter($previews, static fn (Action|ActionGroup $action): bool => $action !== $headerPreview && $headerPreview !== null)),
-            ...$slots[self::SLOT_MENU_PAGE] ?? [],
-        ];
+        $this->unlistedHeaderActions = array_values(array_filter(
+            [
+                ...$headerPreview === null ? [] : array_filter($previews, static fn (Action|ActionGroup $action): bool => $action !== $headerPreview),
+                ...$slots[self::SLOT_UNLISTED] ?? [],
+            ],
+            static fn (Action|ActionGroup $action): bool => $action instanceof Action,
+        ));
 
         $saveSlot = collect($slots[self::SLOT_PRIMARY] ?? [])
             ->filter(fn (Action|ActionGroup $action): bool => $action instanceof Action)
@@ -1828,17 +1853,16 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             ];
 
         $menu = array_values(array_filter([
-            $slots[self::SLOT_MENU_PAGE],
+            $slots[self::SLOT_MENU_PAGE] ?? [],
             $slots[self::SLOT_MENU_CONTRIBUTED] ?? [],
-            $slots[self::SLOT_MENU_DIAGNOSTICS] ?? [],
             $slots[self::SLOT_MENU_DANGER] ?? [],
+            $slots[self::SLOT_MENU_DIAGNOSTICS] ?? [],
         ]));
 
         return [
             ...$mainButton->values()->all(),
             ...$publishMenu,
             ...$slots[self::SLOT_PREVIEW],
-            ...$slots[self::SLOT_VISUAL_EDITOR] ?? [],
             ActionGroup::make(array_map(
                 static fn (array $group): ActionGroup => ActionGroup::make($group)->dropdown(false),
                 $menu,
@@ -3114,7 +3138,6 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         }
 
         return match ($action->getName()) {
-            'openVisualEditor' => self::SLOT_VISUAL_EDITOR,
             // Core's Save draft saves the page in place; a package that stages
             // edits elsewhere (a workspace) offers that under More.
             'saveAsDraft' => self::SLOT_MENU_CONTRIBUTED,

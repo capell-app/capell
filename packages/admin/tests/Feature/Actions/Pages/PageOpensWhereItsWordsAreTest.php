@@ -10,12 +10,15 @@ use Capell\Admin\Actions\HeaderNavigation\LoadHeaderNavigationChildrenAction;
 use Capell\Admin\Actions\Pages\ResolvePageEditorProviderAction;
 use Capell\Admin\Contracts\Pages\PageEditorProvider;
 use Capell\Admin\Contracts\Pages\PageWordsEditor;
+use Capell\Admin\Enums\PageOpeningChoice;
 use Capell\Admin\Filament\Components\Forms\RepeaterTabs;
 use Capell\Admin\Filament\Configurators\Pages\DefaultPageConfigurator;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Filament\Resources\Pages\Pages\ListPages;
+use Capell\Admin\Support\HeaderNavigation\HeaderNavigationAccessResolver;
 use Capell\Admin\Support\Pages\NarrowScreen;
+use Capell\Admin\Support\Pages\PageOpeningPreference;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Layout;
 use Capell\Core\Models\Page;
@@ -162,6 +165,63 @@ it('opens the form when nobody offers another editor, the person may not use it,
         request()->cookies->set(NarrowScreen::COOKIE, '1');
     }],
 ]);
+
+it('opens every page where the person chose, for that person only', function (): void {
+    wordsEditorForPages();
+    $parts = pageThatOpens(fromParts: true);
+    $text = pageThatOpens(fromParts: false, content: '<p>Open on Sundays</p>');
+    $other = test()->createUserWithRole('super_admin');
+    $this->actingAsAdmin();
+    $preference = resolve(PageOpeningPreference::class);
+    $open = static fn (Page $page): array => array_values(array_unique([
+        listedPageUrl($page),
+        PageResource::getGlobalSearchResultUrl($page),
+        resolve(HeaderNavigationAccessResolver::class)->openUrlFor($page),
+    ]));
+    $form = static fn (Page $page): string => EditPage::getUrl(['record' => $page]);
+
+    $preference->choose(auth()->user(), PageOpeningChoice::Editor);
+    expect($open($parts))->toBe([partsUrl($parts)])
+        ->and($open($text))->toBe([partsUrl($text)]);
+    // The address of the form itself still opens the form.
+    Livewire::test(EditPage::class, ['record' => $text->getRouteKey()])->assertSuccessful()->assertNoRedirect();
+
+    $preference->choose(auth()->user(), PageOpeningChoice::Form);
+    expect($open($parts))->toBe([$form($parts)]);
+
+    $preference->choose(auth()->user(), null);
+    expect($open($parts))->toBe([partsUrl($parts)])
+        ->and($open($text))->toBe([$form($text)]);
+
+    $preference->choose(auth()->user(), PageOpeningChoice::Editor);
+    $this->actingAs($other);
+    expect($open($text))->toBe([$form($text)]);
+});
+
+it('opens the form for somebody who chose the editor where it cannot open', function (Closure $given): void {
+    $this->actingAsAdmin();
+    $page = pageThatOpens(fromParts: true);
+    resolve(PageOpeningPreference::class)->choose(auth()->user(), PageOpeningChoice::Editor);
+    $given($page);
+
+    expect(ResolvePageEditorProviderAction::run($page)['url'])->toBe(EditPage::getUrl(['record' => $page]))
+        ->and(resolve(ResolvePageEditorProviderAction::class)->urlAfterCreating($page))->toBe(EditPage::getUrl(['record' => $page]));
+})->with([
+    'the package is gone' => [fn (): Closure => static function (): void {}],
+    'the person has no right, or the page no layout' => [fn (): Closure => static fn () => wordsEditorForPages(offered: false)],
+]);
+
+it('opens a new page in the form, unless the person chose the editor', function (): void {
+    $this->actingAsAdmin();
+    wordsEditorForPages();
+    $page = pageThatOpens(fromParts: true);
+    $after = static fn (): ?string => resolve(ResolvePageEditorProviderAction::class)->urlAfterCreating($page);
+
+    expect($after())->toBe(EditPage::getUrl(['record' => $page]));
+
+    resolve(PageOpeningPreference::class)->choose(auth()->user(), PageOpeningChoice::Editor);
+    expect($after())->toBe(partsUrl($page));
+});
 
 it('asks no more of the database for a longer list', function (): void {
     $this->actingAsAdmin();

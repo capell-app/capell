@@ -30,7 +30,7 @@ Setup first asks **How are you building this site?** Choose **I am building this
 
 This is the first thing to do on a new site. You change the page by clicking what you see on it.
 
-1. On setup's last step, select **Publish site** and confirm. Your home page goes live and opens in the visual editor. To come back to it later, open the page from **Pages** and select **Visual editor**. If you told setup that you are building the site in code, **Publish site** does not open the visual editor: open your home page from **Pages** instead.
+1. On setup's last step, select **Publish site** and confirm. Your home page goes live and opens in the visual editor. To come back to it later, open the page from **Pages** and select **Change in visual editor** in its **Layout** tab. If you told setup that you are building the site in code, **Publish site** does not open the visual editor: open your home page from **Pages** instead.
 2. Click the headline. Its settings open beside the page. Type your own words in **Title**.
 3. Open **Picture** in the same panel and choose a photo of your own in place of the sample.
 4. Select **Save changes** at the bottom of the panel. The page beside it shows your words.
@@ -110,7 +110,7 @@ A 404 or old content: see [Troubleshooting](../operations/troubleshooting.md#pub
 ## Restore an earlier version
 
 1. Change one sentence on the published page and save. Reload the public page.
-2. Select **More**, then **History**. Beside the version from before the change, select **Restore**.
+2. Select **History** in the **Publish** box. Beside the version from before the change, select **Restore**.
 3. Reload the public page: the first sentence is back.
 
 Restoring adds a new version and deletes nothing. It is not a [backup](../operations/backups.md) of the database and media.

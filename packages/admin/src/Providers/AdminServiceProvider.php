@@ -293,6 +293,7 @@ use Capell\Admin\Support\Notifications\NotificationBell;
 use Capell\Admin\Support\PageDrafts\PageFormDraftPart;
 use Capell\Admin\Support\Pages\DefaultPageTableStatusResolver;
 use Capell\Admin\Support\Pages\NarrowScreen;
+use Capell\Admin\Support\Pages\PageOpeningPreference;
 use Capell\Admin\Support\Pages\PageUrlRewritePromptState;
 use Capell\Admin\Support\Pages\ResourcePageViewRegistry;
 use Capell\Admin\Support\PaletteRequestState;
@@ -732,6 +733,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         $this->app->scoped(AdminWorkspaceNavigator::class);
         $this->app->scoped(PageUrlRewritePromptState::class);
         $this->app->scoped(UserMenuItemResolver::class);
+        $this->app->scoped(PageOpeningPreference::class);
         $this->app->singleton(OverviewStatRegistry::class);
         $this->app->singleton(AdminBridgeRegistry::class);
         $this->app->singleton(AdminBridgeRegistrar::class);

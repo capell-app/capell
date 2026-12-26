@@ -80,7 +80,13 @@ class PageSelect extends CapellSelect
                     ->whereKey($value)
                     ->first();
 
-                return $page instanceof Page ? $this->pageOptionLabel($page) : null;
+                if (! $page instanceof Page) {
+                    return null;
+                }
+
+                $this->preparePageOptionLabels(new Collection([$page]));
+
+                return $this->pageOptionLabel($page);
             })
             ->options(function (self $component, ?Model $record, Get $get): array {
                 $site_id = $get('site_id') ?? ($record instanceof Site ? $record->id : null);
@@ -349,6 +355,7 @@ class PageSelect extends CapellSelect
         $options = [];
 
         /** @var Collection<int, Page> $pages */
+        $this->preparePageOptionLabels($pages);
         $pages->each(function (Page $page) use (&$options, $site_id): void {
             $options[$page->getKey()] = $this->pageOptionLabel($page, $site_id);
         });
@@ -360,7 +367,14 @@ class PageSelect extends CapellSelect
         return $options;
     }
 
-    private function pageOptionLabel(Page $page, ?int $site_id = null): string
+    /**
+     * Reads, for all of these pages at once, what their labels need.
+     *
+     * @param  Collection<int, Page>  $pages
+     */
+    protected function preparePageOptionLabels(Collection $pages): void {}
+
+    protected function pageOptionLabel(Page $page, ?int $site_id = null): string
     {
         $label = '';
 

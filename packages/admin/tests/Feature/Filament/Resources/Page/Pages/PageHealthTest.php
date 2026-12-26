@@ -8,6 +8,7 @@ use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Filament\Resources\Pages\Pages\ListPages;
 use Capell\Core\Contracts\Permissions\RoleTemplatePermissions;
 use Capell\Core\Models\Page;
+use Capell\Core\Support\Permissions\DeveloperTools;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
@@ -34,9 +35,13 @@ function signInForPageHealth(?RolePreset $role, Page $page): void
     test()->actingAs($person);
 }
 
-it('opens every diagnostic in the More menu for each role', function (?RolePreset $role): void {
+it('opens every diagnostic for somebody who may use the developer tools', function (?RolePreset $role): void {
     $page = Page::factory()->withTranslations()->createOne(['visible_from' => now()->subDay()]);
     signInForPageHealth($role, $page);
+
+    if ($role instanceof RolePreset) {
+        auth()->user()?->forceFill([DeveloperTools::COLUMN => true])->save();
+    }
 
     Livewire::test(EditPage::class, ['record' => $page->getKey()])
         ->mountAction('frontendResourceDiagnostics')
@@ -47,10 +52,17 @@ it('opens every diagnostic in the More menu for each role', function (?RolePrese
         ->assertActionMounted('frontendSourceMap');
 })->with([
     'super admin' => [null],
-    'author' => [RolePreset::Author],
-    'editor' => [RolePreset::Editor],
-    'administrator' => [RolePreset::Administrator],
+    'author with the switch on' => [RolePreset::Author],
 ]);
+
+it('opens no diagnostic for a role without the developer tools', function (RolePreset $role): void {
+    $page = Page::factory()->withTranslations()->createOne(['visible_from' => now()->subDay()]);
+    signInForPageHealth($role, $page);
+
+    Livewire::test(EditPage::class, ['record' => $page->getKey()])
+        ->assertActionHidden('frontendResourceDiagnostics')
+        ->assertActionHidden('frontendSourceMap');
+})->with([RolePreset::Author, RolePreset::Editor, RolePreset::Administrator]);
 
 it('lists what a page loads and any problem with it', function (): void {
     test()->actingAsAdmin();

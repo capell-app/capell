@@ -3,12 +3,10 @@
 declare(strict_types=1);
 
 return [
-    'recheck' => 'Recheck parent languages',
     'unsupported_language' => 'A selected child language is not available for this site or parent. Choose permitted site languages and make sure the parent has each translation.',
-    'missing' => 'The parent needs these translations before this child can be saved: :languages.',
-    'compatible' => 'The parent has every language currently entered for this child.',
+    'missing' => 'The parent page is not in :languages yet.',
+    'open_parent' => 'Open the parent page',
     'inaccessible' => 'Choose an accessible parent from the same site.',
-    'edit_parent' => 'Edit parent translations',
-    'handoff' => 'Open the parent in a new tab and add the missing translations. Your input stays here; choose Recheck parent languages to update eligibility.',
+    'handoff' => 'Open the parent in a new tab and add the missing translations. Your input stays here.',
     'ask_editor' => 'You cannot edit this parent. Ask an authorised editor to add the missing translations, or choose a compatible parent.',
 ];
