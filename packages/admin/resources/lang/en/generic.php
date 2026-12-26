@@ -670,6 +670,8 @@ return [
     'update_readiness_hint' => 'Capell checks whether this server can run upgrades in the background and shows manual commands when it cannot.',
     'updated' => 'Updated',
     'updated_by_at' => 'Updated by :name :date.',
+    'update_everything' => 'Update everything',
+    'update_everything_info' => 'This one command updates Core and every extension together. Make a backup first, then run it on the server, in the folder of your site. The upgrade docs have the steps around it.',
     'updates_to_review' => 'Updates to review',
     'upgrade_center_summary' => 'Updates are available. Review them before running the Capell upgrade pipeline.',
     'upgrade_center_title' => 'Upgrades',
