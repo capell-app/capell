@@ -59,7 +59,7 @@ return [
     'by_hand_info' => 'Make a backup of the database and the files first. Then run this one command on the server, in the folder of your site. It updates Core and every extension together. The upgrade docs say how to close the site to visitors meanwhile, and what to run afterwards so that pages keep their styles.',
     'by_hand_paid' => 'If you have paid extensions, the command needs a valid download credential for them. A credential lasts 30 minutes. Without one the command stops, and Core is not updated either.',
     'by_hand_held_back' => 'The command can finish and still leave an old version in place, without an error. If an update is still listed after you check again, look in composer.json for a fixed version, or for an extension that needs the older one.',
-    'command_again' => 'Try again goes on at the step that failed. You can also run this on the server, in the folder of your site:',
+    'command_again' => 'Try again fetches the newest versions first, in case one of them mends this. You can also run this on the server, in the folder of your site:',
     'command_back' => 'Try again starts the update once more and fetches the download credential of a paid extension itself. Or run this on the server, in the folder of your site. It puts the old versions back and opens the site, and needs a valid download credential if you have a paid extension:',
     'again_soon' => 'The site tries again within a minute. You can also run this on the server, in the folder of your site:',
     'taken_title' => 'That is no longer possible',

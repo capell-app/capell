@@ -28,13 +28,13 @@ If a step before `capell:upgrade` fails, the old versions come back and the site
 
 If the old versions cannot be put back either, the site stays closed. The page shows the command that puts them back, and **Try again** starts the update once more. Whenever the site stays closed, the reason and the command are in the Laravel log too.
 
-If `capell:upgrade` or the look at the pages fails, the site stays closed, because old code on a changed database can lose content. The page says what the server reported and where the copy is. When the cause is gone, press **Try again**, or run this on the server:
+If `capell:upgrade` or the look at the pages fails, the site stays closed, because old code on a changed database can lose content. The page says what the server reported and where the copy is. When the cause is gone, or a release that mends it is out, press **Try again**, or run this on the server:
 
 ```bash
 php artisan capell:update-everything --continue
 ```
 
-It goes on at the step that failed and opens the site at the end. To go back instead, follow [Going back](#going-back). The copy of a SQLite database is in `storage/app/capell-update/copies`, which keeps the last three. The `composer.json` and `composer.lock` from before are in the folder there whose name begins with `before-`.
+It fetches the newest versions first, goes on with the upgrade and opens the site at the end. To go back instead, follow [Going back](#going-back). The copy of a SQLite database is in `storage/app/capell-update/copies`, which keeps the last three. The `composer.json` and `composer.lock` from before are in the folder there whose name begins with `before-`.
 
 If the server stops the process, the scheduler takes the update up within a minute or two. If Composer was stopped in the middle and `php artisan` does not start any more, run `composer install` first and then the command above. Add `--no-dev` if the site was installed without development packages.
 
@@ -834,7 +834,7 @@ do not delete a lock while an upgrade could still be active.
 
 **A step failed mid-run** — find it with `SELECT * FROM capell_upgrade_log WHERE type='step' AND status='failed';`. Re-running `capell:upgrade` retries it — failures are not considered "applied".
 
-**"Duplicate column" or "already exists" after an upgrade that was stopped** — MySQL and MariaDB keep what a migration had made before it was stopped, so running it again meets its own work. Do not delete the column or table by hand. Restore the database backup you made before the upgrade into an empty database and run `capell:upgrade` again.
+**"Duplicate column" or "already exists" after an upgrade that was stopped** — MySQL and MariaDB keep what a migration had made before it was stopped, so running it again meets its own work. Do not delete the column or table by hand. If you updated on the Upgrade page and a release that mends the migration is out, press **Try again** there. Otherwise restore the database backup you made before the upgrade into an empty database and run `capell:upgrade` again.
 
 **"Downgrade detected"** — Composer has an older version than the log. Usually a deployment mistake. Restore the newer version, or pass `--force-downgrade` if truly intentional.
 

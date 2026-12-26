@@ -188,8 +188,13 @@ final class RunUpdateEverythingAction
 
     private function takeUp(UpdateEverythingRunData $run): void
     {
-        // A person who asks again starts the count afresh.
-        $run->starts = $run->status === UpdateEverythingStatus::Closed ? 1 : $run->starts + 1;
+        if ($run->status === UpdateEverythingStatus::Closed) {
+            // A person asks again. Composer has to fetch the release that mends what failed, and what was done is skipped.
+            $run->stage = UpdateEverythingStage::Close;
+            $run->starts = 0;
+        }
+
+        $run->starts++;
         $run->status = UpdateEverythingStatus::Running;
         $run->continueRequested = false;
         $run->reason = null;

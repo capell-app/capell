@@ -317,6 +317,35 @@ it('starts with Composer again after going back has failed', function (): void {
         ->and($this->site->processes->ran('composer update'))->toBe(1);
 });
 
+it('fetches a mended release when somebody tries again after the database upgrade failed', function (): void {
+    $this->site->processes->answers = [
+        '--dry-run' => [0, UpdateEverythingSite::LIST],
+        'capell:upgrade' => [1, 'SQLSTATE: Duplicate column name', fn () => recordedUpgrade(UpgradeStage::Migrations)],
+    ];
+    queuedUpdate($this->site);
+
+    RunUpdateEverythingAction::run('the-run');
+
+    expect($this->site->run()->status)->toBe(UpdateEverythingStatus::Closed)
+        ->and($this->site->run()->stage)->toBe(UpdateEverythingStage::Upgrade);
+
+    // Somebody opened the site in the meantime.
+    app()->maintenanceMode()->deactivate();
+    $closedDuringComposer = null;
+    $this->site->processes->commands = [];
+    $this->site->processes->answers = ['composer update' => [0, '', function () use (&$closedDuringComposer): void {
+        $closedDuringComposer = app()->isDownForMaintenance();
+    }]];
+
+    expect(Artisan::call('capell:update-everything --continue'))->toBe(0)
+        ->and($this->site->run()->status)->toBe(UpdateEverythingStatus::Succeeded)
+        ->and($this->site->processes->ran('composer update'))->toBe(1)
+        ->and($this->site->processes->ran('capell:upgrade'))->toBe(1)
+        ->and($closedDuringComposer)->toBeTrue()
+        ->and($this->site->restores)->toBe(0)
+        ->and(app()->isDownForMaintenance())->toBeFalse();
+});
+
 it('stays closed when another upgrade held the lock and this one then fails', function (): void {
     $this->site->processes->answers = [
         '--dry-run' => [0, UpdateEverythingSite::LIST],
