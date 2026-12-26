@@ -19,6 +19,8 @@ final class UpdateEverythingCommand extends Command
 
     protected $description = 'Take up an update of Core and all extensions that was started on the Upgrade page';
 
+    protected $hidden = true;
+
     public static function hasWork(UpdateEverythingStore $store): bool
     {
         $run = $store->read();

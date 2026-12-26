@@ -27,7 +27,6 @@ final class UpdateEverythingRunData extends Data
         public array $changes = [],
         public array $heldBack = [],
         public array $pages = [],
-        public ?string $lockHash = null,
         public ?string $secret = null,
         public ?string $copyLocation = null,
         public bool $databaseChanged = false,

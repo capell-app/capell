@@ -8,12 +8,13 @@ use Capell\Admin\Support\Upgrade\ComposerUpdateCommand;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Support\Process\ProcessFactoryInterface;
 use Capell\Core\Support\Process\RuntimeBinaryResolver;
-use Capell\Marketplace\Actions\UpdateMarketplaceExtensionAction;
+use Capell\Marketplace\Actions\SnapshotComposerStateAction;
 use Capell\Marketplace\Data\ExtensionListingData;
 use Capell\Marketplace\Data\MarketplaceComposerResultData;
 use Capell\Marketplace\Services\MarketplaceClient;
 use Capell\Marketplace\Support\MarketplaceComposerAuthWorkspace;
 use Capell\Marketplace\Support\MarketplaceComposerEnvironment;
+use Closure;
 use Symfony\Component\Process\Exception\ProcessTimedOutException;
 use Throwable;
 
@@ -36,6 +37,19 @@ final readonly class UpdateEverythingComposer
 
     public function update(bool $dryRun, int $timeoutSeconds): MarketplaceComposerResultData
     {
+        return $this->withHome(fn (string $home): MarketplaceComposerResultData => $this->run($home, $dryRun, $timeoutSeconds));
+    }
+
+    /**
+     * Give the work a Composer home that can download the paid extensions.
+     *
+     * @template TResult
+     *
+     * @param  Closure(string): TResult  $work
+     * @return TResult
+     */
+    public function withHome(Closure $work): mixed
+    {
         $this->workspace->sweep();
         $credentials = $this->credentials();
 
@@ -43,7 +57,7 @@ final readonly class UpdateEverythingComposer
             $home = storage_path('framework/composer');
             $this->workspace->ensureDirectory($home);
 
-            return $this->run($home, $dryRun, $timeoutSeconds);
+            return $work($home);
         }
 
         $home = $this->workspace->create();
@@ -51,7 +65,7 @@ final readonly class UpdateEverythingComposer
         try {
             $this->workspace->writeAuthFile($home, $credentials);
 
-            return $this->run($home, $dryRun, $timeoutSeconds);
+            return $work($home);
         } finally {
             $this->workspace->removeDirectory($home);
         }
@@ -73,6 +87,7 @@ final readonly class UpdateEverythingComposer
                 '--no-audit',
                 '--no-progress',
                 '--no-ansi',
+                ...(SnapshotComposerStateAction::run()->hasDevelopmentPackages() ? [] : ['--no-dev']),
                 ...($dryRun ? ['--dry-run'] : []),
             ],
             base_path(),
@@ -97,8 +112,9 @@ final readonly class UpdateEverythingComposer
     }
 
     /**
-     * What Composer needs to download the paid extensions. A site without them never asks. One that is refused is left
-     * out here, and Composer then says which package it could not read.
+     * What Composer needs to download the paid extensions. A site without them never asks. It is asked for an extension
+     * that is up to date too, because Composer reads the list of every package it is told to update. One that is refused
+     * is left out here, and Composer then says which address did not let it in.
      *
      * @return array<string, mixed>
      */
@@ -122,10 +138,13 @@ final readonly class UpdateEverythingComposer
             }
 
             try {
-                $acquisition = resolve(UpdateMarketplaceExtensionAction::class)->authorise($listing->composerName)['acquisition'];
-                $credentials = array_replace_recursive($credentials, $acquisition->composerAuth ?? []);
+                $authorization = $this->marketplace->createUpgradeAuthorization(
+                    composerName: $listing->composerName,
+                    currentVersion: (string) CapellCore::getInstalledPrettyVersion($listing->composerName),
+                );
+                $credentials = array_replace_recursive($credentials, $authorization->composerAuth ?? []);
             } catch (Throwable) {
-                // No newer version, or no right to it.
+                // No right to it any more.
             }
         }
 

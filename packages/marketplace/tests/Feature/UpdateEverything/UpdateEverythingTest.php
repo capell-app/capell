@@ -2,10 +2,13 @@
 
 declare(strict_types=1);
 
+use Capell\Core\Actions\Upgrade\RunCapellUpgradeAction;
 use Capell\Core\Enums\Upgrade\UpgradeRunEventLevel;
 use Capell\Core\Enums\Upgrade\UpgradeRunStatus;
 use Capell\Core\Enums\Upgrade\UpgradeStage;
+use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\UpgradeRun;
+use Capell\Core\Support\Json\JsonCodec;
 use Capell\Marketplace\Actions\UpdateEverything\ListUpdateEverythingObstaclesAction;
 use Capell\Marketplace\Actions\UpdateEverything\LookUpdateEverythingAction;
 use Capell\Marketplace\Actions\UpdateEverything\RunUpdateEverythingAction;
@@ -15,13 +18,18 @@ use Capell\Marketplace\Enums\UpdateEverythingCopy;
 use Capell\Marketplace\Enums\UpdateEverythingStage;
 use Capell\Marketplace\Enums\UpdateEverythingStatus;
 use Capell\Marketplace\Jobs\UpdateEverythingJob;
+use Capell\Marketplace\Models\MarketplaceInstance;
 use Capell\Marketplace\Support\UpdateEverything\ComposerChanges;
 use Capell\Marketplace\Support\UpdateEverything\DatabaseCopy;
+use Capell\Marketplace\Support\UpdateEverything\UpdateEverythingComposer;
 use Capell\Marketplace\Support\UpdateEverything\UpdateEverythingStore;
 use Capell\Marketplace\Tests\Support\UpdateEverythingSite;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Sleep;
@@ -115,6 +123,58 @@ it('says what Composer refuses and leaves the site alone', function (): void {
         ->and(app()->isDownForMaintenance())->toBeFalse();
 });
 
+it('says that a package may not be downloaded, which is what a key that ran out leads to', function (): void {
+    $this->site->processes->answers = ['--dry-run' => [100, "The 'https://packages.test/packages.json' URL required authentication (HTTP 401)."]];
+    LookUpdateEverythingAction::run($this->owner);
+
+    RunUpdateEverythingAction::run($this->site->run()->id);
+
+    expect($this->site->run()->status)->toBe(UpdateEverythingStatus::Refused)
+        ->and($this->site->run()->reason)->toBe('no_download_right');
+});
+
+it('lets Composer read a paid extension that is up to date already', function (): void {
+    sitePaidExtension();
+    $read = [];
+    $this->site->processes->answers = ['--dry-run' => [0, '', function () use (&$read): void {
+        foreach (File::glob(storage_path('framework/composer/marketplace-auth-*/auth.json')) as $file) {
+            $read[] = JsonCodec::decodeArray(File::get($file));
+        }
+    }]];
+
+    resolve(UpdateEverythingComposer::class)->update(dryRun: true, timeoutSeconds: 10);
+
+    expect($read)->toBe([['bearer' => ['packages.test' => 'a-token']]]);
+});
+
+it('lets Composer read a paid extension when the old versions are put back', function (): void {
+    sitePaidExtension();
+    $read = null;
+    $this->site->restore = function (mixed $snapshot, int $seconds, array $hashes = [], ?string $home = null) use (&$read): bool {
+        $read = JsonCodec::decodeArray(File::get($home . '/auth.json'));
+
+        return true;
+    };
+    $this->site->processes->answers = ['--dry-run' => [0, UpdateEverythingSite::LIST], 'composer update' => [1, 'It broke here']];
+    queuedUpdate($this->site);
+
+    RunUpdateEverythingAction::run('the-run');
+
+    expect($read)->toBe(['bearer' => ['packages.test' => 'a-token']])
+        ->and($this->site->run()->status)->toBe(UpdateEverythingStatus::WentBack)
+        ->and(File::glob(storage_path('framework/composer/marketplace-auth-*')))->toBe([]);
+});
+
+it('puts no development packages on a site that was installed without them', function (): void {
+    file_put_contents($this->site->directory . '/root/vendor/composer/installed.json', '{"packages":[],"dev":false}');
+    queuedUpdate($this->site);
+
+    RunUpdateEverythingAction::run('the-run');
+
+    expect($this->site->run()->status)->toBe(UpdateEverythingStatus::Succeeded)
+        ->and($this->site->processes->ran('--no-dev'))->toBe(2);
+});
+
 it('does not offer an update it could not check afterwards', function (): void {
     $this->site->adminStatus = 500;
     LookUpdateEverythingAction::run($this->owner);
@@ -192,7 +252,7 @@ it('shows the new list instead of updating to something the person has not read'
         ->and(app()->isDownForMaintenance())->toBeFalse();
 });
 
-it('goes back by itself when a step before the database fails', function (string $command, string $reason): void {
+it('goes back by itself when a step before the database fails', function (string $command, string $reason, int $scripts): void {
     $this->site->processes->answers = ['--dry-run' => [0, UpdateEverythingSite::LIST], $command => [1, 'It broke here']];
     // The old versions start again once they are back.
     $this->site->restore = function () use ($command): bool {
@@ -208,14 +268,18 @@ it('goes back by itself when a step before the database fails', function (string
         ->and($this->site->run()->reason)->toBe($reason)
         ->and($this->site->run()->detail)->toContain('It broke here')
         ->and($this->site->restores)->toBe(1)
+        // Once more for the old versions, whose files the new ones may have replaced.
+        ->and($this->site->scripts)->toBe($scripts)
+        ->and($this->site->processes->ran('view:clear'))->toBe(1)
         ->and($this->site->processes->ran('capell:upgrade'))->toBe(0)
         ->and(app()->isDownForMaintenance())->toBeFalse();
 })->with([
-    'Composer' => ['composer update', 'composer_failed'],
-    'the new versions do not start' => ['capell:health-probe', 'does_not_start'],
+    'Composer' => ['composer update', 'composer_failed', 1],
+    'the new versions do not start' => ['capell:health-probe', 'does_not_start', 2],
 ]);
 
-it('stays closed and says how to put the old versions back when that fails', function (): void {
+it('stays closed and says how to put the old versions back when that fails', function (string $installed, string $command): void {
+    file_put_contents($this->site->directory . '/root/vendor/composer/installed.json', $installed);
     $this->site->restore = fn () => throw new RuntimeException('No network');
     $this->site->processes->answers = ['--dry-run' => [0, UpdateEverythingSite::LIST], 'composer update' => [1, 'It broke here']];
     queuedUpdate($this->site);
@@ -224,9 +288,12 @@ it('stays closed and says how to put the old versions back when that fails', fun
 
     expect($this->site->run()->status)->toBe(UpdateEverythingStatus::Closed)
         ->and($this->site->run()->reason)->toBe('could_not_go_back')
-        ->and($this->site->run()->command)->toBe('composer install && php artisan up')
+        ->and($this->site->run()->command)->toBe($command)
         ->and(app()->isDownForMaintenance())->toBeTrue();
-});
+})->with([
+    'with development packages' => ['{"packages":[],"dev":true}', 'composer install && php artisan up'],
+    'without them' => ['{"packages":[],"dev":false}', 'composer install --no-dev && php artisan up'],
+]);
 
 it('never puts old code on a database that has changed', function (): void {
     $this->site->processes->answers = [
@@ -286,6 +353,20 @@ it('takes a stopped update up at the step it stopped at', function (): void {
         ->and($this->site->processes->ran('composer update'))->toBe(0)
         ->and($this->site->processes->ran('capell:upgrade'))->toBe(1)
         ->and(app()->isDownForMaintenance())->toBeFalse();
+});
+
+it('waits for the lock that a killed upgrade leaves behind', function (): void {
+    app()->maintenanceMode()->activate(['secret' => 'the-secret']);
+    $this->site->stored(UpdateEverythingStatus::Running, ['stage' => UpdateEverythingStage::Upgrade, 'databaseChanged' => true, 'starts' => 1]);
+    $this->site->processes->answers = ['capell:upgrade' => [RunCapellUpgradeAction::UPGRADE_LOCKED, 'Another upgrade is running.']];
+    Sleep::whenFakingSleep(function (): void {
+        $this->site->processes->answers = [];
+    });
+
+    RunUpdateEverythingAction::run('the-run');
+
+    expect($this->site->run()->status)->toBe(UpdateEverythingStatus::Succeeded)
+        ->and($this->site->processes->ran('capell:upgrade'))->toBe(2);
 });
 
 it('leaves a running update to the process that does it', function (): void {
@@ -410,6 +491,35 @@ it('keeps the state in a file that the database and the cache cannot take away',
     expect(resolve(UpdateEverythingStore::class)->read()?->stage)->toBe(UpdateEverythingStage::Upgrade)
         ->and(fileperms(storage_path('app/capell-update/run.json')) & 0777)->toBe(0600);
 });
+
+function sitePaidExtension(): void
+{
+    CapellCore::registerPackage('capell-app/paid-suite', version: '1.0.0');
+    MarketplaceInstance::query()->create([
+        'instance_id' => 'instance-update',
+        'signing_secret_encrypted' => 'secret-value',
+        'last_heartbeat_at' => now(),
+    ]);
+    config()->set('capell-marketplace.marketplace.base_url', 'https://marketplace.test/api');
+    Http::swap(new Factory);
+    Http::fake([
+        'marketplace.test/api/extensions/by-composer*' => Http::response(['data' => [[
+            'slug' => 'paid-suite',
+            'name' => 'Paid Suite',
+            'composer_name' => 'capell-app/paid-suite',
+            'kind' => 'package',
+            'price_cents' => 4900,
+            'is_paid' => true,
+            'latest_version' => '1.0.0',
+        ]]]),
+        'marketplace.test/api/extensions/upgrade-authorization' => Http::response(['data' => [
+            'composer_name' => 'capell-app/paid-suite',
+            'version_constraint' => '^1.0.0',
+            'composer_auth' => ['type' => 'bearer', 'repository_url' => 'https://packages.test/composer', 'host' => 'packages.test', 'token' => 'a-token'],
+        ]]),
+        '*' => Http::response(),
+    ]);
+}
 
 /** @param  array<string, mixed>  $values */
 function queuedUpdate(UpdateEverythingSite $site, array $values = []): void

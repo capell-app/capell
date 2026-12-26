@@ -15,9 +15,12 @@ The button is there only when all of this is true. Otherwise the page shows the 
 - `CAPELL_SERVER_SIDE_TOOLING` is `true`, `CAPELL_RELEASE_ROOT_MODE` is `mutable`, and the site's files may be written. A site whose versions are built elsewhere updates there.
 - PHP may start other programs, and Composer is installed.
 - A worker for the Marketplace queue has answered in the last minutes, its connection has a `retry_after` that is long enough, and the scheduler runs. See [Marketplace hosting](marketplace-hosting.md).
+- The web server, the queue worker and the scheduler run as the same system user. The page cannot see this. If it says that no worker finished, check it first.
 - 1 GB of disk space is free, and 512 MB of memory where the server tells how much there is.
 - The server can open the home page and the admin of its own site.
 - PHP notices changed files. Octane, and OPcache with `opcache.validate_timestamps=0`, keep the old code until somebody restarts them.
+
+A site with two or more paid extensions sees the button, but the first look is refused and nothing changes. Update those extensions one at a time.
 
 ### When it does not work
 
@@ -31,7 +34,7 @@ php artisan capell:update-everything --continue
 
 It goes on at the step that failed and opens the site at the end. To go back instead, follow [Going back](#going-back). The copy of a SQLite database is in `storage/app/capell-update/copies`, which keeps the last three. The `composer.json` and `composer.lock` from before are in the folder there whose name begins with `before-`.
 
-If the server stops the process, the scheduler takes the update up within a minute or two. If Composer was stopped in the middle and `php artisan` does not start any more, run `composer install` first and then the command above.
+If the server stops the process, the scheduler takes the update up within a minute or two. If Composer was stopped in the middle and `php artisan` does not start any more, run `composer install` first and then the command above. Add `--no-dev` if the site was installed without development packages.
 
 ## Standard flow
 

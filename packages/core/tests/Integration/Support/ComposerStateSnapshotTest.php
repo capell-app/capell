@@ -102,6 +102,19 @@ it('rebuilds the installed packages with a scriptless composer install', functio
         ->and($factory->processes[0]->isSuccessful())->toBeTrue();
 });
 
+it('puts no development packages on a site that had none', function (): void {
+    $filesystem = composerSnapshotFilesystem([
+        $this->snapshotDirectory . '/composer.json' => '{"require":{}}',
+    ]);
+    $filesystem->ensureDirectoryExists($this->snapshotDirectory . '/vendor/composer');
+    $filesystem->put($this->snapshotDirectory . '/vendor/composer/installed.json', '{"packages":[],"dev":false}');
+
+    $factory = new FakeProcessFactory;
+    ComposerStateSnapshot::capture($filesystem, $this->snapshotDirectory)->restoreInstalledPackages($factory, 90);
+
+    expect($factory->commands()[0])->toContain('install', '--no-dev');
+});
+
 it('hands the caller environment to the recovery subprocess', function (): void {
     // The Marketplace rollback has to reach the network through the same proxy
     // and read the same Composer cache as the install it is undoing.

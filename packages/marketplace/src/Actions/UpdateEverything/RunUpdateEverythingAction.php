@@ -7,6 +7,7 @@ namespace Capell\Marketplace\Actions\UpdateEverything;
 use Capell\Admin\Actions\Upgrade\ReadLatestUpgradeSnapshotAction;
 use Capell\Admin\Data\Upgrade\UpgradeAdvisorySnapshotData;
 use Capell\Admin\Data\Upgrade\UpgradeNoticeData;
+use Capell\Core\Actions\Upgrade\RunCapellUpgradeAction;
 use Capell\Core\Enums\Upgrade\UpgradeStage;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\UpgradeRun;
@@ -65,6 +66,8 @@ final class RunUpdateEverythingAction
     private const int UPGRADE_SECONDS = 1800;
 
     private const int COMMAND_SECONDS = 600;
+
+    private const int LOCK_WAIT_SECONDS = 30;
 
     private const int DETAIL_LENGTH = 3000;
 
@@ -262,7 +265,11 @@ final class RunUpdateEverythingAction
     {
         $result = $this->composer->update(dryRun: true, timeoutSeconds: AbstractMarketplaceOperationJob::composerTimeoutSeconds());
 
-        throw_unless($result->successful(), UpdateEverythingFailedException::class, 'composer_refused', $this->composerWords($result));
+        if (! $result->successful()) {
+            $words = $this->composerWords($result);
+
+            throw new UpdateEverythingFailedException(preg_match('/\(HTTP 40[13]\)/', $words) === 1 ? 'no_download_right' : 'composer_refused', $words);
+        }
 
         // Composer writes its list to the error stream.
         $run->changes = ComposerChanges::parse($result->errorOutput . "\n" . $result->output);
@@ -340,12 +347,19 @@ final class RunUpdateEverythingAction
         throw_unless($result->successful(), UpdateEverythingFailedException::class, 'composer_failed', $this->composerWords($result));
 
         $this->rebuildPackageList();
+
+        if (! $this->replayRootScripts()) {
+            $run->notes[] = 'scripts';
+        }
+    }
+
+    /** The site's own scripts after Composer, which also put the admin's styles and scripts of these versions in place. */
+    private function replayRootScripts(): bool
+    {
         $scripts = resolve(MarketplaceComposerScriptRunner::class)
             ->replayRootScript(MarketplaceComposerScriptRunner::POST_AUTOLOAD_DUMP, self::COMMAND_SECONDS);
 
-        if ($scripts instanceof MarketplaceComposerResultData && ! $scripts->successful()) {
-            $run->notes[] = 'scripts';
-        }
+        return ! $scripts instanceof MarketplaceComposerResultData || $scripts->successful();
     }
 
     private function assertNewCodeStarts(): void
@@ -364,7 +378,7 @@ final class RunUpdateEverythingAction
         $run->databaseChanged = true;
         $this->store->write($run);
 
-        [$exitCode, $output] = $this->command(['capell:upgrade', '--force', '--no-interaction'], self::UPGRADE_SECONDS);
+        [$exitCode, $output] = $this->commandUpgrade();
 
         if ($exitCode !== 0) {
             $run->databaseChanged = $before || ! $this->stoppedBeforeTheDatabase($lastUpgrade);
@@ -376,6 +390,28 @@ final class RunUpdateEverythingAction
 
         if ($exitCode !== 0) {
             $run->notes[] = 'styles';
+        }
+    }
+
+    /**
+     * The lock of an upgrade that was killed stays until it runs out, so a taken-up run waits for that instead of leaving
+     * the site closed.
+     *
+     * @return array{0: int, 1: string}
+     */
+    private function commandUpgrade(): array
+    {
+        $waited = 0;
+
+        while (true) {
+            $answer = $this->command(['capell:upgrade', '--force', '--no-interaction'], self::UPGRADE_SECONDS);
+
+            if ($answer[0] !== RunCapellUpgradeAction::UPGRADE_LOCKED || $waited > RunCapellUpgradeAction::UPGRADE_LOCK_SECONDS) {
+                return $answer;
+            }
+
+            Sleep::for(self::LOCK_WAIT_SECONDS)->seconds();
+            $waited += self::LOCK_WAIT_SECONDS;
         }
     }
 
@@ -436,9 +472,12 @@ final class RunUpdateEverythingAction
         try {
             $snapshot = $this->snapshot($run);
 
-            if ($snapshot instanceof ComposerStateSnapshot && RestoreComposerStateAction::run($snapshot, self::COMMAND_SECONDS)) {
+            if ($snapshot instanceof ComposerStateSnapshot && $this->putBack($snapshot)) {
                 $this->rebuildPackageList();
                 $this->assertNewCodeStarts();
+                // What the new versions put in public and compiled from their views does not fit the old ones.
+                $this->replayRootScripts();
+                $this->command(['view:clear'], self::COMMAND_SECONDS);
             }
 
             if (app()->isDownForMaintenance()) {
@@ -446,13 +485,23 @@ final class RunUpdateEverythingAction
             }
         } catch (Throwable $throwable) {
             report($throwable);
-            $this->end($run, UpdateEverythingStatus::Closed, 'could_not_go_back', trim($detail . "\n\n" . $throwable->getMessage()), 'composer install && php artisan up');
+            $this->end($run, UpdateEverythingStatus::Closed, 'could_not_go_back', trim($detail . "\n\n" . $throwable->getMessage()), $this->snapshot($run)?->hasDevelopmentPackages() === false
+                ? 'composer install --no-dev && php artisan up'
+                : 'composer install && php artisan up');
 
             return;
         }
 
         $this->open();
         $this->end($run, UpdateEverythingStatus::WentBack, $reason, $detail);
+    }
+
+    /** The old version of a paid extension has to be downloaded again as well. */
+    private function putBack(ComposerStateSnapshot $snapshot): bool
+    {
+        return $this->composer->withHome(
+            static fn (string $home): bool => RestoreComposerStateAction::run($snapshot, self::COMMAND_SECONDS, [], $home),
+        );
     }
 
     /** What the old or new code had cached about its packages is not true for the other one. */
@@ -557,6 +606,7 @@ final class RunUpdateEverythingAction
 
         foreach ([
             RestoreComposerStateAction::class,
+            RunCapellUpgradeAction::class,
             SnapshotComposerStateAction::class,
             RedactMarketplaceDiagnosticContextAction::class,
             UpdateEverythingFailedException::class,

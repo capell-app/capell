@@ -52,6 +52,9 @@ final class UpdateEverythingSite
 
     public int $restores = 0;
 
+    /** How often the site's own scripts after Composer ran. */
+    public int $scripts = 0;
+
     /** What putting the old versions back does. It works when this is null. */
     public ?Closure $restore = null;
 
@@ -82,17 +85,21 @@ final class UpdateEverythingSite
             SnapshotComposerStateAction::class,
             fn (): ComposerStateSnapshot => ComposerStateSnapshot::capture(new Filesystem, $this->directory . '/root'),
         );
-        $this->replaceAction(RestoreComposerStateAction::class, function (): bool {
+        $this->replaceAction(RestoreComposerStateAction::class, function (mixed ...$arguments): bool {
             $this->restores++;
 
-            return $this->restore instanceof Closure ? ($this->restore)() : true;
+            return $this->restore instanceof Closure ? ($this->restore)(...$arguments) : true;
         });
 
-        app()->instance(MarketplaceComposerScriptRunner::class, new class implements MarketplaceComposerScriptRunner
+        app()->instance(MarketplaceComposerScriptRunner::class, new readonly class($this) implements MarketplaceComposerScriptRunner
         {
+            public function __construct(private UpdateEverythingSite $site) {}
+
             #[Override]
             public function replayRootScript(string $event, int $timeoutSeconds): ?MarketplaceComposerResultData
             {
+                $this->site->scripts++;
+
                 return null;
             }
         });

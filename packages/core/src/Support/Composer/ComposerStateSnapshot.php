@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Core\Support\Composer;
 
+use Capell\Core\Support\Json\JsonCodec;
 use Capell\Core\Support\Process\ProcessFactoryInterface;
 use Capell\Core\Support\Process\RuntimeBinaryResolver;
 use Illuminate\Filesystem\Filesystem;
@@ -143,6 +144,12 @@ final class ComposerStateSnapshot
             && $this->contentsOnDisk($this->installedManifestPath) === $this->installedManifestContents;
     }
 
+    /** Whether vendor/ held the development packages. Composer notes it there itself; without its word it installs them. */
+    public function hasDevelopmentPackages(): bool
+    {
+        return (JsonCodec::decodeArray($this->installedManifestContents)['dev'] ?? true) !== false;
+    }
+
     /** @return list<string> the packages the lock file had at the start and has no longer */
     public function packagesGoneFromLock(): array
     {
@@ -196,7 +203,14 @@ final class ComposerStateSnapshot
         ?array $environment = null,
     ): void {
         $process = $processFactory->make(
-            [...new RuntimeBinaryResolver()->composer(), 'install', '--no-interaction', '--no-scripts', '--no-plugins'],
+            [
+                ...new RuntimeBinaryResolver()->composer(),
+                'install',
+                '--no-interaction',
+                '--no-scripts',
+                '--no-plugins',
+                ...($this->hasDevelopmentPackages() ? [] : ['--no-dev']),
+            ],
             $this->applicationPath,
         );
         $process->setEnv($environment ?? ComposerProcessEnvironment::forInstall($_SERVER));
