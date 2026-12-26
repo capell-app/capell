@@ -286,3 +286,77 @@ it('observes a super-admin revoked during a POST or Livewire update through the 
     'Livewire writer, stickiness preserved' => [['X-Livewire' => 'true'], true, true],
     'POST writer, stickiness preserved' => [[], true, true],
 ]);
+
+/** @return list<int|null> The sites a role is stored for; null is the whole account. */
+function sitesARoleIsStoredFor(HasSitePermissionsTestUser $user, string $role): array
+{
+    return array_values(DB::table('model_has_roles')
+        ->where('model_id', $user->getKey())
+        ->where('role_id', Role::query()->where('name', $role)->valueOrFail('id'))
+        ->pluck('team_id')
+        ->map(static fn (mixed $id): ?int => is_numeric($id) ? (int) $id : null)
+        // Sorted here: databases disagree on where a row without a site comes.
+        ->sort()
+        ->all());
+}
+
+// Site teams are off unless a site turns them on, so this is what an ordinary install does.
+describe('without site teams', function (): void {
+    beforeEach(function (): void {
+        expect(resolve(PermissionRegistrar::class)->teams)->toBeFalse();
+
+        $this->home = Site::factory()->createOne();
+        $this->away = Site::factory()->createOne();
+        $this->role = Role::query()->create(['name' => 'site-writer', 'guard_name' => 'web']);
+        $this->user = makeSitePermissionUserForTest();
+    });
+
+    it('stores a role given for a site with that site, once', function (): void {
+        $this->user->assignRoleForSite($this->home, 'site-writer');
+        $this->user->assignRoleForSite($this->home, $this->role);
+
+        expect(sitesARoleIsStoredFor($this->user, 'site-writer'))->toBe([$this->home->getKey()])
+            ->and($this->user->getAllAssignedSiteIds()->all())->toBe([$this->home->getKey()])
+            ->and($this->user->hasRole('site-writer'))->toBeTrue()
+            ->and($this->user->hasRoleForSite($this->away, 'site-writer'))->toBeFalse();
+    });
+
+    it('gives the same role on a second site as well', function (): void {
+        $this->user->assignRoleForSite($this->home, $this->role);
+        $this->user->assignRoleForSite($this->away, $this->role);
+
+        expect($this->user->getAllAssignedSiteIds()->all())->toEqualCanonicalizing([$this->home->getKey(), $this->away->getKey()]);
+    });
+
+    it('keeps every role to the site it was given for', function (): void {
+        Role::findOrCreate('super_admin', 'web');
+
+        $this->user->assignRoleForSite($this->home, 'super_admin');
+
+        expect($this->user->isGlobalAdmin())->toBeFalse();
+    });
+
+    it('still stores a role for the whole account when the person already has it on a site', function (): void {
+        $this->user->assignRoleForSite($this->home, $this->role);
+        $this->user->assignGlobalRole('site-writer');
+
+        expect(sitesARoleIsStoredFor($this->user, 'site-writer'))->toBe([null, $this->home->getKey()]);
+    });
+
+    it('takes a role away on one site and leaves the others', function (): void {
+        $this->user->assignRoleForSite($this->home, $this->role);
+        $this->user->assignRoleForSite($this->away, $this->role);
+
+        $this->user->removeRoleForSite($this->home, 'site-writer');
+
+        expect(sitesARoleIsStoredFor($this->user, 'site-writer'))->toBe([$this->away->getKey()]);
+    });
+
+    it('takes away a role an earlier release stored without its site', function (): void {
+        DB::table('model_has_roles')->insert(['role_id' => $this->role->getKey(), 'model_type' => $this->user->getMorphClass(), 'model_id' => $this->user->getKey(), 'team_id' => null]);
+
+        $this->user->removeRoleForSite($this->home, $this->role);
+
+        expect(sitesARoleIsStoredFor($this->user, 'site-writer'))->toBe([]);
+    });
+});

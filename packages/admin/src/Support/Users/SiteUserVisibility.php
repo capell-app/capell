@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Support\Users;
 
+use BezhanSalleh\FilamentShield\Support\Utils;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
@@ -48,8 +49,8 @@ final class SiteUserVisibility
 
     /**
      * The accounts a site manager may attach to a site: those visible to them,
-     * never an account holding an installation-wide role. A global actor may
-     * attach anyone.
+     * never an account holding an installation-wide role. The sign-in role is no
+     * such role: everybody invited to a site holds it. A global actor may attach anyone.
      *
      * @param  class-string<User>  $userModel
      * @return Builder<User>
@@ -64,7 +65,7 @@ final class SiteUserVisibility
 
         return $query->when(
             method_exists($userModel, 'scopeWithoutGlobalRoles'),
-            fn (Builder $users): Builder => $users->scopes(['withoutGlobalRoles']),
+            fn (Builder $users): Builder => $users->scopes(['withoutGlobalRoles' => [[Utils::getPanelUserRoleName()]]]),
         );
     }
 

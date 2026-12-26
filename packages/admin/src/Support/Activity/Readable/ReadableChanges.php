@@ -25,6 +25,9 @@ final class ReadableChanges
     /** What a stored row says about itself rather than about the page. */
     private const array ROW_BOOKKEEPING = ['id', 'workspace_id', 'created_at', 'updated_at', 'created_by', 'updated_by'];
 
+    /** What holds the fields of a record rather than a section of them. */
+    private const array NO_SECTION = ['', 'meta', 'admin', 'translations', 'translations.meta'];
+
     /** The value columns of a stored property, of which a row fills in one. */
     private const array PROPERTY_VALUES = [
         'value_text', 'value_number', 'value_boolean', 'value_datetime', 'currency', 'unit', 'term_id', 'referenced_page_id', 'media_id',
@@ -109,13 +112,21 @@ final class ReadableChanges
             $before = is_array($before) ? $before : [];
             $after = is_array($after) ? $after : [];
             $found = [[], []];
+            $hasUnnamedField = false;
 
             foreach (array_keys($before + $after) as $key) {
-                $inside = $this->values(ltrim($path . '.' . $key, '.'), $before[$key] ?? null, $after[$key] ?? null, $modelClass, $language);
+                $inner = ltrim($path . '.' . $key, '.');
+                $inside = $this->values($inner, $before[$key] ?? null, $after[$key] ?? null, $modelClass, $language);
                 $found = [[...$found[0], ...$inside[0]], [...$found[1], ...$inside[1]]];
+                $hasUnnamedField = $hasUnnamedField || ($inside[0] !== []
+                    && ! $this->names->isNamed($modelClass, $inner)
+                    && ! $this->hasKeys($before[$key] ?? null)
+                    && ! $this->hasKeys($after[$key] ?? null));
             }
 
-            return $found;
+            return $hasUnnamedField && ! in_array($path, self::NO_SECTION, true)
+                ? $this->section($path, $found, $modelClass, $language)
+                : $found;
         }
 
         $label = $this->names->label($modelClass, $path) . $language;
@@ -127,6 +138,30 @@ final class ReadableChanges
         return [[['path' => $path, 'change' => $this->value->isDate($path)
             ? $this->dateChange($label, $path, $after)
             : $this->change($label, $this->value->text($path, $before), $this->value->text($path, $after))]], []];
+    }
+
+    /**
+     * Of the fields in a section that nobody named, an editor reads only which section it was: "Home url" is
+     * nothing they ever filled in. The fields themselves go to the technical details.
+     *
+     * @param  array{list<array{path: string, change: ReadableChangeData}>, list<ReadableChangeData>}  $found
+     * @return array{list<array{path: string, change: ReadableChangeData}>, list<ReadableChangeData>}
+     */
+    private function section(string $path, array $found, string $modelClass, string $language): array
+    {
+        [$changes, $technical] = $found;
+        $named = array_values(array_filter($changes, fn (array $change): bool => $this->names->isNamed($modelClass, $change['path'])));
+        $unnamed = array_values(array_filter($changes, fn (array $change): bool => ! $this->names->isNamed($modelClass, $change['path'])));
+
+        $section = new ReadableChangeData(
+            $this->names->label($modelClass, $path) . $language,
+            sentence: (string) __('capell-admin::event-sourcing.changed'),
+        );
+
+        return [
+            [...$named, ['path' => $path, 'change' => $section]],
+            [...array_column($unnamed, 'change'), ...$technical],
+        ];
     }
 
     /**

@@ -28,6 +28,12 @@ final class SuperAdminProtection
             && (string) $user->getKey() === (string) $actor->getKey();
     }
 
+    /** How many people look after every site. An account in the bin is not one of them: it cannot sign in. */
+    public static function superAdminCount(Model $model): int
+    {
+        return self::superAdminKeys($model)->count();
+    }
+
     /**
      * Why deleting these accounts is refused, or null when it may go ahead.
      *

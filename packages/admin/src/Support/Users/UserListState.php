@@ -193,6 +193,51 @@ final class UserListState
         return $ids;
     }
 
+    /**
+     * People who hold a role that works in the admin but have no site, or have a site but no sign-in role.
+     * An application can let people in by a rule of its own, which no query can ask: see PeopleWhoCannotWork.
+     *
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     * @return Builder<TModel>
+     */
+    public static function whereCannotWork(Builder $query): Builder
+    {
+        $adminAccess = self::adminAccessUserIdsQuery($query->getModel());
+
+        return self::whereHoldsWorkingRole($query)->where(static fn (Builder $people): Builder => self::whereNoSite($people)
+            ->when($adminAccess instanceof QueryBuilder, static fn (Builder $either): Builder => $either->orWhereNotIn($either->getModel()->getQualifiedKeyName(), $adminAccess)));
+    }
+
+    /**
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     * @return Builder<TModel>
+     */
+    public static function whereNoSite(Builder $query): Builder
+    {
+        $noSite = self::noSiteUserIdsQuery($query->getModel());
+
+        return $noSite instanceof QueryBuilder
+            ? $query->whereIn($query->getModel()->getQualifiedKeyName(), $noSite)
+            : $query->whereRaw('1 = 0');
+    }
+
+    /**
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     * @return Builder<TModel>
+     */
+    public static function whereHoldsWorkingRole(Builder $query): Builder
+    {
+        $model = $query->getModel();
+
+        return $query->whereIn($model->getQualifiedKeyName(), self::assignmentsOf($model)->whereIn('role_id', RolesThatOpenAdmin::ids()));
+    }
+
     /** The same answer as noSiteUserIds() for one person, for the top of their own page. */
     public static function cannotOpenAnySite(Model $user): bool
     {
@@ -327,9 +372,7 @@ final class UserListState
             return null;
         }
 
-        $assignments = static fn (): QueryBuilder => DB::connection($model->getConnectionName())->table($pivot)
-            ->where('model_type', $model->getMorphClass())
-            ->select('model_id');
+        $assignments = static fn (): QueryBuilder => self::assignmentsOf($model);
 
         return $assignments()
             ->distinct()
@@ -337,6 +380,14 @@ final class UserListState
             ->whereNotIn('role_id', Role::query()->whereIn('name', HiddenRoles::names())->select('id'))
             ->whereNotIn('model_id', $superAdmins)
             ->whereNotIn('model_id', $assignments()->whereIn(self::teamColumn(), Site::query()->select('id')));
+    }
+
+    /** Roles held by accounts of this model, stored under its short or its full name, as `model_id`. */
+    private static function assignmentsOf(Model $model): QueryBuilder
+    {
+        return DB::connection($model->getConnectionName())->table((string) config('permission.table_names.model_has_roles', 'model_has_roles'))
+            ->whereIn('model_type', array_values(array_unique([$model::class, $model->getMorphClass()])))
+            ->select('model_id');
     }
 
     private static function teamColumn(): string
