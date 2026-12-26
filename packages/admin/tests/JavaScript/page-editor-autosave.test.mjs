@@ -70,8 +70,11 @@ const editor = (t, { framed = false } = {}) => {
         state,
         closed,
         answer: () => answered?.({ onRender: (callback) => callback() }),
-        published(words) {
+        published(words, id) {
+            const earlier = $wire.publishedMessageId ?? null
             $wire.__instance.canonical.data = words
+            $wire.publishedMessageId = id
+            watchers.publishedMessageId(id, earlier)
             run(attribute('x-on:page-editor-saved.window'))
         },
         notKept: (value) => {
@@ -252,36 +255,47 @@ test('words refused together with a button are tried again too', (t) => {
 
 test('an earlier message that the page is published goes once something newer is typed', (t) => {
     const page = editor(t)
-    const closed = () => page.closed.filter((id) => id === 'page-published')
-    page.published({ text: 'Published' })
+    const closed = (message) =>
+        page.closed.filter((id) => id === message).length
+    page.published({ text: 'Published' }, 'first')
     page.answer()
-    assert.equal(closed().length, 0)
+    assert.equal(closed('first'), 0)
 
     page.change('Published, and more')
     page.fire('input')
-    assert.equal(closed().length, 1)
+    assert.equal(closed('first'), 1)
 
     // It arrives late, when something newer is typed already.
     page.answer()
-    assert.equal(closed().length, 2)
+    assert.equal(closed('first'), 2)
 
-    page.published({ text: 'Published, and more' })
+    page.published({ text: 'Published, and more' }, 'second')
     page.answer()
-    assert.equal(closed().length, 2)
+    assert.equal(closed('second'), 0)
 
     page.change('Typed while it was published')
-    page.published({ text: 'Published, and more' })
+    page.published({ text: 'Published, and more' }, 'third')
     page.answer()
-    assert.equal(closed().length, 3)
+    assert.equal(closed('third'), 1)
 
     page.state.destroy()
     page.answer()
-    assert.equal(closed().length, 3)
+    assert.equal(closed('third'), 1)
+})
+
+test('publishing again without typing puts the next message in the place of the earlier one', (t) => {
+    const page = editor(t)
+    page.published({ text: 'Published' }, 'first')
+    page.answer()
+    page.published({ text: 'Published' }, 'second')
+    page.answer()
+    assert.equal(page.closed.includes('first'), true)
+    assert.equal(page.closed.includes('second'), false)
 })
 
 test('a message that something was not saved goes once that is no longer true', (t) => {
     const page = editor(t)
-    const closed = () => page.closed.filter((id) => id !== 'page-published')
+    const closed = () => page.closed
     page.notKept(true)
     assert.deepEqual(closed(), [])
 
@@ -289,7 +303,7 @@ test('a message that something was not saved goes once that is no longer true', 
     page.notKept(false)
     assert.deepEqual(closed(), ['words-not-kept'])
 
-    page.published({ text: 'Published' })
+    page.published({ text: 'Published' }, 'first')
     assert.deepEqual(closed().slice(1), [
         'save-stopped',
         'page-save-undone',
