@@ -54,23 +54,39 @@ final class ResolveSiteWordsAction
     }
 
     /**
+     * Compared here and not in the database: every database names this search differently, and some of them
+     * only lower plain letters, so "über uns" would not be found as "Über uns".
+     *
      * @param  Builder<covariant Model>  $query
-     * @param  literal-string  $column
      * @return list<string>
      */
     private function contained(Builder $query, string $column, string $text): array
     {
-        return array_values(array_filter(
-            $query
-                ->whereRaw('length(' . $column . ') >= ?', [self::SHORTEST])
-                // The second comparison finds "Über uns" where the database only lowers plain letters.
-                ->whereRaw('(instr(lower(?), lower(' . $column . ')) > 0 or instr(?, ' . $column . ') > 0)', [$text, $text])
-                ->distinct()
-                ->limit(self::LIMIT)
-                ->pluck($column)
-                ->all(),
-            is_string(...),
-        ));
+        $text = mb_strtolower($text);
+        $found = [];
+
+        foreach ($query->toBase()->select($column)->distinct()->cursor() as $row) {
+            $word = $row->{$column} ?? null;
+            if (! is_string($word)) {
+                continue;
+            }
+
+            if (mb_strlen(trim($word)) < self::SHORTEST) {
+                continue;
+            }
+
+            if (! str_contains($text, mb_strtolower($word))) {
+                continue;
+            }
+
+            $found[] = $word;
+
+            if (count($found) === self::LIMIT) {
+                break;
+            }
+        }
+
+        return $found;
     }
 
     /**

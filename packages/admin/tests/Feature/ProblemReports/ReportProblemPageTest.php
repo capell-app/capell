@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Capell\Admin\Actions\ProblemReports\ResolveSiteWordsAction;
 use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Filament\Pages\ReportProblemPage;
 use Capell\Admin\Models\FailedJob;
@@ -165,6 +166,16 @@ it('offers failed background jobs too, newest first and each fault once', functi
     expect($options)->toHaveCount(2)
         ->and($options[0])->toContain('ProcessTimedOutException')->not->toContain('huber')
         ->and($options[1])->toContain('QueryException');
+});
+
+it('knows the name of a page however its first letter was typed', function (): void {
+    actingAsProblemReporter();
+    $record = Page::factory()->createOne();
+    $record->translations()->delete();
+    $record->translations()->save(Translation::factory()->make(['title' => 'Über uns']));
+
+    expect(ResolveSiteWordsAction::run('Die Seite über uns bleibt leer'))->toContain('Über uns')
+        ->and(ResolveSiteWordsAction::run('Die Seite bleibt leer'))->not->toContain('Über uns');
 });
 
 it('ignores a chosen error that is not on offer', function (): void {
