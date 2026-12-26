@@ -4,7 +4,7 @@
 > Developers adding custom models that should invalidate frontend caches when changed (e.g., custom news articles, product data, or settings).
 
 > **TL;DR:**
-> Declare your custom model with Core's `CacheDependencyRegistry::declare()` to say "when this model changes, flush these cache keys." It works from any provider bucket without a Frontend dependency; `CacheInvalidationRegistry::registerDependency()` still works and declares through the same Core registry. Resolve either from the container; neither is a static utility.
+> Declare your custom model with Core's `CacheDependencyRegistry::declare()` to say "when this model changes, flush these cache keys." Declare it from a `runtime` provider, which every process loads, without a Frontend dependency; `CacheInvalidationRegistry::registerDependency()` still works and declares through the same Core registry. Resolve either from the container; neither is a static utility.
 
 ---
 
@@ -140,6 +140,8 @@ public function saved(BlogPost $blogPost): void {
 ## Gotchas
 
 - **Register in `boot()`, not `register()`** — service providers should register dependencies in `boot()` rather than `register()`, ensuring other packages have already initialized. Many CMS extensions register their own cache patterns and depend on a predictable boot order.
+
+- **Declare wildcard patterns in every process** — the key of a stored value counts the wildcard patterns its process knows. A server with the `public` runtime role loads no `admin` provider, so a pattern declared only there makes a save clear another key than the one visitors read. Declare it from a `runtime` provider, and never pass `invalidateCachePattern()` a pattern you have not declared.
 
 - **Model class must be fully qualified** — pass the full namespace: `BlogPost::class` or `'App\Models\BlogPost'`, not just `'BlogPost'`.
 

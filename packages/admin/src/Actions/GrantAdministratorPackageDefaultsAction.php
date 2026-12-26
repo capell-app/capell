@@ -6,6 +6,7 @@ namespace Capell\Admin\Actions;
 
 use BezhanSalleh\FilamentShield\Support\Utils;
 use Capell\Admin\Enums\RolePreset;
+use Capell\Admin\Support\Permissions\RoleChangeHistory;
 use Capell\Core\Data\Permissions\AddedExtensionsData;
 use Capell\Core\Data\Permissions\PermissionSetData;
 use Capell\Core\Support\TableName;
@@ -23,8 +24,8 @@ use Spatie\Permission\Models\Role;
  * It copies only what those declare, never what an owner added to those roles, and
  * only while Author or Editor still holds it: a permission an owner took from both stays
  * away. Each grant is recorded, so one removed from Administrator is never handed back.
- * Nothing tells a permission taken from Administrator before the first record from one an
- * older release never gave, so each is given that once.
+ * Before the first record, the change log of the Roles screen tells a permission taken from
+ * Administrator from one an older release never gave. See RoleChangeHistory.
  *
  * After an extension install it handles the added extensions alone, and only records a permission the site held before.
  *
@@ -81,6 +82,8 @@ final class GrantAdministratorPackageDefaultsAction
         $recorded = DB::table($recordTable)->where('guard_name', $guard)->where('role_name', $roleName)->pluck('permission')->all();
         $held = $role->permissions()->pluck('name')->all();
         $heldByWriters = $this->heldByWriters($guard);
+        $history = RoleChangeHistory::of($role);
+        $createdAt = Utils::getPermissionModel()::query()->where('guard_name', $guard)->whereIn('name', $permissions)->get()->pluck('created_at', 'name')->all();
         $gained = [];
 
         foreach ($permissions as $permission) {
@@ -92,7 +95,9 @@ final class GrantAdministratorPackageDefaultsAction
                 continue;
             }
 
-            if (! in_array($permission, $held, true) && ! in_array($permission, $recordOnly, true)) {
+            if (! in_array($permission, $held, true)
+                && ! in_array($permission, $recordOnly, true)
+                && ! $history->keepsAway($permission, $createdAt[$permission] ?? null)) {
                 $role->givePermissionTo($permission);
                 $gained[] = $permission;
             }

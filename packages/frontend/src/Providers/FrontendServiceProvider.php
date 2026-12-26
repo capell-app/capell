@@ -19,6 +19,7 @@ use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Octane\Resettable;
+use Capell\Core\Support\Cache\CapellCacheManager;
 use Capell\Core\Support\Extensions\ExtensionContributionReceiptContext;
 use Capell\Core\Support\Extensions\ExtensionContributionReceiptRegistry;
 use Capell\Core\Support\Extensions\ExtensionOrderingAudit;
@@ -584,6 +585,13 @@ final class FrontendServiceProvider extends AbstractPackageServiceProvider
     private function registerCacheInvalidationBindings(): void
     {
         $this->app->singleton(CacheInvalidationDependencyRegistry::class);
+        // A stored key counts the patterns its process knows. A process that only reads has to know them too,
+        // or a save elsewhere clears another key and the old page stays.
+        $this->callAfterResolving(CapellCacheManager::class, static function (CapellCacheManager $cache): void {
+            foreach (CacheInvalidationDependencyRegistry::builtInPatterns() as $pattern) {
+                $cache->registerCacheInvalidationPattern($pattern);
+            }
+        });
         $this->app->singleton(PublicRenderDataCacheDependencyRegistry::class);
         $this->app->scoped(CacheInvalidationExecutor::class);
         $this->app->scoped(PageableTranslationCacheDependencyResolver::class);

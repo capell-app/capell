@@ -202,6 +202,17 @@ final class SiteAccessQueryAllowList
                 'give|' . DB::class . '::table($recordTable)->where(\'guard_name\', $guard)->where(\'role_name\', $roleName)->pluck(\'permission\')->all()',
                 'give|' . DB::class . '::table($recordTable)->insertOrIgnore([\'permission\' => $permission, \'guard_name\' => $guard, \'role_name\' => $roleName, \'granted_at\' => now()])',
                 'role|' . Utils::class . '::getRoleModel()::query()->where(\'name\', $name)->where(\'guard_name\', $guard)->get()',
+                'give|' . Utils::class . '::getPermissionModel()::query()->where(\'guard_name\', $guard)->whereIn(\'name\', $permissions)->get()->pluck(\'created_at\', \'name\')->all()',
+            ],
+            'packages/admin/src/Actions/GrantCapellDefaultRolePermissionsAction.php' => [
+                'recordGiven|' . DB::class . '::table($table)->insertOrIgnore(array_map(fn(string $name): array => [\'permission\' => $name, \'guard_name\' => $guard, \'role_name\' => $this->roleName($roleKey), \'granted_at\' => now()], $permissionNames))',
+                'forgetLostPermissions|' . DB::class . '::table($table)->where(\'guard_name\', $guard)->where(\'role_name\', $role->name)->whereIn(\'permission\', $forgotten)->delete()',
+                'recorded|' . DB::class . '::table($table)->where(\'guard_name\', $role->guard_name)->where(\'role_name\', $role->name)->pluck(\'permission\')->map(strval(...))->all()',
+            ],
+            // Changes to one role definition, read by the upgrade and shown to nobody. The second asks only when the log starts.
+            'packages/admin/src/Support/Permissions/RoleChangeHistory.php' => [
+                'of|$activity->newQuery()->whereIn(\'subject_type\', array_values(array_unique([$role::class, $role->getMorphClass(), ' . Role::class . '::class])))->where(\'subject_id\', $role->getKey())->orderBy($activity->getKeyName())->cursor()',
+                'silentBefore|$activity->newQuery()->orderBy($activity->getKeyName())->first()',
             ],
             'packages/admin/src/Actions/Shield/ResolvePackagePermissionsHeldByRoleAction.php' => [
                 'fromPackages|' . DB::class . '::table($table)->where(\'guard_name\', $role->guard_name)->whereIn(\'role_name\', $names)->pluck(\'permission\')->all()',
