@@ -8,6 +8,7 @@ use Capell\Core\EventSourcing\Aggregates\CapellAggregateRoot;
 use Capell\Core\EventSourcing\Models\StoredEvent;
 use Capell\Core\EventSourcing\Support\EventSourcedRegistry;
 use Capell\Core\Models\Contracts\Translatable;
+use Capell\Core\Models\PageRevision;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Query\Builder;
@@ -78,8 +79,8 @@ final class RecordSaves
     {
         return StoredEvent::query()->toBase()
             ->selectRaw('1')
-            ->whereColumn('aggregate_uuid', 'page_revisions.page_uuid')
-            ->whereColumn('aggregate_version', 'page_revisions.version')
+            ->whereColumn('aggregate_uuid', (new PageRevision)->qualifyColumn('page_uuid'))
+            ->whereColumn('aggregate_version', (new PageRevision)->qualifyColumn('version'))
             ->where('meta_data->' . CapellAggregateRoot::META_IS_RESTORABLE, false)
             ->limit(1);
     }
