@@ -26,6 +26,22 @@ it('keeps the active public-release baseline current', function (): void {
         ->toBe('active');
 });
 
+it('keeps no accepted drift that the baseline already holds', function (): void {
+    $root = dirname(__DIR__, 2);
+    $baseline = json_decode((string) file_get_contents($root . '/docs/packages/stable-extension-api-baseline.json'), true, flags: JSON_THROW_ON_ERROR);
+    $decision = json_decode((string) file_get_contents($root . '/docs/packages/stable-extension-api-decision.json'), true, flags: JSON_THROW_ON_ERROR);
+
+    // A decision names a whole section, such as "migrations". Every migration added while it stands passes unseen, so
+    // each one has to be named in its reason or be in the baseline.
+    $unexplained = array_filter(
+        array_diff(capellStableApiSnapshot($root)['migrations'], $baseline['migrations']),
+        static fn (string $migration): bool => ! str_contains((string) $decision['reason'], basename($migration, '.php')),
+    );
+
+    expect(array_values($unexplained))->toBe([])
+        ->and($decision['drift'])->toEqualCanonicalizing(capellStableApiDrift($baseline, capellStableApiSnapshot($root)));
+});
+
 it('hashes only the declared action entrypoint and excludes dependency trait methods and constructors', function (): void {
     $identifier = ValidateProjectBuildManifestBundleAction::class;
     $reflection = new ReflectionMethod($identifier, 'handle');

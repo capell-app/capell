@@ -1,10 +1,6 @@
 {
     "schemaVersion": 1,
     "decision": "accepted",
-    "reason": "Core now requires filament/support ^5.12.1, and the aggregate, Admin and CI install overrides share that patched floor. Earlier Filament 5 releases are excluded because they have security advisories; existing locked 5.12.2 releases remain supported. This raises the minimum supported dependency without changing the 1.x API line. The frozen baseline is retained so the dependency change remains explicit and reviewable. ExtensionTestHarness gains assertPublicOutputRules(), an additive public method that runs the four public-output rules a scaffolded theme's test and capell:theme:doctor check; no existing method changes. Migrations: adds 2026_12_16_000010_add_embedded_install_tables_and_user_columns, which only creates a table and columns that are missing, so it is a no-op on existing standalone installs; and adds 2026_12_23_000010_store_short_text_without_padding_on_postgresql, which changes four padded CHAR columns to VARCHAR on PostgreSQL and does nothing on other databases.",
-    "drift": [
-        "changed public signature: core.testing.extension-harness",
-        "packageConstraints",
-        "migrations"
-    ]
+    "reason": "Nothing differs from the baseline. It was generated again with these changes, each reviewed and meant; none removes or changes what an extension uses. Core requires filament/support ^5.12.1, because earlier Filament 5 releases have security advisories. ExtensionTestHarness gains assertPublicOutputRules(), an additive public method; no existing method changes. Migrations: 2026_12_16_000010_add_embedded_install_tables_and_user_columns creates only a table and columns that are missing. 2026_12_19_000010_clear_saved_page_editing_modes removes one unused key from the stored settings of pages and page types. 2026_12_21_000010_drop_stale_permission_pivot_primary_keys drops an old primary key that some early installs kept, and only where the unique key that replaced it is present. 2026_12_23_000010_store_short_text_without_padding_on_postgresql changes four padded columns on PostgreSQL and does nothing on other databases. 2026_12_24_000010_create_page_drafts_table adds a table and keeps unpublished page changes longer. 2026_12_25_000010_let_the_footer_line_follow_the_business_name replaces the business name in a footer line that the installer wrote with a stand-in for it.",
+    "drift": []
 }

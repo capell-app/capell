@@ -204,7 +204,7 @@
         },
         "core.testing.extension-harness": {
             "identifier": "Capell\\Core\\Testing\\ExtensionTestHarness",
-            "signature": "08158b9167c438f1495b1dff08dd8904d9107c2d5c01250f281b778dd311eae5",
+            "signature": "0592266f61a88c8cbc56099ab5a107565342580a82b15f1906ef893a65771206",
             "contractTestId": "core.extension-test-harness"
         },
         "frontend.dto.cache-invalidation-rule": {
@@ -243,7 +243,7 @@
         "aimeos/laravel-nestedset": "^7.0",
         "awobaz/compoships": "^2.3 || ^3.0",
         "bkwld/cloner": "^3.10",
-        "filament/support": "^5.7.6",
+        "filament/support": "^5.12.1",
         "guzzlehttp/guzzle": "^7.5|^8.0",
         "guzzlehttp/promises": "^2.0|^3.0",
         "illuminate/database": "^13.0",
@@ -371,7 +371,13 @@
         "2026_12_08_000040_create_redirect_hit_days_table.php",
         "2026_12_09_000010_enforce_one_default_language.php",
         "2026_12_10_000010_add_show_developer_tools_to_users_table.php",
-        "2026_12_10_000020_move_people_to_the_three_default_roles.php"
+        "2026_12_10_000020_move_people_to_the_three_default_roles.php",
+        "2026_12_16_000010_add_embedded_install_tables_and_user_columns.php",
+        "2026_12_19_000010_clear_saved_page_editing_modes.php",
+        "2026_12_21_000010_drop_stale_permission_pivot_primary_keys.php",
+        "2026_12_23_000010_store_short_text_without_padding_on_postgresql.php",
+        "2026_12_24_000010_create_page_drafts_table.php",
+        "2026_12_25_000010_let_the_footer_line_follow_the_business_name.php"
     ],
     "configKeys": []
 }
