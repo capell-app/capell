@@ -3138,11 +3138,15 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         return $this->isWaitingForReview ??= PagesWaitingForReview::includes($this->record);
     }
 
+    /**
+     * Asks the button itself. isVisible() asks its menu first, and the menu asks every button in it, so two
+     * buttons in one menu that depend on each other would ask for ever.
+     */
     private function isHeaderActionVisible(string $name): bool
     {
         $action = $this->cachedActions[$name] ?? null;
 
-        return $action instanceof Action && $action->isVisible();
+        return $action instanceof Action && ! $action->isHiddenInGroup();
     }
 
     /**
