@@ -76,9 +76,10 @@ abstract class HostPanelTestCase extends AdminTestCase
         return Filament::getPanel('backoffice') ?? throw new RuntimeException('The application has no backoffice panel.');
     }
 
+    /** The address holds no name, so a search for a name finds only the person who has it. */
     protected function member(string $name = 'Host person'): HostMember
     {
-        return HostMember::query()->create(['name' => $name, 'email' => fake()->unique()->safeEmail(), 'password' => 'not-used']);
+        return HostMember::query()->create(['name' => $name, 'email' => fake()->unique()->numerify('person-########@example.test'), 'password' => 'not-used']);
     }
 
     protected function owner(): HostMember
