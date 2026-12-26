@@ -10,9 +10,11 @@ use Capell\Admin\Actions\Users\GrantPanelAccessAction;
 use Capell\Admin\Data\Shield\RolePermissionChangeSetData;
 use Capell\Admin\Enums\PageEnum;
 use Capell\Admin\Enums\PermissionSyncMode;
+use Capell\Admin\Filament\Resources\Redirects\RedirectResource;
 use Capell\Admin\Tests\Fixtures\Models\RealSiteScopedAdminResourceUser as Person;
 use Capell\Admin\Tests\Fixtures\Permissions\AuthorWritingPermissions;
 use Capell\Admin\Tests\Fixtures\Permissions\DeclaredReportsPermissions;
+use Capell\Admin\Tests\Fixtures\Permissions\OrdersPermissions;
 use Capell\Core\Data\Permissions\AddedExtensionsData;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\Site;
@@ -20,6 +22,7 @@ use Capell\Core\Support\Manifest\CapellManifestData;
 use Capell\Core\Support\TableName;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Spatie\Activitylog\Models\Activity;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
@@ -28,21 +31,22 @@ use Spatie\Permission\PermissionRegistrar;
 uses(CreatesAdminUser::class);
 
 /**
- * A site from before Capell noted what it gave: two sites, the default roles, and an extension whose rights no role
+ * A site from before Capell noted what it gave: two sites, the default roles, and extensions whose rights no role
  * was given yet. Everything was made two years ago, and the log goes back to that day.
  */
 beforeEach(function (): void {
-    config(['auth.providers.users.model' => Person::class, 'filament-shield.panel_user.enabled' => true]);
+    // Shield's own settings, as on a site that has not published Capell's: no tab for custom permissions.
+    config(['auth.providers.users.model' => Person::class, 'filament-shield.panel_user.enabled' => true, 'filament-shield.shield_resource.tabs.custom_permissions' => false, 'filament-shield.custom_permissions' => []]);
     $this->sites = [Site::factory()->createOne(['name' => 'Alpha']), Site::factory()->createOne(['name' => 'Beta'])];
     SyncCapellPermissionsAction::run(PermissionSyncMode::Install);
 
-    foreach (['vendor/author-writing' => AuthorWritingPermissions::class, 'vendor/declared-reports' => DeclaredReportsPermissions::class] as $name => $class) {
+    foreach (['vendor/author-writing' => AuthorWritingPermissions::class, 'vendor/declared-reports' => DeclaredReportsPermissions::class, 'vendor/orders' => OrdersPermissions::class] as $name => $class) {
         $manifest = CapellManifestData::fromArray(capellManifestV3Array(name: $name, overrides: ['contributes' => [['type' => 'permission', 'class' => $class]]]));
         CapellCore::registerManifestPackage($manifest);
         CapellCore::forcePackageInstalled($manifest->name);
     }
 
-    foreach (['fixture.write-articles', 'fixture.view-reports', 'fixture.publish-reports'] as $permission) {
+    foreach (['fixture.write-articles', 'fixture.view-reports', 'fixture.publish-reports', 'Update:Order', 'ViewAny:Order', 'Approve:Order', 'acme.orders.approve', 'EditContent:Layout', 'capell-html-cache.clear'] as $permission) {
         Permission::findOrCreate($permission, 'web');
     }
 
@@ -94,7 +98,7 @@ function changeOnRolesScreen(string $roleName, string $permission, bool $holds):
     ));
 }
 
-function upgradeSite(): void
+function upgradeKeepingRoles(): void
 {
     SyncCapellPermissionsAction::run(PermissionSyncMode::Upgrade);
     resolve(PermissionRegistrar::class)->forgetCachedPermissions();
@@ -128,8 +132,8 @@ it('leaves away what an owner took from a role, and gives the other roles theirs
         Role::findByName($other, 'web')->revokePermissionTo($permission);
     }
 
-    upgradeSite();
-    upgradeSite();
+    upgradeKeepingRoles();
+    upgradeKeepingRoles();
 
     rolesKeptPerSite($perSite);
     [$alpha, $beta] = $this->sites;
@@ -146,15 +150,100 @@ it('leaves away what an owner took from a role, and gives the other roles theirs
 
     expect(roleMay('super_admin', $permission))->toBeTrue();
 })->with([
-    'an extension, Author' => ['author', 'fixture.write-articles', ['editor', 'administrator']],
-    'an extension, Editor' => ['editor', 'fixture.write-articles', ['author', 'administrator']],
-    'an extension, Administrator by name' => ['administrator', 'fixture.view-reports', ['editor']],
-    'an extension, Administrator through Editor' => ['administrator', 'fixture.write-articles', ['author', 'editor']],
-    'Capell, Editor' => ['editor', 'page.rollback', []],
+    'an extension, Author' => ['author', 'Update:Order', ['editor', 'administrator']],
+    'an extension, Editor' => ['editor', 'Update:Order', ['author', 'administrator']],
+    'an extension, Administrator by name' => ['administrator', 'ViewAny:Order', ['editor']],
+    'an extension, Administrator through Editor' => ['administrator', 'Update:Order', ['author', 'editor']],
+    'Capell, Editor' => ['editor', 'ViewAny:PageUrl', []],
     'Capell, Editor, page addresses' => ['editor', 'Update:PageUrl', []],
-    'Capell, Administrator' => ['administrator', 'ManagePermissions:Site', []],
-    'Capell, Administrator through Editor' => ['administrator', 'page.rollback', ['editor']],
+    'Capell, Administrator' => ['administrator', 'View:DashboardToolsPage', []],
+    'Capell, Administrator through Editor' => ['administrator', 'ViewAny:PageUrl', ['editor']],
 ])->with('role storage on upgrade');
+
+/** The entry release 1.0.91 wrote when its Roles screen was saved without "View Any" for redirects, copied from such a site. */
+it('reads the entry an earlier release wrote, and gives back what its screen dropped without a tick box', function (bool $hadTickBox): void {
+    if ($hadTickBox) {
+        config(['filament-shield.shield_resource.tabs.custom_permissions' => true, 'filament-shield.custom_permissions' => ['page.rollback' => 'Roll back']]);
+    }
+
+    $kept = ['Create:Media', 'Create:Page', 'Create:PageUrl', 'Update:Media', 'Update:Page', 'Update:PageUrl', 'View:Media', 'View:Navigation', 'View:Page', 'View:PageUrl', 'ViewAny:Media', 'ViewAny:Navigation', 'ViewAny:Page'];
+    $editor = Role::findByName('editor', 'web');
+    $editor->revokePermissionTo('ViewAny:PageUrl');
+    $editor->revokePermissionTo('page.rollback');
+
+    $entry = [
+        'log_name' => 'default',
+        'description' => '0 added, 2 removed',
+        'subject_type' => Role::class,
+        'subject_id' => $editor->getKey(),
+        'event' => 'updated',
+        'causer_type' => 'User',
+        'causer_id' => 1,
+        'attribute_changes' => '[]',
+        'properties' => json_encode(['old' => ['permissions' => [...$kept, 'ViewAny:PageUrl', 'page.rollback']], 'attributes' => ['permissions' => $kept]], JSON_THROW_ON_ERROR),
+        'created_at' => now()->subYear(),
+        'updated_at' => now()->subYear(),
+    ];
+    $table = (new Activity)->getTable();
+    DB::table($table)->insert(array_intersect_key($entry, array_flip(Schema::getColumnListing($table))));
+
+    upgradeKeepingRoles();
+    $this->actingAs(personOnAlphaAs('editor'));
+
+    expect(roleMay('editor', 'ViewAny:PageUrl'))->toBeFalse()
+        ->and(roleMay('editor', 'page.rollback'))->toBe(! $hadTickBox)
+        ->and(roleMay('editor', 'Create:PageUrl'))->toBeTrue()
+        ->and(roleMay('administrator', 'ViewAny:PageUrl'))->toBeTrue()
+        ->and(auth()->user()?->can('ViewAny:PageUrl'))->toBeFalse();
+})->with(['as Capell set the screen up' => false, 'on a site that listed it as a custom permission' => true]);
+
+it('gives back what the earlier screen dropped without a tick box', function (string $role, string $permission): void {
+    changeOnRolesScreen($role, $permission, holds: false);
+
+    upgradeKeepingRoles();
+
+    expect(roleMay($role, $permission))->toBeTrue()
+        ->and(roleMay('author', $permission))->toBeFalse()
+        ->and(personOnAlphaAs($role)->can($permission))->toBeTrue()
+        ->and(personOnAlphaAs('author')->can($permission))->toBeFalse();
+})->with([
+    ['editor', 'page.rollback'],
+    ['administrator', 'page.rollback'],
+    ['administrator', 'UpdateOwn:Site'],
+    ['administrator', 'ManagePermissions:Site'],
+    ['administrator', 'ManageRestrictions:Page'],
+    ['editor', 'EditContent:Layout'],
+    ['editor', 'capell-html-cache.clear'],
+    ['administrator', 'capell-html-cache.clear'],
+    ['editor', 'Approve:Order'],
+    ['administrator', 'Approve:Order'],
+    ['editor', 'acme.orders.approve'],
+    ['administrator', 'acme.orders.approve'],
+]);
+
+it('leaves away what a site had a tick box for in its own settings', function (string $permission, array $settings): void {
+    config($settings);
+    changeOnRolesScreen('editor', $permission, holds: false);
+
+    upgradeKeepingRoles();
+
+    expect(roleMay('editor', $permission))->toBeFalse()
+        ->and(roleMay('administrator', $permission))->toBeTrue();
+})->with([
+    'a custom permission by name' => ['acme.orders.approve', ['filament-shield.shield_resource.tabs.custom_permissions' => true, 'filament-shield.custom_permissions' => ['acme.orders.approve']]],
+    'a custom permission with a label' => ['Approve:Order', ['filament-shield.shield_resource.tabs.custom_permissions' => true, 'filament-shield.custom_permissions' => ['Approve:Order' => 'Approve orders']]],
+    'an action on every resource' => ['Approve:Order', ['filament-shield.policies.methods' => ['viewAny', 'approve']]],
+    'an action on one resource' => ['Approve:Order', ['filament-shield.resources.manage' => [RedirectResource::class => ['approve']]]],
+]);
+
+it('gives back a custom permission the site named but did not show', function (): void {
+    config(['filament-shield.shield_resource.tabs.custom_permissions' => false, 'filament-shield.custom_permissions' => ['acme.orders.approve']]);
+    changeOnRolesScreen('editor', 'acme.orders.approve', holds: false);
+
+    upgradeKeepingRoles();
+
+    expect(roleMay('editor', 'acme.orders.approve'))->toBeTrue();
+});
 
 it('opens the screen for the roles that hold the right', function (bool $taken): void {
     if ($taken) {
@@ -163,7 +252,7 @@ it('opens the screen for the roles that hold the right', function (bool $taken):
         Role::findByName('administrator', 'web')->revokePermissionTo('View:DashboardToolsPage');
     }
 
-    upgradeSite();
+    upgradeKeepingRoles();
 
     foreach (['author' => false, 'editor' => false, 'administrator' => ! $taken, 'super_admin' => true] as $role => $opens) {
         $this->actingAs(personOnAlphaAs($role));
@@ -178,30 +267,36 @@ it('goes by the last change on the Roles screen', function (string $permission):
     // Lost without anybody deciding it, for example by restoring a table.
     Role::findByName('editor', 'web')->revokePermissionTo($permission);
 
-    upgradeSite();
+    upgradeKeepingRoles();
 
     expect(roleMay('editor', $permission))->toBeTrue();
-})->with(['fixture.write-articles', 'page.rollback']);
+})->with(['Update:Order', 'ViewAny:PageUrl']);
 
-it('gives a role nothing the site had already where the log no longer goes back that far', function (string $role, string $permission, bool $empty): void {
+it('gives a role nothing the site had already where the log does not say why', function (string $role, string $permission, string $log): void {
     Role::findByName($role, 'web')->revokePermissionTo($permission);
-    $empty ? Activity::query()->delete() : logStartsWith(id: 5000, at: now()->subMonth());
 
-    upgradeSite();
+    match ($log) {
+        'cleared' => Activity::query()->delete(),
+        'cleared in part' => logStartsWith(id: 5000, at: now()->subMonth()),
+        'emptied, and counting from one again' => logStartsWith(id: 1, at: now()->subMonth()),
+        default => config(['activitylog.enabled' => false]),
+    };
+
+    upgradeKeepingRoles();
     expect(roleMay($role, $permission))->toBeFalse();
 })->with([
     ['editor', 'fixture.write-articles'],
     ['administrator', 'fixture.view-reports'],
     ['editor', 'page.rollback'],
     ['administrator', 'page.rollback'],
-])->with(['log cleared in part' => false, 'log cleared' => true]);
+])->with(['cleared', 'cleared in part', 'emptied, and counting from one again', 'switched off']);
 
 it('gives a right that is new to the site even where the log was cleared', function (string $permission): void {
     Role::findByName('editor', 'web')->revokePermissionTo($permission);
     Permission::findByName($permission, 'web')->forceFill(['created_at' => now()])->save();
     logStartsWith(id: 5000, at: now()->subMonth());
 
-    upgradeSite();
+    upgradeKeepingRoles();
 
     expect(roleMay('editor', $permission))->toBeTrue()
         ->and(roleMay('administrator', $permission))->toBeTrue();
@@ -210,7 +305,7 @@ it('gives a right that is new to the site even where the log was cleared', funct
 it('gives a role its defaults where the log goes back to the first day', function (int $firstEntry): void {
     logStartsWith(id: $firstEntry, at: now()->subYears(2)->addMinutes(5));
 
-    upgradeSite();
+    upgradeKeepingRoles();
 
     expect(roleMay('editor', 'fixture.write-articles'))->toBeTrue()
         ->and(roleMay('author', 'fixture.write-articles'))->toBeTrue()
@@ -218,27 +313,27 @@ it('gives a role its defaults where the log goes back to the first day', functio
 })->with(['with its first entry' => 1, 'on a server that counts from another number' => 3]);
 
 it('gives a default of Capell once, also when it was taken away in code', function (string $role, string $permission, bool $newInstall): void {
-    $newInstall ? SyncCapellPermissionsAction::run(PermissionSyncMode::Install) : upgradeSite();
+    $newInstall ? SyncCapellPermissionsAction::run(PermissionSyncMode::Install) : upgradeKeepingRoles();
     expect(roleMay($role, $permission))->toBeTrue();
     Role::findByName($role, 'web')->revokePermissionTo($permission);
 
-    upgradeSite();
+    upgradeKeepingRoles();
     expect(roleMay($role, $permission))->toBeFalse();
 
     // The button on the role's page still sets it back.
     ResetRoleToDefaultPermissionsAction::run(Role::findByName($role, 'web'));
-    upgradeSite();
+    upgradeKeepingRoles();
     expect(roleMay($role, $permission))->toBeTrue();
 })->with([['editor', 'page.rollback'], ['administrator', 'ManagePermissions:Site']])->with(['since an upgrade' => false, 'since the install' => true]);
 
 it('leaves away what an owner took when the extension is added again', function (): void {
-    changeOnRolesScreen('editor', 'fixture.write-articles', holds: false);
+    changeOnRolesScreen('editor', 'Update:Order', holds: false);
     // Removed together with its data, so its permission is made anew.
-    Permission::query()->where('name', 'like', 'fixture.%')->delete();
+    Permission::query()->where('name', 'Update:Order')->delete();
     resolve(PermissionRegistrar::class)->forgetCachedPermissions();
 
-    SyncAddedExtensionPermissionsAction::run(new AddedExtensionsData(['vendor/author-writing' => now()->subMinute()->getTimestamp()]));
+    SyncAddedExtensionPermissionsAction::run(new AddedExtensionsData(['vendor/orders' => now()->subMinute()->getTimestamp()]));
 
-    expect(roleMay('editor', 'fixture.write-articles'))->toBeFalse()
-        ->and(roleMay('author', 'fixture.write-articles'))->toBeTrue();
+    expect(roleMay('editor', 'Update:Order'))->toBeFalse()
+        ->and(roleMay('author', 'Update:Order'))->toBeTrue();
 });

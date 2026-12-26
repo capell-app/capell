@@ -4,22 +4,29 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Support\Permissions;
 
+use BezhanSalleh\FilamentShield\Facades\FilamentShield;
+use BezhanSalleh\FilamentShield\Support\Utils;
 use Capell\Core\Support\Activity\ActivityLogCompat;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Arr;
 use Spatie\Permission\Contracts\Role;
 use Spatie\Permission\Models\Role as StoredRole;
 
 /**
  * What the change log of the Roles screen says about one role, asked before an upgrade gives it a default permission.
  *
- * A permission whose last change took it away stays away. Where the log no longer goes back to the time of the role,
- * nothing says why the role lacks a permission the site had already, so that stays as it is too.
+ * A permission whose last change took it away stays away, unless that screen dropped it by itself. Where the log no
+ * longer goes back to the time of the role, or is switched off, nothing says why the role lacks a permission the site
+ * had already, so that stays as it is too.
  */
 final readonly class RoleChangeHistory
 {
+    /** The actions with a tick box on every resource. */
+    private const array ACTIONS = ['viewAny', 'view', 'create', 'update', 'delete', 'deleteAny', 'restore', 'forceDelete', 'forceDeleteAny', 'restoreAny', 'replicate', 'reorder'];
+
     /** @param  array<string, true>  $takenAway */
     private function __construct(private array $takenAway, private ?CarbonInterface $silentBefore) {}
 
@@ -48,7 +55,7 @@ final readonly class RoleChangeHistory
             $takenAway = array_diff_key($takenAway, array_flip($after)) + array_fill_keys(array_diff($before, $after), true);
         }
 
-        return new self($takenAway, self::silentBefore($activity, $role));
+        return new self(array_filter($takenAway, self::hadTickBox(...), ARRAY_FILTER_USE_KEY), self::silentBefore($activity, $role));
     }
 
     /** @param  mixed  $permissionMadeAt  when the site got the permission; without a date it counts as an old one */
@@ -64,21 +71,53 @@ final readonly class RoleChangeHistory
 
     /**
      * The time the log says nothing about, when that is part of the role's life. A site's log starts on the day it is
-     * installed, so one that starts later has been cleared, unless its very first entry is still there.
+     * installed, so one that starts later has been cleared, whatever number its first entry has: an emptied table
+     * counts from one again. A log that is switched off says nothing about what changed since.
      */
     private static function silentBefore(Model $activity, Model $role): ?CarbonInterface
     {
         $first = $activity->newQuery()->orderBy($activity->getKeyName())->first();
-        $startsAt = $first?->getAttribute('created_at');
+        $startsAt = (bool) config('activitylog.enabled', true) ? $first?->getAttribute('created_at') : null;
         $madeAt = $role->getAttribute('created_at');
-
-        if ($first instanceof Model && (int) $first->getKey() === 1) {
-            return null;
-        }
-
         $silentBefore = ($startsAt instanceof DateTimeInterface ? CarbonImmutable::instance($startsAt) : CarbonImmutable::now())->subDay();
 
         return $madeAt instanceof DateTimeInterface && $silentBefore->lessThanOrEqualTo($madeAt) ? null : $silentBefore;
+    }
+
+    /**
+     * Whether the Roles screen of 1.0.78 to 1.0.91, the releases that could change a default role, can have shown a tick
+     * box for a permission. It listed the actions on each resource, the pages and the widgets. A site could add names on
+     * Shield's tab for custom permissions, as Capell's own settings for Shield do where a site published them. Saving a
+     * role there dropped everything else, and the log calls that removed although nobody chose it.
+     *
+     * Only the form of the name counts, not whether such a resource exists: in doubt somebody took the permission away.
+     */
+    private static function hadTickBox(string $permission): bool
+    {
+        $shield = Utils::getConfig();
+        $actions = [
+            ...self::ACTIONS,
+            ...Arr::flatten([(array) data_get($shield, 'policies.methods'), (array) data_get($shield, 'resources.manage')]),
+            data_get($shield, 'pages.prefix'),
+            data_get($shield, 'widgets.prefix'),
+        ];
+
+        foreach (array_filter($actions, is_string(...)) as $action) {
+            if (str_starts_with($permission, FilamentShield::defaultPermissionKeyBuilder($action, (string) data_get($shield, 'permissions.separator'), '', (string) data_get($shield, 'permissions.case')))) {
+                return true;
+            }
+        }
+
+        if (! Utils::isCustomPermissionTabEnabled()) {
+            return false;
+        }
+
+        $named = collect((array) config('filament-shield.custom_permissions'))->map(static fn (mixed $label, int|string $key): mixed => is_int($key) ? $label : $key);
+        if ($named->contains($permission)) {
+            return true;
+        }
+
+        return array_key_exists($permission, FilamentShield::getCustomPermissions() ?? []);
     }
 
     /** @return list<string> */

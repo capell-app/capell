@@ -264,7 +264,7 @@ it('names an Author role that may publish, says how to take the right away, and 
 
     resolve(RefreshAdminPanelUpgradeTask::class)->run($context);
 
-    expect(str_contains(implode(' ', $context->takeNotes()), 'open Roles, edit Author and untick Publish for pages'))->toBe($told)
+    expect(str_contains(implode(' ', $context->takeNotes()), 'open Roles, edit Author and choose Reset permissions'))->toBe($told)
         ->and(roleHolds('author'))->toEqualCanonicalizing($chosen);
 })->with([
     'holds the publish right' => [[...AUTHOR_FROM_1_0_92, 'Publish:Page'], true],
@@ -292,7 +292,7 @@ it('says where to look when Administrator was made with the full list after the 
 
     resolve(RefreshAdminPanelUpgradeTask::class)->run($context);
 
-    expect(str_contains(implode(' ', $context->takeNotes()), 'open Roles, edit Administrator and untick them again'))->toBe($told)
+    expect(str_contains(implode(' ', $context->takeNotes()), 'make a role of your own without them'))->toBe($told)
         ->and(roleHolds('administrator'))->toBe($held);
 })->with([
     'made with Author, after Editor' => ['2026-10-26 06:38:43', '2026-12-24 09:21:09', null, true],
