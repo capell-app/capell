@@ -43,6 +43,17 @@ Site Health is the sidebar entry point for operational checks. Enabled extension
 
 If an operator can access a focused page but lacks permission for the overview, its navigation link remains available independently.
 
+## Report a problem
+
+**Report a problem** in the user menu writes a report about a fault in Capell. It needs access to Site health and to every site, because an error in the log can come from any of them.
+
+1. Say what you did and what went wrong, and choose a recent error if one belongs to it. The list comes from the end of the log file and from failed background jobs.
+2. Capell writes the report: your words, the versions of PHP, Laravel, Capell and its extensions, and the chosen error. It puts `[…]` in place of what it recognises: web, mail and street addresses, passwords and keys, server paths, names of people with an account, and the names and titles your sites use. Extensions from other makers are only counted.
+3. Read it through and change what you like before you send it. Capell can miss something, such as the name of a customer or a password in the middle of a sentence.
+4. **Open on GitHub** opens the issue form in a new tab with the text filled in. **Copy** is for sending it another way.
+
+Capell sends nothing itself and does not keep the report. Do not use it for a security fault: reports are public. Follow the [security policy](https://github.com/capell-app/capell/security/policy) instead.
+
 ## Status meanings
 
 | Status                                     | Meaning                                                                                                                         | Action                                                                        |

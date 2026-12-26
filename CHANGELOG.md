@@ -59,6 +59,7 @@ the `Update Changelog` workflow.
 - On a local site, the sign-in link at the end of an install keeps you signed in on the browser that opens it (`capell:user --remember`), and the login page says how to print a new link.
 - Capell no longer asks for `intervention/image`, which it did not use. It kept packages that need another version from being installed.
 - Links in page text have the theme's link colour, the focus ring its brand colour, and the small line on an error page is dark enough to read.
+- **Report a problem** in the user menu writes a report about a fault in Capell: what you did, the versions in use and, if you choose one, a recent error. Capell replaces the addresses, keys, names, server paths and words of your site that it recognises, and you read and change the text before anything happens. Your click opens GitHub with the text filled in, or you copy it; Capell sends nothing. It is for people who can open Site health and reach every site.
 - The list of a page's addresses no longer links to a draft, or to an address that is switched off.
 - Cleaning up old page drafts leaves records alone whose key is not a number, which PostgreSQL refused to compare.
 - Publishing a page no longer builds its whole form again when the notice "This page is currently cached" goes. The cursor and the undo steps of the text box went with it, and each column stood twice in the column menus of the tables below the form.
