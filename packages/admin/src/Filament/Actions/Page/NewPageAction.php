@@ -16,7 +16,6 @@ use Capell\Admin\Support\AdminSurfaceLookup;
 use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
-use Capell\Core\Support\Permissions\RequestReadMemo;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Closure;
 use Filament\Actions\Action;
@@ -114,18 +113,20 @@ final class NewPageAction extends Action
     public function underRecord(): static
     {
         $this->isUnderParent = true;
+        $mayCreate = null;
 
         return $this->label(__('capell-admin::button.add_sub_page'))
             ->icon('heroicon-o-plus')
             ->modalHeading(fn (self $action): string => __('capell-admin::heading.add_sub_page', ['page' => $action->parentPage()?->name]))
             // Asked of $action, not $this: each row draws a copy of this action, and only the copy knows the row's page.
-            ->visible(function (self $action): bool {
+            // Whether sub-pages can be made at all is the same for every row, so the copies share one answer.
+            ->visible(function (self $action) use (&$mayCreate): bool {
                 $parent = $action->parentPage();
 
                 return $parent instanceof Page
                     && ! $parent->trashed()
                     && $action->getPageResource()::hasPageHierarchy()
-                    && $action->maySubPagesBeCreated()
+                    && ($mayCreate ??= $action->maySubPagesBeCreated())
                     && $action->getPageResource()::canEdit($parent);
             });
     }
@@ -201,15 +202,9 @@ final class NewPageAction extends Action
         return $record instanceof Page ? $record : null;
     }
 
-    /** Asked for every row of the list, and the same for each of them. */
     private function maySubPagesBeCreated(): bool
     {
-        $resource = $this->getPageResource();
-
-        return RequestReadMemo::remember(
-            __METHOD__ . '|' . $resource . '|' . auth()->id(),
-            fn (): bool => $resource::canCreate() && $this->pageTypeOptions() !== [],
-        );
+        return $this->getPageResource()::canCreate() && $this->pageTypeOptions() !== [];
     }
 
     /** @return list<NewPageFormExtender> */
