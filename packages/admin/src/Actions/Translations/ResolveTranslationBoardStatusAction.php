@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Actions\Translations;
 
 use Capell\Admin\Enums\TranslationBoardStatus;
+use Capell\Core\Actions\Content\ExtractTextContentAction;
 use Capell\Core\Actions\Translations\ResolveChangedSourceFieldsAction;
 use Capell\Core\Models\Translation;
 use DateTimeInterface;
@@ -32,7 +33,7 @@ final class ResolveTranslationBoardStatusAction
             return TranslationBoardStatus::Missing;
         }
 
-        if (! $translation->hasContent()) {
+        if (! $this->hasWords($translation, $defaultTranslation)) {
             return TranslationBoardStatus::Incomplete;
         }
 
@@ -49,6 +50,37 @@ final class ResolveTranslationBoardStatusAction
         }
 
         return TranslationBoardStatus::Done;
+    }
+
+    /**
+     * An editor saves an emptied text as an empty paragraph, and a title can be a single space: neither is a
+     * translation. A title or a text that the default language has and this one lacks leaves it unfinished.
+     */
+    private function hasWords(Translation $translation, ?Translation $defaultTranslation): bool
+    {
+        $hasTitle = $this->isWritten($translation, 'title');
+
+        if (! $defaultTranslation instanceof Translation || $defaultTranslation->is($translation)) {
+            return $hasTitle || $this->isWritten($translation, 'content');
+        }
+
+        if (! $hasTitle && $this->isWritten($defaultTranslation, 'title')) {
+            return false;
+        }
+
+        if ($this->isWritten($translation, 'content')) {
+            return true;
+        }
+
+        return $hasTitle && ! $this->isWritten($defaultTranslation, 'content');
+    }
+
+    private function isWritten(Translation $translation, string $attribute): bool
+    {
+        $value = $translation->getAttribute($attribute);
+
+        return (is_string($value) || is_array($value))
+            && preg_match('~[^\s\p{Z}\p{C}]~u', (string) ExtractTextContentAction::run($value, decode: true)) === 1;
     }
 
     private function isOutdated(Translation $translation, Translation $defaultTranslation): bool

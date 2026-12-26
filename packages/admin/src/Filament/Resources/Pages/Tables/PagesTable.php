@@ -732,6 +732,8 @@ class PagesTable implements TableConfigurator
 
         if (self::isTableColumnVisible($livewire, 'translations.language')) {
             $relations[] = 'translations.language';
+            // The languages of each page's own site, so the list can name the ones a page lacks.
+            $relations['site'] = static fn (BuilderContract $site): BuilderContract => self::includeTrashedSite($site)->with('languages');
         }
 
         if (self::isTableColumnVisible($livewire, 'creator.name')) {
