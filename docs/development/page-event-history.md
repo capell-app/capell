@@ -149,6 +149,35 @@ The contributor names its snapshot section with `key()`, captures its rows from 
 
 Revisions recorded before a contributor was installed have no section for it. Rolling back to one leaves that contributor's current state as it is, and the preview does not list it as removed. A contributor that changes the shape of its section must keep restoring every shape it has written.
 
+### Limiting what a version puts back
+
+Some package state cannot always go back, for example because another page now shows it too. Let the contributor implement `LimitsRestoredState` as well. `restorable()` receives the recorded section and returns a `RestorableSectionData`: the section as it would be put back, with today's content in place of what has to stay, and a sentence for each part that stays. The preview compares with that section and shows the sentences as warnings. `restore()` must make the same decision again, because the page can have changed since the preview.
+
+### Recording a change that does not save the page
+
+Only a save of the page records a version. A package that changes its own state runs the change through `RecordPageChangeAction`:
+
+```php
+use Capell\Core\EventSourcing\Actions\RecordPageChangeAction;
+use Capell\Core\EventSourcing\Support\PageChangeNote;
+
+RecordPageChangeAction::run(
+    $page,
+    fn () => $this->saveBlocks($blocks),
+    fn (array $before, array $after): PageChangeNote => new PageChangeNote(__('package::history.block_changed')),
+);
+```
+
+One change makes one version, also when it saves the page along the way, and a change that leaves everything as it was adds none. When no version holds what was there before, that is recorded first, so the first change can be undone too. A note with `isRestorable: false` keeps the version readable in History without a restore: the button is not shown and `ApplyRollbackAction` refuses it.
+
+### Keeping the files a version needs
+
+A picture that was replaced waits in the trash until `capell:purge-soft-deleted-media` deletes its file. If your section names pictures, tag a `KeepsMediaInTrash` and answer `true` from `needsInTrash()` while a stored version names the file. Otherwise the restored version has an empty frame.
+
+### Writing a package's changes in words
+
+By default, History lists the section of a package under its key. Tag a `ReadsPackageChanges` to say in words what changed, such as "Customer reviews added". `section()` names the contributor's key, and `changes()` receives the section before and after. Either is `null` when that version was recorded before the package kept the section.
+
 ### Naming the fields of a package
 
 History shows each changed field under its label in the form. Core knows its own labels. A field without a name is read from its key, so `hero_text` becomes "Hero text", and a setting that only appeared goes under **Technical details**. To give your fields their own labels, tag a `NamesChangedFields`:

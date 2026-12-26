@@ -1508,6 +1508,8 @@ class InstallCommand extends Command implements InstallOrchestrationHost
             $this->warn((string) match ($skipped->reason) {
                 InstallSkipReason::NotInPublicChannel => __('capell-core::install.skipped.not_in_public_channel', ['package' => $skipped->package]),
                 InstallSkipReason::MayNeedLicence => __('capell-core::install.skipped.may_need_licence', ['package' => $skipped->package]),
+                InstallSkipReason::CannotBeDownloaded => __('capell-core::install.skipped.cannot_be_downloaded', ['package' => $skipped->package]),
+                InstallSkipReason::LicenceNotStated => __('capell-core::install.skipped.licence_not_stated', ['package' => $skipped->package]),
             });
         }
 

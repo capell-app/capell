@@ -159,6 +159,8 @@ return [
     'skipped' => [
         'not_in_public_channel' => ':package was not installed: it is not on the public package channel yet. Everything else is installing. Once released, add it with php artisan capell:extension-install :package.',
         'may_need_licence' => ':package was not installed: it may need a licence this install cannot check. Everything else is installing. Confirm your licence, then add it with php artisan capell:extension-install :package.',
+        'cannot_be_downloaded' => ':package was not installed: it cannot be downloaded at the moment. Everything else is installing. Try again later with php artisan capell:extension-install :package.',
+        'licence_not_stated' => ':package was not installed: the catalogue did not say whether it is free. Everything else is installing. To add it, run php artisan capell:extension-install :package.',
     ],
     'preset' => [
         'unknown' => 'Unknown install preset ":preset".',

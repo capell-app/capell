@@ -203,10 +203,10 @@ return $configuration
             __DIR__ . '/packages/admin/tests/Unit/Filament/Plugin/InstalledPanelRuntimeRouteCoverageTest.php',
             'packages/admin/tests/Unit/Filament/Plugin/InstalledPanelRuntimeRouteCoverageTest.php',
         ],
-        AddOverrideAttributeToOverriddenMethodsRector::class => [
+        ...(class_exists(AddOverrideAttributeToOverriddenMethodsRector::class) ? [AddOverrideAttributeToOverriddenMethodsRector::class => [
             // Two of its methods override version 4 of the activity log only. With version 5 the attribute is a fatal error.
             __DIR__ . '/packages/core/src/Support/Activity/EarlierLogOptions.php',
-        ],
+        ]] : []),
         InlineIsAInstanceOfRector::class => [
             __DIR__ . '/packages/admin/src/Support/Media/LegacyAwareAdminMediaFieldFactory.php',
             'packages/admin/src/Support/Media/LegacyAwareAdminMediaFieldFactory.php',

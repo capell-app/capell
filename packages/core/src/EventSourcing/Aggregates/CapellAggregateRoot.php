@@ -38,6 +38,9 @@ abstract class CapellAggregateRoot extends AggregateRoot
     /** The workspace of the staged copy a version was recorded from, or 0 for the page itself. */
     public const string META_WORKSPACE_ID = 'workspace_id';
 
+    /** Only on a version that cannot be restored, and false then. */
+    public const string META_IS_RESTORABLE = 'version_is_restorable';
+
     /**
      * Record a full serialised state revision of the aggregate.
      *
@@ -126,6 +129,7 @@ abstract class CapellAggregateRoot extends AggregateRoot
             self::META_VERSION_SOURCE => $context->source()?->value,
             self::META_VERSION_LABEL => $context->label(),
             self::META_WORKSPACE_ID => $context->workspaceId(),
+            self::META_IS_RESTORABLE => $context->isRestorable() ? null : false,
         ], static fn (mixed $value): bool => $value !== null);
     }
 

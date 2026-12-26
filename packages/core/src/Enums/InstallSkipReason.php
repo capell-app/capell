@@ -9,4 +9,6 @@ enum InstallSkipReason: string
 {
     case NotInPublicChannel = 'not_in_public_channel';
     case MayNeedLicence = 'may_need_licence';
+    case CannotBeDownloaded = 'cannot_be_downloaded';
+    case LicenceNotStated = 'licence_not_stated';
 }

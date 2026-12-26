@@ -340,6 +340,25 @@ it('reports a recommended package left out because it may need a licence', funct
         ->toBe([['vendor/paid', InstallSkipReason::MayNeedLicence]]);
 });
 
+it('gives the true reason for a recommended package it leaves out, and asks about a licence only where one is needed', function (InstallPackageLicenceState $state, InstallSkipReason $reason): void {
+    $suite = new InstallRecommendationData(
+        key: 'site',
+        label: 'Site',
+        description: 'A site bundle.',
+        packages: [],
+        recommended: ['vendor/form' => 'A form.'],
+        packageLicenceStates: ['vendor/form' => $state],
+    );
+
+    expect($suite->skippedRecommended()[0]->reason)->toBe($reason)
+        ->and(__('capell-core::install.skipped.cannot_be_downloaded', ['package' => 'vendor/form']))->toContain('vendor/form')->not->toContain('licence')
+        ->and(__('capell-core::install.skipped.licence_not_stated', ['package' => 'vendor/form']))->toContain('vendor/form')->not->toContain('licence');
+})->with([
+    'cannot be downloaded' => [InstallPackageLicenceState::Unavailable, InstallSkipReason::CannotBeDownloaded],
+    'the catalogue does not say' => [InstallPackageLicenceState::Unknown, InstallSkipReason::LicenceNotStated],
+    'sold' => [InstallPackageLicenceState::Required, InstallSkipReason::MayNeedLicence],
+]);
+
 it('offers the five fixed site types, each starting from a free theme', function (): void {
     expect(array_keys((new InstallSiteTypes)->siteTypes()))->toBe(['marketing', 'blog', 'product', 'docs', 'agency'])
         // Foundation and Blog are free; a theme the catalogue sells would stop an install without a licence.

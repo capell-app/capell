@@ -99,6 +99,15 @@ final class WorkflowConditionEvaluator
             return $value;
         }
 
+        if ($token === 'contains' && $this->peek() === '(') {
+            $this->position++;
+            $searched = $this->parseOr();
+            $wanted = $this->parseOr();
+            $this->position++;
+
+            return is_string($searched) && is_string($wanted) && str_contains(strtolower($searched), strtolower($wanted));
+        }
+
         if (str_starts_with($token, "'")) {
             return str_replace("''", "'", substr($token, 1, -1));
         }

@@ -23,6 +23,7 @@ use Capell\Admin\Filament\Components\Forms\ScheduleDateTimePicker;
 use Capell\Admin\Support\Pages\RecordSaves;
 use Capell\Admin\Support\Publishing\PagesWaitingForReview;
 use Capell\Admin\Support\Publishing\ScheduleTime;
+use Capell\Admin\Support\Publishing\SetupAdviceWarning;
 use Capell\Core\Data\Publishing\PublicationTransitionResultData;
 use Capell\Core\Enums\UrlTypeEnum;
 use Capell\Core\EventSourcing\Contracts\EventSourced;
@@ -233,7 +234,7 @@ final class PublishStatusPanel extends Component implements HasActions, HasSchem
             ->extraAttributes(['class' => 'whitespace-nowrap'])
             ->requiresConfirmation()
             ->modalHeading(__('capell-admin::publish_panel.publish_now_heading'))
-            ->modalDescription(__('capell-admin::publish_panel.publish_now_description'))
+            ->modalDescription(fn (): string => SetupAdviceWarning::before(SetupAdviceWarning::for($this->record()), (string) __('capell-admin::publish_panel.publish_now_description')))
             ->modalSubmitActionLabel(__('capell-admin::publish_panel.publish_now'))
             ->visible(fn (): bool => $this->canPublish() && ! $this->viewData()->isLive())
             ->action(function (): void {
@@ -253,6 +254,7 @@ final class PublishStatusPanel extends Component implements HasActions, HasSchem
             ->icon('heroicon-m-calendar')
             ->link()
             ->visible(fn (): bool => $this->canPublish())
+            ->modalDescription(fn (): ?string => SetupAdviceWarning::for($this->record()))
             ->fillForm(fn (): array => [
                 'publish_at' => $this->viewData()->goesLiveAt?->toDateTimeString(),
             ])

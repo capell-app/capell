@@ -9,9 +9,12 @@ use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
+use Capell\Core\Models\Translation;
+use Capell\Frontend\Contracts\RenderedModelTracker;
 use Capell\Frontend\Data\FrontendWork;
 use Capell\Frontend\Support\Kernel\Steps\PageResolveStep;
 use Capell\Frontend\Support\State\FrontendState;
+use Capell\Frontend\Tests\Fixtures\RecordingRenderedModelTracker;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
@@ -377,4 +380,28 @@ it('sets a redirect response when a revision page id is present', function (): v
         ->and($result->getRedirect()?->getStatusCode())->toBe(301)
         ->and($work->getError())->toBeNull()
         ->and($work->state->page())->toBeNull();
+});
+
+// ─────────────────────────────────────────────────────────────
+// The visited page is declared to the page cache, with its words and its address
+// ─────────────────────────────────────────────────────────────
+
+it('declares the visited page, its words and its address, so a change to any of them clears its stored copy', function (): void {
+    $language = Language::factory()->createOne();
+    $site = Site::factory()->recycle($language)->withTranslations()->create();
+    $page = Page::factory()->site($site)->withTranslations($language)->create();
+    $pageUrl = PageUrl::query()->whereMorphedTo('pageable', $page)->sole();
+    $translation = Translation::query()->whereMorphedTo('translatable', $page)->sole();
+
+    $tracker = new RecordingRenderedModelTracker;
+    app()->instance(RenderedModelTracker::class, $tracker);
+
+    resolve(PageResolveStep::class)->handle(
+        makePageResolveWork($site, $language, $pageUrl->url),
+        fn (FrontendWork $passedWork): FrontendWork => $passedWork,
+    );
+
+    expect($tracker->keysFor($page))->toContain((string) $page->getKey())
+        ->and($tracker->keysFor($translation))->toContain((string) $translation->getKey())
+        ->and($tracker->keysFor($pageUrl))->toContain((string) $pageUrl->getKey());
 });

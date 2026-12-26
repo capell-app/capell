@@ -8,6 +8,7 @@ use Capell\Core\Contracts\Pageable;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Site;
 use Capell\Frontend\Actions\ResolvePublicPageRequestAction;
+use Capell\Frontend\Contracts\RenderedModelTracker;
 use Capell\Frontend\Data\FrontendWork;
 use Capell\Frontend\Data\PageResolutionData;
 use Capell\Frontend\Data\PublicPageResolutionInputData;
@@ -17,6 +18,7 @@ use Capell\Frontend\Support\Logging\FrontendLogger;
 use Capell\Frontend\Support\Routing\PageResolutionRouteMetadataApplier;
 use Capell\Frontend\Support\Routing\PageRoute;
 use Closure;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
@@ -130,6 +132,12 @@ final class PageResolveStep
     {
         if (! $resolution->page instanceof Pageable) {
             return;
+        }
+
+        // The page is read before a page cache starts to listen for the records a render reads, so it is
+        // declared here. Otherwise a change to its words alone would leave its stored copy as it was.
+        if ($resolution->page instanceof Model) {
+            resolve(RenderedModelTracker::class)->track($resolution->page);
         }
 
         $work->state->withPage($resolution->page);

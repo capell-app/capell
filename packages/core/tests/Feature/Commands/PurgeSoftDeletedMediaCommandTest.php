@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Capell\Core\Contracts\Media\KeepsMediaInTrash;
 use Capell\Core\Models\Layout;
 use Capell\Core\Models\Media;
 use Capell\Core\Models\Page;
@@ -45,6 +46,25 @@ it('deletes nothing under --pretend', function (): void {
         ->assertExitCode(0);
 
     expect(Media::withTrashed()->whereKey($stale->id)->exists())->toBeTrue();
+});
+
+it('keeps a file that a package still needs', function (): void {
+    // Bug caught: a version a person can still restore came back with an empty frame, because its picture had been purged.
+    [$needed, $unused] = Media::factory()->count(2)->model(Page::factory()->create())->create(['deleted_at' => now()->subDays(40)]);
+    app()->instance('test.keeps-media', new readonly class($needed->id) implements KeepsMediaInTrash
+    {
+        public function __construct(private int $neededId) {}
+
+        public function needsInTrash(Media $media): bool
+        {
+            return $media->id === $this->neededId;
+        }
+    });
+    app()->tag(['test.keeps-media'], KeepsMediaInTrash::TAG);
+
+    artisanCommand('capell:purge-soft-deleted-media')->assertExitCode(0);
+
+    expect(Media::withTrashed()->whereKey([$needed->id, $unused->id])->pluck('id')->all())->toBe([$needed->id]);
 });
 
 it('keeps a file that a page property, the bin or stored text still needs', function (): void {

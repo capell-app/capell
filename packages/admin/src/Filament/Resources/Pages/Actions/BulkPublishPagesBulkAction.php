@@ -7,6 +7,7 @@ namespace Capell\Admin\Filament\Resources\Pages\Actions;
 use Capell\Admin\Actions\Pages\BulkPublishPagesAction;
 use Capell\Admin\Actions\Publishing\PreviewBulkPublicationTransitionAction;
 use Capell\Admin\Support\Notifications\BulkOutcomeTitle;
+use Capell\Admin\Support\Publishing\SetupAdviceWarning;
 use Capell\Core\Contracts\Pageable;
 use Capell\Core\Enums\Publishing\PublicationTransition;
 use Capell\Core\Enums\Publishing\PublicationTransitionOutcome;
@@ -34,7 +35,7 @@ class BulkPublishPagesBulkAction extends BulkAction
             ->color('success')
             ->requiresConfirmation()
             ->modalHeading(__('capell-admin::bulk_actions.publish_pages_heading'))
-            ->modalDescription(__('capell-admin::bulk_actions.publish_pages_description'))
+            ->modalDescription(fn (Collection $records): string => SetupAdviceWarning::before(SetupAdviceWarning::forMany($records), (string) __('capell-admin::bulk_actions.publish_pages_description')))
             ->modalContent(function (Collection $records): Factory|View {
                 /** @var User $actor */
                 $actor = auth()->user();

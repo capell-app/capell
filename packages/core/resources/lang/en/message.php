@@ -108,6 +108,8 @@ return [
     'version_without_words' => 'No words were saved with this version. The words, web addresses, parent page and publication dates stay as they are now.',
     'version_without_addresses' => 'No web addresses were saved with this version, so the ones there are now stay. If the slug or parent page is different in this version, the main address changes with it.',
     'version_property_values_stay' => 'The property values stay as they are now, because some of them belong to one language and cannot be brought back with this version.',
+    'version_kept_before_change' => 'Kept before a change',
+    'version_not_restorable' => 'This version changed something that other pages show too, so it cannot be restored from this page.',
     'partial_version' => 'This version may hold only part of the page, or words that were never published. Open History on the page to see what it brings back, and restore it there.',
     'copy_out_of_reach' => 'A version of this copy can only be restored by someone who can use its workspace.',
     'page_tree_busy' => 'Someone else is adding, moving or deleting pages at the moment, so this was not saved. Wait a few seconds, then try again.',
