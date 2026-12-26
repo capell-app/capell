@@ -13,6 +13,7 @@ use Capell\Admin\Filament\Concerns\HasConfigurator;
 use Capell\Core\Actions\Translations\ValidateLanguageFallbackAction;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Site;
+use Capell\Core\Support\Locale\UsualLocale;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Closure;
 use Filament\Forms\Components\Checkbox;
@@ -28,8 +29,6 @@ use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Illuminate\Validation\Rules\Exists;
 use Illuminate\Validation\Rules\Unique;
-use Locale;
-use ResourceBundle;
 
 class DefaultLanguageConfigurator implements ConfiguratorInterface
 {
@@ -87,25 +86,6 @@ class DefaultLanguageConfigurator implements ConfiguratorInterface
             });
     }
 
-    /** The locale a language code most likely stands for, or null where more than one country is as likely. */
-    private function usualLocale(string $code): ?string
-    {
-        $code = (string) Locale::canonicalize(trim($code));
-
-        if ($code === 'en') {
-            return 'en_GB';
-        }
-
-        if (preg_match('/\A[a-z]{2,3}_[A-Z]{2}\z/', $code) === 1) {
-            return $code;
-        }
-
-        $known = array_values(preg_grep('/\A' . preg_quote($code, '/') . '_[A-Z]{2}\z/', ResourceBundle::getLocales('') ?: []) ?: []);
-        $own = $code . '_' . strtoupper($code);
-
-        return in_array($own, $known, true) ? $own : (count($known) === 1 ? $known[0] : null);
-    }
-
     /** @return array<int, mixed> */
     private function getFormSchema(Schema $schema): array
     {
@@ -126,10 +106,15 @@ class DefaultLanguageConfigurator implements ConfiguratorInterface
                         ->required()
                         ->maxLength(12)
                         ->live(onBlur: true)
-                        ->afterStateUpdated(function (?string $state, ?string $old, Get $get, Set $set): void {
+                        ->afterStateUpdated(function (?string $state, ?string $old, Get $get, Set $set) use ($schema): void {
+                            // A site is already drawn in the locale of a language that exists.
+                            if (in_array($schema->getOperation(), ['edit', 'editOption'], true)) {
+                                return;
+                            }
+
                             // What somebody typed stays; what was filled in for the code before follows the new one.
-                            if (blank($get('locale')) || $get('locale') === $this->usualLocale((string) $old)) {
-                                $set('locale', $this->usualLocale((string) $state));
+                            if (blank($get('locale')) || $get('locale') === UsualLocale::of((string) $old)) {
+                                $set('locale', UsualLocale::of((string) $state));
                             }
                         })
                         ->unique(

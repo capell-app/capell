@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Core\Actions;
 
 use Capell\Core\Models\Language;
+use Capell\Core\Support\Locale\UsualLocale;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -77,9 +78,10 @@ class CreateDefaultLanguagesAction
         ]);
     }
 
+    /** A language without one likely country keeps its plain code: sv_SV would be Swedish in El Salvador. */
     private function localeFor(string $code): string
     {
-        return str_contains($code, '_') ? $code : $code . '_' . Str::upper($code);
+        return UsualLocale::of($code) ?? $code;
     }
 
     private function nameFor(string $code): string

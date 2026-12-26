@@ -1,12 +1,16 @@
 @props([
     'results' => '',
-    'resultsFoundText' => __('capell-frontend::messages.results_found'),
+    'resultsFoundText' => null,
 ])
 
 @php
     if (! $results || (method_exists($results, 'total') ? $results->total() === 0 : $results->isEmpty())) {
         return;
     }
+
+    $resultsFoundText ??= $results->total() === 1
+        ? __('capell-frontend::messages.result_found')
+        : __('capell-frontend::messages.results_found');
 @endphp
 
 <div

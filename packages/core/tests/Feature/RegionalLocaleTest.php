@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Capell\Core\Actions\CreateDefaultLanguagesAction;
 use Capell\Core\Support\Locale\LanguageFallback;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Facades\File;
@@ -101,3 +102,13 @@ it('stays the loader that extensions ask for, with every folder they gave it', f
     expect($loader)->toBeInstanceOf(FileLoader::class)
         ->and(array_keys($loader->namespaces()))->toContain('capell', 'capell-core');
 });
+
+it('gives a new language the country its code usually stands for, and none that is only the code again', function (string $code, string $locale): void {
+    expect(CreateDefaultLanguagesAction::run([$code])->sole()->locale)->toBe($locale);
+})->with([
+    'its own country' => ['de', 'de_DE'],
+    'one country of another name' => ['cs', 'cs_CZ'],
+    'several countries' => ['sv', 'sv'],
+    'a country that was named' => ['pt_BR', 'pt_BR'],
+    'a script' => ['sr_Latn', 'sr_Latn'],
+]);

@@ -9,6 +9,6 @@ return [
     'suggestion_switch' => 'Auf :language ansehen',
 
     'redirected_banner_label' => 'Hinweis zum Sprachwechsel',
-    'redirected_message' => 'Weitergeleitet zu :language.',
+    'redirected_message' => 'Sie sehen diese Seite jetzt auf :language.',
     'redirected_revert' => 'Auf :language ansehen',
 ];

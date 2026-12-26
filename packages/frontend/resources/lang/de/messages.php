@@ -13,6 +13,7 @@ return [
     'frontend_settings_migrations_failed' => 'Die Einstellungs-Migrationen des Frontends sind fehlgeschlagen.',
     'of' => '– insgesamt',
     'pagination_info' => 'Ergebnisse :from bis :to von :total',
+    'result_found' => 'Ergebnis',
     'results_found' => 'Ergebnisse',
     'result_range' => ':from bis :to',
     'showing' => 'Angezeigt:',

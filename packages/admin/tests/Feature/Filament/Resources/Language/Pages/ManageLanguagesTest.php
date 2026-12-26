@@ -520,3 +520,12 @@ it('fills in the usual locale for a language code, and leaves one that somebody 
 
     $page->fillForm(['locale' => 'de_CH'])->fillForm(['code' => 'de'])->assertSchemaStateSet(['locale' => 'de_CH']);
 });
+
+it('leaves the locale of a language that exists when its code changes', function (): void {
+    $english = Language::factory()->english()->createOne(['locale' => 'en_GB']);
+
+    Livewire::test(ManageLanguages::class)
+        ->mountAction(TestAction::make(EditAction::class)->table($english))
+        ->fillForm(['code' => 'uk'])
+        ->assertSchemaStateSet(['code' => 'uk', 'locale' => 'en_GB']);
+});

@@ -7,8 +7,10 @@ use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Creator\PageCreator;
 use Capell\Frontend\Actions\WarmCriticalFrontendPagesAction;
+use Capell\Frontend\Data\PublicPageResultsContentData;
 use Capell\Frontend\Http\Middleware\ServeStaticMaintenancePage;
 use Capell\Frontend\Support\Error\ErrorPageFallbackManifestStore;
+use Capell\Frontend\Support\Error\ErrorPageLanguage;
 use Capell\Frontend\Support\Locale\FrontendLocaleScope;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Contracts\Http\Kernel;
@@ -21,6 +23,7 @@ use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Lang;
+use Illuminate\View\ComponentAttributeBag;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
@@ -283,4 +286,47 @@ it("never lets one site's language reach the next in the same worker", function 
         ->and($drawn['en.example.test'])->toContain('Skip to main content')->not->toContain('Zum Hauptinhalt springen')
         ->and(app()->getLocale())->toBe('en')
         ->and(__('capell-frontend::generic.skip_link'))->toBe('Skip to main content');
+});
+
+it('counts one result as one', function (string $locale, string $summary, string $announced): void {
+    app()->setLocale($locale);
+
+    $drawn = Blade::render('<x-capell::pagination.summary :results="$results" />', ['results' => new LengthAwarePaginator([1], 1, 10, 1, ['path' => '/'])]);
+    $read = view('capell::public.page-results', [
+        'attributes' => new ComponentAttributeBag,
+        'renderData' => new PublicPageResultsContentData(resultCount: 1, empty: false, renderedItems: '', renderedNoResults: '', renderedPagination: ''),
+    ])->render();
+
+    expect(preg_replace('/\s+/', ' ', visitorWords($drawn)))->toContain($summary . ' |')
+        ->and(trim((string) preg_replace('/\s+/', ' ', strip_tags($read))))->toBe($announced);
+})->with([
+    'German' => ['de_DE', 'Angezeigt: 1 Ergebnis', '1 Ergebnis'],
+    'English' => ['en', 'Showing 1 result', '1 result'],
+]);
+
+it('finds the language of the plain pages without a Host header, and reads the stored list once for a request', function (): void {
+    app()->setLocale('en');
+    $manifest = resolve(ErrorPageFallbackManifestStore::class);
+    $before = File::exists($manifest->path()) ? File::get($manifest->path()) : null;
+    $manifest->replaceSite(987_003, [['scheme' => 'http', 'port' => null, 'domain' => 'probe.example.test', 'path' => '/', 'site_domain_id' => 987_003, 'locale' => 'de_DE', 'logo_url' => null, 'copy' => []]]);
+
+    try {
+        // What a health check over HTTP/1.0 sends: no Host, and the web server gives its port as text.
+        $request = Request::create('http://probe.example.test/health');
+        $request->headers->remove('Host');
+        $request->server->set('SERVER_PORT', '80');
+        app()->instance('request', $request);
+
+        expect(ErrorPageLanguage::locale())->toBe('de_DE');
+
+        File::delete($manifest->path());
+
+        expect(ErrorPageLanguage::locale())->toBe('de_DE');
+
+        $closed = ['sites' => [['active' => true, 'domains' => [['scheme' => 'http', 'port' => null, 'domain' => 'probe.example.test', 'path' => '/']]]]];
+
+        expect(new ReflectionMethod(ServeStaticMaintenancePage::class, 'matchingEntry')->invoke(resolve(ServeStaticMaintenancePage::class), $request, $closed))->toHaveKey('active', true);
+    } finally {
+        $before === null ? File::delete($manifest->path()) : File::put($manifest->path(), $before);
+    }
 });

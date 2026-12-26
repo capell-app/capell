@@ -31,14 +31,20 @@ final class ErrorPageLanguage
         return filled($language->locale) ? (string) $language->locale : (string) $language->code;
     }
 
-    /** Asks no database, because the database may be what failed. */
+    /** Asks no database, because the database may be what failed, and reads the stored list once for a request. */
     public static function locale(): string
     {
         $request = request();
-        $locale = $request->attributes->get(self::ATTRIBUTE)
-            ?? ErrorPageFallbackManifest::locale($request->getHost(), $request->getScheme(), $request->getPort(), $request->getPathInfo());
+        $locale = $request->attributes->get(self::ATTRIBUTE);
 
-        return is_string($locale) && FrontendLocaleScope::isSafeLocale($locale) ? $locale : app()->getLocale();
+        if (! is_string($locale)) {
+            // Without a Host header the port is the server's own, and that is text.
+            $port = $request->getPort();
+            $locale = ErrorPageFallbackManifest::locale($request->getHost(), $request->getScheme(), $port === null ? null : (int) $port, $request->getPathInfo()) ?? '';
+            $request->attributes->set(self::ATTRIBUTE, $locale);
+        }
+
+        return FrontendLocaleScope::isSafeLocale($locale) ? $locale : app()->getLocale();
     }
 
     public static function htmlLanguage(): string

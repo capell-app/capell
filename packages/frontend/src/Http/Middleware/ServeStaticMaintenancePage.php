@@ -108,6 +108,10 @@ final class ServeStaticMaintenancePage extends PreventRequestsDuringMaintenance
         $host = strtolower($request->getHost());
         $scheme = $request->getScheme();
         $path = $this->normalizePath($request->getPathInfo());
+        // Without a Host header the port is the server's own, and that is text.
+        $port = $request->getPort();
+        $port = $port === null ? null : (int) $port;
+
         $globalActive = ($manifest['global_active'] ?? false) === true;
         $matches = [];
 
@@ -123,7 +127,7 @@ final class ServeStaticMaintenancePage extends PreventRequestsDuringMaintenance
                     continue;
                 }
 
-                if (! StaticPageDomainMatcher::matches($domain, $scheme, $host, $path, $request->getPort())) {
+                if (! StaticPageDomainMatcher::matches($domain, $scheme, $host, $path, $port)) {
                     continue;
                 }
 
