@@ -27,7 +27,8 @@ use Spatie\Permission\PermissionRegistrar;
  * Only a super admin may, and never on their own account. Each site goes through the same
  * checks as Manage site permissions, and either every site changes or none does.
  *
- * Someone who could sign in still can afterwards: a sign-in role held on a site moves to the account.
+ * Someone who could sign in still can afterwards: a sign-in role held on a site moves to the account where it let them
+ * in. Taking a role away lets nobody in. Giving one that works in the admin does, and the box says so.
  *
  * @method static void run(User $actor, User $user, list<int> $siteIds, ?int $roleId)
  */
@@ -67,6 +68,7 @@ final class ChangeUserSiteAccessAction
     /**
      * The same on every site the person works on. It also takes away roles they hold for the whole
      * account or on sites that are gone, where those would let them do more than the role chosen.
+     * Roles of the application's own allow nothing here, so the person keeps them.
      *
      * @param  string  $confirmed  PersonSiteRoles::fingerprint() of what the actor was shown and agreed to
      */
@@ -77,6 +79,11 @@ final class ChangeUserSiteAccessAction
         DB::transaction(function () use ($actor, $user, $roleId, $confirmed): void {
             $roles = PersonSiteRoles::seenBy($actor, $user);
 
+            // Their role on a site adds nothing while they look after every site, and would count again later.
+            if ($roles->superAdmin) {
+                throw ValidationException::withMessages(['role_id' => __('capell-admin::site_permissions.person.looks_after_every_site')]);
+            }
+
             if (! hash_equals($roles->fingerprint(), $confirmed) || ($roles->sites === [] && $roles->elsewhere->none())) {
                 throw ValidationException::withMessages(['role_id' => __('capell-admin::site_permissions.stale')]);
             }
@@ -84,6 +91,7 @@ final class ChangeUserSiteAccessAction
             $this->keepingSignIn($user, function () use ($actor, $user, $roles, $roleId): void {
                 $this->replaceOn($actor, $user, $roles->siteIds(), $roleId);
                 $roles->elsewhere->takeAway();
+                $roles->elsewhere->keepRolesOutsideCapell();
             });
         });
     }
@@ -112,7 +120,7 @@ final class ChangeUserSiteAccessAction
     /** @param  Closure(): void  $change */
     private function keepingSignIn(User $user, Closure $change): void
     {
-        $couldSignIn = HiddenRoles::heldAnywhereBy($user);
+        $couldSignIn = HiddenRoles::letIn($user);
 
         $change();
 

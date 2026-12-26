@@ -76,6 +76,7 @@ final class SyncSitePermissionsAction
      * Gives one person exactly these roles on a site they already work on, or takes them off it
      * when there are none, and leaves everyone else's access as it is. The person asking has
      * confirmed what is taken away; the same checks still apply to the actor, the person and the roles.
+     * A role that works in the admin lets the person sign in, also when they held it here already: see grant().
      *
      * @param  list<int>  $roleIds
      */
@@ -94,7 +95,7 @@ final class SyncSitePermissionsAction
             return SyncSitePermissionsData::fromArray([
                 'assignments' => $roleIds === [] ? [] : [['user_id' => $userId, 'role_ids' => $roleIds]],
             ]);
-        }, onlyUserId: $userId, revocationsConfirmed: true);
+        }, onlyUserId: $userId, revocationsConfirmed: true, givenRoleIds: $roleIds);
     }
 
     /**
