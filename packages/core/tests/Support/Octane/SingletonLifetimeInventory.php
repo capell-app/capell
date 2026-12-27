@@ -33,6 +33,7 @@ use Capell\Admin\Support\MarketingStudio\MarketingStudioActionRegistry;
 use Capell\Admin\Support\Notifications\AdminNotificationGroupRegistry;
 use Capell\Admin\Support\Pages\ResourcePageViewRegistry;
 use Capell\Admin\Support\Reports\ReportRegistry;
+use Capell\Admin\Support\Roles\HeldPermissionNames;
 use Capell\Admin\Support\UserMenu\UserMenuItemRegistry;
 use Capell\Admin\Support\Users\AccountQuestionMemo;
 use Capell\Admin\Support\VoltRouteComponent;
@@ -85,6 +86,7 @@ use Capell\Core\Support\Packages\ExtensionQuarantineGate;
 use Capell\Core\Support\Packages\InstalledRuntimeLifecycle;
 use Capell\Core\Support\Packages\PackageSurfaceRegistrar;
 use Capell\Core\Support\PageTree\PageTreeLock;
+use Capell\Core\Support\Permissions\AccessReadMemo;
 use Capell\Core\Support\Presentation\PresentationPresetRegistry;
 use Capell\Core\Support\Privacy\PrivacySubjectRegistry;
 use Capell\Core\Support\PublicRead\PublicListingRegistry;
@@ -210,6 +212,7 @@ final class SingletonLifetimeInventory
             ExtensionCommercialPolicy::class => self::delegated('The package registry runtime flush clears the catalogue, package licences and installed code identity.'),
             CapellCacheManager::class => self::delegated('The core manager flushes this per-operation in-memory cache and the namespace generation read with it, after each Octane operation and before each queued job.'),
             AfterSave::class => self::tagged('Cache work held for an open transaction goes with its commit or rollback, and what is left is dropped between operations.'),
+            AccessReadMemo::class => self::tagged('Holds a counter of what can change an answer about access, the tables such answers depend on and open transactions by connection. Answers are kept on the request object with the counter they were given at, and every operation and queued job moves it on.'),
             UnfinishedClearings::class => self::tagged('Names only the rows of saves this process still has open; each goes at its commit or rollback, and the rest is dropped between operations.'),
             LockdownStore::class => self::tagged('Lockdown decisions are operation-derived and explicitly flushed.'),
             ExtensionQuarantineGate::class => self::tagged('The quarantined set is read once per boot cycle, forgotten on every quarantine write and flushed between operations.'),
@@ -314,6 +317,7 @@ final class SingletonLifetimeInventory
             StaticPageArtifactStore::class => 'Ownership lock files this process holds, set only while their flock is held and removed in finally, so a nested write re-enters its own lock and nothing outlives the write.',
             ApplyAdminHeaderSettings::class => 'Keyed weakly by the panel object: the global search provider class and position the panel was built with, captured on its first request before any header setting changes them. The value comes from panel configuration alone, never from a request, tenant or user, and a rebuilt panel starts afresh, so one request never answers for another.',
             ContainWidgetRenderFailure::class => 'Failed widgets and the method each widget is running are held in WeakMaps keyed by the Livewire component object, so an entry goes with its component at the end of the request; the render depth is incremented and decremented in finally. Livewire flush-state clears all three, so nothing carries from one request, tenant or user to the next.',
+            HeldPermissionNames::class => 'The names of the permissions a role holds, in a WeakMap keyed by the collection of permissions they were read from, so an entry goes with that collection and a role loaded again is read again.',
             StoredHtmlStateCast::class => 'The text a rich text box wrote last, held in a WeakMap keyed by the form field object, so an entry goes with its form at the end of the request. A field never reads what another field wrote.',
             LivewireRouteComponentClass::class => 'Caches the class name of a compiled Livewire route component by its source path, so a process stops redeclaring the same anonymous class. An entry is reused only while the class is still declared and the source and compiled file modification times are unchanged; the name depends on that file alone, never on a request, tenant or user, so it carries no operation data and a changed file is recompiled.',
             VoltRouteComponent::class => 'Caches the class name of a Volt route component by its source path, so a process stops redeclaring the same anonymous class. An entry is reused only while the source file modification time is unchanged; the name depends on that file alone, never on a request, tenant or user, so it carries no operation data.',

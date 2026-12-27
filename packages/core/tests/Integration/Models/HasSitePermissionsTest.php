@@ -3,10 +3,20 @@
 declare(strict_types=1);
 
 use Capell\Core\Models\Site;
+use Capell\Core\Octane\Resettable;
+use Capell\Core\Support\Permissions\AccessReadMemo;
+use Capell\Core\Support\Permissions\PermissionTeamContext;
 use Capell\Core\Support\Permissions\TraitUserAccess;
 use Capell\Core\Tests\Support\Models\HasSitePermissionsTestUser;
+use Illuminate\Contracts\Http\Kernel;
+use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Database\Events\TransactionBeginning;
+use Illuminate\Database\Events\TransactionCommitted;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Schema;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
@@ -286,6 +296,212 @@ it('observes a super-admin revoked during a POST or Livewire update through the 
     'Livewire writer, stickiness preserved' => [['X-Livewire' => 'true'], true, true],
     'POST writer, stickiness preserved' => [[], true, true],
 ]);
+
+/** @param Closure(HasSitePermissionsTestUser): mixed $during */
+function askAboutAnAdminDuringARequest(HasSitePermissionsTestUser $admin, Closure $during, string $method = 'GET'): array
+{
+    DB::connection()->forgetRecordModificationState();
+    Route::match([$method], '/test-access-memory', fn (): array => (array) $during($admin));
+
+    $response = resolve(Kernel::class)->handle(Request::create('/test-access-memory', $method));
+    expect($response->getStatusCode())->toBe(200);
+
+    return (array) json_decode((string) $response->getContent(), true);
+}
+
+function adminForAccessMemory(): HasSitePermissionsTestUser
+{
+    config()->set('capell.roles.super_admin', 'render-admin');
+    $admin = makeSitePermissionUserForTest();
+    $admin->assignGlobalRole('render-admin');
+
+    return $admin;
+}
+
+/** How often the database is asked whether somebody holds the role for the whole account. */
+function questionsAboutTheGlobalRole(Closure $during): int
+{
+    $asked = 0;
+    DB::listen(static function (QueryExecuted $query) use (&$asked): void {
+        $asked += preg_match('/^select exists\(select \* from .model_has_roles./', $query->sql);
+    });
+    $during();
+
+    return $asked;
+}
+
+it('asks once who is a super admin although the request writes something else', function (string $method): void {
+    $admin = adminForAccessMemory();
+    Schema::create('access_memory_notes', static function (Blueprint $table): void {
+        $table->id();
+        $table->string('note');
+    });
+
+    $answer = askAboutAnAdminDuringARequest($admin, static function (HasSitePermissionsTestUser $admin): array {
+        $held = [];
+        $asked = questionsAboutTheGlobalRole(static function () use ($admin, &$held): void {
+            foreach (range(1, 20) as $turn) {
+                DB::table('access_memory_notes')->insert(['note' => 'turn ' . $turn]);
+                DB::table('access_memory_notes')->where('id', 1)->update(['note' => 'again ' . $turn]);
+                $held[] = $admin->isGlobalAdmin();
+            }
+        });
+
+        return [$asked, array_values(array_unique($held))];
+    }, $method);
+
+    expect($answer)->toBe([1, [true]]);
+})->with(['GET', 'POST']);
+
+it('asks again once a role or its links are written, however that is done', function (string $way): void {
+    $admin = adminForAccessMemory();
+    $takeAway = match ($way) {
+        'through the person' => static fn (): HasSitePermissionsTestUser => $admin->removeRole('render-admin'),
+        'a delete query' => static fn () => DB::table('model_has_roles')->where('model_id', $admin->getKey())->delete(),
+        'raw SQL' => static fn () => DB::statement('DELETE FROM model_has_roles WHERE model_id = ' . (int) $admin->getKey()),
+        'SQL behind another statement' => static fn () => DB::unprepared("update access_memory set name = 'x'; delete from model_has_roles"),
+        'SQL behind a read' => static fn () => DB::unprepared('select 1; delete from model_has_roles'),
+        'an update of the link' => static fn () => DB::table('model_has_roles')->where('model_id', $admin->getKey())->update(['team_id' => 77]),
+        'the role renamed by a query' => static fn () => DB::table('roles')->where('name', 'render-admin')->update(['name' => 'was-admin']),
+        'the role renamed by a model' => static fn () => Role::findByName('render-admin', 'web')->update(['name' => 'was-admin']),
+        default => static fn () => Role::findByName('render-admin', 'web')->delete(),
+    };
+    Schema::create('access_memory', static fn (Blueprint $table) => $table->string('name'));
+
+    expect(askAboutAnAdminDuringARequest($admin, static function (HasSitePermissionsTestUser $admin) use ($takeAway): array {
+        $before = [$admin->isGlobalAdmin(), $admin->isGlobalAdmin()];
+        $takeAway();
+
+        return [...$before, $admin->isGlobalAdmin(), $admin->isGlobalAdmin()];
+    }))->toBe([true, true, false, false]);
+})->with([
+    'through the person', 'a delete query', 'raw SQL', 'SQL behind another statement', 'SQL behind a read', 'an update of the link',
+    'the role renamed by a query', 'the role renamed by a model', 'the role deleted with its links',
+]);
+
+it('asks again after a transaction is undone', function (): void {
+    $user = adminForAccessMemory();
+    $user->removeRole('render-admin');
+
+    expect(askAboutAnAdminDuringARequest($user, static function (HasSitePermissionsTestUser $user): array {
+        $answers = [$user->isGlobalAdmin()];
+        DB::beginTransaction();
+        $user->assignGlobalRole('render-admin');
+        $answers[] = $user->isGlobalAdmin();
+        DB::rollBack();
+        $answers[] = $user->isGlobalAdmin();
+
+        return $answers;
+    }))->toBe([false, true, false]);
+});
+
+it('asks again after another connection commits', function (): void {
+    $admin = adminForAccessMemory();
+    $writer = DB::connection(DB::getDefaultConnection() . '::write');
+    $writer->setPdo(DB::connection()->getPdo());
+
+    try {
+        expect(askAboutAnAdminDuringARequest($admin, static function (HasSitePermissionsTestUser $admin) use ($writer): array {
+            $answers = [$admin->isGlobalAdmin()];
+            // As a second connection sees it: the change is written, and shows only after the commit.
+            event(new TransactionBeginning($writer));
+            $writer->statement('delete from model_has_roles where 1 = 0');
+            $answers[] = $admin->isGlobalAdmin();
+            DB::connection()->unprepared('delete from model_has_roles');
+            event(new TransactionCommitted($writer));
+            $answers[] = $admin->isGlobalAdmin();
+
+            return $answers;
+        }))->toBe([true, true, false]);
+    } finally {
+        DB::purge(DB::getDefaultConnection() . '::write');
+    }
+});
+
+it('asks again after a request made inside another', function (): void {
+    $admin = adminForAccessMemory();
+    Schema::create('access_memory_notes', static fn (Blueprint $table) => $table->string('note'));
+    Route::post('/test-access-inner', static fn (): int => DB::table('model_has_roles')->where('model_id', $admin->getKey())->delete());
+
+    expect(askAboutAnAdminDuringARequest($admin, static function (HasSitePermissionsTestUser $admin): array {
+        $outer = resolve('request');
+        DB::table('access_memory_notes')->insert(['note' => 'written before']);
+        $before = $admin->isGlobalAdmin();
+        app()->handle(Request::create('/test-access-inner', Symfony\Component\HttpFoundation\Request::METHOD_POST));
+        app()->instance('request', $outer);
+
+        return [$before, $admin->isGlobalAdmin()];
+    }))->toBe([true, false]);
+});
+
+it('asks again when a connection wrote without an event', function (): void {
+    $admin = adminForAccessMemory();
+
+    expect(askAboutAnAdminDuringARequest($admin, static function (HasSitePermissionsTestUser $admin): array {
+        $before = $admin->isGlobalAdmin();
+        $connection = DB::connection();
+        $events = $connection->getEventDispatcher();
+        $connection->unsetEventDispatcher();
+        $connection->table('model_has_roles')->where('model_id', $admin->getKey())->delete();
+        $connection->setEventDispatcher($events);
+
+        return [$before, $admin->isGlobalAdmin()];
+    }))->toBe([true, false]);
+});
+
+it('asks once for each person, site and request', function (): void {
+    $admin = adminForAccessMemory();
+    $other = makeSitePermissionUserForTest();
+    [$site, $otherSite] = Site::factory()->count(2)->create()->all();
+
+    $ask = static fn (HasSitePermissionsTestUser $admin): array => [
+        $admin->isGlobalAdmin(),
+        $other->isGlobalAdmin(),
+        questionsAboutTheGlobalRole(static function () use ($admin, $site, $otherSite): void {
+            foreach ([$site, $otherSite, $site] as $inUse) {
+                PermissionTeamContext::run($inUse->getKey(), $admin->isGlobalAdmin(...), $admin);
+            }
+        }),
+    ];
+
+    expect(askAboutAnAdminDuringARequest($admin, $ask))->toBe([true, false, 2]);
+
+    DB::table('model_has_roles')->where('model_id', $admin->getKey())->delete();
+
+    expect(askAboutAnAdminDuringARequest($admin, $ask))->toBe([false, false, 2]);
+});
+
+it('starts anew with each queued job and Octane turn, also when they share a request', function (): void {
+    $admin = adminForAccessMemory();
+    $asked = 0;
+
+    askAboutAnAdminDuringARequest($admin, function () use ($admin, &$asked): void {
+        $asked = questionsAboutTheGlobalRole(static function () use ($admin): void {
+            $admin->isGlobalAdmin();
+
+            foreach (app()->tagged(Resettable::TAG) as $service) {
+                if ($service instanceof AccessReadMemo) {
+                    $service->flushOctaneState();
+                }
+            }
+
+            $admin->isGlobalAdmin();
+            $admin->isGlobalAdmin();
+        });
+    });
+
+    expect($asked)->toBe(2);
+});
+
+it('keeps nothing outside a routed request, as in a command or a queued job', function (): void {
+    $admin = adminForAccessMemory();
+    app()->instance('request', Request::create('/'));
+
+    expect(questionsAboutTheGlobalRole(static function () use ($admin): void {
+        $admin->isGlobalAdmin();
+        $admin->isGlobalAdmin();
+    }))->toBe(2);
+});
 
 /** @return list<int|null> The sites a role is stored for; null is the whole account. */
 function sitesARoleIsStoredFor(HasSitePermissionsTestUser $user, string $role): array

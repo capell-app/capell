@@ -51,7 +51,7 @@ beforeEach(function (): void {
 });
 
 /** The database refuses this many inserts into the table (or changes of what is in it), each after the given wait. */
-function refuseInserts(string $table, int $times, string $message, int $secondsWaited = 0, string $statement = 'insert (or ignore )?into'): void
+function refuseInserts(string $table, int $times, string $message, int $secondsWaited = 0, string $statement = 'insert (?:(?:or )?ignore )?into'): void
 {
     test()->timesBusy = $times;
 

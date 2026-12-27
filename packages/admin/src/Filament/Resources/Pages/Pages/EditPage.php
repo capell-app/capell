@@ -2992,7 +2992,24 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             $action->keyBindings(null);
         }
 
-        return $action;
+        return $this->askingOnceWhileDrawing($action);
+    }
+
+    /**
+     * A button stands in groups within groups, and each of them asks every button whether it is shown, dozens of
+     * times for one page. What a package's button answers is kept while the editor is drawn, as for Core's own.
+     */
+    private function askingOnceWhileDrawing(Action $action): Action
+    {
+        $asked = clone $action;
+        $question = 'button ' . spl_object_id($action);
+
+        return $action
+            ->hidden(false)
+            ->visible(fn (Action $action): bool => $this->answerWhileDrawing(
+                $question,
+                fn (): bool => ! $asked->livewire($this)->record($action->getRecord())->arguments($action->getArguments())->isHiddenInGroup(),
+            ));
     }
 
     /**
