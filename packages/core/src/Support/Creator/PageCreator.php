@@ -21,7 +21,6 @@ use Capell\Core\Support\Slug\SlugGenerator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 
 class PageCreator implements PageCreatable
 {
@@ -220,7 +219,7 @@ class PageCreator implements PageCreatable
             }
 
             $languages->each(function (Language $language) use ($page, $site): void {
-                $title = ctype_digit($site->name[0]) ? $site->name : Str::title($site->name);
+                $title = $site->name;
 
                 $page->translations()->firstOrCreate([
                     'language_id' => $language->id,

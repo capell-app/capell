@@ -21,6 +21,7 @@ use Capell\Admin\Enums\CapellPermission;
 use Capell\Admin\Enums\DashboardAnalyticsAvailabilityEnum;
 use Capell\Admin\Enums\DashboardDateRangeEnum;
 use Capell\Admin\Enums\DashboardEnum;
+use Capell\Admin\Enums\DashboardRegionEnum;
 use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Filament\Actions\Page\NewPageAction;
 use Capell\Admin\Filament\Components\Forms\SiteSelect;
@@ -58,6 +59,7 @@ use Capell\Admin\Providers\AdminServiceProvider;
 use Capell\Admin\Settings\AdminSettings;
 use Capell\Admin\Support\AdminZoneRegistry;
 use Capell\Admin\Support\Dashboard\AdminDashboardDataRequestCache;
+use Capell\Admin\Support\Dashboard\DashboardFilamentWidgetRegistry;
 use Capell\Admin\Support\Navigation\ExtensionPageMenu;
 use Capell\Admin\Support\Permissions\CapellAbility;
 use Capell\Admin\Support\Workspace\AdminWorkspacePreferenceStore;
@@ -146,6 +148,9 @@ class CapellDashboard extends Dashboard
 
     /** @var list<class-string<Widget>>|null */
     private ?array $defaultWorkFirstWidgetsCache = null;
+
+    /** @var list<class-string<Widget>>|null */
+    private ?array $leadingSetupWidgetsCache = null;
 
     /** @var array<string, string>|null */
     private ?array $dashboardWidgetLabelsCache = null;
@@ -576,16 +581,21 @@ class CapellDashboard extends Dashboard
                 ? $showsChart
                 : $class::hasRecordedVisits($actor, $state->period->value, $siteId, $state->language);
         }));
-        $other = array_values(array_filter($ordered, function (string|WidgetConfiguration $widget): bool {
+        $setup = $this->leadingSetupWidgets();
+        $other = array_values(array_filter($ordered, function (string|WidgetConfiguration $widget) use ($setup): bool {
             $class = $this->normalizeWidgetClass($widget);
 
-            return ! in_array($class, [DashboardAlertsFilamentWidget::class, DashboardKpisFilamentWidget::class, ...self::WORK_LISTS], true)
+            return ! in_array($class, [DashboardAlertsFilamentWidget::class, DashboardKpisFilamentWidget::class, ...self::WORK_LISTS, ...$setup], true)
                 && ! is_a($class, DashboardAudienceWidget::class, true)
                 && ! $this->isWorkFirstAnalyticsWidget($widget);
         }));
 
-        // A person with a live site and a second site still being set up gets the getting-started list first.
-        $checklist = $this->getWidgetsSchemaComponents(array_values(array_filter($widgets, fn (string|WidgetConfiguration $widget): bool => $this->normalizeWidgetClass($widget) === FirstRunChecklistFilamentWidget::class)));
+        // A person with a live site and a second site still being set up gets the getting-started list first; so does
+        // a person with steps left in a package's own list.
+        $checklist = $this->getWidgetsSchemaComponents([
+            ...array_values(array_filter($widgets, fn (string|WidgetConfiguration $widget): bool => $this->normalizeWidgetClass($widget) === FirstRunChecklistFilamentWidget::class)),
+            ...array_values(array_filter($ordered, fn (string|WidgetConfiguration $widget): bool => in_array($this->normalizeWidgetClass($widget), $setup, true))),
+        ]);
 
         return $schema->components([
             ...($checklist === [] ? [] : [Grid::make(1)->schema($checklist)->columnSpanFull()]),
@@ -1356,7 +1366,8 @@ class CapellDashboard extends Dashboard
     /**
      * The widgets a person starts with, fixed by what they may do: everyone has their own drafts and recent
      * edits; people who may publish also get pages waiting for review and scheduled pages; people who may open
-     * Site health also get the status strip. Everything else, package widgets included, is added by the person.
+     * Site health also get the status strip. A package's Getting started list leads while it has steps left for the
+     * person. Everything else, other package widgets included, is added by the person.
      *
      * @return list<class-string<Widget>>
      */
@@ -1370,7 +1381,7 @@ class CapellDashboard extends Dashboard
         $editor = $actor !== null && CapellAbility::allowsFor($actor, CapellPermission::PublishPage->name());
 
         return $this->defaultWorkFirstWidgetsCache = [
-            ...$this->pageDefaultWidgets(),
+            ...array_values(array_unique([...$this->leadingSetupWidgets(), ...$this->pageDefaultWidgets()])),
             ...(SiteHealthPage::canAccess() ? [DashboardAlertsFilamentWidget::class] : []),
             ContentStatusWidget::class,
             PersonalDraftsWidget::class,
@@ -1380,9 +1391,27 @@ class CapellDashboard extends Dashboard
     }
 
     /**
+     * Getting started lists that packages register in the Setup region and pin with a negative sort. Each decides in
+     * canView() whether the person has steps left. While a site is being set up, Capell's own list is the only one.
+     *
+     * @return list<class-string<Widget>>
+     */
+    private function leadingSetupWidgets(): array
+    {
+        if (! $this->isHomeDashboard() || FirstRunChecklistFilamentWidget::isFirstRun()) {
+            return [];
+        }
+
+        return $this->leadingSetupWidgetsCache ??= array_values(array_filter(
+            CapellAdmin::getDashboardFilamentWidgetsByRegion(DashboardEnum::Main, DashboardRegionEnum::Setup),
+            static fn (string $widget): bool => DashboardFilamentWidgetRegistry::isPinned($widget) && $widget::canView(),
+        ));
+    }
+
+    /**
      * The person's saved layout for the site scope in view, or null when they have not saved one. A layout saved
-     * with the earlier Edit dashboard keeps the widgets that editor never offered, and this page's own defaults,
-     * ahead of the rest; the person's hidden list still removes them.
+     * with the earlier Edit dashboard keeps the widgets that editor never offered, this page's own defaults and a
+     * package's Getting started list with steps left, ahead of the rest; the person's hidden list still removes them.
      *
      * @return list<string>|null
      */
@@ -1391,7 +1420,7 @@ class CapellDashboard extends Dashboard
         $actor = auth()->user();
         $saved = $actor instanceof Model ? resolve(AdminWorkspacePreferenceStore::class)->dashboardLayout($actor, $this->allSitesSelected()) : null;
 
-        return $saved === null ? null : [...array_values(array_diff([...$this->pageDefaultWidgets(), ...self::EARLIER_UNLISTED_WIDGETS], $saved)), ...$saved];
+        return $saved === null ? null : [...array_values(array_unique(array_diff([...$this->leadingSetupWidgets(), ...$this->pageDefaultWidgets(), ...self::EARLIER_UNLISTED_WIDGETS], $saved))), ...$saved];
     }
 
     /**
