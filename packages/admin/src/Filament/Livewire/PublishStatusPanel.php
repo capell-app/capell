@@ -417,7 +417,7 @@ final class PublishStatusPanel extends Component implements HasActions, HasSchem
      */
     public function showsActionBar(): bool
     {
-        return $this->canEdit() && ! $this->record() instanceof Page;
+        return $this->canEdit() && ! $this->isPage();
     }
 
     /** The top of a page's form says where it stands and when it goes live, and has every button for that. */

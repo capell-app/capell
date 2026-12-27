@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 use Capell\Admin\Enums\PublishPanelStatusEnum;
 use Capell\Admin\Filament\Livewire\PublishStatusPanel;
+use Capell\Admin\Policies\PagePolicy;
 use Capell\Admin\Support\Pages\PagePublishSentinel;
+use Capell\Admin\Tests\Fixtures\Models\FlatPage;
 use Capell\Admin\Tests\Fixtures\Publishing\SharedStatusRecordPolicy;
 use Capell\Admin\Tests\Fixtures\Publishing\StatusOnlyRecord;
 use Capell\Admin\Tests\Fixtures\Publishing\StatusPublishableRecord;
 use Capell\Admin\Tests\Fixtures\Publishing\StatusPublishableRecordPolicy;
 use Capell\Core\Enums\PublishVisibilityStateEnum;
+use Capell\Core\Models\Page;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
@@ -137,4 +140,18 @@ it('publishes a kind of record that has no history, such as a menu, where missin
         ->assertSee(PublishPanelStatusEnum::published->getLabel());
 
     expect($record->fresh()?->publishVisibilityState())->toBe(PublishVisibilityStateEnum::published);
+});
+
+it('leaves the publish buttons to the form of everything that is edited as a page, such as an article', function (): void {
+    test()->actingAsAdmin();
+    createStatusPublishableRecords();
+    Gate::policy(FlatPage::class, PagePolicy::class);
+    $page = FlatPage::query()->whereKey(Page::factory()->createOne(['visible_from' => PagePublishSentinel::draftValue()])->getKey())->sole();
+    $record = StatusPublishableRecord::query()->create(['status' => true, 'visible_from' => PagePublishSentinel::draftValue()]);
+
+    $panelOf = static fn (Model $shown): Testable => Livewire::test(PublishStatusPanel::class, ['recordClass' => $shown::class, 'recordId' => $shown->getKey()]);
+
+    expect($panelOf($page)->instance()->isPage())->toBeTrue()
+        ->and($panelOf($page)->instance()->showsActionBar())->toBeFalse()
+        ->and($panelOf($record)->instance()->showsActionBar())->toBeTrue();
 });
