@@ -60,7 +60,10 @@ $app = Application::create(
         // Registered before any service provider, so before the admin package installs its route collection.
         $app->make(Router::class)->get('/runtime-early-admin', RedirectToHomeController::class)->middleware('web');
         // An admin-only plugin's endpoint, registered before anything declares the plugin as admin code.
-        $app->make(Router::class)->get('/runtime-early-icons', IconIndexController::class)->middleware('web');
+        // The icon picker has none before 5.0.
+        if (class_exists(IconIndexController::class)) {
+            $app->make(Router::class)->get('/runtime-early-icons', IconIndexController::class)->middleware('web');
+        }
     },
     options: ['extra' => [
         'providers' => [...(array) ($config['providers'] ?? []), ...$packageProviders, DomainCapellPanelProvider::class, ...(in_array($mode, ['old-cache', 'serve-old'], true) ? [OldCacheDenyProvider::class] : [])],
