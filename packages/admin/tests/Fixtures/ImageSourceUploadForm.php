@@ -18,6 +18,8 @@ final class ImageSourceUploadForm extends Component implements HasForms
     /** @var array<string, mixed>|null */
     public ?array $data = [];
 
+    public bool $isCompact = false;
+
     public function mount(): void
     {
         $this->form->fill(['meta' => ['image_source' => ['type' => 'upload']]]);
@@ -29,7 +31,8 @@ final class ImageSourceUploadForm extends Component implements HasForms
             ->components([
                 ImageSourcePicker::make('image')
                     ->allowedSources('upload_only')
-                    ->sourceStatePath('meta.image_source'),
+                    ->sourceStatePath('meta.image_source')
+                    ->compact($this->isCompact),
             ])
             ->statePath('data');
     }

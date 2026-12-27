@@ -1,3 +1,7 @@
+@php
+    use Capell\Admin\Enums\SaveButtonEnum;
+@endphp
+
 <x-filament-panels::page>
     @if ($created)
         {{-- The last step: publish, change a line, bring the earlier version back. Each row ticks itself from the page's history. --}}
@@ -13,7 +17,7 @@
                 [
                     'key' => 'edit',
                     'title' => __('capell-admin::setup.try_it_edit_title', ['page' => $tryIt['pageName']]),
-                    'help' => __('capell-admin::setup.try_it_edit_help'),
+                    'help' => __('capell-admin::setup.try_it_edit_help', ['save' => SaveButtonEnum::Save->getLabel()]),
                     'done' => $state->edited,
                     'url' => $tryIt['editUrl'],
                     'label' => __('capell-admin::setup.try_it_edit_action'),

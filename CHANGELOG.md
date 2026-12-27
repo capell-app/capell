@@ -7,6 +7,8 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- **Change** under a picture in a panel opens the file box at once. It only showed the choice of where a picture comes from, and nothing said how to choose another file.
+- The first task of the guide, and the last step of setup, name the buttons that are there: **Save** puts a change to a live page in front of visitors, and **Publish** a page that is not live yet.
 - Starting a command or a page takes less memory, the more so the more extensions are installed. Capell loaded the health checks and the install steps of every extension, and the engine that checks extension manifests, each time it started. They are loaded when they are used now.
 - `composer require capell-app/capell` leaves an application as it is until Capell is installed in it. Before that, Capell named the application's models in the database its own way, asked for a morph map, looked for policies its own way, answered addresses the application does not have and added its own scheduled tasks. Now all of that begins with `capell:install`. An application that has Capell installed keeps everything as it was. Nothing is asked of the database for this while a request starts, and a cached configuration makes no difference.
 - Capell finds policies where Laravel does, also in an installation with a panel of its own: `App\Policies\Shop\ProductPolicy` belongs to `App\Models\Shop\Product`. Where an application has a policy in the folder and another with the same name directly in `App\Policies`, the one in the folder counts, as in Laravel. A policy the application keeps in `App\Policies` for a model of a package, such as `App\Policies\WidgetPolicy`, still goes before the package's own.
