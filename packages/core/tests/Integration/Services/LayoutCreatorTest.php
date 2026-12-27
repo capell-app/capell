@@ -8,6 +8,7 @@ use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\Layout;
 use Capell\Core\Support\Creator\LayoutCreator;
 use Capell\Core\Tests\Support\Fixtures\Autoload\AddsLayoutSettingInterceptor;
+use Illuminate\Support\Arr;
 
 it('creates all layouts for each LayoutEnum case via setup', function (): void {
     $creator = resolve(LayoutCreator::class);
@@ -97,7 +98,7 @@ it('keeps what people changed on a layout and adds only what is new', function (
 
     expect($home->name)->toBe('Shop front')
         ->and($home->group)->toBe('shop')
-        ->and($home->meta)->toBe(['description' => '', 'columns' => 2])
-        ->and($home->admin)->toBe(['notes' => 'Ours', 'icon' => 'star'])
+        ->and(Arr::sortRecursive((array) $home->meta))->toBe(['columns' => 2, 'description' => ''])
+        ->and(Arr::sortRecursive((array) $home->admin))->toBe(['icon' => 'star', 'notes' => 'Ours'])
         ->and(Layout::query()->default()->sole()->is($own))->toBeTrue();
 });

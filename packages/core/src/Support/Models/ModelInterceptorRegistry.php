@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Core\Support\Models;
 
 use BackedEnum;
+use Capell\Core\Support\Json\JsonEquivalence;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\App;
@@ -140,6 +141,7 @@ final class ModelInterceptorRegistry
         $mergedData = $persist($modelData);
         if ($existing !== null) {
             $existing->fill($mergedData);
+            $this->keepEquivalentJson($existing);
             $existing->save();
             $entity = $existing;
         } else {
@@ -198,6 +200,34 @@ final class ModelInterceptorRegistry
         }
 
         return $merged;
+    }
+
+    /**
+     * MySQL sorts the keys of stored JSON, so the same settings, merged again, come back in another order.
+     * That is no change: the stored value stays, and a model without another change is not saved again.
+     */
+    private function keepEquivalentJson(object $model): void
+    {
+        if (! $model instanceof Model) {
+            return;
+        }
+
+        $kept = [];
+
+        foreach ($model->getDirty() as $attribute => $value) {
+            $stored = $model->getRawOriginal($attribute);
+
+            if (is_string($stored)
+                && is_string($value)
+                && $model->hasCast($attribute, ['array', 'json', 'object', 'collection'])
+                && JsonEquivalence::equivalent($stored, $value)) {
+                $kept[$attribute] = $stored;
+            }
+        }
+
+        if ($kept !== []) {
+            $model->setRawAttributes([...$model->getAttributes(), ...$kept]);
+        }
     }
 
     /**
