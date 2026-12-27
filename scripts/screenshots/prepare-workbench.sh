@@ -99,6 +99,9 @@ export CAPELL_SCREENSHOT_DISPLAY_ORIGIN="${DISPLAY_URL}"
 export APP_KEY='base64:/MjiNkPfjAngJBfuMDsnFBxDynZGOKk3O6P0u0MhvJE='
 export DB_CONNECTION=sqlite
 export DB_DATABASE="${DATABASE_PATH}"
+# Laravel lets DB_URL win over the two lines above. Empty it rather than unset it, so that neither the
+# caller's shell nor an .env file can point --force at a real database.
+export DB_URL=
 export CACHE_STORE=array
 export SESSION_DRIVER=array
 export QUEUE_CONNECTION=sync
