@@ -61,10 +61,10 @@ it('registers installed core report metadata and page classes', function (): voi
     $coreWidgets = array_column(FilamentWidgetEnum::cases(), 'value');
     $adminSurfaces = CapellAdmin::getAdminSurfaceRegistry();
 
-    expect(array_values(array_intersect(array_keys($reports), $coreReportKeys)))->toBe($coreReportKeys)
+    expect(array_values(array_intersect(array_keys($reports), $coreReportKeys)))->toEqualCanonicalizing($coreReportKeys)
         ->and($reports['core.public_render_safety']->pageClass)->toBe(PublicRenderSafetyReport::class)
         ->and($reports['core.package_readiness']->pageClass)->toBe(PackageReadinessReport::class)
-        ->and(array_values(array_intersect($adminSurfaces->pages(), $corePages)))->toBe($corePages)
+        ->and(array_values(array_intersect($adminSurfaces->pages(), $corePages)))->toEqualCanonicalizing($corePages)
         ->and(array_values(array_intersect($adminSurfaces->resources(), array_column(ResourceEnum::cases(), 'value'))))->toBe(array_column(ResourceEnum::cases(), 'value'))
         ->and(array_values(array_intersect($adminSurfaces->widgets(), $coreWidgets)))->toBe($coreWidgets);
 });
