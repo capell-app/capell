@@ -24,5 +24,5 @@ it('asks for a release that has what Capell uses', function (string $dependency,
             ->and(Semver::satisfies($with, $requirement['constraint']))->toBeTrue($requirement['manifest']);
     }
 })->with([
-    'deleting a page with pages below it' => ['aimeos/laravel-nestedset', '7.2.0', '7.3.0'],
+    'the pages above a page, from the top down' => ['aimeos/laravel-nestedset', '7.3.1', '7.3.2'],
 ]);

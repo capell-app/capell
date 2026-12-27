@@ -8,8 +8,10 @@ the `Update Changelog` workflow.
 ## Unreleased
 
 - The title of a new page starts as a copy of its name. Clicking into it selects the copy in Safari too, so what you type replaces it, as in Chrome and Firefox. A title you typed yourself is left as it is.
-- Capell needs `aimeos/laravel-nestedset` 7.3 or later. Deleting a page with pages below it did not work with an older one.
+- Capell needs `aimeos/laravel-nestedset` 7.3.2 or later. Before 7.3, deleting a page with pages below it did not work. Before 7.3.2, the admin could list the pages above a page in the wrong order.
 - Running the upgrade keeps roles as they are set, with older libraries too.
+- PHP 8.5 is supported: the whole test suite runs on it, as on PHP 8.4. Capell still asks for PHP 8.4 or later. The [compatibility page](docs/operations/compatibility.md) also names the browsers, the memory and what Windows needs.
+- A screen reader reads the logo link in the admin as "Capell", and an address without a type in the addresses of a page as "Default". Neither had a name.
 - The home page of a new site carries the site's name exactly as you typed it. "acme ltd" became "Acme Ltd" and "eBay" became "Ebay" in its title and welcome line. Home pages that exist already keep their title.
 - A Getting started list from an extension, such as Welcome Tour's, stands first on the dashboard while somebody has steps left in it. It had to be added by hand under **More actions**. It goes when the steps are done or the list is hidden.
 - The hosting guide says how much memory PHP needs: 128 MB for the website and the admin with OPcache, 256 MB for commands without OPcache, and 384 MB to install, upgrade or warm up. `capell:doctor` warns when the command line may use too little, and says what to change.

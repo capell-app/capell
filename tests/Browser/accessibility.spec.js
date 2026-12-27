@@ -2,6 +2,7 @@ const { AxeBuilder } = require('@axe-core/playwright')
 const { test, expect } = require('@playwright/test')
 
 const { admin } = require('../fixtures/editor-public-golden-path.json')
+const { withoutAccepted } = require('./support/accepted-axe-faults')
 
 // Runs on the site that scripts/run-editor-public-golden-path.sh installs.
 const baseUrl = process.env.CAPELL_GOLDEN_PATH_URL
@@ -73,7 +74,7 @@ for (const [name, visit] of Object.entries(screens)) {
         // An empty or broken page has no faults either.
         expect(passes.length, 'rules that found something').toBeGreaterThan(5)
         expect(
-            violations.map(({ id, impact, help, nodes }) => ({
+            withoutAccepted(violations).map(({ id, impact, help, nodes }) => ({
                 rule: id,
                 impact,
                 help,

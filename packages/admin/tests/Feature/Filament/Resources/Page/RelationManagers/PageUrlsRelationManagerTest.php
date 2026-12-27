@@ -9,6 +9,8 @@ use Capell\Core\Enums\UrlTypeEnum;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Dom\Element;
+use Dom\HTMLDocument;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\Testing\TestAction;
@@ -54,6 +56,17 @@ it('links to an address only while visitors can open it', function (array $dates
     'a draft' => [fn (): array => ['visible_from' => PagePublishSentinel::draftValue()], true, false],
     'an address that is switched off' => [fn (): array => ['visible_from' => now()->subDay(), 'visible_until' => null], false, false],
 ]);
+
+it('has words on every button in the row of an address without a type', function (): void {
+    $page = Page::factory()->createOne();
+    PageUrl::factory()->page($page)->site($page->site)->createOne(['type' => null]);
+
+    $html = Livewire::test(UrlsRelationManager::class, ['ownerRecord' => $page, 'pageClass' => EditPage::class])->html();
+    $buttons = iterator_to_array(HTMLDocument::createFromString($html, LIBXML_NOERROR)->querySelectorAll('button.fi-ta-col'), false);
+
+    expect($buttons)->not->toBeEmpty()
+        ->and(array_map(static fn (Element $button): string => mb_trim((string) $button->textContent), $buttons))->each->not->toBe('');
+});
 
 it('shows URL guidance when the page has no URLs', function (): void {
     $page = Page::factory()->createOne();

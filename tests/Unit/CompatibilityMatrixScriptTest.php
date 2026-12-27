@@ -85,12 +85,32 @@ it('separates PHP versions Composer allows from the versions CI tests', function
         compatibilityMatrixRun($root);
         $tested = (string) file_get_contents($root . '/docs/operations/compatibility.md');
 
-        expect($untested)->toContain('| PHP 8.4 | Allowed and tested  |')
-            ->and($untested)->toContain('| PHP 8.5 | Allowed, not tested |')
+        expect($untested)->toContain('| PHP 8.4 | Supported and tested |')
+            ->and($untested)->toContain('| PHP 8.5 | Allowed, not tested  |')
             ->and($untested)->not->toContain('PHP 8.3')
             ->and($untested)->toContain('MySQL 8.0, SQLite')
             ->and($untested)->toContain('11 July 2026')
-            ->and($tested)->toContain('| PHP 8.5 | Allowed and tested  |');
+            ->and($tested)->toContain('| PHP 8.5 | Supported and tested |');
+    } finally {
+        compatibilityMatrixDeleteDirectory($root);
+    }
+});
+
+it('counts a PHP version that a workflow hands to the workflow that runs the tests', function (): void {
+    $root = compatibilityMatrixFixture();
+
+    try {
+        file_put_contents($root . '/.github/workflows/other-setups.yml', implode("\n", [
+            'jobs:',
+            '  next-php:',
+            '    uses: ./.github/workflows/tests.yml',
+            '    with:',
+            "      php-version: '8.5'",
+            '',
+        ]));
+        compatibilityMatrixRun($root);
+
+        expect((string) file_get_contents($root . '/docs/operations/compatibility.md'))->toContain('| PHP 8.5 | Supported and tested |');
     } finally {
         compatibilityMatrixDeleteDirectory($root);
     }

@@ -23,6 +23,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
+use Illuminate\Support\HtmlString;
 use Override;
 
 class PageUrlsTable implements TableConfigurator
@@ -59,6 +60,8 @@ class PageUrlsTable implements TableConfigurator
                 LanguageColumn::make('language'),
                 IconColumn::make('type')
                     ->label(__('capell-admin::table.type'))
+                    // The cell is a button that opens the address, so an address without a type needs words too.
+                    ->placeholder(new HtmlString('<span class="fi-sr-only">' . e(__('capell-admin::generic.default')) . '</span>'))
                     ->tooltip(fn (PageUrl $url): ?string => $url->type === null ? null : resolve(EnumPresentationRegistry::class)->label($url->type))
                     ->sortable(),
             ])

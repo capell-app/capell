@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "70ca5c239ff3d2092f2135a619628c3d",
+    "content-hash": "e97d1f004b4d678ef751e9c0e038f92e",
     "packages": [
         {
             "name": "aimeos/laravel-nestedset",

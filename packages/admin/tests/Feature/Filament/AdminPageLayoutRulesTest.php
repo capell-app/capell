@@ -19,6 +19,7 @@ use Capell\Core\Models\Page as PageModel;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Theme;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Dom\HTMLDocument;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Pages\BasePage;
@@ -44,6 +45,14 @@ function topLevelHeaderButtons(Page $page): array
         $page->getCachedHeaderActions(),
     ));
 }
+
+it('names the logo that leads to the dashboard', function (): void {
+    $page = HTMLDocument::createFromString((string) $this->get('/admin')->assertOk()->getContent(), LIBXML_NOERROR);
+    $logo = $page->querySelector('.fi-topbar-start > a svg');
+
+    expect($logo?->getAttribute('role'))->toBe('img')
+        ->and($logo?->getAttribute('aria-label'))->toBe('Capell');
+});
 
 it('shows save as the only header button and puts the rest in the More menu on Site edit', function (): void {
     $settings = AdminSettings::instance();

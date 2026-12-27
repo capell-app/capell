@@ -155,6 +155,7 @@ jobs:
           php-version: '8.4'
           extensions: curl, dom, fileinfo, intl, json, libxml, mbstring, phar, simplexml, zip
           tools: composer:v2, pint
+          coverage: none
 
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6

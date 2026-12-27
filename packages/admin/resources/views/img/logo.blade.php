@@ -5,6 +5,8 @@
     version="1.1"
     viewBox="-15 -10 1554 347.03"
     xmlns="http://www.w3.org/2000/svg"
+    role="img"
+    aria-label="Capell"
     style="height: 100%; width: auto"
 >
     <defs>

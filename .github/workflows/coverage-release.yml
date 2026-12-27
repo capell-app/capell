@@ -46,7 +46,7 @@ jobs:
           php-version: ${{ matrix.php }}
           extensions: curl, dom, fileinfo, intl, json, libxml, mbstring, simplexml, zip, pcov
           tools: composer:v2
-          coverage: pcov
+          coverage: pcov # The shards below write the coverage report.
 
       - name: Cache Composer packages
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

@@ -1,7 +1,7 @@
 name: Tests on other setups
 
 # The whole suite on SQLite, with the shards of the Fast PR gate, where pull requests do not look:
-#   - the next PHP version
+#   - PHP 8.5, which Capell supports as well
 #   - the oldest releases composer.json allows, which a site with other packages can end up with
 #   - three random orders of the test files, for one that only passes because of the file before it
 #     (the parallel runner keeps the tests inside one file in their order)

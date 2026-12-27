@@ -10,6 +10,7 @@ use Capell\Admin\Support\AdminRouteProvenance;
 use Capell\Admin\Tests\AdminTestCase;
 use Capell\Core\Support\TableName;
 use Closure;
+use Composer\InstalledVersions;
 use Illuminate\Routing\RouteCollection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
@@ -56,6 +57,10 @@ final class InstalledPanelRuntimeRouteCacheTest extends AdminTestCase
     /** An admin plugin endpoint serving the admin panel's forms, such as the icon picker, stays the panel's once cached. */
     public function test_a_cached_declared_admin_route_runs_the_default_panel_authentication(): void
     {
+        if (version_compare((string) InstalledVersions::getVersion('guava/filament-icon-picker'), '5.0.0', '<')) {
+            $this->markTestSkipped('The icon picker has no address of its own before 5.0.');
+        }
+
         $this->cacheRoutes();
 
         $this->get(route('guava-icon-picker.index'))->assertRedirect('/admin/login');

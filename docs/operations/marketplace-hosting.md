@@ -4,25 +4,25 @@ Capell evaluates the host before a Marketplace package operation starts. The res
 
 ## Capability Tiers
 
-| Tier | Meaning |
-| --- | --- |
-| `Automated` | This node can run Composer and package lifecycle work locally. |
-| `AutomatedViaDeployPublisher` | The release is immutable by design and a registered deployment publisher can apply the Composer change in the build pipeline. |
-| `ManualOnly` | The catalogue and review remain available, but an operator must apply the documented Composer and lifecycle commands. |
-| `Blocked` | A host declared capable of automation is misconfigured, or a required multi-node/queue invariant is unsafe. Fix the reported check before installing. |
+| Tier                          | Meaning                                                                                                                                               |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Automated`                   | This node can run Composer and package lifecycle work locally.                                                                                        |
+| `AutomatedViaDeployPublisher` | The release is immutable by design and a registered deployment publisher can apply the Composer change in the build pipeline.                         |
+| `ManualOnly`                  | The catalogue and review remain available, but an operator must apply the documented Composer and lifecycle commands.                                 |
+| `Blocked`                     | A host declared capable of automation is misconfigured, or a required multi-node/queue invariant is unsafe. Fix the reported check before installing. |
 
 ## Hosting Matrix
 
-| Host shape | Expected tier | Required setup | Remediation |
-| --- | --- | --- | --- |
-| Writable VPS | `Automated` | PHP and Composer binaries, `proc_open`, writable release root, Marketplace queue worker | Run Doctor, then fix the failed check below. |
-| Shared hosting | `Automated` or `ManualOnly` | Writable release plus process execution for automation; otherwise use the manual commands | Do not try to bypass a disabled process API. Use SSH/host tooling or deploy a built release. |
-| Docker | `Automated` | PHP and Composer in the application image, writable mounted release, persistent worker | Keep web and worker containers on the same release and shared cache. Rebuild the image for immutable containers. |
-| Laravel Octane | `Automated` | Normal automated requirements plus runtime refresh and worker restart | Run `php artisan capell:runtime-refresh`, then restart Octane after package changes. |
-| Atomic symlink release | `AutomatedViaDeployPublisher` or `ManualOnly` | Immutable current release, deployment publisher or build-pipeline Composer change | Publish the change into a new release. Never mutate the live symlink target. |
-| Read-only serverless | `AutomatedViaDeployPublisher` or `ManualOnly` | Deployment publisher/build pipeline and external queue/cache services | Install packages during build and deploy the resulting artifact. |
-| Windows | Development: `Automated` where checks pass. Production: best-effort. | Resolvable PHP/Composer executables, process execution, writable paths, worker | Windows is supported for development and best-effort for production. No end-to-end Windows Marketplace lifecycle run has been performed. |
-| No worker | `Automated` with a warning until work proves active, or `Blocked` when the timeout chain is unsafe | A worker for the configured connection and `capell-marketplace` queue | Start the exact command shown by readiness and keep it supervised. |
+| Host shape             | Expected tier                                                                                      | Required setup                                                                            | Remediation                                                                                                                              |
+| ---------------------- | -------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Writable VPS           | `Automated`                                                                                        | PHP and Composer binaries, `proc_open`, writable release root, Marketplace queue worker   | Run Doctor, then fix the failed check below.                                                                                             |
+| Shared hosting         | `Automated` or `ManualOnly`                                                                        | Writable release plus process execution for automation; otherwise use the manual commands | Do not try to bypass a disabled process API. Use SSH/host tooling or deploy a built release.                                             |
+| Docker                 | `Automated`                                                                                        | PHP and Composer in the application image, writable mounted release, persistent worker    | Keep web and worker containers on the same release and shared cache. Rebuild the image for immutable containers.                         |
+| Laravel Octane         | `Automated`                                                                                        | Normal automated requirements plus runtime refresh and worker restart                     | Run `php artisan capell:runtime-refresh`, then restart Octane after package changes.                                                     |
+| Atomic symlink release | `AutomatedViaDeployPublisher` or `ManualOnly`                                                      | Immutable current release, deployment publisher or build-pipeline Composer change         | Publish the change into a new release. Never mutate the live symlink target.                                                             |
+| Read-only serverless   | `AutomatedViaDeployPublisher` or `ManualOnly`                                                      | Deployment publisher/build pipeline and external queue/cache services                     | Install packages during build and deploy the resulting artifact.                                                                         |
+| Windows                | Development: `Automated` where checks pass. Production: best-effort.                               | Resolvable PHP/Composer executables, process execution, writable paths, worker            | Windows is supported for development and best-effort for production. No end-to-end Windows Marketplace lifecycle run has been performed. |
+| No worker              | `Automated` with a warning until work proves active, or `Blocked` when the timeout chain is unsafe | A worker for the configured connection and `capell-marketplace` queue                     | Start the exact command shown by readiness and keep it supervised.                                                                       |
 
 `capell.multi_node` is declared through `CAPELL_MULTI_NODE`; Capell does not detect topology. Set it to `true` on every node in a multi-node installation.
 
@@ -68,7 +68,7 @@ With `CAPELL_SERVER_SIDE_TOOLING` unset or false, deleting an extension package 
 
 <a id="php-memory"></a>
 
-Every extension you install is loaded by each Artisan command and each admin page, so the memory PHP needs grows with their number. These limits are enough with every extension installed:
+Every extension you install is loaded by each Artisan command and each admin page, so the memory PHP needs grows with their number. Capell itself, without extensions, installs and runs with 128 MB. These limits are enough with every extension installed:
 
 | What runs                                  | PHP `memory_limit` |
 | ------------------------------------------ | ------------------ |
