@@ -9,13 +9,12 @@ use Capell\Core\Data\Rendering\RenderHookContext;
 use Capell\Frontend\Contracts\FrontendContextReader;
 
 /** Exposes hydrated data through the hook shared by replaceable theme shells. */
-final readonly class AgentSchemaRenderHook implements RenderHookExtensionInterface
+final class AgentSchemaRenderHook implements RenderHookExtensionInterface
 {
-    public function __construct(private FrontendContextReader $frontend) {}
-
     public function render(RenderHookContext $context): string
     {
-        $data = $this->frontend->renderPayload()->publicPageRenderData?->extensionData('agent');
+        // The hook is made once per process, the context once per page, so the context is asked for here.
+        $data = resolve(FrontendContextReader::class)->renderPayload()->publicPageRenderData?->extensionData('agent');
         if ($data === null) {
             return '';
         }

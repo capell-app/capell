@@ -9,6 +9,7 @@ the `Update Changelog` workflow.
 
 - The home page of a new site carries the site's name exactly as you typed it. "acme ltd" became "Acme Ltd" and "eBay" became "Ebay" in its title and welcome line. Home pages that exist already keep their title.
 - A Getting started list from an extension, such as Welcome Tour's, stands first on the dashboard while somebody has steps left in it. It had to be added by hand under **More actions**. It goes when the steps are done or the list is hidden.
+- Each page prepared in one run stands on its own.
 - The hosting guide says how much memory PHP needs: 128 MB for Core with a few extensions, 256 MB with many.
 - The page editor and the role screens ask fewer questions of the database.
 - Stored pages follow changes made during a Lockdown. Each page is built again on its next visit, so the first visits after a Lockdown take longer.
