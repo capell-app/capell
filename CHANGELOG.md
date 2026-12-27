@@ -7,6 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- Running setup again keeps what is there. Your home page, the names and settings of sites, layouts, content types and themes, dashboard widgets you switched off and permissions you took from a role stay as they are. Setup makes only what is missing and says in one line what it added.
 - The home page of a new site carries the site's name exactly as you typed it. "acme ltd" became "Acme Ltd" and "eBay" became "Ebay" in its title and welcome line. Home pages that exist already keep their title.
 - A Getting started list from an extension, such as Welcome Tour's, stands first on the dashboard while somebody has steps left in it. It had to be added by hand under **More actions**. It goes when the steps are done or the list is hidden.
 - The hosting guide says how much memory PHP needs: 128 MB for Core with a few extensions, 256 MB with many.
