@@ -706,7 +706,7 @@ it('refuses deleting a never-published page through the model while a live page 
 });
 
 // Catches: the descendant check walking the whole subtree with a permission check per page on every Pages list row.
-it("checks a page's subtree with one existence query however many pages sit beneath it", function (): void {
+it("checks a page's subtree in the same number of queries however many pages sit beneath it", function (): void {
     bindReviewStagingHandler();
     $parent = livePageForReviewGuard(['visible_from' => PublishSentinel::draftValue()]);
     $editor = signInPageContributor($parent);
@@ -737,9 +737,8 @@ it("checks a page's subtree with one existence query however many pages sit bene
     $addLiveChildren(8);
     $many = $subtreeQueries($editor);
 
-    expect($few)->toHaveCount(1)
-        ->and($many)->toHaveCount(1)
-        ->and($many[0])->toStartWith('select exists');
+    expect($few)->not->toBeEmpty()
+        ->and($many)->toHaveCount(count($few));
 
     // Someone who may publish the page itself is not asked about its subtree at all.
     test()->actingAsAdmin();

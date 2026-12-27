@@ -5,6 +5,8 @@ declare(strict_types=1);
 use Capell\Admin\Actions\Dashboard\BuildDefaultContentHealthAction;
 use Capell\Admin\Actions\Dashboard\BuildPublishingTrendAction;
 use Capell\Admin\Contracts\CapellFilamentWidgetContract;
+use Capell\Admin\Filament\Widgets\Dashboard\ContentHealthFilamentWidget;
+use Capell\Admin\Filament\Widgets\Dashboard\PublishingTrendChartFilamentWidget;
 
 arch('every admin dashboard action has a handle method')
     ->expect('Capell\Admin\Actions\Dashboard')

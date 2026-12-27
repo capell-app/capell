@@ -617,9 +617,19 @@ test('the badge says where the page stands and never that something is being sav
     assert.doesNotMatch(badge, /x-show|x-text|x-bind/)
 })
 
-test('Preview shows as soon as something is typed, and keeps its place otherwise', () => {
-    const preview = view.slice(view.indexOf('data-page-standing'))
+test('Preview shows as soon as something is typed, and keeps its place otherwise', (t) => {
+    const page = editor(t)
+    // The page has nothing to preview when it opens.
+    const classes = attribute('x-bind:class').replace('@js($hasPreview)', 'false')
+    const isInvisible = () =>
+        new Function('state', '$wire', `with (state) { return (${classes}) }`)(
+            page.state,
+            page.$wire,
+        ).invisible
 
-    assert.match(preview, /'invisible' => ! \$hasPreview/)
-    assert.match(preview, /isNewer \|\| \$wire\.autosavedAt/)
+    assert.equal(isInvisible(), true)
+
+    page.change('Something typed')
+    page.fire('input')
+    assert.equal(isInvisible(), false)
 })

@@ -12,7 +12,7 @@ use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Translation;
 
-it('replicates a page with relations', function (): void {
+it('gives a copied page a name of its own and keeps its site and layout', function (): void {
     $site = Site::factory()->createOne();
     Language::factory()->createOne();
     $page = Page::factory()->createOne([
@@ -25,7 +25,9 @@ it('replicates a page with relations', function (): void {
 
     expect($clone)->toBeInstanceOf(Page::class)
         ->and($clone->id)->not()->toBe($page->id)
-        ->and($clone->name)->toContain('Original');
+        ->and($clone->name)->toBe('Original (2)')
+        ->and($clone->site_id)->toBe($page->site_id)
+        ->and($clone->layout_id)->toBe($page->layout_id);
 });
 
 it('rolls back replicate page translations urls and registered related copies on a late collision', function (): void {

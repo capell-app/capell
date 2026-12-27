@@ -30,6 +30,7 @@ final class PackageOperationRecipientScopeOnlyUser extends Authenticatable
      */
     protected function scopeGlobalAdmins(Builder $query): Builder
     {
-        return $query;
+        // Lets everybody through, so a caller that trusts this scope would write to every user.
+        return $query->whereNotNull('id');
     }
 }

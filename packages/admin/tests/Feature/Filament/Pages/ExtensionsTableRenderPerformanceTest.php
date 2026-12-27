@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Capell\Admin\Actions\Extensions\ResolveExtensionUninstallAvailabilityAction;
 use Capell\Admin\Data\Extensions\ExtensionUninstallAvailabilityData;
 use Capell\Admin\Filament\Pages\ExtensionsPage;
+use Capell\Admin\Filament\Widgets\Extensions\InstalledExtensionsFilamentWidget;
 use Capell\Core\Data\PackageData;
 use Capell\Core\Facades\CapellCore;
 use Livewire\Livewire;
@@ -63,6 +64,9 @@ it('does not resolve uninstall dependency availability while rendering extension
 
     Livewire::test(ExtensionsPage::class)
         ->assertSuccessful();
+
+    Livewire::test(InstalledExtensionsFilamentWidget::class)
+        ->assertCanSeeTableRecords(['vendor/rendered-extension']);
 
     expect($availabilityCalls->count)->toBe(0);
 });
