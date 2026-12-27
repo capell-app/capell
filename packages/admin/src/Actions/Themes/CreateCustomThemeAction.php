@@ -62,7 +62,12 @@ final class CreateCustomThemeAction
                 'default' => $default,
                 'status' => $status,
                 'meta' => [
-                    'editor' => $editorState->metaEditor(),
+                    'editor' => array_map(
+                        static fn (mixed $part): mixed => is_array($part)
+                            ? array_filter($part, static fn (mixed $value): bool => $value !== null)
+                            : $part,
+                        $editorState->metaEditor(),
+                    ),
                 ],
                 'admin' => [
                     'editor' => $adminEditor,

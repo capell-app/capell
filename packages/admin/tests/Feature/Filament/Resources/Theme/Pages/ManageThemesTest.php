@@ -535,7 +535,7 @@ it('theme colors repeater tolerates null form state during action hydration', fu
     $createdTheme = Theme::query()->where('key', $theme->key)->firstOrFail();
 
     expect(data_get($createdTheme->meta, 'colors'))->toBeNull()
-        ->and(data_get($createdTheme->meta, 'editor.brand.primaryColor'))->toBe('#0f766e');
+        ->and(data_get($createdTheme->meta, 'editor.brand', []))->toBe([]);
 });
 
 it('can not create theme without required data', function (): void {
@@ -651,7 +651,7 @@ it('can edit database-backed theme fields from the admin form', function (): voi
                 ->and((bool) $state['default'])->toBeTrue()
                 ->and((bool) $state['status'])->toBeTrue()
                 ->and(data_get($state, 'meta.editor.preset.active'))->toBe('launch')
-                ->and(data_get($state, 'meta.editor.brand.primaryColor'))->toBe('#0f766e')
+                ->and(data_get($state, 'meta.editor.brand.primaryColor'))->toBeNull()
                 ->and(data_get($state, 'meta.editor.assets.paths'))->toBe('/themes/foundation.css')
                 ->and(data_get($state, 'admin.editor.description'))->toBe('Available theme definition.');
 
@@ -662,7 +662,7 @@ it('can edit database-backed theme fields from the admin form', function (): voi
             'key' => 'foundation-edited',
             'meta' => [
                 'editor' => [
-                    'preset' => ['active' => 'launch'],
+                    'preset' => ['active' => 'editorial'],
                     'brand' => [
                         'primaryColor' => '#2563eb',
                         'accentColor' => '#f59e0b',
@@ -699,7 +699,7 @@ it('can edit database-backed theme fields from the admin form', function (): voi
         ->order->toBe(9)
         ->default->toBeFalse()
         ->status->toBeFalse()
-        ->meta->editor->preset->active->toBe('launch')
+        ->meta->editor->preset->active->toBe('editorial')
         ->meta->editor->brand->primaryColor->toBe('#2563eb')
         ->meta->editor->advanced->customCss->toBe('.edited-theme { color: #2563eb; }')
         ->meta->editor->assets->paths->toBe([

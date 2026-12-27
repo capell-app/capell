@@ -10,6 +10,7 @@ use Capell\Admin\Data\Themes\ThemeEditorPreviewData;
 use Capell\Admin\Data\Themes\ThemeEditorStateData;
 use Capell\Admin\Support\Themes\ThemeEditorExtensionRegistry;
 use Capell\Core\ThemeStudio\Assets\ThemeTokenValidator;
+use Capell\Core\ThemeStudio\Data\BrandProfileData;
 use Illuminate\Support\Collection;
 use Illuminate\Support\HtmlString;
 use Lorisleiva\Actions\Concerns\AsFake;
@@ -31,6 +32,8 @@ final class BuildThemeEditorPreviewAction
         $state = $state instanceof ThemeEditorStateData
             ? $state
             : $this->stateFromArray($state);
+        $state = $this->withLookOfTheTheme($state, $context);
+
         $extensions = $context instanceof ThemeEditorContextData
             ? resolve(ThemeEditorExtensionRegistry::class)->forContext($context)
             : collect();
@@ -280,6 +283,27 @@ HTML);
     private function sanitizeCustomCss(string $css): string
     {
         return str_ireplace('</style', '<\\/style', $css);
+    }
+
+    /** What nobody chose is drawn as the theme has it, or as Capell's shared defaults when the theme does not say. */
+    private function withLookOfTheTheme(ThemeEditorStateData $state, ?ThemeEditorContextData $context): ThemeEditorStateData
+    {
+        $preset = $state->preset['active'] ?? null;
+        $own = [
+            ...get_object_vars(new BrandProfileData),
+            ...ResolveThemeOwnLookAction::run($context?->definition, is_string($preset) ? $preset : null),
+        ];
+        $state = clone $state;
+
+        foreach (ResolveChosenThemeLookAction::PARTS as $key => $part) {
+            if ($part === 'brand' && blank($state->brand[$key] ?? null)) {
+                $state->brand[$key] = $own[$key];
+            } elseif ($part === 'surface' && blank($state->surface[$key] ?? null)) {
+                $state->surface[$key] = $own[$key];
+            }
+        }
+
+        return $state;
     }
 
     /**
