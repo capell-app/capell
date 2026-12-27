@@ -553,6 +553,42 @@ CSS);
     }
 });
 
+it('registers the views a package keeps in its modules, so classes used only there are styled', function (bool $hasOwnViews): void {
+    $themeCss = resource_path('css/filament/admin/theme.css');
+    $originalContents = File::exists($themeCss) ? File::get($themeCss) : null;
+    $packagePath = storage_path('framework/testing/capell-tailwind-modules-package');
+
+    File::ensureDirectoryExists(dirname($themeCss));
+    File::ensureDirectoryExists($packagePath . '/resources/modules/gallery/views/components');
+    File::put($packagePath . '/composer.json', json_encode(['name' => 'capell-app/tailwind-modules-package'], JSON_THROW_ON_ERROR));
+    File::put($packagePath . '/resources/modules/gallery/views/components/example.blade.php', '<div class="mt-[13px]"></div>');
+
+    if ($hasOwnViews) {
+        File::ensureDirectoryExists($packagePath . '/resources/views');
+    }
+
+    File::put($themeCss, "@import '../../../../vendor/filament/filament/resources/css/theme.css';\n");
+    CapellCore::registerPackage('capell-app/tailwind-modules-package', type: PackageTypeEnum::Plugin, path: $packagePath);
+
+    try {
+        $registrar = new TailwindSourceRegistrar;
+        $registrar->register(static function (string $message): void {});
+        $written = File::get($themeCss);
+        $registrar->register(static function (string $message): void {});
+
+        $result = StylesheetRuntime::inspect($themeCss, tailwind: true, stylesheets: setupHostStylesheets());
+        $sources = array_map(static fn (array $source): string => $source['base'] . '/' . $source['pattern'], $result['sources']);
+        $modules = array_values(array_filter($sources, static fn (string $source): bool => str_ends_with($source, '/capell-tailwind-modules-package/resources/modules/*/views/**/*.blade.php')));
+
+        expect($modules)->toHaveCount(1)
+            ->and(File::glob(str_replace('/**/', '/*/', $modules[0])))->toHaveCount(1)
+            ->and(File::get($themeCss))->toBe($written);
+    } finally {
+        File::deleteDirectory($packagePath);
+        $originalContents === null ? File::delete($themeCss) : File::put($themeCss, $originalContents);
+    }
+})->with(['with views of its own' => true, 'with modules only' => false]);
+
 function registerInstalledSetupTheme(string $packageName, string $themeKey): void
 {
     CapellCore::registerManifestPackage(CapellManifestData::fromArray([
