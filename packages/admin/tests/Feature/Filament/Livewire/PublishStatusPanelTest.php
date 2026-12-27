@@ -337,14 +337,15 @@ it('ignores a save event belonging to another page', function (): void {
         ->and($component->readiness)->toBe($readiness);
 });
 
-it('leaves out the Last published row when no publication date was recorded', function (bool $expired): void {
+it('leaves out the Live since row when no publication date was recorded', function (bool $expired): void {
     test()->actingAsAdmin();
     $page = Page::factory()->create([
         'visible_from' => null,
         'visible_until' => $expired ? now()->subDay() : null,
     ]);
     $panel = panelFor($page)
-        ->assertDontSee('Last published')
+        ->assertDontSee(__('capell-admin::publish_panel.published_label'))
+        ->assertDontSee(__('capell-admin::publish_panel.published_on'))
         ->assertDontSee('Date not recorded')
         ->assertDontSee('Not published yet');
 
@@ -386,11 +387,32 @@ it('retains the recorded publication date for a dated live page', function (): v
     $page = Page::factory()->create(['visible_from' => $publishedAt, 'visible_until' => null]);
 
     panelFor($page)
-        ->assertSee('Last published')
+        ->assertSee('Live since')
         ->assertSee($publishedAt->translatedFormat('j M Y, H:i'))
         ->assertDontSee('Date not recorded')
         ->assertDontSee('Not published yet');
 });
+
+it('names the date a page went live without calling it the last publication', function (string $locale, bool $expired, string $label): void {
+    test()->actingAsAdmin();
+    app()->setLocale($locale);
+    $page = Page::factory()->create([
+        'visible_from' => now()->subDays(4),
+        'visible_until' => $expired ? now()->subDay() : null,
+    ]);
+
+    $panel = panelFor($page)->assertSee($label)->assertDontSee('Last published');
+
+    // A page that was taken offline is not live since any date.
+    if ($expired) {
+        $panel->assertDontSee(__('capell-admin::publish_panel.published_label'));
+    }
+})->with([
+    'live, English' => ['en', false, 'Live since'],
+    'live, German' => ['de', false, 'Live seit'],
+    'unpublished, English' => ['en', true, 'Published on'],
+    'unpublished, German' => ['de', true, 'Veröffentlicht am'],
+]);
 
 it('shows the workspace row only when the draft handler finds an active saved draft', function (int $draftCount): void {
     test()->actingAsAdmin();
