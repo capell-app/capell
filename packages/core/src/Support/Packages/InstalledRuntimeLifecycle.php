@@ -481,8 +481,13 @@ final class InstalledRuntimeLifecycle
         return $this->running('package:discover');
     }
 
+    /** Only a console process has a running command. */
     private function running(string $command): bool
     {
+        if (! $this->app->runningInConsole()) {
+            return false;
+        }
+
         $arguments = $this->app->make('request')->server('argv', []);
 
         return is_array($arguments) && in_array($command, $arguments, true);

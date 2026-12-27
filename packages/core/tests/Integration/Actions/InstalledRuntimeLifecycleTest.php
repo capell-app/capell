@@ -314,6 +314,24 @@ it('does not activate installed runtime during package discovery', function (): 
     expect($provider->registrations)->toBe(['runtime']);
 });
 
+it('reads the running command only in a console process', function (string $command): void {
+    $provider = app()->register(RuntimeLifecycleFixture::class);
+    CapellCore::markPackageInstalled(RuntimeLifecycleFixture::$packageName);
+    $previous = request()->server('argv');
+    $console = new ReflectionProperty(app(), 'isRunningInConsole');
+    $before = $console->getValue(app());
+    request()->server->set('argv', [$command]);
+    $console->setValue(app(), false);
+
+    try {
+        resolve(InstalledRuntimeLifecycle::class)->refresh();
+        expect($provider->registrations)->toBe(['runtime']);
+    } finally {
+        $console->setValue(app(), $before);
+        request()->server->set('argv', $previous);
+    }
+})->with(['capell:install', 'package:discover']);
+
 it('keeps an extension that was on switched off in the installer until something is installed again', function (): void {
     CapellCore::registerPackage(BootCallbackRuntimeFixture::$packageName, serviceProviderClass: BootCallbackRuntimeFixture::class);
     CapellCore::forcePackageInstalled(BootCallbackRuntimeFixture::$packageName, false);
