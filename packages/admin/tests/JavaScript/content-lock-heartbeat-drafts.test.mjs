@@ -301,6 +301,10 @@ const STORED = {
     name: 'Harbour',
     updated_at: '2026-01-02T10:00:00Z',
     meta: { layout: 'wide', image: [] },
+    gallery: {
+        '0b6f6a52-4f0e-4a53-9d0f-3f1f5f3c1a01': 'harbour.jpg',
+        'f3c1a010-4f0e-4a53-9d0f-0b6f6a523f1f': 'boat.jpg',
+    },
     translations: {
         'record-1': {
             title: 'Harbour',
@@ -333,6 +337,10 @@ const otherWords = {
         const { one, two } = copy.translations['record-1'].content
         copy.translations['record-1'].content = { two, one }
     },
+    'pictures that changed places': (copy) =>
+        (copy.gallery = Object.fromEntries(
+            Object.entries(copy.gallery).reverse(),
+        )),
     'a date a person set': (copy) =>
         (copy.meta.updated_at = '2026-01-02T09:00:00Z'),
 }

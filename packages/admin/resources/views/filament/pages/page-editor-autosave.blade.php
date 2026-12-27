@@ -6,9 +6,11 @@
     or the tab. Nobody hears of it: it is offered when they come back without having saved.
 
     Typing fires an input event. Another choice in a list, a tag or a picture taken away, a format and what TinyMCE types
-    in its own frame do not, so the form is compared with how it was last stored: saved, or kept for this person. That
-    one comparison decides whether there is something to keep and something to preview. A tab that is opened and the
-    empty settings a text editor fills in are no change, as on the server (EditPage::withoutEmptySettings).
+    in its own frame do not. So the form is looked at when it changes and after every answer of the server, and there is
+    something to keep when the server says that its own form is not kept as it stands (EditPage::$isFormKept), or when
+    the form here differs from that one. Nothing about earlier answers is remembered here: a button, a save that is undone
+    and a save in the same request as an autosave each made such a memory wrong. A tab that is opened and the empty
+    settings a text editor fills in are no change, as on the server (EditPage::contentOf).
 
     When a busy database refuses the words, they are only in this window. The server says so in a message, and they are
     tried again a little later. "Saved" is only true for what was typed before it, so that message goes once something
@@ -21,10 +23,10 @@
         isRepeat: false,
         stopListening: null,
         timer: null,
-        stored: null,
-        storedAt: null,
+        asked: null,
         isTyped: false,
         isSending: false,
+        isAnswered: false,
         ignores(event) {
             return event.target.closest?.('.fi-modal, [data-publish-menu]')
         },
@@ -44,8 +46,11 @@
                 return value.map((item) => this.contentOf(item)).filter((item) => item !== null)
             }
 
-            // The order of blocks counts, the order of the settings of one block does not.
-            const isList = Object.values(value).every((item) => item !== null && typeof item === 'object')
+            // The order of blocks and files counts, the order of the settings of one block does not.
+            const isList = Object.entries(value).every(
+                ([key, item]) =>
+                    (item !== null && typeof item === 'object') || /^[0-9a-f-]{36}$/i.test(key),
+            )
             const keys = isList ? Object.keys(value) : Object.keys(value).sort()
             const kept = {}
 
@@ -67,26 +72,58 @@
 
             return Object.keys(kept).length ? kept : []
         },
-        rememberStored() {
-            this.stored = JSON.stringify(this.contentOf($wire.__instance?.canonical?.data))
-            this.storedAt = $wire.autosavedAt
+        formNow() {
+            return JSON.stringify(this.contentOf($wire.data))
         },
         isChanged() {
-            // The server kept the form together with something else it was asked.
-            if ($wire.autosavedAt !== this.storedAt) {
-                this.rememberStored()
-            }
-
-            return JSON.stringify(this.contentOf($wire.data)) !== this.stored
+            return (
+                $wire.isFormKept === false ||
+                this.formNow() !== JSON.stringify(this.contentOf($wire.__instance?.canonical?.data))
+            )
         },
         formChanged() {
             if (this.timer !== null && this.isTyped && ! this.isRepeat) {
                 return
             }
 
-            if (this.isChanged()) {
+            if (! this.isChanged()) {
+                if (this.timer !== null && ! this.isTyped) {
+                    this.forgetChange()
+                }
+            } else if (this.formNow() !== this.asked) {
                 this.saveSoon(3000, false)
-            } else if (this.timer !== null && ! this.isTyped) {
+            }
+        },
+        answered() {
+            this.isSending = false
+
+            // It never came back, so the server refused nothing: the next change or answer has the form kept.
+            if (! this.isAnswered) {
+                this.asked = null
+
+                return
+            }
+
+            if ($wire.wordsAreNotKept) {
+                if (this.timer === null) {
+                    this.saveSoon(15000)
+                }
+
+                return
+            }
+
+            if (this.isChanged()) {
+                // The server was asked to keep exactly this and did not, for example because somebody else is editing.
+                if (this.timer === null && this.formNow() !== this.asked) {
+                    this.saveSoon(3000, false)
+                }
+
+                return
+            }
+
+            this.asked = null
+
+            if (this.timer !== null && ! this.isTyped) {
                 this.forgetChange()
             }
         },
@@ -141,8 +178,6 @@
             this.isNewer = this.isChanged()
         },
         formWasSaved() {
-            this.rememberStored()
-
             if (this.isChanged()) {
                 this.isNewer = true
             } else {
@@ -174,6 +209,7 @@
         },
         save() {
             this.unsaved = true
+            this.asked = this.formNow()
             $wire
                 .autosave()
                 .then(
@@ -192,7 +228,6 @@
     }"
     x-init="
         const page = $el.closest('.fi-page') ?? document
-        rememberStored()
         page.addEventListener('input', (event) => queue(event))
         page.addEventListener('change', (event) => queue(event))
         page.addEventListener('rich-editor-uploaded-file', (event) => queue(event))
@@ -212,11 +247,17 @@
             }
         })
         stopListening = window.Livewire?.interceptMessage?.(({ message, onSend, onSuccess, onFinish }) => {
-            onSuccess(({ onRender }) => onRender(() => closeOldNews()))
+            onSuccess(({ onRender }) => {
+                isAnswered ||= message.component.id === $wire.id
+                onRender(() => closeOldNews())
+            })
 
             if (message.component.id === $wire.id) {
-                onSend(() => (isSending = true))
-                onFinish(() => (isSending = false))
+                onSend(() => {
+                    isSending = true
+                    isAnswered = false
+                })
+                onFinish(() => answered())
             }
         })
     "

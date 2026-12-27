@@ -17,8 +17,8 @@ const CONTENT_LOCK_CONTROL_SELECTOR = [
 const FAILED_CHECKS_BEFORE_LOCK = 2
 
 // The form without what is no change of the person's: empty settings the text editors fill in, the
-// open tab, and the times the page and its languages were last saved. The order of blocks counts,
-// the order of the settings of one block does not. The page editor compares its form in the same
+// open tab, and the times the page and its languages were last saved. The order of blocks and
+// files counts, the order of the settings of one block does not. The page editor compares its form in the same
 // way before it autosaves (page-editor-autosave.blade.php, EditPage::contentOf).
 function contentOf(value, path = []) {
     if (value === null || typeof value !== 'object') return value ?? null
@@ -30,8 +30,11 @@ function contentOf(value, path = []) {
     const isSavedAt = (key) =>
         key === 'updated_at' &&
         (path.length === 0 || (path.length === 2 && path[0] === 'translations'))
-    const isList = Object.values(value).every(
-        (item) => item !== null && typeof item === 'object',
+    // Blocks, rows and files are kept under a key each, in their order.
+    const isList = Object.entries(value).every(
+        ([key, item]) =>
+            (item !== null && typeof item === 'object') ||
+            /^[0-9a-f-]{36}$/i.test(key),
     )
     const keys = isList ? Object.keys(value) : Object.keys(value).sort()
     const kept = {}
@@ -171,8 +174,20 @@ export default function capellContentLockHeartbeat(config) {
                     const autosavedAt = this.$wire.autosavedAt
                     const hash = this.dataHash()
                     succeed(() => {
-                        if (this.$wire.autosavedAt !== autosavedAt)
-                            this.markAutosaved(hash)
+                        const { isFormKept } = this.$wire
+                        // The page editor's server says whether it holds its form as it stands. An editor
+                        // that does not say so only shows when it last kept something.
+                        if (isFormKept === undefined) {
+                            if (this.$wire.autosavedAt !== autosavedAt)
+                                this.markAutosaved(hash)
+                        } else if (isFormKept)
+                            this.markAutosaved(
+                                this.dataHash(
+                                    this.clone(
+                                        this.$wire.__instance.canonical.data,
+                                    ),
+                                ),
+                            )
                         this.queueLocalDraft()
                         this.heartbeat()
                     })
@@ -836,6 +851,7 @@ export default function capellContentLockHeartbeat(config) {
 
         // The server now holds these words, so the browser's copy of them is not offered again.
         markAutosaved(hash) {
+            if (this.autosavedHash === hash && !this.restoredDraft) return
             this.autosavedHash = hash
             if (this.dataHash() === hash) this.persistLocalDraft()
             if (this.restoredDraft) {

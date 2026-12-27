@@ -46,6 +46,7 @@ const editor = (t, { framed = false, form = { text: 'Published' } } = {}) => {
         id: 'editor',
         data: structuredClone(form),
         autosavedAt: null,
+        isFormKept: true,
         saves: 0,
         __instance: { canonical: { data: structuredClone(form) } },
         autosave() {
@@ -71,16 +72,29 @@ const editor = (t, { framed = false, form = { text: 'Published' } } = {}) => {
         scope(state, $wire, { closest: () => page }, page, $event, code)
     run(attribute('x-init'))
 
+    // What the server has stored or kept, and what it says of its own form in every answer.
+    let kept = JSON.stringify(form)
+    const holds = (data) => {
+        $wire.__instance.canonical.data = data
+        $wire.isFormKept = JSON.stringify(data) === kept
+    }
+
     return {
         $wire,
         state,
         closed,
         send: () => sent(),
-        finish: () => finished(),
+        finish: () => {
+            answered({ onRender: (callback) => callback() })
+            finished()
+        },
+        /** The request never comes back, for example because the connection is gone. */
+        fail: () => finished(),
         answer: () => answered?.({ onRender: (callback) => callback() }),
         published(words, id) {
             const earlier = $wire.publishedMessageId ?? null
-            $wire.__instance.canonical.data = words
+            kept = JSON.stringify(words)
+            holds(words)
             $wire.publishedMessageId = id
             watchers.publishedMessageId(id, earlier)
             run(attribute('x-on:page-editor-saved.window'))
@@ -90,14 +104,29 @@ const editor = (t, { framed = false, form = { text: 'Published' } } = {}) => {
         datesChanged: () => run(attribute('x-on:page-editor-saved.window')),
         /** The server answers with a form it changed itself, such as a picture that a button took out. */
         changedByServer(data) {
-            $wire.__instance.canonical.data = data
+            sent()
+            holds(data)
             $wire.data = structuredClone(data)
             watchers.data()
+            answered({ onRender() {} })
+            finished()
+        },
+        /** The server got the form as it is here, and could not keep it. */
+        refusedByServer(data) {
+            sent()
+            holds(data)
+            answered({ onRender() {} })
+            finished()
         },
         /** The server kept the form as it was sent, together with something else. */
         keptByServer(data) {
-            $wire.__instance.canonical.data = data
+            sent()
+            kept = JSON.stringify(data)
+            holds(data)
+            // It counts in seconds, so two answers can bear the same time.
             $wire.autosavedAt = '2026-12-27T03:00:00+00:00'
+            answered({ onRender() {} })
+            finished()
         },
         set(data) {
             $wire.data = data
@@ -254,6 +283,88 @@ test('what the server kept already is not sent again', (t) => {
     assert.equal(page.$wire.saves, 1)
 })
 
+for (const [name, change] of Object.entries({
+    'taken away': ({ a }) => ({ a }),
+    moved: ({ a, b }) => ({ b, a }),
+    added: ({ a, b }) => ({ a, b, c: { type: 'text' } }),
+})) {
+    test(`a block ${name} with a button is kept too, once words were kept before it`, (t) => {
+        const blocks = { a: { type: 'text' }, b: { type: 'text', data: {} } }
+        const page = editor(t, { form: { text: 'Published', blocks } })
+        page.$wire.data = { text: 'Typed', blocks }
+        page.fire('input')
+        page.wait()
+        page.keptByServer({ text: 'Typed', blocks })
+        assert.equal(page.$wire.saves, 1)
+
+        const changed = { text: 'Typed', blocks: change(blocks) }
+        page.changedByServer(changed)
+        assert.equal(page.state.isNewer, true)
+        page.wait()
+        assert.equal(page.$wire.saves, 2)
+
+        page.keptByServer(changed)
+        page.wait()
+        assert.equal(page.$wire.saves, 2)
+    })
+}
+
+test('what a button changed is kept after a save that was undone', (t) => {
+    const page = editor(t, { form: { tags: ['a'] } })
+    page.changedByServer({ tags: [] })
+    page.send()
+    page.state.forgetChange()
+    // The answer changes nothing in the form and says that it is stored nowhere.
+    page.finish()
+    page.wait()
+    assert.equal(page.$wire.saves, 1)
+})
+
+test('a change whose autosave got lost on its way is kept with the next answer', (t) => {
+    const page = editor(t, { form: { tags: ['a'] } })
+    page.set({ tags: [] })
+    page.wait()
+    page.send()
+    page.fail()
+    page.wait()
+    assert.equal(page.$wire.saves, 1)
+
+    page.send()
+    page.finish()
+    page.wait()
+    assert.equal(page.$wire.saves, 2)
+})
+
+test('a form the server does not keep is not sent over and over', (t) => {
+    const page = editor(t, { form: { tags: ['a'] } })
+    page.set({ tags: [] })
+    page.wait()
+    assert.equal(page.$wire.saves, 1)
+    page.refusedByServer({ tags: [] })
+    page.wait()
+    page.wait()
+    assert.equal(page.$wire.saves, 1)
+
+    // The next change is, and so is the same one after a colleague lets go of the page.
+    page.set({ tags: ['b'] })
+    page.wait()
+    assert.equal(page.$wire.saves, 2)
+    page.state.unsaved = true
+    page.free()
+    assert.equal(page.$wire.saves, 3)
+})
+
+test('a change taken back while it was saved is kept', (t) => {
+    const page = editor(t, { form: { tags: ['a'] } })
+    page.set({ tags: [] })
+    page.send()
+    page.set({ tags: ['a'] })
+    page.published({ tags: [] }, 'first')
+    page.finish()
+    page.wait()
+    assert.equal(page.$wire.saves, 1)
+})
+
 test('a change that was saved before it was kept does not become a draft', (t) => {
     const page = editor(t, { form: { tags: ['a'] } })
     page.set({ tags: [] })
@@ -319,6 +430,19 @@ test('blocks in another order are a change', (t) => {
     ]
     const page = editor(t, { form: { blocks: { a, b } } })
     page.set({ blocks: { b, a } })
+    page.wait()
+    assert.equal(page.$wire.saves, 1)
+})
+
+test('pictures in another order are a change', (t) => {
+    const [a, b] = [
+        '0b6f6a52-4f0e-4a53-9d0f-3f1f5f3c1a01',
+        'f3c1a010-4f0e-4a53-9d0f-0b6f6a523f1f',
+    ]
+    const page = editor(t, {
+        form: { gallery: { [a]: 'a.jpg', [b]: 'b.jpg' } },
+    })
+    page.set({ gallery: { [b]: 'b.jpg', [a]: 'a.jpg' } })
     page.wait()
     assert.equal(page.$wire.saves, 1)
 })

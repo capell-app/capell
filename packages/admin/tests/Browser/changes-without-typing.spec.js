@@ -67,16 +67,15 @@ function callsOf(request) {
     }
 }
 
-test('a picture taken out of a page is kept without any typing, and not once it was saved, whichever runs first', async ({
-    page,
-}) => {
+/** Creates a page with a name of its own, and returns what the tests do with it. */
+async function newPage(page) {
     test.setTimeout(180_000)
     page.setDefaultTimeout(30_000)
     expect(baseUrl, 'CAPELL_GOLDEN_PATH_URL must be set').toBeTruthy()
 
-    let questions = 0
+    const asked = { questions: 0 }
     page.on('dialog', async (dialog) => {
-        questions++
+        asked.questions++
         await dialog.accept()
     })
     await signIn(page)
@@ -98,10 +97,10 @@ test('a picture taken out of a page is kept without any typing, and not once it 
     const offer = page.getByText('You have unsaved changes from')
     const browserOffer = page.getByText('Unsaved changes from this browser')
     const reopenWithoutOffer = async () => {
-        questions = 0
+        asked.questions = 0
         await page.reload()
         await ready(page)
-        expect(questions).toBe(0)
+        expect(asked.questions).toBe(0)
         await expect(page.getByLabel('Page title').first()).toBeVisible()
         await expect(offer).toHaveCount(0)
         await expect(browserOffer).toBeHidden()
@@ -121,6 +120,15 @@ test('a picture taken out of a page is kept without any typing, and not once it 
         await reopenWithoutOffer()
         await expect(remove).toBeVisible()
     }
+
+    return { addPicture, asked, offer, remove, reopenWithoutOffer }
+}
+
+test('a picture taken out of a page is kept without any typing, and not once it was saved, whichever runs first', async ({
+    page,
+}) => {
+    const { addPicture, asked, offer, remove, reopenWithoutOffer } =
+        await newPage(page)
 
     // Nothing was changed since the page was created.
     await reopenWithoutOffer()
@@ -173,19 +181,19 @@ test('a picture taken out of a page is kept without any typing, and not once it 
         await route.continue()
     }
     await page.route(/livewire.*update/, slowAutosave)
-    const asked = page.waitForRequest((request) =>
+    const sent = page.waitForRequest((request) =>
         callsOf(request).includes('autosave'),
     )
     await remove.click()
     await expect(remove).toHaveCount(0)
-    await asked
+    await sent
     await saveDraft(page)
     await page.unroute(/livewire.*update/, slowAutosave)
     await reopenWithoutOffer()
 
     // Left without saving.
     await addPicture()
-    questions = 0
+    asked.questions = 0
     const kept = page.waitForResponse((response) =>
         isAutosave(response.request()),
     )
@@ -195,6 +203,38 @@ test('a picture taken out of a page is kept without any typing, and not once it 
 
     await page.reload()
     await ready(page)
-    expect(questions).toBe(1)
+    expect(asked.questions).toBe(1)
     await expect(offer).toBeVisible()
+})
+
+test('a picture taken out after words were kept is kept too', async ({
+    page,
+}) => {
+    const { addPicture, remove, reopenWithoutOffer } = await newPage(page)
+    // The message that the page was created goes, so the next one is about the picture.
+    await reopenWithoutOffer()
+    await addPicture()
+
+    const autosaved = () =>
+        page.waitForResponse((response) => isAutosave(response.request()))
+    const wordsKept = autosaved()
+    const title = page.getByLabel('Page title', { exact: true }).first()
+    await title.click()
+    await page.keyboard.press('End')
+    await page.keyboard.insertText(' at dusk')
+    expect((await wordsKept).ok()).toBe(true)
+    await remove.click()
+    await expect(remove).toHaveCount(0)
+    // Leaving the title sent its words once more. Only what is asked from here on has the picture taken out.
+    expect((await autosaved()).ok()).toBe(true)
+
+    await page.reload()
+    await ready(page)
+    await expect(remove).toBeVisible()
+    await page
+        .locator('[data-unsaved-changes]')
+        .getByRole('button', { name: 'Restore', exact: true })
+        .click()
+    await expect(title).toHaveValue(/ at dusk$/)
+    await expect(remove).toHaveCount(0)
 })

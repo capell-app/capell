@@ -280,6 +280,37 @@ it('takes a photo out of a draft again', function (): void {
     expect($page->refresh()->getMedia('image'))->toHaveCount(0);
 });
 
+it('tells the browser that a photo taken out after the words were kept is not kept yet', function (): void {
+    $page = draftPhotoPage();
+    $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->assertSet('isFormKept', true);
+    $key = addPhoto($editor);
+    $editor->set('data.name', 'Typed')->assertSet('isFormKept', true);
+
+    $editor->call('callSchemaComponentMethod', 'form.image', 'deleteUploadedFile', ['fileKey' => $key])
+        ->assertSet('isFormKept', false)
+        ->call('autosave')
+        ->assertSet('isFormKept', true);
+
+    expect(KeptPageForms::sole()['image'])->toBe([]);
+
+    $editor->call('saveAndPublish')->assertHasNoErrors()->assertSet('isFormKept', true);
+});
+
+it('says that a photo taken out in the same request as typed words is not kept yet', function (): void {
+    $page = draftPhotoPage();
+    $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
+    $key = addPhoto($editor);
+
+    // The words are kept as they arrive, and the button changes the form after that.
+    $editor->update(
+        calls: [['method' => 'callSchemaComponentMethod', 'params' => ['form.image', 'deleteUploadedFile', ['fileKey' => $key]], 'path' => '']],
+        updates: ['data.name' => 'Typed'],
+    )->assertSet('isFormKept', false);
+
+    $editor->call('autosave')->assertSet('isFormKept', true);
+    expect(KeptPageForms::sole())->toMatchArray(['name' => 'Typed', 'image' => []]);
+});
+
 it('keeps one copy of a photo however often the draft is saved, and deletes it once no draft uses it', function (): void {
     $page = draftPhotoPage();
     $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
