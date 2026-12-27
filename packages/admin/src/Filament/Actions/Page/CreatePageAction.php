@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace Capell\Admin\Filament\Actions\Page;
 
 use Capell\Admin\Actions\Pages\ResolvePageCreationSiteAction;
+use Capell\Admin\Actions\Pages\ResolvePageEditorProviderAction;
 use Capell\Admin\Actions\Pages\ResolvePageJourneyLanguageAction;
 use Capell\Admin\Actions\Pages\ValidatePageAuthoringAction;
 use Capell\Admin\Data\Configurators\ConfiguratorContextData;
 use Capell\Admin\Enums\ConfiguratorTypeEnum;
 use Capell\Admin\Enums\ResourceEnum;
+use Capell\Admin\Enums\SaveButtonEnum;
 use Capell\Admin\Filament\Actions\CreateAction;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Support\AdminSurfaceLookup;
@@ -18,6 +20,7 @@ use Capell\Admin\Support\Pages\PagePublishSentinel;
 use Capell\Core\Actions\GetEditPageResourceUrlAction;
 use Capell\Core\Actions\PageSavedAction;
 use Capell\Core\Contracts\Pageable;
+use Capell\Core\Models\Page as PageModel;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Capell\Core\Support\Slug\SlugGenerator;
@@ -41,13 +44,14 @@ class CreatePageAction extends CreateAction
         parent::setUp();
 
         $this->slideOver()
+            ->createAnother(false)
             ->databaseTransaction()
             ->modalWidth(Width::ScreenLarge)
             ->modalHeading(__('capell-admin::button.new_page'))
             // Someone whose new page needs review can only save it as a draft; see NewPageReview.
             ->modalSubmitActionLabel(fn (self $action): string => $action->newPageNeedsReview()
-                ? __('capell-admin::button.save_as_draft')
-                : __('capell-admin::button.save_and_publish'))
+                ? SaveButtonEnum::SaveDraft->getLabel()
+                : SaveButtonEnum::Publish->getLabel())
             ->schema(function (Schema $schema, self $action): Schema {
                 /** @var class-string<PageResource> $resource */
                 $resource = $action->getResource();
@@ -63,9 +67,7 @@ class CreatePageAction extends CreateAction
             })
             ->extraModalFooterActions(fn (self $action): array => $action->newPageNeedsReview() ? [] : [
                 $action->makeModalSubmitAction('saveAsDraft', arguments: ['draft' => true])
-                    ->label(__('capell-admin::button.save_as_draft'))
-                    ->tooltip(__('capell-admin::button.save_as_draft_tooltip'))
-                    ->icon('heroicon-o-document-text')
+                    ->label(SaveButtonEnum::SaveDraft->getLabel())
                     ->color('gray'),
             ])
             ->successNotification(function (Model $record, self $action): Notification {
@@ -73,7 +75,7 @@ class CreatePageAction extends CreateAction
 
                 if (($arguments['draft'] ?? false) === true || $this->isDraft($record)) {
                     return Notification::make()
-                        ->title(__('capell-admin::message.saved_as_draft'))
+                        ->title(__('capell-admin::page_saving.draft_saved'))
                         ->success();
                 }
 
@@ -81,21 +83,9 @@ class CreatePageAction extends CreateAction
                     ->title(__('filament-actions::create.single.notifications.created.title'))
                     ->success();
             })
-            ->successRedirectUrl(fn (Pageable $record): ?string => GetEditPageResourceUrlAction::run($record))
-            ->preserveFormDataWhenCreatingAnother(
-                /**
-                 * @param  array<string, mixed>  $data
-                 * @return array<string, mixed>
-                 */
-                function (self $action, array $data): array {
-                    /** @var class-string<PageResource> $resource */
-                    $resource = $action->getResource();
-
-                    $group = $resource::getResourceName();
-
-                    return $this->defaultFormData($group, []);
-                },
-            )
+            ->successRedirectUrl(fn (Pageable $record): ?string => $record instanceof PageModel
+                ? resolve(ResolvePageEditorProviderAction::class)->urlAfterCreating($record)
+                : GetEditPageResourceUrlAction::run($record))
             ->mountUsing(function (Schema $schema, self $action): void {
                 /** @var class-string<PageResource> $resource */
                 $resource = $action->getResource();

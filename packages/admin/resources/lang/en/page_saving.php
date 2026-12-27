@@ -24,9 +24,51 @@ return [
     'comes_down' => 'Comes down :date',
     'draft_by' => 'Draft by :name, :time',
     'someone' => 'somebody',
+    'discard' => 'Discard',
+    'see_live' => 'See the live page',
+    'change' => 'Change',
+    'cancel' => 'Cancel',
     'today_at' => 'today :time',
     'yesterday_at' => 'yesterday :time',
     'date_at' => ':date, :time',
     'date_format' => 'j F',
     'date_format_year' => 'j F Y',
+
+    // Schedule.
+    'goes_live_on' => 'Goes live on',
+    'comes_down_on' => 'Comes down on',
+    'optional' => 'You can leave this empty.',
+    'comes_down_first' => 'Choose a time after the page goes live.',
+    'choose_a_date' => 'Choose at least one date.',
+    'cancel_schedule_title' => 'Cancel these dates?',
+    'cancel_schedule_body' => 'The page stays as it is now until you publish or unpublish it.',
+    'scheduled' => 'The dates are set',
+    'cancel_schedule' => 'Cancel the dates',
+    'schedule_cancelled' => 'The dates are cancelled',
+    'live_changed_before_schedule' => 'The live page changed after this draft was started: :changes. Publish the draft yourself, so that you can see what it replaces.',
+
+    // What a save, a discard or a date did.
+    'saved_live' => 'Saved. Visitors see your changes now.',
+    'draft_saved' => 'Draft saved. Visitors do not see it.',
+    'unpublish_body' => 'Visitors will no longer see this page.',
+    'discard_title' => 'Discard the draft?',
+    'discard_body' => 'The draft is deleted for everybody. The live page stays as it is.',
+    'discard_body_not_live' => 'The draft is deleted for everybody. The page goes back to how it was last saved.',
+    'discarded' => 'The draft was discarded',
+    'draft_not_shown' => 'This form cannot show the draft of this page, so it was not saved. Discard the draft first.',
+
+    // Unsaved work.
+    'unsaved' => 'You have unsaved changes from :time',
+    'restore' => 'Restore',
+    'restore_body' => 'They take the place of what is in the form now.',
+    'unsaved_discard_body' => 'They are deleted. You cannot undo this.',
+
+    // A draft that was to go live by itself.
+    'schedule_stopped_title' => '":page" does not go live by itself any more',
+    'schedule_stopped_edited' => ':name changed the draft and may not publish it. Look at it and choose a new date, or publish it.',
+    'schedule_stopped_failed' => 'The draft did not go live at its time. The live page is as it was, and the draft is kept. :reason',
+    'schedule_not_live' => 'The page was not live any more.',
+    'schedule_nobody' => 'The person who chose the date may not publish it any more.',
+    'schedule_problem' => 'Something went wrong. Open the draft and publish it.',
+    'open_page' => 'Open the page',
 ];

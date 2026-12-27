@@ -150,7 +150,7 @@ Schema hooks are not the right extension point for every admin change.
 
 | Need                                                        | Use                                                                                        |
 | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| Page preview action group                                   | `PagePreviewActionExtender`.                                                               |
+| Preview badge beside the page's status                      | `PagePreviewActionExtender`.                                                               |
 | Page/site/resource header action                            | `PageHeaderActionExtender`, `SiteHeaderActionExtender`, or `ResourceHeaderActionExtender`. |
 | Page title/slug field action or after-label schema          | `PageTitleWithSlugInputExtender`.                                                          |
 | Page table columns, filters, bulk actions, or query changes | `PageTableExtender`.                                                                       |

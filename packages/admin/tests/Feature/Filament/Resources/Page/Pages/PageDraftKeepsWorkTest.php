@@ -6,6 +6,7 @@ use Capell\Admin\Filament\Resources\Pages\Pages\CreatePage;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Tests\Feature\Filament\Resources\Page\Pages\Fixtures\EditPageSubclass;
 use Capell\Admin\Tests\Feature\Filament\Resources\Page\Pages\Fixtures\EditPageWithPluginEditor;
+use Capell\Admin\Tests\Support\KeptPageForms;
 use Capell\Core\Actions\EditorScratchDrafts\PruneEditorScratchDraftsAction;
 use Capell\Core\Enums\ContentStructure;
 use Capell\Core\Models\Blueprint;
@@ -13,7 +14,6 @@ use Capell\Core\Models\ContentLock;
 use Capell\Core\Models\EditorScratchDraft;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
-use Capell\Core\Models\PageDraft;
 use Capell\Core\Models\Translation;
 use Capell\Core\Support\EditorScratchDrafts\EditorDraftImages;
 use Capell\Tests\Fixtures\Models\User;
@@ -113,26 +113,26 @@ it('autosaves, warns before leaving and reopens on the draft in an editor that e
 
     expect($page->refresh()->name)->not->toBe('Typed in a subclass');
 
-    Livewire::test(EditPageSubclass::class, ['record' => $page->getRouteKey()])
-        ->assertSet('data.name', 'Typed in a subclass')
-        ->assertSeeHtml('capell-admin-page-scratch-draft-panel');
+    KeptPageForms::reopen(EditPageSubclass::class, $page)
+        ->assertSet('data.name', 'Typed in a subclass');
+    Livewire::test(EditPageSubclass::class, ['record' => $page->getRouteKey()])->assertSeeHtml('capell-admin-page-scratch-draft-panel');
 });
 
-it('asks about an older draft of a record that records no versions when its text was saved since', function (): void {
+it('warns whoever restores older words of a record that records no versions when its text was saved since', function (): void {
     // Articles and events record none, so the draft would quietly replace a colleague's newer text.
     [$page, $translation] = draftImagePage();
     Livewire::test(EditPageSubclass::class, ['record' => $page->getRouteKey()])->set('data.name', 'My draft')
         ->assertSet('pageVersionOpen', 0);
 
-    Livewire::test(EditPageSubclass::class, ['record' => $page->getRouteKey()])->assertSet('autosaveIsStale', false);
+    KeptPageForms::reopen(EditPageSubclass::class, $page)->assertNotNotified(__('capell-admin::scratch_drafts.restored_older'));
 
     $this->travel(5)->minutes();
     DB::table($translation->getTable())->where('id', $translation->getKey())->update(['title' => 'Text a colleague saved', 'updated_at' => now(), 'updated_by' => User::factory()->createOne()->getKey()]);
 
-    Livewire::test(EditPageSubclass::class, ['record' => $page->getRouteKey()])->assertSet('autosaveIsStale', true);
+    KeptPageForms::reopen(EditPageSubclass::class, $page)->assertNotified(__('capell-admin::scratch_drafts.restored_older'));
 });
 
-it('asks about a draft typed after someone else saved the record it was opened on', function (): void {
+it('warns whoever restores words typed after someone else saved the record they were opened on', function (): void {
     // The editor was left open, so what is typed is newer than the save but starts from the older text.
     [$page, $translation] = draftImagePage();
     $leftOpen = Livewire::test(EditPageSubclass::class, ['record' => $page->getRouteKey()]);
@@ -147,9 +147,8 @@ it('asks about a draft typed after someone else saved the record it was opened o
     $this->travel(5)->minutes();
     $leftOpen->set('data.name', 'Typed later')->assertSet('pageVersionOpen', 0);
 
-    Livewire::test(EditPageSubclass::class, ['record' => $page->getRouteKey()])
-        ->assertSet('autosaveIsStale', true)
-        ->assertNotSet('data.name', 'Typed later');
+    Livewire::test(EditPageSubclass::class, ['record' => $page->getRouteKey()])->assertNotSet('data.name', 'Typed later');
+    KeptPageForms::reopen(EditPageSubclass::class, $page)->assertNotified(__('capell-admin::scratch_drafts.restored_older'));
 
     expect($translation->refresh()->content)->toContain('Text a colleague saved');
 });
@@ -160,31 +159,26 @@ it('prints the autosave timer once in the page editor itself', function (): void
     expect(substr_count(Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->html(), 'data-page-editor-autosave'))->toBe(1);
 });
 
-it('says that a draft was saved in the badge beside the name, never among the buttons, so that Publish keeps its place', function (): void {
+it('says where the page stands beside its name, never among the buttons, so that Save keeps its place', function (): void {
     [$page] = draftImagePage();
     $html = str(Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->html());
     $buttons = $html->after('fi-header-actions-ctn')->before('</header>')->toString();
 
     expect($html->after('fi-header-heading')->before('fi-header-actions-ctn')->toString())->toContain('data-page-editor-autosave')
-        ->and($buttons)->toContain(__('capell-admin::button.publish'), __('capell-admin::button.more'))
+        ->and($buttons)->toContain('Save')
         ->not->toContain('data-page-editor-autosave');
 });
 
-it('shows the notice above the form for a draft that was there, not for the one somebody is typing', function (): void {
+it('says nothing about words that are kept while somebody types, and never calls them a draft', function (): void {
     [$page] = draftImagePage();
-    $typing = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
         ->set('data.name', 'Typed now')
         ->call('autosave')
-        ->assertDontSee(__('capell-admin::page_drafts.notice_title'));
+        ->assertDontSee('You have changes that are not live');
 
-    expect($typing->get('autosavedAt'))->not->toBeNull();
-
-    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+    KeptPageForms::reopen(EditPage::class, $page)
         ->assertSet('data.name', 'Typed now')
-        ->assertSee(__('capell-admin::page_drafts.notice_title'))
-        ->set('data.name', 'Typed after opening it')
-        ->call('autosave')
-        ->assertSee(__('capell-admin::page_drafts.notice_title'));
+        ->assertDontSee('You have changes that are not live');
 });
 
 it('keeps an image added to the text through the draft, publishes it at a permanent address and leaves no copy behind', function (): void {
@@ -198,7 +192,7 @@ it('keeps an image added to the text through the draft, publishes it at a perman
     // The open form still holds the upload, so the cursor does not move while someone types.
     expect(imagesInDocument(data_get($editor->instance(), $path))[0]['id'])->toBe($key);
 
-    $reopened = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
+    $reopened = KeptPageForms::reopen(EditPage::class, $page);
     $image = imagesInDocument(data_get($reopened->instance(), $path))[0];
     $copy = $image['id'];
 
@@ -232,10 +226,10 @@ it('starts no draft when the text editor sends an image back unchanged, and does
     expect($attributes['alt'])->toBe('A red door');
 
     $editor->set($path, ['title' => null, 'width' => null, 'height' => null, ...array_reverse($attributes)]);
-    expect(PageDraft::query()->count())->toBe(0);
+    expect(EditorScratchDraft::query()->count())->toBe(0);
 
     $editor->set($path, [...$attributes, 'alt' => 'A blue door']);
-    expect(PageDraft::query()->count())->toBe(1);
+    expect(EditorScratchDraft::query()->count())->toBe(1);
 });
 
 it('starts no draft when the text editor sends an imported table and list back with their usual settings', function (): void {
@@ -254,11 +248,11 @@ it('starts no draft when the text editor sends an imported table and list back w
         '.content.2.attrs' => ['start' => 1, 'type' => null, ...$empty],
     ] as $block => $settings) {
         $editor->set($path . $block, $settings);
-        expect(PageDraft::query()->count())->toBe(0, $block);
+        expect(EditorScratchDraft::query()->count())->toBe(0, $block);
     }
 
     $editor->set($path . '.content.0.content.0.content.0.content.0.content.0.text', 'Roll');
-    expect(PageDraft::query()->count())->toBe(1);
+    expect(EditorScratchDraft::query()->count())->toBe(1);
 });
 
 it('starts no draft when the text editor sends an empty cell back without its empty list of words', function (): void {
@@ -270,10 +264,10 @@ it('starts no draft when the text editor sends an empty cell back without its em
 
     // What the browser sends for a key its own copy of the text no longer has.
     $editor->set($paragraph . '.content', '__rm__');
-    expect(PageDraft::query()->count())->toBe(0);
+    expect(EditorScratchDraft::query()->count())->toBe(0);
 
     $editor->set($paragraph . '.content', [['type' => 'text', 'text' => 'Roll']]);
-    expect(PageDraft::query()->count())->toBe(1);
+    expect(EditorScratchDraft::query()->count())->toBe(1);
 });
 
 it('keeps an edit that reaches the server together with an image sent back unchanged', function (): void {
@@ -287,7 +281,7 @@ it('keeps an edit that reaches the server together with an image sent back uncha
         $path => ['title' => null, ...data_get($editor->instance(), $path)],
     ]);
 
-    expect(data_get(PageDraft::query()->sole()->part('form'), 'name'))->toBe('Typed name');
+    expect(data_get(KeptPageForms::sole(), 'name'))->toBe('Typed name');
 });
 
 it('keeps an image inside a content block through the draft', function (): void {
@@ -298,7 +292,7 @@ it('keeps an image inside a content block through the draft', function (): void 
     addImageToText($editor, sprintf('%s.%s.data.content', contentPath($translation), $block));
     $editor->call('autosave');
 
-    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->call('saveAndPublish')->assertHasNoErrors();
+    KeptPageForms::reopen(EditPage::class, $page)->call('saveAndPublish')->assertHasNoErrors();
 
     $published = imagesInText($translation->refresh()->content);
 
@@ -341,7 +335,7 @@ it('deletes the copies of a discarded draft, and keeps those a draft still uses'
     PruneEditorScratchDraftsAction::run();
     Storage::disk('public')->assertExists($copy);
 
-    PageDraft::query()->delete();
+    EditorScratchDraft::query()->delete();
     PruneEditorScratchDraftsAction::run();
     Storage::disk('public')->assertMissing($copy);
 });
@@ -354,7 +348,7 @@ it('refuses to publish an image it no longer has, and names it', function (): vo
     $editor->call('autosave');
     Storage::disk('public')->deleteDirectory(EditorDraftImages::DIRECTORY);
 
-    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+    KeptPageForms::reopen(EditPage::class, $page)
         ->call('saveAndPublish')
         ->assertHasErrors([$path])
         ->assertSee('This image was not kept: A red door. Add it again or delete it, then save.');
@@ -366,7 +360,7 @@ it('publishes a picture that a colleague added to the shared draft', function ()
     [$page, $translation] = draftImagePage();
     $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
     addImageToText($editor, contentPath($translation));
-    $editor->call('autosave');
+    $editor->callAction('saveDraft');
 
     ContentLock::query()->delete();
     test()->actingAs(test()->createUserWithRole('super_admin', ['name' => 'Sam']));
@@ -413,7 +407,7 @@ it('keeps no copy for an editor that could not publish it', function (): void {
 
     $key = addImageToText($editor, 'data.meta.plugin_text');
 
-    $payload = PageDraft::query()->sole()->part('form');
+    $payload = KeptPageForms::sole();
 
     expect(imagesInDocument($payload)[0]['id'])->toBe($key)
         ->and($payload)->not->toHaveKey('_capell_draft_images')
@@ -432,7 +426,7 @@ it('does not keep an upload its editor would refuse', function (): void {
     $editor->set($path, $document)->call('autosave');
 
     expect(Storage::disk('public')->allFiles(EditorDraftImages::DIRECTORY))->toBe([])
-        ->and(PageDraft::query()->count())->toBe(1);
+        ->and(EditorScratchDraft::query()->count())->toBe(1);
 });
 
 it('saves text with a stored image whose file is missing, as it did before', function (): void {

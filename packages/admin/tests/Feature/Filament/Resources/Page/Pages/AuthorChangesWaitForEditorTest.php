@@ -25,12 +25,12 @@ use Capell\Admin\Filament\Livewire\PublishStatusPanel;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Support\Pages\PagePublishSentinel;
 use Capell\Admin\Tests\Fixtures\Models\RealSiteScopedAdminResourceUser as Person;
-use Capell\Core\Actions\ContentLocks\FindConflictingContentLockAction;
 use Capell\Core\Actions\SetupPageUrlsAction;
 use Capell\Core\Contracts\Themes\ThemePreviewRendererInterface;
 use Capell\Core\Enums\PublishVisibilityStateEnum;
-use Capell\Core\Models\EditorScratchDraft;
+use Capell\Core\Models\ContentLock;
 use Capell\Core\Models\Page;
+use Capell\Core\Models\PageDraft;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Translation;
@@ -200,61 +200,39 @@ it('lets an editor make each of those changes', function (string $change): void 
     'move', 'change the address', 'write the publish date', 'write the end date', 'delete',
 ]);
 
-it('opens a live page for reading, with the people to ask, before the author types anything', function (array $attributes): void {
+it('gives an author one button on a page visitors see or will see, Save draft, which leaves that page as it is', function (array $attributes): void {
     $page = pageOn($this->site, $attributes);
-    colleagueOn(Site::factory()->createOne(), 'Eve Elsewhere', RolePreset::Editor->roleName());
+    $before = whatVisitorsSee($page);
     signInColleague($this->author);
 
     Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
-        ->assertSee('You can read this page but not change it')
-        ->assertSee('Ask Ed Editor.')
-        ->assertDontSee('Eve Elsewhere')
-        ->assertFormFieldDisabled('name')
+        ->assertFormFieldEnabled('name')
+        ->assertActionVisible('saveDraft')
         ->assertActionHidden('save')
-        ->assertActionHidden('saveDraft')
         ->assertActionHidden('sendForReview')
-        ->assertActionHidden('schedulePublish')
+        ->assertActionHidden('schedulePage')
         ->assertActionHidden('unpublishPage')
         ->assertActionHidden('delete')
-        ->assertActionVisible('previewDraftPage')
-        ->set('data.name', 'Typed anyway')
-        ->call('autosave');
+        ->set('data.name', 'Written by Ada')
+        ->callAction('saveDraft')
+        ->assertHasNoFormErrors();
 
-    expect(EditorScratchDraft::query()->count())->toBe(0)
-        // Reading a page keeps nobody else out of it.
-        ->and(FindConflictingContentLockAction::run($page, $this->editor))->toBeNull();
+    expect(whatVisitorsSee($page))->toBe($before)
+        ->and(data_get(PageDraft::query()->sole()->parts, 'form.name'))->toBe('Written by Ada');
 
     Livewire::test(PublishStatusPanel::class, ['recordClass' => Page::class, 'recordId' => $page->getKey()])
         ->assertActionHidden('revertToDraft')
         ->assertActionHidden('unpublish');
+
+    // Somebody who may publish opens the page on it, and puts it live.
+    ContentLock::query()->delete();
+    signInColleague($this->editor);
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->assertSet('data.name', 'Written by Ada')->call('save')->assertHasNoFormErrors();
+    expect($page->refresh()->name)->toBe('Written by Ada');
 })->with([
     'live' => [[]],
     'scheduled' => [['visible_from' => now()->addWeek()]],
 ]);
-
-it('offers no way into the address or the blocks on a page that opens for reading', function (): void {
-    $live = pageOn($this->site);
-    $draft = pageOn($this->site, ['name' => 'Summer fair', 'visible_from' => PagePublishSentinel::draftValue()]);
-    signInColleague($this->author);
-
-    Livewire::test(EditPage::class, ['record' => $draft->getRouteKey()])
-        ->assertSeeHtml('page-title-with-slug-edit-slug')
-        ->assertSee('Edit with blocks');
-
-    Livewire::test(EditPage::class, ['record' => $live->getRouteKey()])
-        ->assertDontSeeHtml('page-title-with-slug-edit-slug')
-        ->assertDontSee('Edit with blocks');
-});
-
-it('says someone who can publish has to change it when nobody can be named', function (): void {
-    $this->editor->delete();
-    $page = pageOn($this->site);
-    signInColleague($this->author);
-
-    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
-        ->assertSee('only someone who can publish it can change it.')
-        ->assertDontSee('Ask ');
-});
 
 it('keeps the form open for an author whose changes a review package can hold', function (): void {
     installReviewPackage();
@@ -262,7 +240,6 @@ it('keeps the form open for an author whose changes a review package can hold', 
     signInColleague($this->author);
 
     Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
-        ->assertDontSee('You can read this page but not change it')
         ->assertFormFieldEnabled('name')
         ->assertActionVisible('saveDraft');
 });
@@ -282,7 +259,6 @@ it('leaves a live page as it was for an editor, an administrator and an author w
     signInColleague($person);
 
     Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
-        ->assertDontSee('You can read this page but not change it')
         ->assertActionVisible('save')
         ->fillForm(['name' => 'Changed at once'])
         ->callAction('save')
@@ -312,16 +288,14 @@ it('refuses somebody with no role, and an author of another site', function (str
     expect(whatVisitorsSee($page))->toBe($before);
 })->with(['no role', 'another site']);
 
-it('still lets an author write, save and send a page visitors cannot see', function (array $attributes, PublishVisibilityStateEnum $state): void {
+it('still lets an author write and save a page visitors cannot see', function (array $attributes, PublishVisibilityStateEnum $state): void {
     $page = pageOn($this->site, $attributes);
     signInColleague($this->author);
 
     Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
-        ->assertDontSee('You can read this page but not change it')
         ->fillForm(['name' => 'Written by Ada'])
-        ->callAction('sendForReview')
-        ->assertHasNoFormErrors()
-        ->assertNotified('Sent for review');
+        ->callAction('saveDraft')
+        ->assertHasNoFormErrors();
 
     expect($page->refresh()->name)->toBe('Written by Ada')
         ->and($page->publishVisibilityState())->toBe($state);
@@ -365,56 +339,4 @@ it('refuses new addresses where they are written, when words were saved without 
     signInColleague($this->editor);
     SetupPageUrlsAction::run($page->fresh());
     expect($page->pageUrls()->value('url'))->toContain('somewhere-else');
-});
-
-it('gives an author back the words they typed after sending, once somebody has published the page', function (): void {
-    $page = pageOn($this->site, ['visible_from' => PagePublishSentinel::draftValue()]);
-    signInColleague($this->author);
-    $title = sprintf('data.translations.record-%d.title', $page->translations()->value('id'));
-    $tab = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->callAction('sendForReview')
-        ->set($title, 'Open on Sundays too')->call('autosave');
-
-    signInColleague($this->editor);
-    PublishRecordAction::run($page->fresh(), $this->editor);
-    $live = whatVisitorsSee($page);
-
-    signInColleague($this->author);
-    // A tab left open: what is typed next is kept, then the form shows the page with the words above it.
-    $tab->set('data.name', 'Typed while it went live')->call('save')
-        ->assertSet('data.name', 'Opening hours')
-        ->assertSee(__('capell-admin::scratch_drafts.kept_title'))
-        ->assertSee('Typed while it went live');
-
-    $reopened = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
-        ->assertSee(__('capell-admin::message.page_opens_for_reading'))
-        ->assertSee('Typed while it went live')
-        ->assertSee('Open on Sundays too')
-        ->assertSee('Ed Editor')
-        ->assertSet('data.name', 'Opening hours');
-
-    // Looking at the page again does not replace the words with it.
-    $reopened->call('autosave');
-    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->assertSee('Typed while it went live');
-
-    signInColleague($this->editor);
-    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->assertDontSee('Typed while it went live');
-
-    signInColleague($this->author);
-    $reopened->callAction('deleteKeptWords')->assertDontSee('Typed while it went live');
-    expect(EditorScratchDraft::query()->count())->toBe(0)
-        ->and(whatVisitorsSee($page))->toBe($live);
-});
-
-it('shows no kept words when everything the author typed is on the page', function (): void {
-    $page = pageOn($this->site, ['visible_from' => PagePublishSentinel::draftValue()]);
-    signInColleague($this->author);
-    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->set('data.name', 'New hours')->call('autosave')->callAction('sendForReview');
-
-    signInColleague($this->editor);
-    PublishRecordAction::run($page->fresh(), $this->editor);
-
-    signInColleague($this->author);
-    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
-        ->assertSee(__('capell-admin::message.page_opens_for_reading'))
-        ->assertDontSee(__('capell-admin::scratch_drafts.kept_title'));
 });

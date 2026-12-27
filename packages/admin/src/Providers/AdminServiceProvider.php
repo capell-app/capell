@@ -8,6 +8,7 @@ use Capell\Admin\Actions\CreateDefaultPagesAction;
 use Capell\Admin\Actions\Media\StoreAdminUploadedFilesAction;
 use Capell\Admin\Actions\Media\ValidateAdminUploadStateAction;
 use Capell\Admin\Actions\Notifications\ResolveDefaultPackageOperationRecipientsAction;
+use Capell\Admin\Actions\Pages\TellPageDraftScheduleStoppedAction;
 use Capell\Admin\Actions\Users\ListAdminTranslationLocalesAction;
 use Capell\Admin\Console\Commands\CacheConfiguratorsCommand;
 use Capell\Admin\Console\Commands\CacheWidgetsCommand;
@@ -16,6 +17,7 @@ use Capell\Admin\Console\Commands\ClearConfiguratorsCacheCommand;
 use Capell\Admin\Console\Commands\ClearWidgetsCacheCommand;
 use Capell\Admin\Console\Commands\InstallCommand;
 use Capell\Admin\Console\Commands\PruneAdminUploadGrantsCommand;
+use Capell\Admin\Console\Commands\PublishDuePageDraftsCommand;
 use Capell\Admin\Console\Commands\PublishResourcesCommand;
 use Capell\Admin\Console\Commands\RefreshReportFindingsCommand;
 use Capell\Admin\Console\Commands\RepairComposerDriftCommand;
@@ -293,6 +295,7 @@ use Capell\Admin\Support\Notifications\NotificationBell;
 use Capell\Admin\Support\PageDrafts\PageFormDraftPart;
 use Capell\Admin\Support\Pages\DefaultPageTableStatusResolver;
 use Capell\Admin\Support\Pages\NarrowScreen;
+use Capell\Admin\Support\Pages\PageOpeningPreference;
 use Capell\Admin\Support\Pages\PageUrlRewritePromptState;
 use Capell\Admin\Support\Pages\ResourcePageViewRegistry;
 use Capell\Admin\Support\PaletteRequestState;
@@ -343,6 +346,7 @@ use Capell\Core\Enums\PageTypeEnum;
 use Capell\Core\Events\DatabaseSchemaChanged;
 use Capell\Core\Events\InstalledRuntimeRefreshed;
 use Capell\Core\Events\InstallUserCreated;
+use Capell\Core\Events\PageDraftScheduleStopped;
 use Capell\Core\Events\PageUrlsRewritten;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\BlockTemplate;
@@ -368,6 +372,7 @@ use Capell\Core\Support\Packages\InstalledRuntimeLifecycle;
 use Capell\Core\Support\Packages\PackageSurfaceRegistrar;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Capell\Core\Support\Redirects\PageUrlRedirectUrlRecorder;
+use Capell\Core\Support\Scheduling\RunScheduledCommandInProcess;
 use Capell\Core\Support\Settings\SettingsGroupMetadata;
 use Capell\Core\ThemeStudio\Settings\ThemeStudioSettings;
 use Closure;
@@ -496,6 +501,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
                 InstallCommand::class,
                 PublishResourcesCommand::class,
                 PruneAdminUploadGrantsCommand::class,
+                PublishDuePageDraftsCommand::class,
                 RefreshReportFindingsCommand::class,
                 UserAccessCommand::class,
                 RepairComposerDriftCommand::class,
@@ -732,6 +738,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         $this->app->scoped(AdminWorkspaceNavigator::class);
         $this->app->scoped(PageUrlRewritePromptState::class);
         $this->app->scoped(UserMenuItemResolver::class);
+        $this->app->scoped(PageOpeningPreference::class);
         $this->app->singleton(OverviewStatRegistry::class);
         $this->app->singleton(AdminBridgeRegistry::class);
         $this->app->singleton(AdminBridgeRegistrar::class);
@@ -1806,6 +1813,11 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
     {
         Event::listen(MediaHasBeenAddedEvent::class, static fn (MediaHasBeenAddedEvent $event) => resolve(FilesOfOneSave::class)->storedMedia($event->media));
         Event::listen(PageUrlsRewritten::class, [RememberPageUrlRewriteForPrompt::class, 'handle']);
+        Event::listen(PageDraftScheduleStopped::class, static fn (PageDraftScheduleStopped $event) => TellPageDraftScheduleStoppedAction::run(
+            $event->record,
+            $event->scheduledBy,
+            (string) __('capell-admin::page_saving.schedule_stopped_edited', ['name' => data_get($event->changedBy, 'name') ?: __('capell-admin::page_saving.someone')]),
+        ));
 
         return $this;
     }
@@ -2010,6 +2022,11 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
     private function registerContentRetentionSchedule(): self
     {
         $this->registerSchedule(function (Schedule $schedule): void {
+            RunScheduledCommandInProcess::schedule($schedule, 'capell:publish-due-page-drafts')
+                ->everyMinute()
+                ->withoutOverlapping(5)
+                ->onOneServer();
+
             $schedule->command('capell:admin-prune-upload-grants')
                 ->hourly()
                 ->withoutOverlapping()

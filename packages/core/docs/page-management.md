@@ -94,15 +94,15 @@ Every page exists in one of two states:
 - **Draft** — visible only in the admin preview; not served on the frontend; not included in the static HTML cache or sitemaps.
 - **Published** — live on the frontend, included in the cache and sitemaps.
 
-Changes to a published page create a new draft version. Publishing the draft updates the live version and triggers a cache purge for that page.
+**Save** on a published page puts the changes live at once and purges the cache for that page. **Save as draft**, behind the arrow, keeps them in the page's one draft, which everybody who may edit the page shares. Visitors see the draft once somebody publishes it.
 
 ### Scheduled publishing
 
-Set **Visible from** to a future date and time to schedule a page. Capell makes the page visible when that time arrives. Leave **Visible from** empty and use **Publish** to publish immediately.
+Choose **Schedule** behind the arrow, and set **Goes live on** and, if you want, **Comes down on**. The times are in the site's time zone. The page then says when it goes live, with **Change** and **Cancel**. On a live page this schedules the draft. Laravel's scheduler has to run for that.
 
 ### Putting a page back on the site
 
-A page that was unpublished, or whose end date has passed, says "Not on your site" in the Publish panel. **Publish** asks for the same confirmation as a draft, clears the end date and puts the page back. **Save version** keeps your changes and leaves the page off the site.
+A page that was unpublished, or whose end date has passed, says "Not live" beside its name. **Publish** clears the end date and puts the page back. **Save draft** keeps your changes and leaves the page off the site.
 
 ### Draft previews
 
