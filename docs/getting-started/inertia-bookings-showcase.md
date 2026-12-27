@@ -19,10 +19,9 @@ The extension documentation entry point lives in [Packages and extensions](../pa
 
 ## Install And Enable
 
-Install the booking theme with the runtime, selected adapter, matching theme component pack, and Bookings package:
+The packages in this set are not on Packagist yet, so Composer cannot install them from there. Once a project has the booking theme, the runtime, the selected adapter, the matching theme component pack and the Bookings package, enable them:
 
 ```bash
-composer require capell-app/bookings capell-app/inertia capell-app/inertia-vue-adapter capell-app/theme-inertia-bookings capell-app/theme-inertia-bookings-vue
 php artisan capell:package-cache:clear
 php artisan capell:package-cache
 php artisan capell:extension-install capell-app/bookings --dry-run

@@ -100,8 +100,9 @@ Application pages are always private: they send `Cache-Control: no-store, privat
 
 ### Inertia with Vue (beta)
 
+`capell-app/inertia` and `capell-app/inertia-vue-adapter` are not on Packagist yet, so Composer cannot install them. Once a project has both packages, enable them:
+
 ```bash
-composer require capell-app/inertia:@beta capell-app/inertia-vue-adapter:@beta
 php artisan capell:package-cache:clear
 php artisan capell:extension-install capell-app/inertia
 php artisan capell:extension-install capell-app/inertia-vue-adapter
