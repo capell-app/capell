@@ -21,6 +21,7 @@ return [
     'add_redirect' => 'Add redirect',
     'add_image' => 'Add image',
     'add_sub_page' => 'Add sub-page',
+    'for_developers' => 'For developers',
     'add_site_domain' => 'Add site domain',
     'add_translation' => 'Add translation',
     'add_url_param' => 'Add URL parameter',

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 return [
     'add_group' => 'Add group',
+    'add_sub_page' => 'Add a page under “:page”',
     'broken_links' => 'Broken links',
     'container_widget_settings' => 'Container widget settings',
     'create_type_type' => 'Create blueprint',

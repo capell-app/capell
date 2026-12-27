@@ -6,13 +6,13 @@ namespace Capell\Admin\Filament\Actions\Page;
 
 use Capell\Admin\Actions\Pages\QuickCreatePageAction;
 use Capell\Admin\Actions\Pages\ResolvePageCreationSiteAction;
+use Capell\Admin\Actions\Pages\ResolvePageEditorProviderAction;
 use Capell\Admin\Actions\Pages\ResolvePageJourneyLanguageAction;
 use Capell\Admin\Contracts\Extenders\NewPageFormExtender;
 use Capell\Admin\Data\Pages\QuickCreatePageData;
 use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Support\AdminSurfaceLookup;
-use Capell\Core\Actions\GetEditPageResourceUrlAction;
 use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
@@ -42,6 +42,8 @@ final class NewPageAction extends Action
 {
     /** @var class-string<PageResource>|null */
     private ?string $pageResource = null;
+
+    private bool $isUnderParent = false;
 
     private ?Closure $siteIdUsing = null;
 
@@ -87,7 +89,7 @@ final class NewPageAction extends Action
                     ->title(__('capell-admin::message.page_created', ['title' => $page->name]))
                     ->send();
 
-                $livewire->redirect(GetEditPageResourceUrlAction::run($page));
+                $livewire->redirect(resolve(ResolvePageEditorProviderAction::class)->urlAfterCreating($page));
             });
     }
 
@@ -102,6 +104,31 @@ final class NewPageAction extends Action
         $this->pageResource = $resource;
 
         return $this;
+    }
+
+    /**
+     * Add sub-page, in the row of a page: the new page goes under that page, on its site and in one of its languages.
+     * The form asks for no site then, and offers no type that stands under nothing.
+     */
+    public function underRecord(): static
+    {
+        $this->isUnderParent = true;
+        $mayCreate = null;
+
+        return $this->label(__('capell-admin::button.add_sub_page'))
+            ->icon('heroicon-o-plus')
+            ->modalHeading(fn (self $action): string => __('capell-admin::heading.add_sub_page', ['page' => $action->parentPage()?->name]))
+            // Asked of $action, not $this: each row draws a copy of this action, and only the copy knows the row's page.
+            // Whether sub-pages can be made at all is the same for every row, so the copies share one answer.
+            ->visible(function (self $action) use (&$mayCreate): bool {
+                $parent = $action->parentPage();
+
+                return $parent instanceof Page
+                    && ! $parent->trashed()
+                    && $action->getPageResource()::hasPageHierarchy()
+                    && ($mayCreate ??= $action->maySubPagesBeCreated())
+                    && $action->getPageResource()::canEdit($parent);
+            });
     }
 
     /** The site the form starts on, for example the pages list tab the person is on. */
@@ -136,6 +163,7 @@ final class NewPageAction extends Action
     /** @param  array<string, mixed>  $data */
     private function createPage(array $data): Page
     {
+        $parent = $this->parentPage();
         $types = $this->pageTypeOptions();
         $blueprintId = filled($data['blueprint_id'] ?? null) ? (int) $data['blueprint_id'] : null;
 
@@ -148,14 +176,14 @@ final class NewPageAction extends Action
 
         // The title doubles as the address; both can be changed in the editor, which opens straight
         // after, and the page stays a draft until it is published there.
-        return DB::transaction(function () use ($data, $blueprintId): Page {
+        return DB::transaction(function () use ($data, $blueprintId, $parent): Page {
             $page = QuickCreatePageAction::run(new QuickCreatePageData(
                 title: (string) $data['name'],
                 slug: null,
-                siteId: (int) $data['site_id'],
+                siteId: $parent instanceof Page ? (int) $parent->site_id : (int) $data['site_id'],
                 languageId: (int) $data['language_id'],
                 blueprintId: $blueprintId,
-                parentId: null,
+                parentId: $parent?->id,
                 publish: false,
             ), $this->getPageResource());
 
@@ -165,6 +193,18 @@ final class NewPageAction extends Action
 
             return $page;
         });
+    }
+
+    private function parentPage(): ?Page
+    {
+        $record = $this->isUnderParent ? $this->getRecord() : null;
+
+        return $record instanceof Page ? $record : null;
+    }
+
+    private function maySubPagesBeCreated(): bool
+    {
+        return $this->getPageResource()::canCreate() && $this->pageTypeOptions() !== [];
     }
 
     /** @return list<NewPageFormExtender> */
@@ -184,14 +224,18 @@ final class NewPageAction extends Action
     /** @return array<string, mixed> */
     private function defaults(): array
     {
-        $site = ResolvePageCreationSiteAction::run($this->siteIdUsing instanceof Closure ? $this->evaluate($this->siteIdUsing) : null);
+        $parent = $this->parentPage();
+        $site = $parent instanceof Page
+            ? $this->sites()->firstWhere('id', $parent->site_id)
+            : ResolvePageCreationSiteAction::run($this->siteIdUsing instanceof Closure ? $this->evaluate($this->siteIdUsing) : null);
         $language = ResolvePageJourneyLanguageAction::run($site?->id, $this->languageIdUsing instanceof Closure ? $this->evaluate($this->languageIdUsing) : null);
+        $languages = $this->languageOptions($site);
         $defaultType = Page::getDefaultType($this->getPageResource()::getResourceName())?->getKey();
         $types = $this->pageTypeOptions();
 
         return [
             'site_id' => $site?->id,
-            'language_id' => $language->id ?? $site?->language_id,
+            'language_id' => array_key_exists((int) $language?->id, $languages) ? $language?->id : (array_key_first($languages) ?? $site?->language_id),
             'blueprint_id' => array_key_exists((int) $defaultType, $types) ? $defaultType : array_key_first($types),
         ];
     }
@@ -226,16 +270,36 @@ final class NewPageAction extends Action
                 ->afterStateUpdated(function (Set $set, mixed $state) use ($sites): void {
                     $set('language_id', $sites->firstWhere('id', $state)?->language_id);
                 })
-                ->visible($sites->count() > 1)
+                ->visible($sites->count() > 1 && ! $this->isUnderParent)
                 ->dehydratedWhenHidden(),
             Select::make('language_id')
                 ->label(__('capell-admin::form.language'))
-                ->options(fn (Get $get): array => $sites->firstWhere('id', $get('site_id'))?->languages->pluck('name', 'id')->all() ?? [])
+                ->options(fn (Get $get): array => $this->languageOptions($sites->firstWhere('id', $get('site_id'))))
                 ->required()
-                ->visible(fn (Get $get): bool => ($sites->firstWhere('id', $get('site_id'))?->languages->count() ?? 0) > 1)
+                ->visible(fn (Get $get): bool => count($this->languageOptions($sites->firstWhere('id', $get('site_id')))) > 1)
                 ->dehydratedWhenHidden(),
             ...collect($this->extenders())->flatMap(fn (NewPageFormExtender $extender): array => $extender->fields())->all(),
         ];
+    }
+
+    /**
+     * The site's languages, or those of them the parent page is in.
+     *
+     * @return array<int, string>
+     */
+    private function languageOptions(?Site $site): array
+    {
+        $parent = $this->parentPage();
+        $languages = $site->languages ?? new Collection;
+
+        if ($parent instanceof Page) {
+            $languages = $languages->whereIn('id', $parent->translations->pluck('language_id')->all());
+        }
+
+        /** @var array<int, string> $options */
+        $options = $languages->pluck('name', 'id')->all();
+
+        return $options;
     }
 
     /** @return Collection<int, Site> */
@@ -258,6 +322,8 @@ final class NewPageAction extends Action
             ->adminResource($this->getPageResource()::getResourceName())
             ->hiddenSystemGroup()
             ->ordered()
+            ->get()
+            ->reject(fn (Blueprint $type): bool => $this->isUnderParent && ($type->admin['without_parent_page'] ?? false) === true)
             ->pluck('name', 'id')
             ->all();
 

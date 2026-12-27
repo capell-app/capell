@@ -83,6 +83,15 @@ final class PublishStatusPanel extends Component implements HasActions, HasSchem
     public int $recordId;
 
     /**
+     * The History link opens the page editor's drawer, which only the page editor and
+     * the editors built on it offer, so other publishable records show no link.
+     */
+    public static function linksToHistoryOf(?Model $record): bool
+    {
+        return $record instanceof Page || ($record instanceof EventSourced && ReviewableRecords::includes($record));
+    }
+
+    /**
      * @param  class-string<Model>  $recordClass
      */
     public function mount(string $recordClass, int $recordId): void
@@ -410,15 +419,9 @@ final class PublishStatusPanel extends Component implements HasActions, HasSchem
         return $this->canEdit() && ! $this->record() instanceof Page;
     }
 
-    /**
-     * The History link opens the page editor's drawer, which only the page editor and
-     * the editors built on it offer, so other publishable records show no link.
-     */
     public function showsVersionHistoryLink(): bool
     {
-        $record = $this->record();
-
-        return $record instanceof Page || ($record instanceof EventSourced && ReviewableRecords::includes($record));
+        return self::linksToHistoryOf($this->record());
     }
 
     public function pageUrlRecoveryInstruction(): string

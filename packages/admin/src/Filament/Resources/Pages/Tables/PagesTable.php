@@ -18,6 +18,7 @@ use Capell\Admin\Enums\PageAttentionEnum;
 use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Filament\Actions\ForceDeleteAction;
 use Capell\Admin\Filament\Actions\ForceDeleteBulkAction;
+use Capell\Admin\Filament\Actions\Page\NewPageAction;
 use Capell\Admin\Filament\Actions\RestorePageAction;
 use Capell\Admin\Filament\Actions\RestorePageBulkAction;
 use Capell\Admin\Filament\Actions\Table\ReplicatePageAction;
@@ -152,6 +153,10 @@ class PagesTable implements TableConfigurator
 
                             UpdateBlueprintAction::run($blueprint, $data);
                         }),
+                    NewPageAction::make('addSubPage')
+                        ->pageResource(self::pageResourceOf($table))
+                        ->languageIdUsing(fn (HasTable $livewire): mixed => $livewire->getTableFilterState('filter')['language_id'] ?? null)
+                        ->underRecord(),
                     ReplicatePageAction::make(),
                     DeleteAction::make()
                         ->modalContent(fn (PageModel $record): Factory|View => view('capell-admin::components.record-deletion-impact', [
@@ -1134,6 +1139,18 @@ class PagesTable implements TableConfigurator
     private static function totalSites(): int
     {
         return RequestReadMemo::remember(__METHOD__ . '|' . auth()->id(), static fn (): int => SiteLoader::getTotalSites());
+    }
+
+    /** @return class-string<PageResource> */
+    private static function pageResourceOf(Table $table): string
+    {
+        $livewire = $table->getLivewire();
+        $resource = $livewire instanceof ResourcePage ? $livewire::getResource() : null;
+
+        /** @var class-string<PageResource> $resource */
+        $resource = is_string($resource) && is_a($resource, PageResource::class, true) ? $resource : AdminSurfaceLookup::resource(ResourceEnum::Page);
+
+        return $resource;
     }
 
     private static function hasDeletedType(PageModel $record): bool

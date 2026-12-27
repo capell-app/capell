@@ -4,6 +4,7 @@
     'icon' => '',
     'image' => '',
     'label' => '',
+    'note' => '',
     'prefix' => '',
     'states' => [],
     'relationships' => [],
@@ -50,6 +51,12 @@
                 <span class="select-option-label">{{ $label }}</span>
                 @if ($count)
                     <span class="text-xs">({{ $count }})</span>
+                @endif
+
+                @if ($note)
+                    <span class="text-xs text-gray-500 dark:text-gray-400">
+                        {{ $note }}
+                    </span>
                 @endif
             </div>
         </span>

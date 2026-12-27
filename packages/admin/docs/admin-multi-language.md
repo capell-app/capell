@@ -109,7 +109,7 @@ A language selected in the Pages list is carried into row Edit, the page type ch
 
 Draft preview uses the selected saved translation. The language is included in the signed preview URL and revalidated against the page and site before rendering; changing it invalidates the signature.
 
-The Parent Page field names languages missing from the chosen parent before Save. Child translation input can remain in progress while this is resolved, but saving still requires the parent to have every child language. Editors allowed to update the parent can open its translations in a new tab, leaving child input in the original tab. Otherwise the field explains that an authorised editor must add the translations or a compatible parent must be chosen. After changing the parent translations, return to the child tab and choose **Recheck parent languages**. This refreshes eligibility without clearing the child input.
+The Parent Page field names languages missing from the chosen parent before Save. Child translation input can remain in progress while this is resolved, but saving still requires the parent to have every child language. Editors allowed to update the parent can select **Open the parent page**, which opens it in a new tab and leaves child input in the original tab. Otherwise a message on saving explains that an authorised editor must add the translations or a compatible parent must be chosen. After changing the parent translations, return to the child tab. The field checks the parent again by itself, without clearing the child input.
 
 ### Completeness badges
 

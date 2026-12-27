@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Filament\Actions\Page;
 
 use Capell\Admin\Actions\Pages\ResolvePageCreationSiteAction;
+use Capell\Admin\Actions\Pages\ResolvePageEditorProviderAction;
 use Capell\Admin\Actions\Pages\ResolvePageJourneyLanguageAction;
 use Capell\Admin\Actions\Pages\ValidatePageAuthoringAction;
 use Capell\Admin\Data\Configurators\ConfiguratorContextData;
@@ -18,6 +19,7 @@ use Capell\Admin\Support\Pages\PagePublishSentinel;
 use Capell\Core\Actions\GetEditPageResourceUrlAction;
 use Capell\Core\Actions\PageSavedAction;
 use Capell\Core\Contracts\Pageable;
+use Capell\Core\Models\Page as PageModel;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Capell\Core\Support\Slug\SlugGenerator;
@@ -81,7 +83,9 @@ class CreatePageAction extends CreateAction
                     ->title(__('filament-actions::create.single.notifications.created.title'))
                     ->success();
             })
-            ->successRedirectUrl(fn (Pageable $record): ?string => GetEditPageResourceUrlAction::run($record))
+            ->successRedirectUrl(fn (Pageable $record): ?string => $record instanceof PageModel
+                ? resolve(ResolvePageEditorProviderAction::class)->urlAfterCreating($record)
+                : GetEditPageResourceUrlAction::run($record))
             ->preserveFormDataWhenCreatingAnother(
                 /**
                  * @param  array<string, mixed>  $data

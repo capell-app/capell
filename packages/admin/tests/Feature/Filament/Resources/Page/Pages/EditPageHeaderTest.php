@@ -175,7 +175,7 @@ it('lays out an unpublished page header as Publish and its menu, Preview and Mor
     expect(visibleTopLevelHeaderNames($component))->toBe(['save', 'publish-menu', 'previewDraftPage', 'more'])
         ->and(publishMenuNames($component))->toBe(['saveDraft', 'schedulePublish'])
         ->and(colouredHeaderButtons($component))->toBe(['save'])
-        ->and(moreMenuNames($component))->toContain('create', 'replicate', EditPage::VERSION_HISTORY_ACTION, 'delete');
+        ->and(moreMenuNames($component))->toContain('replicate', 'delete');
 });
 
 it('holds each button that saves or publishes while a file is still uploading', function (): void {
@@ -385,19 +385,6 @@ it('moves every contributed action under More, the AI Assistant as well', functi
         ->and(colouredHeaderButtons($component))->toBe(['save']);
 });
 
-it('keeps the Visual editor as a header button, outside the More menu', function (): void {
-    test()->actingAsAdmin();
-    contributeEditPageHeaderActions([Action::make('openVisualEditor')->label('Visual editor')]);
-
-    $component = editorFor(unpublishedPage());
-
-    $topLevel = topLevelHeaderNames($component);
-
-    expect($topLevel)->toContain('openVisualEditor')
-        ->and(array_slice($topLevel, 0, (int) array_search('more', $topLevel, true)))->toContain('openVisualEditor')
-        ->and(moreMenuNames($component))->not->toContain('openVisualEditor');
-});
-
 it('moves a header action a subclass appends under More', function (): void {
     test()->actingAsAdmin();
 
@@ -408,9 +395,11 @@ it('moves a header action a subclass appends under More', function (): void {
         ->and(colouredHeaderButtons($component))->toBe(['save']);
 });
 
-it('offers Add sub-page under More, starting the new page under the current one', function (): void {
+it('keeps Add sub-page out of More, ready for the list of children to open it under this page', function (): void {
     test()->actingAsAdmin();
     $page = unpublishedPage();
+
+    expect(moreMenuNames(editorFor($page)))->not->toContain('create');
 
     Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
         ->assertActionHasLabel('create', __('capell-admin::button.add_sub_page'))
@@ -538,7 +527,7 @@ it('says a version was restored on the page that reloads', function (RollbackDir
     'forward' => [RollbackDirection::Forward, 'capell-admin::event-sourcing.roll_forward_done'],
 ]);
 
-it('keeps one Preview in the header, preferring a package live preview, and puts the other under More', function (): void {
+it('keeps one Preview on the screen, preferring a package live preview', function (): void {
     test()->actingAsAdmin();
     app()->instance('tests.preview-extender', new readonly class implements PagePreviewActionExtender
     {
@@ -553,7 +542,7 @@ it('keeps one Preview in the header, preferring a package live preview, and puts
     $component = editorFor(unpublishedPage());
 
     expect(visibleTopLevelHeaderNames($component))->toBe(['save', 'publish-menu', 'peekPagePreview', 'more'])
-        ->and(moreMenuNames($component))->toContain('previewDraftPage');
+        ->and(moreMenuNames($component))->not->toContain('previewDraftPage')->not->toContain('peekPagePreview');
 });
 
 /** Somebody who may edit this page and not publish it. */
@@ -687,22 +676,83 @@ it('says under the title how many more addresses there are, and opens them', fun
         ->and(data_get($query, 'filters.pageable.pageable_id'))->toBe((string) $page->getKey());
 });
 
-it('shows Preview as an icon with its name for screen readers and as a hint', function (): void {
+it('shows Preview as a button with an icon and its name, and as the icon alone on a phone', function (): void {
     test()->actingAsAdmin();
     $preview = editorFor(pageInState('draft'))->getAction('previewDraftPage');
     assert($preview instanceof Action);
 
-    expect($preview->isIconButton())->toBeTrue()
+    expect($preview->isButton())->toBeTrue()
+        ->and($preview->getIcon())->not->toBeNull()
+        ->and($preview->getLabeledFromBreakpoint())->toBe('sm')
         ->and($preview->getLabel())->toBe('Preview')
         ->and($preview->getTooltip())->not->toBeEmpty();
 });
+
+/**
+ * What More shows, in order: a list of names for each group between two lines.
+ *
+ * @return list<list<string>>
+ */
+function visibleMoreGroups(EditPage $component): array
+{
+    $more = collect($component->getCachedHeaderActions())->last();
+    assert($more instanceof ActionGroup);
+
+    return array_values(collect($more->getActions())
+        ->filter(static fn (Action|ActionGroup $group): bool => $group instanceof ActionGroup && $group->isVisible())
+        ->map(static fn (ActionGroup $group): array => array_keys(array_filter($group->getFlatActions(), static fn (Action $action): bool => $action->isVisible())))
+        ->all());
+}
+
+it('lists Sitemap, Replicate, what packages add and Delete in More, then the developer tools under one heading', function (): void {
+    test()->actingAsAdmin();
+    contributeEditPageHeaderActions([
+        Action::make('packageExtra')->label('Package extra'),
+        Action::make('sitemap')->label('Sitemap'),
+    ]);
+
+    expect(visibleMoreGroups(editorFor(pageInState('published'))))->toBe([
+        ['sitemap', 'replicate'],
+        ['packageExtra'],
+        ['delete'],
+        ['developerTools', 'frontendResourceDiagnostics', 'frontendSourceMap'],
+    ]);
+});
+
+it('shows neither the developer tools nor their heading to somebody without that right', function (): void {
+    $page = pageInState('published');
+    test()->actingAs(pageAuthor($page));
+
+    $names = array_merge(...visibleMoreGroups(editorFor($page)));
+
+    expect($names)->not->toContain('developerTools')
+        ->not->toContain('frontendResourceDiagnostics')
+        ->not->toContain('frontendSourceMap')
+        ->and(pageTop($page)->querySelector('[data-menu-heading]'))->toBeNull();
+});
+
+it('never repeats in More what the screen shows already', function (string $state): void {
+    test()->actingAsAdmin();
+    $page = pageInState($state);
+    $html = HTMLDocument::createFromString(Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->html(), LIBXML_NOERROR);
+    $menu = $html->querySelector('.fi-header .fi-ac > :last-child .fi-dropdown-panel');
+    assert($menu instanceof Element);
+    $words = static fn (Element $element): string => trim((string) preg_replace('/\s+/', ' ', (string) $element->textContent));
+    $inMenu = array_map($words, iterator_to_array($menu->querySelectorAll('.fi-dropdown-list-item'), false));
+    $menu->remove();
+    $onScreen = array_map($words, iterator_to_array($html->querySelectorAll('button, a'), false));
+
+    expect($inMenu)->toContain('Replicate')
+        ->and($onScreen)->toContain('Preview', 'History')
+        ->and(array_values(array_intersect($inMenu, $onScreen)))->toBe([]);
+})->with(['draft', 'published']);
 
 it('keeps Save version for somebody who cannot publish behind the arrow of Send for review', function (): void {
     $page = pageInState('draft');
     test()->actingAs(pageAuthor($page));
     $component = editorFor($page);
 
-    expect(visibleTopLevelHeaderNames($component))->toBe(['sendForReview', 'publish-menu', 'previewDraftPage', 'more'])
+    expect(visibleTopLevelHeaderNames($component))->toBe(['sendForReview', 'publish-menu', 'previewDraftPage'])
         ->and(publishMenuNames($component))->toBe(['saveDraft'])
         ->and($component->getCachedHeaderActions()[1]->getLabel())->toBe(__('capell-admin::button.save_version'));
 });
@@ -713,31 +763,23 @@ it('makes Save version the button once the page waits for review, at once and wh
     $sent = editorSentForReview($page);
 
     foreach ([$sent, editorFor($page)] as $component) {
-        expect(visibleTopLevelHeaderNames($component))->toBe(['saveDraft', 'publish-menu', 'previewDraftPage', 'more'])
+        expect(visibleTopLevelHeaderNames($component))->toBe(['saveDraft', 'publish-menu', 'previewDraftPage'])
             ->and(publishMenuNames($component))->toBe(['sendForReview'])
             ->and($component->getAction('saveDraft')?->getColor())->toBe('primary');
     }
 });
 
-it('lists Delete last in More, in a group of its own', function (): void {
-    test()->actingAsAdmin();
-    $more = collect(editorFor(pageInState('published'))->getCachedHeaderActions())->last();
-    assert($more instanceof ActionGroup);
-    $groups = array_values(array_filter($more->getActions(), static fn (Action|ActionGroup $group): bool => $group->isVisible()));
-    $last = end($groups);
-    assert($last instanceof ActionGroup);
-
-    expect(array_keys(array_filter($last->getFlatActions(), static fn (Action $action): bool => $action->isVisible())))->toBe(['delete'])
-        ->and(count($groups))->toBeGreaterThan(1);
-});
-
-it('opens a page that is in the bin, with Restore as its button', function (): void {
+it('opens a page that is in the bin, with Restore as its button and History under More', function (): void {
     test()->actingAsAdmin();
     $page = pageInState('binned');
 
     test()->get(PageResource::getUrl('edit', ['record' => $page]))->assertOk()->assertDontSeeLivewire(PublishStatusPanel::class);
 
-    expect(visibleTopLevelHeaderNames(editorFor($page))[0])->toBe('restore');
+    $component = editorFor($page);
+
+    // The Publish panel, which has the link to History otherwise, is not there.
+    expect(visibleTopLevelHeaderNames($component)[0])->toBe('restore')
+        ->and(moreMenuNames($component))->toContain(EditPage::VERSION_HISTORY_ACTION);
 });
 
 it('keeps a page in the bin for reading: nothing is typed or saved until it is restored', function (): void {
@@ -783,4 +825,21 @@ it('lets the lists behind the arrow and More scroll inside the window', function
     foreach ($menus as $menu) {
         expect($menu->getDropdownMaxHeight())->toBe('max(12rem, calc(100dvh - 14rem))');
     }
+});
+
+it('has the name of the page as its heading, with no package to put it there', function (): void {
+    $this->actingAsAdmin();
+    $page = Page::factory()->withTranslations()->createOne(['name' => 'Fish & chips <b>today</b>']);
+
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->assertSeeHtmlInOrder(['fi-header-heading', '<span class="capell-record-name" title="Fish &amp; chips &lt;b&gt;today&lt;/b&gt;">Fish &amp; chips &lt;b&gt;today&lt;/b&gt;</span>']);
+});
+
+it('hides no picture of a button at the top of the page form, at any width', function (): void {
+    $css = (string) file_get_contents(dirname(__DIR__, 6) . '/resources/css/capell-admin.css');
+    preg_match_all('/([^{}]*\.fi-icon[^{}]*)\{([^{}]*)\}/', $css, $rules, PREG_SET_ORDER);
+    $hiding = array_filter($rules, static fn (array $rule): bool => str_contains($rule[1], '.fi-header') && preg_match('/display:\s*none/', $rule[2]) === 1);
+
+    expect($css)->toContain('.fi-loading-indicator')
+        ->and($hiding)->toBe([]);
 });
