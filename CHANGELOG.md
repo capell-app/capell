@@ -7,10 +7,8 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
-- Running setup again keeps what is there. Your home page, the names and settings of sites, layouts, content types and themes, dashboard widgets you switched off and permissions you took from a role stay as they are. Setup makes only what is missing and says in one line what it added.
 - The home page of a new site carries the site's name exactly as you typed it. "acme ltd" became "Acme Ltd" and "eBay" became "Ebay" in its title and welcome line. Home pages that exist already keep their title.
 - A Getting started list from an extension, such as Welcome Tour's, stands first on the dashboard while somebody has steps left in it. It had to be added by hand under **More actions**. It goes when the steps are done or the list is hidden.
-- Each page prepared in one run stands on its own.
 - The hosting guide says how much memory PHP needs: 128 MB for Core with a few extensions, 256 MB with many.
 - Artisan commands and queue workers take less memory: the admin panel is made when something first asks for it, such as a mail that links to an admin page, and no longer at the start of each command. With all extensions installed a light command went from 155 MB to 119 MB. Set `CAPELL_ADMIN_PANEL_IN_EVERY_COMMAND=true` to have it made at the start as before.
 - The page form says where the words of a page are also when the other editor does not open for it: on a copy that waits in a workspace, or for somebody who may not use that editor. The empty text boxes stay closed there too. Before, they stood open, and words typed in them could stay invisible to visitors.
@@ -162,6 +160,8 @@ the `Update Changelog` workflow.
 - Deleting a page says apart how many addresses, redirects, menus, and pages or blocks go or link to it. It says so in German too.
 - The Extensions screen starts with the bundles closed, so the list of extensions is near the top.
 - The words about who can work on which site are in German too.
+- Running setup again keeps what is there. Your home page, the names and settings of sites, layouts, content types and themes, dashboard widgets you switched off and permissions you took from a role stay as they are. Setup makes only what is missing and says in one line what it added.
+- Each page prepared in one run stands on its own.
 - The review before pages are imported names the site each page goes to. It showed a dash or a number.
 - The page editor opens with far fewer database queries: it asks once, not for every button, whether somebody may publish the page.
 - The message that somebody else is saving at the same moment fits every kind of content, and is in German too.
