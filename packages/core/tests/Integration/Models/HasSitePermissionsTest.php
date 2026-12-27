@@ -360,7 +360,8 @@ it('asks again once a role or its links are written, however that is done', func
         'a delete query' => static fn () => DB::table('model_has_roles')->where('model_id', $admin->getKey())->delete(),
         'raw SQL' => static fn () => DB::statement('DELETE FROM model_has_roles WHERE model_id = ' . (int) $admin->getKey()),
         'SQL behind another statement' => static fn () => DB::unprepared("update access_memory set name = 'x'; delete from model_has_roles"),
-        'SQL behind a read' => static fn () => DB::unprepared('select 1; delete from model_has_roles'),
+        // MySQL takes no further question while the answer of a read waits, so there the read keeps its answer to itself.
+        'SQL behind a read' => static fn () => DB::unprepared((in_array(DB::connection()->getDriverName(), ['mysql', 'mariadb'], true) ? 'select 1 into @seen' : 'select 1') . '; delete from model_has_roles'),
         'an update of the link' => static fn () => DB::table('model_has_roles')->where('model_id', $admin->getKey())->update(['team_id' => 77]),
         'the role renamed by a query' => static fn () => DB::table('roles')->where('name', 'render-admin')->update(['name' => 'was-admin']),
         'the role renamed by a model' => static fn () => Role::findByName('render-admin', 'web')->update(['name' => 'was-admin']),
