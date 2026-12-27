@@ -53,6 +53,12 @@ class PublishPanelViewData extends Data
         return $this->status === PublishPanelStatusEnum::published;
     }
 
+    /** Live by its dates and not switched off, so visitors can see it. */
+    public function isOnSite(): bool
+    {
+        return $this->isLive() && (! $this->isStatusable() || $this->isEnabled());
+    }
+
     public function isScheduled(): bool
     {
         return $this->status === PublishPanelStatusEnum::scheduled;

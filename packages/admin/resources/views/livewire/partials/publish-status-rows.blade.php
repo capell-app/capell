@@ -12,14 +12,15 @@
 @endphp
 
 @if ($view->isPublishable())
-    {{-- Last published: only when a real date was recorded. A page that was never published is
-         described by the summary line above, and a live page with no recorded date shows nothing
-         rather than a placeholder. --}}
+    {{-- Live since: the date the page went live, which saving or publishing it again does not move.
+         An unpublished page or a switched-off record is not live, so the same date reads
+         "Published on" there. A page that was never published is described by the summary line
+         above, and a live page with no recorded date shows nothing rather than a placeholder. --}}
     @if ($view->publishedAt !== null)
         <div class="flex items-center gap-2">
             @svg(Heroicon::OutlinedCheckCircle->getIconForSize(IconSize::Small), $iconClass, ['aria-hidden' => 'true'])
             <span class="{{ $labelClass }}">
-                {{ __('capell-admin::publish_panel.published_label') }}
+                {{ $view->isOnSite() ? __('capell-admin::publish_panel.published_label') : __('capell-admin::publish_panel.published_on') }}
             </span>
             <span
                 class="{{ $valueClass }}"
