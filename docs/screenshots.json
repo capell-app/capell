@@ -971,7 +971,7 @@
             "colorSchemes": ["light"],
             "required": true,
             "id": "action-coverage-parent",
-            "title": "Parent page language actions.",
+            "title": "Parent page field.",
             "target": "PageResource/EditPage",
             "url": "/screenshot-fixtures/actions/parent",
             "waitFor": "form",
@@ -980,21 +980,17 @@
             "interactions": [
                 {
                     "type": "waitFor",
-                    "selector": "text=Edit parent translations"
-                },
-                {
-                    "type": "waitFor",
-                    "selector": "text=Recheck parent languages"
+                    "selector": ".fi-fo-field-label-content:text-is('Parent page')"
                 },
                 {
                     "type": "scrollIntoView",
-                    "selector": "text=Recheck parent languages"
+                    "selector": ".fi-fo-field-label-content:text-is('Parent page')"
                 }
             ],
             "covers": [
                 "packages/admin/src/Filament/Components/Forms/Page/ParentSelect.php"
             ],
-            "notes": "Selected parent on an authenticated page edit form exposes the parent language actions."
+            "notes": "The Parent page field with a selected parent on an authenticated page edit form."
         },
         {
             "package": "documentation",

@@ -752,3 +752,20 @@ it('lets the list behind the arrow scroll inside the window', function (): void 
     expect($menus)->toHaveCount(1)
         ->and($menus[0]->getDropdownMaxHeight())->toBe('max(12rem, calc(100dvh - 14rem))');
 });
+
+it('has the name of the page as its heading, with no package to put it there', function (): void {
+    $this->actingAsAdmin();
+    $page = Page::factory()->withTranslations()->createOne(['name' => 'Fish & chips <b>today</b>']);
+
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->assertSeeHtmlInOrder(['fi-header-heading', '<span class="capell-record-name" title="Fish &amp; chips &lt;b&gt;today&lt;/b&gt;">Fish &amp; chips &lt;b&gt;today&lt;/b&gt;</span>']);
+});
+
+it('hides no picture of a button at the top of the page form, at any width', function (): void {
+    $css = (string) file_get_contents(dirname(__DIR__, 6) . '/resources/css/capell-admin.css');
+    preg_match_all('/([^{}]*\.fi-icon[^{}]*)\{([^{}]*)\}/', $css, $rules, PREG_SET_ORDER);
+    $hiding = array_filter($rules, static fn (array $rule): bool => str_contains($rule[1], '.fi-header') && preg_match('/display:\s*none/', $rule[2]) === 1);
+
+    expect($css)->toContain('.fi-loading-indicator')
+        ->and($hiding)->toBe([]);
+});

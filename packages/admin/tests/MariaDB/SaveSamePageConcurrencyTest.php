@@ -295,7 +295,7 @@ it('publishes the last words by itself after the database stopped the save for a
 
     expect($codes)->toBe([1213])
         ->and($attempts)->toBe(2)
-        ->and(toldInThisWindow())->toBe([__('capell-admin::message.published_notification')])
+        ->and(toldInThisWindow())->toBe([__('capell-admin::page_saving.saved_live')])
         ->and($this->page->translations()->sole()->title)->toBe('The last words')
         ->and(PageDraft::of($this->page))->toBeNull()
         ->and(DB::transactionLevel())->toBe(0);

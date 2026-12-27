@@ -110,7 +110,7 @@ A 404 or old content: see [Troubleshooting](../operations/troubleshooting.md#pub
 ## Restore an earlier version
 
 1. Change one sentence on the published page and save. Reload the public page.
-2. Select **History** in the **Publish** box. Beside the version from before the change, select **Restore**.
+2. Select **History** in the **Publish** panel. Beside the version from before the change, select **Restore**.
 3. Reload the public page: the first sentence is back.
 
 Restoring adds a new version and deletes nothing. It is not a [backup](../operations/backups.md) of the database and media.

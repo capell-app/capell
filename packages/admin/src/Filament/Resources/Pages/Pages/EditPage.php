@@ -642,6 +642,18 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         );
     }
 
+    /** The page's own name on every site. An extension may put more beside it, such as a way to another page. */
+    #[Override]
+    public function getHeading(): string|Htmlable
+    {
+        $name = e($this->recordTitleText());
+
+        return resolve(AdminSchemaExtensionPipeline::class)->editRecordHeading(
+            $this,
+            new HtmlString('<span class="capell-record-name" title="' . $name . '">' . $name . '</span>'),
+        );
+    }
+
     /** Only what somebody has to act on, such as an address visitors cannot open. The address itself is under the title. */
     #[Override]
     public function getSubheading(): string|Htmlable|null
@@ -1527,7 +1539,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             $hierarchy ? self::SLOT_UNLISTED : self::SLOT_MENU_PAGE,
         );
 
-        // History is a link in the Publish box, which opens this action. A page in the bin has no such box.
+        // History is a link in the Publish panel, which opens this action. A page in the bin has no such panel.
         $actions[] = $this->place(
             $this->versionHistoryAction(),
             PublishStatusPanel::linksToHistoryOf($this->record) && ! $this->isTrashedRecord() ? self::SLOT_UNLISTED : self::SLOT_MENU_PAGE,

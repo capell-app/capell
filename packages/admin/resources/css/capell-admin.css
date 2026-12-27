@@ -112,6 +112,15 @@
     line-height: 2rem;
 }
 
+/* A long name takes two lines at most; all of it is in the tip. */
+.capell-record-name {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+}
+
 .capell-record-badge {
     display: flex;
     grid-column: 2;
@@ -183,7 +192,6 @@
     height: 0.75rem;
 }
 
-/* Beside the menu there is room for the words of the buttons, not for their pictures as well. */
 @media (max-width: 79.99rem) {
     .capell-page-editor .fi-header .fi-header-actions-ctn {
         gap: 0.5rem;
@@ -192,14 +200,6 @@
     .capell-page-editor .fi-header .fi-ac {
         --capell-header-gap: 0.5rem;
         gap: 0.5rem;
-    }
-
-    .capell-page-editor
-        .fi-header
-        .fi-ac
-        .fi-btn:not([data-publish-menu])
-        > .fi-icon:not(.fi-loading-indicator) {
-        display: none;
     }
 }
 

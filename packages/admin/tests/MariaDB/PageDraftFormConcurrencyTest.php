@@ -117,11 +117,11 @@ function colleagueSavesTheDraft(int $page, int $colleague, string $revision): Cl
     );
 }
 
-it('names the colleague and leaves their text alone when they save the draft at the same moment', function (Closure $act): void {
+it('names the colleague and leaves their text alone when they save the draft at the same moment', function (Closure $act, array $keptApart): void {
     $form = Livewire::test(EditPage::class, ['record' => $this->page->getKey()])->fillForm(['name' => 'Mine one'])->callAction('saveDraft');
     $form->fillForm(['name' => 'Mine two']);
 
-    resolve(NotificationMailbox::class)->flush();
+    toldSince();
     justBeforeTheLock(colleagueSavesTheDraft($this->page->getKey(), $this->colleague->getKey(), PageDraft::query()->sole()->revision));
 
     $act($form);
@@ -134,12 +134,13 @@ it('names the colleague and leaves their text alone when they save the draft at 
     expect(array_column($mailbox->pull(), 'title'))->toBe([__('capell-admin::page_drafts.saved_meanwhile', ['name' => 'Colleague'])])
         ->and(PageDraft::query()->sole()->parts['form']['name'])->toBe('Theirs')
         ->and($form->get('data.name'))->toBe('Mine two')
-        ->and($own)->toBe(['Mine two'])
+        ->and($own)->toBe($keptApart)
         ->and($this->page->fresh()->name)->toBe('Before');
 })->with([
-    'while the draft is saved' => [static fn (mixed $form): mixed => $form->callAction('saveDraft')],
-    'while the draft is published' => [static fn (mixed $form): mixed => $form->call('save')],
-    'while the draft is thrown away' => [static fn (mixed $form): mixed => $form->callAction('discardPageDraft')],
+    'while the draft is saved' => [static fn (mixed $form): mixed => $form->callAction('saveDraft'), ['Mine two']],
+    'while the draft is published' => [static fn (mixed $form): mixed => $form->call('save'), ['Mine two']],
+    // They stay in the form, and typing on keeps them.
+    'while the draft is thrown away' => [static fn (mixed $form): mixed => $form->callAction('discardPageDraft'), []],
 ]);
 
 function pageIsSaved(Page $page): Closure
