@@ -7,6 +7,7 @@ namespace Capell\Admin\Console\Commands;
 use Capell\Admin\Actions\AdminPanelIntegration\DiscoverFilamentPanelsAction;
 use Capell\Admin\Actions\AdminPanelIntegration\IntegrateCapellAdminPanelAction;
 use Capell\Admin\Actions\CreateDefaultPagesAction;
+use Capell\Admin\Actions\GrantCapellDefaultRolePermissionsAction;
 use Capell\Admin\Actions\SyncCapellPermissionsAction;
 use Capell\Admin\Actions\SyncDashboardFilamentWidgetSettingsAction;
 use Capell\Admin\Console\Commands\Concerns\KeepsExistingSetup;
@@ -14,6 +15,7 @@ use Capell\Admin\Data\AdminPanelIntegration\AdminPanelCandidateData;
 use Capell\Admin\Data\AdminPanelIntegration\AdminPanelChangeResultData;
 use Capell\Admin\Data\AdminPanelIntegration\AdminPanelSetupOptionsData;
 use Capell\Admin\Data\AdminPanelIntegration\AdminPanelSetupResultData;
+use Capell\Admin\Enums\PermissionSyncMode;
 use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Support\AdminRuntimeActivator;
 use Capell\Admin\Support\Setup\TailwindSourceRegistrar;
@@ -21,7 +23,6 @@ use Capell\Core\Actions\CreateDefaultLanguageAction;
 use Capell\Core\Actions\CreateDefaultLanguagesAction;
 use Capell\Core\Actions\CreateSiteAction;
 use Capell\Core\Actions\CreateThemeAction;
-use Capell\Core\Actions\SiteDomains\NormalizeSiteDomainInputAction;
 use Capell\Core\Console\Commands\Concerns\CallsRequiredCommands;
 use Capell\Core\Console\Commands\Concerns\DescribesCommandOptions;
 use Capell\Core\Console\Commands\Concerns\HasFrontendAssetsOption;
@@ -35,10 +36,10 @@ use Capell\Core\Models\Language;
 use Capell\Core\Models\Layout;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
-use Capell\Core\Models\SiteDomain;
 use Capell\Core\Models\Theme;
 use Capell\Core\Support\Creator\BlueprintCreator;
 use Capell\Core\Support\Creator\LayoutCreator;
+use Capell\Core\Support\Install\ExistingSite;
 use Capell\Core\Support\Install\FileCacheStoreDirectory;
 use Capell\Core\Support\Install\PanelProviderTargetResolver;
 use Capell\Core\Support\Install\ThemePackageCandidates;
@@ -271,7 +272,7 @@ class SetupCommand extends Command
 
         foreach ($siteOptions as $siteIndex => $siteName) {
             $url = $this->siteUrlAt($siteUrl, $siteIndex, $siteName);
-            $site = $this->existingSite($siteName, $url, $siteIndex === 0);
+            $site = ExistingSite::find($siteName, $url, first: $siteIndex === 0);
 
             if (! $site instanceof Site) {
                 $this->setupSite($siteName, $url, $languages ?? $this->createLanguages($selectedLanguages), $theme);
@@ -279,11 +280,14 @@ class SetupCommand extends Command
                 continue;
             }
 
-            // A first setup that stopped halfway can leave a site without any address.
+            // A first setup that stopped halfway can leave a site without any address, or without a language too.
+            $siteLanguages = $site->languages->isEmpty() && $site->language instanceof Language
+                ? collect([$site->language])
+                : $site->languages;
             $newLanguages = $site->siteDomains->isEmpty()
-                ? $languages ?? $site->languages
+                ? $languages ?? $siteLanguages
                 : $languages?->reject(
-                    fn (Language $language): bool => $site->languages->contains($language) || $site->siteDomains->contains('language_id', $language->id),
+                    fn (Language $language): bool => $site->languages->contains($language) && $site->siteDomains->contains('language_id', $language->id),
                 );
 
             if ($newLanguages?->isNotEmpty() && $site->language instanceof Language) {
@@ -352,24 +356,6 @@ class SetupCommand extends Command
         return $theme
             ?? Theme::query()->where('key', $themeKey)->first()
             ?? $this->createTheme($themeKey, $assets);
-    }
-
-    /**
-     * A site is recognised by its name, or by its address once it was renamed. The first site named to setup is the
-     * one that is there, whatever it is called and wherever it moved to.
-     */
-    private function existingSite(string $name, string $url, bool $first): ?Site
-    {
-        $address = NormalizeSiteDomainInputAction::run($url);
-
-        return Site::query()->where('name', $name)->first()
-            ?? SiteDomain::query()
-                ->where('domain', $address->host)
-                ->where('path', $address->persistencePath())
-                ->where('port', $address->port)
-                ->first()
-                ->site
-            ?? ($first ? Site::query()->orderByDesc('default')->orderBy('id')->first() : null);
     }
 
     private function siteUrlAt(string $siteUrl, int $siteIndex, string $siteName): string
@@ -692,6 +678,11 @@ class SetupCommand extends Command
         // shield:generate that runs without --option still defaults to
         // permissions-only via Utils::getGeneratorOption().
         config()->set('filament-shield.policies.generate', false);
+
+        // Shield makes some of Capell's own permissions, so this looks at what the site has before that.
+        if ($this->permissionSyncMode() === PermissionSyncMode::Upgrade) {
+            resolve(GrantCapellDefaultRolePermissionsAction::class)->forgetLostPermissions();
+        }
 
         $fileCacheStoreDirectory = resolve(FileCacheStoreDirectory::class);
 

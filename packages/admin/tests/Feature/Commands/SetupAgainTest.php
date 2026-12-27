@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Capell\Admin\Console\Commands\Concerns\KeepsExistingSetup;
+use Capell\Admin\Enums\PermissionSyncMode;
 use Capell\Admin\Settings\AdminSettings;
 use Capell\Core\Enums\BlueprintSubjectEnum;
 use Capell\Core\Enums\LayoutEnum;
@@ -21,7 +23,9 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
 
 beforeEach(function (): void {
     $this->workspace = new OwnedApplicationPaths(app());
@@ -184,6 +188,62 @@ it('finishes a setup that stopped before the site had an address', function (): 
     expect(Site::query()->count())->toBe(1)
         ->and(SiteDomain::query()->sole()->domain)->toBe('example.test')
         ->and(PageUrl::query()->where('url', '/')->count())->toBe(1);
+});
+
+it('finishes a setup that stopped before the site had a language', function (): void {
+    runSetupAgain(['--sites' => ['Main Site']]);
+    PageUrl::query()->forceDelete();
+    SiteDomain::query()->forceDelete();
+    Translation::query()->forceDelete();
+
+    runSetupAgain(['--sites' => ['Main Site']]);
+
+    expect(Site::query()->sole()->languages()->count())->toBe(1)
+        ->and(SiteDomain::query()->sole()->domain)->toBe('example.test')
+        ->and(Page::query()->homePage()->sole()->translations()->count())->toBe(1);
+});
+
+it('finishes a setup that stopped before a second language had an address', function (): void {
+    $options = ['--sites' => ['Main Site'], '--languages' => ['en', 'fr']];
+    runSetupAgain($options);
+    $french = Language::query()->where('code', 'fr')->sole();
+    PageUrl::query()->where('language_id', $french->id)->forceDelete();
+    SiteDomain::query()->where('language_id', $french->id)->forceDelete();
+
+    runSetupAgain($options);
+
+    expect(SiteDomain::query()->where('language_id', $french->id)->count())->toBe(1)
+        ->and(SiteDomain::query()->count())->toBe(2);
+});
+
+it('never asks for the roles of an application that Capell is added to', function (bool $hasSite): void {
+    if ($hasSite) {
+        Site::factory()->createOne();
+    }
+
+    config(['capell.install.mode' => 'embedded', 'permission.table_names.roles' => 'no_such_table']);
+
+    $command = new class
+    {
+        use KeepsExistingSetup;
+
+        public function mode(): PermissionSyncMode
+        {
+            return $this->permissionSyncMode();
+        }
+    };
+
+    expect($command->mode())->toBe(PermissionSyncMode::Install);
+})->with(['on a first install' => false, 'when it runs again' => true]);
+
+it('gives a default role its own permission again after the site lost it', function (): void {
+    runSetupAgain(['--skip-shield' => false]);
+    Permission::query()->where('name', 'Delete:PageUrl')->delete();
+    resolve(PermissionRegistrar::class)->forgetCachedPermissions();
+
+    runSetupAgain(['--skip-shield' => false]);
+
+    expect(Role::findByName('administrator')->hasPermissionTo('Delete:PageUrl'))->toBeTrue();
 });
 
 it('does not give a role back what was taken from it when setup runs again', function (string $command, array $options): void {
