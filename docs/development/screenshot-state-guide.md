@@ -82,7 +82,7 @@ The FLUX connector must be authenticated before generating these assets. Once au
 
 ## Core workbench content
 
-Core documentation captures come from `scripts/screenshots/prepare-workbench.sh`, which runs `capell:install --demo --theme=none`. That seeds almost no content, because the core, admin and frontend `capell.json` files all declare `"demo": null`, and no theme is installed. Content-rich captures (for example the "Index of Practice" demo) come from the `theme-submissions` package's demo content in capell-packages-4, so run those passes from capell-packages-4.
+Core documentation captures come from `scripts/screenshots/prepare-workbench.sh`, which runs `capell:install --demo --theme=none` with Core's own packages: Admin, Frontend and Marketplace. That seeds almost no content, because the core, admin and frontend `capell.json` files all declare `"demo": null`, and no theme is installed. Content-rich captures (for example the "Index of Practice" demo) come from the `theme-submissions` package's demo content in capell-packages-4, so run those passes from capell-packages-4.
 
 Preparation runs with `APP_ENV=local`, because `capell:install --force` refuses a production application. The capture then serves the prepared site with `APP_ENV=production`, set in `screenshots.config.mjs`.
 

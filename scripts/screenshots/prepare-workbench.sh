@@ -126,9 +126,12 @@ PANEL_PROVIDER
 
 php scripts/configure-testbench-runtime-role.php
 
+# Name the packages. Without them the installer takes the default site type and downloads its
+# packages with Composer, which rewrites this checkout's vendor/.
 php vendor/bin/testbench capell:install \
     --force \
     --demo \
+    --packages=capell-app/admin,capell-app/frontend,capell-app/marketplace \
     --theme=none \
     --url="${DISPLAY_URL}" \
     --admin-email=admin@example.com \

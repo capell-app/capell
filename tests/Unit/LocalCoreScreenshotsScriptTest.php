@@ -54,6 +54,8 @@ BINARY);
             // capell:install refuses --force in production, so the disposable workbench is prepared as a local application.
             ->and($install['options'])->toHaveKey('--force')
             ->and($install['environment'])->toBe('local')
+            // Without named packages the installer downloads the default site type's packages into this checkout.
+            ->and($install['options']['--packages'] ?? null)->toBe('capell-app/admin,capell-app/frontend,capell-app/marketplace')
             ->and($install['connection'])->toBe('sqlite')
             ->and($install['database'])->toBe($fixture->root . '/workbench/database/screenshots.sqlite')
             ->and(file_get_contents($fixture->root . '/workbench/database/migrations/0001_create_users_table.php'))->toBe('owned migration');
