@@ -40,6 +40,7 @@ use Capell\Admin\Support\Extensions\ExtensionManagementSurfaceRegistry;
 use Capell\Admin\Support\Extensions\ExtensionPageRegistry;
 use Capell\Admin\Support\MarketingStudio\MarketingStudioActionRegistry;
 use Capell\Admin\Support\Pages\ResourcePageViewRegistry;
+use Capell\Admin\Support\Panels\LatePanels;
 use Capell\Admin\Support\Reports\ReportRegistry;
 use Capell\Admin\Support\UserMenu\UserMenuItemRegistry;
 use Capell\Admin\Support\Workspace\AdminWorkspaceRegistry;
@@ -481,6 +482,7 @@ class CapellAdminManager
     public function getAdminSurfaceRegistry(): AdminSurfaceContributionRegistry
     {
         $this->prepareAdminRuntime();
+        $this->makePanels();
 
         return $this->adminSurfaceRegistry;
     }
@@ -529,9 +531,7 @@ class CapellAdminManager
 
     public function hasResource(string $group, string $name = 'default'): bool
     {
-        $this->prepareAdminRuntime();
-
-        return isset($this->adminSurfaceRegistry->resourcesForGroup($group)[$name]);
+        return $this->getResource($group, $name) !== null;
     }
 
     /** @return class-string|null */
@@ -539,7 +539,13 @@ class CapellAdminManager
     {
         $this->prepareAdminRuntime();
 
-        return $this->adminSurfaceRegistry->resourcesForGroup($group)[$name] ?? null;
+        $resource = $this->adminSurfaceRegistry->resourcesForGroup($group)[$name] ?? null;
+        if ($resource === null) {
+            $this->makePanels();
+            $resource = $this->adminSurfaceRegistry->resourcesForGroup($group)[$name] ?? null;
+        }
+
+        return $resource;
     }
 
     /**
@@ -612,6 +618,7 @@ class CapellAdminManager
     {
         $this->prepareAdminRuntime();
 
+        $this->makePanels();
         $contributions = $this->adminSurfaceRegistry->all();
 
         if (! $type instanceof AdminSurfaceContributionType) {
@@ -650,6 +657,14 @@ class CapellAdminManager
             self::class,
             'admin',
         );
+    }
+
+    /** Making the panels adds the screens found in installed packages. While the application starts, nobody waits for those. */
+    private function makePanels(): void
+    {
+        if (app()->isBooted()) {
+            resolve(LatePanels::class)->build();
+        }
     }
 
     private function prepareAdminRuntime(): void

@@ -11,6 +11,7 @@ use Capell\Core\Facades\CapellCore;
 use Capell\Core\Http\Middleware\EnsureInstalledRuntimeAvailable;
 use Capell\Core\Support\Extensions\ExtensionContributionReceiptContext;
 use Capell\Core\Support\Extensions\ExtensionContributionReceiptRegistry;
+use Capell\Core\Support\Routing\RoutesSoFar;
 use Capell\Core\Support\Runtime\RuntimeRoleResolver;
 use Closure;
 use Illuminate\Container\Container;
@@ -46,6 +47,8 @@ final class InstalledRuntimeLifecycle
 
     private bool $bootRefreshScheduled = false;
 
+    private bool $installerHasInstalled = false;
+
     /** @var array<class-string, true> */
     private array $bootedProviders = [];
 
@@ -68,6 +71,14 @@ final class InstalledRuntimeLifecycle
 
     /** @var WeakMap<Throwable, true> */
     private WeakMap $reported;
+
+    /** @var list<Closure(): void> */
+    private array $beforeLateActivation = [];
+
+    private bool $startingUp = false;
+
+    /** What waits for a late activation is being made ready, and may refresh the packages itself. */
+    private bool $announcing = false;
 
     public function __construct(private readonly Application $app)
     {
@@ -144,6 +155,8 @@ final class InstalledRuntimeLifecycle
     /** Bootstrap failures deny protected surfaces, never the application's entry points. */
     public function refreshForBootstrap(?string $package = null): void
     {
+        // Work done just before a late activation refreshes too, and what it turns on was not on at the start.
+        $this->startingUp = $package === null && ! $this->announcing;
         try {
             $this->refresh($package);
         } catch (Throwable $throwable) {
@@ -153,7 +166,15 @@ final class InstalledRuntimeLifecycle
             // until an explicit refresh.
             throw_if($package === null && $this->partialProviders?->get() === $throwable, $throwable);
             throw_if(! $this->failed($throwable) && ! $this->unavailable, $throwable);
+        } finally {
+            $this->startingUp = false;
         }
+    }
+
+    /** The installer has installed its first package, so the installed records describe this site from here on. */
+    public function installerHasInstalled(): void
+    {
+        $this->installerHasInstalled = true;
     }
 
     public function invalidate(): void
@@ -188,6 +209,35 @@ final class InstalledRuntimeLifecycle
         }
     }
 
+    /** Makes what the application left for later, such as the admin panels, while its own code is still what is on disk. */
+    public function completeWhatWaits(): void
+    {
+        // The packages the application started with are activated as its start ends, which is not late.
+        if ($this->startingUp || $this->announcing || ! $this->app->isBooted()) {
+            return;
+        }
+
+        $this->announcing = true;
+
+        try {
+            foreach ($this->beforeLateActivation as $callback) {
+                $callback();
+            }
+        } finally {
+            $this->announcing = false;
+        }
+    }
+
+    /**
+     * Runs the callback before a package starts in an application that has already started.
+     *
+     * @param  Closure(): void  $callback
+     */
+    public function beforeLateActivation(Closure $callback): void
+    {
+        $this->beforeLateActivation[] = $callback;
+    }
+
     /**
      * @template T
      *
@@ -196,6 +246,7 @@ final class InstalledRuntimeLifecycle
      */
     public function duringProviderRegistration(Closure $callback, ?string $package = null): mixed
     {
+        $this->completeWhatWaits();
         $this->registrationDepth++;
         try {
             $result = $callback();
@@ -225,6 +276,7 @@ final class InstalledRuntimeLifecycle
         }
 
         $this->assertCanActivate($package);
+        $this->completeWhatWaits();
         $this->refreshing = true;
 
         try {
@@ -245,7 +297,7 @@ final class InstalledRuntimeLifecycle
                 $activated = array_keys($this->activatedPackages);
                 foreach ($activated as $package) {
                     if ($this->app->isBooted()) {
-                        $this->app->make(Dispatcher::class)->dispatch(new InstalledRuntimeRefreshed(CapellCore::getPackage($package)));
+                        $this->app->make(Dispatcher::class)->dispatch(new InstalledRuntimeRefreshed(CapellCore::getPackage($package), $this->startingUp));
                     }
 
                     unset($this->activatedPackages[$package]);
@@ -301,7 +353,7 @@ final class InstalledRuntimeLifecycle
             return $completed[$package];
         }
 
-        if (! CapellCore::isPackageEnabled($package)) {
+        if (! CapellCore::isPackageEnabled($package) || $this->waitsForInstaller($package)) {
             return $completed[$package] = false;
         }
 
@@ -393,7 +445,7 @@ final class InstalledRuntimeLifecycle
                 $this->states[$provider] = 'activating';
                 $router = $this->app->make(Router::class);
                 $routes = $router->getRoutes();
-                $before = array_map(spl_object_id(...), $routes->getRoutes());
+                $before = array_map(spl_object_id(...), RoutesSoFar::of($routes));
 
                 try {
                     $receipts = $this->app->make(ExtensionContributionReceiptRegistry::class);
@@ -420,7 +472,7 @@ final class InstalledRuntimeLifecycle
 
                     throw $throwable;
                 } finally {
-                    foreach ($routes->getRoutes() as $route) {
+                    foreach (RoutesSoFar::of($routes) as $route) {
                         if (! in_array(spl_object_id($route), $before, true)) {
                             $this->packageRoutes[$package][] = $route;
                         }
@@ -456,10 +508,32 @@ final class InstalledRuntimeLifecycle
             || ($bucket === 'admin' && $this->app->make(RuntimeRoleResolver::class)->role()->loadsAuthoringProviders());
     }
 
+    /**
+     * Installing over a finished site empties its database. An extension that was on would keep listening in this
+     * process and ask for tables that come back later, or never when it was not chosen again. So the installer starts
+     * with extensions off, as on a new site, and each is switched on once it is installed.
+     */
+    private function waitsForInstaller(string $package): bool
+    {
+        return ! $this->installerHasInstalled
+            && ! TrustedCorePackages::contains($package)
+            && $this->running('capell:install');
+    }
+
     private function discovering(): bool
     {
+        return $this->running('package:discover');
+    }
+
+    /** Only a console process has a running command. */
+    private function running(string $command): bool
+    {
+        if (! $this->app->runningInConsole()) {
+            return false;
+        }
+
         $arguments = $this->app->make('request')->server('argv', []);
 
-        return is_array($arguments) && in_array('package:discover', $arguments, true);
+        return is_array($arguments) && in_array($command, $arguments, true);
     }
 }

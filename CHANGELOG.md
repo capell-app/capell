@@ -11,6 +11,8 @@ the `Update Changelog` workflow.
 - A Getting started list from an extension, such as Welcome Tour's, stands first on the dashboard while somebody has steps left in it. It had to be added by hand under **More actions**. It goes when the steps are done or the list is hidden.
 - Each page prepared in one run stands on its own.
 - The hosting guide says how much memory PHP needs: 128 MB for Core with a few extensions, 256 MB with many.
+- Artisan commands and queue workers take less memory: the admin panel is made when something first asks for it, such as a mail that links to an admin page, and no longer at the start of each command. With all extensions installed a light command went from 155 MB to 119 MB. Set `CAPELL_ADMIN_PANEL_IN_EVERY_COMMAND=true` to have it made at the start as before.
+- The page form says where the words of a page are also when the other editor does not open for it: on a copy that waits in a workspace, or for somebody who may not use that editor. The empty text boxes stay closed there too. Before, they stood open, and words typed in them could stay invisible to visitors.
 - The page editor and the role screens ask fewer questions of the database.
 - Stored pages follow changes made during a Lockdown. Each page is built again on its next visit, so the first visits after a Lockdown take longer.
 - Sites, domains, pages, languages, menus and layouts are read from the cache again where `serializable_classes` is `false` in `config/cache.php`, as in a new Laravel application. Such an application could not use what it had stored, and built and wrote it again on each visit. They are stored as plain rows there. What an earlier version stored is built again once, so there is nothing to do after the update.

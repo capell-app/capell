@@ -71,6 +71,11 @@ class InstallFilamentPanelAction
                 continue;
             }
 
+            // Panels that wait for somebody to ask are made first, so that this one is added to them only once.
+            if (app()->resolved(PanelRegistry::class)) {
+                resolve(PanelRegistry::class)->all();
+            }
+
             $provider = app()->register($class);
 
             if (! $provider instanceof PanelProvider) {

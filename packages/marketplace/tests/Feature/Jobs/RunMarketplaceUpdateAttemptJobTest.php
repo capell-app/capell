@@ -33,6 +33,7 @@ use Capell\Marketplace\Tests\Support\FakeMarketplaceListings;
 use Capell\Marketplace\Tests\Support\RecordingMarketplaceComposerRunner;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Carbon\CarbonImmutable;
+use Filament\PanelRegistry;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
@@ -284,6 +285,44 @@ it('passes the new version constraint to composer and finishes the update', func
         ->and($attempt->failure_reason)->toBeNull()
         ->and($attempt->events()->where('message', __('capell-marketplace::marketplace.operations.timeline_migrations_completed'))->exists())->toBeTrue()
         ->and($attempt->events()->where('message', __('capell-marketplace::marketplace.operations.timeline_notification_sent'))->exists())->toBeTrue();
+});
+
+// Bug caught: a worker made the admin panels after Composer, from the new files on top of the old code it had loaded.
+it('has the admin panels made before Composer changes the files', function (): void {
+    Notification::fake();
+    $packagePath = registerUpdatablePackage();
+    fakeMigrationPipeline();
+    $composer = succeedingComposerRunner();
+    $attempt = updateAttempt();
+
+    $panels = new class($composer) extends PanelRegistry
+    {
+        /** @var list<bool> Whether Composer had run, each time somebody asked for the panels. */
+        public array $asked = [];
+
+        public function __construct(private readonly RecordingMarketplaceComposerRunner $composer) {}
+
+        #[Override]
+        public function all(): array
+        {
+            $this->asked[] = $this->composer->ran();
+
+            return parent::all();
+        }
+    };
+    $panels->panels = resolve(PanelRegistry::class)->panels;
+
+    app()->instance(PanelRegistry::class, $panels);
+
+    try {
+        new RunMarketplaceUpdateAttemptJob((int) $attempt->getKey())->handle($composer);
+    } finally {
+        File::deleteDirectory($packagePath);
+    }
+
+    expect($composer->ran())->toBeTrue()
+        ->and($panels->asked)->not->toBeEmpty()
+        ->and($panels->asked[0])->toBeFalse();
 });
 
 it('never reuses an already downloaded package, because that is the version being replaced', function (): void {

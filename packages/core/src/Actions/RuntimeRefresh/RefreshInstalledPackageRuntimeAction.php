@@ -27,6 +27,7 @@ final class RefreshInstalledPackageRuntimeAction
     public function handle(PackageData $package, bool $replayBootedCallbacks = true): void
     {
         $this->app->make(InstalledRuntimeLifecycle::class)->assertCanActivate($package->name);
+        $this->app->make(InstalledRuntimeLifecycle::class)->installerHasInstalled();
         $this->app->make(PackageSurfaceRegistrar::class)->duringPackageInstallation(function () use ($package, $replayBootedCallbacks): void {
             new CapellPackageLoader(
                 $this->app,

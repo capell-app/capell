@@ -14,6 +14,7 @@ use Capell\Admin\Filament\Pages\Auth\SignInWithLink;
 use Capell\Admin\Http\Controllers\Transfers\DownloadExportInOriginatingPanelController;
 use Capell\Admin\Http\Controllers\Transfers\DownloadImportFailuresInOriginatingPanelController;
 use Capell\Admin\Http\Middleware\EnsureInstalledPanelAvailable;
+use Capell\Admin\Support\Panels\LatePanels;
 use Capell\Core\Support\Extensions\ExtensionContributionReceiptRegistry;
 use Capell\Core\Support\Packages\InstalledRuntimeLifecycle;
 use Closure;
@@ -149,6 +150,9 @@ final class InstalledPanelRuntime
      */
     private WeakMap $refusedRoutes;
 
+    /** @var WeakMap<Route, array<mixed>> What a panel's route declared when it was added before the panels were made. */
+    private WeakMap $declaredBeforePanels;
+
     /** @var array<string, Panel> Panels whose routes have been reconciled after boot, by id. */
     private array $synchronised = [];
 
@@ -213,10 +217,13 @@ final class InstalledPanelRuntime
         $this->reconciledRoutes = new WeakMap;
         $this->refusedRoutes = new WeakMap;
         $this->renderings = new WeakMap;
+        $this->declaredBeforePanels = new WeakMap;
     }
 
     public function isUnavailable(string $panel): bool
     {
+        resolve(LatePanels::class)->build();
+
         return isset($this->unavailable[$panel]);
     }
 
@@ -235,8 +242,13 @@ final class InstalledPanelRuntime
         $ownership = PanelOwnership::of($route);
         if ($ownership?->kind === RouteOwnershipEnum::Panel && $route->getAction(self::AUTHENTICATED_ACTION) === null) {
             $declared = $this->resolveMiddleware($route->middleware());
-            // Do not resolve the registry before Filament's providers have registered their panels.
-            $registered = app()->resolved(PanelRegistry::class) ? Filament::getPanels() : [];
+            // Do not resolve the registry before Filament's providers have registered their panels, nor while they wait.
+            $waiting = resolve(LatePanels::class)->isWaiting();
+            $registered = app()->resolved(PanelRegistry::class) && ! $waiting ? Filament::getPanels() : [];
+            if ($waiting) {
+                $this->declaredBeforePanels[$route] = $declared;
+            }
+
             $panel = $registered[$ownership->panel] ?? $this->synchronised[$ownership->panel] ?? null;
             $route->action[self::AUTHENTICATED_ACTION] = array_any($declared, $this->isAuthenticator(...))
                 || ($panel instanceof Panel && array_intersect($declared, $this->resolveMiddleware($panel->getAuthMiddleware())) !== []);
@@ -255,6 +267,20 @@ final class InstalledPanelRuntime
         $this->demoteLegacyHost($route);
     }
 
+    /**
+     * Finish the record of a route added before the panels were made, from what it declared at that moment: whether
+     * that includes its panel's own authentication could not be told without the panel.
+     */
+    public function completeOwnership(Route $route): void
+    {
+        $declared = $this->declaredBeforePanels[$route] ?? null;
+        $panel = $declared === null ? null : (Filament::getPanels()[(string) PanelOwnership::of($route)?->panel] ?? null);
+        unset($this->declaredBeforePanels[$route]);
+        if ($panel instanceof Panel && array_intersect($declared ?? [], $this->resolveMiddleware($panel->getAuthMiddleware())) !== []) {
+            $route->action[self::AUTHENTICATED_ACTION] = true;
+        }
+    }
+
     /** The route could not be held to its panel's security middleware, so it is never served. */
     public function isRouteRefused(?Route $route): bool
     {
@@ -264,6 +290,8 @@ final class InstalledPanelRuntime
     /** The panel is withheld from this process only because its topology grew after boot. */
     public function requiresFreshApplication(string $panel): bool
     {
+        resolve(LatePanels::class)->build();
+
         return isset($this->freshApplicationRequired[$panel]);
     }
 
@@ -282,11 +310,11 @@ final class InstalledPanelRuntime
             // The wiring is valid; this process simply cannot rebuild routes it already built.
             $this->unavailable[$id] = true;
             $this->freshApplicationRequired[$id] = true;
-            throw_if(app()->isBooted(), $panelTopologyRefreshRequiredException);
+            throw_if(resolve(LatePanels::class)->applicationHasStarted(), $panelTopologyRefreshRequiredException);
         } catch (Throwable $throwable) {
             $this->unavailable[$id] = true;
             resolve(InstalledRuntimeLifecycle::class)->recordFailure($throwable, 'capell-app/admin', self::class, 'admin', 'panel-refresh', $id);
-            throw_if(app()->isBooted(), $throwable);
+            throw_if(resolve(LatePanels::class)->applicationHasStarted(), $throwable);
         }
     }
 
@@ -306,6 +334,8 @@ final class InstalledPanelRuntime
             return;
         }
 
+        // A request served inside a command is held to the same rules as any other.
+        resolve(LatePanels::class)->build();
         ProvenanceRouteCollection::install($this->router);
         $this->demoteLegacyHost($route);
         $this->refreshRefusal($route);
@@ -337,6 +367,8 @@ final class InstalledPanelRuntime
      */
     public function reconcileLivewireReplay(Request $request, string $path, string $method, mixed $renderedBy): void
     {
+        resolve(LatePanels::class)->build();
+
         $server = clone $request->server;
         $server->set('REQUEST_URI', str_replace('/' . ltrim($request->path(), '/'), '/' . ltrim($path, '/'), (string) $server->get('REQUEST_URI')));
         $server->set('REQUEST_METHOD', $method);
@@ -394,6 +426,8 @@ final class InstalledPanelRuntime
     /** The panel Capell extends with this id, if it is still registered and synchronised. */
     public function capellPanel(string $id): ?Panel
     {
+        resolve(LatePanels::class)->build();
+
         return $this->synchronised[$id] ?? null;
     }
 
@@ -433,6 +467,8 @@ final class InstalledPanelRuntime
      */
     public function refusedRoutes(): array
     {
+        resolve(LatePanels::class)->build();
+
         $refused = [];
         $matchers = $this->panelPathMatchers();
         foreach ($this->router->getRoutes()->getRoutes() as $route) {
@@ -475,6 +511,8 @@ final class InstalledPanelRuntime
      */
     public function panelPathCollisions(): array
     {
+        resolve(LatePanels::class)->build();
+
         $collisions = [];
         foreach ($this->router->getRoutes()->getRoutes() as $route) {
             if (PanelOwnership::of($route)?->kind !== RouteOwnershipEnum::Host) {
@@ -599,7 +637,7 @@ final class InstalledPanelRuntime
         $this->contributed[$panel] = $contributed;
 
         // Resolve messages only on failure: namespaces may not exist during panel bootstrap.
-        if (app()->isBooted() && $topology !== [$panel->getPages(), $panel->getResources(), $panel->getWidgets()]) {
+        if (resolve(LatePanels::class)->applicationHasStarted() && $topology !== [$panel->getPages(), $panel->getResources(), $panel->getWidgets()]) {
             throw PanelTopologyRefreshRequiredException::make();
         }
 
@@ -616,7 +654,7 @@ final class InstalledPanelRuntime
             }
         }
 
-        $this->routeMiddleware[$panel] = [...$current, 'booted' => app()->isBooted()];
+        $this->routeMiddleware[$panel] = [...$current, 'booted' => resolve(LatePanels::class)->applicationHasStarted()];
 
         // Persist resolved classes (including groups and parameterised middleware).
         // Livewire filters the real route pipeline, preserving its order and arguments.
@@ -627,7 +665,7 @@ final class InstalledPanelRuntime
 
         // Before boot the host panel provider is still configuring the panel and its routes are
         // built later from the finished panel, so coverage is established once it has booted.
-        if (! app()->isBooted()) {
+        if (! resolve(LatePanels::class)->applicationHasStarted()) {
             return;
         }
 

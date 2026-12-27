@@ -10,6 +10,7 @@ use Capell\Core\Support\Composer\ComposerAutoloaderReloader;
 use Capell\Core\Support\Composer\ComposerProcessEnvironment;
 use Capell\Core\Support\Composer\InstallComposerFailure;
 use Capell\Core\Support\Composer\InstallPackageArguments;
+use Capell\Core\Support\Packages\InstalledRuntimeLifecycle;
 use Capell\Core\Support\Process\ProcessFactoryInterface;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
@@ -39,6 +40,10 @@ class RequireExtraPackagesAction
 
         /** @var list<string> $command */
         $command = array_merge(['composer', 'require', '--no-interaction', '--prefer-dist', '--with-all-dependencies'], $packageArgs);
+
+        // What a command left for later would after Composer be made from the new files, inside a process that still runs
+        // the old ones, so it is made now.
+        resolve(InstalledRuntimeLifecycle::class)->completeWhatWaits();
 
         $env = ComposerProcessEnvironment::forInstall($_SERVER);
 
