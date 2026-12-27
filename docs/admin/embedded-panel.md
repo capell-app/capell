@@ -12,7 +12,7 @@ If your application already runs a Filament panel, you can add Capell's screens 
     php artisan capell:install --panel=backoffice --admin-email=you@example.com
     ```
 
-    `--plan` lists every file and table the install would change, and changes nothing. The install adds the plugin line below to your panel provider and sets two values in `.env`: `CAPELL_PANEL_MODE=embedded` and `CAPELL_REFUSE_ACCOUNTS_WITHOUT_POLICY=false`. Set both in your other environments too. The account gets the Administrator role on every site.
+    `composer require` alone changes nothing in how your application works. `composer require capell-app/capell` does as well: it brings Frontend and Marketplace too, and the install then sets those up. `--plan` lists every file and table the install would change, and changes nothing. The install adds the plugin line below to your panel provider and sets two values in `.env`: `CAPELL_PANEL_MODE=embedded` and `CAPELL_REFUSE_ACCOUNTS_WITHOUT_POLICY=false`. Set both in your other environments too. The account gets the Administrator role on every site.
 
     ```php
     ->plugin(CapellAdminPlugin::make()->embedded())
@@ -67,7 +67,15 @@ Who may open your panel is still decided by your own `canAccessPanel()`. Capell 
 
 ## Show pages to visitors
 
-`capell:install --panel` installs Core and Admin only, so nothing shows Capell pages to visitors yet, and the page editor has no **Preview** button. To add public pages:
+With `capell-app/capell`, everything for public pages is there except the build. Your application builds the stylesheet, and Capell pages answer with an error until it has:
+
+```bash
+php artisan capell:frontend-after-install --apply
+```
+
+The first time, the command prints an import and an `input` line for `vite.config.js`. Add them and run it again.
+
+With `capell-app/core` and `capell-app/admin` alone, nothing shows Capell pages to visitors, and the page editor has no **Preview** button. To add public pages:
 
 ```bash
 composer require capell-app/frontend capell-app/marketplace capell-app/navigation capell-app/layout-builder capell-app/theme-foundation -W
@@ -158,11 +166,22 @@ $panel->widgets([FirstRunChecklistFilamentWidget::class]);
 
 It shows to anyone with a Capell role, on every site or on the site they are working in.
 
+## Take Capell out again
+
+Keep the install in a commit of its own; its file list is what you undo here. The order matters: `composer remove` ends with an error while your panel provider still names Capell, and so does your next build while your Vite config does.
+
+1. Take the `->plugin(CapellAdminPlugin::make()->embedded())` line and its `use` line out of your panel provider, and the two Capell lines out of `vite.config.js` if you added them.
+2. Run `composer remove capell-app/capell`, or the Capell packages you required.
+3. Delete the migrations the install added to `database/migrations` and `database/settings`. They use Capell's classes, so `migrate` would stop at them in a new environment.
+4. Delete `public/vendor/capell-frontend`, `public/capell-logo.svg`, `resources/css/capell`, `bootstrap/cache/capell-*`, `storage/app/capell` and `storage/framework/cache/capell-*`, and take the two `CAPELL_` values out of `.env`.
+
+Capell's tables and its columns on `users` stay in the database, with their content, until you drop them yourself. Your own rows, roles, policies and routes are as they were.
+
 ## Not included yet
 
 - Choosing the admin language, and the Tools menu.
 - Impersonation, invitations, sign-in links and temporary passwords.
 - Activity logging on your User model.
-- `capell:uninstall --panel`.
+- `capell:uninstall --panel`: see "Take Capell out again" above.
 
 If your panel uses Spatie's teams feature, Capell reads your team ID as a Capell site ID on your own screens, so Capell's group and checklist there follow the Capell site with that ID.

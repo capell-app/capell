@@ -53,6 +53,7 @@ return [
             'accounts_env' => '.env: sets CAPELL_REFUSE_ACCOUNTS_WITHOUT_POLICY=false, so your own rules alone decide who manages people and roles',
             'migrations' => 'database/migrations and database/settings: Capell migrations are published (the Spatie permission migration is not)',
             'storage_link' => 'public/storage: linked with storage:link when the link is missing',
+            'frontend_files' => "public/vendor/capell-frontend and public/capell-logo.svg: Capell's own built files for public pages",
             'tables_created' => 'Capell tables created',
             'host_tables' => 'Host tables changed (existing rows keep their values)',
             'users' => 'users: adds nullable or defaulted columns bio, dismissed_hints, admin_workspace_preferences, preferred_admin_language_id (no foreign key), first_signed_in_at, must_change_password, last_signed_in_at and show_developer_tools',

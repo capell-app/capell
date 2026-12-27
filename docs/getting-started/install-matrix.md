@@ -51,7 +51,7 @@ php artisan about
 php artisan migrate:status
 ```
 
-Then add Capell and read the plan:
+Then add Capell and read the plan. `composer require` alone changes nothing in how your application works: your type names in polymorphic relations, your policies, your routes and your scheduled tasks stay as they are until you run the install.
 
 ```bash
 composer require capell-app/capell
@@ -89,7 +89,7 @@ The install changes two of your files: it adds `->plugin(CapellAdminPlugin::make
 
 Afterwards, add Capell's views to your panel theme and build it, or its screens open without their styles: see [Add Capell to an existing Filament panel](../admin/embedded-panel.md#set-it-up).
 
-It installs Core and Admin only, so it cannot be combined with `--force`, `--demo`, `--theme`, `--site-type` or `--packages`; add themes and extensions from Admin afterwards. Visitors see no Capell pages until you follow [Show pages to visitors](../admin/embedded-panel.md#show-pages-to-visitors). `--plan` lists every file and table the install would change without changing anything. Running the command again reports that Capell is already installed and changes nothing. If the provider already registers Capell, or its `panel()` method is not a single `return $panel->...` chain, the command stops and asks you to add the plugin line by hand.
+It installs Core and Admin, and Frontend and Marketplace when Composer brought them, as `capell-app/capell` does. It cannot be combined with `--force`, `--demo`, `--theme`, `--site-type` or `--packages`; add themes and extensions from Admin afterwards. Visitors see no Capell pages until you follow [Show pages to visitors](../admin/embedded-panel.md#show-pages-to-visitors). `--plan` lists every file and table the install would change without changing anything. Running the command again reports that Capell is already installed and changes nothing. If the provider already registers Capell, or its `panel()` method is not a single `return $panel->...` chain, the command stops and asks you to add the plugin line by hand.
 
 ## Manual package selection
 

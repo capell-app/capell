@@ -23,6 +23,7 @@ use Capell\Core\Support\Cache\CapellCacheManager;
 use Capell\Core\Support\Extensions\ExtensionContributionReceiptContext;
 use Capell\Core\Support\Extensions\ExtensionContributionReceiptRegistry;
 use Capell\Core\Support\Extensions\ExtensionOrderingAudit;
+use Capell\Core\Support\Install\ApplicationInstallation;
 use Capell\Core\Support\Migration\MigrationFilesystem;
 use Capell\Core\Support\Migration\MigrationFilesystemInterface;
 use Capell\Core\Support\Packages\AbstractPackageServiceProvider;
@@ -493,7 +494,9 @@ final class FrontendServiceProvider extends AbstractPackageServiceProvider
         $this->app->make(Dispatcher::class)->listen(InstalledRuntimeRefreshed::class, $refreshFrontendRuntime);
         Blade::component(FrontendLayout::class, 'capell::layout');
         $this->registerMiddlewareAliases();
-        $this->registerErrorViewFallbackPath();
+        $this->app->booting(function (): void {
+            $this->app->make(ApplicationInstallation::class)->whenInstalled($this->registerErrorViewFallbackPath(...));
+        });
     }
 
     #[Override]

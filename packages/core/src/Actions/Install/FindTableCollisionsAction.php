@@ -73,8 +73,7 @@ final class FindTableCollisionsAction
             foreach (glob($root . '/' . $package . '/database/migrations/*.php') ?: [] as $path) {
                 $source = file_get_contents($path);
                 throw_if($source === false, RuntimeException::class, 'Cannot read migration ' . $path);
-                preg_match_all("~Schema::create\\(TableName::resolve\\('([^']+)'\\)~", $source, $matches);
-                foreach ($matches[1] as $name) {
+                foreach ($this->createdTables($source) as $name) {
                     $tables[] = new TableCollisionData($name, TableName::resolve($name), 'capell.database.table_aliases.' . $name, basename($path, '.php'));
                 }
             }
@@ -125,6 +124,29 @@ final class FindTableCollisionsAction
             static fn (ExtensionLegacyTableData $table): array => $table->toArray(),
             $this->knownLegacyTables($packages),
         );
+    }
+
+    /**
+     * The tables a migration makes, named in the call itself, by a constant of the migration or by its $table.
+     *
+     * @return list<string>
+     */
+    private function createdTables(string $source): array
+    {
+        preg_match_all("~Schema::create\\(TableName::resolve\\((?:'([^']+)'|self::(\w+))\\)~", $source, $calls, PREG_SET_ORDER);
+        $names = array_map(static function (array $call) use ($source): ?string {
+            if (! isset($call[2])) {
+                return $call[1] ?? null;
+            }
+
+            return preg_match(sprintf("~const string %s = '([^']+)'~", $call[2]), $source, $constant) === 1 ? $constant[1] : null;
+        }, $calls);
+
+        if (str_contains($source, 'Schema::create($table,') && preg_match("~\\\$table = TableName::resolve\\('([^']+)'\\)~", $source, $variable) === 1) {
+            $names[] = $variable[1];
+        }
+
+        return array_values(array_filter($names));
     }
 
     /**

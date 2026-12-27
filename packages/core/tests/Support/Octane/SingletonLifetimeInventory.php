@@ -64,6 +64,7 @@ use Capell\Core\Support\Extensions\ExtensionContributionReceiptRegistry;
 use Capell\Core\Support\Extensions\ExtensionOrderingAudit;
 use Capell\Core\Support\Health\HealthCheckRegistry;
 use Capell\Core\Support\HostMonitor\SchedulerRunRecorder;
+use Capell\Core\Support\Install\ApplicationInstallation;
 use Capell\Core\Support\Install\InstallPatchRegistry;
 use Capell\Core\Support\Links\LinkableContentRegistry;
 use Capell\Core\Support\Makers\MakerRegistry;
@@ -187,6 +188,7 @@ final class SingletonLifetimeInventory
             ThemeChromeRegistry::class => self::boot('Theme chrome definitions are package boot registrations.'),
             LayoutViewRegistry::class => self::boot('Trusted layout view selectors are package boot registrations.'),
             ThemeInstallDefaultsRegistry::class => self::boot('Theme install defaults are package boot registrations.'),
+            ApplicationInstallation::class => self::boot('Whether Capell is installed belongs to the application, not to a request; a "no" is asked again after a minute, and the held-back boot registrations run once.'),
             InstallPatchRegistry::class => self::boot('Install patches are package boot registrations.'),
             ExtensionContributionReceiptRegistry::class => self::boot('Contribution receipts and boot contexts are package boot registrations.'),
             ExtensionOrderingAudit::class => self::boot('Ordering audit sources are package boot registrations and collect diagnostics from boot registries.'),

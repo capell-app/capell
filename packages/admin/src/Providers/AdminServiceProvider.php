@@ -367,6 +367,7 @@ use Capell\Core\Support\Extensions\ExtensionContributionReceiptContext;
 use Capell\Core\Support\Extensions\ExtensionContributionReceiptRegistry;
 use Capell\Core\Support\Extensions\ExtensionOrderingAudit;
 use Capell\Core\Support\Extensions\ExtensionPosition;
+use Capell\Core\Support\Install\ApplicationInstallation;
 use Capell\Core\Support\Packages\AbstractPackageServiceProvider;
 use Capell\Core\Support\Packages\InstalledRuntimeLifecycle;
 use Capell\Core\Support\Packages\PackageSurfaceRegistrar;
@@ -559,7 +560,9 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
 
         // Shield may register before or after this provider, and its config merge only fills missing
         // keys, so Capell's panel user default is settled once every provider has registered.
-        $applyShieldDefault = static fn (): bool => resolve(ShieldPanelUserDefault::class)->apply(config_path('filament-shield.php'));
+        $applyShieldDefault = fn () => $this->app->make(ApplicationInstallation::class)->whenInstalled(static function (): void {
+            resolve(ShieldPanelUserDefault::class)->apply(config_path('filament-shield.php'));
+        });
         if ($this->app->isBooted()) {
             $applyShieldDefault();
         } else {
@@ -569,10 +572,15 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         // Native make() and legacy factories use the container too. The native
         // original-path fallback reads model attributes before its allow callback,
         // which fails for virtual/nested fields. Share our persisted-data resolver.
-        $this->app->bindIf(FileUpload::class, AdminFileUpload::class);
+        // Until Capell is installed, an upload field of the application's is the native one.
+        $this->app->bindIf(FileUpload::class, static fn (Application $app, array $parameters): FileUpload => $app->make(ApplicationInstallation::class)->isInstalled()
+            ? $app->make(AdminFileUpload::class, $parameters)
+            : new FileUpload(...$parameters));
         $this->app->bind(RoleTemplatePermissions::class, AdminRoleTemplatePermissions::class);
         $this->app->scoped(EmbeddedExtensionPermissions::class);
-        $this->app->bindIf(SpatieMediaLibraryFileUpload::class, AdminSpatieMediaLibraryFileUpload::class);
+        $this->app->bindIf(SpatieMediaLibraryFileUpload::class, static fn (Application $app, array $parameters): SpatieMediaLibraryFileUpload => $app->make(ApplicationInstallation::class)->isInstalled()
+            ? $app->make(AdminSpatieMediaLibraryFileUpload::class, $parameters)
+            : new SpatieMediaLibraryFileUpload(...$parameters));
 
         // A signed-in person who hits a screen their role lacks, or a deleted record, stays inside the admin.
         $this->callAfterResolving(ExceptionHandler::class, static function (ExceptionHandler $handler): void {
@@ -582,8 +590,8 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         });
 
         // Every impersonation button asks Capell's rule and the application's, and so does the switch of session
-        // behind it. A manager of the application's own is left in place.
-        $this->app->bind(Impersonate::class, static fn (Application $app, array $parameters): Impersonate => InstallMode::isEmbedded()
+        // behind it. A manager of the application's own is left in place, and nothing asks before the install.
+        $this->app->bind(Impersonate::class, static fn (Application $app, array $parameters): Impersonate => InstallMode::isEmbedded() || ! $app->make(ApplicationInstallation::class)->isInstalled()
             ? new Impersonate(...$parameters)
             : new ImpersonateAction(...$parameters));
         $this->app->extend(ImpersonateManager::class, static fn (ImpersonateManager $manager): ImpersonateManager => $manager::class === ImpersonateManager::class
@@ -955,6 +963,11 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
 
         BaseFileUpload::configureUsing(
             static function (BaseFileUpload $upload): void {
+                // Until Capell is installed, every upload field is the application's own.
+                if (! resolve(ApplicationInstallation::class)->isInstalled()) {
+                    return;
+                }
+
                 if (! $upload instanceof SpatieMediaLibraryFileUpload) {
                     $upload->beforeStateDehydrated(static function (BaseFileUpload $component): void {
                         StoreAdminUploadedFilesAction::run($component);

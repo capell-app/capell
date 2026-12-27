@@ -36,6 +36,20 @@ it('runs install command and does not publish files for capell:publish-migration
     }
 });
 
+it('leaves the front end of an application alone when Capell goes into its own panel', function (): void {
+    config(['capell.install.mode' => 'embedded']);
+    $viteConfig = "export default { input: ['resources/js/app.js'] };\n";
+    File::put(base_path('vite.config.js'), $viteConfig);
+    File::delete(resource_path('css/capell/frontend.css'));
+    File::deleteDirectory(public_path('vendor/capell-frontend'));
+
+    artisanCommand('capell:frontend-install')->assertExitCode(0);
+
+    expect(File::get(base_path('vite.config.js')))->toBe($viteConfig)
+        ->and(File::exists(resource_path('css/capell/frontend.css')))->toBeFalse()
+        ->and(File::exists(public_path('vendor/capell-frontend/manifest.json')))->toBeTrue();
+});
+
 it('generates frontend tailwind assets during the non-interactive install lifecycle', function (): void {
     $assetPath = base_path('resources/css/capell-install-test-' . uniqid() . '/frontend.css');
     $manifestPath = base_path('bootstrap/cache/capell-vite-inputs.json');
