@@ -2819,6 +2819,8 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             // edits elsewhere (a workspace) offers that among the page's other actions.
             'saveAsDraft' => self::SLOT_MENU_CONTRIBUTED,
             'publish' => self::SLOT_PRIMARY,
+            // An approver's other answer to Publish: the first line behind the arrow.
+            'sendBack' => self::SLOT_PUBLISH_MENU,
             // Submit for review takes Publish's place for people who cannot
             // publish: on a workspace copy that means publishing the workspace.
             'submitPageForReview' => $this->canPublishInPlace($contributed) ? self::SLOT_MENU_CONTRIBUTED : self::SLOT_PRIMARY,

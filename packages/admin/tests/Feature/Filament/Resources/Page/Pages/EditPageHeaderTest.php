@@ -769,3 +769,16 @@ it('hides no picture of a button at the top of the page form, at any width', fun
     expect($css)->toContain('.fi-loading-indicator')
         ->and($hiding)->toBe([]);
 });
+
+it('puts an extension’s Send back first behind the arrow, above Core’s own ways to save', function (): void {
+    test()->actingAsAdmin();
+    contributeEditPageHeaderActions([
+        Action::make('openVisualEditor')->label('Visual editor'),
+        Action::make('sendBack')->label('Send back'),
+    ]);
+
+    [$saving, $page] = menuGroups(editorFor(pageInState('draft')));
+
+    expect($saving)->toBe(['sendBack', 'saveDraft', 'schedulePage'])
+        ->and($page)->toContain('openVisualEditor')->not->toContain('sendBack');
+});
