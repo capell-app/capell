@@ -168,6 +168,7 @@ class JourneyDiagnostics {
         this.allowedResponses = []
         this.allowedLivewireRedirects = []
         this.allowedReloads = []
+        this.answeredRequests = new WeakSet()
     }
 
     registerPage(page, label) {
@@ -212,7 +213,7 @@ class JourneyDiagnostics {
                 return
             }
 
-            if (isAbort(message) && this.isLockReleaseBeacon(request)) {
+            if (isAbort(message) && this.isFinishedLockRelease(request)) {
                 return
             }
 
@@ -235,6 +236,10 @@ class JourneyDiagnostics {
         })
 
         page.on('response', (response) => {
+            if (response.status() < 400) {
+                this.answeredRequests.add(response.request())
+            }
+
             this.consumeAllowedLivewireRedirect(response, page)
             this.completeAllowedReload(response, page)
 
@@ -718,10 +723,12 @@ class JourneyDiagnostics {
 
     // The page editor gives up its lock with a beacon as the person leaves. The
     // browser still sends it, but reports it as aborted because its page is gone. Chromium calls
-    // it a ping, Firefox a beacon.
-    isLockReleaseBeacon(request) {
+    // it a ping, Firefox a beacon. Signing out asks for it with a fetch and leaves as soon as
+    // the server answers, so Safari reports the rest of an answer nobody reads as cancelled.
+    isFinishedLockRelease(request) {
         return (
-            ['ping', 'beacon'].includes(request.resourceType?.()) &&
+            (['ping', 'beacon'].includes(request.resourceType?.()) ||
+                this.answeredRequests.has(request)) &&
             /^\/admin\/api\/pages\/\d+\/content-lock\/release$/.test(
                 new URL(request.url()).pathname,
             )

@@ -249,6 +249,50 @@ test('ignores only the page editor lock release beacon that ends with its page',
     )
 })
 
+test('ignores the lock release of a sign-out only once the server has answered it', () => {
+    const failuresFor = ({
+        status = 200,
+        answered = true,
+        pathname = '/admin/api/pages/2/content-lock/release',
+    }) => {
+        const diagnostics = new JourneyDiagnostics({
+            artifactDir: 'unused',
+            secretValues: [],
+        })
+        const page = new EventEmitter()
+        const url = `https://example.test${pathname}`
+        // Safari's words. The page leaves for the sign-out as soon as the answer begins.
+        const request = {
+            failure: () => ({ errorText: 'Load request cancelled' }),
+            method: () => 'POST',
+            resourceType: () => 'fetch',
+            url: () => url,
+            isNavigationRequest: () => false,
+        }
+        diagnostics.registerPage(page, 'admin')
+
+        if (answered) {
+            page.emit('response', {
+                request: () => request,
+                status: () => status,
+                url: () => url,
+            })
+        }
+
+        page.emit('requestfailed', request)
+
+        return diagnostics.failures.map(({ type }) => type)
+    }
+
+    assert.deepEqual(failuresFor({}), [])
+    assert.deepEqual(failuresFor({ answered: false }), ['network'])
+    assert.deepEqual(failuresFor({ status: 500 }), ['backend', 'network'])
+    assert.deepEqual(
+        failuresFor({ pathname: '/admin/api/pages/2/content-lock/heartbeat' }),
+        ['network'],
+    )
+})
+
 test('ignores an allowed Livewire POST cancellation only after its successful redirect navigation', () => {
     const diagnostics = new JourneyDiagnostics({
         artifactDir: '/tmp/not-used',

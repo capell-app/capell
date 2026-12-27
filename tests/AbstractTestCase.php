@@ -15,6 +15,7 @@ use Capell\Core\Models\Media;
 use Capell\Core\Providers\CapellServiceProvider;
 use Capell\Core\Support\Cache\CapellCacheManager;
 use Capell\Core\Support\Migration\MigrationRootRegistry;
+use Capell\Frontend\Support\Cache\PublicRenderDataCacheDependencyRegistry;
 use Capell\Tests\Fixtures\Components\Headers\CustomHeader as FakeCustomHeader;
 use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Fixtures\Policies\RolePolicy;
@@ -518,6 +519,8 @@ abstract class AbstractTestCase extends TestCase
         }
 
         $application->forgetInstance(CapellCacheManager::class);
+        // It keeps the manager it was made with, and would go on clearing in the old one.
+        $application->forgetInstance(PublicRenderDataCacheDependencyRegistry::class);
         $application->forgetScopedInstances();
         $application->forgetInstance(PermissionRegistrar::class);
         $application->forgetInstance('cache.store');
