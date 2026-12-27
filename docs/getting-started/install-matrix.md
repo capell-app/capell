@@ -271,7 +271,7 @@ composer require <vendor>/<purchased-package>
 php artisan capell:extension-install <vendor>/<purchased-package>
 ```
 
-A site with many extensions needs more memory than PHP's usual 128 MB. Set 256 MB first; see [PHP memory](../operations/marketplace-hosting.md#php-memory).
+A site with many extensions needs more memory than PHP's usual 128 MB. Set at least 256 MB first; see [PHP memory](../operations/marketplace-hosting.md#php-memory).
 
 Themes need one further step in Admin: open **Sites**, edit the site, choose the installed theme in the **Theme** field, and save.
 

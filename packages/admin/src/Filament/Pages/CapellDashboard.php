@@ -1410,8 +1410,8 @@ class CapellDashboard extends Dashboard
 
     /**
      * The person's saved layout for the site scope in view, or null when they have not saved one. A layout saved
-     * with the earlier Edit dashboard keeps the widgets that editor never offered, and this page's own defaults,
-     * ahead of the rest; the person's hidden list still removes them.
+     * with the earlier Edit dashboard keeps the widgets that editor never offered, this page's own defaults and a
+     * package's Getting started list with steps left, ahead of the rest; the person's hidden list still removes them.
      *
      * @return list<string>|null
      */
@@ -1420,7 +1420,7 @@ class CapellDashboard extends Dashboard
         $actor = auth()->user();
         $saved = $actor instanceof Model ? resolve(AdminWorkspacePreferenceStore::class)->dashboardLayout($actor, $this->allSitesSelected()) : null;
 
-        return $saved === null ? null : [...array_values(array_diff([...$this->pageDefaultWidgets(), ...self::EARLIER_UNLISTED_WIDGETS], $saved)), ...$saved];
+        return $saved === null ? null : [...array_values(array_unique(array_diff([...$this->leadingSetupWidgets(), ...$this->pageDefaultWidgets(), ...self::EARLIER_UNLISTED_WIDGETS], $saved))), ...$saved];
     }
 
     /**

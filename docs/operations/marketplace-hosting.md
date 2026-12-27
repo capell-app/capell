@@ -75,7 +75,9 @@ Every extension you install is loaded by each Artisan command and each admin pag
 | Core with a few extensions | 128 MB             |
 | Many extensions            | 256 MB             |
 
-With all of Capell's extensions installed, `php artisan about` stops at 160 MB and works at 192 MB. Raise the limit before you install that many: a command that runs out of memory stops with `Allowed memory size of … bytes exhausted`. The web server and the command line often read different `php.ini` files, so set it in both; `php --ini` names the one for the command line. Queue workers have a limit of their own, `--memory`, described next.
+With all of Capell's extensions installed, `php artisan about` stops at 160 MB and works at 192 MB. Raise the limit before you install that many: a command that runs out of memory stops with `Allowed memory size of … bytes exhausted`. The web server and the command line often read different `php.ini` files, so set it in both; `php --ini` names the one for the command line. Leave a higher limit, or `-1` for no limit, as it is.
+
+PHP's limit counts for queue workers too. A worker started with `--memory=512`, as described next, needs a `memory_limit` above 512 MB, or `-1`. With a lower one PHP stops the worker in the middle of a job, before `--memory` can stop it between two jobs.
 
 ### Queue worker
 

@@ -18,6 +18,7 @@ it('keeps searchable install errors and hosting links aligned with runtime outpu
         ->and($checklist)
         ->toContain('128 MB is enough for Core with a few extensions')
         ->toContain('With many extensions, set 256 MB')
+        ->toContain('A queue worker needs a PHP limit above its own `--memory`')
         ->toContain('marketplace-hosting.md#php-memory')
         ->toContain('troubleshooting.md#queue-worker')
         ->toContain('troubleshooting.md#scheduler')

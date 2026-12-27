@@ -238,6 +238,15 @@ it('shows a pinned setup list once on a page that also names it, and not to some
     Livewire::test(CapellDashboard::class)->assertOk()->assertDontSeeLivewire(GettingStartedDashboardWidget::class);
 });
 
+it('leads with a pinned setup list for someone who arranged their dashboard before it was there', function (): void {
+    $author = actingAsDashboardRole('author');
+    resolve(AdminWorkspacePreferenceStore::class)->saveDashboardPreferences($author, true, [PersonalDraftsWidget::class], [], []);
+    CapellAdmin::registerDashboardPanel(DashboardRegionEnum::Setup, GettingStartedDashboardWidget::class, DashboardEnum::Main);
+
+    Livewire::test(CapellDashboard::class)->assertOk()->assertSeeLivewire(GettingStartedDashboardWidget::class);
+    expect(dashboardWidgetsShown())->toContain(GettingStartedDashboardWidget::class, PersonalDraftsWidget::class);
+});
+
 it("leaves a pinned setup list out while Capell's own list leads a site that is still being set up", function (): void {
     CapellAdmin::registerDashboardPanel(DashboardRegionEnum::Setup, GettingStartedDashboardWidget::class, DashboardEnum::Main);
     actingAsDashboardRole('super_admin');
