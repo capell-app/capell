@@ -268,6 +268,10 @@ it('takes a photo out of a draft again', function (): void {
     $reopened = KeptPageForms::reopen(EditPage::class, $page);
     $reopened->call('callSchemaComponentMethod', 'form.image', 'deleteUploadedFile', ['fileKey' => $key])->call('autosave');
 
+    // The photo was all that was not saved, so there is nothing left to offer.
+    expect(EditorScratchDraft::query()->count())->toBe(0);
+    $reopened->set('data.name', 'Typed on')->call('autosave');
+
     KeptPageForms::reopen(EditPage::class, $page)
         ->assertSet('data.image', [])
         ->call('saveAndPublish')

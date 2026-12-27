@@ -16,6 +16,38 @@ const CONTENT_LOCK_CONTROL_SELECTOR = [
 // One failed check is often a blip, so the editor only stops for the second in a row.
 const FAILED_CHECKS_BEFORE_LOCK = 2
 
+// The form without what is no change of the person's: empty settings the text editors fill in, the
+// open tab, and the times the page and its languages were last saved. The order of blocks counts,
+// the order of the settings of one block does not. The page editor compares its form in the same
+// way before it autosaves (page-editor-autosave.blade.php, EditPage::contentOf).
+function contentOf(value, path = []) {
+    if (value === null || typeof value !== 'object') return value ?? null
+    if (Array.isArray(value))
+        return value
+            .map((item, index) => contentOf(item, [...path, index]))
+            .filter((item) => item !== null)
+
+    const isSavedAt = (key) =>
+        key === 'updated_at' &&
+        (path.length === 0 || (path.length === 2 && path[0] === 'translations'))
+    const isList = Object.values(value).every(
+        (item) => item !== null && typeof item === 'object',
+    )
+    const keys = isList ? Object.keys(value) : Object.keys(value).sort()
+    const kept = {}
+    for (const key of keys) {
+        if (key === 'activeTab' || key.endsWith('_choosing') || isSavedAt(key))
+            continue
+        const item = contentOf(value[key], [...path, key])
+        if (item !== null) kept[key] = item
+    }
+    if (['doc', 'paragraph'].includes(value.type) && !kept.content?.length)
+        return null
+    if (kept.attrs && Object.keys(kept.attrs).length === 0) delete kept.attrs
+
+    return Object.keys(kept).length > 0 ? kept : []
+}
+
 export default function capellContentLockHeartbeat(config) {
     return {
         // Raise this, and the number content-lock-heartbeat.blade.php asks for, when the notices there
@@ -892,9 +924,11 @@ export default function capellContentLockHeartbeat(config) {
                     try {
                         const draft = JSON.parse(storage.getItem(key))
                         if (
-                            typeof draft?.savedAt === 'number' &&
-                            Number.isFinite(draft.savedAt) &&
-                            Date.now() - draft.savedAt > this.localDraftTtlMs
+                            this.isStored(draft) ||
+                            (typeof draft?.savedAt === 'number' &&
+                                Number.isFinite(draft.savedAt) &&
+                                Date.now() - draft.savedAt >
+                                    this.localDraftTtlMs)
                         )
                             storage.removeItem(key)
                     } catch {
@@ -903,6 +937,16 @@ export default function capellContentLockHeartbeat(config) {
                 }
                 return true
             })
+        },
+
+        // The page holds exactly these words, so there is nothing in this copy to bring back.
+        isStored(draft) {
+            return (
+                draft?.version === this.localDraftVersion &&
+                typeof draft.data === 'object' &&
+                draft.data !== null &&
+                this.dataHash(draft.data) === this.initialDataHash
+            )
         },
 
         readStoredLocalDraft() {
@@ -937,7 +981,8 @@ export default function capellContentLockHeartbeat(config) {
                         typeof draft.savedAt !== 'number' ||
                         !Number.isFinite(draft.savedAt) ||
                         draft.savedAt > Date.now() ||
-                        Date.now() - draft.savedAt > this.localDraftTtlMs
+                        Date.now() - draft.savedAt > this.localDraftTtlMs ||
+                        this.isStored(draft)
                     )
                         continue
                     candidates.push({ key, raw, draft })
@@ -1150,7 +1195,7 @@ export default function capellContentLockHeartbeat(config) {
         },
 
         dataHash(data = this.currentData()) {
-            return data === null ? null : JSON.stringify(data)
+            return data === null ? null : JSON.stringify(contentOf(data))
         },
 
         clone(data) {

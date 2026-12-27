@@ -33,7 +33,7 @@ async function signIn(page) {
     await page.waitForURL((url) => !url.pathname.endsWith('/login'))
 }
 
-/** On a page that is not live it is behind the arrow of Publish. Returns once the server answered. */
+/** On a page that is not live it is behind the arrow of Publish. Returns once the page says it was saved. */
 async function saveDraft(page) {
     const saved = page.waitForResponse((response) =>
         (response.request().postData() ?? '').includes('saveDraft'),
@@ -46,9 +46,28 @@ async function saveDraft(page) {
         .getByRole('menuitem', { name: 'Save draft', exact: true })
         .click()
     expect((await saved).ok()).toBe(true)
+    await expect(page.getByText('Draft saved.')).toBeVisible()
 }
 
-test('a picture taken out of a page is kept without any typing, and not once it was saved', async ({
+/** What one request asks of the server, in the order the server does it. */
+function callsOf(request) {
+    if (request.method() !== 'POST') {
+        return []
+    }
+
+    try {
+        return JSON.parse(request.postData() ?? '').components.flatMap(
+            ({ calls }) =>
+                calls.map(({ method, params }) =>
+                    method === 'mountAction' ? params[0] : method,
+                ),
+        )
+    } catch {
+        return []
+    }
+}
+
+test('a picture taken out of a page is kept without any typing, and not once it was saved, whichever runs first', async ({
     page,
 }) => {
     test.setTimeout(180_000)
@@ -76,6 +95,18 @@ test('a picture taken out of a page is kept without any typing, and not once it 
     await page.waitForURL(/\/admin\/pages\/\d+\/edit/)
     await ready(page)
 
+    const offer = page.getByText('You have unsaved changes from')
+    const browserOffer = page.getByText('Unsaved changes from this browser')
+    const reopenWithoutOffer = async () => {
+        questions = 0
+        await page.reload()
+        await ready(page)
+        expect(questions).toBe(0)
+        await expect(page.getByLabel('Page title').first()).toBeVisible()
+        await expect(offer).toHaveCount(0)
+        await expect(browserOffer).toBeHidden()
+    }
+
     const remove = page.getByRole('button', { name: 'Remove', exact: true })
     const addPicture = async () => {
         // The text box has a button of the same name.
@@ -87,11 +118,12 @@ test('a picture taken out of a page is kept without any typing, and not once it 
         await page.getByLabel('Add image from').selectOption('url')
         await page.getByLabel('Image URL').fill('/harbour.jpg')
         await saveDraft(page)
-        await page.reload()
-        await ready(page)
+        await reopenWithoutOffer()
         await expect(remove).toBeVisible()
     }
-    const offer = page.getByText('You have unsaved changes from')
+
+    // Nothing was changed since the page was created.
+    await reopenWithoutOffer()
 
     // Saved at once: what is in the page is not kept beside it a few seconds later.
     await addPicture()
@@ -104,11 +136,52 @@ test('a picture taken out of a page is kept without any typing, and not once it 
     await page.waitForTimeout(4000)
     page.off('request', count)
     expect(autosaves).toBe(0)
-    questions = 0
-    await page.reload()
-    await ready(page)
-    expect(questions).toBe(0)
-    await expect(offer).toHaveCount(0)
+    await reopenWithoutOffer()
+
+    // The menu closes as Save draft is pressed, so the focus leaves it and the autosave goes out right behind the save,
+    // in the same request. The server saves first and keeps the words after that.
+    await addPicture()
+    await remove.click()
+    await expect(remove).toHaveCount(0)
+    await page
+        .locator('.fi-header-actions-ctn')
+        .getByRole('button', { name: 'More', exact: true })
+        .click()
+    const both = page.waitForResponse((response) =>
+        callsOf(response.request()).includes('saveDraft'),
+    )
+    await page
+        .getByRole('menuitem', { name: 'Save draft', exact: true })
+        .evaluate((item) => {
+            item.click()
+            item.dispatchEvent(new FocusEvent('focusout', { bubbles: true }))
+        })
+    const order = callsOf((await both).request())
+    expect(order.indexOf('autosave')).toBeGreaterThan(
+        order.indexOf('saveDraft'),
+    )
+    await expect(page.getByText('Draft saved.')).toBeVisible()
+    await reopenWithoutOffer()
+
+    // The other way round: the autosave is still being answered when Save draft is pressed.
+    await addPicture()
+    const slowAutosave = async (route) => {
+        if (callsOf(route.request()).includes('autosave')) {
+            await new Promise((resolve) => setTimeout(resolve, 2000))
+        }
+
+        await route.continue()
+    }
+    await page.route(/livewire.*update/, slowAutosave)
+    const asked = page.waitForRequest((request) =>
+        callsOf(request).includes('autosave'),
+    )
+    await remove.click()
+    await expect(remove).toHaveCount(0)
+    await asked
+    await saveDraft(page)
+    await page.unroute(/livewire.*update/, slowAutosave)
+    await reopenWithoutOffer()
 
     // Left without saving.
     await addPicture()

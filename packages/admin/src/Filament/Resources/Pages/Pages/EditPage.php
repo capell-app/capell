@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Filament\Resources\Pages\Pages;
 
+use BackedEnum;
 use Capell\Admin\Actions\EditorImpact\BuildRecordImpactPreviewAction;
 use Capell\Admin\Actions\MutateContentPresenterAction;
 use Capell\Admin\Actions\Pages\BuildPageDeletionImpactAction;
@@ -166,6 +167,7 @@ use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 
 use function Livewire\store;
 
@@ -277,6 +279,10 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     /** When what was typed in this tab was last kept. The browser lets go of its own copy then. */
     #[Locked]
     public ?string $autosavedAt = null;
+
+    /** The form as this tab last loaded or stored it, as a hash. A form that still equals it holds nothing unsaved. */
+    #[Locked]
+    public ?string $storedFormHash = null;
 
     /** The page's latest recorded version when this form was loaded from it, stored with each autosave. */
     #[Locked]
@@ -412,6 +418,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         }
 
         $this->runInRecordContext(fn () => $this->openPageDraft());
+        $this->rememberStoredForm();
     }
 
     /** The editor that held the page's words when the form opened, while this person may use it. */
@@ -850,6 +857,11 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     public function updatedData(mixed $value = null, ?string $key = null): void
     {
         if (isset($this->unchangedFields[$key ?? ''])) {
+            // The question before leaving compares every setting, the empty ones too, so it would come for a saved page.
+            if ($this->storedFormHash === $this->hashOfContent()) {
+                $this->rememberData();
+            }
+
             return;
         }
 
@@ -861,13 +873,15 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             $this->runInRecordContext(fn () => $this->leaveOutDeletedFiles());
         }
 
-        $this->keepWords();
+        $this->keepWords(onlyUnsaved: true);
     }
 
     /**
      * Called by the editor a few seconds after typing stops. It keeps the form in
      * this person's one autosaved draft of the page, overwriting the last one. It
      * never saves the page, so it never publishes and records no version.
+     *
+     * The browser may send it in one request with a save, and it runs after that save then.
      */
     public function autosave(): void
     {
@@ -877,7 +891,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             return;
         }
 
-        $this->keepWords();
+        $this->keepWords(onlyUnsaved: true);
     }
 
     /** Whether visitors do not see all of this page yet, also before anything is typed. */
@@ -1417,6 +1431,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         // Words typed while the save ran stay in the browser only where its answer fits what was sent.
         if (is_array($this->data) && is_array($this->data['translations'] ?? null)) {
             $this->data['translations'] = RenderedStateBindings::inTypedShape($this->typedTranslations, $this->data['translations']);
+            $this->rememberStoredForm();
         }
     }
 
@@ -2196,8 +2211,10 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     /**
      * Keeps what was typed. When a busy database refuses, StoppedSave tries again, and in the end tells the person:
      * the words are in the browser then, and the editor goes on trying to keep them.
+     *
+     * @param  bool  $onlyUnsaved  a form that equals what is stored is not kept beside it, and earlier words of this tab go
      */
-    private function keepWords(): void
+    private function keepWords(bool $onlyUnsaved = false): void
     {
         if ($this->wereWordsRefused) {
             return;
@@ -2205,7 +2222,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
 
         try {
             // A staged copy's row is only found inside its workspace.
-            $this->runInRecordContext(fn () => $this->saveScratchDraft());
+            $this->runInRecordContext(fn () => $onlyUnsaved && $this->isFormStored() ? $this->dropOutdatedWords() : $this->saveScratchDraft());
             $this->wordsAreNotKept = false;
             StoppedSave::keptWords(true);
         } catch (Throwable $throwable) {
@@ -2225,6 +2242,85 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
 
             throw $throwable;
         }
+    }
+
+    /** Remembers the form as it is stored now, once that is certain: a save around it can still be undone. */
+    private function rememberStoredForm(): void
+    {
+        $hash = $this->hashOfContent();
+
+        DB::afterCommit(function () use ($hash): void {
+            $this->storedFormHash = $hash;
+        });
+    }
+
+    /**
+     * Whether the page, or its draft, holds exactly what is in the form. Once it was saved elsewhere it no longer does,
+     * and a form that was refused is kept, also when nothing in it was changed here.
+     */
+    private function isFormStored(): bool
+    {
+        return $this->storedFormHash !== null
+            && $this->refusedByCopy === null
+            && ! $this->replacesColleaguesWords
+            && $this->storedFormHash === $this->hashOfContent()
+            && $this->savesSinceOpen() === []
+            && (! $this->usesPageDraft() || PageDraft::of($this->record)?->revision === $this->pageDraftRevision);
+    }
+
+    /** This tab's earlier words were taken back or saved since, so they are not offered to anybody who comes back. */
+    private function dropOutdatedWords(): void
+    {
+        if ($this->ownWords() instanceof EditorScratchDraft) {
+            $this->discardEditorScratchDraft();
+        }
+
+        $this->notSavedBecauseOf = null;
+    }
+
+    private function hashOfContent(): string
+    {
+        return hash('xxh128', serialize($this->contentOf($this->data)));
+    }
+
+    /**
+     * The form without what the text editors and the open tab add to it by themselves. Unlike in withoutEmptySettings the
+     * order of blocks counts here: two blocks that changed places are a change. The browser compares in the same way.
+     */
+    private function contentOf(mixed $value): mixed
+    {
+        if ($value instanceof TemporaryUploadedFile) {
+            return $value->getFilename();
+        }
+
+        if (! is_array($value)) {
+            return $value instanceof BackedEnum ? $value->value : (is_object($value) ? json_encode($value) : $value);
+        }
+
+        $kept = [];
+
+        foreach ($value as $key => $item) {
+            $content = $key === 'activeTab' || Str::endsWith((string) $key, '_choosing') ? null : $this->contentOf($item);
+
+            if ($content !== null) {
+                $kept[$key] = $content;
+            }
+        }
+
+        if (in_array($value['type'] ?? null, ['doc', 'paragraph'], true) && blank($kept['content'] ?? null)) {
+            return null;
+        }
+
+        if (($kept['attrs'] ?? null) === []) {
+            unset($kept['attrs']);
+        }
+
+        // Blocks and rows are kept under a key each, in their order. The settings of one block have no order.
+        if (! array_all($value, static fn (mixed $item): bool => is_array($item))) {
+            ksort($kept);
+        }
+
+        return $kept;
     }
 
     /** Remembers where the form is kept once that is certain: a save around it can still be undone. */
@@ -3284,6 +3380,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
 
     private function notifyEditorSaved(): void
     {
+        $this->rememberStoredForm();
         $this->dispatch('page-editor-saved', pageId: (int) $this->record->getKey(), recordClass: $this->record::class);
         $this->dispatch('page-editor-save-acknowledged', pageId: (int) $this->record->getKey(), data: is_array($this->data) ? $this->data : null);
     }
