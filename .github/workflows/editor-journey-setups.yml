@@ -12,15 +12,6 @@ on:
   schedule:
     - cron: '29 4 * * *'
   workflow_dispatch:
-  # Temporary, until this file is on main: a new workflow cannot be started by hand before that.
-  push:
-    branches: [ci/release-checks]
-    paths:
-      - '.github/workflows/editor-journey-setups.yml'
-      - '.github/workflows/editor-public-golden-path.yml'
-      - 'scripts/run-editor-public-golden-path.sh'
-      - 'tests/Browser/**'
-      - 'playwright.config.js'
 
 permissions:
   contents: read

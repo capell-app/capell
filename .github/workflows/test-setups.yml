@@ -18,13 +18,6 @@ on:
         required: false
         type: string
         default: ''
-  # Temporary, until this file is on main: a new workflow cannot be started by hand before that.
-  push:
-    branches: [ci/release-checks]
-    paths:
-      - '.github/workflows/test-setups.yml'
-      - '.github/workflows/test-fast-pr.yml'
-      - 'composer.json'
 
 permissions:
   contents: read
