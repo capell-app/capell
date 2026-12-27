@@ -35,9 +35,11 @@ Choose **Disable Lockdown** when the incident is resolved. This reopens the publ
 
 ## Page cache behaviour
 
-Lockdown does not purge the live static page cache. On activation Capell renames the current `page-cache` directory to a preserved sibling, creates a fresh `page-cache` directory, and writes Lockdown HTML into the cached paths that previously existed. This keeps web-server-level static cache rules from serving stale public HTML while avoiding a cold cache rebuild when Lockdown is disabled.
+On activation Capell renames the current `page-cache` directory to a preserved sibling, creates a fresh `page-cache` directory, and writes Lockdown HTML into the cached paths that previously existed. This keeps web-server-level static cache rules from serving public pages.
 
-On deactivation Capell removes the temporary Lockdown cache directory and moves the preserved live cache back into place. Avoid manually clearing `page-cache` during Lockdown unless you are deliberately accepting a cold rebuild after recovery.
+On deactivation Capell removes the temporary Lockdown cache directory and the stored copies of pages it set aside. Stored pages follow changes made during a Lockdown: each page is built again on its next visit, so the first visits after a Lockdown take longer. Stored error and maintenance pages come back as they were last written, and any other file in the directory comes back unchanged.
+
+If an old copy cannot be removed, the whole preserved directory stays where visitors cannot reach it, and `page-cache` starts empty.
 
 ## Recovery
 
@@ -47,4 +49,4 @@ If no allowed admin account is available, delete the Lockdown state file from th
 rm storage/framework/capell-lockdown.json
 ```
 
-If the static page cache was swapped and the admin action cannot run, inspect `public/page-cache.capell-live-*` before deleting cache files. The preserved directory contains the live cache that Capell normally restores when Lockdown is disabled.
+If the static page cache was swapped and the admin action cannot run, inspect `public/page-cache.capell-live-*` before deleting cache files. The preserved directory contains the pages as they were before the Lockdown. Do not move them back if anything was changed since.

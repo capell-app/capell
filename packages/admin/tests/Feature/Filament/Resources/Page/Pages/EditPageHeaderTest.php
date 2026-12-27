@@ -19,6 +19,7 @@ use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Filament\Resources\Pages\RelationManagers\UrlsRelationManager;
 use Capell\Admin\Support\AdminSurfaceLookup;
 use Capell\Admin\Tests\Fixtures\EditPageWithAppendedHeaderAction;
+use Capell\Admin\Tests\Fixtures\Models\RealSiteScopedAdminResourceUser;
 use Capell\Admin\Tests\Fixtures\Widgets\PassingNoticeWidget;
 use Capell\Core\Contracts\Themes\ThemePreviewRendererInterface;
 use Capell\Core\Enums\ContentGraph\ContentGraphEdgeKind;
@@ -34,8 +35,10 @@ use Dom\HTMLDocument;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Facades\Filament;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Auth\User;
 use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
 
@@ -781,4 +784,56 @@ it('puts an extension’s Send back first behind the arrow, above Core’s own w
 
     expect($saving)->toBe(['sendBack', 'saveDraft', 'schedulePage'])
         ->and($page)->toContain('openVisualEditor')->not->toContain('sendBack');
+});
+
+it('asks a contributed button once whether it is shown while the editor is drawn, and again for the next answer', function (): void {
+    test()->actingAsAdmin();
+    $asked = 0;
+    $switch = (object) ['isShown' => true];
+    contributeEditPageHeaderActions([
+        Action::make('sendBack')
+            ->visible(function (?Page $record) use (&$asked, $switch): bool {
+                $asked++;
+
+                return $switch->isShown && $record instanceof Page;
+            })
+            ->action(function () use ($switch): void {
+                $switch->isShown = false;
+            }),
+        Action::make('neverShown')->hidden(),
+        Action::make('notAllowed')->authorize(static fn (): bool => false),
+    ]);
+
+    $editor = Livewire::test(EditPage::class, ['record' => unpublishedPage()->getRouteKey()])->assertSuccessful();
+
+    // Once while it is drawn, and at most a few times before that, when the header is put together.
+    expect($asked)->toBeLessThanOrEqual(5);
+
+    $editor->assertActionVisible('sendBack')
+        ->assertActionHidden('neverShown')
+        ->assertActionHidden('notAllowed')
+        ->callAction('sendBack')
+        ->assertActionHidden('sendBack');
+});
+
+it('asks who is a super admin a few times at most for the whole page editor', function (): void {
+    // A user whose roles are read as on an installed site: the plain user of these tests answers by itself.
+    config(['auth.providers.users.model' => RealSiteScopedAdminResourceUser::class]);
+    $admin = RealSiteScopedAdminResourceUser::query()->whereKey(test()->createUser()->getKey())->firstOrFail();
+    $admin->assignGlobalRole('super_admin');
+
+    test()->actingAs($admin);
+    $page = unpublishedPage();
+    $asked = [];
+    DB::listen(static function (QueryExecuted $query) use (&$asked): void {
+        if (str_starts_with($query->sql, 'select exists(select * from "model_has_roles"')) {
+            $asked[] = json_encode($query->bindings);
+        }
+    });
+
+    // What the test wrote to set this up is not part of the request.
+    DB::connection()->forgetRecordModificationState();
+    test()->get(EditPage::getUrl(['record' => $page]))->assertOk();
+
+    expect(count($asked))->toBeLessThanOrEqual(3);
 });

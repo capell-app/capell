@@ -22,6 +22,7 @@ use Capell\Core\Support\Marketplace\SignedPackageLicenceManifest;
 use Capell\Core\Support\Media\ImageUrlPolicy;
 use Capell\Core\Support\PackageRegistry\CapellPackageRegistry;
 use Capell\Core\Support\Packages\ExtensionQuarantineGate;
+use Capell\Core\Support\Permissions\AccessReadMemo;
 use Capell\Core\Support\Security\LockdownStore;
 use Capell\Core\Support\Security\SiteOwnedHosts;
 use Capell\Core\Tests\Support\Octane\SingletonLifetime;
@@ -274,6 +275,7 @@ it('runs two operations without leaking classified Capell state', function (): v
             ComponentRegistry::class,
             LockdownStore::class,
             ExtensionQuarantineGate::class,
+            AccessReadMemo::class,
             CommercialCatalogueStore::class,
             SignedPackageLicenceManifest::class,
             ExtensionCommercialPolicy::class,

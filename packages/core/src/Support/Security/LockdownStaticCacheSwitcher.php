@@ -22,6 +22,12 @@ final class LockdownStaticCacheSwitcher
 {
     private const string MARKER_FILE = '.capell-lockdown-cache.json';
 
+    /** Stored error and maintenance pages. Lists elsewhere name these files, and each is written again when its site changes. */
+    private const array STANDING_PAGE_DIRECTORIES = ['error', 'maintenance'];
+
+    /** What a stored copy of a page can be. Anything else in the folder is not ours to throw away. */
+    private const array PAGE_COPY_EXTENSIONS = ['html', 'json', 'xml'];
+
     public function __construct(
         private readonly Filesystem $files,
         private readonly MultiNodeTopologyGuard $topologyGuard,
@@ -71,6 +77,9 @@ final class LockdownStaticCacheSwitcher
     }
 
     /**
+     * The copies of pages set aside do not come back: a page may have been changed or withdrawn meanwhile, and
+     * nothing here can tell. Each is stored again on its next visit.
+     *
      * @param  array<string, mixed>  $lockdownData
      */
     public function deactivate(array $lockdownData): void
@@ -88,12 +97,96 @@ final class LockdownStaticCacheSwitcher
         $preservedRoot = $this->stringValue($staticCache['preserved_root'] ?? null);
 
         if ($this->files->exists($this->markerPath($root))) {
+            $isWithoutOldPages = $preservedRoot === null
+                || ($this->takeOverStandingPages($root, $preservedRoot) && $this->removePageCopies($preservedRoot));
             $this->files->deleteDirectory($root);
+
+            if (! $isWithoutOldPages) {
+                // Left where no visitor reaches it, because something in it could not be brought up to date.
+                return;
+            }
         }
 
         if ($preservedRoot !== null && $this->files->exists($preservedRoot) && ! $this->files->exists($root)) {
             $this->files->move($preservedRoot, $root);
         }
+    }
+
+    /**
+     * Error and maintenance pages written during the Lockdown replace the ones set aside, and those removed
+     * during it are removed there too. Where the page of the Lockdown still stands, nothing changed.
+     */
+    private function takeOverStandingPages(string $root, string $preservedRoot): bool
+    {
+        $lockdownPage = $this->files->exists($root . DIRECTORY_SEPARATOR . 'index.html')
+            ? $this->files->get($root . DIRECTORY_SEPARATOR . 'index.html')
+            : null;
+
+        foreach (self::STANDING_PAGE_DIRECTORIES as $directory) {
+            $current = $this->filesIn($root . DIRECTORY_SEPARATOR . $directory);
+            $preserved = $this->filesIn($preservedRoot . DIRECTORY_SEPARATOR . $directory);
+
+            foreach (array_diff_key($preserved, $current) as $path => $file) {
+                // Only pages were given a stand-in, so nothing can be said about any other file.
+                if (str_ends_with($path, '.html') && ! $this->files->delete($file)) {
+                    return false;
+                }
+            }
+
+            foreach ($current as $path => $file) {
+                $contents = $this->files->get($file);
+
+                if ($contents === $lockdownPage) {
+                    continue;
+                }
+
+                $target = $preservedRoot . DIRECTORY_SEPARATOR . $directory . DIRECTORY_SEPARATOR . $path;
+                $this->files->ensureDirectoryExists(dirname($target));
+
+                if ($this->files->put($target, $contents) === false) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    private function removePageCopies(string $preservedRoot): bool
+    {
+        foreach ($this->filesIn($preservedRoot) as $path => $file) {
+            if (in_array(strtok($path, DIRECTORY_SEPARATOR), self::STANDING_PAGE_DIRECTORIES, true)) {
+                continue;
+            }
+
+            if (! in_array(strtolower(pathinfo($path, PATHINFO_EXTENSION)), self::PAGE_COPY_EXTENSIONS, true)) {
+                continue;
+            }
+
+            if (! $this->files->delete($file)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /** @return array<string, string> Each file by its path below the directory. */
+    private function filesIn(string $directory): array
+    {
+        if (! $this->files->isDirectory($directory)) {
+            return [];
+        }
+
+        $files = [];
+
+        foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($directory, RecursiveDirectoryIterator::SKIP_DOTS)) as $file) {
+            if ($file instanceof SplFileInfo && $file->isFile()) {
+                $files[ltrim(substr($file->getPathname(), strlen($directory)), DIRECTORY_SEPARATOR)] = $file->getPathname();
+            }
+        }
+
+        return $files;
     }
 
     /**

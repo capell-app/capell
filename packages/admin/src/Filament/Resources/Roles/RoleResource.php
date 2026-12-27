@@ -13,6 +13,7 @@ use Capell\Admin\Filament\Resources\Roles\Pages\EditRole;
 use Capell\Admin\Filament\Resources\Roles\Pages\ListRoles;
 use Capell\Admin\Filament\Resources\Roles\Pages\ViewRole;
 use Capell\Admin\Filament\Resources\Roles\Schemas\RolePermissionPresetsSchema;
+use Capell\Admin\Support\Roles\HeldPermissionNames;
 use Capell\Admin\Support\Shield\RolePermissionCeiling;
 use Capell\Admin\Support\Users\HiddenRoles;
 use Capell\Admin\Support\Users\RoleLabel;
@@ -246,6 +247,28 @@ class RoleResource extends ShieldRoleResource
         ])
             ->hidden(fn (?Model $record): bool => self::isDefaultRole($record))
             ->columnSpanFull();
+    }
+
+    /**
+     * Shield asks the role about each permission on its own, which walks through all it holds every time. Names
+     * with a wildcard still go that way, because only the permission package can read them.
+     *
+     * @param  array<array-key, mixed>  $permissions
+     */
+    #[Override]
+    public static function setPermissionStateForRecordPermissions(Component $component, string $operation, array $permissions, ?Model $record): void
+    {
+        if (! $record instanceof Role || config('permission.enable_wildcard_permission') === true) {
+            parent::setPermissionStateForRecordPermissions($component, $operation, $permissions, $record);
+
+            return;
+        }
+
+        if (! in_array($operation, ['edit', 'view'], true) || $permissions === [] || ! $component->isVisible()) {
+            return;
+        }
+
+        $component->state(array_keys(array_intersect_key($permissions, HeldPermissionNames::of($record))));
     }
 
     #[Override]
