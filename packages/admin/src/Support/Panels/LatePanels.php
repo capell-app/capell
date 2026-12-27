@@ -6,6 +6,7 @@ namespace Capell\Admin\Support\Panels;
 
 use Capell\Admin\Filament\Plugin\CapellAdminPlugin;
 use Capell\Admin\Providers\AdminServiceProvider;
+use Capell\Admin\Providers\Filament\AdminPanelProvider;
 use Capell\Admin\Support\AdminRuntimeActivator;
 use Capell\Admin\Support\AdminSurfaceContributionRegistry;
 use Capell\Admin\Support\ProvenanceRouteCollection;
@@ -266,13 +267,18 @@ final class LatePanels
         $this->registeringPackages = true;
 
         try {
-            $this->app->make(AdminRuntimeActivator::class)->prepare();
+            // Screens stand in the order they are added in. Capell's own panel provider adds those of the admin first;
+            // in a panel of the application the plugin starts the packages and finds their screens before them.
+            if ($this->app->getProvider(AdminPanelProvider::class) instanceof AdminPanelProvider) {
+                $this->app->make(AdminRuntimeActivator::class)->prepare();
+            }
+
             $this->app->make(CapellAdminPlugin::class)->registerPackages();
+            $this->app->make(AdminSurfaceContributionRegistry::class)
+                ->holdPlace(fn () => $this->app->make(AdminRuntimeActivator::class)->prepare());
         } finally {
             $this->registeringPackages = false;
         }
-
-        $this->app->make(AdminSurfaceContributionRegistry::class)->holdPlace();
     }
 
     private function routes(): ?ProvenanceRouteCollection

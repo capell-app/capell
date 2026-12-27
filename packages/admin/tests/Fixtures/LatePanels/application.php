@@ -8,6 +8,7 @@ declare(strict_types=1);
 use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Providers\Filament\AdminPanelProvider;
 use Capell\Admin\Support\Panels\LatePanels;
+use Capell\Admin\Tests\Fixtures\LatePanels\OwnAdminPanelProvider;
 use Capell\Admin\Tests\Fixtures\LatePanels\StaffPanelProvider;
 use Capell\Admin\Tests\Fixtures\LatePanels\WriteAdminLinkJob;
 use Capell\Core\Facades\CapellCore;
@@ -30,7 +31,7 @@ return static function (string $site): Application {
         ->withRouting(web: $site . '/routes/web.php', health: '/up')
         ->withMiddleware()
         ->withExceptions()
-        ->withProviders([...$named['providers'], AdminPanelProvider::class, StaffPanelProvider::class], withBootstrapProviders: false)
+        ->withProviders([...$named['providers'], is_file($site . '/own-panel') ? OwnAdminPanelProvider::class : AdminPanelProvider::class, StaffPanelProvider::class], withBootstrapProviders: false)
         ->create();
 
     // The providers are named above; the checkout's own list would add its development tools.

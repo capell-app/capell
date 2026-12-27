@@ -176,7 +176,12 @@ it('lets a queue worker stop after a job in which the panels could not be made',
 });
 
 // Bug caught: route:cache starts a second application, whose routes were cached without those of any panel.
-it('lists and caches the same routes in the same order as when the panels are made at the start', function (): void {
+it('lists and caches the same routes in the same order as when the panels are made at the start', function (bool $own): void {
+    // An installation writes a panel into the application; without one, Capell's own provider makes it.
+    if ($own) {
+        file_put_contents($this->site . '/own-panel', '');
+    }
+
     $asBefore = ['CAPELL_ADMIN_PANEL_IN_EVERY_COMMAND' => 'true'];
     $list = latePanelsCommand($this->site, ['route:list', '--json']);
 
@@ -190,4 +195,4 @@ it('lists and caches the same routes in the same order as when the panels are ma
 
     expect($cache)->toBe(latePanelsRouteCache($this->site))
         ->and($cache)->toContain('filament.staff.help');
-});
+})->with(['the panel of Capell' => [false], 'a panel of the application' => [true]]);
