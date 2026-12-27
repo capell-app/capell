@@ -51,13 +51,16 @@ final class LayoutCreator
                     $meta['description'] = __($descriptionKey);
                 }
 
+                $existing = Layout::query()->where('key', $key)->first();
+
+                // What people changed on a layout stays. It only gains the settings it does not have yet.
                 return [
                     'key' => $data['key'] ?? $key,
-                    'group' => $data['group'] ?? $group,
-                    'default' => ($data['key'] ?? $key) === LayoutEnum::Default->value,
-                    'name' => __('capell::layout.' . ($data['key'] ?? $key)),
-                    'admin' => $admin,
-                    'meta' => $meta,
+                    'group' => $existing->group ?? $data['group'] ?? $group,
+                    'default' => $existing->default ?? ($data['key'] ?? $key) === LayoutEnum::Default->value,
+                    'name' => $existing->name ?? __('capell::layout.' . ($data['key'] ?? $key)),
+                    'admin' => ($existing->admin ?? []) + $admin,
+                    'meta' => ($existing->meta ?? []) + $meta,
                 ];
             },
             LayoutInterceptorInterface::class,

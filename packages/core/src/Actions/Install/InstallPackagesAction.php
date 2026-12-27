@@ -12,6 +12,7 @@ use Capell\Core\Contracts\ProgressReporter;
 use Capell\Core\Data\InstallInputData;
 use Capell\Core\Data\PackageData;
 use Capell\Core\Facades\CapellCore;
+use Capell\Core\Support\Install\ExistingSite;
 use Capell\Core\Support\Install\InstallSiteName;
 use Capell\Core\Support\Install\PackageDemoLifecycle;
 use Capell\Core\Support\Install\PackageLifecycleSteps;
@@ -182,7 +183,7 @@ final class InstallPackagesAction
         $reporter->step('Setting up ' . $package->name . '…');
         SetupPackageAction::run(
             package: $package,
-            arguments: $this->filterParams($package->getSetupParams(), $this->buildParams($inputData, $user)),
+            arguments: $this->filterParams($package->getSetupParams(), $this->withNameOfExistingSite($this->buildParams($inputData, $user), $inputData)),
             reporter: $reporter,
         );
     }
@@ -276,6 +277,25 @@ final class InstallPackagesAction
             'quick' => true,
             'force' => true,
         ];
+    }
+
+    /**
+     * An install that stopped halfway can be run again with another name. The site it made keeps its first name, and
+     * packages look their site up by name.
+     *
+     * @param  array<string, mixed>  $params
+     * @return array<string, mixed>
+     */
+    private function withNameOfExistingSite(array $params, InstallInputData $inputData): array
+    {
+        $names = is_array($params['sites']) ? array_values($params['sites']) : [];
+
+        if ($names !== [] && is_string($names[0])) {
+            $names[0] = ExistingSite::find($names[0], $inputData->siteUrl, first: true)->name ?? $names[0];
+            $params['sites'] = $names;
+        }
+
+        return $params;
     }
 
     /**
