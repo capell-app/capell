@@ -32,5 +32,6 @@ it('has no row when there is nothing to change', function (string $limit, bool $
     'enough without OPcache' => ['256M', false, true],
     'enough with OPcache' => ['128M', true, true],
     'no limit' => ['-1', false, true],
+    'a figure that PHP reads as 1G, with a warning' => ['1.5G', false, true],
     'a web request, which has a limit of its own' => ['128M', false, false],
 ]);

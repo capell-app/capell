@@ -27,7 +27,7 @@ final class MarketplaceQueueWorkerCommand
     public static function forInstallation(): string
     {
         return sprintf(
-            'php artisan queue:work %s --queue=%s --memory=512',
+            'php -d memory_limit=640M artisan queue:work %s --queue=%s --memory=512',
             self::connectionName(),
             self::queueName(),
         );

@@ -51,7 +51,7 @@ Regression coverage must start with only `capell-app/core` installed and discove
 ```bash
 php artisan config:show queue.default
 php artisan queue:failed
-php artisan queue:work --memory=512
+php -d memory_limit=640M artisan queue:work --memory=512
 ```
 
 `queue:work` is a useful immediate check. In production, configure the host's process manager to keep the worker running and restart workers during deployment with `php artisan queue:restart`. If the database queue is selected but its table is missing, run `php artisan queue:table && php artisan migrate` once.
@@ -61,7 +61,7 @@ When the Marketplace package is installed, its installs and updates run on their
 ```bash
 php artisan config:show capell-marketplace.marketplace.operations_queue_connection
 php artisan config:show capell-marketplace.marketplace.operations_queue
-php artisan queue:work database --queue=capell-marketplace --memory=512
+php -d memory_limit=640M artisan queue:work database --queue=capell-marketplace --memory=512
 ```
 
 The last line shows the defaults (`database` and `capell-marketplace`). Substitute the two values the first commands print. The Marketplace readiness panel prints the same command with your values filled in. With `QUEUE_CONNECTION=sync` there is no worker to start, because the work runs inside the request.
@@ -265,7 +265,7 @@ QUEUE_CONNECTION=sync
 **For database or Redis queues, run a worker on your default connection:**
 
 ```bash
-php artisan queue:work --memory=512
+php -d memory_limit=640M artisan queue:work --memory=512
 ```
 
 **You should see:** New or changed pages appear in the cache package's configured static artifact path.

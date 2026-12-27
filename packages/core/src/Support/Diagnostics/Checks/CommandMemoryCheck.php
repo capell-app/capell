@@ -39,7 +39,8 @@ final class CommandMemoryCheck extends AbstractDoctorCheck
     protected function run(bool $installSummary): DoctorCheckResultData
     {
         $setting = $this->memoryLimit ?? ini_get('memory_limit');
-        $limit = ini_parse_quantity($setting);
+        // PHP runs with 1G when the setting says 1.5G, and warns each time it reads that. The warning must not stop the doctor.
+        $limit = @ini_parse_quantity($setting);
         $opcache = $this->opcache ?? $this->commandsUseOpcache();
         $needed = $opcache ? self::BYTES_WITH_OPCACHE : self::BYTES_WITHOUT_OPCACHE;
         // The website can have a php.ini of its own, so a web request cannot tell what commands may use.

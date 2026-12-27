@@ -17,6 +17,7 @@ it('warns when PHP refuses an ordinary photo from a phone', function (string $fi
     'a small limit on the whole request' => ['64M', '4M', false, 'up to 4 MB'],
     'room for a photo' => ['16M', '16M', true, 'up to 16 MB'],
     'no limit' => ['0', '0', true, 'no limit'],
+    'a figure that PHP reads as 1G, with a warning' => ['1.5G', '1.5G', true, 'up to 1024 MB'],
 ]);
 
 it('leaves the end of an install to the install', function (): void {

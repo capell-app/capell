@@ -139,8 +139,8 @@ return [
         'waiting' => 'Jobs have waited more than 15 minutes for a worker on :queues.',
         'unknown_connection' => 'CAPELL_HEALTH_QUEUES names :queues on a queue connection that config/queue.php does not define, so no heartbeat is sent there. Correct the connection name.',
         'memory' => 'A queue worker holds almost all the memory it may use: :queues. Laravel stops a worker that reaches its limit, so jobs run slowly or wait.',
-        'memory_remediation' => 'Start the worker with --memory=512, for example in its systemd or Supervisor file, then restart it.',
-        'remediation' => 'Start or restart the queue worker for these queues (php artisan queue:work --queue=<name> --memory=512), keep it running under systemd or Supervisor, and run php artisan queue:restart after every deploy.',
+        'memory_remediation' => 'Start the worker with php -d memory_limit=640M and --memory=512, for example in its systemd or Supervisor file, then restart it.',
+        'remediation' => 'Start or restart the queue worker for these queues (php -d memory_limit=640M artisan queue:work --queue=<name> --memory=512), keep it running under systemd or Supervisor, and run php artisan queue:restart after every deploy.',
     ],
     'upload_limit' => [
         'label' => 'Photo uploads',
