@@ -46,6 +46,8 @@ final class InstalledRuntimeLifecycle
 
     private bool $bootRefreshScheduled = false;
 
+    private bool $installerHasInstalled = false;
+
     /** @var array<class-string, true> */
     private array $bootedProviders = [];
 
@@ -154,6 +156,12 @@ final class InstalledRuntimeLifecycle
             throw_if($package === null && $this->partialProviders?->get() === $throwable, $throwable);
             throw_if(! $this->failed($throwable) && ! $this->unavailable, $throwable);
         }
+    }
+
+    /** The installer has installed its first package, so the installed records describe this site from here on. */
+    public function installerHasInstalled(): void
+    {
+        $this->installerHasInstalled = true;
     }
 
     public function invalidate(): void
@@ -301,7 +309,7 @@ final class InstalledRuntimeLifecycle
             return $completed[$package];
         }
 
-        if (! CapellCore::isPackageEnabled($package)) {
+        if (! CapellCore::isPackageEnabled($package) || $this->waitsForInstaller($package)) {
             return $completed[$package] = false;
         }
 
@@ -456,10 +464,27 @@ final class InstalledRuntimeLifecycle
             || ($bucket === 'admin' && $this->app->make(RuntimeRoleResolver::class)->role()->loadsAuthoringProviders());
     }
 
+    /**
+     * Installing over a finished site empties its database. An extension that was on would keep listening in this
+     * process and ask for tables that come back later, or never when it was not chosen again. So the installer starts
+     * with extensions off, as on a new site, and each is switched on once it is installed.
+     */
+    private function waitsForInstaller(string $package): bool
+    {
+        return ! $this->installerHasInstalled
+            && ! TrustedCorePackages::contains($package)
+            && $this->running('capell:install');
+    }
+
     private function discovering(): bool
+    {
+        return $this->running('package:discover');
+    }
+
+    private function running(string $command): bool
     {
         $arguments = $this->app->make('request')->server('argv', []);
 
-        return is_array($arguments) && in_array('package:discover', $arguments, true);
+        return is_array($arguments) && in_array($command, $arguments, true);
     }
 }
