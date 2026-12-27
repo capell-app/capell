@@ -11,6 +11,7 @@ use Capell\Core\Data\Diagnostics\DoctorReportData;
 use Capell\Core\Data\PackageData;
 use Capell\Core\Enums\Diagnostics\DoctorCheckSeverity;
 use Capell\Core\Facades\CapellCore;
+use Capell\Core\Support\Diagnostics\Checks\CommandMemoryCheck;
 use Capell\Core\Support\Diagnostics\Checks\ConfigFilesCheck;
 use Capell\Core\Support\Diagnostics\Checks\DatabaseBackupBinariesCheck;
 use Capell\Core\Support\Diagnostics\Checks\DefaultThemeAndLayoutCheck;
@@ -82,12 +83,14 @@ final class BuildDoctorReportAction
         QueueWorkerCheck::class,
         HostLoadCheck::class,
         UploadLimitCheck::class,
+        CommandMemoryCheck::class,
     ];
 
     public function handle(bool $installSummary = false, bool $includePackageDoctors = true): DoctorReportData
     {
         $checks = collect(self::CORE_CHECKS)
-            ->map(fn (string $check): DoctorCheckResultData => resolve($check)->check($installSummary));
+            ->map(fn (string $check): DoctorCheckResultData => resolve($check)->check($installSummary))
+            ->reject(fn (DoctorCheckResultData $check): bool => $check->id === CommandMemoryCheck::ID && $check->passed);
 
         $checks = $checks->merge(collect(app()->tagged(DoctorCheck::TAG))
             ->map(fn (DoctorCheck $check): DoctorCheckResultData => $this->blockingWhenFailed($check->check($installSummary))))

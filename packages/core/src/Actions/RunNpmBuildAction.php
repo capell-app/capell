@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Capell\Core\Actions;
 
+use Capell\Core\Actions\Assets\PlaceFinishedStylesAction;
+use Capell\Core\Support\Process\ProcessExecutionSupport;
 use Illuminate\Contracts\Process\ProcessResult;
 use Illuminate\Support\Facades\Process;
 use Lorisleiva\Actions\Concerns\AsFake;
@@ -20,6 +22,11 @@ class RunNpmBuildAction
     public function handle(bool $isDev = false): void
     {
         $this->ensureNpmHost();
+
+        if (! $isDev && ! ProcessExecutionSupport::hasExecutable('npm') && PlaceFinishedStylesAction::run()) {
+            return;
+        }
+
         $installResult = $this->runCommand('npm install');
         if (! $installResult->successful()) {
             $this->throwBuildFailedException($installResult);

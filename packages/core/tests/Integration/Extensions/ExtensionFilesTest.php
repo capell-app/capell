@@ -2,12 +2,14 @@
 
 declare(strict_types=1);
 
+use Capell\Core\Actions\Assets\PlaceFinishedStylesAction;
 use Capell\Core\Actions\Extensions\PutExtensionFilesInPlaceAction;
 use Capell\Core\Contracts\AdminExtensionFiles;
 use Capell\Core\Data\Health\HealthCheckResultData;
 use Capell\Core\Data\UpgradeContext;
 use Capell\Core\Enums\Health\HealthStatus;
 use Capell\Core\Facades\CapellCore;
+use Capell\Core\Support\Assets\FinishedStylesheetRegistry;
 use Capell\Core\Support\Health\ExtensionFilesHealthCheck;
 use Capell\Core\Support\Upgrade\PutExtensionFilesInPlaceUpgradeTask;
 use Capell\Tests\Support\Fakes\FakeProcessFactory;
@@ -111,6 +113,22 @@ it('replaces an older copy when Capell is upgraded', function (): void {
     expect(iterator_to_array(app()->tagged('capell.upgrade-tasks')))->toContainEqual(new PutExtensionFilesInPlaceUpgradeTask)
         ->and(new PutExtensionFilesInPlaceUpgradeTask()->run(new UpgradeContext([], [], [])))->toBeTrue()
         ->and(File::get($script))->toBe('version 2');
+});
+
+it('brings the finished styles of a new release to a site without extensions', function (): void {
+    $source = $this->folder . '/frontend.css';
+    $styles = new FinishedStylesheetRegistry;
+    $styles->register('resources/css/capell/frontend.css', $source);
+
+    app()->instance(FinishedStylesheetRegistry::class, $styles);
+    File::put($source, '.page{color:red}');
+    PlaceFinishedStylesAction::run();
+    File::put($source, '.page{color:blue}');
+    $processes = FakeProcessFactory::bind();
+
+    expect(new PutExtensionFilesInPlaceUpgradeTask()->run(new UpgradeContext([], [], [])))->toBeTrue()
+        ->and($processes->commands())->toBe([])
+        ->and(File::get(public_path('build/manifest.json')))->toContain(substr(hash('xxh128', '.page{color:blue}'), 0, 8));
 });
 
 it('finishes the upgrade with a note when the files cannot be put in place', function (): void {

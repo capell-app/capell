@@ -139,8 +139,8 @@ return [
         'waiting' => 'Jobs have waited more than 15 minutes for a worker on :queues.',
         'unknown_connection' => 'CAPELL_HEALTH_QUEUES names :queues on a queue connection that config/queue.php does not define, so no heartbeat is sent there. Correct the connection name.',
         'memory' => 'A queue worker holds almost all the memory it may use: :queues. Laravel stops a worker that reaches its limit, so jobs run slowly or wait.',
-        'memory_remediation' => 'Start the worker with --memory=512, for example in its systemd or Supervisor file, then restart it.',
-        'remediation' => 'Start or restart the queue worker for these queues (php artisan queue:work --queue=<name> --memory=512), keep it running under systemd or Supervisor, and run php artisan queue:restart after every deploy.',
+        'memory_remediation' => 'Start the worker with php -d memory_limit=640M and --memory=512, for example in its systemd or Supervisor file, then restart it.',
+        'remediation' => 'Start or restart the queue worker for these queues (php -d memory_limit=640M artisan queue:work --queue=<name> --memory=512), keep it running under systemd or Supervisor, and run php artisan queue:restart after every deploy.',
     ],
     'upload_limit' => [
         'label' => 'Photo uploads',
@@ -148,5 +148,13 @@ return [
         'limit' => 'PHP takes uploads of up to :limit MB.',
         'small' => 'PHP takes uploads of up to :limit MB, so an ordinary photo from a phone is refused.',
         'small_remediation' => 'Set upload_max_filesize and post_max_size to at least 16M in the php.ini of your website, then restart PHP. The command line and the website can each have a php.ini of their own.',
+    ],
+    'command_memory' => [
+        'label' => 'Memory for commands',
+        'enough' => 'Commands may use as much memory as they need.',
+        'without_opcache' => 'Commands may use up to :limit MB and run without OPcache. With every extension installed they then need 256 MB.',
+        'without_opcache_remediation' => 'In the php.ini that php --ini names, set memory_limit to at least 256M, or to at least 128M together with opcache.enable_cli=1.',
+        'with_opcache' => 'Commands may use up to :limit MB. With every extension installed they need 128 MB.',
+        'with_opcache_remediation' => 'In the php.ini that php --ini names, set memory_limit to at least 128M.',
     ],
 ];

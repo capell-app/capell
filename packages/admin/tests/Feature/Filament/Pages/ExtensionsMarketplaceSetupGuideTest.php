@@ -46,7 +46,7 @@ it('shows people who manage extensions how to add the Marketplace when it is mis
         'php artisan capell:upgrade',
         'CAPELL_SERVER_SIDE_TOOLING=true',
         'php artisan config:clear',
-        'php artisan queue:work --queue=capell-marketplace --memory=512',
+        'php -d memory_limit=640M artisan queue:work --queue=capell-marketplace --memory=512',
     ], new SeeInOrder($page->getMountedActionModalHtml()));
 });
 

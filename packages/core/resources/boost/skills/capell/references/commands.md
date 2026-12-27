@@ -203,7 +203,7 @@ php artisan view:clear
 php artisan optimize:clear  # clears all
 
 # Queue (for async cache generation)
-php artisan queue:work --memory=512
+php -d memory_limit=640M artisan queue:work --memory=512
 php artisan queue:restart
 
 # Tinker (inspect models)

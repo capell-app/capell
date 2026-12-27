@@ -27,7 +27,7 @@ Start with the symptom you can see:
 | Admin command or page is missing after Composer | Run `composer dump-autoload && php artisan optimize:clear`                                                                                                                   |
 | Frontend CSS is missing                         | [Recover missing frontend CSS](#recover-missing-frontend-css)                                                                                                                |
 | Public content is stale                         | Use **Tools > Clear all site caches** in Admin, then see [Published pages still show old content](#published-pages-still-show-old-content)                                   |
-| PHP reports `Allowed memory size ... exhausted` | Rerun `capell:install`, identify the failing step in its output, and report it as a batching defect                                                                          |
+| PHP reports `Allowed memory size ... exhausted` | Give the command the limit in [PHP memory](marketplace-hosting.md#php-memory) and run it again. If it still stops, report the step its output names                          |
 | Install health remains red                      | Run the printed `Fix:` command and `php artisan capell:doctor`                                                                                                               |
 
 ## Install and hosting
@@ -51,7 +51,7 @@ Regression coverage must start with only `capell-app/core` installed and discove
 ```bash
 php artisan config:show queue.default
 php artisan queue:failed
-php artisan queue:work --memory=512
+php -d memory_limit=640M artisan queue:work --memory=512
 ```
 
 `queue:work` is a useful immediate check. In production, configure the host's process manager to keep the worker running and restart workers during deployment with `php artisan queue:restart`. If the database queue is selected but its table is missing, run `php artisan queue:table && php artisan migrate` once.
@@ -61,7 +61,7 @@ When the Marketplace package is installed, its installs and updates run on their
 ```bash
 php artisan config:show capell-marketplace.marketplace.operations_queue_connection
 php artisan config:show capell-marketplace.marketplace.operations_queue
-php artisan queue:work database --queue=capell-marketplace --memory=512
+php -d memory_limit=640M artisan queue:work database --queue=capell-marketplace --memory=512
 ```
 
 The last line shows the defaults (`database` and `capell-marketplace`). Substitute the two values the first commands print. The Marketplace readiness panel prints the same command with your values filled in. With `QUEUE_CONNECTION=sync` there is no worker to start, because the work runs inside the request.
@@ -199,6 +199,8 @@ npm run build
 
 When preparation has not already completed, explicitly run `php artisan capell:frontend-after-install --apply --no-interaction`. This applies registered dependencies and builds assets; without `--apply`, non-interactive use is report-only. A completed setup/doctor handoff alone does not verify built assets.
 
+Without Node.js, `php artisan capell:frontend-after-install --apply` puts the finished styles that come with Capell in `public/build` instead. It never replaces a build the site made itself, and never starts on a site with a package lockfile, which builds its own styles: it then stops and asks you to build where Node.js is installed. It also stops when an extension registers a script that needs a build. The finished styles cover Capell's own packages. CSS classes that only your own templates or another developer's package use are missing until you build.
+
 ### Recover missing frontend CSS
 
 Use a writable build environment with Node.js 20.19+ or 22.12+ and the package manager selected by the application. First print the dependency and build plan without changing files:
@@ -265,7 +267,7 @@ QUEUE_CONNECTION=sync
 **For database or Redis queues, run a worker on your default connection:**
 
 ```bash
-php artisan queue:work --memory=512
+php -d memory_limit=640M artisan queue:work --memory=512
 ```
 
 **You should see:** New or changed pages appear in the cache package's configured static artifact path.

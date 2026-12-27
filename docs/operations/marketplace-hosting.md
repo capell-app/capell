@@ -68,29 +68,39 @@ With `CAPELL_SERVER_SIDE_TOOLING` unset or false, deleting an extension package 
 
 <a id="php-memory"></a>
 
-Every extension you install is loaded by each Artisan command and each admin page, so the memory PHP needs grows with their number:
+Every extension you install is loaded by each Artisan command and each admin page, so the memory PHP needs grows with their number. These limits are enough with every extension installed:
 
-| Installed                  | PHP `memory_limit` |
-| -------------------------- | ------------------ |
-| Core with a few extensions | 128 MB             |
-| Many extensions            | 256 MB             |
+| What runs                                  | PHP `memory_limit` |
+| ------------------------------------------ | ------------------ |
+| The website and the admin, with OPcache    | 128 MB             |
+| The website and the admin, without OPcache | 256 MB             |
+| Everyday commands, with OPcache            | 128 MB             |
+| Everyday commands, without OPcache         | 256 MB             |
+| Installing, upgrading and warming up       | 384 MB             |
+| A queue worker started with `--memory=512` | 640 MB             |
 
-Measured on a new site, without OPcache:
+Your own code, large pages and pictures come on top. Warming up was measured on a site of about 50 pages; a much larger site can need more. The web server and the command line often read different `php.ini` files; `php --ini` names the one for the command line. Leave a higher limit, or `-1` for no limit, as it is. A process that runs out of memory stops with `Allowed memory size of … bytes exhausted`.
 
-| What runs                                     | Core alone | Core with ten extensions | All extensions |
-| --------------------------------------------- | ---------- | ------------------------ | -------------- |
-| A light Artisan command                       | 80 MB      | 90 MB                    | 119 MB         |
-| A queue job                                   | 81 MB      | 89 MB                    | 124 MB         |
-| A queue job that links to a page of the admin | 92 MB      | 101 MB                   | 157 MB         |
-| A public page                                 | 89 MB      | 98 MB                    | 152 MB         |
-| The dashboard                                 | 94 MB      | 101 MB                   | 151 MB         |
-| The page editor                               | 115 MB     | 122 MB                   | 182 MB         |
+PHP runs commands without OPcache unless you turn it on in the `php.ini` of the command line:
 
-Your own code, large pages and pictures come on top. A command makes the admin panel only when something in it asks for the panel, such as the address of an admin page. If code of yours needs the panel from the start of every command, set `CAPELL_ADMIN_PANEL_IN_EVERY_COMMAND=true`; each command then takes more memory, about 35 MB with all extensions.
+```ini
+opcache.enable_cli=1
+opcache.file_cache=/var/cache/php-opcache
+```
 
-Raise the limit before you install many extensions: a process that runs out of memory stops with `Allowed memory size of … bytes exhausted`. The web server and the command line often read different `php.ini` files, so set it in both; `php --ini` names the one for the command line. Leave a higher limit, or `-1` for no limit, as it is.
+`opcache.enable_cli` brings the memory down. On its own it makes each command start a little slower, because every command compiles the code again and forgets it at the end. `opcache.file_cache` keeps the compiled code for the next command and makes up for that. The directory must exist and belong to the user that runs the commands, and to nobody else, because PHP runs the code stored in it. Leave `opcache.file_cache_only` off: with it, commands need more than 128 MB again. Leave `opcache.validate_timestamps` on for commands: with it off, they keep running the old code from that directory after files change in place, and a restart does not help.
 
-PHP's limit counts for queue workers too. A worker started with `--memory=512`, as described next, needs a `memory_limit` above 512 MB, or `-1`. With a lower one PHP stops the worker in the middle of a job, before `--memory` can stop it between two jobs.
+To give one command more memory, pass the limit with it:
+
+```bash
+php -d memory_limit=384M artisan capell:upgrade
+```
+
+The limit holds for that process only. Other PHP processes that it starts read `php.ini` again, so keep the limit for everyday commands there.
+
+`php artisan capell:doctor` warns when commands may use less than 256 MB without OPcache, or less than 128 MB with it. It reads the limit it runs with, so run it without `-d memory_limit`. With every extension installed it can itself run out of memory at 128 MB before it lists anything; the remedy is the same.
+
+A command makes the admin panel only when something in it asks for the panel, such as the address of an admin page. If code of yours needs the panel from the start of every command, set `CAPELL_ADMIN_PANEL_IN_EVERY_COMMAND=true`; each command then takes more memory, about 35 MB with all extensions.
 
 ### Queue worker
 
@@ -99,8 +109,10 @@ PHP's limit counts for queue workers too. A worker started with `--memory=512`, 
 Marketplace operations use their configured connection and named queue. Run the exact supervised command shown by readiness; the default is equivalent to:
 
 ```bash
-php artisan queue:work --queue=capell-marketplace --memory=512
+php -d memory_limit=640M artisan queue:work --queue=capell-marketplace --memory=512
 ```
+
+Keep `--memory=512`, and give PHP itself more than that, with `-d memory_limit=640M` as here or with no limit at all. With a lower PHP limit, PHP stops the worker in the middle of a job, before `--memory` can stop it between two jobs.
 
 A fresh recorded heartbeat is evidence that a worker has processed Marketplace work. A missing heartbeat is a warning rather than proof that no worker exists.
 

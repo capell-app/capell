@@ -35,7 +35,7 @@ services:
 
   worker:
     <<: *app
-    command: php artisan queue:work --sleep=1 --tries=3 --timeout=90 --memory=512
+    command: php -d memory_limit=640M artisan queue:work --sleep=1 --tries=3 --timeout=90 --memory=512
 
   scheduler:
     <<: *app

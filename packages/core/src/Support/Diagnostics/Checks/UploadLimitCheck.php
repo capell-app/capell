@@ -34,8 +34,8 @@ final class UploadLimitCheck extends AbstractDoctorCheck
             'upload_max_filesize' => (string) ini_get('upload_max_filesize'),
             'post_max_size' => (string) ini_get('post_max_size'),
         ];
-        // Zero means that PHP sets no limit.
-        $limits = array_filter(array_map(ini_parse_quantity(...), $settings), static fn (int $bytes): bool => $bytes > 0);
+        // Zero means that PHP sets no limit. PHP reads 1.5G as 1G with a warning, which must not stop the doctor.
+        $limits = array_filter(array_map(static fn (string $value): int => @ini_parse_quantity($value), $settings), static fn (int $bytes): bool => $bytes > 0);
         $limit = $limits === [] ? null : min($limits);
         $evidence = ['settings' => $settings, 'limit_bytes' => $limit];
 

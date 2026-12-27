@@ -546,7 +546,7 @@ Every option except `--repair-page-url-domains` is read-only. That one repairs r
 
 Checks cover required tables, the morph map, storage writability, seed data, config files, manifest contracts, installed packages, Vite inputs, generated Tailwind CSS, admin access, the homepage route, the default theme and layout, page URL site domains, whether every page is under its own parent, runtime tooling, database backup binaries, whether the cache store can be shared between nodes, the hosting platform, and the queue worker.
 
-Five of those relate directly to hosting:
+These relate directly to hosting:
 
 | Check                           | Fails when                                                                                                                                                                                                     |
 | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -556,8 +556,9 @@ Five of those relate directly to hosting:
 | `core.hosting.platform`         | Reports the detected platform and release-root mode; warns on a `mutable` release root on Laravel Cloud, `QUEUE_CONNECTION=sync` in production, or no scheduler heartbeat in the last 15 minutes in production |
 | `core.queue.worker`             | In production, no worker has taken Capell's heartbeat job from a monitored queue in the last 15 minutes while the scheduler is running, or, on the `database` driver, a job has waited more than 15 minutes. Also warns when a worker is within 32 MB of its `--memory` limit |
 | `core.uploads.limit`            | PHP takes uploads of less than 8 MB, so an ordinary photo from a phone is refused |
+| `core.php.command-memory`       | Commands may use less than 256 MB without OPcache, or less than 128 MB with it. Listed only when it warns; see [PHP memory](../operations/marketplace-hosting.md#php-memory) |
 
-`core.cache.shared-store` is a warning by design: single-node installs on the file driver are fully supported. See [web server configuration](../operations/web-server.md#multiple-nodes). `core.uploads.limit` is a warning too. It reads the PHP that runs the command, and the website can have a `php.ini` of its own. `core.hosting.platform` and `core.queue.worker` are also warnings, because each hazard stops background work rather than page rendering. The scheduler sends the queue heartbeat jobs every five minutes to each queue in `CAPELL_HEALTH_QUEUES` (comma-separated, `queue` or `connection:queue`; empty means the default connection's queue), so a stopped scheduler is reported by `core.hosting.platform` alone. See [Deploy on Laravel Cloud](../operations/deploy-on-laravel-cloud.md).
+`core.cache.shared-store` is a warning by design: single-node installs on the file driver are fully supported. See [web server configuration](../operations/web-server.md#multiple-nodes). `core.uploads.limit` and `core.php.command-memory` are warnings too. The first reads the PHP that runs the command, and the website can have a `php.ini` of its own. `core.hosting.platform` and `core.queue.worker` are also warnings, because each hazard stops background work rather than page rendering. The scheduler sends the queue heartbeat jobs every five minutes to each queue in `CAPELL_HEALTH_QUEUES` (comma-separated, `queue` or `connection:queue`; empty means the default connection's queue), so a stopped scheduler is reported by `core.hosting.platform` alone. See [Deploy on Laravel Cloud](../operations/deploy-on-laravel-cloud.md).
 
 ### `capell:repair-page-tree`
 
