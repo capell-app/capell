@@ -265,7 +265,7 @@ class InstallCommand extends Command implements InstallOrchestrationHost
 
         try {
             BuildInstallFrontendAssetsAction::run($this->installReporter(), frontendExpected: $this->orchestratedFrontendExpected);
-            $this->info('Production build completed successfully.');
+            $this->info((string) __('capell-core::install.finished_styles.ready'));
         } catch (RuntimeException $runtimeException) {
             $this->error(__('capell-core::install.recovery.build_failed'));
             $this->line($runtimeException->getMessage());

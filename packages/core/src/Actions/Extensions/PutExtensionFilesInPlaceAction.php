@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Core\Actions\Extensions;
 
+use Capell\Core\Actions\Assets\PlaceFinishedStylesAction;
 use Capell\Core\Support\Extensions\ExtensionFileList;
 use Capell\Core\Support\Process\ArtisanSubprocessRunner;
 use Lorisleiva\Actions\Concerns\AsFake;
@@ -37,6 +38,9 @@ class PutExtensionFilesInPlaceAction
 
         try {
             if (resolve(ExtensionFileList::class)->activeExtensions() === []) {
+                // Only Capell's own finished styles can be older than this release, and this process knows those.
+                PlaceFinishedStylesAction::run(onlyRefresh: true);
+
                 return true;
             }
 

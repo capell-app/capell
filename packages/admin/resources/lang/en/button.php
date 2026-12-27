@@ -28,7 +28,7 @@ return [
     'all_languages' => 'All languages',
     'auto_translate' => 'Auto translate',
     'build_frontend' => 'Build frontend',
-    'build_frontend_tooltip' => 'Compile the public frontend assets with the configured npm build.',
+    'build_frontend_tooltip' => 'Build the public styles and scripts again. Without Node.js, a site that uses the finished styles gets the newest ones.',
     'browse_pages' => 'Pages tree',
     'cache_site' => 'Cache site',
     'cancel' => 'Cancel',

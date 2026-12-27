@@ -164,6 +164,7 @@ the `Update Changelog` workflow.
 - Each page prepared in one run stands on its own.
 - The review before pages are imported names the site each page goes to. It showed a dash or a number.
 - The page editor opens with far fewer database queries: it asks once, not for every button, whether somebody may publish the page.
+- Capell installs without Node.js. Where `npm` is missing, the install puts finished styles from the release in place, for the pages and the admin, and `capell:upgrade` brings the new ones. A site that builds its own styles keeps its build. Classes that only your own templates use still need a build, and so do the React and Vue adapters.
 - The message that somebody else is saving at the same moment fits every kind of content, and is in German too.
 - An answer to "A newer version has been saved" only covers the changes it asked about. When you typed in another tab meanwhile, both are kept. **Restore changes** says when the page was saved after them and names the photos and languages your next save would take off.
 - With a page open in two tabs, the older tab no longer saves over what you saved in the other. It says when you saved there, keeps your words, and asks which version to use once you reload. A photo you added in the other tab stays until you choose.

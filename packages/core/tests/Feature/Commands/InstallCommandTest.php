@@ -453,7 +453,7 @@ it('includes the asset build in the plan of a frontend install without applying 
         '--plan' => true,
         '--no-interaction' => true,
     ])
-        ->expectsOutputToContain('Install frontend dependencies and build assets')
+        ->expectsOutputToContain('Build the styles and scripts')
         ->assertSuccessful();
 
     expect($fake->callCount)->toBe(0);
@@ -2056,8 +2056,8 @@ it('runs the npm build after installing a frontend package without asking', func
         '--admin-email' => 'ci-build@example.test',
         '--theme' => 'foundation',
     ])
-        ->expectsOutputToContain('Install frontend dependencies and build assets')
-        ->expectsOutput('Production build completed successfully.')
+        ->expectsOutputToContain('Build the styles and scripts')
+        ->expectsOutput('Styles and scripts are ready.')
         ->expectsConfirmation('Install Capell with these settings?', 'yes')
         ->expectsConfirmation('Would you like to star our repo on GitHub?', 'no')
         ->assertExitCode(Command::SUCCESS);
