@@ -11,14 +11,17 @@ const set = (path, value) => {
 }
 
 // The field the person moves into as they leave the name: focus follows the
-// change event, and a mouse reports its click once the button is up.
+// change event. When the button of a mouse is up, the browser places the cursor
+// and reports the click. Safari takes a selection made during the press away
+// after that event. Not every browser knows of the press while focus moves, so
+// nothing matches :active here.
 const listeners = []
+const timers = []
 const selections = []
 let pressed = false
 const document = {
     activeElement: null,
-    querySelector: (selector) =>
-        selector === ':active' && pressed ? {} : null,
+    querySelector: () => null,
     addEventListener: (type, listener, { once = false, signal } = {}) =>
         listeners.push({ type, listener, once, signal }),
 }
@@ -36,7 +39,7 @@ const enter = (path) => {
         get value() {
             return get(path) ?? ''
         },
-        select: () => selections.push(pressed ? 'before release' : path),
+        select: () => selections.push(path),
     }
     dispatch('focusin')
 }
@@ -48,8 +51,16 @@ const execute = (script, value) => {
         '$set',
         'document',
         'queueMicrotask',
+        'setTimeout',
         script,
-    )(value, get, set, document, (callback) => callback())
+    )(
+        value,
+        get,
+        set,
+        document,
+        (callback) => callback(),
+        (callback) => timers.push(callback),
+    )
 }
 
 // Ordinary wire:model changes reactive state on each input event, even without
@@ -74,8 +85,11 @@ if (later) {
 if (focus) {
     enter(focus)
     if (pressed) {
-        pressed = false
+        const selectedDuringPress = selections.length > 0
+        selections.length = 0
         dispatch('click')
+        if (selectedDuringPress) selections.length = 0
+        timers.forEach((timer) => timer())
     }
 }
 

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use BezhanSalleh\FilamentShield\Facades\FilamentShield;
 use Capell\Admin\Actions\Shield\LogRolePermissionChangesAction;
 use Capell\Admin\Actions\Shield\ResetRoleToDefaultPermissionsAction;
 use Capell\Admin\Actions\SyncAddedExtensionPermissionsAction;
@@ -25,6 +26,7 @@ use Capell\Core\Support\TableName;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use Spatie\Activitylog\Models\Activity;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
@@ -240,6 +242,28 @@ it('leaves away what a site had a tick box for in its own settings', function (s
     'an action on every resource' => ['Approve:Order', ['filament-shield.policies.methods' => ['viewAny', 'approve']]],
     'an action on one resource' => ['Approve:Order', ['filament-shield.resources.manage' => [RedirectResource::class => ['approve']]]],
 ]);
+
+it('keeps roles as they are set, with older libraries too', function (string $permission, bool $named): void {
+    // Before 4.3 Shield wrote every custom name in the case of the site, whatever the settings say.
+    FilamentShield::swap(new class extends BezhanSalleh\FilamentShield\FilamentShield
+    {
+        /** @return array<string, string> */
+        #[Override]
+        public function transformCustomPermissions(bool $localized = false): array
+        {
+            return collect((array) config('filament-shield.custom_permissions'))
+                ->mapWithKeys(fn (string $label, int|string $key): array => [Str::studly(is_int($key) ? $label : $key) => $label])
+                ->all();
+        }
+    });
+    config(['filament-shield.shield_resource.tabs.custom_permissions' => true, 'filament-shield.permissions.format_custom_permission_keys' => ! $named, 'filament-shield.custom_permissions' => [$permission]]);
+    changeOnRolesScreen('editor', $permission, holds: false);
+
+    upgradeKeepingRoles();
+
+    expect(roleMay('editor', $permission))->toBe(! $named)
+        ->and(roleMay('administrator', $permission))->toBeTrue();
+})->with(['page.rollback', 'acme.orders.approve'])->with(['shown under its own name' => true, 'shown under another name' => false]);
 
 it('gives back what the screen dropped of an extension whose permissions were noted already', function (string $permission, bool $logged, bool $given): void {
     DB::table(TableName::resolve('admin_permission_default_grants'))->insert(['package' => 'vendor/orders', 'permission' => $permission, 'guard_name' => 'web', 'granted_at' => now()->subYear()]);
