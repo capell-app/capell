@@ -160,6 +160,8 @@ the `Update Changelog` workflow.
 - Deleting a page says apart how many addresses, redirects, menus, and pages or blocks go or link to it. It says so in German too.
 - The Extensions screen starts with the bundles closed, so the list of extensions is near the top.
 - The words about who can work on which site are in German too.
+- Running setup again keeps what is there. Your home page, the names and settings of sites, layouts, content types and themes, dashboard widgets you switched off and permissions you took from a role stay as they are. Setup makes only what is missing and says in one line what it added.
+- Each page prepared in one run stands on its own.
 - The review before pages are imported names the site each page goes to. It showed a dash or a number.
 - The page editor opens with far fewer database queries: it asks once, not for every button, whether somebody may publish the page.
 - The message that somebody else is saving at the same moment fits every kind of content, and is in German too.

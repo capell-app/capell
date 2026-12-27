@@ -19,6 +19,7 @@ use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Slug\SlugGenerator;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -189,30 +190,23 @@ class PageCreator implements PageCreatable
      */
     public function createHomePage(Site $site, Collection $languages): Page
     {
-        $layout = $this->getLayout(LayoutEnum::Home);
-        $type = $this->getPageType(PageTypeEnum::Home);
-
-        $defaults = [
-            'layout_id' => $layout->id,
-            'site_id' => $site->id,
-            'blueprint_id' => $type->id,
-            'name' => __('capell::generic.home'),
-            'order' => 1,
-        ];
-
-        return DB::transaction(function () use ($defaults, $languages, $layout, $site, $type): Page {
-            $page = $this->existingRootPage($site, $languages);
+        return DB::transaction(function () use ($languages, $site): Page {
+            $page = $this->existingHomePage($site);
 
             if ($page instanceof Page) {
-                $page->forceFill($defaults)->save();
+                $languages = $this->languagesWithoutHome($page, $site, $languages);
             } else {
+                $defaults = [
+                    'layout_id' => $this->getLayout(LayoutEnum::Home)->id,
+                    'site_id' => $site->id,
+                    'blueprint_id' => $this->getPageType(PageTypeEnum::Home)->id,
+                    'name' => __('capell::generic.home'),
+                    'order' => 1,
+                ];
+
                 $page = CapellCore::createOrUpdateModel(
                     $this->pageModel,
-                    [
-                        'layout_id' => $layout->id,
-                        'site_id' => $site->id,
-                        'blueprint_id' => $type->id,
-                    ],
+                    Arr::only($defaults, ['layout_id', 'site_id', 'blueprint_id']),
                     fn (array $data): array => CapellCore::mergeModelInterceptorData($defaults, $data),
                     PageInterceptorInterface::class,
                 );
@@ -434,31 +428,44 @@ class PageCreator implements PageCreatable
         return $this->typeModel::query();
     }
 
-    /**
-     * @param  Collection<int, Language>  $languages
-     */
-    private function existingRootPage(Site $site, Collection $languages): ?Page
+    /** The page at the site's root address is its home page, whatever layout, type and name it was given since. */
+    private function existingHomePage(Site $site): ?Page
     {
-        $languageIds = $languages
-            ->map(fn (Language $language): int => (int) $language->getKey())
-            ->filter()
-            ->values()
-            ->all();
+        $pageIds = $this->rootAddresses($site)
+            ->where('pageable_type', (new Page)->getMorphClass())
+            ->orderByDesc('status')
+            ->orderBy('id')
+            ->pluck('pageable_id');
 
-        if ($languageIds === []) {
-            return null;
+        foreach ($pageIds as $pageId) {
+            $page = $this->pageModel::query()->whereKey($pageId)->first();
+
+            if ($page instanceof Page) {
+                return $page;
+            }
         }
 
-        $pageUrl = PageUrl::query()
-            ->where('site_id', $site->getKey())
-            ->whereIn('language_id', $languageIds)
-            ->where('url', '/')
-            ->where('pageable_type', (new Page)->getMorphClass())
-            ->with('pageable')
-            ->first();
+        return $this->pageModel::query()->where('site_id', $site->getKey())->homePage()->orderBy('id')->first();
+    }
 
-        $page = $pageUrl?->pageable;
+    /**
+     * The languages the home page is still to be written in: neither this page nor another one at the root has them.
+     *
+     * @param  Collection<int, Language>  $languages
+     * @return Collection<int, Language>
+     */
+    private function languagesWithoutHome(Page $page, Site $site, Collection $languages): Collection
+    {
+        $taken = $page->translations()->pluck('language_id')
+            ->merge($this->rootAddresses($site)->pluck('language_id'))
+            ->all();
 
-        return $page instanceof Page ? $page : null;
+        return $languages->reject(fn (Language $language): bool => in_array($language->getKey(), $taken, true));
+    }
+
+    /** @return Builder<PageUrl> */
+    private function rootAddresses(Site $site): Builder
+    {
+        return PageUrl::query()->where('site_id', $site->getKey())->where('url', '/');
     }
 }

@@ -7,11 +7,11 @@ namespace Capell\Admin\Console\Commands;
 use Capell\Admin\Actions\AdminPanelIntegration\IntegrateCapellAdminPanelAction;
 use Capell\Admin\Actions\SyncCapellPermissionsAction;
 use Capell\Admin\Actions\SyncDashboardFilamentWidgetSettingsAction;
+use Capell\Admin\Console\Commands\Concerns\KeepsExistingSetup;
 use Capell\Admin\Console\Commands\Concerns\MigratesAdminSchema;
 use Capell\Admin\Data\AdminPanelIntegration\AdminPanelChangeResultData;
 use Capell\Admin\Data\AdminPanelIntegration\AdminPanelSetupOptionsData;
 use Capell\Admin\Data\AdminPanelIntegration\AdminPanelSetupResultData;
-use Capell\Admin\Enums\PermissionSyncMode;
 use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Support\AdminRuntimeActivator;
@@ -23,6 +23,7 @@ use Illuminate\Console\Command;
 class InstallCommand extends Command
 {
     use DescribesCommandOptions;
+    use KeepsExistingSetup;
     use MigratesAdminSchema;
 
     protected $hidden = true;
@@ -73,9 +74,9 @@ class InstallCommand extends Command
 
         $this->info('Assigning permissions to roles...');
 
-        SyncCapellPermissionsAction::run(PermissionSyncMode::Install);
+        SyncCapellPermissionsAction::run($this->permissionSyncMode());
 
-        SyncDashboardFilamentWidgetSettingsAction::run(forceEnableDefaults: true);
+        SyncDashboardFilamentWidgetSettingsAction::run(forceEnableDefaults: ! $this->siteIsSetUp());
 
         if (! $this->callRequired('filament:clear-cached-components')) {
             return self::FAILURE;

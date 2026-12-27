@@ -7,8 +7,10 @@ namespace Capell\Admin\Console\Commands;
 use Capell\Admin\Actions\AdminPanelIntegration\DiscoverFilamentPanelsAction;
 use Capell\Admin\Actions\AdminPanelIntegration\IntegrateCapellAdminPanelAction;
 use Capell\Admin\Actions\CreateDefaultPagesAction;
+use Capell\Admin\Actions\GrantCapellDefaultRolePermissionsAction;
 use Capell\Admin\Actions\SyncCapellPermissionsAction;
 use Capell\Admin\Actions\SyncDashboardFilamentWidgetSettingsAction;
+use Capell\Admin\Console\Commands\Concerns\KeepsExistingSetup;
 use Capell\Admin\Data\AdminPanelIntegration\AdminPanelCandidateData;
 use Capell\Admin\Data\AdminPanelIntegration\AdminPanelChangeResultData;
 use Capell\Admin\Data\AdminPanelIntegration\AdminPanelSetupOptionsData;
@@ -25,11 +27,19 @@ use Capell\Core\Console\Commands\Concerns\CallsRequiredCommands;
 use Capell\Core\Console\Commands\Concerns\DescribesCommandOptions;
 use Capell\Core\Console\Commands\Concerns\HasFrontendAssetsOption;
 use Capell\Core\Console\Commands\Concerns\PromptsWithOptionFallback;
+use Capell\Core\Enums\BlueprintSubjectEnum;
 use Capell\Core\Enums\Install\InstallMode;
+use Capell\Core\Enums\LayoutEnum;
+use Capell\Core\Enums\PageTypeEnum;
+use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Language;
+use Capell\Core\Models\Layout;
+use Capell\Core\Models\Page;
+use Capell\Core\Models\Site;
 use Capell\Core\Models\Theme;
 use Capell\Core\Support\Creator\BlueprintCreator;
 use Capell\Core\Support\Creator\LayoutCreator;
+use Capell\Core\Support\Install\ExistingSite;
 use Capell\Core\Support\Install\FileCacheStoreDirectory;
 use Capell\Core\Support\Install\PanelProviderTargetResolver;
 use Capell\Core\Support\Install\ThemePackageCandidates;
@@ -50,6 +60,7 @@ class SetupCommand extends Command
     use CallsRequiredCommands;
     use DescribesCommandOptions;
     use HasFrontendAssetsOption;
+    use KeepsExistingSetup;
     use PromptsWithOptionFallback;
 
     protected $hidden = true;
@@ -206,6 +217,12 @@ class SetupCommand extends Command
             }
         }
 
+        if ($this->siteIsSetUp()) {
+            $this->addWhatIsMissing($siteOptions, $siteUrl, $selectedLanguages, $assets ?? []);
+
+            return true;
+        }
+
         $this->setupStep('creating core content types');
         $layoutCreator = resolve(LayoutCreator::class);
         $typeCreator = resolve(BlueprintCreator::class);
@@ -217,13 +234,7 @@ class SetupCommand extends Command
         $languages = $this->createLanguages($selectedLanguages);
 
         $this->setupStep('creating theme');
-        $themeKey = $this->resolveThemeKey();
-        $theme = CreateThemeAction::run(
-            key: $themeKey,
-            name: $this->themeName($themeKey),
-            assets: $assets ?? [],
-            defaultColors: true,
-        );
+        $theme = $this->createTheme($this->resolveThemeKey(), $assets ?? []);
 
         $this->setupStep('creating layouts');
         $layoutCreator->setup();
@@ -235,6 +246,132 @@ class SetupCommand extends Command
         SyncDashboardFilamentWidgetSettingsAction::run(forceEnableDefaults: true);
 
         return true;
+    }
+
+    /**
+     * @param  array<int, string>  $siteOptions
+     * @param  array<int, string>  $selectedLanguages
+     * @param  array<int, string>  $assets
+     */
+    private function addWhatIsMissing(array $siteOptions, string $siteUrl, array $selectedLanguages, array $assets): void
+    {
+        $this->setupStep('adding what is missing');
+        $before = $this->contentCounts();
+
+        $this->createMissingContentTypes();
+        $theme = $this->existingOrNewTheme($assets);
+
+        foreach (LayoutEnum::cases() as $layout) {
+            if (Layout::query()->where('key', $layout->value)->doesntExist()) {
+                resolve(LayoutCreator::class)->create($layout);
+            }
+        }
+
+        // Without --languages a site keeps the languages it has.
+        $languages = $this->parseListOption('languages') === null ? null : $this->createLanguages($selectedLanguages);
+
+        foreach ($siteOptions as $siteIndex => $siteName) {
+            $url = $this->siteUrlAt($siteUrl, $siteIndex, $siteName);
+            $site = ExistingSite::find($siteName, $url, first: $siteIndex === 0);
+
+            if (! $site instanceof Site) {
+                $this->setupSite($siteName, $url, $languages ?? $this->createLanguages($selectedLanguages), $theme);
+
+                continue;
+            }
+
+            // A first setup that stopped halfway can leave a site without any address, or without a language too.
+            $siteLanguages = $site->languages->isEmpty() && $site->language instanceof Language
+                ? collect([$site->language])
+                : $site->languages;
+            $newLanguages = $site->siteDomains->isEmpty()
+                ? $languages ?? $siteLanguages
+                : $languages?->reject(
+                    fn (Language $language): bool => $site->languages->contains($language) && $site->siteDomains->contains('language_id', $language->id),
+                );
+
+            if ($newLanguages?->isNotEmpty() && $site->language instanceof Language) {
+                CreateSiteAction::run($site->name, url: $url, language: $site->language, languages: $newLanguages);
+            }
+
+            CreateDefaultPagesAction::run($site, $site->languages()->get());
+        }
+
+        SyncDashboardFilamentWidgetSettingsAction::run();
+
+        $added = collect($this->contentCounts())
+            ->map(fn (int $count, string $name): int => $count - $before[$name])
+            ->filter(fn (int $count): bool => $count > 0)
+            ->map(fn (int $count, string $name): string => $count . ' ' . str($name)->plural($count))
+            ->implode(', ');
+
+        $this->info(sprintf('This site is already set up. What is there stays as it is. Added: %s.', $added === '' ? 'nothing' : $added));
+    }
+
+    /** @return array<string, int> */
+    private function contentCounts(): array
+    {
+        return [
+            'site' => Site::query()->count(),
+            'language' => Language::query()->count(),
+            'theme' => Theme::query()->count(),
+            'content type' => Blueprint::query()->count(),
+            'layout' => Layout::query()->count(),
+            'page' => Page::query()->count(),
+        ];
+    }
+
+    private function createMissingContentTypes(): void
+    {
+        // The table holds one row per key, so a type somebody deleted cannot be made again beside it.
+        $isMissing = fn (BlueprintSubjectEnum $subject, string $key): bool => Blueprint::query()
+            ->withTrashed()
+            ->where('type', $subject)
+            ->where('key', $key)
+            ->doesntExist();
+
+        if ($isMissing(BlueprintSubjectEnum::Site, 'default')) {
+            resolve(BlueprintCreator::class)->createSiteType();
+        }
+
+        if ($isMissing(BlueprintSubjectEnum::Theme, 'default')) {
+            resolve(BlueprintCreator::class)->createThemeType();
+        }
+
+        foreach (PageTypeEnum::cases() as $pageType) {
+            if ($isMissing(BlueprintSubjectEnum::Page, $pageType->value)) {
+                $pageType->createPageType();
+            }
+        }
+    }
+
+    /** @param  array<int, string>  $assets */
+    private function existingOrNewTheme(array $assets): Theme
+    {
+        $themeKey = $this->resolveThemeKey();
+        $theme = $this->option('theme') === null
+            ? Theme::query()->default()->first()
+            : null;
+
+        return $theme
+            ?? Theme::query()->where('key', $themeKey)->first()
+            ?? $this->createTheme($themeKey, $assets);
+    }
+
+    private function siteUrlAt(string $siteUrl, int $siteIndex, string $siteName): string
+    {
+        return rtrim($siteUrl, '/') . ($siteIndex > 0 ? '/' . str()->slug($siteName) : '');
+    }
+
+    /** @param  array<int, string>  $assets */
+    private function createTheme(string $themeKey, array $assets): Theme
+    {
+        return CreateThemeAction::run(
+            key: $themeKey,
+            name: $this->themeName($themeKey),
+            assets: $assets,
+            defaultColors: true,
+        );
     }
 
     private function setupStep(string $message): void
@@ -500,23 +637,29 @@ class SetupCommand extends Command
         SupportCollection $languages,
         Theme $theme,
     ): void {
+        foreach ($siteOptions as $siteIndex => $siteName) {
+            $this->setupSite($siteName, $this->siteUrlAt($siteUrl, $siteIndex, $siteName), $languages, $theme);
+        }
+    }
+
+    /** @param  SupportCollection<int, Language>  $languages */
+    private function setupSite(string $siteName, string $url, SupportCollection $languages, Theme $theme): void
+    {
         $primaryLanguage = $languages->first();
 
         throw_unless($primaryLanguage instanceof Language, RuntimeException::class, 'At least one language is required to create sites.');
 
-        foreach ($siteOptions as $siteIndex => $siteName) {
-            $this->line('Setting up site: ' . $siteName);
-            $site = CreateSiteAction::run(
-                $siteName,
-                url: rtrim($siteUrl, '/') . ($siteIndex > 0 ? '/' . str()->slug($siteName) : ''),
-                language: $primaryLanguage,
-                languages: $languages,
-                theme: $theme,
-            );
+        $this->line('Setting up site: ' . $siteName);
+        $site = CreateSiteAction::run(
+            $siteName,
+            url: $url,
+            language: $primaryLanguage,
+            languages: $languages,
+            theme: $theme,
+        );
 
-            $this->line('  Creating default pages');
-            CreateDefaultPagesAction::run($site, $site->languages);
-        }
+        $this->line('  Creating default pages');
+        CreateDefaultPagesAction::run($site, $site->languages);
     }
 
     /**
@@ -535,6 +678,11 @@ class SetupCommand extends Command
         // shield:generate that runs without --option still defaults to
         // permissions-only via Utils::getGeneratorOption().
         config()->set('filament-shield.policies.generate', false);
+
+        // Shield makes some of Capell's own permissions, so this looks at what the site has before that.
+        if ($this->permissionSyncMode() === PermissionSyncMode::Upgrade) {
+            resolve(GrantCapellDefaultRolePermissionsAction::class)->forgetLostPermissions();
+        }
 
         $fileCacheStoreDirectory = resolve(FileCacheStoreDirectory::class);
 
@@ -564,7 +712,7 @@ class SetupCommand extends Command
         }
 
         $fileCacheStoreDirectory->retryAfterMissingDirectoryFailure(
-            fn (): mixed => SyncCapellPermissionsAction::run(PermissionSyncMode::Install),
+            fn (): mixed => SyncCapellPermissionsAction::run($this->permissionSyncMode()),
         );
 
         return true;

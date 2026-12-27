@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 use Capell\Core\Enums\LayoutEnum;
 use Capell\Core\Enums\LayoutGroupEnum;
+use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\Layout;
 use Capell\Core\Support\Creator\LayoutCreator;
+use Capell\Core\Tests\Support\Fixtures\Autoload\AddsLayoutSettingInterceptor;
 
 it('creates all layouts for each LayoutEnum case via setup', function (): void {
     $creator = resolve(LayoutCreator::class);
@@ -72,4 +74,30 @@ it('creates the home layout without theme-owned element state', function (): voi
 
     expect($homeLayout->containers)->toBeNull()
         ->and($homeLayout->elements)->toBeEmpty();
+});
+
+it('keeps what people changed on a layout and adds only what is new', function (): void {
+    $creator = resolve(LayoutCreator::class);
+    $creator->setup();
+
+    $own = Layout::factory()->createOne(['key' => 'own']);
+    Layout::query()->where('key', LayoutEnum::Default->value)->sole()->update(['default' => false]);
+    $own->update(['default' => true]);
+    Layout::query()->where('key', LayoutEnum::Home->value)->sole()->update([
+        'name' => 'Shop front',
+        'group' => 'shop',
+        'meta' => ['description' => ''],
+        'admin' => ['notes' => 'Ours'],
+    ]);
+    CapellCore::registerModelInterceptor(Layout::class, AddsLayoutSettingInterceptor::class, LayoutEnum::Home);
+
+    $creator->setup();
+
+    $home = Layout::query()->where('key', LayoutEnum::Home->value)->sole();
+
+    expect($home->name)->toBe('Shop front')
+        ->and($home->group)->toBe('shop')
+        ->and($home->meta)->toBe(['description' => '', 'columns' => 2])
+        ->and($home->admin)->toBe(['notes' => 'Ours', 'icon' => 'star'])
+        ->and(Layout::query()->default()->sole()->is($own))->toBeTrue();
 });

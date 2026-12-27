@@ -183,9 +183,26 @@ it('reuses an existing root url page when creating the default home page', funct
             ->where('language_id', $english->id)
             ->where('url', '/')
             ->count())->toBe(1)
-        ->and($homePage->refresh()->name)->toBe('Home')
-        ->and($homePage->blueprint->key)->toBe(PageTypeEnum::Home->value)
-        ->and($homePage->layout->key)->toBe(LayoutEnum::Home->value);
+        ->and($homePage->refresh()->name)->toBe('Existing root')
+        ->and($homePage->blueprint_id)->toBe($existingPage->blueprint_id)
+        ->and($homePage->layout_id)->toBe($existingPage->layout_id);
+});
+
+it('leaves a home page of its own in every language alone', function (): void {
+    $english = Language::factory()->english()->create();
+    $french = Language::factory()->french()->create();
+    $site = Site::factory()->for($english, 'language')->create();
+    $creator = resolve(PageCreator::class);
+
+    $englishHome = $creator->createHomePage($site, collect([$english]));
+    $frenchHome = Page::factory()->site($site)->create(['name' => 'Accueil']);
+    PageUrl::factory()->site($site)->language($french)->page($frenchHome)->create(['url' => '/']);
+
+    $home = $creator->createHomePage($site, collect([$english, $french]));
+
+    expect($home->is($englishHome))->toBeTrue()
+        ->and($home->translations()->pluck('language_id')->all())->toBe([$english->id])
+        ->and(Page::query()->where('site_id', $site->id)->count())->toBe(2);
 });
 
 it('rejects duplicate active page urls for the same site and language', function (): void {
