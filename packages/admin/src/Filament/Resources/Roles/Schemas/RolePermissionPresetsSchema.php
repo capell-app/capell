@@ -8,6 +8,7 @@ use BezhanSalleh\FilamentShield\Support\Utils;
 use Capell\Admin\Enums\ResourcePermissionPreset;
 use Capell\Admin\Enums\RoleTemplate;
 use Capell\Admin\Filament\Resources\Roles\RoleResource;
+use Capell\Admin\Support\Roles\HeldPermissionNames;
 use Capell\Admin\Support\Roles\RolePermissionAreas;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\Select;
@@ -21,7 +22,6 @@ use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Support\Icons\Heroicon;
-use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Js;
 use Livewire\Component as Livewire;
@@ -216,11 +216,7 @@ final class RolePermissionPresetsSchema
     /** @return list<string> */
     private static function permissionNamesOn(Model $role): array
     {
-        $permissions = $role->getRelationValue('permissions');
-
-        return $permissions instanceof Collection
-            ? array_values(array_filter($permissions->pluck('name')->all(), is_string(...)))
-            : [];
+        return array_keys(HeldPermissionNames::of($role));
     }
 
     /**

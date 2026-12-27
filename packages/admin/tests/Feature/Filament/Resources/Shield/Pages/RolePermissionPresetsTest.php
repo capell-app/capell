@@ -9,11 +9,17 @@ use Capell\Admin\Enums\ResourcePermissionPreset;
 use Capell\Admin\Enums\RoleTemplate;
 use Capell\Admin\Filament\Resources\Roles\Pages\CreateRole;
 use Capell\Admin\Filament\Resources\Roles\Pages\EditRole;
+use Capell\Admin\Filament\Resources\Roles\RoleResource;
 use Capell\Admin\Filament\Resources\Roles\Schemas\RolePermissionPresetsSchema;
 use Capell\Admin\Support\Roles\RolePermissionAreas;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Facades\Filament;
+use Filament\Forms\Components\CheckboxList;
+use Filament\Schemas\Schema;
+use Illuminate\Database\Eloquent\Factories\Factory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Livewire\Livewire;
+use Spatie\Permission\Contracts\Permission as PermissionContract;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 
@@ -194,4 +200,55 @@ it('moves every resource to Full when select all is turned on', function (): voi
     Livewire::test(EditRole::class, ['record' => $role->getKey()])
         ->set('data.select_all', true)
         ->assertSet('data.' . RolePermissionAreas::presetField($entity['resourceFqcn']), ResourcePermissionPreset::Full->value);
+});
+
+it('reads the permissions of a role a few times, however many lists of tick boxes ask', function (): void {
+    $permission = new class extends Permission
+    {
+        /** @use HasFactory<Factory<Permission>> */
+        use HasFactory;
+
+        public static int $reads = 0;
+
+        protected $table = 'permissions';
+
+        public function getAttribute($key): mixed
+        {
+            self::$reads += $key === 'id' || $key === 'name' ? 1 : 0;
+
+            return parent::getAttribute($key);
+        }
+    };
+    $entities = array_merge(...array_map(static fn (array $group): array => $group['entities'], RolePermissionAreas::grouped()));
+    $names = array_values(array_unique(array_merge(...array_map(static fn (array $entity): array => array_column($entity['permissions'], 'key'), $entities))));
+    $role = Role::query()->create(['name' => 'holds-everything', 'guard_name' => 'web']);
+    $role->syncPermissions(array_map(static fn (string $name): PermissionContract => Permission::findOrCreate($name, 'web'), $names));
+    $role->setRelation('permissions', $permission::query()->whereIn('name', $names)->get());
+
+    $permission::$reads = 0;
+
+    $ticked = [];
+
+    $list = CheckboxList::make('list')->container(Schema::make(Livewire::test(CreateRole::class)->instance())->statePath('data'));
+
+    foreach ($entities as $entity) {
+        RoleResource::setPermissionStateForRecordPermissions($list, 'edit', array_column($entity['permissions'], 'label', 'key'), $role);
+        array_push($ticked, ...$list->getState());
+    }
+
+    expect(count($entities))->toBeGreaterThan(5)
+        ->and(array_values(array_unique($ticked)))->toEqualCanonicalizing($names)
+        ->and($permission::$reads)->toBeLessThanOrEqual(3 * count($names));
+});
+
+it('ticks only what the role holds, and nothing of another guard', function (): void {
+    $entity = firstRoleEditorEntity();
+    [$held, $otherGuard] = array_column($entity['permissions'], 'key');
+    Permission::findOrCreate($otherGuard, 'web');
+    $role = Role::query()->create(['name' => 'holds-one', 'guard_name' => 'web']);
+    $role->givePermissionTo(Permission::findOrCreate($held, 'web'));
+    $role->permissions()->attach(Permission::findOrCreate($otherGuard, 'api'));
+
+    Livewire::test(EditRole::class, ['record' => $role->getKey()])
+        ->assertFormSet([$entity['resourceFqcn'] => [$held]]);
 });

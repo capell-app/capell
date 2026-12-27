@@ -288,6 +288,7 @@ use Capell\Core\Support\Packages\AbstractPackageServiceProvider;
 use Capell\Core\Support\Packages\ExtensionQuarantineGate;
 use Capell\Core\Support\Packages\InstalledRuntimeLifecycle;
 use Capell\Core\Support\Packages\PackageSurfaceRegistrar;
+use Capell\Core\Support\Permissions\AccessReadMemo;
 use Capell\Core\Support\Permissions\EmbeddedAbilityGate;
 use Capell\Core\Support\Permissions\EmbeddedUserAccess;
 use Capell\Core\Support\Permissions\EmbeddedUserQuestions;
@@ -456,6 +457,9 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
         ));
         Event::listen(DiagnosingHealth::class, FailHealthRouteWhenPackageCacheIsStale::class);
         Event::listen(QueryExecuted::class, GlobalAdminRequestState::recordWrite(...));
+        $this->app->singleton(AccessReadMemo::class);
+        $this->app->tag([AccessReadMemo::class], Resettable::TAG);
+        AccessReadMemo::watch($this->app->make(Dispatcher::class));
         UndoneTransactions::watch($this->app->make(Dispatcher::class), $this->app->resolved('db') ? DB::getConnections() : []);
         // A write anywhere may change a memoised page lookup; forget them all.
         Event::listen(['eloquent.saved: *', 'eloquent.deleted: *', 'eloquent.restored: *'], static function (): void {
