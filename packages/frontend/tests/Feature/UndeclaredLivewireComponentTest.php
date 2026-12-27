@@ -110,6 +110,21 @@ it('completes every page drawn in one process, not only the first', function ():
         ->each->toContain('data-update-uri=');
 });
 
+it('lets the layout of every page drawn in one process write the script, also without a component', function (): void {
+    // As a layout does on a page that says it uses Livewire.
+    resolve(RenderHookRegistry::class)->registerCallable(
+        RenderHookLocation::BodyEnd,
+        static fn (): string => PublicLivewireScripts::render(),
+    );
+
+    foreach (['Contact', 'Offers'] as $title) {
+        $this->get(undeclaredLivewirePageUrl($title))->assertOk();
+    }
+
+    expect(KeepsPagesAsACacheWould::$pages)->toHaveCount(2)
+        ->each->toContain('data-update-uri=');
+});
+
 it('adds nothing to a page without a component', function (): void {
     $this->get(undeclaredLivewirePageUrl())->assertOk();
 
