@@ -58,6 +58,8 @@ it('selects dashboard Filament widgets from install state and available sites', 
     $capellAccountWidget = 'Capell\\Account\\Filament\\Widgets\\CapellAccountFilamentWidget';
     $filamentInfoWidget = FilamentInfoWidget::class;
 
+    CapellAdmin::shouldReceive('getDashboardFilamentWidgetsByRegion')
+        ->andReturn([]);
     CapellAdmin::shouldReceive('getDashboardFilamentWidgets')
         ->with(DashboardEnum::NotInstalled)
         ->andReturn(['not-installed-widget']);
