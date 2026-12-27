@@ -134,7 +134,9 @@
             "colorSchemes": ["light"],
             "required": false,
             "notes": "Shows the site-level edit surface for branding, domains, language, and contact details. The Footer copy box and its button that removes words of an earlier box live on this form; the button shows only on a site that still holds such words, and the capture does not claim it is open.",
-            "covers": ["packages/admin/src/Filament/Components/Forms/Site/FooterLineInput.php"]
+            "covers": [
+                "packages/admin/src/Filament/Components/Forms/Site/FooterLineInput.php"
+            ]
         },
         {
             "id": "admin-extensions-page",
@@ -383,6 +385,9 @@
         },
         {
             "id": "theme-customize-preview-apply",
+            "covers": [
+                "packages/admin/src/Filament/Components/Forms/Theme/ThemeColorPicker.php"
+            ],
             "title": "Theme customize, preview, and apply flow.",
             "package": "documentation",
             "surface": "admin",

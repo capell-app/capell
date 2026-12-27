@@ -232,7 +232,7 @@ it('builds the major admin resource forms with their expected persisted fields',
     expect(adminFormSurface(LanguageForm::class))->toContain('name', 'code', 'locale', 'default', 'status');
     expect(adminFormSurface(LayoutForm::class))->toContain('name', 'key', 'theme_id', 'status', 'default');
     expect(adminFormSurface(RedirectForm::class))->toContain('site_id', 'language_id', 'url', 'target_url', 'status_code', 'status');
-    expect(adminFormSurface(ThemeForm::class))->toContain('blueprint_id', 'name', 'key', 'status', 'primaryColor', 'accentColor', 'mainClass');
+    expect(adminFormSurface(ThemeForm::class))->toContain('blueprint_id', 'name', 'key', 'status', 'brand.primaryColor', 'brand.accentColor', 'mainClass');
     expect(adminFormSurface(FoundationThemeForm::class))->toContain('name', 'key', 'assets', 'assets_path');
     expect(adminFormSurface(UserForm::class))->toContain('name', 'email', 'password', 'roles');
 });

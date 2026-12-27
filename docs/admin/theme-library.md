@@ -51,13 +51,14 @@ Use **Customise** on an installed theme. The slide-over is a guided editor with 
 
 Core sections in the editor:
 
-- **Quick setup**: Select the active preset and configure basic editor options.
-- **Brand**: Logo, colours, and brand settings used across the theme.
-- **Header**: Navigation, logo placement, and header styling options.
-- **Page surface**: Main content area background and spacing configuration.
-- **Footer**: Footer layout, text, and styling options.
-- **Assets**: Where the theme's compiled CSS/JS is loaded from.
-- **Advanced**: Custom CSS and other advanced customisations.
+- **Colours**: The colours in use now. A colour you changed has **Back to the theme’s own**.
+- **Fonts and corners**: Heading font, body font and how round corners are. The first choice in each list is the theme's own.
+- **Header**: Whether it shows, its position and whether it lies over the opening picture.
+- **Page**: Page width and the space between cards, or the theme's own controls.
+- **Footer**: Whether it shows, and its text.
+- **Advanced**: Closed at first. Name, order, key, preset, icon, description, asset and build paths, HTML class, custom CSS and what extensions add.
+
+Only what somebody chooses is stored. Everything else follows the theme and its preset.
 
 ## Preview
 
@@ -99,10 +100,11 @@ _The preview uses unsaved admin state; Apply is the separate step that persists 
 
 The customise editor is structured around the theme's metadata schema. Storage keys are:
 
-- Quick setup: `admin.editor.*` (active preset in `meta.editor.preset.active`)
-- Brand: `meta.editor.brand.*`
+- Colours and corners: `meta.editor.brand.*` and `meta.editor.surface.*`, and the same values under the theme's key in the `theme_studio.themeOverrides` setting, where the public site, the visual editor and guided setup read and keep them
+- Fonts: `meta.editor.tokens.headingFont` and `meta.editor.tokens.bodyFont`
+- Icon and description: `admin.editor.*` (active preset in `meta.editor.preset.active`)
 - Header: `meta.editor.header.*`
-- Page surface: `meta.editor.surface.*`
+- Page: `meta.editor.surface.*`
 - Footer: `meta.editor.footer.*`
 - Assets: `meta.editor.assets.paths` and `meta.editor.assets.buildPath`
 - Advanced: `meta.editor.advanced.*` for custom CSS and other advanced settings

@@ -16,6 +16,7 @@ use Capell\Core\ThemeStudio\Data\ThemeOverrideData;
 use Capell\Core\ThemeStudio\Data\ThemePresetData;
 use Capell\Core\ThemeStudio\Typography\ThemeFontCatalogue;
 use Filament\Forms\Components\Select;
+use Filament\Schemas\Schema;
 use Illuminate\Contracts\Translation\Translator as TranslatorContract;
 use Illuminate\Translation\ArrayLoader;
 use Illuminate\Translation\Translator;
@@ -192,9 +193,9 @@ it('offers the brand fonts as a closed catalogue select instead of free text', f
         public function fontFields(): array
         {
             $fields = [];
-            $components = $this->brandSection()->getDefaultChildComponents();
+            $components = $this->fontsSection(Schema::make())->getDefaultChildComponents();
             foreach (is_array($components) ? $components : [] as $component) {
-                if ($component instanceof Select && in_array($component->getName(), ['headingFont', 'bodyFont'], true)) {
+                if ($component instanceof Select && in_array($component->getName(), ['tokens.headingFont', 'tokens.bodyFont'], true)) {
                     $fields[$component->getName()] = $component;
                 }
             }
@@ -205,10 +206,10 @@ it('offers the brand fonts as a closed catalogue select instead of free text', f
 
     $fields = $configurator->fontFields();
 
-    expect(array_keys($fields))->toBe(['headingFont', 'bodyFont']);
+    expect(array_keys($fields))->toBe(['tokens.headingFont', 'tokens.bodyFont']);
     foreach ($fields as $field) {
         expect($field)->toBeInstanceOf(Select::class)
             ->and($field->getOptions())->toBe(ThemeFontCatalogue::options())
-            ->and($field->getDefaultState())->toBe(ThemeFontCatalogue::DEFAULT_KEY);
+            ->and($field->getDefaultState())->toBeNull();
     }
 });

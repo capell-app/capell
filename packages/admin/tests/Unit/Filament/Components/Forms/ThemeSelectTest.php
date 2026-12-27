@@ -8,6 +8,7 @@ use Capell\Admin\Tests\Fixtures\Livewire;
 use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Theme;
+use Capell\Core\ThemeStudio\Settings\ThemeStudioSettings;
 use Capell\Tests\Fixtures\Models\User;
 use Filament\Schemas\Schema;
 use Spatie\Permission\Models\Permission;
@@ -37,6 +38,23 @@ it('binds nested theme forms to their own model and selected record', function (
     expect($create->getModel())->toBe(Theme::class)
         ->and($edit->getModel())->toBe(Theme::class)
         ->and($record->getKey())->toBe($theme->getKey());
+});
+
+it('opens the theme of a site with the colours that are in use', function (): void {
+    test()->actingAsAdmin();
+    $theme = Theme::factory()->createOne(['key' => 'harbour']);
+    $settings = resolve(ThemeStudioSettings::class);
+    $settings->themeOverrides = ['harbour' => ['primaryColor' => '#334455']];
+    $settings->save();
+
+    $component = ThemeSelect::make('theme_id')->withEditForm();
+    $schema = Schema::make(Livewire::make()->data(['theme_id' => $theme->getKey()]))
+        ->statePath('data')->model(Site::class)->components([$component]);
+    $mounted = $schema->getComponents()[0];
+    assert($mounted instanceof ThemeSelect);
+    $mounted->state($theme->getKey());
+
+    expect(data_get($mounted->getEditOptionActionFormData(), 'meta.editor.brand.primaryColor'))->toBe('#334455');
 });
 
 it('requires theme permissions for inline modals even when the actor can edit pages', function (): void {

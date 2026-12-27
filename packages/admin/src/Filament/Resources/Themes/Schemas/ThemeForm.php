@@ -7,6 +7,7 @@ namespace Capell\Admin\Filament\Resources\Themes\Schemas;
 use Capell\Admin\Data\Configurators\ConfiguratorContextData;
 use Capell\Admin\Enums\ConfiguratorTypeEnum;
 use Capell\Admin\Filament\Components\Forms\KeepsUnshownValues;
+use Capell\Admin\Filament\Components\Forms\Theme\KeepsOnlyChosenValues;
 use Capell\Admin\Filament\Configurators\Themes\FoundationThemeConfigurator;
 use Capell\Admin\Filament\Contracts\FormConfigurator;
 use Capell\Admin\Support\Configurators\ConfiguratorResolver;
@@ -29,7 +30,7 @@ class ThemeForm implements FormConfigurator
                 $context?->resourceName,
             ));
 
-            return KeepsUnshownValues::addTo($form, Theme::class)->columns();
+            return KeepsOnlyChosenValues::addTo(KeepsUnshownValues::addTo($form, Theme::class))->columns();
         }
 
         $type = filled($context?->typeKey)
