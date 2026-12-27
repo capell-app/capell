@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       commit:
-        description: 'Full commit to release (40 characters)'
+        description: 'Full commit on main to release (40 characters)'
         required: true
         type: string
 

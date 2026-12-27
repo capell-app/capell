@@ -1,4 +1,6 @@
 name: Upgrade path
+# Release ready counts a run with this name only when it is red: it tests one part.
+run-name: "${{ inputs.from && format('Part only: {0}', inputs.from) || '' }}"
 
 # Proves a site on the last published Capell release upgrades cleanly to this Core: the upgrade
 # and every upgrade step succeed, no data goes, and the public and admin pages still render.

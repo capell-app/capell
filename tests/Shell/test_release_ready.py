@@ -2,6 +2,7 @@
 import json
 import os
 from pathlib import Path
+import re
 import stat
 import subprocess
 import tempfile
@@ -14,6 +15,10 @@ import json, os, sys
 state = json.load(open(os.environ['FAKE_STATE']))
 with open(os.environ['FAKE_STATE'] + '.calls', 'a') as calls:
     calls.write(' '.join(sys.argv[1:]) + chr(10))
+if len(open(os.environ['FAKE_STATE'] + '.calls').readlines()) in state.get('fail_calls', []):
+    raise SystemExit('HTTP 502: Bad Gateway')
+if sys.argv[1] == 'api' and '/compare/main...' in sys.argv[2]:
+    print(json.dumps({'status': state.get('compared', 'behind')}))
 if sys.argv[1] == 'workflow' and sys.argv[3] in state.get('refuse', []):
     raise SystemExit('HTTP 404: workflow not found on the default branch')
 if sys.argv[1] == 'api' and '/runs?' in sys.argv[2]:
@@ -21,9 +26,9 @@ if sys.argv[1] == 'api' and '/runs?' in sys.argv[2]:
 '''
 
 
-def run(number, conclusion='success', event='workflow_dispatch', sha=COMMIT):
+def run(number, conclusion='success', event='workflow_dispatch', sha=COMMIT, title='Check'):
     return {'id': number, 'name': f'Check {number}', 'html_url': f'https://example.test/{number}', 'event': event,
-            'head_sha': sha, 'status': 'completed' if conclusion else 'in_progress', 'conclusion': conclusion}
+            'display_title': title, 'head_sha': sha, 'status': 'completed' if conclusion else 'in_progress', 'conclusion': conclusion}
 
 
 class ReleaseReadyTest(unittest.TestCase):
@@ -60,11 +65,22 @@ class ReleaseReadyTest(unittest.TestCase):
             'never ends': [run(2, None)],
             'green on another commit': [run(2, sha='b' * 40)],
             'green for a pull request': [run(2, event='pull_request')],
+            'green for one part only': [run(2, title='Part only: 253930141')],
+            'failed, then green for one part only': [run(2, 'failure'), run(3, title='Part only: 253930141')],
+            'green, then failed for one part': [run(2), run(3, 'failure', title='Part only: 253930141')],
         }.items():
             with self.subTest(name):
                 result, _, summary = self.call('wait', {'one.yml': [run(1)], 'two.yml': two})
                 self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
                 self.assertIn('❌', summary)
+
+    def test_asks_again_when_github_gives_no_answer(self):
+        result, _, _ = self.call('wait', {'one.yml': [run(1)], 'two.yml': [run(2)]}, fail_calls=[1, 3])
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_starts_the_whole_check_while_one_part_of_it_runs(self):
+        _, calls, _ = self.call('start', {'one.yml': [run(1)], 'two.yml': [run(2, None, title='Part only: 7')]})
+        self.assertIn('workflow run two.yml', calls)
 
     def test_starts_only_what_is_not_green_or_running(self):
         result, calls, _ = self.call('start', {'one.yml': [run(1)], 'two.yml': [run(2, 'failure')]})
@@ -80,6 +96,19 @@ class ReleaseReadyTest(unittest.TestCase):
         self.assertIn('one.yml could not be started', result.stdout)
         self.assertIn('workflow run two.yml', calls)
 
+    def test_refuses_a_commit_that_main_does_not_contain(self):
+        green = {'one.yml': [run(1)], 'two.yml': [run(2)]}
+        for mode in ('start', 'wait'):
+            for compared in ('ahead', 'diverged'):
+                with self.subTest(f'{mode}, {compared}'):
+                    result, calls, _ = self.call(mode, {} if mode == 'start' else green, compared=compared)
+                    self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                    self.assertIn('is not on main', result.stdout)
+                    self.assertNotIn('workflow run', calls)
+                    self.assertNotIn('git/refs', calls)
+            result, _, _ = self.call(mode, green, compared='identical')
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     def test_takes_nothing_but_a_full_commit(self):
         for commit in ('main', 'a' * 39, '--all'):
             result, calls, _ = self.call('start', {}, commit=commit)
@@ -90,7 +119,11 @@ class ReleaseReadyTest(unittest.TestCase):
         names = [line for line in lines if line and not line.startswith('#')]
         self.assertGreater(len(names), 10)
         for name in names:
-            self.assertIn('\n  workflow_dispatch:', (ROOT / '.github/workflows' / name).read_text(), name)
+            workflow = (ROOT / '.github/workflows' / name).read_text()
+            self.assertIn('\n  workflow_dispatch:', workflow, name)
+            # A run by hand for one part must say so in its name, or it is taken for the whole check.
+            if re.search(r'\n  workflow_dispatch:\n    inputs:', workflow):
+                self.assertRegex(workflow, r"\nrun-name: .*'Part only: ", name)
 
 
 if __name__ == '__main__':

@@ -584,9 +584,9 @@ function compatibilityRenderMarkdown(array $matrix): string
 
         ## Browsers, memory and Windows
 
-        - **Browsers:** the admin works in the two newest versions of Chrome, Edge, Firefox and Safari.
+        - **Browsers:** the admin supports the two newest versions of Chrome, Edge, Firefox and Safari.
         - **Memory:** Capell itself installs and runs with a PHP `memory_limit` of 128 MB. Extensions can need more; [PHP memory](marketplace-hosting.md#php-memory) has the limits that are enough with every extension installed.
-        - **Windows:** Capell runs through the [Windows Subsystem for Linux](../getting-started/local-development.md#windows) (WSL 2).
+        - **Windows:** Capell runs on Windows through the [Windows Subsystem for Linux](../getting-started/local-development.md#windows) (WSL 2). Running it on Windows itself is not tested.
 
         ## How to read this page
 

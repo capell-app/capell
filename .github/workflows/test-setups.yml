@@ -1,4 +1,6 @@
 name: Tests on other setups
+# Release ready counts a run with this name only when it is red: it tests one part.
+run-name: "${{ inputs.seed && format('Part only: {0}', inputs.seed) || '' }}"
 
 # The whole suite on SQLite, with the shards of the Fast PR gate, where pull requests do not look:
 #   - PHP 8.5, which Capell supports as well

@@ -94,6 +94,8 @@ jobs:
         run: bash tests/Shell/turbo-push.sh
       - name: Test that the required PHP Quality check fails an uncovered custom Filament action
         run: python3 -B tests/Shell/test_action_screenshot_merge_gate.py
+      - name: Test that a commit is ready for a release only when every whole check is green on it
+        run: python3 -B tests/Shell/test_release_ready.py
       # Commit-time guards can be skipped (--no-verify, or an amend that staged
       # other files); this re-runs them over every file the change touches.
       # A pull request run checks out the merge commit, so the range is main's tip (its first parent) to

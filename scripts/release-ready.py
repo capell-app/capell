@@ -8,6 +8,7 @@ The checks are the workflow files in .github/ci/release-ready.txt. GitHub starts
 branch or a tag, never on a bare commit, so `start` gives the commit a branch of its own and `wait`
 removes nothing: the workflow deletes the branch when the checks are done. Every run is counted by
 the commit it ran on, so a run of another commit, or of a pull request's merge, is never taken for it.
+A commit that main does not contain is refused: a release is made from main.
 """
 import json
 import os
@@ -20,10 +21,13 @@ import time
 ROOT = Path(__file__).resolve().parent.parent
 LIST = Path(os.environ.get('RELEASE_READY_LIST', ROOT / '.github/ci/release-ready.txt'))
 REPOSITORY = os.environ.get('GITHUB_REPOSITORY', 'capell-app/capell')
-PAUSE = float(os.environ.get('RELEASE_READY_PAUSE', '30'))
+# One request for each check and round. The token of a workflow has 1,000 an hour for the whole repository.
+PAUSE = float(os.environ.get('RELEASE_READY_PAUSE', '120'))
 LIMIT = float(os.environ.get('RELEASE_READY_LIMIT', str(100 * 60)))
 # A pull request tests its merge with main, not the commit it names.
 COUNTED_EVENTS = {'workflow_dispatch', 'schedule', 'push'}
+# The run-name of a run somebody started for one cell, one seed or one older release.
+PART_ONLY = 'Part only: '
 
 
 def gh(*arguments):
@@ -36,6 +40,27 @@ def checks():
     return [line for line in lines if line and not line.startswith('#')]
 
 
+def counts(run, commit):
+    if run['head_sha'] != commit or run['event'] not in COUNTED_EVENTS:
+        return False
+    # A part that is green or still running says nothing about the rest. A part that is red does.
+    part = (run.get('display_title') or '').startswith(PART_ONLY)
+
+    return not part or run['conclusion'] not in (None, 'success')
+
+
+def is_on_main(commit):
+    answer = gh('api', f'repos/{REPOSITORY}/compare/main...{commit}?per_page=1')
+
+    return json.loads(answer)['status'] in ('behind', 'identical')
+
+
+def refuse(commit):
+    print(f'::error::{commit} is not on main. A release is made from main.')
+
+    return 1
+
+
 def newest_run(check, commit):
     """The newest run of the check on this very commit, or None."""
     try:
@@ -44,10 +69,7 @@ def newest_run(check, commit):
         if 'HTTP 404' in error.stderr:
             return None
         raise
-    runs = [
-        run for run in json.loads(answer)['workflow_runs']
-        if run['head_sha'] == commit and run['event'] in COUNTED_EVENTS
-    ]
+    runs = [run for run in json.loads(answer)['workflow_runs'] if counts(run, commit)]
 
     return max(runs, key=lambda run: run['id'], default=None)
 
@@ -60,6 +82,9 @@ def state(run):
 
 
 def start(commit):
+    if not is_on_main(commit):
+        return refuse(commit)
+
     branch = f'release-ready/{commit}'
     missing = [check for check in checks() if state(newest_run(check, commit)) not in ('success', 'running')]
 
@@ -98,8 +123,19 @@ def table(commit, runs):
 
 def wait(commit):
     end = time.monotonic() + LIMIT
+    known = False
     while True:
-        runs = {check: newest_run(check, commit) for check in checks()}
+        try:
+            if not known and not is_on_main(commit):
+                return refuse(commit)
+            known = True
+            runs = {check: newest_run(check, commit) for check in checks()}
+        except subprocess.CalledProcessError as error:
+            if time.monotonic() > end:
+                raise
+            print(f'GitHub gave no answer, asking again: {error.stderr.strip()}', flush=True)
+            time.sleep(PAUSE)
+            continue
         open_checks = [check for check, run in runs.items() if state(run) == 'running']
         # A run just started takes a moment to show up in the list.
         unseen = [check for check, run in runs.items() if run is None]

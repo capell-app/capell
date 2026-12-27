@@ -122,9 +122,11 @@ test.describe('editor to anonymous golden path', () => {
                 .getByLabel('Page title', { exact: true })
                 .first()
             // A pause while writing the name, longer than the form waits before it keeps
-            // a copy, must not leave half of the name in the title.
+            // a copy, must not leave half of the name in the title. Nor may a copy that is
+            // still due from a change in the field before.
             await adminPage.waitForLoadState('networkidle')
             const [firstWord] = pageFixture.internalName.split(' ')
+            await adminPage.locator('#form').dispatchEvent('change')
             await nameInput.fill(firstWord)
             await adminPage.waitForTimeout(1500)
             await expect(titleInput).toHaveValue('')
