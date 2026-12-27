@@ -7,6 +7,7 @@ use Capell\Admin\Actions\EnsureCapellPermissionsAction;
 use Capell\Admin\Actions\GrantCapellDefaultRolePermissionsAction;
 use Capell\Admin\Actions\SeedDefaultRolesAction;
 use Capell\Admin\Enums\DashboardEnum;
+use Capell\Admin\Enums\DashboardRegionEnum;
 use Capell\Admin\Enums\PageEnum;
 use Capell\Admin\Enums\PermissionSyncMode;
 use Capell\Admin\Enums\ResourceEnum;
@@ -18,15 +19,18 @@ use Capell\Admin\Filament\Widgets\Dashboard\DashboardKpisFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\DashboardRecentChangesTable;
 use Capell\Admin\Filament\Widgets\Dashboard\DashboardScheduledPublishingTable;
 use Capell\Admin\Filament\Widgets\Dashboard\DashboardTrafficChart;
+use Capell\Admin\Filament\Widgets\Dashboard\FirstRunChecklistFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\ContentStatusWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\PersonalDraftsWidget;
 use Capell\Admin\Support\Workspace\AdminWorkspacePreferenceStore;
+use Capell\Admin\Tests\Feature\Dashboard\Fixtures\GettingStartedDashboardWidget;
 use Capell\Admin\Tests\Feature\Dashboard\Fixtures\PageDefaultsDashboard;
 use Capell\Admin\Tests\Feature\Dashboard\Fixtures\SwitchableDashboardWidget;
 use Capell\Admin\Tests\Fixtures\WorkFirstMetadataFixtureWidget;
 use Capell\Core\Actions\FirstRun\RecordSitePublishedAction;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
+use Capell\Core\Support\Publishing\PublishSentinel;
 use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Actions\Testing\TestAction;
@@ -196,4 +200,51 @@ it('starts a dashboard page built on the home dashboard with its own widget, whi
 
     expect(dashboardWidgetsShown(PageDefaultsDashboard::class))->toContain(SwitchableDashboardWidget::class, WorkFirstMetadataFixtureWidget::class)
         ->and(dashboardWidgetsShown())->not->toContain(SwitchableDashboardWidget::class);
+});
+
+it("leads an author's dashboard on a live site with a pinned setup list until its steps are done", function (): void {
+    CapellAdmin::registerDashboardPanel(DashboardRegionEnum::Setup, GettingStartedDashboardWidget::class, DashboardEnum::Main);
+    CapellAdmin::registerDashboardPanel(DashboardRegionEnum::Setup, SwitchableDashboardWidget::class, DashboardEnum::Main);
+    actingAsDashboardRole('author');
+
+    try {
+        $dashboard = Livewire::test(CapellDashboard::class)->assertOk()
+            ->assertSeeLivewire(GettingStartedDashboardWidget::class)
+            // Only a pinned list leads; anything else in the region is still for people to add.
+            ->assertDontSeeLivewire(SwitchableDashboardWidget::class);
+
+        expect(dashboardWidgetsShown())->toContain(GettingStartedDashboardWidget::class)
+            ->and($dashboard->html())->toMatch('/getting-started-dashboard-widget.*(dashboard-recent-changes-table|content-status-widget)/s')
+            ->not->toMatch('/(dashboard-recent-changes-table|content-status-widget).*getting-started-dashboard-widget/s');
+
+        GettingStartedDashboardWidget::$stepsLeft = false;
+
+        Livewire::test(CapellDashboard::class)->assertOk()->assertDontSeeLivewire(GettingStartedDashboardWidget::class);
+        expect(dashboardWidgetsShown())->toEqualCanonicalizing([ContentStatusWidget::class, PersonalDraftsWidget::class, DashboardRecentChangesTable::class]);
+    } finally {
+        GettingStartedDashboardWidget::$stepsLeft = true;
+    }
+});
+
+it('shows a pinned setup list once on a page that also names it, and not to someone who hid it', function (): void {
+    CapellAdmin::registerDashboardPanel(DashboardRegionEnum::Setup, GettingStartedDashboardWidget::class, DashboardEnum::Main);
+    $author = actingAsDashboardRole('author');
+
+    expect(substr_count(Livewire::test(PageDefaultsDashboard::class)->html(), 'getting-started-dashboard-widget'))
+        ->toBe(substr_count(Livewire::test(CapellDashboard::class)->html(), 'getting-started-dashboard-widget'));
+
+    resolve(AdminWorkspacePreferenceStore::class)->saveDashboardPreferences($author, true, [PersonalDraftsWidget::class], [GettingStartedDashboardWidget::class], []);
+
+    Livewire::test(CapellDashboard::class)->assertOk()->assertDontSeeLivewire(GettingStartedDashboardWidget::class);
+});
+
+it("leaves a pinned setup list out while Capell's own list leads a site that is still being set up", function (): void {
+    CapellAdmin::registerDashboardPanel(DashboardRegionEnum::Setup, GettingStartedDashboardWidget::class, DashboardEnum::Main);
+    actingAsDashboardRole('super_admin');
+    Page::query()->update(['visible_from' => PublishSentinel::draftValue()]);
+    Site::query()->update(['meta' => null]);
+
+    Livewire::test(CapellDashboard::class)->assertOk()
+        ->assertSeeLivewire(FirstRunChecklistFilamentWidget::class)
+        ->assertDontSeeLivewire(GettingStartedDashboardWidget::class);
 });

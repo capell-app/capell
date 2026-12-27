@@ -39,8 +39,8 @@ it('creates home and error pages with translations for the supplied languages', 
         ->and($homePage->blueprint->key)->toBe(PageTypeEnum::Home->value)
         ->and($homePage->blueprint->name)->toBe('Home')
         ->and($homePage->translations()->pluck('title', 'language_id')->all())->toBe([
-            $english->id => 'Capell Cms',
-            $french->id => 'Capell Cms',
+            $english->id => 'capell cms',
+            $french->id => 'capell cms',
         ])
         ->and($englishHomeTranslation->meta)->toMatchArray([
             'slug' => '/',
@@ -110,8 +110,20 @@ it('gives every default page a meta description in every language', function ():
     }
 
     $home = $pages[0]->translations()->firstWhere('language_id', $english->id);
-    expect(data_get($home?->meta, 'description'))->toContain('Capell Cms');
+    expect(data_get($home?->meta, 'description'))->toContain('capell cms');
 });
+
+it('writes the site name on the home page exactly as it was typed', function (string $name): void {
+    $english = Language::factory()->english()->create();
+    $site = Site::factory()->for($english, 'language')->create(['name' => $name]);
+
+    $translation = resolve(PageCreator::class)->createHomePage($site, collect([$english]))->translations()->sole();
+
+    expect($translation->title)->toBe($name)
+        ->and($translation->content)->toBe(sprintf('<p>Welcome to %s</p>', $name))
+        ->and(data_get($translation->meta, 'hero'))->toBe(sprintf('<p>Welcome to %s</p>', $name))
+        ->and(data_get($translation->meta, 'description'))->toBe(__('capell::generic.home_meta_description', ['site' => $name]));
+})->with(['acme ltd', 'eBay', 'IBM UK', '3m']);
 
 it('keeps an edited description when default pages are seeded again', function (): void {
     $english = Language::factory()->english()->create();

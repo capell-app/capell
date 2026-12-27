@@ -64,6 +64,19 @@ Local automation needs write access to `composer.json`, `composer.lock`, and `ve
 
 With `CAPELL_SERVER_SIDE_TOOLING` unset or false, deleting an extension package from the admin panel fails with the server-side tooling message. This is deliberate: package removal changes the release and must happen in the deployment pipeline or on a host explicitly declared capable of server-side tooling.
 
+### PHP memory
+
+<a id="php-memory"></a>
+
+Every extension you install is loaded by each Artisan command and each admin page, so the memory PHP needs grows with their number:
+
+| Installed                  | PHP `memory_limit` |
+| -------------------------- | ------------------ |
+| Core with a few extensions | 128 MB             |
+| Many extensions            | 256 MB             |
+
+With all of Capell's extensions installed, `php artisan about` stops at 160 MB and works at 192 MB. Raise the limit before you install that many: a command that runs out of memory stops with `Allowed memory size of … bytes exhausted`. The web server and the command line often read different `php.ini` files, so set it in both; `php --ini` names the one for the command line. Queue workers have a limit of their own, `--memory`, described next.
+
 ### Queue worker
 
 <a id="queue-worker"></a>
