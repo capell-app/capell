@@ -86,6 +86,8 @@ php artisan capell:install --panel=backoffice --admin-email=you@example.com --pl
 php artisan capell:install --panel=backoffice --admin-email=you@example.com
 ```
 
+If Composer stops because Filament or another package is locked to an older version, add `-W` to the first command. Composer then updates those packages too, so test your application afterwards.
+
 `--panel` takes the panel ID, the provider class or the provider file in `app/Providers/Filament`. `--admin-email` must name an account that already exists: it gets Capell's Administrator role on every site, and the install never creates accounts.
 
 The install changes two of your files: it adds `->plugin(CapellAdminPlugin::make()->embedded())` and its import to that panel provider, and sets `CAPELL_PANEL_MODE=embedded` and `CAPELL_REFUSE_ACCOUNTS_WITHOUT_POLICY=false` in `.env`. It leaves your User model, your roles and permission tables, your existing users' details and passwords, your theme and your `/` route alone. Capell's roles are kept in its own `capell_role_assignments` table, so your other accounts can reach your panel but not Capell's screens until they are given a Capell role.

@@ -17,3 +17,11 @@ it('names stylesheet folders that exist in the package the guide installs', func
             ->and(is_dir($root . '/' . substr($path, strlen('capell-app/capell/'))))->toBeTrue($path);
     }
 });
+
+it('gives the stylesheet line for the visual editor and the way past a locked package', function (): void {
+    $guide = (string) file_get_contents(dirname(__DIR__, 2) . '/docs/admin/embedded-panel.md');
+
+    expect($guide)
+        ->toContain("@source '../../../../vendor/capell-app/layout-builder/resources/views/**/*.blade.php';")
+        ->toContain('add `-W` to the first command');
+});

@@ -14,6 +14,8 @@ If your application already runs a Filament panel, you can add Capell's screens 
 
     `composer require` alone changes nothing in how your application works. `--plan` lists every file and table the install would change, and changes nothing. The install adds the plugin line below to your panel provider and sets two values in `.env`: `CAPELL_PANEL_MODE=embedded` and `CAPELL_REFUSE_ACCOUNTS_WITHOUT_POLICY=false`. Set both in your other environments too. The account gets the Administrator role on every site.
 
+    If Composer stops because Filament or another package is locked to an older version, add `-W` to the first command. Composer then updates those packages too, so test your application afterwards.
+
     If visitors should never see Capell pages, for example because Capell only holds content for an application of your own, replace the first command with `composer require capell-app/core capell-app/admin -W`. That leaves out Frontend and Marketplace.
 
     ```php
@@ -77,7 +79,7 @@ With `capell-app/capell`, everything for public pages is there except the build.
 php artisan capell:frontend-after-install --apply
 ```
 
-The first time, the command prints an import and an `input` line for `vite.config.js`. Add them and run it again.
+The first time, the command prints an import and an `input` line for `vite.config.js`. Add them and run it again. The command then writes Capell's stylesheet to `resources/css/capell`, adds the npm packages your theme needs to `package.json`, installs them and runs your build.
 
 ### Add the visual editor, menus and a theme
 
@@ -88,10 +90,15 @@ composer require capell-app/layout-builder capell-app/navigation capell-app/them
 php artisan capell:extension-install capell-app/layout-builder
 php artisan capell:extension-install capell-app/navigation
 php artisan capell:extension-install capell-app/theme-foundation
+```
+
+The visual editor has screens of its own, so add this line to your panel theme's CSS file: `@source '../../../../vendor/capell-app/layout-builder/resources/views/**/*.blade.php';`. Without it, parts of the editor lack spacing. Then build:
+
+```bash
 php artisan capell:frontend-after-install --apply
 ```
 
-After `composer require` you can also install them in your panel: open **Extensions**, then **Available**, and choose **Install**. An extension that needs another one first names it there. Run the last command afterwards, and again whenever you add a theme. To use another theme, open **Themes** from Capell's **Settings** screen and choose **Use this theme**.
+After `composer require` you can also install them in your panel: open **Extensions**, then **Available**, and choose **Install**. An extension that needs another one first names it there. Add the line and run the last command afterwards, and again whenever you add a theme. To use another theme, open **Themes** from Capell's **Settings** screen and choose **Use this theme**.
 
 ### If you installed Core and Admin alone
 
@@ -107,6 +114,8 @@ php artisan capell:frontend-after-install --apply
 ```
 
 `capell:upgrade` creates the tables of Frontend and Marketplace, which `capell:extension-install` does not accept. Run it after the three installs, because Theme Foundation's upgrade needs a table that Layout Builder creates. Until it has run, the Extensions screen shows an error.
+
+Your panel theme's CSS file needs two more lines before the last command: the one for the visual editor above, and `@source '../../../../vendor/capell-app/marketplace/resources/views/**/*.blade.php';`.
 
 ### Your own routes
 

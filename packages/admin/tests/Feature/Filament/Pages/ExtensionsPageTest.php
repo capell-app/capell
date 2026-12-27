@@ -2310,7 +2310,7 @@ it('names what must be installed first on an extension that has no Install butto
     ])->render();
 
     expect(domElement(domXPath($row()), '//*[@data-extension-install-first]')->textContent)
-        ->toContain('Install first: Parent Look');
+        ->toContain('Install or enable first: Parent Look');
 
     CapellCore::forcePackageInstalled('vendor/parent-look');
 
