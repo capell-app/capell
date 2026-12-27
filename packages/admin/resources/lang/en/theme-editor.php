@@ -22,7 +22,7 @@ return [
         'surface' => 'Set the page width and the space between cards.',
         'footer' => 'Control the public footer component and default footer copy.',
         'assets' => 'List frontend assets and build output paths used by this theme.',
-        'advanced' => 'The name of the theme, its preset and icon, and settings for developers.',
+        'advanced' => 'The name of the theme, its preset and icon, one more colour, and settings for developers.',
         'developer' => 'Developer-facing presentation overrides and custom metadata.',
         'schema_group' => 'Preset values are used by default. Choose a value here only when this theme needs an explicit override.',
     ],
@@ -37,8 +37,8 @@ return [
         'position' => 'Position',
         'over_hero' => 'Over hero',
         'component' => 'Component',
-        'surface_color' => 'Surface colour',
-        'foreground_color' => 'Foreground colour',
+        'surface_color' => 'Background colour',
+        'foreground_color' => 'Text colour',
         'card_density' => 'Card density',
         'footer_copy' => 'Footer copy',
         'asset_paths' => 'Asset paths',
@@ -49,6 +49,8 @@ return [
     'help' => [
         'asset_paths' => 'One CSS or JS asset path per line.',
         'build_path' => 'Public build directory for compiled theme assets, such as build or dist.',
+        'neutral_color' => 'What it paints depends on the theme: quieter text, or a tint behind parts of the page.',
+        'hard_to_read' => 'This colour is hard to read on the background. In some places visitors will see another one.',
         'order' => 'Lower numbers appear first when editors choose a theme.',
     ],
     'options' => [

@@ -241,3 +241,12 @@
     cursor: progress;
     opacity: 0.6;
 }
+
+/* A colour of a theme is seen on a field of the same colour too: white on white, black on black. */
+.capell-theme-colour .fi-fo-color-picker-preview {
+    border: 1px solid rgb(0 0 0 / 45%);
+}
+
+.dark .capell-theme-colour .fi-fo-color-picker-preview {
+    border-color: rgb(255 255 255 / 45%);
+}

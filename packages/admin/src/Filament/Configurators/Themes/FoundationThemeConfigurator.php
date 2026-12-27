@@ -32,6 +32,7 @@ use Capell\Admin\Filament\Concerns\HasConfigurator;
 use Capell\Admin\Support\Configurators\ConfiguratorResolver;
 use Capell\Admin\Support\Themes\ThemeEditorExtensionRegistry;
 use Capell\Core\Models\Theme;
+use Capell\Core\ThemeStudio\Assets\ThemeTokenValidator;
 use Capell\Core\ThemeStudio\Data\ThemeDefinitionData;
 use Capell\Core\ThemeStudio\Theme\ThemeRegistry;
 use Capell\Core\ThemeStudio\Typography\ThemeFontCatalogue;
@@ -130,6 +131,14 @@ class FoundationThemeConfigurator implements ConfiguratorInterface
                 ->schema([
                     ...($isNew ? [] : DetailsSchema::make($schema)),
                     $this->quickSetupSection($schema),
+                    // Quieter words in one theme, a tint behind sections in another: it has no name that is true for all.
+                    Grid::make()
+                        ->columnSpanFull()
+                        ->statePath('meta.editor')
+                        ->schema([
+                            $this->colourField($schema, 'neutralColor', __('capell-admin::theme-editor.fields.neutral_color'))
+                                ->helperText(__('capell-admin::theme-editor.help.neutral_color')),
+                        ]),
                     $this->assetsSection(),
                     $this->developerSection($schema),
                     Grid::make()
@@ -175,9 +184,11 @@ class FoundationThemeConfigurator implements ConfiguratorInterface
     protected function coloursSection(Schema $schema): Section
     {
         $colours = [
-            $this->colourField($schema, 'primaryColor', __('capell-admin::theme-editor.fields.primary_color')),
+            $this->colourField($schema, 'primaryColor', __('capell-admin::theme-editor.fields.primary_color'))
+                ->afterStateUpdated(function (mixed $state, mixed $old, Get $get, Set $set) use ($schema): void {
+                    $this->accentFollowsPrimary($schema, $state, $old, $get, $set);
+                }),
             $this->colourField($schema, 'accentColor', __('capell-admin::theme-editor.fields.accent_color')),
-            $this->colourField($schema, 'neutralColor', __('capell-admin::theme-editor.fields.neutral_color')),
         ];
 
         if ($this->showsPageSettings($schema)) {
@@ -409,7 +420,53 @@ class FoundationThemeConfigurator implements ConfiguratorInterface
     {
         return ThemeColorPicker::make(ResolveChosenThemeLookAction::PARTS[$key] . '.' . $key)
             ->label($label)
+            ->helperText(fn (ThemeColorPicker $component, Get $get): ?string => $key === 'surfaceColor' || ! $component->isChosen()
+                ? null
+                : $this->readingWarning($component->getState(), $get('surface.surfaceColor') ?? $this->ownLook($schema, $get('preset.active'))['surfaceColor'] ?? null))
             ->ownColourUsing(fn (Get $get): mixed => $this->ownLook($schema, $get('preset.active'))[$key] ?? null);
+    }
+
+    /** Visitors get another colour in place of one that fades into the page. */
+    private function readingWarning(mixed $colour, mixed $background): ?string
+    {
+        if (! is_string($colour) || preg_match(ResolveChosenThemeLookAction::COLOUR_PATTERN, $colour) !== 1) {
+            return null;
+        }
+
+        if (! is_string($background) || preg_match(ResolveChosenThemeLookAction::COLOUR_PATTERN, $background) !== 1) {
+            return null;
+        }
+
+        return (new ThemeTokenValidator)->contrastIssues($colour, $background) === []
+            ? null
+            : (string) __('capell-admin::theme-editor.help.hard_to_read');
+    }
+
+    /**
+     * Foundation draws its buttons and links in the accent, so an accent nobody chose goes along with the primary
+     * colour, as in guided setup. The form shows it at once, and the accent can still be given back to the theme.
+     */
+    private function accentFollowsPrimary(Schema $schema, mixed $primary, mixed $before, Get $get, Set $set): void
+    {
+        $record = $this->schemaRecord($schema);
+
+        if (! $record instanceof Theme || ! ResolveChosenThemeLookAction::siteReadsTheRecord($record)) {
+            return;
+        }
+
+        $own = $this->ownLook($schema, $get('preset.active'));
+        $accent = $get('brand.accentColor');
+
+        if (filled($accent) && ! $this->isSameColour($accent, $own['accentColor'] ?? null) && ! $this->isSameColour($accent, $before)) {
+            return;
+        }
+
+        $set('brand.accentColor', $this->isSameColour($primary, $own['primaryColor'] ?? null) ? ($own['accentColor'] ?? null) : $primary);
+    }
+
+    private function isSameColour(mixed $first, mixed $second): bool
+    {
+        return is_string($first) && is_string($second) && strcasecmp($first, $second) === 0;
     }
 
     private function fontField(Schema $schema, string $key, string $label): Select

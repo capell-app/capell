@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Capell\Admin\Actions\Themes;
 
 use Capell\Core\Models\Theme;
+use Capell\Core\Support\Install\ThemePackageCandidates;
 use Capell\Core\ThemeStudio\Settings\ThemeStudioSettings;
+use Capell\Core\ThemeStudio\Theme\ThemeRegistry;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 use Throwable;
@@ -45,8 +47,26 @@ final class ResolveChosenThemeLookAction
         'cardDensity' => 'comfortable',
     ];
 
+    /** Foundation is the one theme whose pages also take colours from the theme record. */
+    public static function siteReadsTheRecord(Theme $theme): bool
+    {
+        return $theme->key === ThemePackageCandidates::FOUNDATION_KEY;
+    }
+
     /** @return array<string, string> */
     public function handle(Theme $theme): array
+    {
+        // A choice is also kept where the site reads it, so one that equals a former default still counts there.
+        return [...$this->valuesOnTheRecord($theme), ...$this->values($this->overrides($theme))];
+    }
+
+    /**
+     * What the former form stored, as far as visitors see it. It kept colours for every theme, and only Foundation
+     * shows them; its corners and card spacing were never shown by any.
+     *
+     * @return array<string, string>
+     */
+    private function valuesOnTheRecord(Theme $theme): array
     {
         $stored = [];
 
@@ -54,11 +74,21 @@ final class ResolveChosenThemeLookAction
             $stored[$key] = data_get($theme->meta, 'editor.' . $part . '.' . $key);
         }
 
-        // A choice is also kept where the site reads it, so one that equals a former default still counts there.
-        return [
-            ...array_diff_assoc($this->values($stored), self::FORMER_DEFAULTS),
-            ...$this->values($this->overrides($theme)),
-        ];
+        $stored = array_diff_assoc($this->values($stored), self::FORMER_DEFAULTS);
+
+        // A theme that is not installed has no pages to compare with.
+        if (! resolve(ThemeRegistry::class)->has($theme->key)) {
+            return $stored;
+        }
+
+        if (! self::siteReadsTheRecord($theme)) {
+            return [];
+        }
+
+        $colours = array_intersect_key($stored, self::COLOURS);
+
+        // Foundation gives a primary colour stored alone to its buttons and links too.
+        return isset($colours['primaryColor']) ? ['accentColor' => $colours['primaryColor'], ...$colours] : $colours;
     }
 
     /** @return array<array-key, mixed> */

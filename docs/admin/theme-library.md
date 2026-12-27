@@ -56,9 +56,11 @@ Core sections in the editor:
 - **Header**: Whether it shows, its position and whether it lies over the opening picture.
 - **Page**: Page width and the space between cards, or the theme's own controls.
 - **Footer**: Whether it shows, and its text.
-- **Advanced**: Closed at first. Name, order, key, preset, icon, description, asset and build paths, HTML class, custom CSS and what extensions add.
+- **Advanced**: Closed at first. Name, order, key, preset, icon, description, neutral colour, asset and build paths, HTML class, custom CSS and what extensions add.
 
-Only what somebody chooses is stored. Everything else follows the theme and its preset.
+Only what somebody chooses is stored. Everything else follows the theme and its preset. Saving leaves a value you did not touch as it is stored.
+
+In Foundation, buttons and links have the accent colour. While nobody chose an accent, it follows the primary colour, and the form shows it.
 
 ## Preview
 
@@ -100,7 +102,7 @@ _The preview uses unsaved admin state; Apply is the separate step that persists 
 
 The customise editor is structured around the theme's metadata schema. Storage keys are:
 
-- Colours and corners: `meta.editor.brand.*` and `meta.editor.surface.*`, and the same values under the theme's key in the `theme_studio.themeOverrides` setting, where the public site, the visual editor and guided setup read and keep them
+- Colours and corners: `meta.editor.brand.*` and `meta.editor.surface.*`, and the same values under the theme's key in the `theme_studio.themeOverrides` setting, where the public site, the visual editor and guided setup read and keep them. For Foundation, the primary and the accent colour are kept only in that setting
 - Fonts: `meta.editor.tokens.headingFont` and `meta.editor.tokens.bodyFont`
 - Icon and description: `admin.editor.*` (active preset in `meta.editor.preset.active`)
 - Header: `meta.editor.header.*`

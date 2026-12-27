@@ -24,7 +24,7 @@ final class ThemeColorPicker extends ColorPicker
             ->live(debounce: 400)
             ->placeholder(__('capell-admin::theme-editor.options.themes_own_colour'))
             // The picker opens on a click or Enter. Opened by Tab as well, it lay over the Save button and took its click.
-            ->extraAttributes(['x-on:focus.capture.stop' => ''])
+            ->extraAttributes(['class' => 'capell-theme-colour', 'x-on:focus.capture.stop' => ''])
             ->extraInputAttributes([
                 'x-on:click' => 'isOpen() || $refs.panel.open($refs.input)',
                 // A colour that is typed counts as soon as the field is left, also when the picker never opened.

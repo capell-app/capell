@@ -15,6 +15,7 @@ use Capell\Core\ThemeStudio\Theme\ThemeRegistry;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Actions\EditAction;
 use Filament\Actions\Testing\TestAction;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Event;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
@@ -57,6 +58,31 @@ function harbourTheme(array $editor = []): Theme
     return Theme::factory()->createOne(['key' => 'harbour', 'name' => 'Harbour', 'meta' => $editor === [] ? [] : ['editor' => $editor], 'admin' => []]);
 }
 
+/** @param array<string, mixed> $editor */
+function foundationTheme(array $editor): Theme
+{
+    resolve(ThemeRegistry::class)->register(definition: new ThemeDefinitionData(
+        key: 'default',
+        name: 'Foundation',
+        description: 'Foundation, as far as the tests need it.',
+        package: 'capell-app/theme-foundation',
+        previewImage: '/themes/foundation.jpg',
+        tags: [],
+        bestFit: [],
+        presets: [new ThemePresetData(
+            key: 'default',
+            name: 'Foundation',
+            description: '',
+            previewImage: '/themes/foundation.jpg',
+            values: ['primaryColor' => '#241a2b', 'accentColor' => '#4a2157', 'surfaceColor' => '#ffffff'],
+        )],
+        includedSections: ['navigation', 'footer'],
+        assets: ['css' => 'foundation.css'],
+    ));
+
+    return Theme::factory()->createOne(['key' => 'default', 'name' => 'Foundation', 'meta' => ['editor' => $editor], 'admin' => []]);
+}
+
 /** @param array<string, mixed> $values */
 function overrideHarbour(array $values): void
 {
@@ -86,6 +112,7 @@ it('opens with colours, fonts, header, page and footer, and keeps the rest in on
         __('capell-admin::theme-editor.descriptions.advanced'),
         __('capell-admin::form.theme_identity'),
         __('capell-admin::theme-library.labels.presets'),
+        __('capell-admin::theme-editor.fields.neutral_color'),
         __('capell-admin::theme-editor.fields.asset_paths'),
         __('capell-admin::theme-editor.fields.build_path'),
         __('capell-admin::form.main_class'),
@@ -156,7 +183,7 @@ it('counts a chosen colour that equals the old default', function (): void {
 });
 
 it('gives a chosen colour back to the theme', function (): void {
-    overrideHarbour(['primaryColor' => '#334455']);
+    overrideHarbour(['primaryColor' => '#334455', 'neutralColor' => '#667788']);
     $theme = harbourTheme(['brand' => ['primaryColor' => '#334455', 'neutralColor' => '#667788']]);
     $back = static fn (string $colour): TestAction => TestAction::make('backToTheThemesOwn')->schemaComponent('meta.editor.brand.' . $colour);
 
@@ -210,14 +237,78 @@ it('saves a theme whose stored preset it does not have, as visitors see it', fun
 
 it('refreshes the cached pages when a colour changed', function (): void {
     Site::factory()->createOne();
-    $theme = harbourTheme(['brand' => ['accentColor' => '#aa3300']]);
+    $theme = harbourTheme();
     Event::fake([FrontendSurrogateKeysInvalidated::class]);
 
-    openThemeForm($theme)->callMountedAction()->assertHasNoFormErrors();
+    openThemeForm($theme)
+        ->fillForm(['meta' => ['editor' => ['brand' => ['accentColor' => '#aa3300']]]])
+        ->callMountedAction()
+        ->assertHasNoFormErrors();
 
-    // The colour was only on the theme record, where most themes do not read it.
     expect(harbourOverrides())->toBe(['accentColor' => '#aa3300']);
     Event::assertDispatched(FrontendSurrogateKeysInvalidated::class);
+});
+
+it('leaves what visitors see alone when somebody saves something else', function (): void {
+    // The former form stored these, and no page of this theme ever showed them. The accent is the theme's own, kept on purpose.
+    $stored = ['primaryColor' => '#334455', 'neutralColor' => '#111827', 'radius' => 'xl'];
+    $overrides = ['accentColor' => '#4a2157'];
+    overrideHarbour($overrides);
+    $theme = harbourTheme(['brand' => $stored]);
+
+    openThemeForm($theme)
+        ->assertSchemaStateSet(['meta.editor.brand.primaryColor' => '#241A2B', 'meta.editor.brand.radius' => null])
+        ->fillForm(['meta' => ['editor' => ['footer' => ['copy' => 'Open every day']]]])
+        ->callMountedAction()
+        ->assertHasNoFormErrors();
+
+    expect(harbourOverrides())->toBe($overrides)
+        ->and(data_get($theme->refresh()->meta, 'editor.brand'))->toEqual($stored)
+        ->and(data_get($theme->meta, 'editor.footer.copy'))->toBe('Open every day');
+});
+
+it('shows the accent that follows a primary colour stored alone for Foundation, and keeps both', function (): void {
+    $theme = foundationTheme(['brand' => ['primaryColor' => '#225577', 'accentColor' => '#f59e0b']]);
+
+    openThemeForm($theme)
+        ->assertSchemaStateSet(['meta.editor.brand.primaryColor' => '#225577', 'meta.editor.brand.accentColor' => '#225577'])
+        ->callMountedAction()
+        ->assertHasNoFormErrors();
+
+    expect(resolve(ThemeStudioSettings::class)->refresh()->themeOverrides)->toBe([])
+        ->and(data_get($theme->refresh()->meta, 'editor.brand'))->toEqual(['primaryColor' => '#225577', 'accentColor' => '#f59e0b']);
+});
+
+it('lets the accent of Foundation follow the primary colour, and gives it back to the theme', function (): void {
+    $theme = foundationTheme(['brand' => ['primaryColor' => '#225577']]);
+    $primary = 'mountedActions.0.data.meta.editor.brand.primaryColor';
+
+    openThemeForm($theme)
+        ->set($primary, '#aa3300')
+        ->assertSchemaStateSet(['meta.editor.brand.accentColor' => '#aa3300'])
+        ->callAction(TestAction::make('backToTheThemesOwn')->schemaComponent('meta.editor.brand.accentColor'))
+        ->assertSchemaStateSet(['meta.editor.brand.primaryColor' => '#aa3300', 'meta.editor.brand.accentColor' => '#4a2157'])
+        ->callMountedAction()
+        ->assertHasNoFormErrors();
+
+    // On the record a primary colour without an accent would colour the buttons and links as well.
+    expect(resolve(ThemeStudioSettings::class)->refresh()->themeOverrides)->toBe(['default' => ['primaryColor' => '#aa3300']])
+        ->and(data_get($theme->refresh()->meta, 'editor.brand'))->toBeNull();
+
+    openThemeForm($theme)->assertSchemaStateSet(['meta.editor.brand.accentColor' => '#4a2157']);
+});
+
+it('says so when a chosen colour is hard to read on the background', function (): void {
+    openThemeForm(harbourTheme())
+        ->assertDontSee(__('capell-admin::theme-editor.help.hard_to_read'))
+        ->set('mountedActions.0.data.meta.editor.brand.accentColor', '#ffee88')
+        ->assertMountedActionModalSee(__('capell-admin::theme-editor.help.hard_to_read'));
+});
+
+it('has every word of the form in German', function (): void {
+    $words = static fn (string $language): array => array_keys(Arr::dot(require dirname(__DIR__, 5) . '/resources/lang/' . $language . '/theme-editor.php'));
+
+    expect($words('de'))->toBe($words('en'));
 });
 
 it('does not open the colour picker by Tab, only by a click', function (): void {

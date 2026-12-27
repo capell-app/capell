@@ -19,6 +19,7 @@ use Override;
 /**
  * Draws nothing. The theme form fills in what the theme has by itself, so that a person sees what visitors see. This
  * takes everything nobody chose out of what the form saves. It comes last, after the stored values were put back.
+ * What is stored for a value nobody touched stays as it is, so a save changes nothing else for visitors.
  */
 final class KeepsOnlyChosenValues extends Component
 {
@@ -59,10 +60,21 @@ final class KeepsOnlyChosenValues extends Component
 
         $filled = ResolveThemeEditorStateAction::run($theme);
         $chosen = $this->chosen($theme);
+        $touched = $this->touched($theme);
 
         foreach ($this->offered() as $key) {
-            if (! isset($chosen[$key])) {
-                Arr::forget($submitted, 'meta.editor.' . ResolveChosenThemeLookAction::PARTS[$key] . '.' . $key);
+            $path = $this->pathOf($key);
+
+            if (! in_array($key, $touched, true)) {
+                $kept = data_get($theme->meta, substr($path, strlen('meta.')));
+
+                if ($kept === null) {
+                    Arr::forget($submitted, $path);
+                } else {
+                    Arr::set($submitted, $path, $kept);
+                }
+            } elseif (! isset($chosen[$key]) || $this->belongsToThePair($theme, $key)) {
+                Arr::forget($submitted, $path);
             }
         }
 
@@ -87,8 +99,51 @@ final class KeepsOnlyChosenValues extends Component
         $theme = $this->getRecord();
 
         if ($theme instanceof Theme) {
-            SaveChosenThemeLookAction::run($theme, $this->offered(), $this->chosen($theme));
+            $touched = $this->touched($theme);
+
+            SaveChosenThemeLookAction::run($theme, $touched, array_intersect_key($this->chosen($theme), array_flip($touched)));
         }
+    }
+
+    /**
+     * The values that differ from what the form filled in.
+     *
+     * @return list<string>
+     */
+    private function touched(Theme $theme): array
+    {
+        $filled = ResolveThemeEditorStateAction::run($theme);
+        $shown = [...$filled->brand, ...$filled->surface];
+        $values = $this->fieldValues();
+        $touched = [];
+
+        foreach ($this->offered() as $key) {
+            if (strcasecmp($this->text($values[$this->pathOf($key)]), $this->text($shown[$key] ?? null)) !== 0) {
+                $touched[] = $key;
+            }
+        }
+
+        foreach ($touched as $key) {
+            if ($this->belongsToThePair($theme, $key)) {
+                return array_values(array_unique([...$touched, 'primaryColor', 'accentColor']));
+            }
+        }
+
+        return $touched;
+    }
+
+    /**
+     * Foundation takes a primary colour that stands alone on the theme record for the accent as well. These two are
+     * kept only in the overrides, so that visitors get both as the form shows them.
+     */
+    private function belongsToThePair(Theme $theme, string $key): bool
+    {
+        return in_array($key, ['primaryColor', 'accentColor'], true) && ResolveChosenThemeLookAction::siteReadsTheRecord($theme);
+    }
+
+    private function text(mixed $value): string
+    {
+        return is_string($value) ? $value : '';
     }
 
     /**
