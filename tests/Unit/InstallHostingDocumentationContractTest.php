@@ -16,7 +16,9 @@ it('keeps searchable install errors and hosting links aligned with runtime outpu
         ->toContain('../operations/troubleshooting.md#install-and-hosting')
         ->toContain('../operations/production-checklist.md#hosting-checklist')
         ->and($checklist)
-        ->toContain('immutable 128 MB shared-hosting limits')
+        ->toContain('128 MB is enough for Core with a few extensions')
+        ->toContain('With many extensions, set 256 MB')
+        ->toContain('marketplace-hosting.md#php-memory')
         ->toContain('troubleshooting.md#queue-worker')
         ->toContain('troubleshooting.md#scheduler')
         ->toContain('## Install-time write permissions');
