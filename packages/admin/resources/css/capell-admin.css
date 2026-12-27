@@ -152,7 +152,7 @@
     padding-inline: 0.5rem;
     /* The line between the two parts, in the colour of the button's own words. */
     border-inline-start: 1px solid
-        color-mix(in srgb, currentcolor 45%, transparent);
+        color-mix(in srgb, currentcolor 80%, transparent);
 }
 
 /* The arrow is all there is to see of this part, so it is as dark as the words beside it. */
