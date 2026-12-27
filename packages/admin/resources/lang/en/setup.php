@@ -106,7 +106,7 @@ return [
     'try_it_publish_title' => 'Publish',
     'try_it_publish_help' => 'Puts your home page live. Your other pages stay private drafts.',
     'try_it_edit_title' => 'Change a line on :page',
-    'try_it_edit_help' => 'Opens the editor in a new tab. Change the title or one sentence, then select Save changes.',
+    'try_it_edit_help' => 'Opens the editor in a new tab. Change the title or one sentence, then select :save.',
     'try_it_edit_action' => 'Open the editor',
     'try_it_edit_blocked' => 'Available once your site is published.',
     'try_it_restore_title' => 'Restore the earlier version',

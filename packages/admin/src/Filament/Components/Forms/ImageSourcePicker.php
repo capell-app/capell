@@ -30,6 +30,22 @@ use Throwable;
 
 class ImageSourcePicker extends Group
 {
+    /**
+     * Change opens the file box of the picture it stands under, where there is one. It has to happen while the browser
+     * still counts the click: it opens no file box for an answer from the server that comes later. A click that comes
+     * before the upload box has loaded waits for it, as long as the browser counts it.
+     */
+    protected const string OPEN_FILE_BOX = <<<'JS'
+        const picker = $el.closest('[data-image-source-picker]')
+        const shown = (selector) => [...(picker?.querySelectorAll(selector) ?? [])].find((element) => element.offsetParent !== null)
+        const open = () => {
+            const box = shown('.filepond--root')
+            if (box) box.querySelector('input[type=file]')?.click()
+            else if (shown('[x-load] input[type=file]') && navigator.userActivation?.isActive) setTimeout(open, 50)
+        }
+        open()
+        JS;
+
     protected string $mediaName = 'image';
 
     protected string $sourceStatePath = 'image_source';
@@ -109,11 +125,12 @@ class ImageSourcePicker extends Group
     /**
      * A narrow sidebar version: Add image until there is one, the source choice
      * only after it is clicked, and once an image is set just its preview with
-     * Change and Remove.
+     * Change and Remove. Change opens the file box at once.
      */
     public function compact(bool $condition = true): static
     {
         $this->isCompact = $condition;
+        $this->extraAttributes(['data-image-source-picker' => $condition], merge: true);
         $this->rebuildImageSourceSchema();
 
         return $this;
@@ -262,6 +279,8 @@ class ImageSourcePicker extends Group
                     ->link()
                     ->size('sm')
                     ->visible(static fn (Get $get): bool => ! $isChoosing($get) && $hasImage($get))
+                    // Filament keeps `x-on:click` for itself, and drops one that is given here.
+                    ->extraAttributes(['x-on:click.capture' => self::OPEN_FILE_BOX])
                     ->action(static fn (Set $set): mixed => $set($choosingPath, true)),
                 Action::make('cancelImage')
                     ->label(__('capell-admin::button.cancel'))

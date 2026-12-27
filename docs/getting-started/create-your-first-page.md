@@ -32,8 +32,10 @@ This is the first thing to do on a new site. You change the page by clicking wha
 
 1. On setup's last step, select **Publish site** and confirm. Your home page goes live and opens in the visual editor. To come back to it later, open the page from **Pages** and select **Change in visual editor** in its **Layout** tab. If you told setup that you are building the site in code, **Publish site** does not open the visual editor: open your home page from **Pages** instead.
 2. Click the headline. Its settings open beside the page. Type your own words in **Title**.
-3. Open **Picture** in the same panel and choose a photo of your own in place of the sample.
-4. Select **Save changes** at the bottom of the panel. The page beside it shows your words.
+3. Open **Picture** in the same panel, select **Change** and choose a photo of your own in place of the sample.
+4. Select **Save** at the top right. It saves everything you typed, and visitors see it at once: open your site's address to check. If the button says **Publish** instead, the page is not live yet, and **Publish** puts it live with your words.
+
+To change something without showing it to visitors, select the arrow beside **Save** and choose **Save as draft**. The page then says that you have changes that are not live, and **Publish** puts them live.
 
 ![The home page in the visual editor, with the headline selected and its settings beside the page](../images/capell-visual-editor.jpg)
 
@@ -49,7 +51,7 @@ Once the pages exist, setup's last step lists three things to do. Each one ticks
 
 [Light](../images/generated/admin/guided-setup-last-step-created.png) · [Dark](../images/generated/admin/guided-setup-last-step-created-dark.png)
 
-2. **Change a line on the page**: opens the page editor in a new tab. Change the title or one sentence and select **Save changes**. This becomes available once the site is published, so the change is one visitors would see.
+2. **Change a line on the page**: opens the page editor in a new tab. Change the title or one sentence and select **Save**. This becomes available once the site is published, so the change is one visitors would see.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../images/generated/admin/guided-setup-last-step-published-dark.png"><img src="../images/generated/admin/guided-setup-last-step-published.png" alt="The last step after publishing, with changing a line next and restoring still waiting"></picture>
 
@@ -102,10 +104,10 @@ Upload under **Media** with **Upload files**, then add **Alt text** for each lan
 ## Preview and publish
 
 1. Choose **Preview**. A new tab shows the page with your changes, to you only.
-2. Check the **Publish** panel for blockers and dates, then choose **Publish now**, or the publish action your approval workflow provides. Saving keeps a draft as a draft; on a published page, saving changes the live page.
+2. Check the **Publish** panel for blockers and dates, then choose **Publish** at the top right, or **Send for review** where your changes need approval. Once the page is live, that button is **Save**, and saving changes the live page.
 3. Open the ordinary public URL in a private browser window. Your text should appear without signing in.
 
-A 404 or old content: see [Troubleshooting](../operations/troubleshooting.md#published-pages-still-show-old-content). With a `database` or `redis` queue, keep `php artisan queue:work` running ([pages that never generate](../operations/troubleshooting.md#published-pages-never-generate)). **Unpublish** takes the page down.
+A 404 or old content: see [Troubleshooting](../operations/troubleshooting.md#published-pages-still-show-old-content). With a `database` or `redis` queue, keep `php artisan queue:work` running ([pages that never generate](../operations/troubleshooting.md#published-pages-never-generate)). **Unpublish**, behind the arrow of that button, makes the page a draft again.
 
 ## Restore an earlier version
 
