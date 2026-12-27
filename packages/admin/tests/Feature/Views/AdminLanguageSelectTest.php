@@ -14,6 +14,8 @@ use function Pest\Laravel\get;
 
 use Spatie\Permission\Models\Role;
 
+require_once dirname(__DIR__, 5) . '/tests/Support/DomQuery.php';
+
 it('renders the admin language select in the user menu when two admin locales are available', function (): void {
     /** @var view-string $view */
     $view = 'capell-admin::components.user-menu.admin-language-select';
@@ -28,12 +30,13 @@ it('renders the admin language select in the user menu when two admin locales ar
     expect($html)
         ->toContain('capell-admin-user-menu-language')
         ->toContain('data-capell-admin-language-select-panel="true"')
-        ->toContain('fi-dropdown-list-item')
-        ->toContain('dark:bg-gray-950')
         ->toContain(route('capell-admin.profile.language.update'))
-        ->toContain('English')
-        ->toContain('Deutsch')
-        ->toContain('selected');
+        ->toContain('Deutsch');
+
+    $dom = domXPath($html);
+
+    expect(domCount($dom, '//select/option[@selected]'))->toBe(1)
+        ->and(trim(domText(domElement($dom, '//select/option[@selected]'))))->toBe('English');
 });
 
 it('hides the admin language select when only one admin locale is available', function (): void {

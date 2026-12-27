@@ -19,7 +19,6 @@ use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Tests\Fixtures\Models\User;
-use Filament\Actions\Action;
 use Filament\Schemas\Components\Icon;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
@@ -71,7 +70,7 @@ it('adds the system blueprint group only when the subject descriptor allows it',
 it('loads relationship options for enabled blueprints in the selected subject', function (): void {
     $enabledBlueprint = Blueprint::factory()->site()->create(['name' => 'Enabled site type']);
     $disabledBlueprint = Blueprint::factory()->site()->create(['name' => 'Disabled site type', 'status' => false]);
-    Blueprint::factory()->page()->create(['name' => 'Page type']);
+    $pageBlueprint = Blueprint::factory()->page()->create(['name' => 'Page type']);
 
     $component = mountedBlueprintSelect(
         SiteBlueprintSelect::make('blueprint_id')->withRelation(),
@@ -81,7 +80,7 @@ it('loads relationship options for enabled blueprints in the selected subject', 
     expect($component->getOptionsFromRelationship())
         ->toHaveKey($enabledBlueprint->getKey())
         ->not->toHaveKey($disabledBlueprint->getKey())
-        ->not->toContain('Page type');
+        ->not->toHaveKey($pageBlueprint->getKey());
 });
 
 it('accepts ordinary page blueprints through the legacy page group alias', function (bool $callableGroup): void {
@@ -223,8 +222,8 @@ it('configures nested create and edit actions for blueprint management', functio
         $editCallbackWasCalled = true;
     });
 
-    $createAction = configuredBlueprintSelectAction($component, 'modifyCreateOptionActionUsing', 'createOption');
-    $editAction = configuredBlueprintSelectAction($component, 'modifyEditOptionActionUsing', 'editOption');
+    $createAction = expectPresent($component->getCreateOptionAction())->schemaComponent($component);
+    $editAction = expectPresent($component->getEditOptionAction());
 
     expect($component->getOptionLabelFromRecord($blueprint))->toContain('Client type')
         ->and($component->getCreateOptionActionForm(Schema::make(Livewire::make())))->toBeInstanceOf(Schema::class)
@@ -235,30 +234,18 @@ it('configures nested create and edit actions for blueprint management', functio
             'key' => 'client-type',
         ]);
 
-    expect(evaluateBlueprintActionProperty($createAction, 'isVisible', [
-        'operation' => 'edit',
-        'state' => null,
-    ], [
-        BaseBlueprintSelect::class => $component,
-        SiteBlueprintSelect::class => $component,
-    ]))->toBeTrue()
-        ->and(evaluateBlueprintActionProperty($createAction, 'isVisible', [
-            'operation' => 'edit',
-            'state' => $blueprint->getKey(),
-        ], [
-            BaseBlueprintSelect::class => $component,
-            SiteBlueprintSelect::class => $component,
-        ]))->toBeFalse()
-        ->and(evaluateBlueprintActionProperty($createAction, 'modalHeading', typedInjections: [
-            BaseBlueprintSelect::class => $component,
-            SiteBlueprintSelect::class => $component,
-        ]))->toBe('Create blueprint');
+    expect($createAction->isVisible())->toBeFalse()
+        ->and($createAction->getModalHeading())->toBe('Create blueprint');
 
     $createAction->callAfter();
     $editAction->callAfter();
 
     expect($createCallbackWasCalled)->toBeTrue()
         ->and($editCallbackWasCalled)->toBeTrue();
+
+    $component->state(null);
+
+    expect($createAction->isVisible())->toBeTrue();
 });
 
 it('hides configurator path hints by default on blueprint selects', function (): void {
@@ -314,33 +301,6 @@ function mountedBlueprintSelect(BaseBlueprintSelect $component, array $state = [
     return $mounted;
 }
 
-/**
- * @param  array<string, mixed>  $namedInjections
- * @param  array<class-string, mixed>  $typedInjections
- */
-function evaluateBlueprintActionProperty(Action $action, string $property, array $namedInjections = [], array $typedInjections = []): mixed
-{
-    $reflectionProperty = new ReflectionProperty($action, $property);
-
-    return $action->evaluate($reflectionProperty->getValue($action), $namedInjections, $typedInjections);
-}
-
-function configuredBlueprintSelectAction(BaseBlueprintSelect $component, string $callbackProperty, string $actionName): Action
-{
-    $reflectionProperty = new ReflectionProperty($component, $callbackProperty);
-    $callback = $reflectionProperty->getValue($component);
-
-    throw_unless($callback instanceof Closure, RuntimeException::class, 'Expected blueprint action configuration callback.');
-
-    $action = Action::make($actionName)->schemaComponent($component);
-
-    $configuredAction = $component->evaluate($callback, ['action' => $action]);
-
-    throw_unless($configuredAction instanceof Action, RuntimeException::class, 'Expected configured blueprint action.');
-
-    return $configuredAction;
-}
-
 function subjectAllowsSystemGroup(PageBlueprintSelect $component): bool
 {
     $reflectionMethod = new ReflectionMethod($component, 'subjectAllowsSystemGroup');
@@ -349,16 +309,15 @@ function subjectAllowsSystemGroup(PageBlueprintSelect $component): bool
 }
 
 /**
+ * The icons a person sees after the label of the field.
+ *
  * @return array<int, Icon>
  */
 function blueprintSelectLabelHelpers(BaseBlueprintSelect $component): array
 {
-    $reflectionMethod = new ReflectionMethod($component, 'getBlueprintSelectLabelHelpers');
-    $helpers = $reflectionMethod->invoke($component, null);
+    $helpers = $component->getChildSchema(BaseBlueprintSelect::AFTER_LABEL_SCHEMA_KEY)?->getComponents() ?? [];
 
-    throw_unless(is_array($helpers), RuntimeException::class, 'Expected blueprint label helpers.');
-
-    return $helpers;
+    return array_values(array_filter($helpers, static fn (mixed $helper): bool => $helper instanceof Icon));
 }
 
 it('authorises inline blueprint creation and editing independently of page permissions', function (): void {

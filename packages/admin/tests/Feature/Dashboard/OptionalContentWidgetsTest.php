@@ -14,6 +14,9 @@ use Capell\Core\Models\PageRevision;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Publishing\PublishSentinel;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Livewire\Livewire;
+
+require_once dirname(__DIR__, 5) . '/tests/Support/DomQuery.php';
 
 uses(CreatesAdminUser::class);
 
@@ -64,10 +67,10 @@ it('disables optional widget requests when switched off', function (): void {
 it('shows the content status tiles by default and offers the other content widgets without adding them', function (): void {
     test()->actingAsAdmin();
     Site::factory()->createOne();
-    $dashboard = new CapellDashboard;
-    $items = new ReflectionMethod($dashboard, 'layoutFormState')->invoke($dashboard);
-    $byKey = collect($items)->keyBy('key');
+    $editor = Livewire::test(CapellDashboard::class)->mountAction('editWorkFirstLayout');
+    $offered = domXPath($editor->getMountedActionModalHtml());
 
-    expect($byKey->get(ContentStatusWidget::class)['visible'])->toBeTrue()
-        ->and($byKey->get(RecentlyUpdatedWidget::class)['visible'])->toBeFalse();
+    expect($editor->get('mountedActions.0.data.selected_content'))->toContain(ContentStatusWidget::class)
+        ->not->toContain(RecentlyUpdatedWidget::class)
+        ->and(domCount($offered, '//input[@type="checkbox"][@value="' . RecentlyUpdatedWidget::class . '"][not(@disabled)]'))->toBe(1);
 });

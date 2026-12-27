@@ -555,7 +555,7 @@ it('keeps the server commands collapsed and says the new package versions are de
     $html = Livewire::test(UpgradePage::class)->html();
 
     expect($html)->toMatch('/<details(?![^>]*\bopen\b)[^>]*>\s*<summary[^>]*>\s*' . preg_quote(e(__('capell-admin::generic.manual_upgrade_command')), '/') . '/')
-        ->and(__('capell-admin::generic.manual_upgrade_command_hint'))->toContain('Composer');
+        ->toContain('deployed with Composer');
 });
 
 function ensureUpdateNoticeDismissalTable(): void

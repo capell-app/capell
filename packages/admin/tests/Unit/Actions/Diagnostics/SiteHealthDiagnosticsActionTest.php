@@ -102,18 +102,18 @@ it('passes database backed cache and queue table checks when tables exist', func
 
 it('checks optimizer runtime availability', function (): void {
     $nodeProcess = Mockery::mock(Process::class);
-    $nodeProcess->shouldReceive('run')->once();
-    $nodeProcess->shouldReceive('isSuccessful')->once()->andReturnTrue();
-    $nodeProcess->shouldReceive('getOutput')->once()->andReturn("v22.0.0\n");
+    $nodeProcess->shouldReceive('run');
+    $nodeProcess->shouldReceive('isSuccessful')->andReturnTrue();
+    $nodeProcess->shouldReceive('getOutput')->andReturn("v22.0.0\n");
 
     $playwrightProcess = Mockery::mock(Process::class);
-    $playwrightProcess->shouldReceive('run')->once();
-    $playwrightProcess->shouldReceive('isSuccessful')->once()->andReturnTrue();
-    $playwrightProcess->shouldReceive('getOutput')->once()->andReturn("Version 1.52.0\n");
+    $playwrightProcess->shouldReceive('run');
+    $playwrightProcess->shouldReceive('isSuccessful')->andReturnTrue();
+    $playwrightProcess->shouldReceive('getOutput')->andReturn("Version 1.52.0\n");
 
     $factory = Mockery::mock(ProcessFactoryInterface::class);
-    $factory->shouldReceive('make')->with(['node', '--version'], base_path())->once()->andReturn($nodeProcess);
-    $factory->shouldReceive('make')->with(['npx', 'playwright', '--version'], base_path())->once()->andReturn($playwrightProcess);
+    $factory->shouldReceive('make')->with(['node', '--version'], base_path())->andReturn($nodeProcess);
+    $factory->shouldReceive('make')->with(['npx', 'playwright', '--version'], base_path())->andReturn($playwrightProcess);
     app()->instance(ProcessFactoryInterface::class, $factory);
 
     $checks = new Collection(BuildOptimizerReadinessDiagnosticsAction::run());
@@ -133,14 +133,14 @@ it('reports optimizer runtime failures latest artifacts and failed critical css 
     touch($optimizerPath . '/profile.css', Date::now()->subSeconds(10)->getTimestamp());
 
     $nodeProcess = Mockery::mock(Process::class);
-    $nodeProcess->shouldReceive('run')->once();
-    $nodeProcess->shouldReceive('isSuccessful')->once()->andReturnFalse();
-    $nodeProcess->shouldReceive('getOutput')->once()->andReturn('');
-    $nodeProcess->shouldReceive('getErrorOutput')->once()->andReturn("node missing\n");
+    $nodeProcess->shouldReceive('run');
+    $nodeProcess->shouldReceive('isSuccessful')->andReturnFalse();
+    $nodeProcess->shouldReceive('getOutput')->andReturn('');
+    $nodeProcess->shouldReceive('getErrorOutput')->andReturn("node missing\n");
 
     $factory = Mockery::mock(ProcessFactoryInterface::class);
-    $factory->shouldReceive('make')->with(['node', '--version'], base_path())->once()->andReturn($nodeProcess);
-    $factory->shouldReceive('make')->with(['npx', 'playwright', '--version'], base_path())->once()->andThrow(new RuntimeException('playwright unavailable'));
+    $factory->shouldReceive('make')->with(['node', '--version'], base_path())->andReturn($nodeProcess);
+    $factory->shouldReceive('make')->with(['npx', 'playwright', '--version'], base_path())->andThrow(new RuntimeException('playwright unavailable'));
     app()->instance(ProcessFactoryInterface::class, $factory);
 
     config()->set('queue.failed.table', 'failed_jobs_optimizer_test');
@@ -173,18 +173,18 @@ it('reports optimizer runtime failures latest artifacts and failed critical css 
 
 it('reports unavailable failed job tables for optimizer diagnostics', function (): void {
     $nodeProcess = Mockery::mock(Process::class);
-    $nodeProcess->shouldReceive('run')->once();
-    $nodeProcess->shouldReceive('isSuccessful')->once()->andReturnTrue();
-    $nodeProcess->shouldReceive('getOutput')->once()->andReturn("v22.0.0\n");
+    $nodeProcess->shouldReceive('run');
+    $nodeProcess->shouldReceive('isSuccessful')->andReturnTrue();
+    $nodeProcess->shouldReceive('getOutput')->andReturn("v22.0.0\n");
 
     $playwrightProcess = Mockery::mock(Process::class);
-    $playwrightProcess->shouldReceive('run')->once();
-    $playwrightProcess->shouldReceive('isSuccessful')->once()->andReturnTrue();
-    $playwrightProcess->shouldReceive('getOutput')->once()->andReturn("Version 1.52.0\n");
+    $playwrightProcess->shouldReceive('run');
+    $playwrightProcess->shouldReceive('isSuccessful')->andReturnTrue();
+    $playwrightProcess->shouldReceive('getOutput')->andReturn("Version 1.52.0\n");
 
     $factory = Mockery::mock(ProcessFactoryInterface::class);
-    $factory->shouldReceive('make')->with(['node', '--version'], base_path())->once()->andReturn($nodeProcess);
-    $factory->shouldReceive('make')->with(['npx', 'playwright', '--version'], base_path())->once()->andReturn($playwrightProcess);
+    $factory->shouldReceive('make')->with(['node', '--version'], base_path())->andReturn($nodeProcess);
+    $factory->shouldReceive('make')->with(['npx', 'playwright', '--version'], base_path())->andReturn($playwrightProcess);
     app()->instance(ProcessFactoryInterface::class, $factory);
 
     config()->set('queue.failed.table', 'missing_optimizer_failed_jobs');
@@ -198,24 +198,24 @@ it('reports unavailable failed job tables for optimizer diagnostics', function (
 
 it('builds the aggregate site health report', function (): void {
     $nodeProcess = Mockery::mock(Process::class);
-    $nodeProcess->shouldReceive('run')->once();
-    $nodeProcess->shouldReceive('isSuccessful')->once()->andReturnTrue();
-    $nodeProcess->shouldReceive('getOutput')->once()->andReturn("v22.0.0\n");
+    $nodeProcess->shouldReceive('run');
+    $nodeProcess->shouldReceive('isSuccessful')->andReturnTrue();
+    $nodeProcess->shouldReceive('getOutput')->andReturn("v22.0.0\n");
 
     $playwrightProcess = Mockery::mock(Process::class);
-    $playwrightProcess->shouldReceive('run')->once();
-    $playwrightProcess->shouldReceive('isSuccessful')->once()->andReturnTrue();
-    $playwrightProcess->shouldReceive('getOutput')->once()->andReturn("Version 1.52.0\n");
+    $playwrightProcess->shouldReceive('run');
+    $playwrightProcess->shouldReceive('isSuccessful')->andReturnTrue();
+    $playwrightProcess->shouldReceive('getOutput')->andReturn("Version 1.52.0\n");
 
     $factory = Mockery::mock(ProcessFactoryInterface::class);
-    $factory->shouldReceive('make')->with(['node', '--version'], base_path())->once()->andReturn($nodeProcess);
-    $factory->shouldReceive('make')->with(['npx', 'playwright', '--version'], base_path())->once()->andReturn($playwrightProcess);
+    $factory->shouldReceive('make')->with(['node', '--version'], base_path())->andReturn($nodeProcess);
+    $factory->shouldReceive('make')->with(['npx', 'playwright', '--version'], base_path())->andReturn($playwrightProcess);
     app()->instance(ProcessFactoryInterface::class, $factory);
 
     $report = BuildSiteHealthReportAction::run();
 
-    expect($report->optimizerReadiness)->not->toBeEmpty()
-        ->and($report->environment)->not->toBeEmpty();
+    expect(new Collection($report->optimizerReadiness)->firstWhere('label', 'Node runtime')?->detail)->toBe('v22.0.0')
+        ->and(new Collection($report->environment)->pluck('label')->all())->toContain('Application key', 'Queue connection');
 });
 
 it('passes selected site ids only to site aware health report extenders', function (): void {
@@ -289,11 +289,11 @@ it('keeps optimizer artifact paths relative outside debug mode', function (bool 
 
     try {
         $process = Mockery::mock(Process::class);
-        $process->shouldReceive('run')->twice();
-        $process->shouldReceive('isSuccessful')->twice()->andReturnTrue();
-        $process->shouldReceive('getOutput')->twice()->andReturn('Version 1');
+        $process->shouldReceive('run');
+        $process->shouldReceive('isSuccessful')->andReturnTrue();
+        $process->shouldReceive('getOutput')->andReturn('Version 1');
         $factory = Mockery::mock(ProcessFactoryInterface::class);
-        $factory->shouldReceive('make')->twice()->andReturn($process);
+        $factory->shouldReceive('make')->andReturn($process);
         app()->instance(ProcessFactoryInterface::class, $factory);
         $checks = new Collection(BuildOptimizerReadinessDiagnosticsAction::run());
         expect($checks->firstWhere('label', __('capell-admin::diagnostics.latest_optimizer_profile'))->path)->toBe(

@@ -13,7 +13,6 @@ use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Actions\Testing\TestAction;
-use Filament\Forms\Components\Select;
 use Filament\Schemas\Components\Text;
 use Filament\Schemas\Schema;
 use Illuminate\Database\Eloquent\Builder;
@@ -25,20 +24,23 @@ use Spatie\Permission\Models\Permission;
 uses(CreatesAdminUser::class);
 
 it('layout select search ordering binds user supplied search text', function (): void {
+    test()->actingAsAdmin();
+    $layout = Layout::factory()->createOne(['name' => 'Hero layout', 'site_id' => null]);
     $component = LayoutSelect::make('layout_id');
-    $query = Layout::query();
+    mountLayoutSelectForSiteTest($component);
     $search = "Hero' THEN 1 ELSE 1 END; DROP TABLE layouts; --";
 
-    $method = new ReflectionMethod($component, 'applySearchOrdering');
-    $method->invoke($component, $query, $search);
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+    $results = $component->getSearchResults($search);
+    $queries = collect(DB::getQueryLog());
+    DB::disableQueryLog();
 
-    $bindings = $query->getQuery()->getRawBindings();
-    $orderBindings = $bindings['order'];
-
-    expect($query)
-        ->toBeInstanceOf(Builder::class)
-        ->and($query->toSql())->not->toContain($search)
-        ->and($orderBindings)->toContain(mb_strtolower($search));
+    expect($results)->toBe([])
+        ->and(mb_strtolower($queries->pluck('query')->implode(' ')))->not->toContain('then 1 else 1')
+        ->not->toContain('drop table')
+        ->and($queries->pluck('bindings')->flatten()->all())->toContain(mb_strtolower($search))
+        ->and($component->getSearchResults('hero'))->toHaveKey($layout->id);
 });
 
 it('layout select does not preload every layout option into page edit payloads', function (): void {
@@ -82,7 +84,7 @@ it('marks disabled and unused layouts in select options', function (): void {
 });
 
 it('keeps the actor-visible usage count without marking it as globally authoritative', function (): void {
-    $layout = Layout::factory()->createOne(['status' => true]);
+    $layout = Layout::factory()->createOne(['status' => true, 'site_id' => null]);
     $assignedSite = Site::factory()->createOne();
     $hiddenSite = Site::factory()->createOne();
     Page::factory()->site($assignedSite)->layout($layout)->createOne();
@@ -91,18 +93,9 @@ it('keeps the actor-visible usage count without marking it as globally authorita
     test()->actingAs(ScopedAdminUser::make(collect([$assignedSite->getKey()])));
 
     $component = LayoutSelect::make('layout_id');
-    mountLayoutSelectForSiteTest($component);
-    $property = new ReflectionProperty(Select::class, 'modifyRelationshipQueryUsing');
-    $modifyQuery = $property->getValue($component);
-    assert($modifyQuery instanceof Closure);
+    mountLayoutSelectForSiteTest($component, ['site_id' => $assignedSite->getKey()]);
 
-    $layout = $component->evaluate($modifyQuery, ['query' => Layout::query(), 'search' => null])
-        ->whereKey($layout->getKey())
-        ->sole();
-
-    $option = $component->getOptionLabelFromRecord($layout);
-
-    expect($option)
+    expect($component->getSearchResults('')[$layout->getKey()] ?? null)
         ->toContain('Pages: 1')
         ->not->toContain(__('capell-admin::table.layout_usage_unused'));
 });
@@ -115,21 +108,33 @@ it('does not run a fallback usage query while rendering an option without the se
     $component->getOptionLabelFromRecord($layout);
 
     expect(collect(DB::getQueryLog())->pluck('query')->implode(' '))
-        ->not->toContain('from "pages"');
+        ->not->toMatch('/from\s+["`\[]?pages\b/i');
 });
 
-it('loads a single cross-variation usage aggregate for relationship options', function (): void {
-    $component = LayoutSelect::make('layout_id');
-    mountLayoutSelectForSiteTest($component);
-    $property = new ReflectionProperty(Select::class, 'modifyRelationshipQueryUsing');
-    $modifyQuery = $property->getValue($component);
+it('counts the pages of every offered layout without a query for each one', function (): void {
+    test()->actingAsAdmin();
+    $used = Layout::factory()->createOne(['site_id' => null]);
+    Page::factory()->count(2)->layout($used)->create();
+    $search = function (): array {
+        $component = LayoutSelect::make('layout_id');
+        mountLayoutSelectForSiteTest($component);
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+        $options = $component->getSearchResults('');
+        $queries = collect(DB::getQueryLog())->filter(fn (array $query): bool => preg_match('/from\s+["`\[]?pages\b/i', $query['query']) === 1)->count();
+        DB::disableQueryLog();
 
-    expect($modifyQuery)->toBeInstanceOf(Closure::class);
-    assert($modifyQuery instanceof Closure);
+        return [$options, $queries];
+    };
 
-    $query = $component->evaluate($modifyQuery, ['query' => Layout::query(), 'search' => null]);
+    [$fewOptions, $fewQueries] = $search();
+    $unused = Layout::factory()->count(4)->create(['site_id' => null]);
+    [$moreOptions, $moreQueries] = $search();
 
-    expect($query->toSql())->toContain('pages_count');
+    expect($moreOptions)->toHaveCount(count($fewOptions) + 4)
+        ->and($moreOptions[$used->id])->toContain('Pages: 2')
+        ->and($moreOptions[$unused->firstOrFail()->id])->toContain(__('capell-admin::table.layout_usage_unused'))
+        ->and($moreQueries)->toBe($fewQueries);
 });
 
 /**

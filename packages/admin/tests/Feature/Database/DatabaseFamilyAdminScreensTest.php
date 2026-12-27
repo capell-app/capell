@@ -170,7 +170,7 @@ it('finds records whatever the case of the typed words', function (): void {
         ->and(array_keys(BuildPageMoveTargetOptionsAction::run(Page::query()->whereKey($moved->getKey())->get(), $actor, 'HARBOUR')))->toContain($page->getKey())
         ->and(SearchHeaderNavigationPagesAction::run($actor, 'HARBOUR')->paths)->toHaveCount(1)
         ->and(PageResource::getGlobalSearchResults(strtoupper($pageUrl->url)))->toHaveCount(1)
-        ->and(new ReflectionMethod(ThemesTable::class, 'siteOptions')->invoke(null, strtoupper($page->site->name)))->toHaveKey($page->site->getKey())
+        ->and(ThemesTable::siteOptions(strtoupper($page->site->name)))->toHaveKey($page->site->getKey())
         ->and(new ReflectionMethod(ThemesTable::class, 'pageOptions')->invoke(null, $page->site->getKey(), 'HARBOUR'))->toHaveKey($page->getKey())
         ->and(array_keys(UserSelect::make()->getSearchResults('ada l')))->toContain($actor->getKey());
 });
