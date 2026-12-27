@@ -13,7 +13,6 @@ use Capell\Admin\Filament\Resources\Users\Pages\EditUser;
 use Capell\Admin\Filament\Resources\Users\Pages\ListUsers;
 use Capell\Admin\Filament\Resources\Users\UserResource;
 use Capell\Admin\Tests\Fixtures\Models\RealSiteScopedAdminResourceUser;
-use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Models\Site;
 use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
@@ -246,7 +245,7 @@ it('names a role held on several sites once', function (): void {
         giveRoleOnSite($person, $site, 'editor');
     }
 
-    expect(resolve(UserAccess::class)->roleNames($person->fresh()))->toHaveCount(3);
+    expect(DB::table('model_has_roles')->where('model_id', $person->getKey())->count())->toBe(3);
 
     Livewire::test(ListUsers::class)->assertTableColumnStateSet('roles.name', ['editor'], $person);
 });

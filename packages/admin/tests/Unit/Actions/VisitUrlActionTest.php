@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Capell\Core\Actions\VisitUrlAction;
 use Capell\Core\Exceptions\UrlVisitFailedException;
 use Capell\Core\Models\SiteDomain;
+use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -72,9 +73,19 @@ it('rejects urls with no scheme', function (): void {
 it('applies a connect and request timeout', function (): void {
     SiteDomain::factory()->createOne(['domain' => '93.184.216.34', 'status' => true]);
 
-    Http::fake(fn () => Http::response('', 200));
+    $limits = [];
+    Http::fake(function (Request $request, array $options) use (&$limits): PromiseInterface {
+        $limits[$request->url()] = [$options['connect_timeout'], $options['timeout']];
+
+        return Http::response('', 200);
+    });
 
     VisitUrlAction::run('https://93.184.216.34');
 
-    Http::assertSent(fn (Request $request): bool => $request->url() === 'https://93.184.216.34');
+    expect($limits)->toHaveKey('https://93.184.216.34');
+
+    [$connectTimeout, $requestTimeout] = $limits['https://93.184.216.34'];
+
+    expect($connectTimeout)->toBeGreaterThan(0)->toBeLessThanOrEqual(5)
+        ->and($requestTimeout)->toBeGreaterThan(0)->toBeLessThanOrEqual(15);
 });

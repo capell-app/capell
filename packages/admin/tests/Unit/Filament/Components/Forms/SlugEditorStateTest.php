@@ -108,21 +108,19 @@ it('binds the manual choice to native input and prevents Enter from submitting t
     });
 });
 
-it('names the permalink controls and returns focus to the edit button after Apply or Cancel', function (): void {
+it('names the permalink controls and returns focus to the edit button after Apply or Cancel', function (string $interaction): void {
     $html = mountedSlugEditorForTest()->toHtml();
+    $client = SlugEditorClientForTest::update($html, 'data.meta.slug', 'chosen-url', $interaction);
 
     new AssertElement($html)->find('input', function (AssertElement $input): void {
         $input->has('aria-label', __('capell-admin::generic.permalink_input_label'));
     });
     new AssertElement($html)->find('button.page-title-with-slug-edit-slug', function (AssertElement $button): void {
-        $button->has('x-ref', 'editButton')
-            ->has('aria-label', __('capell-admin::generic.permalink_action_edit_label'));
+        $button->has('aria-label', __('capell-admin::generic.permalink_action_edit_label'));
     });
 
-    expect($html)->toContain('returnFocusToEditButton()')
-        ->and(substr_count($html, 'this.returnFocusToEditButton()'))->toBe(2)
-        ->and($html)->toContain('this.$refs.editButton?.focus()');
-});
+    expect($client['focused'])->toBe(__('capell-admin::generic.permalink_action_edit_label'));
+})->with(['ok', 'enter', 'cancel', 'escape']);
 
 it('ties a validation error to the permalink input so it is announced', function (): void {
     $errors = new ViewErrorBag;

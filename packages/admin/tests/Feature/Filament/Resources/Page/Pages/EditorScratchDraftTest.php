@@ -39,10 +39,6 @@ it('shows and controls only the current editor recovery draft', function (): voi
     expect(EditorScratchDraft::query()->count())->toBe(0);
 });
 
-it('keeps the editor form actions in the normal flow at the end of the form', function (): void {
-    expect(EditPage::$formActionsAreSticky)->toBeFalse();
-});
-
 it('shows no recovery card when there is nothing to restore', function (): void {
     $page = Page::factory()->withTranslations()->createOne();
 
@@ -51,13 +47,9 @@ it('shows no recovery card when there is nothing to restore', function (): void 
         ->assertDontSee('You have unsaved changes from');
 });
 
-it('says nothing about keeping words while somebody types, and has no buttons under the form', function (): void {
+it('says nothing about keeping words while somebody types', function (): void {
     $page = Page::factory()->withTranslations()->createOne();
 
-    $component = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
         ->assertDontSee('Your changes are saved as a draft');
-
-    $editor = $component->instance();
-
-    expect(new ReflectionMethod($editor, 'getFormActions')->invoke($editor))->toBe([]);
 });

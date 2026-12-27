@@ -14,6 +14,8 @@ class TableAwareConfigurator implements ConfiguratorInterface, ConfiguresTable
 {
     public static int $tableConfigurationCount = 0;
 
+    public static bool $ranAfterBaseTable = false;
+
     public static function getKey(): string
     {
         return 'TableAware';
@@ -32,6 +34,7 @@ class TableAwareConfigurator implements ConfiguratorInterface, ConfiguresTable
     public static function configureTable(Table $table): Table
     {
         self::$tableConfigurationCount++;
+        self::$ranAfterBaseTable = TestTableConfigurator::$configurationCount > 0;
 
         return $table;
     }

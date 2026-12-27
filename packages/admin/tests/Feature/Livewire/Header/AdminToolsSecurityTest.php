@@ -8,6 +8,7 @@ use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\File;
+use Livewire\Livewire;
 
 uses(CreatesAdminUser::class)->group('security', 'admin-tools');
 
@@ -29,17 +30,10 @@ afterEach(function (): void {
     }
 });
 
-it('mount() does not throw for a guest', function (): void {
-    (new AdminTools)->mount();
-    expect(true)->toBeTrue();
-});
+it('opens for a non-admin user, so it does not refuse the page around it', function (): void {
+    Auth::login(test()->createUser());
 
-it('mount() does not throw for a non-admin user', function (): void {
-    $user = test()->createUser();
-    Auth::login($user);
-
-    (new AdminTools)->mount();
-    expect(true)->toBeTrue();
+    Livewire::test(AdminTools::class)->assertOk();
 });
 
 it('only renders the header tools menu for global admins', function (): void {

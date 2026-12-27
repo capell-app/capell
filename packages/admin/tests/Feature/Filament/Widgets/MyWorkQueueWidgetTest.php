@@ -36,7 +36,9 @@ it('renders for an authenticated editor', function (): void {
         }
     });
 
-    Livewire::test(MyWorkQueueFilamentWidget::class)->assertOk();
+    Livewire::test(MyWorkQueueFilamentWidget::class)
+        ->assertOk()
+        ->assertSee('Draft page');
 });
 
 it('does not render an empty queue panel', function (): void {

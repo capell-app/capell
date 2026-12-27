@@ -35,7 +35,7 @@ it('reports draft state inside a context', function (): void {
         ->and($state->previewUrl)->toBe('https://example.com/preview');
 });
 
-it('returns a non-empty status label', function (): void {
+it('calls a live page published', function (): void {
     $state = new PagePublishStateData(
         pageId: 3,
         isDraft: false,
@@ -43,7 +43,7 @@ it('returns a non-empty status label', function (): void {
         previewUrl: null,
     );
 
-    expect($state->statusLabel())->toBeString()->not()->toBe('');
+    expect($state->statusLabel())->toBe(__('capell-admin::publish_panel.status_published'));
 });
 
 it('reports scheduled publish state', function (): void {

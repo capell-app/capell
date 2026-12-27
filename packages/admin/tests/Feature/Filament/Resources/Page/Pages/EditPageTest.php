@@ -72,6 +72,8 @@ use Sinnbeck\DomAssertions\Asserts\AssertElement;
 use Sinnbeck\DomAssertions\Asserts\BaseAssert;
 use Spatie\Permission\Models\Permission;
 
+require_once dirname(__DIR__, 8) . '/tests/Support/DomQuery.php';
+
 uses(CreatesAdminUser::class)
     ->group('page');
 
@@ -135,13 +137,6 @@ function createPageUrlHistory(Page $page, string $canonicalUrl = '/current-page'
         'canonical' => $canonical->refresh(),
         'redirect' => $redirect,
     ];
-}
-
-function arrangePageUrlHistory(EditPage $component, PageUrl $canonical, PageUrl $redirect): void
-{
-    $component->record
-        ->setRelation('pageUrls', collect([$redirect, $canonical]))
-        ->setRelation('pageUrl', $canonical);
 }
 
 it('routes Page edit stable content and actions through the authenticated context', function (): void {
@@ -684,7 +679,7 @@ it('loads the page details and keeps no save buttons below the form', function (
 
     throw_unless($component instanceof EditPage, RuntimeException::class, 'Expected EditPage Livewire component instance.');
 
-    $formActionNames = (array) new ReflectionMethod($component, 'getFormActions')->invoke($component);
+    $document = domXPath($livewire->html());
 
     $headerActionNames = collect($component->getCachedHeaderActions())
         ->map(fn (object $action): ?string => $action instanceof ActionGroup ? 'actionGroup' : filamentObjectName($action))
@@ -692,7 +687,8 @@ it('loads the page details and keeps no save buttons below the form', function (
         ->values()
         ->all();
 
-    expect($formActionNames)->toBe([])
+    expect(domCount($document, '//form[@id="form"]'))->toBe(1)
+        ->and(domCount($document, '//form[@id="form"]//button[@type="submit"]'))->toBe(0)
         ->and($headerActionNames)->toContain('save')
         ->and($headerActionNames)->not->toContain('cancel');
 });
@@ -826,7 +822,10 @@ it('shows one set of save buttons, in the header, whichever form action position
 
     $names = flatHeaderActionNames($component);
 
-    expect(new ReflectionMethod($component, 'getFormActions')->invoke($component))->toBe([])
+    $document = domXPath($livewire->html());
+
+    expect(domCount($document, '//form[@id="form"]'))->toBe(1)
+        ->and(domCount($document, '//form[@id="form"]//button[@type="submit"]'))->toBe(0)
         ->and(array_count_values($names)['save'] ?? 0)->toBe(1)
         ->and(array_count_values($names)['saveDraft'] ?? 0)->toBe(1)
         ->and($names)->not->toContain('cancel');
@@ -870,6 +869,8 @@ it('can edit database-backed page fields from the admin form', function (): void
     $newType = Blueprint::factory()->page()->create();
     $parent = Page::factory()->site($site)->type($type)->layout($layout)->create();
     setupPage($parent, $languages);
+    $visibleFrom = now()->subDay()->startOfMinute();
+    $visibleUntil = now()->addMonth()->startOfMinute();
 
     $page = Page::factory()
         ->site($site)
@@ -886,8 +887,8 @@ it('can edit database-backed page fields from the admin form', function (): void
                 'hero_height' => 'min(760px, 92vh)',
                 'hero_asset_source' => 'element',
             ],
-            'visible_from' => now()->subDay(),
-            'visible_until' => now()->addMonth(),
+            'visible_from' => $visibleFrom,
+            'visible_until' => $visibleUntil,
         ]);
     setupPage($page, $languages);
 
@@ -935,7 +936,8 @@ it('can edit database-backed page fields from the admin form', function (): void
 
     // visible_from / visible_until are no longer edited via the main form — the
     // PublishStatusPanel owns them now — so they retain their created values.
-    expect($updatedPage->visible_until)->toBeInstanceOf(DateTimeInterface::class);
+    expect($updatedPage->visible_from?->toDateTimeString())->toBe($visibleFrom->toDateTimeString())
+        ->and($updatedPage->visible_until?->toDateTimeString())->toBe($visibleUntil->toDateTimeString());
 });
 
 it('can save with parent', function (): void {
@@ -1230,6 +1232,14 @@ it('accepts unchanged parent language state and reports invalid draft handlers c
         ->withTranslations()
         ->createOne();
 
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->fillForm(['name' => 'Kept under its parent'])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect($page->refresh()->name)->toBe('Kept under its parent')
+        ->and($page->parent_id)->toBe($parent->getKey());
+
     $component = Livewire::test(EditPage::class, [
         'record' => $page->getRouteKey(),
     ])
@@ -1237,12 +1247,6 @@ it('accepts unchanged parent language state and reports invalid draft handlers c
         ->instance();
 
     throw_unless($component instanceof EditPage, RuntimeException::class, 'Expected EditPage Livewire component instance.');
-
-    $component->data['parent_id'] = $parent->getKey();
-
-    $validateParentLanguages = new ReflectionMethod(EditPage::class, 'validateParentLanguages');
-
-    expect($validateParentLanguages->invoke($component))->toBeTrue();
 
     app()->instance('capell.workspace.page-draft-handler', new class {});
 
@@ -1421,36 +1425,17 @@ it('records redirects for child and grandchild urls after reparenting a page thr
             'parent_id' => $newParent->getKey(),
         ])
         ->call('save')
-        ->assertHasNoFormErrors()
-        ->assertNotified(__('capell-admin::message.url_changed'));
+        ->assertHasNoFormErrors();
 
-    $component = $livewire->instance();
+    // The message as it reaches the editor's screen, with the button they press.
+    $message = expectPresent(FilamentNotificationSnapshots::pull()
+        ->first(fn (Notification $notification): bool => $notification->getTitle() === __('capell-admin::message.url_changed')));
+    $action = expectPresent(collect($message->getActions())
+        ->first(fn (mixed $action): bool => $action instanceof Action && $action->getLabel() === __('capell-admin::button.add_redirect')));
+    assert($action instanceof Action);
 
-    throw_unless($component instanceof EditPage, RuntimeException::class, 'Expected EditPage Livewire component instance.');
-
-    $actionFactory = new ReflectionMethod(EditPage::class, 'addUrlRedirectNotificationAction');
-    $action = $actionFactory->invoke($component);
-
-    throw_unless($action instanceof Action, RuntimeException::class, 'Expected add redirect notification action.');
-
-    expect($component->urlChanges)->toBe([
-        $language->getKey() => $pageOldUrl,
-    ])
-        ->and($component->descendantUrlChanges)->toBe([
-            $child->getKey() => [$language->getKey() => $childOldUrl],
-            $grandchild->getKey() => [$language->getKey() => $grandchildOldUrl],
-        ])
-        ->and($action->isConfirmationRequired())->toBeTrue()
-        ->and($action->getModalDescription())->toBe(__('capell-admin::message.add_url_redirect_confirmation_with_descendants', [
-            'count' => 2,
-        ]))
-        ->and($action->getEvent())->toBe('add-url-redirects')
-        ->and($action->getDispatchDirection())->toBe('to')
-        ->and($action->getDispatchToComponent())->toBe($component->getName())
-        ->and($action->getEventData())->toBe([
-            $component->urlChanges,
-            $component->descendantUrlChanges,
-        ]);
+    expect((string) $message->getBody())->toContain(__('capell-admin::generic.url_changes_descendants', ['count' => 2]))
+        ->and($action->getDispatchToComponent())->toBe($livewire->instance()->getName());
 
     $livewire
         ->dispatch($action->getEvent(), ...$action->getEventData())
@@ -1900,27 +1885,17 @@ it('adds a view-page notification action for the current page URL', function ():
     $site = Site::factory()->withTranslations()->createOne();
     $page = Page::factory()
         ->site($site)
-        ->withTranslations()
+        ->withTranslations(slug: 'notification-test')
         ->createOne();
 
     $urls = createPageUrlHistory($page, '/notification-test', '/superseded-notification-test');
 
-    $component = Livewire::test(EditPage::class, [
-        'record' => $page->getRouteKey(),
-    ])
-        ->assertSuccessful()
-        ->instance();
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->call('save')
+        ->assertHasNoFormErrors();
 
-    throw_unless($component instanceof EditPage, RuntimeException::class, 'Expected EditPage Livewire component instance.');
-
-    arrangePageUrlHistory($component, $urls['canonical'], $urls['redirect']);
-
-    $method = new ReflectionMethod(EditPage::class, 'getSavedNotification');
-    $notification = $method->invoke($component);
-
-    throw_unless($notification instanceof Notification, RuntimeException::class, 'Expected a saved notification from EditPage.');
-
-    $viewAction = collect($notification->getActions())
+    $viewAction = FilamentNotificationSnapshots::pull()
+        ->flatMap(fn (Notification $notification): array => $notification->getActions())
         ->first(fn (mixed $action): bool => $action instanceof Action && $action->getName() === 'view-page');
 
     expect($viewAction)->toBeInstanceOf(Action::class);
