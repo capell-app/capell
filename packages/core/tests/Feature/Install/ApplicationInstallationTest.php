@@ -103,6 +103,16 @@ it('goes on waiting while the tables of Capell are missing', function (): void {
     expect(installationRecord())->toBeFalse();
 });
 
+it('waits a minute before it asks a database again that did not answer', function (): void {
+    recordInstallation(false, secondsAgo: 120);
+    Schema::shouldReceive('hasTable')->once()->andThrow(new RuntimeException('The database is away.'));
+
+    applicationInstallation()->checkAgain();
+    applicationInstallation()->checkAgain();
+
+    expect(installationRecord())->toBeFalse();
+});
+
 it('holds a callback back until an installation begins, and runs it once', function (): void {
     recordInstallation(false);
     $installation = applicationInstallation();
@@ -117,6 +127,21 @@ it('holds a callback back until an installation begins, and runs it once', funct
     $installation->begin();
 
     expect($runs)->toBe(1)->and(installationRecord())->toBeTrue();
+});
+
+it('runs what was held back while providers registered once the configuration says embedded', function (): void {
+    recordInstallation(false);
+    $installation = applicationInstallation();
+    $order = [];
+    $installation->whenInstalled(function () use (&$order): void {
+        $order[] = 'registering';
+    });
+    config(['capell.install.mode' => 'embedded']);
+    $installation->whenInstalled(function () use (&$order): void {
+        $order[] = 'booting';
+    });
+
+    expect($order)->toBe(['registering', 'booting']);
 });
 
 it('counts an application that has Capell in its own panel as installed', function (): void {

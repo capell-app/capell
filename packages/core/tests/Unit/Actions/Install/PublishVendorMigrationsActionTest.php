@@ -9,51 +9,6 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 
-function withIsolatedVendorMigrationFiles(string $migrationSuffix, Closure $callback): mixed
-{
-    $migrationDirectory = database_path('migrations');
-    File::ensureDirectoryExists($migrationDirectory);
-
-    $originalMigrationRows = DB::table('migrations')
-        ->where('migration', 'like', '%_' . $migrationSuffix)
-        ->get(['migration', 'batch'])
-        ->map(fn (stdClass $migration): array => [
-            'migration' => $migration->migration,
-            'batch' => $migration->batch,
-        ])
-        ->all();
-
-    DB::table('migrations')
-        ->where('migration', 'like', '%_' . $migrationSuffix)
-        ->delete();
-
-    $originalFiles = [];
-    foreach (File::glob($migrationDirectory . '/*_' . $migrationSuffix . '.php') ?? [] as $migrationPath) {
-        $originalFiles[$migrationPath] = File::get($migrationPath);
-        File::delete($migrationPath);
-    }
-
-    try {
-        return $callback($migrationDirectory);
-    } finally {
-        foreach (File::glob($migrationDirectory . '/*_' . $migrationSuffix . '.php') ?? [] as $migrationPath) {
-            File::delete($migrationPath);
-        }
-
-        foreach ($originalFiles as $migrationPath => $contents) {
-            File::put($migrationPath, $contents);
-        }
-
-        DB::table('migrations')
-            ->where('migration', 'like', '%_' . $migrationSuffix)
-            ->delete();
-
-        foreach ($originalMigrationRows as $migrationRow) {
-            DB::table('migrations')->insert($migrationRow);
-        }
-    }
-}
-
 function withIsolatedVendorDependencyMigrationFiles(Closure $callback): mixed
 {
     $migrationDirectory = database_path('migrations');
@@ -295,7 +250,9 @@ it('removes a pending canonical vendor migration when a non-canonical one alread
 });
 
 it('keeps the Spatie settings migration when only a same-named Voyager settings migration ran', function (): void {
-    withIsolatedVendorMigrationFiles('create_settings_table', function (string $migrationDirectory): void {
+    $published = File::glob(database_path('migrations/*.php'));
+
+    withIsolatedVendorDependencyMigrationFiles(function (string $migrationDirectory): void {
         config()->set('settings.repositories.database.table', 'capell_test_spatie_settings');
         $voyagerMigrationPath = $migrationDirectory . '/2016_10_21_190000_create_settings_table.php';
         $canonicalMigrationPath = $migrationDirectory . '/2026_05_10_190823_create_settings_table.php';
@@ -307,6 +264,9 @@ it('keeps the Spatie settings migration when only a same-named Voyager settings 
 
         expect(File::exists($canonicalMigrationPath))->toBeTrue();
     });
+
+    // The action publishes every vendor migration; one left behind runs in a later test of this process.
+    expect(File::glob(database_path('migrations/*.php')))->toBe($published);
 });
 
 it('publishes host activity log column migrations when the base activity log migration already exists', function (): void {

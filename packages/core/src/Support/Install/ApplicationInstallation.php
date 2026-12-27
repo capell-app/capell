@@ -51,6 +51,8 @@ final class ApplicationInstallation
     public function whenInstalled(Closure $callback): void
     {
         if ($this->isInstalled()) {
+            // Held back while providers registered, before the configuration said "embedded".
+            $this->runWaiting();
             $callback();
 
             return;
@@ -127,9 +129,15 @@ final class ApplicationInstallation
             return;
         }
 
-        // A database that does not answer says nothing new.
         if ($table === SchemaProbeResult::Absent) {
             $this->write($this->record() === false && $this->filesNameCapell());
+
+            return;
+        }
+
+        // A database that does not answer says nothing new; it is asked again after a minute, not at every request.
+        if ($this->record() !== false) {
+            $this->write(false);
         }
     }
 

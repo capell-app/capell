@@ -410,6 +410,7 @@ use Override;
 use Spatie\LaravelData\Support\Caching\DataStructureCache;
 use Spatie\LaravelPackageTools\Package;
 use Spatie\MediaLibrary\MediaCollections\FileAdder;
+use Spatie\MediaLibrary\MediaCollections\Models\Observers\MediaObserver;
 use Spatie\MediaLibrary\MediaLibraryServiceProvider;
 use Spatie\Permission\Models\Role;
 use Throwable;
@@ -501,10 +502,21 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
         // `backup` and `redirects` were Capell's config keys before they were prefixed.
         LegacyConfigFallback::carryRenamedKeys($this->app->make(Repository::class));
 
-        config(['media-library.media_model' => Media::class]);
-        // Every media-library write resolves its adder here, so imports, packages and
-        // forged requests meet the same upload content policy as the admin forms.
-        $this->app->bind(FileAdder::class, GuardedFileAdder::class);
+        $installation = $this->app->make(ApplicationInstallation::class);
+        $installedAtStart = $installation->isInstalled();
+        // Capell's media model reads a column the install adds, so until then the application keeps its own.
+        $installation->whenInstalled(function () use ($installedAtStart): void {
+            config(['media-library.media_model' => Media::class]);
+            // Every media-library write resolves its adder here, so imports, packages and
+            // forged requests meet the same upload content policy as the admin forms.
+            $this->app->bind(FileAdder::class, GuardedFileAdder::class);
+
+            // The media library has started by then, and watches the application's own model only.
+            if (! $installedAtStart) {
+                Media::observe($this->app->make(config('media-library.media_observer', MediaObserver::class)));
+            }
+        });
+
         if (config('capell.database.external_tables.tags', 'tags') !== 'tags'
             && InstalledVersions::isInstalled('spatie/laravel-tags')
             && config('tags.tag_model', TableName::SPATIE_TAG_MODEL) === TableName::SPATIE_TAG_MODEL) {
@@ -878,8 +890,18 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
     {
         $capellGuess = static fn (string $modelClass): string => 'App\\Policies\\' . class_basename($modelClass) . 'Policy';
 
-        // An application may keep its policies in folders, as Laravel lets it.
-        Gate::guessPolicyNamesUsing(static fn (string $modelClass): array => [...LaravelPolicyNames::for($modelClass), $capellGuess($modelClass)]);
+        // An application may keep its policies in folders, as Laravel lets it. Laravel's places for a package's
+        // model hold the package's own policy: one the owner wrote for that model goes before it. Inside a panel
+        // of the application's own, a policy of that name may be for its own model, so it has to name the package's.
+        Gate::guessPolicyNamesUsing(static function (string $modelClass) use ($capellGuess): array {
+            $owners = $capellGuess($modelClass);
+            $ownersFirst = ! str_starts_with($modelClass, 'App\\')
+                && (! InstallMode::isEmbedded() || LaravelPolicyNames::policyNamesModel($owners, $modelClass));
+
+            return $ownersFirst
+                ? [$owners, ...LaravelPolicyNames::for($modelClass)]
+                : [...LaravelPolicyNames::for($modelClass), $owners];
+        });
 
         return $this;
     }
