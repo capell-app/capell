@@ -14,11 +14,14 @@ use Capell\Admin\Enums\PageOpeningChoice;
 use Capell\Admin\Filament\Components\Forms\RepeaterTabs;
 use Capell\Admin\Filament\Configurators\Pages\DefaultPageConfigurator;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
+use Capell\Admin\Filament\Resources\Pages\Pages\CreatePage;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Filament\Resources\Pages\Pages\ListPages;
+use Capell\Admin\Filament\Resources\Pages\RelationManagers\ChildrenRelationManager;
 use Capell\Admin\Support\HeaderNavigation\HeaderNavigationAccessResolver;
 use Capell\Admin\Support\Pages\NarrowScreen;
 use Capell\Admin\Support\Pages\PageOpeningPreference;
+use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Layout;
 use Capell\Core\Models\Page;
@@ -222,6 +225,77 @@ it('opens a new page in the form, unless the person chose the editor', function 
     resolve(PageOpeningPreference::class)->choose(auth()->user(), PageOpeningChoice::Editor);
     expect($after())->toBe(partsUrl($page));
 });
+
+it('sends whoever chose the editor there from the list of pages below a page', function (): void {
+    $this->actingAsAdmin();
+    wordsEditorForPages();
+    $parent = pageThatOpens(fromParts: false);
+    $child = pageThatOpens(fromParts: false, attributes: ['parent_id' => $parent->getKey()]);
+    $leadsTo = static function () use ($parent, $child): array {
+        $list = Livewire::test(ChildrenRelationManager::class, ['ownerRecord' => $parent->refresh(), 'pageClass' => EditPage::class])
+            ->assertCanSeeTableRecords([$child])
+            ->instance();
+        throw_unless($list instanceof ChildrenRelationManager, RuntimeException::class, 'Expected the list of children.');
+        $record = $list->getTableRecord((string) $child->getKey());
+        throw_unless($record instanceof Page, RuntimeException::class, 'The child is not in the list.');
+
+        return [$list->getTable()->getRecordUrl($record), $list->getTable()->getAction('edit')?->record($record)->getUrl()];
+    };
+    $form = EditPage::getUrl(['record' => $child]);
+
+    expect($leadsTo())->toBe([$form, $form]);
+
+    resolve(PageOpeningPreference::class)->choose(auth()->user(), PageOpeningChoice::Editor);
+    expect($leadsTo())->toBe([partsUrl($child), partsUrl($child)]);
+});
+
+it('asks no more of the database for more pages below a page', function (): void {
+    $this->actingAsAdmin();
+    wordsEditorForPages();
+    $parent = pageThatOpens(fromParts: false);
+    $addTwo = static function () use ($parent): void {
+        pageThatOpens(fromParts: true, attributes: ['parent_id' => $parent->getKey()]);
+        pageThatOpens(fromParts: false, attributes: ['parent_id' => $parent->getKey()]);
+    };
+    $queries = static function () use ($parent): int {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        Livewire::test(ChildrenRelationManager::class, ['ownerRecord' => $parent->refresh(), 'pageClass' => EditPage::class])->assertOk();
+        DB::disableQueryLog();
+
+        return count(DB::getQueryLog());
+    };
+    $addTwo();
+    $queries();
+    $short = $queries();
+    $addTwo();
+    $addTwo();
+
+    expect($queries())->toBe($short);
+});
+
+it('goes on from the create screen to the form, or to the editor for whoever chose it', function (?PageOpeningChoice $choice): void {
+    $this->actingAsAdmin();
+    wordsEditorForPages();
+    $beside = pageThatOpens(fromParts: true);
+    $language = Language::query()->firstOrFail();
+    $type = Blueprint::factory()->page()->admin('configurator', DefaultPageConfigurator::getKey())->createOne();
+    resolve(PageOpeningPreference::class)->choose(auth()->user(), $choice);
+
+    $create = Livewire::test(CreatePage::class)
+        ->set('data.translations', [])
+        ->fillForm([
+            'name' => 'Prices',
+            'blueprint_id' => $type->getKey(),
+            'layout_id' => $beside->layout_id,
+            'translations' => [(string) Str::uuid() => ['language_id' => $language->getKey(), 'title' => 'Prices']],
+        ])
+        ->call('create')
+        ->assertHasNoFormErrors();
+    $page = Page::query()->where('name', 'Prices')->sole();
+
+    $create->assertRedirect($choice === PageOpeningChoice::Editor ? partsUrl($page) : EditPage::getUrl(['record' => $page]));
+})->with(['no choice' => [null], 'the form' => [PageOpeningChoice::Form], 'the editor' => [PageOpeningChoice::Editor]]);
 
 it('asks no more of the database for a longer list', function (): void {
     $this->actingAsAdmin();

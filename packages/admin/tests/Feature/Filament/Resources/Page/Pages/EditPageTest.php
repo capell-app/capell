@@ -829,7 +829,7 @@ it('shows the publishing revisions link in the History drawer when a revision ex
 
     throw_unless($component instanceof EditPage, RuntimeException::class, 'Expected EditPage Livewire component instance.');
 
-    // Revisions is folded into History, which the Publish box opens, so More has neither.
+    // Revisions is folded into History, which the Publish panel opens, so More has neither.
     expect(flatHeaderActionNames($component))->not->toContain('revisions')
         ->not->toContain(EditPage::VERSION_HISTORY_ACTION);
 

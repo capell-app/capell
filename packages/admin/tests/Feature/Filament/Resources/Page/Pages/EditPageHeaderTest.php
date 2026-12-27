@@ -769,13 +769,17 @@ it('makes Save version the button once the page waits for review, at once and wh
     }
 });
 
-it('opens a page that is in the bin, with Restore as its button', function (): void {
+it('opens a page that is in the bin, with Restore as its button and History under More', function (): void {
     test()->actingAsAdmin();
     $page = pageInState('binned');
 
     test()->get(PageResource::getUrl('edit', ['record' => $page]))->assertOk()->assertDontSeeLivewire(PublishStatusPanel::class);
 
-    expect(visibleTopLevelHeaderNames(editorFor($page))[0])->toBe('restore');
+    $component = editorFor($page);
+
+    // The Publish panel, which has the link to History otherwise, is not there.
+    expect(visibleTopLevelHeaderNames($component)[0])->toBe('restore')
+        ->and(moreMenuNames($component))->toContain(EditPage::VERSION_HISTORY_ACTION);
 });
 
 it('keeps a page in the bin for reading: nothing is typed or saved until it is restored', function (): void {
@@ -821,4 +825,21 @@ it('lets the lists behind the arrow and More scroll inside the window', function
     foreach ($menus as $menu) {
         expect($menu->getDropdownMaxHeight())->toBe('max(12rem, calc(100dvh - 14rem))');
     }
+});
+
+it('has the name of the page as its heading, with no package to put it there', function (): void {
+    $this->actingAsAdmin();
+    $page = Page::factory()->withTranslations()->createOne(['name' => 'Fish & chips <b>today</b>']);
+
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->assertSeeHtmlInOrder(['fi-header-heading', '<span class="capell-record-name" title="Fish &amp; chips &lt;b&gt;today&lt;/b&gt;">Fish &amp; chips &lt;b&gt;today&lt;/b&gt;</span>']);
+});
+
+it('hides no picture of a button at the top of the page form, at any width', function (): void {
+    $css = (string) file_get_contents(dirname(__DIR__, 6) . '/resources/css/capell-admin.css');
+    preg_match_all('/([^{}]*\.fi-icon[^{}]*)\{([^{}]*)\}/', $css, $rules, PREG_SET_ORDER);
+    $hiding = array_filter($rules, static fn (array $rule): bool => str_contains($rule[1], '.fi-header') && preg_match('/display:\s*none/', $rule[2]) === 1);
+
+    expect($css)->toContain('.fi-loading-indicator')
+        ->and($hiding)->toBe([]);
 });
