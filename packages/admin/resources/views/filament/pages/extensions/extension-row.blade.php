@@ -59,6 +59,7 @@
     $initials = mb_strtoupper($initials !== '' ? $initials : 'EX');
     $hasMissingTables = \Capell\Admin\Filament\Pages\Extensions\Tables\Actions\FixMissingTablesAction::hasMissingTables($record);
     $canManage = \Capell\Admin\Filament\Pages\ExtensionsPage::canManageExtensions();
+    $installFirst = $canManage ? \Capell\Admin\Filament\Pages\Extensions\Tables\ExtensionRecord::installFirst($record) : [];
     $fixLabel = \Capell\Admin\Actions\Extensions\RunPendingMigrationsAction::isAllowed()
         ? __('capell-admin::button.run_migrations')
         : __('capell-admin::button.how_to_fix');
@@ -153,6 +154,15 @@
 
         @if ($description !== null && $description !== '')
             <p class="mt-1 line-clamp-2 text-sm text-gray-600 dark:text-gray-300">{{ $description }}</p>
+        @endif
+
+        @if ($installFirst !== [])
+            <p
+                class="mt-1 text-sm text-gray-700 dark:text-gray-200"
+                data-extension-install-first
+            >
+                {{ __('capell-admin::generic.extension_install_first', ['extensions' => implode(', ', $installFirst)]) }}
+            </p>
         @endif
 
         @if ($attentionReasons !== [])

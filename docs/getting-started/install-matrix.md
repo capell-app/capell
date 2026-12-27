@@ -51,6 +51,8 @@ php artisan about
 php artisan migrate:status
 ```
 
+If your application already has a Filament panel, go to [Install into an existing Filament panel](#install-into-an-existing-filament-panel) now. The commands below are for an application without one: they give Capell a panel of its own and edit your User model.
+
 Then add Capell and read the plan. `composer require` alone changes nothing in how your application works: your type names in polymorphic relations, your policies, your routes and your scheduled tasks stay as they are until you run the install.
 
 ```bash
@@ -79,6 +81,7 @@ Review the install's changes to the user model and Filament panel provider befor
 When the application already runs its own Filament panel, users and roles, install Capell into that panel instead:
 
 ```bash
+composer require capell-app/capell
 php artisan capell:install --panel=backoffice --admin-email=you@example.com --plan
 php artisan capell:install --panel=backoffice --admin-email=you@example.com
 ```
@@ -89,7 +92,7 @@ The install changes two of your files: it adds `->plugin(CapellAdminPlugin::make
 
 Afterwards, add Capell's views to your panel theme and build it, or its screens open without their styles: see [Add Capell to an existing Filament panel](../admin/embedded-panel.md#set-it-up).
 
-It installs Core and Admin, and Frontend and Marketplace when Composer brought them, as `capell-app/capell` does. It cannot be combined with `--force`, `--demo`, `--theme`, `--site-type` or `--packages`; add themes and extensions from Admin afterwards. Visitors see no Capell pages until you follow [Show pages to visitors](../admin/embedded-panel.md#show-pages-to-visitors). `--plan` lists every file and table the install would change without changing anything. Running the command again reports that Capell is already installed and changes nothing. If the provider already registers Capell, or its `panel()` method is not a single `return $panel->...` chain, the command stops and asks you to add the plugin line by hand.
+It installs Core and Admin, and Frontend and Marketplace when Composer brought them, as `capell-app/capell` does. It cannot be combined with `--force`, `--demo`, `--theme`, `--site-type` or `--packages`; add themes and extensions afterwards. Visitors see no Capell pages until you follow [Show pages to visitors](../admin/embedded-panel.md#show-pages-to-visitors). The visual editor, menus and themes are free extensions: see [Add the visual editor, menus and a theme](../admin/embedded-panel.md#add-the-visual-editor-menus-and-a-theme). `--plan` lists every file and table the install would change without changing anything. Running the command again reports that Capell is already installed and changes nothing. If the provider already registers Capell, or its `panel()` method is not a single `return $panel->...` chain, the command stops and asks you to add the plugin line by hand.
 
 ## Manual package selection
 

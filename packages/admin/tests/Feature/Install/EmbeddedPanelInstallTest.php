@@ -15,6 +15,7 @@ use Capell\Core\Models\Site;
 use Capell\Core\Support\Install\InstallPlan;
 use Capell\Core\Support\Install\InstallRunState;
 use Capell\Core\Support\Install\InstallStepExecutor;
+use Capell\Core\Support\Packages\PackageInstallRoot;
 use Capell\Core\Support\Process\ProcessFactoryInterface;
 use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\OwnedApplicationPaths;
@@ -192,6 +193,10 @@ PHP;
         // A new install follows the host's own rules for people and roles, and says what that means without any.
         $this->assertStringContainsString("\nCAPELL_REFUSE_ACCOUNTS_WITHOUT_POLICY=false\n", File::get(base_path('.env')));
         $this->assertStringContainsString((string) __('capell-core::install.embedded.accounts_open'), $output);
+        $this->assertStringContainsString(
+            "@source '../../../../" . PackageInstallRoot::relativeToApplication('capell-app/admin', 'resources/views') . "/**/*.blade.php';",
+            $output,
+        );
 
         // Capell is registered on the host's panel by the line the installer wrote.
         require_once app_path('Providers/Filament/EmbeddedInstallBackofficePanelProvider.php');

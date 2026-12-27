@@ -2298,6 +2298,25 @@ it('does not display an urgent health badge for an advisory without an action', 
         ->and($html)->not->toContain('data-extension-attention');
 });
 
+it('names what must be installed first on an extension that has no Install button yet', function (): void {
+    grantExtensionsPageAccess();
+    CapellCore::registerPackage('vendor/parent-look', path: __DIR__);
+    CapellCore::registerPackage('vendor/child-look', path: __DIR__);
+    CapellCore::getPackage('vendor/parent-look')->shortName = 'Parent Look';
+    CapellCore::getPackage('vendor/child-look')->requirements = ['capell-app/core', 'vendor/parent-look'];
+
+    $row = fn (): string => view('capell-admin::filament.pages.extensions.extension-row', [
+        'record' => ['label' => 'Child Look', 'packageName' => 'vendor/child-look', 'installed' => false],
+    ])->render();
+
+    expect(domElement(domXPath($row()), '//*[@data-extension-install-first]')->textContent)
+        ->toContain('Install first: Parent Look');
+
+    CapellCore::forcePackageInstalled('vendor/parent-look');
+
+    expect($row())->not->toContain('data-extension-install-first');
+});
+
 it('shows an extension row group in plain words with capitals for acronyms', function (string $group, string $shown): void {
     $html = view('capell-admin::filament.pages.extensions.extension-row', [
         'record' => ['label' => 'Example', 'packageName' => 'vendor/example', 'version' => '1.0.0', 'installed' => true, 'productGroup' => $group],
