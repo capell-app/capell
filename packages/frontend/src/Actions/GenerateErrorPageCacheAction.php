@@ -18,6 +18,7 @@ use Capell\Frontend\Contracts\StaticErrorPageStore;
 use Capell\Frontend\Enums\ErrorPageStatusEnum;
 use Capell\Frontend\Enums\FrontendRenderAudience;
 use Capell\Frontend\Support\Error\ErrorPageFallbackManifestStore;
+use Capell\Frontend\Support\Error\ErrorPageLanguage;
 use Capell\Frontend\Support\Error\ErrorPageManifestStore;
 use Capell\Frontend\Support\Error\ErrorPagePathResolver;
 use Capell\Frontend\Support\Error\ErrorPageRegenerationScope;
@@ -116,6 +117,7 @@ final class GenerateErrorPageCacheAction
                 'domain' => $siteDomain->domain,
                 'path' => $siteDomain->path ?? '/',
                 'site_domain_id' => $siteDomain->id,
+                'locale' => ErrorPageLanguage::localeOf($language),
                 'logo_url' => $logoUrl,
                 'copy' => $statusCopy,
             ];

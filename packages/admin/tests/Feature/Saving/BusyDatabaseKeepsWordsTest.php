@@ -3,8 +3,7 @@
 declare(strict_types=1);
 
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
-use Capell\Admin\Support\PageDrafts\KeptPageForm;
-use Capell\Core\Actions\PageDrafts\SavePageDraftAction;
+use Capell\Core\Enums\PublishVisibilityStateEnum;
 use Capell\Core\Events\PublicationTransitioned;
 use Capell\Core\Models\EditorScratchDraft;
 use Capell\Core\Models\Page;
@@ -51,13 +50,13 @@ beforeEach(function (): void {
     $this->timesBusy = 0;
 });
 
-/** The database refuses this many inserts into the table, each after the given wait. */
-function refuseInserts(string $table, int $times, string $message, int $secondsWaited = 0): void
+/** The database refuses this many inserts into the table (or changes of what is in it), each after the given wait. */
+function refuseInserts(string $table, int $times, string $message, int $secondsWaited = 0, string $statement = 'insert (?:(?:or )?ignore )?into'): void
 {
     test()->timesBusy = $times;
 
-    DB::connection()->beforeExecuting(static function (string $sql, array $bindings) use ($table, $message, $secondsWaited): void {
-        if (test()->timesBusy < 1 || preg_match('/^insert (or ignore )?into ["`]' . $table . '["`]/', $sql) !== 1) {
+    DB::connection()->beforeExecuting(static function (string $sql, array $bindings) use ($table, $message, $secondsWaited, $statement): void {
+        if (test()->timesBusy < 1 || preg_match('/^' . $statement . ' ["`]' . $table . '["`]/', $sql) !== 1) {
             return;
         }
 
@@ -109,9 +108,10 @@ function shownTitles(): array
     return array_column(shownMessages(), 'title');
 }
 
-function titleInDraft(Page $page): ?string
+/** The words that are kept for this person until they save. The page's own draft is only made by a button. */
+function titleKept(Page $page): ?string
 {
-    $translations = KeptPageForm::shared(PageDraft::of($page))?->payload['translations'] ?? null;
+    $translations = EditorScratchDraft::query()->where('record_id', $page->getKey())->where('user_id', auth()->id())->latest('id')->first()?->payload['translations'] ?? null;
 
     return is_array($translations) ? array_values($translations)[0]['title'] : null;
 }
@@ -130,7 +130,7 @@ it('publishes by itself what a busy database refused at first', function (string
         ->and(EditorScratchDraft::query()->count())->toBe(0);
 })->with('refusals at once')->with('publish buttons');
 
-it('never says published when the words are not live, and keeps them in the box and in the draft', function (string $message, string $button): void {
+it('never says published when the words are not live, and keeps them in the box and for this person', function (string $message, string $button): void {
     $page = pageWithLiveWords();
     $title = $page->translations()->sole()->title;
     $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
@@ -142,52 +142,88 @@ it('never says published when the words are not live, and keeps them in the box 
     expect($page->translations()->sole()->title)->toBe($title)
         ->and(array_column($messages, 'title'))->toBe([__('capell-admin::message.save_stopped')])
         ->and(array_column($messages, 'body'))->toBe([__('capell-admin::message.publish_stopped_body')])
-        ->and(titleInDraft($page))->toBe('The last words')
-        ->and(EditorScratchDraft::query()->count())->toBe(0);
+        ->and(titleKept($page))->toBe('The last words')
+        ->and(PageDraft::of($page))->toBeNull();
 
     $this->timesBusy = 0;
     $editor->call($button)->assertHasNoFormErrors();
 
     expect($page->translations()->sole()->title)->toBe('The last words')
-        ->and(PageDraft::of($page))->toBeNull()
+        ->and(EditorScratchDraft::query()->count())->toBe(0)
         ->and(shownTitles())->toHaveCount(1)->not->toContain(__('capell-admin::message.save_stopped'));
 })->with('busy databases')->with('publish buttons');
 
-it('keeps the words by itself when a busy database refused the draft at first', function (string $message): void {
+it('keeps the words by itself when a busy database refused them at first', function (string $message): void {
     $page = pageWithLiveWords();
     $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
-    refuseInserts('page_drafts', times: 2, message: $message);
+    refuseInserts('editor_scratch_drafts', times: 2, message: $message);
 
     typeAndPress($editor, titleField($page), 'The last words')->assertOk()->assertSet(titleField($page), 'The last words');
 
     expect($this->refusals)->toBe(2)
-        ->and(titleInDraft($page))->toBe('The last words')
+        ->and(titleKept($page))->toBe('The last words')
         ->and($editor->get('wordsAreNotKept'))->toBeFalse()
         ->and(shownTitles())->toBe([]);
 })->with('refusals at once');
 
-it('says that the words are not saved while the draft stays refused, and keeps them once it is not', function (string $message, ?string $button): void {
+it('says that the words are not saved while they stay refused, and keeps them once it is not', function (string $message, ?string $button): void {
     $page = pageWithLiveWords();
     $title = $page->translations()->sole()->title;
     $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
-    refuseInserts('page_drafts', times: 99, message: $message);
+    refuseInserts('editor_scratch_drafts', times: 99, message: $message);
 
     typeAndPress($editor, titleField($page), 'The last words', $button)->assertOk()->assertSet(titleField($page), 'The last words');
 
-    expect(PageDraft::of($page))->toBeNull()
+    expect(EditorScratchDraft::query()->count())->toBe(0)
         ->and($page->translations()->sole()->title)->toBe($title)
         ->and($editor->get('wordsAreNotKept'))->toBeTrue()
         ->and(array_column(shownMessages(), 'title', 'id'))->toBe([
-            $button === null ? 'words-not-kept' : 'save-stopped' => __('capell-admin::message.save_stopped'),
+            $editor->get('notSavedMessages')[$button === null ? 'words-not-kept' : 'save-stopped'] => __('capell-admin::message.save_stopped'),
         ]);
 
     $this->timesBusy = 0;
     $editor->call('autosave');
 
-    expect(titleInDraft($page))->toBe('The last words')
+    expect(titleKept($page))->toBe('The last words')
         ->and($editor->get('wordsAreNotKept'))->toBeFalse()
         ->and(shownTitles())->toBe([]);
 })->with('busy databases')->with(['typing' => null, 'publishing' => 'save']);
+
+it('leaves the message alone while the words stay refused, and has a new one when later words are refused', function (): void {
+    $page = pageWithLiveWords();
+    $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
+    refuseInserts('editor_scratch_drafts', times: 99, message: BUSY_LOCK_WAIT);
+    typeAndPress($editor, titleField($page), 'The last words');
+    $first = array_column(shownMessages(), 'id');
+
+    $editor->call('autosave')->assertNotDispatched('close-notification');
+
+    expect($first)->toHaveCount(1)
+        ->and(array_column(shownMessages(), 'id'))->toBe($first);
+
+    $this->timesBusy = 0;
+    $editor->call('save');
+    shownMessages();
+    $this->timesBusy = 99;
+    typeAndPress($editor, titleField($page), 'Words after it');
+    $second = array_column(shownMessages(), 'id');
+
+    expect($second)->toHaveCount(1)
+        ->and($second)->not->toBe($first);
+});
+
+it('says that a save was undone with a message of its own each time', function (): void {
+    $page = pageWithLiveWords();
+    $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
+    Event::listen(RecordSaved::class, static fn () => throw (new Halt)->rollBackDatabaseTransaction());
+
+    typeAndPress($editor, titleField($page), 'The last words', 'save');
+    [$first] = array_column(shownMessages(), 'id');
+    $editor->call('save')->assertDispatched('close-notification', id: $first);
+    [$second] = array_column(shownMessages(), 'id');
+
+    expect($second)->not->toBe($first);
+});
 
 it('does not make somebody wait again after a long wait', function (string $message): void {
     $page = pageWithLiveWords();
@@ -213,7 +249,7 @@ it('does not say published when something undid the save without an error', func
 
     expect($page->translations()->sole()->title)->toBe($title)
         ->and(shownTitles())->toBe([__('capell-admin::message.save_undone')])
-        ->and(titleInDraft($page))->toBe('The last words');
+        ->and(titleKept($page))->toBe('The last words');
 
     $isUndone = false;
     $editor->call($button);
@@ -244,33 +280,30 @@ it('goes on from the words it kept when it is stopped twice in a row', function 
         ->and(EditorScratchDraft::query()->count())->toBe(0);
 });
 
-it('goes on from the draft after it moved the refused words of another tab out of it', function (): void {
+it('keeps the words of two tabs apart when a busy database refused one of them at first', function (): void {
     $page = pageWithLiveWords();
-    $here = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
+    [$here, $other] = [Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]), Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])];
     typeAndPress($here, titleField($page), 'Words of this tab');
-    $draft = PageDraft::of($page);
-    assert($draft instanceof PageDraft);
-    SavePageDraftAction::run($page, auth()->user(), ['form' => [...$draft->parts['form'], 'name' => 'Other tab', '_capell_refused_in' => 'other-tab']], $draft->revision);
-    refuseInserts('page_drafts', times: 1, message: BUSY_DEADLOCK);
+    typeAndPress($other, titleField($page), 'Words of the other tab');
+    refuseInserts('editor_scratch_drafts', times: 1, message: BUSY_DEADLOCK, statement: 'update');
 
     typeAndPress($here, titleField($page), 'The last words')->assertSet(titleField($page), 'The last words');
 
     expect($this->refusals)->toBe(1)
         ->and(shownTitles())->toBe([])
-        ->and(titleInDraft($page))->toBe('The last words')
-        // The other tab's words, and no second copy of this one's.
-        ->and(EditorScratchDraft::query()->count())->toBe(1);
+        ->and(EditorScratchDraft::query()->orderBy('id')->get()->map(static fn (EditorScratchDraft $draft): mixed => array_values($draft->payload['translations'])[0]['title'])->sort()->values()->all())
+        ->toBe(['The last words', 'Words of the other tab']);
 });
 
 it('says nothing to somebody who only typed when the last run kept the words', function (): void {
     $page = pageWithLiveWords();
     $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
-    refuseInserts('page_drafts', times: 1, message: BUSY_LOCK_WAIT);
+    refuseInserts('editor_scratch_drafts', times: 1, message: BUSY_LOCK_WAIT);
 
     typeAndPress($editor, titleField($page), 'The last words')->assertSet(titleField($page), 'The last words');
 
     expect($this->refusals)->toBe(1)
-        ->and(titleInDraft($page))->toBe('The last words')
+        ->and(titleKept($page))->toBe('The last words')
         ->and($editor->get('wordsAreNotKept'))->toBeFalse()
         ->and(shownTitles())->toBe([]);
 });
@@ -278,7 +311,7 @@ it('says nothing to somebody who only typed when the last run kept the words', f
 it('has nothing left to keep once the refused words are published', function (string $button): void {
     $page = pageWithLiveWords();
     $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
-    refuseInserts('page_drafts', times: 99, message: BUSY_LOCK_WAIT);
+    refuseInserts('editor_scratch_drafts', times: 99, message: BUSY_LOCK_WAIT);
     typeAndPress($editor, titleField($page), 'The last words');
     expect($editor->get('wordsAreNotKept'))->toBeTrue();
     $this->timesBusy = 0;
@@ -287,13 +320,13 @@ it('has nothing left to keep once the refused words are published', function (st
     $editor->call($button)->assertSet('wordsAreNotKept', false);
 
     expect($page->translations()->sole()->title)->toBe('The last words')
-        ->and(PageDraft::of($page))->toBeNull();
+        ->and(EditorScratchDraft::query()->count())->toBe(0);
 })->with('publish buttons');
 
 it('does not do the work of a button again when the words after it are refused', function (): void {
     $page = pageWithLiveWords();
     $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
-    refuseInserts('page_drafts', times: 99, message: BUSY_LOCK_WAIT);
+    refuseInserts('editor_scratch_drafts', times: 99, message: BUSY_LOCK_WAIT);
     typeAndPress($editor, titleField($page), 'The last words');
     $editor->mountAction('unpublishPage');
     shownMessages();
@@ -310,17 +343,17 @@ it('does not do the work of a button again when the words after it are refused',
     ])->assertSet(titleField($page), 'The last words');
 
     expect($this->refusals)->toBe(1)
-        ->and($page->refresh()->visible_until)->not->toBeNull()
+        ->and($page->refresh()->publishVisibilityState())->toBe(PublishVisibilityStateEnum::draft)
         ->and($timesUnpublished)->toBe(1)
         ->and(shownTitles())->toBe([__('capell-admin::message.unpublished_notification')])
         ->and($editor->get('wordsAreNotKept'))->toBeTrue();
 
     $editor->call('autosave')->assertSet('wordsAreNotKept', false);
 
-    expect(titleInDraft($page))->toBe('The last words');
+    expect(titleKept($page))->toBe('The last words');
 });
 
-it('still knows its own draft when something undid a schedule without an error', function (): void {
+it('still knows the words it kept when something undid a schedule without an error', function (): void {
     $page = pageWithLiveWords();
     $page->update(['visible_from' => now()->addCentury()]);
 
@@ -328,13 +361,14 @@ it('still knows its own draft when something undid a schedule without an error',
     Event::listen(RecordSaved::class, static fn () => throw (new Halt)->rollBackDatabaseTransaction());
 
     typeAndPress($editor, titleField($page), 'The last words');
-    $editor->callAction('schedulePublish', ['publish_at' => now()->addDays(2)->startOfMinute()->toDateTimeString()]);
+    $editor->callAction('schedulePage', ['goes_live' => now()->addDays(2)->startOfMinute()->toDateTimeString()]);
     expect(shownTitles())->toBe([__('capell-admin::message.save_undone')])
-        ->and(titleInDraft($page))->toBe('The last words');
+        ->and(titleKept($page))->toBe('The last words');
 
     typeAndPress($editor, titleField($page), 'Words after it');
 
     expect(shownTitles())->toBe([])
-        ->and(titleInDraft($page))->toBe('Words after it')
-        ->and(EditorScratchDraft::query()->count())->toBe(0);
+        ->and(titleKept($page))->toBe('Words after it')
+        ->and(EditorScratchDraft::query()->count())->toBe(1)
+        ->and(PageDraft::of($page))->toBeNull();
 });

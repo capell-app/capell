@@ -314,6 +314,23 @@ it('alerts when an installed extension record no longer has a composer package m
     expect($html)->toContain('Check the Composer installation')->not->toContain('Check its licence and activation in Marketplace');
 });
 
+it("does not list the installer's own record of Core as an extension with missing files", function (): void {
+    // Core registers under the name of the whole distribution; the installer records it as capell-app/core.
+    CapellCore::registerPackage('capell-app/capell');
+    CapellExtension::query()->create([
+        'composer_name' => 'capell-app/core',
+        'name' => 'Capell Core',
+        'status' => ExtensionStatusEnum::Enabled,
+        'installed_at' => now(),
+    ]);
+
+    $summary = BuildExtensionOperationsSummaryAction::run();
+
+    expect($summary->package('capell-app/core'))->toBeNull()
+        ->and($summary->needsAttentionCount)->toBe(0)
+        ->and($summary->blockedCount)->toBe(0);
+});
+
 it('reports quarantined provider recovery state as a critical diagnostic', function (): void {
     $packageName = 'vendor/quarantined-provider';
 

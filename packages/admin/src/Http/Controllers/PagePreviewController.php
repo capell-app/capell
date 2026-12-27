@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Http\Controllers;
 
-use Capell\Admin\Actions\Pages\ApplyPagePreviewDraftAction;
 use Capell\Admin\Actions\Pages\ResolveContentLockRecordAction;
 use Capell\Admin\Actions\Pages\ResolvePageJourneyLanguageAction;
 use Capell\Admin\Support\AdminPanelEntrypoint;
@@ -16,7 +15,6 @@ use Capell\Core\Contracts\Themes\ThemePreviewRendererInterface;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Theme;
-use Capell\Core\Models\Translation;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Capell\Core\Support\Publishing\ReviewableRecords;
 use Filament\Facades\Filament;
@@ -59,10 +57,6 @@ final class PagePreviewController extends BaseController
         // A preview is for people who edit the page, and a signed link can outlive that permission.
         abort_unless(Gate::forUser($actor)->allows('update', $page), SymfonyResponse::HTTP_FORBIDDEN);
 
-        if (request()->boolean('draft')) {
-            ApplyPagePreviewDraftAction::run($page, $actor);
-        }
-
         $theme = $site->theme;
         abort_unless($theme instanceof Theme, SymfonyResponse::HTTP_NOT_FOUND);
         abort_unless(app()->bound(ThemePreviewRendererInterface::class), SymfonyResponse::HTTP_NOT_FOUND);
@@ -71,13 +65,6 @@ final class PagePreviewController extends BaseController
         $language = ResolvePageJourneyLanguageAction::make()->forSite($site, $requestedLanguage);
         if ($requestedLanguage !== null) {
             abort_unless($language !== null && $page->translations->contains('language_id', $language->id), 422, (string) __('capell-admin::page_journey.missing_translation'));
-        }
-
-        // The renderer keeps a supplied copy that is not in the database, and loads the stored words otherwise.
-        $draft = $page->translations->first(fn (Translation $translation): bool => ! $translation->exists
-            && $translation->language_id === ($language ?? $site->language)?->getKey());
-        if ($draft instanceof Translation) {
-            $page->setRelation('translation', $draft);
         }
 
         $siteDomain = $language === null ? null : $site->siteDomains()->enabled()->where('language_id', $language->id)->orderByDesc('default')->first();

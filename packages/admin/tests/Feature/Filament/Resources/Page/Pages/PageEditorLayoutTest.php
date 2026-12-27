@@ -221,7 +221,8 @@ it('shows an extension tab as a section of the Advanced tab, before Sub-pages, a
     $advanced = collect($sectionTabs->getChildComponents())->last();
     assert($advanced instanceof Tab);
 
-    expect(collect($advanced->getChildComponents())->map(static fn (mixed $section): mixed => $section instanceof Section ? $section->getHeading() : null)->all())
+    // The order comes first; the rest of the tab is sections.
+    expect(collect($advanced->getChildComponents())->filter(static fn (mixed $component): bool => $component instanceof Section)->map(static fn (Section $section): mixed => $section->getHeading())->values()->all())
         ->toBe(['Extension extras', __('capell-admin::tab.children')]);
 
     $editor->fillForm(['meta' => ['extension_extras' => ['note' => 'Kept']]])

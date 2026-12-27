@@ -31,10 +31,10 @@ it('shows and controls only the current editor recovery draft', function (): voi
 
     Livewire::test(PageScratchDraftPanel::class, ['pageId' => $page->getKey()])
         ->assertSuccessful()
-        ->assertSee(__('capell-admin::scratch_drafts.title'))
-        ->assertSee('Restore changes')
+        ->assertSee('You have unsaved changes from')
+        ->assertSee('Restore')
         ->call('discard')
-        ->assertDontSee('Restore changes');
+        ->assertDontSee('Restore');
 
     expect(EditorScratchDraft::query()->count())->toBe(0);
 });
@@ -48,15 +48,14 @@ it('shows no recovery card when there is nothing to restore', function (): void 
 
     Livewire::test(PageScratchDraftPanel::class, ['pageId' => $page->getKey()])
         ->assertSuccessful()
-        ->assertDontSee(__('capell-admin::scratch_drafts.title'))
-        ->assertDontSee(__('capell-admin::scratch_drafts.none'));
+        ->assertDontSee('You have unsaved changes from');
 });
 
-it('explains at the end of the form that changes are kept as you type', function (): void {
+it('says nothing about keeping words while somebody types, and has no buttons under the form', function (): void {
     $page = Page::factory()->withTranslations()->createOne();
 
     $component = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
-        ->assertSee(__('capell-admin::scratch_drafts.none'));
+        ->assertDontSee('Your changes are saved as a draft');
 
     $editor = $component->instance();
 

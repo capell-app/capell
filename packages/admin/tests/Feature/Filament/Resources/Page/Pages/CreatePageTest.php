@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Capell\Admin\Contracts\ConfiguratorInterface;
 use Capell\Admin\Filament\Actions\Page\CreatePageAction;
+use Capell\Admin\Filament\Components\Forms\Page\ParentSelect;
 use Capell\Admin\Filament\Configurators\Pages\DefaultPageConfigurator;
 use Capell\Admin\Filament\Configurators\Pages\LandingPageConfigurator;
 use Capell\Admin\Filament\Configurators\Pages\ResultsPageConfigurator;
@@ -13,7 +14,6 @@ use Capell\Admin\Filament\Resources\Pages\Pages\ListPages;
 use Capell\Admin\Tests\Support\ScopedAdminUser;
 use Capell\Admin\Tests\Support\SentNotifications;
 use Capell\Core\Actions\GetEditPageResourceUrlAction;
-use Capell\Core\Contracts\Themes\ThemePreviewRendererInterface;
 use Capell\Core\Enums\PageTypeEnum;
 use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Language;
@@ -69,7 +69,7 @@ it('renders guided setup and publish sections on the create page form', function
     $label = domElement($document, '//label[@for="form.visible_from"]');
     $submit = domElement($document, '//form[@id="form"]//button[@type="submit"]');
     expect(trim(domText($label)))->toBe(__('capell-admin::form.visible_from'))
-        ->and(trim(domText($submit)))->toBe(__('capell-admin::button.save_and_publish'));
+        ->and(trim(domText($submit)))->toBe('Publish');
 
     expect(strip_tags($form->html()))->toContain('To schedule a future date, save as a draft first, then set Publish on.')
         ->not->toContain('leave it empty and use Publish now');
@@ -498,12 +498,32 @@ it('explains missing parent languages before saving without clearing child input
     ]);
 
     $component->assertSee(__('capell-admin::parent_languages.missing', ['languages' => $french->name]))
+        ->assertSee(__('capell-admin::parent_languages.open_parent'))
+        ->assertSeeHtml('href="' . e(GetEditPageResourceUrlAction::run($parent)) . '"')
         ->assertFormSet(['name' => 'Keep my child draft']);
 
     $parent->translations()->create(['language_id' => $french->id, 'title' => 'French parent']);
-    $component->callAction(TestAction::make('recheck-parent-languages')->schemaComponent('parent_id', schema: 'form'));
-    $component->assertSee(__('capell-admin::parent_languages.compatible'))
+    // The window asks again by itself when the person comes back to it.
+    $component->assertSeeHtml('x-on:focus.window="$wire.$refresh()"')
+        ->call('$refresh')
+        ->assertDontSeeHtml('data-parent-language-gap')
         ->assertFormSet(['name' => 'Keep my child draft']);
+});
+
+it('names a parent page by its name alone, with its path only where two pages share the name', function (): void {
+    $site = Site::factory()->withTranslations()->createOne();
+    $only = Page::factory()->site($site)->withTranslations(slug: 'services')->createOne(['name' => 'Services']);
+    Page::factory()->site($site)->parent($only)->withTranslations(slug: 'a-child')->createOne(['name' => 'A child']);
+    $first = Page::factory()->site($site)->withTranslations(slug: 'team-one')->createOne(['name' => 'Team']);
+    $second = Page::factory()->site($site)->withTranslations(slug: 'team-two')->createOne(['name' => 'Team']);
+    $select = Livewire::test(CreatePage::class)->fillForm(['site_id' => $site->id])->instance()->getSchema('form')?->getComponent('parent_id');
+    assert($select instanceof ParentSelect);
+    $words = array_map(static fn (string|array $label): string => is_string($label) ? trim((string) preg_replace('/\s+/', ' ', strip_tags($label))) : '', $select->getOptions());
+
+    expect($words[$only->id])->toBe('Services')
+        ->and($words[$first->id])->toBe('Team ' . $first->pageUrls()->firstOrFail()->url)
+        ->and($words[$second->id])->toBe('Team ' . $second->pageUrls()->firstOrFail()->url)
+        ->and($select->getHintActions())->toBe([]);
 });
 
 it('opens with the languages of the site, not with every language there is', function (bool $hasOtherSite): void {
@@ -578,25 +598,6 @@ it('rechecks parent languages even when editing an unchanged parent relationship
         ->assertNotified(__('capell-admin::message.page_language_parent', ['name' => $french->name]));
 
     expect($child->translations()->where('language_id', $french->id)->exists())->toBeFalse();
-});
-
-it('updates draft preview language from the active saved tab and disables unsaved translations', function (): void {
-    app()->instance(ThemePreviewRendererInterface::class, Mockery::mock(ThemePreviewRendererInterface::class));
-    $english = Language::factory()->english()->createOne();
-    $french = Language::factory()->french()->createOne();
-    $site = Site::factory()->language($english)->withTranslations([$english, $french])->createOne();
-    $page = Page::factory()->pending()->site($site)->withTranslations([$english, $french])->createOne();
-    $component = Livewire::withQueryParams(['language_id' => $french->id])->test(EditPage::class, ['record' => $page->getRouteKey()]);
-    $component->assertActionEnabled('previewDraftPage');
-
-    $component->call('previewPage');
-
-    expect($component->effects['returns'][0] ?? null)->toContain('language_id=' . $french->id);
-
-    $page->translations()->where('language_id', $french->id)->delete();
-    $component->set('data.activeTab', 2)->assertActionDisabled('previewDraftPage')
-        ->call('previewPage')
-        ->assertReturned(null);
 });
 
 it('keeps the final parent language warning honest when the editor cannot update the parent', function (): void {

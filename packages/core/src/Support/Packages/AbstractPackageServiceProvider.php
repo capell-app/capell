@@ -10,6 +10,7 @@ use Capell\Core\Enums\PackageTypeEnum;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Support\Extensions\ExtensionContributionReceiptContext;
 use Capell\Core\Support\Extensions\ExtensionContributionReceiptRegistry;
+use Capell\Core\Support\Install\ApplicationInstallation;
 use Capell\Core\Support\PackageRegistry\CapellPackageRegistry;
 use Capell\Core\Support\Runtime\RuntimeRoleResolver;
 use Closure;
@@ -69,15 +70,23 @@ abstract class AbstractPackageServiceProvider extends PackageServiceProvider imp
                     : ExtensionContributionReceiptContext::forPackage($this->receiptOwnerPackage(), $this->receiptProviderBucket(), static::class);
             }
 
-            $receipts->withContexts($contexts, function () use ($usesInstalledRuntime): void {
+            $installation = $this->app->make(ApplicationInstallation::class);
+            $installed = $installation->isInstalled();
+            $bootInstalled = fn () => $this->bootWhenInstalled(function (): void {
+                $this->bootInstalledPackage();
+            });
+
+            $receipts->withContexts($contexts, function () use ($usesInstalledRuntime, $installed, $bootInstalled): void {
                 $this->bootPackage();
 
-                if (! $usesInstalledRuntime) {
-                    $this->bootWhenInstalled(function (): void {
-                        $this->bootInstalledPackage();
-                    });
+                if (! $usesInstalledRuntime && $installed) {
+                    $bootInstalled();
                 }
             });
+
+            if (! $usesInstalledRuntime && ! $installed) {
+                $installation->whenInstalled(static fn () => $receipts->withContexts($contexts, $bootInstalled));
+            }
         });
 
         if ($usesInstalledRuntime) {
@@ -226,7 +235,22 @@ abstract class AbstractPackageServiceProvider extends PackageServiceProvider imp
     /** @param Closure(Schedule): void $callback */
     protected function registerSchedule(Closure $callback): static
     {
-        $this->callAfterResolving(Schedule::class, $callback);
+        $this->callAfterResolving(Schedule::class, function (Schedule $schedule) use ($callback): void {
+            if ($this->app->make(ApplicationInstallation::class)->isInstalled()) {
+                $callback($schedule);
+            }
+        });
+
+        return $this;
+    }
+
+    /** An application that has only required Capell keeps its own routes, its "not found" page included. */
+    #[Override]
+    protected function bootPackageRoutes(): self
+    {
+        $this->app->make(ApplicationInstallation::class)->whenInstalled(function (): void {
+            parent::bootPackageRoutes();
+        });
 
         return $this;
     }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Filament\Components\Forms;
 
 use Capell\Admin\Filament\Resources\Themes\Schemas\ThemeForm;
+use Capell\Admin\Filament\Resources\Themes\Tables\ThemesTable;
 use Capell\Core\Models\Theme;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
@@ -76,7 +77,11 @@ class ThemeSelect extends CapellSelect
     public function withEditForm(): self
     {
         return $this->fillEditOptionActionFormUsing(
-            fn (Select $component): array => $component->getSelectedRecord()?->attributesToArray() ?? [],
+            function (Select $component): array {
+                $theme = $component->getSelectedRecord();
+
+                return $theme instanceof Theme ? ThemesTable::editorRecordData($theme, $theme->attributesToArray()) : [];
+            },
         )
             ->editOptionForm(fn (Schema $schema): Schema => ThemeForm::configure($schema->model($this->getSelectedRecord() ?? Theme::class)))
             ->editOptionAction(

@@ -292,7 +292,8 @@ failed_journeys=()
 for spec in \
     tests/Browser/editor-public-golden-path.spec.js \
     tests/Browser/admin-phone-width.spec.js \
-    packages/admin/tests/Browser/rich-editor-stored-html.spec.js; do
+    packages/admin/tests/Browser/rich-editor-stored-html.spec.js \
+    packages/admin/tests/Browser/changes-without-typing.spec.js; do
     journey="$(basename "${spec}" .spec.js)"
     if CAPELL_GOLDEN_PATH_URL="${base_url}" \
         CAPELL_GOLDEN_PATH_ARTIFACT_DIR="${artifact_dir}" \

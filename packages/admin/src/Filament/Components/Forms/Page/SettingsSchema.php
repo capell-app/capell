@@ -135,7 +135,6 @@ class SettingsSchema
         return ParentSelect::make('parent_id')
             ->label(__('capell-admin::form.parent_page'))
             ->reactive()
-            ->withHintEditAction()
             ->setupRelation('parent', $schema)
             ->pageGroup($modifyParentQueryUsing instanceof Closure ? $modifyParentQueryUsing : $pageGroup);
     }

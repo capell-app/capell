@@ -111,6 +111,22 @@ async function open(
         /** The editor asks the server to save what the form holds now. */
         save: () =>
             commit({ commit: { calls: [{ method: 'save' }] }, succeed() {} }),
+        /** The server answers, and says whether it keeps its own form as it stands. */
+        async answered({ data, isFormKept }) {
+            let done
+            commit({
+                commit: { calls: [{ method: 'schedule' }] },
+                succeed: (callback) => (done = callback),
+            })
+            $wire.data = data
+            $wire.isFormKept = isFormKept
+            $wire.__instance = { canonical: { data } }
+            // An undone save forgets when words were last kept.
+            $wire.autosavedAt = null
+            done()
+            await settle()
+            await component.persistLocalDraft()
+        },
         /** The server answers an autosave of what the form holds now. */
         async autosaved() {
             let done
@@ -129,6 +145,21 @@ for (const [label, factory] of [
     ['source', heartbeatSource],
     ['published', published],
 ]) {
+    test(`${label}: a copy counts as held by the server only when the server keeps that form`, async (t) => {
+        const page = await open(t, factory, {})
+        page.$wire.autosavedAt = 'earlier'
+        const own = () =>
+            [...page.map.values()]
+                .map((raw) => JSON.parse(raw))
+                .find((kept) => kept.data?.title === 'Typed')
+
+        await page.answered({ data: { title: 'Typed' }, isFormKept: false })
+        assert.equal(own().autosaved, false)
+
+        await page.answered({ data: { title: 'Typed' }, isFormKept: true })
+        assert.equal(own().autosaved, true)
+    })
+
     test(`${label}: a copy the server could not put back stays in the browser`, async (t) => {
         const page = await open(t, factory, {
             stored: {

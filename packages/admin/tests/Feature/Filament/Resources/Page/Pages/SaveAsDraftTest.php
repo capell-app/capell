@@ -182,7 +182,7 @@ it('can create a new page as draft from the create page', function (): void {
         ])
         ->call('createAsDraft')
         ->assertHasNoFormErrors()
-        ->assertNotified(__('capell-admin::message.saved_as_draft'));
+        ->assertNotified('Draft saved. Visitors do not see it.');
 
     assertDatabaseHas(Page::class, [
         'name' => $newData->name,
@@ -221,7 +221,7 @@ it('can save as draft via CreatePageAction modal from the editor', function (): 
         )
         ->callMountedAction(arguments: ['draft' => true])
         ->assertHasNoFormErrors()
-        ->assertNotified(__('capell-admin::message.saved_as_draft'));
+        ->assertNotified('Draft saved. Visitors do not see it.');
 
     assertDatabaseHas(Page::class, [
         'name' => $newData->name,
@@ -256,7 +256,7 @@ it('can save as draft via CreatePageAction modal from the edit page', function (
         ])
         ->callMountedAction(arguments: ['draft' => true])
         ->assertHasNoFormErrors()
-        ->assertNotified(__('capell-admin::message.saved_as_draft'));
+        ->assertNotified('Draft saved. Visitors do not see it.');
 
     assertDatabaseHas(Page::class, [
         'name' => $newData->name,
@@ -298,7 +298,7 @@ it('shows standard notification when normal create is used instead of draft', fu
         )
         ->callMountedAction()
         ->assertHasNoFormErrors()
-        ->assertNotNotified(__('capell-admin::message.saved_as_draft'));
+        ->assertNotNotified('Draft saved. Visitors do not see it.');
 
     assertDatabaseHas(Page::class, [
         'name' => $newData->name,
@@ -316,9 +316,9 @@ it('holds the buttons of a new page while a file is still uploading, and never C
     $html = Livewire::test(CreatePage::class)->html();
     preg_match_all('/data-capell-waits-for-uploads="([^"]+)"/', $html, $held);
 
-    // Save and publish, Save as draft, and one more.
+    // Publish and Save draft.
     expect(array_unique($held[1]))->toBe([__('capell-admin::message.wait_for_upload')])
-        ->and($held[1])->toHaveCount(3);
+        ->and($held[1])->toHaveCount(2);
 })->with(AdminFormActionPositionEnum::cases());
 
 it('saves a version without publishing when no workspace draft handler is installed', function (AdminFormActionPositionEnum $position): void {
@@ -330,7 +330,7 @@ it('saves a version without publishing when no workspace draft handler is instal
 
     $livewire = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
         ->assertActionVisible('saveDraft')
-        ->assertActionHasLabel('saveDraft', __('capell-admin::button.save_version'))
+        ->assertActionHasLabel('saveDraft', 'Save draft')
         ->fillForm(['name' => 'Plain draft save'])
         ->callAction('saveDraft')
         ->assertHasNoFormErrors();
@@ -347,7 +347,7 @@ it('saves a version without publishing when no workspace draft handler is instal
         ->and(new ReflectionMethod($component, 'getFormActions')->invoke($component))->toBe([]);
 })->with(AdminFormActionPositionEnum::cases());
 
-it('puts Save version in the Publish menu and an extension draft action under More', function (bool $grouped): void {
+it('puts Save draft first behind the arrow and an extension draft action below it', function (bool $grouped): void {
     resolve(AdminZoneRegistry::class)->register(new AdminZoneContributionData(
         zone: AdminZone::PageEditFormActions,
         key: 'tests.workspace.draft',
@@ -359,25 +359,18 @@ it('puts Save version in the Publish menu and an extension draft action under Mo
     ));
     $page = Page::factory()->withTranslations()->create(['visible_from' => now()->addCentury(), 'visible_until' => null]);
 
-    $livewire = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
-        ->assertActionVisible('saveDraft');
-    $component = $livewire->instance();
-    $topLevel = collect($component->getCachedHeaderActions())
-        ->reject(fn (Action|ActionGroup $action): bool => $action instanceof ActionGroup)
-        ->map(fn (Action $action): ?string => $action->getName())
-        ->all();
-    $publishMenu = collect($component->getCachedHeaderActions())
-        ->first(fn (Action|ActionGroup $action): bool => $action instanceof ActionGroup && $action->getLabel() === __('capell-admin::button.publish_options'));
-    $publishMenuNames = array_keys(expectPresent($publishMenu)->getFlatActions());
-    $actions = collect($component->getCachedHeaderActions())
-        ->flatMap(fn (Action|ActionGroup $action): array => $action instanceof ActionGroup ? array_values($action->getFlatActions()) : [$action])
-        ->filter(fn (Action $action): bool => $action->getName() === 'saveAsDraft');
+    $component = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->assertActionVisible('saveDraft')->instance();
+    assert($component instanceof EditPage);
+    [$button, $menu] = $component->getCachedHeaderActions();
+    assert($button instanceof Action && $menu instanceof ActionGroup);
+    $names = array_keys(array_filter($menu->getFlatActions(), static fn (Action $action): bool => $action->isVisible()));
 
-    expect($actions)->toHaveCount(1)
-        ->and(expectPresent($actions->first())->getLabel())->toBe('Workspace draft save')
-        ->and($topLevel)->toContain('save')->not->toContain('saveDraft')->not->toContain('saveAsDraft')
-        ->and($publishMenuNames)->toContain('saveDraft')->not->toContain('saveAsDraft')
-        ->and(expectPresent($actions->first())->getKeyBindings())->toBeNull();
+    expect($button->getName())->toBe('save')
+        ->and($component->getCachedHeaderActions())->toHaveCount(2)
+        ->and($names[0])->toBe('saveDraft')
+        ->and($names)->toContain('saveAsDraft')
+        ->and($menu->getFlatActions()['saveAsDraft']->getLabel())->toBe('Workspace draft save')
+        ->and($menu->getFlatActions()['saveAsDraft']->getKeyBindings())->toBeNull();
 })->with(['direct' => false, 'nested group' => true]);
 
 it('saves this page in place from Save draft even with a workspace draft handler installed', function (): void {
@@ -415,7 +408,7 @@ it('saves this page in place from Save draft even with a workspace draft handler
         ->and(Page::query()->withoutGlobalScopes()->count())->toBe($pages);
 });
 
-it('never puts a draft save beside Save changes on a live page, leaving a package draft save under More', function (): void {
+it('never puts a draft save beside Save on a live page, leaving a package draft save behind the arrow too', function (): void {
     resolve(AdminZoneRegistry::class)->register(new AdminZoneContributionData(
         zone: AdminZone::PageEditFormActions,
         key: 'tests.workspace.draft',
@@ -423,21 +416,16 @@ it('never puts a draft save beside Save changes on a live page, leaving a packag
     ));
     $page = Page::factory()->withTranslations()->create(['visible_from' => now()->subDay(), 'visible_until' => null]);
 
-    $component = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
-        ->assertActionHidden('saveDraft')
-        ->instance();
-
+    $component = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->assertActionVisible('saveDraft')->instance();
     assert($component instanceof EditPage);
+    [$button, $menu] = $component->getCachedHeaderActions();
+    assert($button instanceof Action && $menu instanceof ActionGroup);
+    $names = array_keys(array_filter($menu->getFlatActions(), static fn (Action $action): bool => $action->isVisible()));
 
-    $topLevel = collect($component->getCachedHeaderActions())
-        ->reject(fn (Action|ActionGroup $action): bool => $action instanceof ActionGroup || ! $action->isVisible())
-        ->map(fn (Action $action): ?string => $action->getName())
-        ->all();
-    $more = collect($component->getCachedHeaderActions())
-        ->filter(fn (Action|ActionGroup $action): bool => $action instanceof ActionGroup)
-        ->flatMap(fn (ActionGroup $group): array => array_keys($group->getFlatActions()))
-        ->all();
-
-    expect($topLevel)->not->toContain('saveAsDraft')->not->toContain('saveDraft')
-        ->and($more)->toContain('saveAsDraft');
+    expect($button->getName())->toBe('save')
+        ->and($component->getCachedHeaderActions())->toHaveCount(2)
+        ->and($names[0])->toBe('saveDraft')
+        ->and($names)->toContain('saveAsDraft')
+        ->and($menu->getFlatActions()['saveAsDraft']->getLabel())->toBe('Workspace draft save')
+        ->and($menu->getFlatActions()['saveAsDraft']->getKeyBindings())->toBeNull();
 });

@@ -1,12 +1,16 @@
 @props([
     'results' => '',
-    'resultsFoundText' => __('capell-frontend::messages.results_found'),
+    'resultsFoundText' => null,
 ])
 
 @php
     if (! $results || (method_exists($results, 'total') ? $results->total() === 0 : $results->isEmpty())) {
         return;
     }
+
+    $resultsFoundText ??= $results->total() === 1
+        ? __('capell-frontend::messages.result_found')
+        : __('capell-frontend::messages.results_found');
 @endphp
 
 <div
@@ -27,7 +31,12 @@
         <span
             class="pagination-range font-semibold tracking-normal dark:text-white"
         >
-            {{ ($results->currentPage() - 1) * $results->perPage() + 1 }} to {{ ($results->currentPage() - 1) * $results->perPage() + count($results->items()) }}
+            {{
+                __('capell-frontend::messages.result_range', [
+                    'from' => ($results->currentPage() - 1) * $results->perPage() + 1,
+                    'to' => ($results->currentPage() - 1) * $results->perPage() + count($results->items()),
+                ])
+            }}
         </span>
         {{ __('capell-frontend::messages.of') }}
         <span

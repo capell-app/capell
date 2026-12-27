@@ -115,7 +115,7 @@ final class TranslationBoardPage extends Page
             ->with([
                 // The page editor URL reads the blueprint.
                 'blueprint',
-                'translations' => fn ($query) => $query->whereIn('language_id', $languageIds),
+                'translations' => fn ($query) => $query->whereIn('language_id', $languageIds)->with('language'),
             ])
             ->orderBy('id')
             ->paginate(self::PAGES_PER_SCREEN);
@@ -135,7 +135,7 @@ final class TranslationBoardPage extends Page
             ->map(static fn (Language $language): TranslationBoardLanguageData => new TranslationBoardLanguageData(
                 id: (int) $language->getKey(),
                 name: (string) $language->name,
-                isDefault: (bool) $language->getAttribute('default'),
+                isDefault: (int) $language->getKey() === (int) $site->language_id,
             ))
             ->all());
     }

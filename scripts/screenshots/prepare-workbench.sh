@@ -90,12 +90,18 @@ else
     export PHP_INI_SCAN_DIR=":${REPOSITORY_ROOT}/workbench/php"
 fi
 export APP_URL
-export APP_ENV=production
+# capell:install refuses --force in production because it deletes all data. This database is
+# disposable, so it is prepared as a local application. The capture still serves it in
+# production mode, through screenshots.config.mjs.
+export APP_ENV=local
 export APP_DEBUG=false
 export CAPELL_SCREENSHOT_DISPLAY_ORIGIN="${DISPLAY_URL}"
 export APP_KEY='base64:/MjiNkPfjAngJBfuMDsnFBxDynZGOKk3O6P0u0MhvJE='
 export DB_CONNECTION=sqlite
 export DB_DATABASE="${DATABASE_PATH}"
+# Laravel lets DB_URL win over the two lines above. Empty it rather than unset it, so that neither the
+# caller's shell nor an .env file can point --force at a real database.
+export DB_URL=
 export CACHE_STORE=array
 export SESSION_DRIVER=array
 export QUEUE_CONNECTION=sync
@@ -123,9 +129,12 @@ PANEL_PROVIDER
 
 php scripts/configure-testbench-runtime-role.php
 
+# Name the packages. Without them the installer takes the default site type and downloads its
+# packages with Composer, which rewrites this checkout's vendor/.
 php vendor/bin/testbench capell:install \
     --force \
     --demo \
+    --packages=capell-app/admin,capell-app/frontend,capell-app/marketplace \
     --theme=none \
     --url="${DISPLAY_URL}" \
     --admin-email=admin@example.com \

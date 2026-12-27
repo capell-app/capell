@@ -7,6 +7,7 @@ namespace Capell\Admin\Actions;
 use Capell\Admin\Data\Translations\TranslationCompletenessData;
 use Capell\Core\Models\Contracts\Translatable as TranslatableContract;
 use Capell\Core\Models\Translation;
+use Capell\Core\Support\Translations\ReferenceTranslation;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 
@@ -112,12 +113,7 @@ class CheckTranslationCompletenessAction
             return null;
         }
 
-        $defaultTranslation = $translatable
-            ->translations()
-            ->whereRelation('language', 'default', true)
-            ->first();
-
-        return $defaultTranslation instanceof Translation ? $defaultTranslation : null;
+        return ReferenceTranslation::find($translatable->translations()->getQuery(), ReferenceTranslation::siteLanguageId($translatable));
     }
 
     /**

@@ -5,14 +5,13 @@ declare(strict_types=1);
 namespace Capell\Core\Models\Concerns;
 
 use Capell\Core\Models\Site;
-use Capell\Core\Support\Permissions\GlobalAdminRequestState;
+use Capell\Core\Support\Permissions\AccessReadMemo;
 use Capell\Core\Support\Permissions\PermissionTeamContext;
-use Illuminate\Database\Connection;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
-use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Spatie\Permission\Contracts\Role as RoleContract;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
 
@@ -186,41 +185,28 @@ trait HasSitePermissions
     }
 
     /**
-     * Returns true for an explicit null-team super-admin assignment.
+     * Returns true for an explicit null-team super-admin assignment. The answer is kept for the request until
+     * something is written that can change it.
      */
     public function isGlobalAdmin(): bool
     {
         $configured = config('capell.roles.super_admin', config('filament-shield.super_admin.name', 'super_admin'));
         $superAdminRole = is_string($configured) && $configured !== '' ? $configured : 'super_admin';
 
-        $request = app()->bound('request') ? resolve('request') : null;
         $connection = DB::connection();
 
-        // A named writer can reach the role database through a different
-        // connection. Recheck after any Laravel-tracked write.
-        if (! $request instanceof Request || $request->route() === null
-            || ! in_array($request->getRealMethod(), ['GET', 'HEAD'], true)
-            || GlobalAdminRequestState::hasDatabaseWrite($request)
-            || array_any(DB::getConnections(), static fn (Connection $resolved): bool => $resolved->hasModifiedRecords())) {
-            return $this->hasGlobalRole($superAdminRole);
-        }
-
-        $key = __METHOD__ . serialize([
-            $connection->getName(),
-            $connection->getDatabaseName(),
-            $this->getMorphClass(),
-            $this->getKey(),
-            $superAdminRole,
-        ]);
-        $result = $request->attributes->get($key);
-        if (is_bool($result)) {
-            return $result;
-        }
-
-        $result = $this->hasGlobalRole($superAdminRole);
-        $request->attributes->set($key, $result);
-
-        return $result;
+        return resolve(AccessReadMemo::class)->remember(
+            __METHOD__ . serialize([
+                $connection->getName(),
+                $connection->getDatabaseName(),
+                $this->getMorphClass(),
+                $this->getKey(),
+                $superAdminRole,
+                PermissionTeamContext::activeTeamId(),
+            ]),
+            [$this->getTable(), (new Site)->getTable()],
+            fn (): bool => $this->hasGlobalRole($superAdminRole),
+        );
     }
 
     /** Global account capabilities must be checked independently of the selected site. */
@@ -314,7 +300,7 @@ trait HasSitePermissions
      * Without site teams Spatie writes no site and treats a role held on one site as held already everywhere,
      * so the assignment is written here, as the Users screens do.
      */
-    private function storeRoleWithoutTeams(?int $siteId, string|Role $role): void
+    private function storeRoleWithoutTeams(?int $siteId, string|RoleContract $role): void
     {
         $role = $this->getStoredRole($role);
         $this->ensureModelSharesGuard($role);

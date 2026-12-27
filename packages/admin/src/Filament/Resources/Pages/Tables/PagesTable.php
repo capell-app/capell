@@ -18,6 +18,7 @@ use Capell\Admin\Enums\PageAttentionEnum;
 use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Filament\Actions\ForceDeleteAction;
 use Capell\Admin\Filament\Actions\ForceDeleteBulkAction;
+use Capell\Admin\Filament\Actions\Page\NewPageAction;
 use Capell\Admin\Filament\Actions\RestorePageAction;
 use Capell\Admin\Filament\Actions\RestorePageBulkAction;
 use Capell\Admin\Filament\Actions\Table\ReplicatePageAction;
@@ -152,6 +153,10 @@ class PagesTable implements TableConfigurator
 
                             UpdateBlueprintAction::run($blueprint, $data);
                         }),
+                    NewPageAction::make('addSubPage')
+                        ->pageResource(self::pageResourceOf($table))
+                        ->languageIdUsing(fn (HasTable $livewire): mixed => $livewire->getTableFilterState('filter')['language_id'] ?? null)
+                        ->underRecord(),
                     ReplicatePageAction::make(),
                     DeleteAction::make()
                         ->modalContent(fn (PageModel $record): Factory|View => view('capell-admin::components.record-deletion-impact', [
@@ -334,8 +339,10 @@ class PagesTable implements TableConfigurator
                 ->searchable(query: self::applyUrlSearch(...))
                 ->getStateUsing(self::getUrlColumnState(...))
                 ->toggleable(isToggledHiddenByDefault: true),
+            // On from the start where a site has a second language, so its owner finds what is missing.
             LanguagesColumn::make('translations.language')
-                ->hidden(self::hasOneLanguagePerSite(...)),
+                ->hidden(self::hasOneLanguagePerSite(...))
+                ->toggleable(),
             TextColumn::make('layout.name')
                 ->label(__('capell-admin::table.layout'))
                 ->sortable()
@@ -730,8 +737,10 @@ class PagesTable implements TableConfigurator
             $relations['parent'] = self::includeParentType(...);
         }
 
-        if (self::isTableColumnVisible($livewire, 'translations.language')) {
+        if (self::isTableColumnVisible($livewire, 'translations.language') && ! self::hasOneLanguagePerSite()) {
             $relations[] = 'translations.language';
+            // The languages of each page's own site, so the list can name the ones a page lacks.
+            $relations['site'] = static fn (BuilderContract $site): BuilderContract => self::includeTrashedSite($site)->with('languages');
         }
 
         if (self::isTableColumnVisible($livewire, 'creator.name')) {
@@ -1130,6 +1139,18 @@ class PagesTable implements TableConfigurator
     private static function totalSites(): int
     {
         return RequestReadMemo::remember(__METHOD__ . '|' . auth()->id(), static fn (): int => SiteLoader::getTotalSites());
+    }
+
+    /** @return class-string<PageResource> */
+    private static function pageResourceOf(Table $table): string
+    {
+        $livewire = $table->getLivewire();
+        $resource = $livewire instanceof ResourcePage ? $livewire::getResource() : null;
+
+        /** @var class-string<PageResource> $resource */
+        $resource = is_string($resource) && is_a($resource, PageResource::class, true) ? $resource : AdminSurfaceLookup::resource(ResourceEnum::Page);
+
+        return $resource;
     }
 
     private static function hasDeletedType(PageModel $record): bool

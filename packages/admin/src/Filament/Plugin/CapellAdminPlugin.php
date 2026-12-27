@@ -699,8 +699,9 @@ class CapellAdminPlugin implements Plugin
 
                 return $editor instanceof EditPage
                     ? view('capell-admin::filament.pages.page-editor-autosave', [
-                        'state' => $editor->headerState(),
-                        'draftDiffersFromSite' => $editor->draftDiffersFromSite(),
+                        'standing' => $editor->standing(),
+                        'preview' => $editor->previewBadge(),
+                        'hasPreview' => $editor->hasPreview(),
                     ])
                     : null;
             },

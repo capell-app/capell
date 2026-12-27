@@ -472,7 +472,6 @@
                 "DeletePageAction",
                 "FrontendResourceDiagnosticsHeaderAction",
                 "FrontendSourceMapHeaderAction",
-                "PreviewDraftPageHeaderAction",
                 "ReplicatePageAction",
                 "RestorePageAction",
                 "ReviewAiContentHeaderAction",
@@ -770,6 +769,16 @@
         {
             "repo": "current",
             "file": "packages/admin/src/Filament/Resources/InboundWebhookEvents/Tables/InboundWebhookEventsTable.php",
+            "actions": [
+                "Action"
+            ],
+            "reasons": [
+                "custom action maker"
+            ]
+        },
+        {
+            "repo": "current",
+            "file": "packages/admin/src/Filament/Components/Forms/TranslationsRepeater.php",
             "actions": [
                 "Action"
             ],

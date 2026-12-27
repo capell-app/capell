@@ -181,7 +181,7 @@
                                             {{ $isAllAction ? $addAllAction : null }}
 
                                             @foreach ($createItems as $createItem)
-                                                {{ $addAction->arguments(['language_id' => $createItem['id']])->grouped()->label($createItem['label'])->icon($getCreateItemIcon($createItem)) }}
+                                                {{ $addAction(['language_id' => $createItem['id']])->grouped()->label($createItem['label'])->icon($getCreateItemIcon($createItem)) }}
                                             @endforeach
                                         </x-filament::dropdown.list>
                                     </x-filament::dropdown>
@@ -220,6 +220,10 @@
                                             <li>{{ $missingField }}</li>
                                         @endforeach
                                     </ul>
+
+                                    @if ($tabAction = $getTabAction($itemKey))
+                                        <div class="mt-2">{{ $tabAction }}</div>
+                                    @endif
                                 </x-slot>
                             </x-filament::callout>
                         @endif
@@ -228,6 +232,24 @@
             @endif
 
             <div @class(['min-w-0 flex-1' => $isVertical])>
+                @if (($missingItems = $getMissingItems()) !== [])
+                    <div
+                        data-missing-languages
+                        @class([
+                            'mt-3 flex flex-wrap items-center gap-2',
+                            'px-6' => $isContained && ! $isCompact,
+                            'px-10' => $isContained && $isCompact,
+                        ])
+                    >
+                        <span class="text-sm text-gray-600 dark:text-gray-400">
+                            {{ __('capell-admin::translation_review.not_translated_yet') }}
+                        </span>
+                        @foreach ($missingItems as $missingItem)
+                            {{ $addAction(['language_id' => $missingItem['id']])->button()->outlined()->label($missingItem['label'])->icon($getCreateItemIcon($missingItem)) }}
+                        @endforeach
+                    </div>
+                @endif
+
                 @foreach ($items as $itemKey => $item)
                     @php
                         $id = $item->getLivewireKey() . '.panel';
@@ -268,6 +290,10 @@
                         'p-4' => $isContained && $isCompact,
                     ])
                         >
+                            @if ($isVertical && ($tabAction = $getTabAction($itemKey)))
+                                <div class="mb-4">{{ $tabAction }}</div>
+                            @endif
+
                             {{ $item }}
                         </div>
                     </div>
@@ -315,7 +341,7 @@
                         {{ $isAllAction ? $addAllAction : null }}
 
                         @foreach ($createItems as $createItem)
-                            {{ $addAction->arguments(['language_id' => $createItem['id']])->grouped()->label($createItem['label'])->icon($getCreateItemIcon($createItem)) }}
+                            {{ $addAction(['language_id' => $createItem['id']])->grouped()->label($createItem['label'])->icon($getCreateItemIcon($createItem)) }}
                         @endforeach
                     </x-filament::dropdown.list>
                 </x-filament::dropdown>

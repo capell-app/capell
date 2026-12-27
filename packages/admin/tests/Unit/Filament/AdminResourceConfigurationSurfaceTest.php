@@ -127,6 +127,10 @@ it('adds tagged page table extender bulk actions to the pages table toolbar', fu
 });
 
 it('eager loads page table relations used by visible row columns', function (): void {
+    // The Languages column is there only where a site has a second language.
+    $english = Language::factory()->english()->createOne();
+    Site::factory()->language($english)->withTranslations([$english, Language::factory()->french()->createOne()])->createOne();
+
     $livewire = new AdminResourceConfigurationPageTableLivewire;
     $method = new ReflectionMethod(PagesTable::class, 'getTableQuery');
 
@@ -228,7 +232,7 @@ it('builds the major admin resource forms with their expected persisted fields',
     expect(adminFormSurface(LanguageForm::class))->toContain('name', 'code', 'locale', 'default', 'status');
     expect(adminFormSurface(LayoutForm::class))->toContain('name', 'key', 'theme_id', 'status', 'default');
     expect(adminFormSurface(RedirectForm::class))->toContain('site_id', 'language_id', 'url', 'target_url', 'status_code', 'status');
-    expect(adminFormSurface(ThemeForm::class))->toContain('blueprint_id', 'name', 'key', 'status', 'primaryColor', 'accentColor', 'mainClass');
+    expect(adminFormSurface(ThemeForm::class))->toContain('blueprint_id', 'name', 'key', 'status', 'brand.primaryColor', 'brand.accentColor', 'mainClass');
     expect(adminFormSurface(FoundationThemeForm::class))->toContain('name', 'key', 'assets', 'assets_path');
     expect(adminFormSurface(UserForm::class))->toContain('name', 'email', 'password', 'roles');
 });

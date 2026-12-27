@@ -77,7 +77,10 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
      */
     public const string LAYOUT_SECTION_KEY_PREFIX = 'layout-section-';
 
-    /** Other extension tabs and Sub-pages show as sections of this tab. */
+    /** An extension tab with this key, for the menus a page is in, stays a tab of its own. */
+    public const string MENUS_TAB_KEY = 'page-menus';
+
+    /** The order, other extension tabs and Sub-pages show in this tab. */
     public const string ADVANCED_TAB_KEY = 'page-advanced';
 
     protected static ConfiguratorTypeEnumInterface $configuratorType = ConfiguratorTypeEnum::Page;
@@ -291,7 +294,6 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
                             SettingsSchema::nameField(),
                             ...SettingsSchema::pageContext($schema),
                             SettingsSchema::templateField($schema),
-                            SettingsSchema::orderField(),
                             SiteSelect::make(),
                             $this->featuredImageField($schema),
                             ...$this->resolvePageSidebarComponents($schema),
@@ -302,11 +304,12 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
     }
 
     /**
-     * The tabs below the page's content: Layout, SEO settings and Advanced. An
-     * extension's own Layout tab keeps its content and gains the layout select;
-     * an extension tab keyed with LAYOUT_SECTION_KEY_PREFIX becomes a section of
-     * Layout. Every other extension tab, then Sub-pages, becomes a
-     * section of Advanced, so the row never grows past these three.
+     * The tabs below the page's content: Layout, SEO settings, Menus when an
+     * extension fills it (MENUS_TAB_KEY), and Advanced. An extension's own Layout
+     * tab keeps its content and gains the layout select; an extension tab keyed
+     * with LAYOUT_SECTION_KEY_PREFIX becomes a section of Layout. Advanced starts
+     * with the page's order; every other extension tab, then Sub-pages, becomes a
+     * section of it, so the row never grows past these four.
      *
      * Each language's search and sharing fields open the SEO settings tab, and
      * follow the language chosen in the content above.
@@ -352,6 +355,7 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
 
         $layoutTab = null;
         $seoTabs = [];
+        $menusTabs = [];
         $layoutSections = [];
         $advancedSections = [];
 
@@ -368,6 +372,7 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
             match (true) {
                 $hasLayoutTab && ! $layoutTab instanceof Tab && $tab->getLabel() === $layoutLabel => $layoutTab = $tab,
                 $this->hasOwnKey($tab, self::SEO_SETTINGS_TAB_KEY) => $seoTabs[] = $this->withSearchAndSharing($tab, $searchAndSharing),
+                $this->hasOwnKey($tab, self::MENUS_TAB_KEY) => $menusTabs[] = $tab,
                 str_starts_with($this->ownKey($tab) ?? '', self::LAYOUT_SECTION_KEY_PREFIX) => $layoutSections[] = $this->tabAsSection($schema, $tab),
                 default => $advancedSections[] = $this->tabAsSection($schema, $tab),
             };
@@ -380,17 +385,20 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
             $layoutTab->schema([...(is_array($children) ? $children : []), ...$layoutSections]);
         }
 
-        $advancedSections = [...$advancedSections, ...$this->relationSections($schema)];
-
         return [
             $layoutTab,
             ...$seoTabs,
-            ...($advancedSections === [] ? [] : [
-                Tab::make(__('capell-admin::tab.advanced'))
-                    // Not inherited, as a Tab's default key is not, so the fields moved in keep their keys.
-                    ->key(self::ADVANCED_TAB_KEY, isInheritable: false)
-                    ->schema($advancedSections),
-            ]),
+            ...$menusTabs,
+            Tab::make(__('capell-admin::tab.advanced'))
+                // Not inherited, as a Tab's default key is not, so the fields moved in keep their keys.
+                ->key(self::ADVANCED_TAB_KEY, isInheritable: false)
+                ->schema([
+                    SettingsSchema::orderField()
+                        ->label(__('capell-admin::page_order.label'))
+                        ->helperText(__('capell-admin::page_order.helper')),
+                    ...$advancedSections,
+                    ...$this->relationSections($schema),
+                ]),
         ];
     }
 
@@ -518,9 +526,6 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
             'recordClass' => $record instanceof Model ? $record::class : Page::class,
             'currentContext' => $schema->getLivewire() instanceof EditPage
                 ? $schema->getLivewire()->scratchDraftContext
-                : null,
-            'restoreQuestion' => $schema->getLivewire() instanceof EditPage
-                ? $schema->getLivewire()->restoreQuestion()
                 : null,
         ]);
     }

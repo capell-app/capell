@@ -74,3 +74,35 @@ it('only lets a same-origin url become the revert link from the origin cookie', 
         ->toContain('reveal(variant, revert, sameOriginUrl(originUrl))')
         ->not->toContain('reveal(variant, revert, originUrl)');
 });
+
+it('names a language in the words of the sentence, and keeps a name that somebody chose', function (): void {
+    $german = new Language(['name' => 'German', 'code' => 'de', 'locale' => 'de_DE']);
+    $german->id = 1;
+
+    $english = new Language(['name' => 'English', 'code' => 'en', 'locale' => 'en_GB']);
+    $english->id = 2;
+
+    $french = new Language(['name' => 'Français', 'code' => 'fr', 'locale' => 'fr_FR']);
+    $french->id = 3;
+
+    $site = new Site;
+    $site->setRelation('siteDomains', new Collection(array_map(
+        static fn (Language $language): SiteDomain => new SiteDomain(['status' => true])->setRelation('language', $language),
+        [$german, $english, $french],
+    )));
+    resolve(FrontendState::class)->withSite($site)->withLanguage($german);
+    $this->mock(FrontendSettingsReaderInterface::class)
+        ->shouldReceive('visitorLanguageDetection')->andReturn(VisitorLanguageDetection::Banner);
+
+    $words = preg_replace('/\s+/', ' ', strip_tags(Blade::render('<x-capell::language-suggestion-banner />')));
+
+    expect($words)->toContain('Diese Seite gibt es auch auf Englisch.')
+        ->toContain('Auf Englisch ansehen')
+        ->toContain('Sie sehen diese Seite jetzt auf Deutsch.')
+        ->toContain('Diese Seite gibt es auch auf Français.')
+        ->toContain('This page is also available in German.')
+        // Nobody wrote the French sentence, so it is the English one, with the English name in it.
+        ->not->toContain('anglais')
+        ->not->toContain('auf English')
+        ->not->toContain('auf German');
+});

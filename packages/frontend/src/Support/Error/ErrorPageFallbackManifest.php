@@ -37,6 +37,12 @@ final class ErrorPageFallbackManifest
         return self::forHost($host, $status)['copy'];
     }
 
+    /** The language of the site that answers at an address, or null where none was stored. */
+    public static function locale(string $host, string $scheme, ?int $port, string $path): ?string
+    {
+        return self::nestedString(self::entry(self::manifest(), $host, $scheme, $port, $path), ['locale']);
+    }
+
     /**
      * Read the logo and copy from one coherent manifest snapshot.
      *

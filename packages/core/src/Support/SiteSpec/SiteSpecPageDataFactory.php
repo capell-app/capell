@@ -29,7 +29,7 @@ final class SiteSpecPageDataFactory
             'content_structure_override' => is_array($content) ? 'blocks' : null,
             'type_key' => $page->pageType,
             'layout_key' => $first ? 'home' : 'default',
-            'visible_from' => $public || $first ? now()->subDay()->toDateString() : PublishSentinel::draftValue()->toDateString(),
+            'visible_from' => $public || $first ? now() : PublishSentinel::draftValue()->toDateString(),
             'meta' => ! $public && $first
                 ? ['noindex' => true, 'robots' => 'noindex,nofollow']
                 : array_merge($page->meta, ['visibility' => $page->visibility, 'noindex' => ! $public], $public ? [] : ['robots' => 'noindex,nofollow']),

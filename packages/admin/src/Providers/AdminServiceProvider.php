@@ -8,6 +8,7 @@ use Capell\Admin\Actions\CreateDefaultPagesAction;
 use Capell\Admin\Actions\Media\StoreAdminUploadedFilesAction;
 use Capell\Admin\Actions\Media\ValidateAdminUploadStateAction;
 use Capell\Admin\Actions\Notifications\ResolveDefaultPackageOperationRecipientsAction;
+use Capell\Admin\Actions\Pages\TellPageDraftScheduleStoppedAction;
 use Capell\Admin\Actions\Users\ListAdminTranslationLocalesAction;
 use Capell\Admin\Console\Commands\CacheConfiguratorsCommand;
 use Capell\Admin\Console\Commands\CacheWidgetsCommand;
@@ -16,6 +17,7 @@ use Capell\Admin\Console\Commands\ClearConfiguratorsCacheCommand;
 use Capell\Admin\Console\Commands\ClearWidgetsCacheCommand;
 use Capell\Admin\Console\Commands\InstallCommand;
 use Capell\Admin\Console\Commands\PruneAdminUploadGrantsCommand;
+use Capell\Admin\Console\Commands\PublishDuePageDraftsCommand;
 use Capell\Admin\Console\Commands\PublishResourcesCommand;
 use Capell\Admin\Console\Commands\RefreshReportFindingsCommand;
 use Capell\Admin\Console\Commands\RepairComposerDriftCommand;
@@ -92,6 +94,7 @@ use Capell\Admin\Filament\Livewire\SuggestedRedirectsTable;
 use Capell\Admin\Filament\Pages\CapellDashboard;
 use Capell\Admin\Filament\Pages\Extensions\Tables\ExtensionsTable;
 use Capell\Admin\Filament\Pages\ExtensionsPage;
+use Capell\Admin\Filament\Pages\ReportProblemPage;
 use Capell\Admin\Filament\Pages\Reports\AccessibilityReadinessReport;
 use Capell\Admin\Filament\Pages\Reports\DemoInstallHealthReport;
 use Capell\Admin\Filament\Pages\Reports\PackageReadinessReport;
@@ -242,6 +245,7 @@ use Capell\Admin\Support\Diagnostics\RegisteredChecksSiteHealthReportExtender;
 use Capell\Admin\Support\Diagnostics\RegistryInspector;
 use Capell\Admin\Support\Diagnostics\ServerSettingsSiteHealthReportExtender;
 use Capell\Admin\Support\Editor\StoredHtml\TypedText;
+use Capell\Admin\Support\Editor\TinyMceFiles;
 use Capell\Admin\Support\Embedded\CapellScreen;
 use Capell\Admin\Support\Enums\CoreEnumPresentationContributor;
 use Capell\Admin\Support\Enums\EnumPresentationRegistry;
@@ -291,6 +295,7 @@ use Capell\Admin\Support\Notifications\NotificationBell;
 use Capell\Admin\Support\PageDrafts\PageFormDraftPart;
 use Capell\Admin\Support\Pages\DefaultPageTableStatusResolver;
 use Capell\Admin\Support\Pages\NarrowScreen;
+use Capell\Admin\Support\Pages\PageOpeningPreference;
 use Capell\Admin\Support\Pages\PageUrlRewritePromptState;
 use Capell\Admin\Support\Pages\ResourcePageViewRegistry;
 use Capell\Admin\Support\PaletteRequestState;
@@ -341,6 +346,7 @@ use Capell\Core\Enums\PageTypeEnum;
 use Capell\Core\Events\DatabaseSchemaChanged;
 use Capell\Core\Events\InstalledRuntimeRefreshed;
 use Capell\Core\Events\InstallUserCreated;
+use Capell\Core\Events\PageDraftScheduleStopped;
 use Capell\Core\Events\PageUrlsRewritten;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\BlockTemplate;
@@ -362,12 +368,14 @@ use Capell\Core\Support\Extensions\ExtensionContributionReceiptContext;
 use Capell\Core\Support\Extensions\ExtensionContributionReceiptRegistry;
 use Capell\Core\Support\Extensions\ExtensionOrderingAudit;
 use Capell\Core\Support\Extensions\ExtensionPosition;
+use Capell\Core\Support\Install\ApplicationInstallation;
 use Capell\Core\Support\Install\FilamentThemeViteConfig;
 use Capell\Core\Support\Packages\AbstractPackageServiceProvider;
 use Capell\Core\Support\Packages\InstalledRuntimeLifecycle;
 use Capell\Core\Support\Packages\PackageSurfaceRegistrar;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Capell\Core\Support\Redirects\PageUrlRedirectUrlRecorder;
+use Capell\Core\Support\Scheduling\RunScheduledCommandInProcess;
 use Capell\Core\Support\Settings\SettingsGroupMetadata;
 use Capell\Core\ThemeStudio\Settings\ThemeStudioSettings;
 use Closure;
@@ -496,6 +504,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
                 InstallCommand::class,
                 PublishResourcesCommand::class,
                 PruneAdminUploadGrantsCommand::class,
+                PublishDuePageDraftsCommand::class,
                 RefreshReportFindingsCommand::class,
                 UserAccessCommand::class,
                 RepairComposerDriftCommand::class,
@@ -553,7 +562,9 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
 
         // Shield may register before or after this provider, and its config merge only fills missing
         // keys, so Capell's panel user default is settled once every provider has registered.
-        $applyShieldDefault = static fn (): bool => resolve(ShieldPanelUserDefault::class)->apply(config_path('filament-shield.php'));
+        $applyShieldDefault = fn () => $this->app->make(ApplicationInstallation::class)->whenInstalled(static function (): void {
+            resolve(ShieldPanelUserDefault::class)->apply(config_path('filament-shield.php'));
+        });
         if ($this->app->isBooted()) {
             $applyShieldDefault();
         } else {
@@ -563,10 +574,15 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         // Native make() and legacy factories use the container too. The native
         // original-path fallback reads model attributes before its allow callback,
         // which fails for virtual/nested fields. Share our persisted-data resolver.
-        $this->app->bindIf(FileUpload::class, AdminFileUpload::class);
+        // Until Capell is installed, an upload field of the application's is the native one.
+        $this->app->bindIf(FileUpload::class, static fn (Application $app, array $parameters): FileUpload => $app->make(ApplicationInstallation::class)->isInstalled()
+            ? $app->make(AdminFileUpload::class, $parameters)
+            : new FileUpload(...$parameters));
         $this->app->bind(RoleTemplatePermissions::class, AdminRoleTemplatePermissions::class);
         $this->app->scoped(EmbeddedExtensionPermissions::class);
-        $this->app->bindIf(SpatieMediaLibraryFileUpload::class, AdminSpatieMediaLibraryFileUpload::class);
+        $this->app->bindIf(SpatieMediaLibraryFileUpload::class, static fn (Application $app, array $parameters): SpatieMediaLibraryFileUpload => $app->make(ApplicationInstallation::class)->isInstalled()
+            ? $app->make(AdminSpatieMediaLibraryFileUpload::class, $parameters)
+            : new SpatieMediaLibraryFileUpload(...$parameters));
 
         // A signed-in person who hits a screen their role lacks, or a deleted record, stays inside the admin.
         $this->callAfterResolving(ExceptionHandler::class, static function (ExceptionHandler $handler): void {
@@ -576,8 +592,8 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         });
 
         // Every impersonation button asks Capell's rule and the application's, and so does the switch of session
-        // behind it. A manager of the application's own is left in place.
-        $this->app->bind(Impersonate::class, static fn (Application $app, array $parameters): Impersonate => InstallMode::isEmbedded()
+        // behind it. A manager of the application's own is left in place, and nothing asks before the install.
+        $this->app->bind(Impersonate::class, static fn (Application $app, array $parameters): Impersonate => InstallMode::isEmbedded() || ! $app->make(ApplicationInstallation::class)->isInstalled()
             ? new Impersonate(...$parameters)
             : new ImpersonateAction(...$parameters));
         $this->app->extend(ImpersonateManager::class, static fn (ImpersonateManager $manager): ImpersonateManager => $manager::class === ImpersonateManager::class
@@ -732,6 +748,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         $this->app->scoped(AdminWorkspaceNavigator::class);
         $this->app->scoped(PageUrlRewritePromptState::class);
         $this->app->scoped(UserMenuItemResolver::class);
+        $this->app->scoped(PageOpeningPreference::class);
         $this->app->singleton(OverviewStatRegistry::class);
         $this->app->singleton(AdminBridgeRegistry::class);
         $this->app->singleton(AdminBridgeRegistrar::class);
@@ -948,6 +965,11 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
 
         BaseFileUpload::configureUsing(
             static function (BaseFileUpload $upload): void {
+                // Until Capell is installed, every upload field is the application's own.
+                if (! resolve(ApplicationInstallation::class)->isInstalled()) {
+                    return;
+                }
+
                 if (! $upload instanceof SpatieMediaLibraryFileUpload) {
                     $upload->beforeStateDehydrated(static function (BaseFileUpload $component): void {
                         StoreAdminUploadedFilesAction::run($component);
@@ -998,7 +1020,11 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
             AlpineComponent::make('capell-keyboard-shortcuts', $publishDirectory . '/build/js/components/keyboard-shortcuts.js'),
             AlpineComponent::make('capell-content-lock-heartbeat', $publishDirectory . '/build/js/components/content-lock-heartbeat.js'),
             AlpineComponent::make('capell-media-drop-upload', $publishDirectory . '/build/js/components/media-drop-upload.js'),
+            AlpineComponent::make('text-box', $publishDirectory . '/build/js/components/text-box.js'),
+            ...TinyMceFiles::assets(),
         ], package: 'capell-admin');
+
+        $this->app->booted(TinyMceFiles::loadOnlyWithTheBox(...));
 
         FilamentAsset::register([
             Css::make(
@@ -1333,6 +1359,10 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         config()->push('filament-shield.pages.exclude', SettingsListPage::class);
         CapellAdmin::contributeToAdminSurface(AdminSurfaceContributionData::page(SettingsListPage::class));
 
+        // Whoever may open Site health for every site may use it, so it has no permission of its own either.
+        config()->push('filament-shield.pages.exclude', ReportProblemPage::class);
+        CapellAdmin::contributeToAdminSurface(AdminSurfaceContributionData::page(ReportProblemPage::class));
+
         return $this->registerAdminSurfaceCases(
             PageEnum::cases(),
             static fn (PageEnum $pageEnum): AdminSurfaceContributionData => AdminSurfaceContributionData::page($pageEnum->value),
@@ -1598,6 +1628,16 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
             group: 'help',
         );
 
+        CapellAdmin::registerUserMenuItem(
+            key: 'report-problem',
+            label: static fn (): string => (string) __('capell-admin::report_problem.menu_item'),
+            icon: Heroicon::OutlinedExclamationTriangle,
+            url: static fn (): string => ReportProblemPage::getUrl(),
+            visible: static fn (): bool => ReportProblemPage::canAccess(),
+            sort: 920,
+            group: 'help',
+        );
+
         return $this;
     }
 
@@ -1790,6 +1830,11 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
     {
         Event::listen(MediaHasBeenAddedEvent::class, static fn (MediaHasBeenAddedEvent $event) => resolve(FilesOfOneSave::class)->storedMedia($event->media));
         Event::listen(PageUrlsRewritten::class, [RememberPageUrlRewriteForPrompt::class, 'handle']);
+        Event::listen(PageDraftScheduleStopped::class, static fn (PageDraftScheduleStopped $event) => TellPageDraftScheduleStoppedAction::run(
+            $event->record,
+            $event->scheduledBy,
+            (string) __('capell-admin::page_saving.schedule_stopped_edited', ['name' => data_get($event->changedBy, 'name') ?: __('capell-admin::page_saving.someone')]),
+        ));
 
         return $this;
     }
@@ -1994,6 +2039,11 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
     private function registerContentRetentionSchedule(): self
     {
         $this->registerSchedule(function (Schedule $schedule): void {
+            RunScheduledCommandInProcess::schedule($schedule, 'capell:publish-due-page-drafts')
+                ->everyMinute()
+                ->withoutOverlapping(5)
+                ->onOneServer();
+
             $schedule->command('capell:admin-prune-upload-grants')
                 ->hourly()
                 ->withoutOverlapping()

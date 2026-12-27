@@ -6,6 +6,7 @@ namespace Capell\Admin\Filament\Actions\Page;
 
 use Capell\Admin\Actions\Pages\BuildPageFrontendResourceDiagnosticsAction;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
+use Capell\Core\Support\Permissions\DeveloperTools;
 use Filament\Actions\Action;
 use Filament\Support\Enums\Width;
 use Illuminate\Contracts\View\View;
@@ -21,6 +22,7 @@ final class FrontendResourceDiagnosticsHeaderAction extends Action
             ->icon('heroicon-o-circle-stack')
             ->tooltip(__('capell-admin::generic.frontend_resource_diagnostics_description'))
             ->color('gray')
+            ->visible(fn (): bool => DeveloperTools::shownTo(auth()->user()))
             ->slideOver()
             ->modalWidth(Width::ScreenLarge)
             ->modalHeading(__('capell-admin::generic.frontend_resource_diagnostics'))

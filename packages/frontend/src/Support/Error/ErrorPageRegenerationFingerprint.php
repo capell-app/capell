@@ -46,7 +46,7 @@ final readonly class ErrorPageRegenerationFingerprint
         $siteId = (int) $site->getKey();
 
         return hash('sha256', (string) json_encode([
-            'artifact_version' => 2,
+            'artifact_version' => 3,
             'site' => Site::query()
                 ->whereKey($siteId)
                 ->toBase()

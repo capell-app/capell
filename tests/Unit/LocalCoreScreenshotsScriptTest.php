@@ -24,6 +24,8 @@ if (($argv[1] ?? '') === 'vendor/bin/testbench' && ($argv[2] ?? '') === 'capell:
         'options' => $options,
         'database' => getenv('DB_DATABASE'),
         'connection' => getenv('DB_CONNECTION'),
+        'url' => getenv('DB_URL'),
+        'environment' => getenv('APP_ENV'),
     ], JSON_THROW_ON_ERROR));
 }
 CAPTURE);
@@ -40,6 +42,10 @@ BINARY);
             'PATH' => $fixture->root . '/bin' . PATH_SEPARATOR . getenv('PATH'),
             'FIXTURE_PHP' => PHP_BINARY,
             'FIXTURE_CAPTURE' => $fixture->root . '/capture.php',
+            // The caller's own environment name must not reach the install.
+            'APP_ENV' => 'production',
+            // Nor may the caller's own database: Laravel lets DB_URL win over DB_CONNECTION and DB_DATABASE.
+            'DB_URL' => 'mysql://root@127.0.0.1/somebodys_site',
         ]);
         // Hang ceiling only: a busy host must slow this down, never fail it.
         $process->setTimeout(300);
@@ -48,7 +54,13 @@ BINARY);
         $install = json_decode(file_get_contents($fixture->root . '/install.json'), true, flags: JSON_THROW_ON_ERROR);
         expect($install['options'])->not->toHaveKey('--package-mode')
             ->and($install['options']['--theme'])->toBe('none')
+            // capell:install refuses --force in production, so the disposable workbench is prepared as a local application.
+            ->and($install['options'])->toHaveKey('--force')
+            ->and($install['environment'])->toBe('local')
+            // Without named packages the installer downloads the default site type's packages into this checkout.
+            ->and($install['options']['--packages'] ?? null)->toBe('capell-app/admin,capell-app/frontend,capell-app/marketplace')
             ->and($install['connection'])->toBe('sqlite')
+            ->and($install['url'])->toBe('')
             ->and($install['database'])->toBe($fixture->root . '/workbench/database/screenshots.sqlite')
             ->and(file_get_contents($fixture->root . '/workbench/database/migrations/0001_create_users_table.php'))->toBe('owned migration');
     } finally {

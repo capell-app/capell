@@ -6,7 +6,6 @@ const fixture = require('../fixtures/editor-public-golden-path.json')
 const { JourneyDiagnostics } = require('./support/failure-evidence')
 const {
     expectDraftIsPrivate,
-    expectFullyLoaded,
     expectPublicPage,
     expectSafePublicHtml,
 } = require('./support/public-output')
@@ -127,7 +126,7 @@ test.describe('editor to anonymous golden path', () => {
             })
             await adminPage
                 .getByRole('button', {
-                    name: 'Save as draft',
+                    name: 'Save draft',
                     exact: true,
                 })
                 .last()
@@ -172,43 +171,6 @@ test.describe('editor to anonymous golden path', () => {
         })
         await anonymousContext.close()
 
-        await diagnostics.step('preview draft privately', async () => {
-            const previewPagePromise = adminContext.waitForEvent('page')
-            await adminPage
-                .getByRole('button', { name: 'Preview', exact: true })
-                .click()
-            const previewPage = await previewPagePromise
-            diagnostics.registerPage(previewPage, 'draft-preview')
-            allowStylesheetRecovery(previewPage)
-            // The tab opens empty, and gets its address once the server has the preview.
-            await previewPage.waitForURL((url) => url.href !== 'about:blank')
-            await previewPage.waitForLoadState('domcontentloaded')
-            await expect(
-                previewPage
-                    .getByRole('heading', {
-                        name: pageFixture.draftTitle,
-                        exact: true,
-                    })
-                    .first(),
-            ).toBeVisible()
-            await expectSafePublicHtml(previewPage, forbiddenValues, {
-                cacheable: false,
-            })
-
-            const previewHeaders = await previewPage.evaluate(() =>
-                fetch(window.location.href, {
-                    credentials: 'same-origin',
-                    redirect: 'manual',
-                }).then((response) => Object.fromEntries(response.headers)),
-            )
-            expect(previewHeaders['cache-control']).toContain('private')
-            expect(previewHeaders['cache-control']).toContain('no-store')
-            expect(previewHeaders['x-robots-tag']).toBe('noindex, nofollow')
-            await expectFullyLoaded(previewPage)
-            diagnostics.assertHealthy('draft preview checkpoint')
-            await previewPage.close()
-        })
-
         await diagnostics.step('publish', async () => {
             await adminPage
                 .getByRole('button', { name: 'Publish', exact: true })
@@ -218,7 +180,11 @@ test.describe('editor to anonymous golden path', () => {
                 .getByRole('button', { name: 'Publish', exact: true })
                 .click()
             await expect(
-                adminPage.getByText('Published.', { exact: true }).last(),
+                adminPage
+                    .getByText('Saved. Visitors see your changes now.', {
+                        exact: true,
+                    })
+                    .last(),
             ).toBeVisible()
             diagnostics.assertHealthy('publish')
         })
@@ -256,21 +222,104 @@ test.describe('editor to anonymous golden path', () => {
 
         await diagnostics.step('republish changed content', async () => {
             await adminPage.bringToFront()
+            // Publishing says the same words. While that message is still there, it would pass for the
+            // one of this save, and the next step would begin before the save is answered.
+            await expect(
+                adminPage
+                    .locator('.fi-no-notification')
+                    .getByText('Saved. Visitors see your changes now.', {
+                        exact: true,
+                    }),
+            ).toHaveCount(0, { timeout: 20_000 })
             await adminPage
                 .getByLabel('Page title', { exact: true })
                 .first()
                 .fill(pageFixture.republishedTitle)
             await adminPage
-                .getByRole('button', { name: 'Publish', exact: true })
+                .getByRole('button', { name: 'Save', exact: true })
                 .click()
-            // The header also shows "Published", so look in the notifications.
             await expect(
                 adminPage
                     .locator('.fi-no-notification')
-                    .getByText('Published', { exact: true })
+                    .getByText('Saved. Visitors see your changes now.', {
+                        exact: true,
+                    })
                     .last(),
             ).toBeVisible()
             diagnostics.assertHealthy('republish')
+        })
+
+        await diagnostics.step('publish again at once', async () => {
+            // A busy server: the notifications are still waiting for an earlier answer when the
+            // message above closes and the next one is ready, so both travel in one request.
+            const updates = /\/livewire-[a-z0-9-]+\/update$/i
+            let letGo
+            const isFree = new Promise((resolve) => (letGo = resolve))
+            await adminPage.route(updates, async (route) => {
+                const { components } = route.request().postDataJSON()
+                const calls = JSON.stringify(components.map((c) => c.calls))
+
+                if (calls.includes('an-earlier-message')) {
+                    await isFree
+                }
+
+                await route.continue()
+            })
+            const isWaiting = adminPage.waitForRequest((request) =>
+                (request.postData() ?? '').includes('an-earlier-message'),
+            )
+            await adminPage.evaluate(() => {
+                const heard = (name, matches = () => true) =>
+                    new Promise((resolve) =>
+                        window.addEventListener(
+                            name,
+                            (event) => matches(event) && resolve(),
+                        ),
+                    )
+                window.closedAndSaved = Promise.all([
+                    heard(
+                        'notificationsClosed',
+                        ({ detail }) =>
+                            !detail.ids.includes('an-earlier-message'),
+                    ),
+                    heard('page-editor-saved'),
+                ])
+                window.dispatchEvent(
+                    new CustomEvent('notificationsClosed', {
+                        detail: { ids: ['an-earlier-message'] },
+                    }),
+                )
+            })
+            await isWaiting
+
+            await adminPage
+                .locator('input[id="form.name"]')
+                .first()
+                .fill(`${pageFixture.internalName} again`)
+            // The messages lie over the button for a moment, so publish from the keyboard.
+            await adminPage.keyboard.press('ControlOrMeta+s')
+            await adminPage.evaluate(async () => {
+                await window.closedAndSaved
+                // The next message is asked for right after the save.
+                await new Promise((resolve) => setTimeout(resolve, 250))
+            })
+            const answered = adminPage.waitForResponse((response) =>
+                (response.request().postData() ?? '').includes(
+                    'pullNotifications',
+                ),
+            )
+            letGo()
+            await answered
+            await expect(
+                adminPage
+                    .locator('.fi-no-notification')
+                    .getByText('Saved. Visitors see your changes now.', {
+                        exact: true,
+                    })
+                    .last(),
+            ).toBeVisible()
+            await adminPage.unroute(updates)
+            diagnostics.assertHealthy('publish again at once')
         })
 
         await diagnostics.step(

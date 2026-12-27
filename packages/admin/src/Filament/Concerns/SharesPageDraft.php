@@ -20,21 +20,19 @@ use Capell\Core\Models\PageDraft;
 use Capell\Core\Support\PageDrafts\PageDraftParts;
 use Capell\Core\Support\Publishing\PageReviewGuard;
 use Filament\Notifications\Notification;
-use Filament\Schemas\Components\Callout;
 use Filament\Support\Components\Attributes\Unexposed;
 use Filament\Support\Exceptions\Halt;
-use Filament\Support\Icons\Heroicon;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Auth\User;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Locked;
 
 /**
- * Keeps the page form in the page's one draft, which it shares with everybody who may publish the page and with
- * the page's other editors. Somebody whose changes need a review keeps their own words instead, and so does
- * somebody whose colleague saved the draft first: nobody's words are written over.
+ * Opens the page form on the page's one draft, which everybody who may edit the page shares, and saves it there when
+ * somebody presses Save draft. What is typed and not saved is never put in it: that stays with whoever typed it.
  */
 trait SharesPageDraft
 {
@@ -58,9 +56,17 @@ trait SharesPageDraft
     #[Locked]
     public string $refusedSave = 'save';
 
-    /** Whether the form shows a draft that was there when it opened, rather than what is typed in it now. */
+    /**
+     * What changed on the live page since the draft in this form was started, and nobody has chosen to replace yet.
+     *
+     * @var array<string, string>
+     */
     #[Locked]
-    public bool $openedOnPageDraft = false;
+    public array $liveChangesSinceDraft = [];
+
+    /** Set when this form cannot take the page's draft, such as after the page got another kind of content. */
+    #[Locked]
+    public bool $cannotShowDraft = false;
 
     /** @var list<string> */
     private array $acceptedLiveChanges = [];
@@ -73,22 +79,16 @@ trait SharesPageDraft
     #[Unexposed]
     public function writeDraftToPage(): void
     {
-        $refusal = $this->whyDraftCannotBeWritten();
-        throw_if($refusal !== null, PageDraftNotPublishedException::class, (string) $refusal);
+        $lock = $this->conflictingContentLock();
 
-        $kept = $this->ownAutosave();
-
-        // Whoever publishes has seen what changed since, so the older words go in without the question.
-        if ($this->autosaveIsStale) {
-            $this->autosaveIsStale = false;
-            throw_unless($kept !== null && $this->applyOwnAutosave($kept), PageDraftNotPublishedException::class, (string) __('capell-admin::page_drafts.form_not_ready'));
-        }
-
-        throw_if(
-            $this->saveChangesAddresses() && PageReviewGuard::requiresReviewIncludingDescendants($this->currentUser(), $this->record),
-            PageDraftNotPublishedException::class,
-            (string) __('capell-admin::message.page_address_needs_review'),
-        );
+        $refusal = match (true) {
+            $lock->isBlocked() && ! $this->goesLiveByItself() => __('capell-admin::message.content_lock_not_saved', ['name' => ResolveContentLockHolderNameAction::run($lock->owner())]),
+            $this->editsNeedReview() => __('capell-admin::message.page_changes_need_review'),
+            $this->cannotShowDraft => __('capell-admin::page_drafts.form_not_ready'),
+            $this->saveChangesAddresses() && PageReviewGuard::requiresReviewIncludingDescendants($this->currentUser(), $this->record) => __('capell-admin::message.page_address_needs_review'),
+            default => null,
+        };
+        throw_if($refusal !== null, PageDraftNotPublishedException::class, is_string($refusal) ? $refusal : '');
 
         $this->wasSavedInThisRequest = false;
         parent::save(shouldRedirect: false, shouldSendSavedNotification: false);
@@ -96,73 +96,116 @@ trait SharesPageDraft
         throw_unless($this->wasSavedInThisRequest, PageDraftNotPublishedException::class, (string) __('capell-admin::page_drafts.form_not_ready'));
     }
 
-    /** Asked before this person's kept words take the place of the ones in the form. */
-    #[Unexposed]
-    public function restoreQuestion(): string
-    {
-        $colleagues = $this->colleaguesInPageDraft();
-
-        return $colleagues === []
-            ? (string) __('capell-admin::scratch_drafts.restore_confirm')
-            : $this->askAboutColleagues('restore', $colleagues) . ' ' . __('capell-admin::page_drafts.restore_question');
-    }
-
     /** Whether what this form saves goes to the page itself: not to a staged copy, and not to a review. */
     protected function publishesPageDraft(): bool
     {
-        return ! $this->isTrashedRecord() && ! $this->isWorkspaceRow() && ! $this->editsNeedReview() && auth()->user() instanceof User;
+        return $this->usesPageDraft() && ! $this->editsNeedReview();
     }
 
-    /** Whether this form is kept in the shared draft, and not in this person's own words. */
+    /** Whether this form opens on the page's draft: not for a staged copy, nor for changes that are held in one. */
     protected function usesPageDraft(): bool
     {
-        return $this->scratchDraftContext === self::PAGE_DRAFT_CONTEXT && ! $this->openedForReading && $this->publishesPageDraft();
+        return ! $this->isTrashedRecord() && ! $this->isWorkspaceRow() && ! $this->stagesEdits() && auth()->user() instanceof User;
+    }
+
+    /** Whether Save draft leaves the page as it is, because visitors see it or will. */
+    protected function keepsDraftBesidePage(): bool
+    {
+        return $this->usesPageDraft()
+            && ($this->hasVisibilityState(PublishVisibilityStateEnum::published) || $this->editsNeedReview());
+    }
+
+    /** Whether the draft being published now goes live at its date, with nobody at the screen. */
+    protected function goesLiveByItself(): bool
+    {
+        return resolve(PageDraftParts::class)->publishing()?->isDue() === true;
     }
 
     protected function openPageDraft(): void
     {
-        if (! $this->publishesPageDraft()) {
+        if (! $this->usesPageDraft()) {
             return;
         }
 
-        $this->scratchDraftContext = self::PAGE_DRAFT_CONTEXT;
-        $this->showPageDraft(PageDraft::of($this->record));
-        $this->openedOnPageDraft = $this->shownPageDraft instanceof PageDraft;
-    }
+        $draft = PageDraft::of($this->record);
+        $form = KeptPageForm::shared($draft);
+        $this->showPageDraft($draft);
 
-    /**
-     * Keeps the form in the page's draft, or takes it out with null.
-     *
-     * @param  array<string, mixed>|null  $form
-     *
-     * @throws PageDraftSavedMeanwhileException when somebody saved other words in the draft
-     */
-    protected function savePageDraft(?array $form): void
-    {
-        /** @var User $actor */
-        $actor = auth()->user();
-
-        try {
-            $draft = $this->storeInPageDraft($actor, $form, $this->pageDraftRevision);
-        } catch (PageDraftSavedMeanwhileException $pageDraftSavedMeanwhileException) {
-            $newer = $this->hashOfForm($pageDraftSavedMeanwhileException->draft);
-            // When its words were published there is nothing left that these could replace. They remember which page they
-            // were typed on, so whoever opens them is asked about the newer one. A draft that was dropped stays dropped.
-            $wasPublished = $newer === null && $this->savesSinceOpen() !== [];
-            throw_if($newer !== $this->pageDraftFormHash && ! $wasPublished, $pageDraftSavedMeanwhileException);
-
-            $draft = $this->storeInPageDraft($actor, $form, $pageDraftSavedMeanwhileException->draft?->revision);
+        if (! $draft instanceof PageDraft || ! $form instanceof KeptPageForm) {
+            return;
         }
 
-        $this->replacesColleaguesWords = false;
-        $this->showPageDraft($draft);
-        $this->rememberWhereWordsAre();
+        $this->cannotShowDraft = ! $this->showKeptForm($form);
+        $this->liveChangesSinceDraft = $this->changedSinceDraft($draft);
     }
 
-    /** Words that were kept beside the draft are in the form now: whoever wrote in the draft must not lose theirs to them. */
+    /** Saves the form in the page's draft, where everybody who may edit the page finds it. The live page stays as it is. */
+    protected function keepFormInPageDraft(): bool
+    {
+        if ($this->isFormRefused(reviews: false) || ! $this->hasEveryUpload()) {
+            return false;
+        }
+
+        try {
+            $this->runInRecordContext(function (): void {
+                $kept = KeptPageForm::shared($this->pageDraft())->payload ?? [];
+                $this->savePageDraft([
+                    ...$this->formToKeep(),
+                    // It still replaces what somebody changed on the live page, so whoever publishes it is asked.
+                    ...($this->liveChangesSinceDraft === [] ? [] : Arr::only($kept, [PageFormDraftPart::VERSION_KEY, PageFormDraftPart::SAVED_AT_KEY])),
+                ]);
+                $this->discardEditorScratchDraft();
+            });
+        } catch (PageDraftSavedMeanwhileException $pageDraftSavedMeanwhileException) {
+            $this->keepWords();
+            $this->tellWhoChangedTheDraft($pageDraftSavedMeanwhileException->draft);
+
+            return false;
+        }
+
+        $this->notifyEditorSaved();
+
+        return true;
+    }
+
+    /** The form took words that began on another draft: whoever wrote in this one must not lose theirs to them. */
     protected function restoresOverPageDraft(): void
     {
         $this->replacesColleaguesWords = $this->usesPageDraft() && KeptPageForm::colleaguesOf($this->pageDraft(), auth()->id()) !== [];
+    }
+
+    /** After a change to the page itself in this tab, such as its dates, the draft goes on from the page as it is now. */
+    protected function catchUpPageDraft(): void
+    {
+        if (! $this->usesPageDraft() || $this->liveChangesSinceDraft !== [] || $this->pageDraftRevision === null) {
+            return;
+        }
+
+        $this->withAutosavesLocked(function (): void {
+            $draft = PageDraft::of($this->record, lock: true);
+            $form = $draft?->part(PageFormDraftPart::KEY);
+
+            if ($form === null || $draft?->revision !== $this->pageDraftRevision) {
+                return;
+            }
+
+            $base = Arr::only($this->autosaveBase(), [PageFormDraftPart::VERSION_KEY, PageFormDraftPart::SAVED_AT_KEY]);
+            $draft->forceFill(['parts' => [...$draft->parts ?? [], PageFormDraftPart::KEY => [...$form, ...$base]]])->save();
+            $this->showPageDraft($draft);
+        });
+    }
+
+    protected function showPageDraft(?PageDraft $draft): void
+    {
+        $this->shownPageDraft = $draft;
+        $this->hasLookedForPageDraft = true;
+        $this->pageDraftRevision = $draft?->revision;
+        $this->pageDraftFormHash = $this->hashOfForm($draft);
+
+        if (! $draft instanceof PageDraft) {
+            $this->liveChangesSinceDraft = [];
+            $this->cannotShowDraft = false;
+        }
     }
 
     /**
@@ -176,6 +219,15 @@ trait SharesPageDraft
         $actor = auth()->user();
         $accepted = $this->acceptedLiveChanges;
         $this->acceptedLiveChanges = [];
+        $unseen = array_diff_key($this->liveChangesSinceDraft, array_flip($accepted));
+
+        if ($unseen !== []) {
+            $this->keepWords();
+            $this->askAboutLiveChanges($unseen, $save);
+
+            return false;
+        }
+
         $form = $this->data;
         $this->wasGoingLive = $makesVisible || $this->hasVisibilityState(PublishVisibilityStateEnum::published);
 
@@ -184,7 +236,6 @@ trait SharesPageDraft
                 // A page that moves takes its turn in the page tree before anything locks the page itself.
                 $this->lockStored();
                 $this->giveReplacedWordsBack(PageDraft::of($this->record, lock: true));
-                $this->setAsideOwnDraft(isPublishing: true);
 
                 PublishPageDraftAction::run(
                     $this->record,
@@ -206,8 +257,10 @@ trait SharesPageDraft
             $this->record->refresh();
             $this->wasSavedInThisRequest = false;
 
+            $this->keepWords();
+
             match (true) {
-                $exception instanceof PageDraftSavedMeanwhileException => $this->keepWordsNextToDraft($exception->draft),
+                $exception instanceof PageDraftSavedMeanwhileException => $this->tellWhoChangedTheDraft($exception->draft),
                 $exception instanceof PageDraftNotPublishedException => $this->tellWhyNothingWasPublished($exception, $save),
                 default => Notification::make('page-publish-not-allowed')->warning()->title($exception->getMessage())->send(),
             };
@@ -226,7 +279,10 @@ trait SharesPageDraft
                 $this->keepWords();
             }
 
-            Notification::make('page-save-undone')
+            $messageId = 'page-save-undone-' . Str::uuid();
+            $this->rememberNotSaved('page-save-undone', $messageId);
+
+            Notification::make($messageId)
                 ->warning()
                 ->title(__('capell-admin::message.save_undone'))
                 ->body(__('capell-admin::message.save_undone_body'))
@@ -268,78 +324,6 @@ trait SharesPageDraft
         return true;
     }
 
-    /** Drops what the form keeps in the draft, and leaves what other editors of the page keep in it. */
-    protected function takeFormOutOfPageDraft(): void
-    {
-        try {
-            $this->withAutosavesLocked(function (): void {
-                $this->setAsideOwnDraft();
-                $this->giveWordsBack(PageDraft::of($this->record, lock: true));
-                $this->savePageDraft(null);
-            });
-        } catch (PageDraftSavedMeanwhileException $pageDraftSavedMeanwhileException) {
-            $this->tellWhoChangedTheDraft($pageDraftSavedMeanwhileException->draft);
-        }
-    }
-
-    /**
-     * All tabs share the draft. Words that another tab of this person was told are kept, because its save was refused,
-     * move out of the way of this tab's to their own words, and the editor offers to restore them. When this tab
-     * publishes, that goes for all words of another tab: they are neither published unseen nor in the way.
-     */
-    protected function setAsideOwnDraft(bool $isPublishing = false): void
-    {
-        if (! $this->usesPageDraft() && ! $isPublishing) {
-            return;
-        }
-
-        $this->withAutosavesLocked(function () use ($isPublishing): void {
-            $draft = PageDraft::of($this->record, lock: true);
-            $form = KeptPageForm::shared($draft);
-            $tab = $form?->payload[self::AUTOSAVE_REFUSED_KEY] ?? ($isPublishing ? $form?->tab() : null);
-
-            // This tab may have opened with those words itself; then they are its own.
-            if (! $draft instanceof PageDraft || ! $form instanceof KeptPageForm || ! is_string($tab) || $form->revision === $this->pageDraftFormHash || KeptPageForm::colleaguesOf($draft, auth()->id()) !== []) {
-                return;
-            }
-
-            /** @var User $actor */
-            $actor = auth()->user();
-            $this->keepForWriter($actor, $form->payload, $this->refusedContext($tab));
-            $this->showPageDraft(SavePageDraftAction::run($this->record, $actor, [PageFormDraftPart::KEY => null], $draft->revision));
-            $this->rememberWhereWordsAre();
-        });
-    }
-
-    /** @return array<string, Authenticatable|null> the others whose words are in the page's draft */
-    protected function colleaguesInPageDraft(): array
-    {
-        return $this->usesPageDraft() ? KeptPageForm::colleaguesOf($this->pageDraft(), auth()->id()) : [];
-    }
-
-    /**
-     * What a question says before a colleague's words leave the draft, and who keeps a copy of them.
-     *
-     * @param  'discard'|'restore'|'stale'  $question
-     * @param  array<string, Authenticatable|null>  $colleagues
-     */
-    protected function askAboutColleagues(string $question, array $colleagues): string
-    {
-        $keepers = array_filter($colleagues);
-        $isKeptHere = count($keepers) < count($colleagues);
-        $names = ['name' => KeptPageForm::namesOf($colleagues)];
-
-        return implode(' ', array_filter([
-            (string) match ($question) {
-                'stale' => __('capell-admin::page_drafts.stale_body', $names),
-                'discard' => __('capell-admin::page_drafts.has_words_of', $names),
-                'restore' => __('capell-admin::page_drafts.restore_confirm', $names),
-            },
-            $keepers === [] ? null : (string) __('capell-admin::page_drafts.copy_stays_with', ['name' => KeptPageForm::namesOf($keepers)]),
-            $isKeptHere ? (string) __('capell-admin::page_drafts.copy_stays_with_you') : null,
-        ]));
-    }
-
     protected function tellWhoChangedTheDraft(?PageDraft $draft): void
     {
         Notification::make('page-draft-saved-meanwhile')
@@ -351,53 +335,6 @@ trait SharesPageDraft
             ->actions([$this->reloadAction()])
             ->persistent()
             ->send();
-    }
-
-    /**
-     * Says that the form shows a draft, whose it is, and what else is in it. Not for a draft with nothing but
-     * what is being typed: the header says that it was saved, and a notice would push the form away under the cursor.
-     */
-    protected function pageDraftNotice(): Callout
-    {
-        return Callout::make(__('capell-admin::page_drafts.notice_title'))
-            ->description(fn (): string => $this->pageDraftSummary())
-            ->icon(Heroicon::OutlinedPencilSquare)
-            ->color('info')
-            ->visible(fn (): bool => $this->usesPageDraft()
-                && ! $this->autosaveIsStale
-                && $this->pageDraft() instanceof PageDraft
-                && ($this->openedOnPageDraft || $this->colleaguesInPageDraft() !== [] || $this->partsBesideForm($this->pageDraft()) !== []))
-            ->extraAttributes(['class' => 'mb-8', 'data-capell-page-draft' => true]);
-    }
-
-    protected function pageDraftSummary(): string
-    {
-        $draft = $this->pageDraft();
-
-        if (! $draft instanceof PageDraft) {
-            return '';
-        }
-
-        $savedBy = $this->nameOf($draft->savedBy);
-        $startedBy = $this->nameOf($draft->startedBy);
-        $time = (string) $draft->saved_at?->diffForHumans();
-        $known = resolve(PageDraftParts::class)->all();
-        $others = $this->partsBesideForm($draft);
-
-        return implode(' ', array_filter([
-            (string) ($savedBy === $startedBy
-                ? __('capell-admin::page_drafts.saved_by', ['name' => $savedBy, 'time' => $time])
-                : __('capell-admin::page_drafts.started_and_saved_by', ['starter' => $startedBy, 'name' => $savedBy, 'time' => $time])),
-            $others === [] ? null : (string) __('capell-admin::page_drafts.also_has', [
-                'parts' => implode(', ', array_map(static fn (string $key): string => isset($known[$key]) ? $known[$key]->name() : $key, $others)),
-            ]),
-        ]));
-    }
-
-    /** @return list<string> what else is in the draft, and goes live with the form */
-    protected function partsBesideForm(PageDraft $draft): array
-    {
-        return array_values(array_diff(array_keys($draft->parts ?? []), [PageFormDraftPart::KEY]));
     }
 
     /** @return list<string> the other pages that change for visitors when this draft goes live */
@@ -418,27 +355,64 @@ trait SharesPageDraft
         return $this->shownPageDraft;
     }
 
+    /** @return array<string, string> */
+    private function changedSinceDraft(PageDraft $draft): array
+    {
+        $changes = [];
+
+        foreach ($this->record->getConnection()->transaction(fn (): array => resolve(PageFormDraftPart::class)->changedSince($this->record, $draft->part(PageFormDraftPart::KEY) ?? [])) as $change => $name) {
+            $changes[PageFormDraftPart::KEY . ':' . $change] = $name;
+        }
+
+        return $changes;
+    }
+
+    /**
+     * @param  array<string, mixed>  $form
+     *
+     * @throws PageDraftSavedMeanwhileException when somebody saved other words in the draft
+     */
+    private function savePageDraft(array $form): void
+    {
+        /** @var User $actor */
+        $actor = auth()->user();
+
+        try {
+            $draft = $this->storeInPageDraft($actor, $form, $this->pageDraftRevision);
+        } catch (PageDraftSavedMeanwhileException $pageDraftSavedMeanwhileException) {
+            $newer = $this->hashOfForm($pageDraftSavedMeanwhileException->draft);
+            // When its words were published there is nothing left that these could replace. They remember which page they
+            // were typed on, so whoever opens them is asked about the newer one. A draft that was dropped stays dropped.
+            $wasPublished = $newer === null && $this->savesSinceOpen() !== [];
+            throw_if($newer !== $this->pageDraftFormHash && ! $wasPublished, $pageDraftSavedMeanwhileException);
+
+            $draft = $this->storeInPageDraft($actor, $form, $pageDraftSavedMeanwhileException->draft?->revision);
+        }
+
+        $this->replacesColleaguesWords = false;
+        $this->showPageDraft($draft);
+        $this->rememberWhereWordsAre();
+    }
+
     /**
      * Says who wrote in the form. When it takes the place of a colleague's words, they get theirs back in the same
      * transaction, so there is no moment without a copy.
      *
-     * @param  array<string, mixed>|null  $form
+     * @param  array<string, mixed>  $form
      */
-    private function storeInPageDraft(User $actor, ?array $form, ?string $revision): ?PageDraft
+    private function storeInPageDraft(User $actor, array $form, ?string $revision): ?PageDraft
     {
         return $this->withAutosavesLocked(function () use ($actor, $form, $revision): ?PageDraft {
             $before = PageDraft::of($this->record, lock: true);
 
-            if ($form !== null) {
-                $this->giveReplacedWordsBack($before);
-                $keptBefore = KeptPageForm::shared($before);
-                // Opening somebody's draft and changing nothing does not make it yours.
-                $isUnchanged = $keptBefore !== null && $this->withLanguagesOfRecord($this->withoutAutosaveMeta($keptBefore->payload)) === $this->withoutAutosaveMeta($form);
-                $wrote = $isUnchanged ? [] : [(string) $actor->getAuthIdentifier()];
-                $form[KeptPageForm::WRITERS_KEY] = ! $isUnchanged && ($this->replacesColleaguesWords || $keptBefore === null)
-                    ? $wrote
-                    : array_values(array_unique([...KeptPageForm::writersOf($before), ...$wrote]));
-            }
+            $this->giveReplacedWordsBack($before);
+            $keptBefore = KeptPageForm::shared($before);
+            // Opening somebody's draft and changing nothing does not make it yours.
+            $isUnchanged = $keptBefore !== null && $this->withLanguagesOfRecord($this->withoutAutosaveMeta($keptBefore->payload)) === $this->withoutAutosaveMeta($form);
+            $wrote = $isUnchanged ? [] : [(string) $actor->getAuthIdentifier()];
+            $form[KeptPageForm::WRITERS_KEY] = ! $isUnchanged && ($this->replacesColleaguesWords || $keptBefore === null)
+                ? $wrote
+                : array_values(array_unique([...KeptPageForm::writersOf($before), ...$wrote]));
 
             return SavePageDraftAction::run($this->record, $actor, [PageFormDraftPart::KEY => $form], $revision);
         });
@@ -449,16 +423,6 @@ trait SharesPageDraft
         if ($this->replacesColleaguesWords) {
             $this->giveWordsBack($draft);
         }
-    }
-
-    private function showPageDraft(?PageDraft $draft): void
-    {
-        $this->shownPageDraft = $draft;
-        $this->hasLookedForPageDraft = true;
-        $this->openedOnPageDraft = $this->openedOnPageDraft && $draft instanceof PageDraft;
-        $this->pageDraftRevision = $draft?->revision;
-        $this->pageDraftFormHash = $this->hashOfForm($draft);
-        $this->autosavedAt = $draft?->saved_at?->toIso8601String();
     }
 
     private function hashOfForm(?PageDraft $draft): ?string
@@ -511,42 +475,24 @@ trait SharesPageDraft
         );
     }
 
-    /** What the form asks before it saves, for another editor that publishes the words in it. */
-    private function whyDraftCannotBeWritten(): ?string
-    {
-        $lock = $this->conflictingContentLock();
-
-        return match (true) {
-            $lock->isBlocked() => (string) __('capell-admin::message.content_lock_not_saved', ['name' => ResolveContentLockHolderNameAction::run($lock->owner())]),
-            $this->editsNeedReview() => (string) __('capell-admin::message.page_changes_need_review'),
-            default => null,
-        };
-    }
-
-    private function keepWordsNextToDraft(?PageDraft $newerDraft): void
-    {
-        $wasShared = $this->usesPageDraft();
-        $this->saveScratchDraft();
-
-        // Moving this person's words out of the shared draft has told them already.
-        if ($wasShared === $this->usesPageDraft()) {
-            $this->tellWhoChangedTheDraft($newerDraft);
-        }
-    }
-
     private function tellWhyNothingWasPublished(PageDraftNotPublishedException $exception, string $save): void
     {
-        $this->saveScratchDraft();
-
         if ($exception->changedSince === []) {
             Notification::make('page-draft-not-published')->warning()->title($exception->getMessage())->persistent()->send();
 
             return;
         }
 
-        $this->liveChanges = $exception->changedSince;
+        $this->askAboutLiveChanges([...$this->liveChangesSinceDraft, ...$exception->changedSince], $save);
+    }
+
+    /** @param  array<string, string>  $changes */
+    private function askAboutLiveChanges(array $changes, string $save): void
+    {
+        $this->liveChanges = $changes;
         $this->refusedSave = $save;
-        $this->mountAction('publishOverLiveChanges');
+        // In place of the button that was pressed: beneath it the question would not be found, and nobody would be asked.
+        $this->mountedActions === [] ? $this->mountAction('publishOverLiveChanges') : $this->replaceMountedAction('publishOverLiveChanges');
     }
 
     private function nameOf(mixed $person): string

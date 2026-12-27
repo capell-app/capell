@@ -20,9 +20,11 @@ use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Octane\Resettable;
 use Capell\Core\Support\Assets\FinishedStylesheetRegistry;
+use Capell\Core\Support\Cache\CapellCacheManager;
 use Capell\Core\Support\Extensions\ExtensionContributionReceiptContext;
 use Capell\Core\Support\Extensions\ExtensionContributionReceiptRegistry;
 use Capell\Core\Support\Extensions\ExtensionOrderingAudit;
+use Capell\Core\Support\Install\ApplicationInstallation;
 use Capell\Core\Support\Migration\MigrationFilesystem;
 use Capell\Core\Support\Migration\MigrationFilesystemInterface;
 use Capell\Core\Support\Packages\AbstractPackageServiceProvider;
@@ -222,6 +224,7 @@ use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Contracts\View\Factory;
+use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Filesystem\Filesystem;
@@ -492,7 +495,9 @@ final class FrontendServiceProvider extends AbstractPackageServiceProvider
         $this->app->make(Dispatcher::class)->listen(InstalledRuntimeRefreshed::class, $refreshFrontendRuntime);
         Blade::component(FrontendLayout::class, 'capell::layout');
         $this->registerMiddlewareAliases();
-        $this->registerErrorViewFallbackPath();
+        $this->app->booting(function (): void {
+            $this->app->make(ApplicationInstallation::class)->whenInstalled($this->registerErrorViewFallbackPath(...));
+        });
     }
 
     #[Override]
@@ -585,6 +590,13 @@ final class FrontendServiceProvider extends AbstractPackageServiceProvider
     private function registerCacheInvalidationBindings(): void
     {
         $this->app->singleton(CacheInvalidationDependencyRegistry::class);
+        // A stored key counts the patterns its process knows. A process that only reads has to know them too,
+        // or a save elsewhere clears another key and the old page stays.
+        $this->callAfterResolving(CapellCacheManager::class, static function (CapellCacheManager $cache): void {
+            foreach (CacheInvalidationDependencyRegistry::builtInPatterns() as $pattern) {
+                $cache->registerCacheInvalidationPattern($pattern);
+            }
+        });
         $this->app->singleton(PublicRenderDataCacheDependencyRegistry::class);
         $this->app->scoped(CacheInvalidationExecutor::class);
         $this->app->scoped(PageableTranslationCacheDependencyResolver::class);
@@ -672,6 +684,8 @@ final class FrontendServiceProvider extends AbstractPackageServiceProvider
         Route::aliasMiddleware('frontend.resolve', ResolveFrontendMiddleware::class);
         Route::aliasMiddleware('frontend.application', ResolveApplicationPageContext::class);
         Route::aliasMiddleware('frontend.maintenance', ServeStaticMaintenancePage::class);
+        // Laravel signs this cookie and never encrypts it; decrypting would empty it before that middleware reads it.
+        EncryptCookies::except('laravel_maintenance');
         Route::aliasMiddleware('workspace.context', NullWorkspaceContextMiddleware::class);
 
         return $this;

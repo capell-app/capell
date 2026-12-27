@@ -45,6 +45,7 @@ return [
         'complete' => 'Capell is installed into the :panel panel. Sign in as :email to open it.',
         'accounts_open' => 'If your panel has a Users or Roles screen of its own, add a policy for its model first: without one, Filament opens the screen to everybody who may enter the panel.',
         'accounts_closed' => 'If your panel has a Users or Roles screen of its own, Capell keeps it closed to everybody but its Administrators until you add a policy for its model or set CAPELL_REFUSE_ACCOUNTS_WITHOUT_POLICY=false in the environment.',
+        'theme_sources' => "Add these lines to your panel's theme CSS file, then run npm run build. Without them Capell's screens open without their styles. No theme yet? Run php artisan make:filament-theme first.",
         'plan' => [
             'title' => 'Capell install plan for the :panel panel',
             'files' => 'Files changed',
@@ -53,6 +54,7 @@ return [
             'accounts_env' => '.env: sets CAPELL_REFUSE_ACCOUNTS_WITHOUT_POLICY=false, so your own rules alone decide who manages people and roles',
             'migrations' => 'database/migrations and database/settings: Capell migrations are published (the Spatie permission migration is not)',
             'storage_link' => 'public/storage: linked with storage:link when the link is missing',
+            'frontend_files' => "public/vendor/capell-frontend and public/capell-logo.svg: Capell's own built files for public pages",
             'tables_created' => 'Capell tables created',
             'host_tables' => 'Host tables changed (existing rows keep their values)',
             'users' => 'users: adds nullable or defaulted columns bio, dismissed_hints, admin_workspace_preferences, preferred_admin_language_id (no foreign key), first_signed_in_at, must_change_password, last_signed_in_at and show_developer_tools',

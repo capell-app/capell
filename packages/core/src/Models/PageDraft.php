@@ -37,8 +37,11 @@ use Spatie\MediaLibrary\HasMedia;
  * @property string $revision
  * @property array<string, array<array-key, mixed>> $parts
  * @property CarbonImmutable $saved_at
+ * @property CarbonImmutable|null $goes_live_at when it goes live by itself; only the draft of a page that is live has one
+ * @property int|string|null $scheduled_by whoever chose that moment, and with whose rights it goes live
  * @property-read (Model&Authenticatable)|null $startedBy
  * @property-read (Model&Authenticatable)|null $savedBy
+ * @property-read (Model&Authenticatable)|null $scheduledBy
  */
 final class PageDraft extends Model implements HasMedia, HasMediaContract
 {
@@ -49,7 +52,7 @@ final class PageDraft extends Model implements HasMedia, HasMediaContract
     use HasFactory;
 
     /** @var list<string> */
-    protected $fillable = ['site_id', 'record_type', 'record_id', 'started_by', 'saved_by', 'revision', 'parts', 'saved_at'];
+    protected $fillable = ['site_id', 'record_type', 'record_id', 'started_by', 'saved_by', 'revision', 'parts', 'saved_at', 'goes_live_at', 'scheduled_by'];
 
     /** @param  bool  $lock  read the newest one for a change to it; inside a transaction an ordinary read may show an older one */
     public static function of(Model $record, bool $lock = false): ?self
@@ -79,11 +82,23 @@ final class PageDraft extends Model implements HasMedia, HasMediaContract
         return $this->belongsTo($this->userModel(), 'saved_by');
     }
 
+    /** @return BelongsTo<Model, $this> */
+    public function scheduledBy(): BelongsTo
+    {
+        return $this->belongsTo($this->userModel(), 'scheduled_by');
+    }
+
+    /** Whether the moment it goes live by itself has come. */
+    public function isDue(): bool
+    {
+        return $this->goes_live_at?->isFuture() === false;
+    }
+
     /** @return array<string, string> */
     #[Override]
     protected function casts(): array
     {
-        return ['parts' => OrderedJson::class, 'saved_at' => 'immutable_datetime'];
+        return ['parts' => OrderedJson::class, 'saved_at' => 'immutable_datetime', 'goes_live_at' => 'immutable_datetime'];
     }
 
     /** @return class-string<Model> */

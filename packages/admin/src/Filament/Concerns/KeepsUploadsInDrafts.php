@@ -338,4 +338,14 @@ trait KeepsUploadsInDrafts
             ->persistent()
             ->send();
     }
+
+    /** Copies of uploads that this person's kept words name. */
+    private function knowDraftUploads(mixed $uploads): void
+    {
+        foreach (is_array($uploads) ? $uploads : [] as $upload => $copy) {
+            if (is_string($upload) && is_array($copy) && is_string($copy['path'] ?? null) && is_string($copy['name'] ?? null)) {
+                $this->draftUploads[$upload] ??= ['path' => $copy['path'], 'name' => $copy['name']];
+            }
+        }
+    }
 }

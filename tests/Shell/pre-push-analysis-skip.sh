@@ -16,9 +16,11 @@ repo="$scratch/repo"
 git init -q --bare --initial-branch=main "$origin"
 git clone -q "$origin" "$repo" 2> /dev/null
 mkdir -p "$repo/scripts/guards" "$repo/packages/demo" "$repo/vendor/phpstan/phpstan"
-for script in pre-push-analysis.sh pre-commit-analysis.sh analysed-trees.sh; do
+for script in pre-push-analysis.sh pre-commit-analysis.sh analysed-trees.sh with-trait-users.py; do
     cp "$root/scripts/guards/$script" "$repo/scripts/guards/$script"
 done
+printf '<?php\nnamespace Demo;\ntrait Shared {}\n' > "$repo/packages/demo/Shared.php"
+printf '<?php\nnamespace Demo;\nclass User\n{\n    use Shared;\n}\n' > "$repo/packages/demo/User.php"
 touch "$repo/README.md" "$repo/vendor/phpstan/phpstan/phpstan"
 printf 'vendor/\n' > "$repo/.gitignore"
 git -C "$repo" add .
@@ -107,10 +109,22 @@ git -C "$repo" -c core.hooksPath= rebase -q origin/main
 push_hook
 ran || fail 'a rebased range was not analysed at push'
 
+# The commit's analysis reads only the staged trait; the classes that use it are analysed at push.
+git -C "$repo" reset -q --hard origin/main
+commit_php Shared.php $'trait\nnamespace Demo;\ntrait Shared {}'
+push_hook
+ran || fail 'a changed trait was skipped at push, though no commit analysed the classes that use it'
+grep -q 'packages/demo/Shared.php packages/demo/User.php' "$scratch/rec/composer" || fail "the class that uses the changed trait was not analysed: $(cat "$scratch/rec/composer")"
+
+# The same when the class is changed too, in a commit of its own: neither commit's analysis read both files.
+commit_php User.php $'user\nnamespace Demo;\nclass User\n{\n    use Shared;\n}'
+push_hook
+ran || fail 'a changed trait was skipped at push, though its class was analysed in another commit'
+
 # A failing pre-commit analysis records nothing.
 COMMIT_ENV=(PHPSTAN_FAKE_EXIT=1)
 if commit_php Four.php four; then fail 'the failing analysis let the commit through'; fi
 git -C "$repo" reset -q --hard HEAD
 COMMIT_ENV=(PHPSTAN_FAKE_EXIT=0)
 
-echo 'PROOF: push analysis skips only fully pre-analysed ranges; --no-verify, amend and rebase fall back to the full run'
+echo 'PROOF: push analysis skips only fully pre-analysed ranges; --no-verify, amend and rebase fall back to the full run; a changed trait is analysed with its classes'

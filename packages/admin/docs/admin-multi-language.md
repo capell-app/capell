@@ -109,7 +109,7 @@ A language selected in the Pages list is carried into row Edit, the page type ch
 
 Draft preview uses the selected saved translation. The language is included in the signed preview URL and revalidated against the page and site before rendering; changing it invalidates the signature.
 
-The Parent Page field names languages missing from the chosen parent before Save. Child translation input can remain in progress while this is resolved, but saving still requires the parent to have every child language. Editors allowed to update the parent can open its translations in a new tab, leaving child input in the original tab. Otherwise the field explains that an authorised editor must add the translations or a compatible parent must be chosen. After changing the parent translations, return to the child tab and choose **Recheck parent languages**. This refreshes eligibility without clearing the child input.
+The Parent Page field names languages missing from the chosen parent before Save. Child translation input can remain in progress while this is resolved, but saving still requires the parent to have every child language. Editors allowed to update the parent can select **Open the parent page**, which opens it in a new tab and leaves child input in the original tab. Otherwise a message on saving explains that an authorised editor must add the translations or a compatible parent must be chosen. After changing the parent translations, return to the child tab. The field checks the parent again by itself, without clearing the child input.
 
 ### Completeness badges
 
@@ -117,22 +117,22 @@ Every non-default tab carries a badge. The default language never carries one.
 
 `CheckTranslationCompletenessAction` compares each tracked field against the default-language row and returns the proportion that are filled, or `null` when there is nothing comparable to measure.
 
-| Badge                   | Colour                                     | Condition                                                                      |
-| ----------------------- | ------------------------------------------ | ------------------------------------------------------------------------------ |
-| **Complete**            | success                                    | 100%, default language not edited since, and not byte-identical to the default |
-| **Copied from default** | gray                                       | 100% and every tracked field matches the default language exactly              |
-| `nn%`                   | info ≥75, warning ≥50, danger below        | Some tracked fields are still blank                                            |
-| **May be outdated**     | warning (danger below 50% when incomplete) | The default-language row's `updated_at` is newer than this row's               |
+| Badge                   | Colour                                     | Condition                                                                       |
+| ----------------------- | ------------------------------------------ | ------------------------------------------------------------------------------- |
+| **Complete**            | success                                    | 100%, default language not edited since, and not byte-identical to the default  |
+| **Copied from default** | gray                                       | 100% and every tracked field matches the default language exactly               |
+| `nn%`                   | info ≥75, warning ≥50, danger below        | Some tracked fields are still blank                                             |
+| **Needs another look**  | warning (danger below 50% when incomplete) | A field of the default-language row changed since this row was saved or checked |
 
 Each badge carries a tooltip explaining what it does and does not mean.
 
 **The percentage counts blanks.** Because a language added through the site setup fan-out starts as a full copy of the default language, a wholly untranslated row scores 100%. The **Copied from default** state exists to catch precisely that: it fires when every compared field is still byte-identical to the default. It stops firing after a single edit, so it detects the untouched clone, not a partially translated one.
 
-### The staleness badge
+### Needs another look
 
-**May be outdated** is a timestamp comparison and nothing more: the default-language translation row was saved more recently than this one.
+A translation is measured against the row in the default language of its record's site, or of the installation where the record has no site or no row in that language (`ReferenceTranslation`). Saving a translation stores a fingerprint of every field of that row in `source_fingerprints`; a field whose fingerprint differs later has changed. The language they were taken from is stored with them. A row without fingerprints, or with fingerprints of another language than the one it is measured against now, is compared by `updated_at`.
 
-Content is stored as **one JSON document per language**, so there are no per-field timestamps. Any edit to the default language flags every other language on that record, and the badge cannot identify which field changed. It is deliberately coarse — a prompt to review rather than a diagnosis — and false positives after trivial edits are expected.
+`AcknowledgeTranslationSourceAction` stores the fingerprints without a save, for **I have checked it**. It takes the version the person was shown and records nothing when the source is a different one by then.
 
 ### Clone
 

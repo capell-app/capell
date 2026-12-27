@@ -669,8 +669,10 @@
     },
     "page_drafts": {
         "indexes": [
+            "page_drafts_goes_live_at_index",
             "page_drafts_record_unique",
             "page_drafts_saved_by_foreign",
+            "page_drafts_scheduled_by_foreign",
             "page_drafts_site_id_foreign",
             "page_drafts_started_by_foreign",
             "primary"
@@ -679,6 +681,12 @@
             {
                 "name": "page_drafts_saved_by_foreign",
                 "columns": ["saved_by"],
+                "foreign_table": "users",
+                "foreign_columns": ["id"]
+            },
+            {
+                "name": "page_drafts_scheduled_by_foreign",
+                "columns": ["scheduled_by"],
                 "foreign_table": "users",
                 "foreign_columns": ["id"]
             },

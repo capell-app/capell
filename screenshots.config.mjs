@@ -76,6 +76,8 @@ export default {
         CAPELL_SCREENSHOT_PORT: String(screenshotPort),
         APP_KEY: 'base64:/MjiNkPfjAngJBfuMDsnFBxDynZGOKk3O6P0u0MhvJE=',
         DB_CONNECTION: 'sqlite',
+        // Laravel lets DB_URL win over DB_CONNECTION and DB_DATABASE.
+        DB_URL: '',
         DB_DATABASE: join(
             repositoryRoot,
             'workbench/database/screenshots.sqlite',

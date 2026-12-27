@@ -101,7 +101,7 @@ final class MarketplaceComposerAuthWorkspace
             $opened = fstat($file);
             $entry = $this->inspector->stat($path);
             throw_unless($opened !== false && $entry !== false && ($entry['mode'] & 0170000) === 0100000 && ($entry['mode'] & 0777) === 0600 && $opened['ino'] === $entry['ino'] && $opened['dev'] === $entry['dev'], RuntimeException::class, 'Unable to secure Composer authentication file.');
-            $content = JsonCodec::encode($composerAuth, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+            $content = JsonCodec::encode($this->asComposerReadsIt($composerAuth), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
             throw_unless(fwrite($file, $content) === strlen($content), RuntimeException::class, 'Unable to write Composer authentication file.');
         } finally {
             fclose($file);
@@ -225,6 +225,22 @@ final class MarketplaceComposerAuthWorkspace
         }
 
         @rmdir($path);
+    }
+
+    /**
+     * The Marketplace sends host and token side by side. Composer looks the token up under its host.
+     *
+     * @param  array<string, mixed>  $composerAuth
+     * @return array<string, mixed>
+     */
+    private function asComposerReadsIt(array $composerAuth): array
+    {
+        $host = $composerAuth['host'] ?? null;
+        $token = $composerAuth['token'] ?? null;
+
+        return ($composerAuth['type'] ?? null) === 'bearer' && is_string($host) && is_string($token)
+            ? ['bearer' => [$host => $token]]
+            : $composerAuth;
     }
 
     private function assertTrustedAncestors(string $root): void

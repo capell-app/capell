@@ -7,7 +7,6 @@ namespace Capell\Admin\Actions\Themes;
 use Capell\Core\Models\Theme;
 use Capell\Core\ThemeStudio\Data\BrandProfileData;
 use Capell\Core\ThemeStudio\Data\ThemeDefinitionData;
-use Capell\Core\ThemeStudio\Data\ThemePresetData;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 
@@ -29,9 +28,8 @@ final class ResolveThemeColorsAction
     {
         $activePreset = data_get($theme?->meta, 'editor.preset.active');
         $values = [
-            ...$this->presetValues($definition, $definitions, is_string($activePreset) ? $activePreset : null),
-            ...$this->colors(data_get($theme?->meta, 'editor.brand')),
-            ...$this->colors(data_get($theme?->meta, 'editor.surface')),
+            ...$this->colors(ResolveThemeOwnLookAction::run($definition, is_string($activePreset) ? $activePreset : null, $definitions)),
+            ...($theme instanceof Theme ? $this->colors(ResolveChosenThemeLookAction::run($theme)) : []),
         ];
 
         $brand = new BrandProfileData;
@@ -41,34 +39,6 @@ final class ResolveThemeColorsAction
             $values['surfaceColor'] ?? $brand->surfaceColor,
             $values['foregroundColor'] ?? $brand->foregroundColor,
         ];
-    }
-
-    /**
-     * A theme that builds on another starts with the colours of that one.
-     *
-     * @param  array<string, ThemeDefinitionData>  $definitions
-     * @return array<string, string>
-     */
-    private function presetValues(?ThemeDefinitionData $definition, array $definitions, ?string $activePreset): array
-    {
-        $chain = [];
-
-        while ($definition instanceof ThemeDefinitionData && ! isset($chain[$definition->key])) {
-            $chain[$definition->key] = $definition;
-            $definition = $definition->extends === null ? null : ($definitions[$definition->extends] ?? null);
-        }
-
-        $values = [];
-
-        foreach (array_reverse($chain) as $layer) {
-            $preset = ($activePreset === null ? null : $layer->preset($activePreset)) ?? array_values($layer->presets)[0] ?? null;
-
-            if ($preset instanceof ThemePresetData) {
-                $values = [...$values, ...$this->colors($preset->resolvedValues())];
-            }
-        }
-
-        return $values;
     }
 
     /**

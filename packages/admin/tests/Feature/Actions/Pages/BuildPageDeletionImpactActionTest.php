@@ -10,6 +10,7 @@ use Capell\Core\Data\ContentGraph\ContentGraphEdgeData;
 use Capell\Core\Data\ContentGraph\ContentGraphNodeData;
 use Capell\Core\Enums\ContentGraph\ContentGraphEdgeKind;
 use Capell\Core\Enums\ContentGraph\ContentGraphEdgeStrength;
+use Capell\Core\Enums\UrlTypeEnum;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
@@ -17,6 +18,7 @@ use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Support\Facades\Exceptions;
 
 uses(CreatesAdminUser::class);
 
@@ -44,7 +46,7 @@ it('reports URLs and incoming links with a safe pageable URL filter', function (
 
     expect($impact->knownReferenceCount)->toBe(3)
         ->and($impact->authoritative)->toBeFalse()
-        ->and($impact->affectedLabel)->not->toContain('child page')->toContain('2 known page URLs')->toContain('1 page or menu links here')
+        ->and($impact->affectedLabel)->not->toContain('child page')->toContain('2 known page URLs')->toContain('1 page or block links here')
         ->and(urldecode((string) $impact->referencesUrl))
         ->toContain('filters[pageable][pageable_type]=' . $page->getMorphClass())
         ->toContain('filters[pageable][pageable_id]=' . $page->getKey());
@@ -62,8 +64,39 @@ it('gives bulk deletion the same consequences and counts a shared link once', fu
     $bulk = BuildPageDeletionImpactAction::make()->handleMany([$first, $second]);
 
     expect($impact)->toBeGreaterThanOrEqual(1)
-        ->and($bulk->affectedLabel)->toContain('1 page or menu links here')
+        ->and($bulk->affectedLabel)->toContain('1 page or block links here')
         ->and($bulk->authoritative)->toBeFalse();
+});
+
+it('names addresses, redirects, menus and pages apart, for one page and for several', function (): void {
+    $this->actingAsAdmin();
+    $page = Page::factory()->createOne();
+    $page->pageUrls()->delete();
+    PageUrl::factory()->page($page)->site($page->site)->language($page->site->language)->createOne();
+    PageUrl::factory()->page($page)->site($page->site)->language($page->site->language)->count(2)->create(['type' => UrlTypeEnum::Redirect, 'target_url' => '/new']);
+    linkTo($page, Page::factory()->createOne(['site_id' => $page->site_id]));
+
+    app()->instance(BuildPageDeletionImpactAction::MENU_COUNTER, static fn (array $pages): int => count($pages) + 1);
+
+    $one = BuildPageDeletionImpactAction::run($page->refresh());
+
+    expect($one->affectedLabel)->toBe('1 known page URL, 2 redirects, 2 menus link here, 1 page or block links here')
+        ->and($one->knownReferenceCount)->toBe(6)
+        ->and(BuildPageDeletionImpactAction::make()->handleMany([$page])->affectedLabel)->toBe($one->affectedLabel);
+});
+
+it('still describes the delete when the package that has the menus cannot count them', function (): void {
+    $this->actingAsAdmin();
+    Exceptions::fake();
+    $page = Page::factory()->createOne();
+    $page->pageUrls()->delete();
+    linkTo($page, Page::factory()->createOne(['site_id' => $page->site_id]));
+
+    app()->instance(BuildPageDeletionImpactAction::MENU_COUNTER, static fn (): int => throw new RuntimeException('The menus cannot be read.'));
+
+    expect(BuildPageDeletionImpactAction::run($page->refresh())->affectedLabel)->toBe('1 page or block links here');
+
+    Exceptions::assertReported(RuntimeException::class);
 });
 
 it('does not count links from pages in the same delete', function (): void {
@@ -108,7 +141,7 @@ it('describes deleting a page type that is not a Page model, such as a blog arti
     $impact = BuildPageDeletionImpactAction::run($article);
 
     expect($impact->knownReferenceCount)->toBe(1)
-        ->and($impact->affectedLabel)->toContain('1 page or menu links here')->not->toContain('child page')
+        ->and($impact->affectedLabel)->toContain('1 page or block links here')->not->toContain('child page')
         ->and(resolve(BuildPageDeletionImpactAction::class)->handleMany([$article])->knownReferenceCount)->toBe(1);
 });
 

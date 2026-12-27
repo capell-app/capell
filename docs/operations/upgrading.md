@@ -2,6 +2,42 @@
 
 Check the [support window and LTS policy](support-policy.md) for supported Foundation lines, security coverage and stable API deprecation commitments before choosing a target release.
 
+## From the Upgrade page
+
+When updates are waiting, **Update everything** on the Upgrade page can do the [standard flow](#standard-flow) for you. Only people who may run upgrades see the button.
+
+The first click changes nothing. A queue worker asks Composer what would change, and the page lists it: the new versions, what does not fit, and what cannot be undone. A copy of the database comes first. Capell makes one of a SQLite database, or one with the [backups](backups.md) you have set up. Otherwise you tick that you have one from today.
+
+After **Update now** visitors see a notice, and these steps follow: copy, Composer, a test that the new versions start, `capell:upgrade`, a look at the home page and the admin, and the site opens. You can reload the page or close it.
+
+The button is there only when all of this is true. Otherwise the page shows the command and says what is missing.
+
+- `CAPELL_SERVER_SIDE_TOOLING` is `true`, `CAPELL_RELEASE_ROOT_MODE` is `mutable`, and the site's files may be written. A site whose versions are built elsewhere updates there.
+- PHP may start other programs, and Composer is installed.
+- A worker for the Marketplace queue has answered in the last minutes, its connection has a `retry_after` that is long enough, and the scheduler runs. See [Marketplace hosting](marketplace-hosting.md).
+- The web server, the queue worker and the scheduler run as the same system user. The page cannot see this. If it says that no worker finished, check it first.
+- 1 GB of disk space is free, and 512 MB of memory where the server tells how much there is.
+- The server can open the home page and the admin of its own site.
+- PHP notices changed files. Octane, and OPcache with `opcache.validate_timestamps=0`, keep the old code until somebody restarts them.
+
+A site with two or more paid extensions sees the button, but the first look is refused and nothing changes. Update those extensions one at a time.
+
+### When it does not work
+
+If a step before `capell:upgrade` fails, the old versions come back and the site opens. Nothing else is needed.
+
+If the old versions cannot be put back either, the site stays closed. The page shows the command that puts them back, and **Try again** starts the update once more. Whenever the site stays closed, the reason and the command are in the Laravel log too.
+
+If `capell:upgrade` or the look at the pages fails, the site stays closed, because old code on a changed database can lose content. The page says what the server reported and where the copy is. When the cause is gone, or a release that mends it is out, press **Try again**, or run this on the server:
+
+```bash
+php artisan capell:update-everything --continue
+```
+
+It fetches the newest versions first, goes on with the upgrade and opens the site at the end. If Composer cannot reach its sources, the upgrade goes on with the versions that are in place. If you have opened the site by hand in the meantime, the command closes it again, so make a new copy of the database first. Your access to the closed site ends after twelve hours; the page shows an address that lets you in again. To go back instead, follow [Going back](#going-back). The copy of a SQLite database is in `storage/app/capell-update/copies`, which keeps the last three. The `composer.json` and `composer.lock` from before are in the folder there whose name begins with `before-`.
+
+If the server stops the process, the scheduler takes the update up within a minute or two. If Composer was stopped in the middle and `php artisan` does not start any more, run `composer install` first and then the command above. Add `--no-dev` if the site was installed without development packages.
+
 ## Standard flow
 
 Do this on a copy of the site first. On the live site, run the steps in this order.
@@ -527,11 +563,13 @@ Code of your own that uses `RecentlyDeletedPage`, `PageEnum::RecentlyDeleted` or
 
 Authors write, and an editor publishes. An Author role that already has **Publish** ticked for pages keeps it when you upgrade, because someone may have chosen that. Changes made with it to live pages, and to the pictures on them, reach visitors at once. The upgrade output names the role when this is so.
 
-To have an Author's changes wait for an editor, open **Roles**, edit **Author** and untick **Publish** for pages. **Reset permissions** does the same and also puts the rest of the role back to Capell's defaults. A role of your own follows the same tick box.
+To have an Author's changes wait for an editor, open **Roles**, edit **Author** and choose **Reset permissions**. It also puts the rest of the role back to Capell's defaults. What the three default roles can do is fixed on that screen. In a role of your own, untick **Publish** for pages.
 
 ## Package permissions for Authors and Editors
 
 A package can add a permission to the Author or Editor role. `php artisan capell:upgrade` gives the same permission to Administrator, so run it whenever you install or update a package. Until it has run, an Administrator may do less than an Editor, and so cannot change an Editor's account. **Reset permissions** on the Roles screen keeps a permission the role holds from a package, and never adds one. Administrator also keeps any package permission that Editor or Author still holds. A permission an owner added by hand goes, unless a package lists it without saying which roles it is for.
+
+An upgrade gives each of these permissions once. A permission somebody took from a default role on the Roles screen of an earlier release stays away: the upgrade reads the changes to the role in the activity log, also for a site made before Capell noted what it gave. Some rights had no tick box on that screen, for example going back to earlier versions of a page, and saving a role there dropped them. The upgrade gives those back. Where your site had published Capell's settings for Shield, or listed such a right there itself, the screen had a tick box for more of them, for example which roles may see a page, and what was taken away there stays away. Where that log is switched off, or was cleared and no longer goes back to the time of the role, the role gets only permissions that are new to the site. If the site no longer has a permission of Capell's own that an upgrade gives to Editor or Administrator, the upgrade makes it again and gives it to that role by the same rules. **Reset permissions** gives it Capell's own defaults again. A permission from a package that was left away can be given in a role of your own.
 
 An Administrator also needs permission to edit people. On a site first installed with 1.0.91 or earlier the role may not hold it, and the upgrade does not add it. A super admin can add it with **Reset permissions**, which gives the role its current defaults and removes anything else added by hand.
 
@@ -796,7 +834,7 @@ do not delete a lock while an upgrade could still be active.
 
 **A step failed mid-run** — find it with `SELECT * FROM capell_upgrade_log WHERE type='step' AND status='failed';`. Re-running `capell:upgrade` retries it — failures are not considered "applied".
 
-**"Duplicate column" or "already exists" after an upgrade that was stopped** — MySQL and MariaDB keep what a migration had made before it was stopped, so running it again meets its own work. Do not delete the column or table by hand. Restore the database backup you made before the upgrade into an empty database and run `capell:upgrade` again.
+**"Duplicate column" or "already exists" after an upgrade that was stopped** — MySQL, MariaDB and SQLite keep what a migration had made before it was stopped, so running it again meets its own work. Do not delete the column or table by hand. If you updated on the Upgrade page and a release that mends the migration is out, press **Try again** there. Otherwise restore the database backup you made before the upgrade into an empty database and run `capell:upgrade` again.
 
 **"Downgrade detected"** — Composer has an older version than the log. Usually a deployment mistake. Restore the newer version, or pass `--force-downgrade` if truly intentional.
 

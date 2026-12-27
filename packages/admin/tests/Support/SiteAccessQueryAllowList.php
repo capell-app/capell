@@ -11,7 +11,6 @@ use Capell\Admin\Support\Editor\StoredHtml\StoredHtmlDocument;
 use Capell\Core\Enums\ExtensionHealthAlertSeverity;
 use Capell\Core\Enums\UrlTypeEnum;
 use Capell\Core\Facades\CapellCore;
-use Capell\Core\Models\EditorScratchDraft;
 use Capell\Core\Models\ExtensionHealthAlert;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Media;
@@ -58,11 +57,13 @@ final class SiteAccessQueryAllowList
             'packages/admin/src/Support/Users/PeopleWhoCannotWork.php' => [
                 'count|$userModel::query()',
             ],
-            'packages/admin/src/Actions/Pages/AdoptAutosaveAsPageDraftAction.php' => [
-                // The page form has authorised this page; only drafts of this one record are read or moved.
-                'handle|$record->newQueryWithoutScopes()->whereKey($record->getKey())->lockForUpdate()->value($record->getKeyName())',
-                'handle|' . PageDraft::class . '::query()->create($draft)',
-                'autosaves|' . EditorScratchDraft::class . '::query()->where(\'record_type\', $record->getMorphClass())->where(\'record_id\', $record->getKey())->where(\'context\', \'page-editor\')->where(\'expires_at\', \'>\', now(\'UTC\'))',
+            // The scheduler has nobody signed in and publishes the due drafts of every site. Each one is published as the person
+            // who set its date, whose right to publish that page on its site is checked again first.
+            'packages/admin/src/Actions/Pages/PublishDuePageDraftsAction.php' => [
+                'handle|' . PageDraft::class . "::query()->whereNotNull('goes_live_at')->where('goes_live_at', '<=', now())->oldest('goes_live_at')->orderBy('id')->pluck('id')",
+                'handle|' . PageDraft::class . '::query()->with(\'scheduledBy\')->find($id)',
+                'recordOf|$class::query()->withoutGlobalScope(' . SoftDeletingScope::class . '::class)->find($draft->record_id)',
+                'stop|' . PageDraft::class . '::query()->whereKey($draft->getKey())->where(\'revision\', $draft->revision)->where(\'goes_live_at\', $draft->goes_live_at)->update([\'goes_live_at\' => null, \'scheduled_by\' => null])',
             ],
             'packages/admin/src/Support/PageDrafts/PageFormDraftPart.php' => [
                 // Publishing has locked this page after checking the person may update it; its translations belong only to that page morph/key.
@@ -150,6 +151,8 @@ final class SiteAccessQueryAllowList
             'packages/admin/src/Filament/Livewire/PublishStatusPanel.php' => ['record|$class::query()->findOrFail($this->recordId)'],
             // Theme settings are installation-wide. Purging only the saving
             // actor's sites would retain stale public output on every other site.
+            // A theme's look is shared by every site that uses it; only the cache keys of the sites are read, and nothing is shown.
+            'packages/admin/src/Actions/Themes/SaveChosenThemeLookAction.php' => ['allSiteSurrogateKeys|' . Site::class . '::query()->pluck(\'id\')->map(fn(int $siteId): string => \'site-\' . $siteId)->all()'],
             'packages/admin/src/Filament/Pages/SettingsPage.php' => ['allSiteSurrogateKeys|' . Site::class . '::query()->pluck(\'id\')->map(fn(int $siteId): string => \'site-\' . $siteId)->all()'],
             // Permission definitions, users and role pivots are installation-wide.
             'packages/admin/src/Filament/Actions/Site/ManageSitePermissionsAction.php' => ['assignmentsFor|' . DB::class . '::table($modelHasRolesTable)->where($teamColumn, $site->getKey())->whereIn(\'model_type\', $modelTypes)->orderBy(\'model_id\')->get([\'model_id\', \'role_id\'])', 'assignmentsFor|$userModel::query()->whereKey($userIds)->pluck(\'id\')->map(fn(mixed $userId): int => (int) $userId)->all()'],
@@ -202,6 +205,17 @@ final class SiteAccessQueryAllowList
                 'give|' . DB::class . '::table($recordTable)->where(\'guard_name\', $guard)->where(\'role_name\', $roleName)->pluck(\'permission\')->all()',
                 'give|' . DB::class . '::table($recordTable)->insertOrIgnore([\'permission\' => $permission, \'guard_name\' => $guard, \'role_name\' => $roleName, \'granted_at\' => now()])',
                 'role|' . Utils::class . '::getRoleModel()::query()->where(\'name\', $name)->where(\'guard_name\', $guard)->get()',
+                'give|' . Utils::class . '::getPermissionModel()::query()->where(\'guard_name\', $guard)->whereIn(\'name\', $permissions)->get()->pluck(\'created_at\', \'name\')->all()',
+            ],
+            'packages/admin/src/Actions/GrantCapellDefaultRolePermissionsAction.php' => [
+                'recordGiven|' . DB::class . '::table($table)->insertOrIgnore(array_map(fn(string $name): array => [\'permission\' => $name, \'guard_name\' => $guard, \'role_name\' => $this->roleName($roleKey), \'granted_at\' => now()], $permissionNames))',
+                'forgetLostPermissions|' . DB::class . '::table($table)->where(\'guard_name\', $guard)->where(\'role_name\', $role->name)->whereIn(\'permission\', $forgotten)->delete()',
+                'recorded|' . DB::class . '::table($table)->where(\'guard_name\', $role->guard_name)->where(\'role_name\', $role->name)->pluck(\'permission\')->map(strval(...))->all()',
+            ],
+            // Changes to one role definition, read by the upgrade and shown to nobody. The second asks only when the log starts.
+            'packages/admin/src/Support/Permissions/RoleChangeHistory.php' => [
+                'of|$activity->newQuery()->whereIn(\'subject_type\', array_values(array_unique([$role::class, $role->getMorphClass(), ' . Role::class . '::class])))->where(\'subject_id\', $role->getKey())->orderBy($activity->getKeyName())->cursor()',
+                'silentBefore|$activity->newQuery()->orderBy($activity->getKeyName())->first()',
             ],
             'packages/admin/src/Actions/Shield/ResolvePackagePermissionsHeldByRoleAction.php' => [
                 'fromPackages|' . DB::class . '::table($table)->where(\'guard_name\', $role->guard_name)->whereIn(\'role_name\', $names)->pluck(\'permission\')->all()',
@@ -317,7 +331,7 @@ final class SiteAccessQueryAllowList
             // restricted to the supplied record's key; the Admin action's policy
             // authorises that record before invoking the aggregate operation.
             'packages/admin/src/Actions/ReplicateModelAction.php' => ['handle|$className::findOrFail($record->getKey())'],
-            'packages/admin/src/Actions/CheckTranslationCompletenessAction.php' => ['getDefaultTranslation|$translatable->translations()->whereRelation(\'language\', \'default\', true)->first()'],
+            'packages/admin/src/Actions/CheckTranslationCompletenessAction.php' => ['getDefaultTranslation|$translatable->translations()->getQuery()'],
             'packages/admin/src/Actions/Publishing/BuildPublishReadinessAction.php' => ['blockers|$record->translations()->exists()', 'blockers|$record->pageUrls()->enabled()->exists()', 'blockers|$record->layout()->exists()'],
             // Metadata synchronisation is bounded by the edited media morph/key;
             // the same helper supports non-interactive media setup.
@@ -361,8 +375,6 @@ final class SiteAccessQueryAllowList
                 'resolvePageRecord|$query->with([\'blueprint\', \'translations.language\'])',
                 // Filament's Livewire hydrate hook, not Model::hydrate(): it re-authorises the editor on every update.
                 'hydrate|parent::hydrate()',
-                // Filament resolves and authorises this page; only whether it has the open language's own translation is read.
-                'canPreviewLanguage|$this->record->translations()->where(\'language_id\', $languageId)->exists()',
                 // Filament resolves and authorises this record; only when its own translations were saved, and by whom, is read.
                 'savesSince|$this->record->translations()->get()->all()',
             ],

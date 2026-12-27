@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Filament\RelationManagers;
 
 use BackedEnum;
+use Capell\Admin\Actions\Pages\ResolvePageEditorProviderAction;
 use Capell\Admin\Filament\Actions\EditAction;
 use Capell\Admin\Filament\Components\Tables\Columns\DateColumn;
 use Capell\Admin\Filament\Components\Tables\Columns\IdentifierColumn;
@@ -26,9 +27,12 @@ use Filament\Actions\Action;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Contracts\Pagination\CursorPaginator;
+use Illuminate\Contracts\Pagination\Paginator;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
 use Override;
 
 /**
@@ -75,7 +79,7 @@ abstract class AbstractPagesRelationManager extends RelationManager
                         'image',
                         'blueprint',
                         'pageUrl.siteDomain',
-                    ]),
+                    ])->withCount(['children' => fn (Builder $children): Builder => SiteAccess::current()->scope($children)]),
                 ),
             )
             ->headerActions([
@@ -130,17 +134,32 @@ abstract class AbstractPagesRelationManager extends RelationManager
                         modifyQueryUsing: fn (Builder $query) => $query->pageType()->ordered(),
                     ),
             ])
-            ->recordUrl(fn (Pageable $record): ?string => GetEditPageResourceUrlAction::run($record))
+            ->recordUrl($this->openUrl(...))
             ->recordActions([
                 EditAction::make()
                     ->iconButton()
-                    ->url(fn (Pageable $record): ?string => GetEditPageResourceUrlAction::run($record))
+                    ->url($this->openUrl(...))
                     ->tooltip(function (EditAction $action): string {
                         $label = $action->getLabel();
 
                         return $label instanceof Htmlable ? $label->toHtml() : (string) $label;
                     }),
             ]);
+    }
+
+    /** @return Collection<array-key, Model>|Paginator<int, Model>|CursorPaginator<int, Model> */
+    #[Override]
+    public function getTableRecords(): Collection|Paginator|CursorPaginator
+    {
+        /** @var Collection<array-key, Model>|Paginator<int, Model>|CursorPaginator<int, Model> $records */
+        $records = parent::getTableRecords();
+        $listed = $records instanceof Collection ? $records->all() : $records->items();
+
+        // Where each page opens is read here once for the whole list.
+        resolve(ResolvePageEditorProviderAction::class)
+            ->prepare(array_filter($listed, static fn (mixed $record): bool => $record instanceof Page));
+
+        return $records;
     }
 
     /**
@@ -160,6 +179,20 @@ abstract class AbstractPagesRelationManager extends RelationManager
     protected function getEmptyStateHeading(): string
     {
         return __('capell-admin::generic.no_pages_found');
+    }
+
+    /**
+     * Where Edit leads for this person, as in the list of pages.
+     *
+     * @template TDeclaringModel of Model
+     *
+     * @param  Pageable<TDeclaringModel>  $record
+     */
+    private function openUrl(Pageable $record): ?string
+    {
+        return $record instanceof Page
+            ? ResolvePageEditorProviderAction::run($record)['url']
+            : GetEditPageResourceUrlAction::run($record);
     }
 
     private function isSiteColumnHidden(): bool

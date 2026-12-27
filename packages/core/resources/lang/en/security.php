@@ -3,6 +3,10 @@
 declare(strict_types=1);
 
 return [
+    'lockdown_page' => [
+        'title' => 'Service unavailable',
+        'message' => 'This site is temporarily unavailable.',
+    ],
     'registry' => ['owner_conflict' => 'Security weakness :id belongs to :owner and cannot be replaced by :replacement.'],
     'command' => [
         'scan_id' => 'Scan ID: :id',

@@ -11,4 +11,5 @@ return [
     'stored_people_would_merge' => 'Einige davon gibt es doppelt, unter beiden Namen: :columns. Die ältere Zeile bleibt mit ihrem Inhalt erhalten, alles, was zur neueren gehört, geht auf sie über, und die neuere Zeile wird entfernt. Eine Sperre oder Abmeldung in einer der beiden Zeilen gilt weiter.',
     'stored_people_none' => 'Capell findet alles, was es zu Personen gespeichert hat.',
     'site_has_retained_records' => 'Diese Website kann nicht endgültig gelöscht werden, weil sie Einträge enthält, die aufbewahrt werden müssen: :records. Gib sie frei oder verschiebe sie zuerst auf eine andere Website.',
+    'page_tree_busy' => 'Jemand anderes fügt gerade etwas hinzu, verschiebt oder löscht etwas. Deshalb wurde dies nicht gespeichert. Warten Sie einige Sekunden und versuchen Sie es dann noch einmal.',
 ];

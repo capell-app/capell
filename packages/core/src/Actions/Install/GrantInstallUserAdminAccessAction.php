@@ -86,7 +86,8 @@ final class GrantInstallUserAdminAccessAction
             return;
         }
 
-        $user->forceFill([DeveloperTools::COLUMN => true])->save();
+        // The account is the application's: only Capell's own column changes on it.
+        $user::withoutTimestamps(static fn (): bool => $user->forceFill([DeveloperTools::COLUMN => true])->saveQuietly());
     }
 
     private function assignRoleDirectly(Authenticatable $user, Role $role): void

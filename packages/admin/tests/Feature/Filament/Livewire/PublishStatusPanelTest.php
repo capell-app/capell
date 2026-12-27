@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 use BezhanSalleh\FilamentShield\Facades\FilamentShield;
 use BezhanSalleh\FilamentShield\Support\Utils;
+use Capell\Admin\Actions\Pages\ResolvePageSavingAction;
 use Capell\Admin\Contracts\Extenders\PublishPanelExtender;
 use Capell\Admin\Data\PagePublishStateData;
+use Capell\Admin\Data\Pages\PublishPanelViewData;
 use Capell\Admin\Enums\PublishPanelStatusEnum;
 use Capell\Admin\Filament\Livewire\PublishStatusPanel;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
@@ -18,6 +20,7 @@ use Capell\Core\Models\Site;
 use Capell\Core\Models\Translation;
 use Capell\Core\Support\Publishing\PageReviewGuard;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Blade;
@@ -157,7 +160,6 @@ it('brings an unpublished page back on a chosen day', function (): void {
     $when = now()->addWeek()->startOfMinute();
 
     panelFor($page)
-        ->assertSee(__('capell-admin::publish_panel.set_date'))
         ->callAction('schedulePublish', ['publish_at' => $when->toDateTimeString()]);
 
     $page->refresh();
@@ -273,7 +275,8 @@ it('refreshes the existing panel when its parent saves and then publishes from t
     expect($panel->instance()->viewData->isDraft())->toBeTrue();
     $panel->assertDontSeeHtml('data-publish-blockers')
         ->assertDontSee('Ready to publish')
-        ->assertSee(__('capell-admin::publish_panel.summary_not_live'));
+        // The badge beside the page's name says that already.
+        ->assertDontSee(__('capell-admin::publish_panel.summary_not_live'));
 
     Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
         ->call('save')
@@ -336,14 +339,15 @@ it('ignores a save event belonging to another page', function (): void {
         ->and($component->readiness)->toBe($readiness);
 });
 
-it('leaves out the Last published row when no publication date was recorded', function (bool $expired): void {
+it('leaves out the Live since row when no publication date was recorded', function (bool $expired): void {
     test()->actingAsAdmin();
     $page = Page::factory()->create([
         'visible_from' => null,
         'visible_until' => $expired ? now()->subDay() : null,
     ]);
     $panel = panelFor($page)
-        ->assertDontSee('Last published')
+        ->assertDontSee(__('capell-admin::publish_panel.published_label'))
+        ->assertDontSee(__('capell-admin::publish_panel.published_on'))
         ->assertDontSee('Date not recorded')
         ->assertDontSee('Not published yet');
 
@@ -385,11 +389,54 @@ it('retains the recorded publication date for a dated live page', function (): v
     $page = Page::factory()->create(['visible_from' => $publishedAt, 'visible_until' => null]);
 
     panelFor($page)
-        ->assertSee('Last published')
+        ->assertSee('Live since')
         ->assertSee($publishedAt->translatedFormat('j M Y, H:i'))
         ->assertDontSee('Date not recorded')
         ->assertDontSee('Not published yet');
 });
+
+it('names the date a page went live without calling it the last publication', function (string $locale, bool $expired, string $label): void {
+    test()->actingAsAdmin();
+    app()->setLocale($locale);
+    $page = Page::factory()->create([
+        'visible_from' => now()->subDays(4),
+        'visible_until' => $expired ? now()->subDay() : null,
+    ]);
+
+    $panel = panelFor($page)->assertSee($label)->assertDontSee('Last published');
+
+    // A page that was taken offline is not live since any date.
+    if ($expired) {
+        $panel->assertDontSee(__('capell-admin::publish_panel.published_label'));
+    }
+})->with([
+    'live, English' => ['en', false, 'Live since'],
+    'live, German' => ['de', false, 'Live seit'],
+    'unpublished, English' => ['en', true, 'Published on'],
+    'unpublished, German' => ['de', true, 'Veröffentlicht am'],
+]);
+
+it('does not call a switched-off record live', function (bool $enabled, string $label, string $otherLabel): void {
+    $view = new PublishPanelViewData(
+        status: PublishPanelStatusEnum::published,
+        publishedAt: CarbonImmutable::now()->subDays(4),
+        goesLiveAt: null,
+        expiresAt: null,
+        updatedAt: null,
+        createdAt: null,
+        editorName: null,
+        creatorName: null,
+        enabled: $enabled,
+    );
+
+    $html = view('capell-admin::livewire.partials.publish-status-rows', ['view' => $view, 'isPage' => false])->render();
+
+    expect($html)->toContain($label)
+        ->not->toContain($otherLabel);
+})->with([
+    'switched on' => [true, 'Live since', 'Published on'],
+    'switched off' => [false, 'Published on', 'Live since'],
+]);
 
 it('shows the workspace row only when the draft handler finds an active saved draft', function (int $draftCount): void {
     test()->actingAsAdmin();
@@ -410,7 +457,7 @@ it('shows the workspace row only when the draft handler finds an active saved dr
     };
     app()->instance('capell.workspace.page-draft-handler', $handler);
 
-    $panel = panelFor($page)->assertSee(__('capell-admin::publish_panel.status_published'));
+    $panel = panelFor($page)->assertSee(__('capell-admin::publish_panel.published_label'));
     $panel->assertSeeHtml('capell-publish-status-panel');
     expect(domCount(domXPath($panel->html()), '//*[@data-workspace-draft-status]'))->toBe($draftCount > 0 ? 1 : 0)
         ->and($handler->checkedPageId)->toBe((int) $page->getKey());
@@ -534,7 +581,7 @@ it('says nothing about publishing checks when they pass', function (bool $schedu
         ->assertDontSee('Page type chosen');
 })->with([false, true]);
 
-it('says a page past its end date is not on the site, and lists nothing to fix before publishing it again', function (): void {
+it('leaves it to the badge to say that a page past its end date is not live, and lists nothing to fix before publishing it again', function (): void {
     test()->actingAsAdmin();
     $site = Site::factory()->hasSiteDomains()->create();
     $site->update(['language_id' => $site->siteDomains->first()->language_id]);
@@ -545,7 +592,7 @@ it('says a page past its end date is not on the site, and lists nothing to fix b
     }
 
     panelFor($page)
-        ->assertSee('Not on your site.')
+        ->assertDontSee('Not on your site.')
         ->assertDontSee('Not live yet')
         ->assertDontSee('Publish now.')
         ->assertDontSeeHtml('data-publish-blockers')
@@ -575,7 +622,7 @@ it('shows the History link is working until the drawer opens, and refuses a seco
         ->assertSeeHtml('if (opening) return; opening = true;');
 });
 
-it('shows Unpublishes on only when a real unpublish date is set', function (bool $scheduledPublish): void {
+it('leaves the day a page comes down to the line above the form, and still lets it be changed', function (bool $scheduledPublish): void {
     test()->actingAsAdmin();
     $page = Page::factory()->create([
         'visible_from' => $scheduledPublish ? now()->addDay() : now()->subDay(),
@@ -591,9 +638,10 @@ it('shows Unpublishes on only when a real unpublish date is set', function (bool
     $unpublishAt = now()->addDays(3)->startOfMinute();
     $page->update(['visible_until' => $unpublishAt]);
 
-    panelFor($page->refresh())
-        ->assertSee(__('capell-admin::publish_panel.expires'))
-        ->assertSee($unpublishAt->translatedFormat('j M Y, H:i'))
+    expect(ResolvePageSavingAction::run($page->refresh(), auth()->user())->line?->text)->toContain('Comes down ');
+
+    panelFor($page)
+        ->assertDontSee(__('capell-admin::publish_panel.expires'))
         ->assertActionVisible('setExpiry')
         ->assertActionHidden('scheduleUnpublish');
 })->with(['live' => false, 'scheduled' => true]);

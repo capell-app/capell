@@ -17,6 +17,7 @@ use Capell\Core\Support\Backup\DatabaseBackupDriverRegistry;
 use Capell\Core\Support\Install\InstallReportRedactor;
 use Capell\Core\Support\Process\ArtisanProcessEnvironment;
 use Capell\Core\Support\Process\ProcessFactoryInterface;
+use Capell\Core\Support\TableName;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Filesystem\FilesystemManager;
@@ -36,6 +37,8 @@ final class RestoreBackupAction
 {
     use AsFake;
     use AsObject;
+
+    private const string MIGRATIONS_CHECK = 'core.migrations';
 
     public function __construct(
         private readonly Repository $config,
@@ -112,9 +115,9 @@ final class RestoreBackupAction
                 );
             }
 
-            $doctorStatus = $this->runDoctor($manifest, $snapshotId, $restoredDatabase, $mediaDisk, $mediaPrefix, $mediaFiles);
+            [$doctorStatus, $failedChecks] = $this->runDoctor($manifest, $snapshotId, $restoredDatabase, $mediaDisk, $mediaPrefix, $mediaFiles);
 
-            return new BackupRestoreResultData($snapshotId, $restoredDatabase, $mediaFiles, $doctorStatus, $applicationDifferences);
+            return new BackupRestoreResultData($snapshotId, $restoredDatabase, $mediaFiles, $doctorStatus, $applicationDifferences, $failedChecks);
         } finally {
             $temporaryFiles->cleanup();
         }
@@ -356,6 +359,7 @@ final class RestoreBackupAction
         }
     }
 
+    /** @return array{0: string, 1: list<array{id: string, label: string, message: string, remediation: string|null}>} The status, and the failed checks that wait for the upgrade. */
     private function runDoctor(
         BackupManifestData $manifest,
         string $snapshotId,
@@ -363,7 +367,7 @@ final class RestoreBackupAction
         ?string $mediaDisk,
         ?string $mediaPrefix,
         int $mediaFiles,
-    ): string {
+    ): array {
         $base = new ScratchRestoreFailureData(
             ScratchRestoreStage::Doctor,
             $snapshotId,
@@ -422,7 +426,7 @@ final class RestoreBackupAction
         }
 
         if ($report['status'] === 'passed' && $process->isSuccessful()) {
-            return 'passed';
+            return ['passed', []];
         }
 
         $failedChecks = $this->failedChecks($report, $connection);
@@ -436,10 +440,134 @@ final class RestoreBackupAction
             );
         }
 
+        $missingTables = $this->tablesTheBackupLacks($report, $manifest);
+
+        // The database is as it was at the backup. What the newer code misses in it comes with the upgrade.
+        if ($missingTables === [] && $this->hasWaitingMigrations($report, $manifest)) {
+            // After going back, files of the newer version can be left. Running them would put old code on a new database.
+            if ($this->hasVersionsOf($manifest)) {
+                return [BackupRestoreResultData::FILES_ARE_WAITING, $failedChecks];
+            }
+
+            return [BackupRestoreResultData::CODE_IS_NEWER, array_values(array_filter($failedChecks, static fn (array $check): bool => $check['id'] !== self::MIGRATIONS_CHECK))];
+        }
+
+        if ($missingTables !== []) {
+            // The doctor would advise a migration or an installation, and neither brings the content back.
+            $withoutRemedies = array_map(static fn (array $check): array => [...$check, 'remediation' => null], $failedChecks);
+
+            throw new ScratchRestoreFailedException(
+                (string) __('capell-core::backup.restore_tables_missing', ['tables' => implode(', ', $missingTables)]),
+                $base->withDoctorResult('checks', '', $exitCode, $withoutRemedies),
+            );
+        }
+
         throw new ScratchRestoreFailedException(
             trans_choice('capell-core::backup.restore_doctor_checks_failed', count($failedChecks), ['count' => count($failedChecks)]),
             $base->withDoctorResult('checks', '', $exitCode, $failedChecks),
         );
+    }
+
+    /**
+     * Whether the application has migrations that the restored database has not run.
+     *
+     * @param  array<array-key, mixed>  $report
+     */
+    private function hasWaitingMigrations(array $report, BackupManifestData $manifest): bool
+    {
+        // A copy that records no migration at all is empty or damaged, not older, and the upgrade cannot build on it.
+        if ($this->recordsNoMigration($manifest)) {
+            return false;
+        }
+
+        $evidence = $this->migrationsEvidence($report);
+
+        // Leftover files of the host's own permission tables have to be deleted, not run.
+        return array_diff($this->names($evidence, 'pending_migrations'), $this->names($evidence, 'host_permission_migrations')) !== []
+            || $this->names($evidence, 'waiting_for_upgrade') !== [];
+    }
+
+    /**
+     * Required tables that no waiting migration creates. The upgrade does not bring them back, because their
+     * migrations are recorded as run.
+     *
+     * @param  array<array-key, mixed>  $report
+     * @return list<string>
+     */
+    private function tablesTheBackupLacks(array $report, BackupManifestData $manifest): array
+    {
+        $evidence = $this->migrationsEvidence($report);
+        $missing = $this->names($evidence, 'missing_tables');
+        $required = $this->names($evidence, 'required_tables');
+
+        // A copy with none of the tables is empty, not older, although a migration waits for each of them.
+        if ($this->recordsNoMigration($manifest) || ($required !== [] && array_diff($required, $missing) === [])) {
+            return $missing;
+        }
+
+        $created = [];
+
+        foreach ($this->names($evidence, 'pending_migrations') as $migration) {
+            if (preg_match('/_create_(.+)_tables?$/', $migration, $matches) === 1) {
+                $created[] = $matches[1];
+            }
+        }
+
+        $externalTables = $this->config->get('capell.database.external_tables', []);
+        $externalNames = array_flip(array_filter(is_array($externalTables) ? $externalTables : [], is_string(...)));
+
+        // The report has the names this site uses, and a migration has the plain one.
+        return array_values(array_filter(
+            $missing,
+            static fn (string $table): bool => ! in_array((string) ($externalNames[$table] ?? TableName::base($table)), $created, true),
+        ));
+    }
+
+    /** Whether the backup says that its database had run no migration. An older manifest does not say. */
+    private function recordsNoMigration(BackupManifestData $manifest): bool
+    {
+        return $manifest->application instanceof BackupApplicationStateData && $manifest->application->migrationHead === null;
+    }
+
+    /** Whether the application runs the very versions the backup was made with. An older manifest does not say. */
+    private function hasVersionsOf(BackupManifestData $manifest): bool
+    {
+        if (! $manifest->application instanceof BackupApplicationStateData || $manifest->application->composerLockSha256 === null) {
+            return false;
+        }
+
+        $running = CaptureBackupApplicationStateAction::run($manifest->connectionName);
+
+        return $running->composerLockSha256 === $manifest->application->composerLockSha256
+            && $running->capellPackages === $manifest->application->capellPackages;
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $report
+     * @return array<array-key, mixed>
+     */
+    private function migrationsEvidence(array $report): array
+    {
+        $checks = is_array($report['checks'] ?? null) ? $report['checks'] : [];
+
+        foreach ($checks as $check) {
+            if (is_array($check) && ($check['id'] ?? null) === self::MIGRATIONS_CHECK) {
+                return is_array($check['evidence'] ?? null) ? $check['evidence'] : [];
+            }
+        }
+
+        return [];
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $evidence
+     * @return list<string>
+     */
+    private function names(array $evidence, string $key): array
+    {
+        $names = $evidence[$key] ?? null;
+
+        return is_array($names) ? array_values(array_filter($names, is_string(...))) : [];
     }
 
     /**

@@ -107,8 +107,8 @@ Admin exposes extension points for package widgets without hard-coding package p
 
 Keep this boundary when adding package widgets: Admin owns the hook; the package owns the feature.
 
-## Page View Actions
+## Preview Badge
 
-The page edit header owns a grouped `View page` action. Core always adds the saved public URL inside that group as `Open published page` by reusing `VisitUrlAction`; packages can contribute draft or preview variants through `PagePreviewActionExtender::TAG`, usually labelled `Preview changes`. Package actions append beside the core action without replacing it.
+The page editor shows one preview action as a badge with an eye beside the page's status. A package provides it through `PagePreviewActionExtender::TAG`; Core uses the first visible action and shows the badge when there is something to preview.
 
 Use this hook only for page edit preview variants. Table and list actions should keep using `VisitUrlAction` or the existing resource-header extension points.

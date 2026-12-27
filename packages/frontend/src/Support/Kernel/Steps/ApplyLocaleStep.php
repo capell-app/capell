@@ -6,6 +6,7 @@ namespace Capell\Frontend\Support\Kernel\Steps;
 
 use Capell\Core\Models\Language;
 use Capell\Frontend\Data\FrontendWork;
+use Capell\Frontend\Support\Error\ErrorPageLanguage;
 use Capell\Frontend\Support\Locale\FrontendLocaleScope;
 use Closure;
 
@@ -23,9 +24,8 @@ final class ApplyLocaleStep
         $language = $work->state->language();
 
         if ($language instanceof Language) {
-            $locale = filled($language->locale) ? (string) $language->locale : (string) $language->code;
-
-            $this->scope->apply($locale);
+            $this->scope->apply(ErrorPageLanguage::localeOf($language));
+            ErrorPageLanguage::remember($work->request, $language);
         }
 
         return $next($work);

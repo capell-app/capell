@@ -11,8 +11,8 @@ use Lorisleiva\Actions\Concerns\AsObject;
  * Maps a language's locale or code to the admin translation locale that serves it.
  *
  * Language records usually carry a regional locale such as de_DE, while the admin ships
- * its strings under de. Laravel does not fall back from de_DE to de, so the regional
- * locale alone would leave the admin in the fallback language.
+ * its strings under de. The screens that offer or store an admin language need the name
+ * the strings are kept under, and not only the lines, which LanguageFallback finds anyway.
  */
 final class ResolveAdminTranslationLocaleAction
 {
