@@ -123,7 +123,8 @@ final class ManifestValidator
 
     private readonly ManifestValidationRules $rules;
 
-    private readonly ManifestSchemaValidator $schemaValidator;
+    /** Built on first use: reading manifests from the cache validates none, and the schema engine is large. */
+    private ?ManifestSchemaValidator $schemaValidator = null;
 
     /** @var list<ManifestSectionValidator> Run before the health check declarations are judged. */
     private readonly array $sectionValidatorsBeforeHealthChecks;
@@ -134,7 +135,6 @@ final class ManifestValidator
     public function __construct()
     {
         $this->rules = new ManifestValidationRules;
-        $this->schemaValidator = new ManifestSchemaValidator;
         $this->sectionValidatorsBeforeHealthChecks = [
             new SecuritySectionValidator($this->rules),
             new PerformanceSectionValidator($this->rules),
@@ -157,6 +157,8 @@ final class ManifestValidator
      */
     public function validateStructure(array $data, ?array $composerJson = null, ?string $packageName = null, ?string $discoverySource = null): void
     {
+        // Built here so that every copy shares one engine.
+        $this->schemaValidator();
         $validator = clone $this;
         $validator->loadClasses = false;
         $validator->validate($data, $composerJson, $packageName, $discoverySource);
@@ -274,13 +276,18 @@ final class ManifestValidator
             $sectionValidator->validate($data);
         }
 
-        $this->schemaValidator->validate($data);
+        $this->schemaValidator()->validate($data);
     }
 
     /** Preserve JSON objects and lists when validating a manifest file. */
     public function validateJsonSchema(string $json): void
     {
-        $this->schemaValidator->validateJson($json);
+        $this->schemaValidator()->validateJson($json);
+    }
+
+    private function schemaValidator(): ManifestSchemaValidator
+    {
+        return $this->schemaValidator ??= new ManifestSchemaValidator;
     }
 
     /**

@@ -553,7 +553,7 @@ final class CapellManifestData
     {
         $class = self::stringValue($value);
 
-        if ($class === null || ! @class_exists($class)) {
+        if ($class === null || ! ManifestClass::exists($class)) {
             return null;
         }
 
