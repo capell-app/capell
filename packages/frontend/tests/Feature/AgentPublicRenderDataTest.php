@@ -197,7 +197,8 @@ it('prepares each page of one run on its own', function (): void {
         app()->forgetScopedInstances();
         Facade::clearResolvedInstances();
 
-        $this->get('/', ['HTTP_HOST' => 'localhost'])->assertOk()->assertSee('data-capell-agent-tools', false);
+        // The whole address: a path alone goes to APP_URL, which one of the test runners sets to another port.
+        $this->get('http://localhost/')->assertOk()->assertSee('data-capell-agent-tools', false);
     };
 
     $preparePage();
