@@ -21,17 +21,21 @@ use Capell\Admin\Filament\Resources\Pages\RelationManagers\ChildrenRelationManag
 use Capell\Admin\Support\HeaderNavigation\HeaderNavigationAccessResolver;
 use Capell\Admin\Support\Pages\NarrowScreen;
 use Capell\Admin\Support\Pages\PageOpeningPreference;
+use Capell\Core\Enums\PageEditingMode;
 use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Layout;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
+use Capell\Core\Support\Publishing\PageReviewGuard;
 use Capell\Core\Support\Publishing\PublishSentinel;
 use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
+use Illuminate\Database\Schema\Blueprint as TableBlueprint;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema as DatabaseSchema;
 use Illuminate\Support\Str;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
@@ -344,17 +348,44 @@ it('never closes a text box that holds words', function (): void {
     expect(textBoxes($form)?->isCollapsed())->toBeFalse();
 });
 
-it('keeps the form as it was for a plain text page and for somebody who may not use the other editor', function (bool $fromParts, bool $offered): void {
+it('keeps the form as it was for a plain text page', function (bool $offered): void {
     $this->actingAsAdmin();
     wordsEditorForPages($offered);
-    $form = Livewire::test(EditPage::class, ['record' => pageThatOpens($fromParts)->getRouteKey()]);
+    $form = Livewire::test(EditPage::class, ['record' => pageThatOpens(fromParts: false)->getRouteKey()]);
 
     expect(textBoxes($form))->toBeNull();
     $form->assertDontSee('The words of this page are in its parts.');
-})->with([
-    'a plain text page' => [false, true],
-    'the other editor is not for this person' => [true, false],
-]);
+})->with(['with the other editor' => [true], 'where the other editor does not open' => [false]]);
+
+it('keeps the form as it was for a page that offers its title and content only', function (): void {
+    $this->actingAsAdmin();
+    wordsEditorForPages(offered: false);
+    $page = pageThatOpens(fromParts: true, content: '<p></p>', attributes: ['meta' => [PageEditingMode::META_KEY => PageEditingMode::Simple->value]]);
+    $form = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
+
+    expect(textBoxes($form))->toBeNull();
+    $form->assertDontSee('The words of this page are in its parts.');
+});
+
+it('still says where the words are, without the button, where the other editor does not open', function (bool $isCopy): void {
+    $this->actingAsAdmin();
+    wordsEditorForPages(offered: false);
+    $page = pageThatOpens(fromParts: true, content: '<p></p>');
+
+    if ($isCopy) {
+        DatabaseSchema::table('pages', static function (TableBlueprint $table): void {
+            $table->unsignedBigInteger('workspace_id')->default(0);
+        });
+        Page::query()->whereKey($page->getKey())->toBase()->update(['workspace_id' => 7]);
+        expect(PageReviewGuard::isStagedCopy($page->refresh()))->toBeTrue();
+    }
+
+    $form = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->assertSee('The words of this page are in its parts.')
+        ->assertDontSee('Open the parts');
+
+    expect(textBoxes($form)?->isCollapsed())->toBeTrue();
+})->with(['a copy that waits in a workspace' => [true], 'a person who may not use it' => [false]]);
 
 it('builds the fields of a form that no page has opened', function (): void {
     $configurator = new class extends DefaultPageConfigurator

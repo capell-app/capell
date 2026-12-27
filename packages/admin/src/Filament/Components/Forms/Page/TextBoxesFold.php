@@ -18,7 +18,8 @@ use Filament\Schemas\Components\Section;
 
 /**
  * The text boxes of a page whose words are in a package's editor: one line that says where the
- * words are, with the button that goes there, and the boxes closed below it. A box that holds
+ * words are, with the button that goes there, and the boxes closed below it. The button is left
+ * out where the editor does not open, on a copy that waits in a workspace for example. A box that holds
  * words is never closed away: while any of them does, all of them show.
  */
 final class TextBoxesFold
@@ -72,14 +73,14 @@ final class TextBoxesFold
     private const array CHOICES = [Checkbox::class, Hidden::class, Radio::class, Select::class, Toggle::class, ToggleButtons::class];
 
     /** @param  array<int, mixed>  $textBoxes */
-    public static function around(array $textBoxes, PageWordsEditor $editor, string $editorUrl): Section
+    public static function around(array $textBoxes, PageWordsEditor $editor, ?string $editorUrl): Section
     {
         return Section::make($editor->wordsNotice())
             ->compact()
             ->columnSpanFull()
             ->collapsible()
             ->collapsed(static fn (Section $component): bool => ! self::holdsWords($component))
-            ->headerActions([
+            ->headerActions($editorUrl === null ? [] : [
                 Action::make('openWordsEditor')
                     ->label($editor->buttonLabel())
                     ->color('gray')
