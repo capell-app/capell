@@ -7,7 +7,9 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
-- `capell:admin-setup` also adds the views an extension keeps in `resources/modules/*/views` to the admin's `theme.css`. A class used only there could be missing from the admin's styles. To add the lines to an existing site, run `php artisan capell:admin-setup --integration-only` and build your styles. Without that option the command sets up a site and its pages again. In a panel of your own, add the line for the visual editor by hand: see [the guide](docs/admin/embedded-panel.md).
+- The home page of a new site carries the site's name exactly as you typed it. "acme ltd" became "Acme Ltd" and "eBay" became "Ebay" in its title and welcome line. Home pages that exist already keep their title.
+- A Getting started list from an extension, such as Welcome Tour's, stands first on the dashboard while somebody has steps left in it. It had to be added by hand under **More actions**. It goes when the steps are done or the list is hidden.
+- The hosting guide says how much memory PHP needs: 128 MB for Core with a few extensions, 256 MB with many.
 - The page editor and the role screens ask fewer questions of the database.
 - Stored pages follow changes made during a Lockdown. Each page is built again on its next visit, so the first visits after a Lockdown take longer.
 - Sites, domains, pages, languages, menus and layouts are read from the cache again where `serializable_classes` is `false` in `config/cache.php`, as in a new Laravel application. Such an application could not use what it had stored, and built and wrote it again on each visit. They are stored as plain rows there. What an earlier version stored is built again once, so there is nothing to do after the update.
@@ -170,6 +172,7 @@ the `Update Changelog` workflow.
 - The update command on the Extensions page also updates the packages the new version needs, and ends with `capell:upgrade`, so visitors see the result. Composer could change nothing before, and stored pages stayed as they were.
 - A theme card whose styles are not built yet says so. It used to say that the theme declares no assets.
 - **Customise** on a theme opens a second time. On a new Laravel 13 site it ended in a server error, because the list of affected pages was cached in a form the site does not read back.
+- `capell:admin-setup` also adds the views an extension keeps in `resources/modules/*/views` to the admin's `theme.css`. A class used only there could be missing from the admin's styles. To add the lines to an existing site, run `php artisan capell:admin-setup --integration-only` and build your styles. Without that option the command sets up a site and its pages again. In a panel of your own, add the line for the visual editor by hand: see [the guide](docs/admin/embedded-panel.md).
 - When Capell runs inside an existing Filament panel:
     - The page editor's buttons save again. Every save answered "not found", because the update lost the site the page is on. The same fix covers ordinary installs that keep roles per site.
     - People with a role on every site see the pages of all sites until they pick one, and people with roles on certain sites start on one of theirs. The site switcher also works on a phone, and offers only the sites a person works on.
