@@ -149,7 +149,7 @@ final class CapellCacheManager
         }
 
         try {
-            $value = $cache->get($normalizedKey);
+            $value = $this->storedCopy($cache, $normalizedKey);
         } catch (Throwable $throwable) {
             $this->rethrowUnlessCacheFailure($throwable);
             $this->cacheBackendFailureCount++;
@@ -157,14 +157,6 @@ final class CapellCacheManager
             $this->sampleCacheKey($key);
 
             return $this->resolveUncached($normalizedKey, $callback, $sentinel);
-        }
-
-        // A deserialized value whose class cannot be found produces an
-        // __PHP_Incomplete_Class instance. Discard it and treat the entry as a
-        // cache miss so the callback can re-populate with the correct class.
-        if (is_object($value) && $value::class === '__PHP_Incomplete_Class') {
-            $this->getCacheInstance()->forget($normalizedKey);
-            $value = null;
         }
 
         if (! $this->accepted($value, $sentinel, $accepts)) {
@@ -232,7 +224,7 @@ final class CapellCacheManager
 
         $cache = $this->getCacheInstance();
         try {
-            $value = $cache->get($normalizedKey);
+            $value = $this->storedCopy($cache, $normalizedKey);
         } catch (Throwable $throwable) {
             $this->rethrowUnlessCacheFailure($throwable);
             $this->cacheBackendFailureCount++;
@@ -300,7 +292,7 @@ final class CapellCacheManager
 
         $cache = $this->getCacheInstance();
         try {
-            $value = $cache->get($normalizedKey);
+            $value = $this->storedCopy($cache, $normalizedKey);
         } catch (Throwable $throwable) {
             $this->rethrowUnlessCacheFailure($throwable);
             $this->cacheBackendFailureCount++;
@@ -751,15 +743,22 @@ final class CapellCacheManager
      */
     private function usableCopy(CacheRepository $cache, string $normalizedKey, string $sentinel, ?Closure $accepts): mixed
     {
-        $cached = $cache->get($normalizedKey);
-
-        if (is_object($cached) && $cached::class === '__PHP_Incomplete_Class') {
-            $cache->forget($normalizedKey);
-
-            return null;
-        }
+        $cached = $this->storedCopy($cache, $normalizedKey);
 
         return $this->accepted($cached, $sentinel, $accepts) ? $cached : null;
+    }
+
+    /** What the store holds, or null when it holds nothing this process can use: that is cleared, to be built again. */
+    private function storedCopy(CacheRepository $cache, string $normalizedKey): mixed
+    {
+        $stored = $cache->get($normalizedKey);
+        $value = StoredRecords::unpack($stored);
+
+        if ($value === null && $stored !== null) {
+            $cache->forget($normalizedKey);
+        }
+
+        return $value;
     }
 
     private function resolveAndStore(CacheRepository $cache, string $normalizedKey, Closure $callback, DateTimeInterface|DateInterval|int $ttl, string $sentinel): mixed
@@ -847,6 +846,8 @@ final class CapellCacheManager
 
     private function saveToCache(CacheRepository $cache, string $key, mixed $value, DateTimeInterface|DateInterval|int $ttl, string $sentinel): void
     {
+        $value = StoredRecords::pack($value);
+
         if ($ttl === 0) { // 0 indicates forever storage when explicitly provided as int
             $cache->forever($key, $value ?? $sentinel);
 
