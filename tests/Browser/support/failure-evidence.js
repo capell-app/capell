@@ -4,6 +4,13 @@ const path = require('node:path')
 const SENSITIVE_KEY =
     /(?:authorization|cookie|credential|email|key|licen[cs]e|password|secret|signature|token)/i
 
+/** Each engine has its own words for a request the page itself broke off. */
+function isAbort(message) {
+    return /ERR_ABORTED|NS_BINDING_ABORTED|Load request cancelled/i.test(
+        message,
+    )
+}
+
 function escapeRegExp(value) {
     return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
@@ -194,24 +201,18 @@ class JourneyDiagnostics {
         page.on('requestfailed', (request) => {
             const message = request.failure()?.errorText ?? 'Request failed'
 
-            if (
-                message.includes('ERR_ABORTED') &&
-                request.isNavigationRequest?.() === true
-            ) {
+            if (isAbort(message) && request.isNavigationRequest?.() === true) {
                 return
             }
 
             if (
-                message.includes('ERR_ABORTED') &&
+                isAbort(message) &&
                 this.consumeAllowedRequestAbort(request, page)
             ) {
                 return
             }
 
-            if (
-                message.includes('ERR_ABORTED') &&
-                this.isLockReleaseBeacon(request)
-            ) {
+            if (isAbort(message) && this.isLockReleaseBeacon(request)) {
                 return
             }
 
@@ -534,10 +535,7 @@ class JourneyDiagnostics {
     }
 
     deferAllowedLivewireRedirectFailure(request, page, label, message) {
-        if (
-            !message.includes('ERR_ABORTED') ||
-            request.isNavigationRequest?.() === true
-        ) {
+        if (!isAbort(message) || request.isNavigationRequest?.() === true) {
             return false
         }
 
@@ -663,7 +661,7 @@ class JourneyDiagnostics {
                 candidate.page === page && candidate.requests.has(request),
         )
 
-        if (!allowed || !message.includes('ERR_ABORTED')) {
+        if (!allowed || !isAbort(message)) {
             return false
         }
 

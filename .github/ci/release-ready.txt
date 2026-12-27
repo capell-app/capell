@@ -1,0 +1,16 @@
+# Every wide check a release waits for, by workflow file. scripts/release-ready.py starts them on one commit.
+nightly-main.yml
+test-full.yml
+test-setups.yml
+coverage-release.yml
+editor-public-golden-path.yml
+editor-journey-setups.yml
+upgrade-path.yml
+first-page-timing.yml
+admin-only-consumer.yml
+mariadb-suite.yml
+postgresql-install.yml
+optional-packages-integration.yml
+rector-full-dry-run.yml
+codeql.yml
+windows-marketplace-verification.yml

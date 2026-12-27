@@ -1,5 +1,13 @@
 const { defineConfig, devices } = require('@playwright/test')
 
+// The editor journey also runs in the engines of Firefox and Safari. Only the named one is added, so a
+// command that names no project still runs in Chromium alone.
+const otherBrowsers = {
+    firefox: devices['Desktop Firefox'],
+    webkit: devices['Desktop Safari'],
+}
+const browser = process.env.CAPELL_GOLDEN_PATH_BROWSER
+
 module.exports = defineConfig({
     testDir: '.',
     testMatch: [
@@ -18,5 +26,8 @@ module.exports = defineConfig({
                 ...devices['Desktop Chrome'],
             },
         },
+        ...(otherBrowsers[browser]
+            ? [{ name: browser, use: { ...otherBrowsers[browser] } }]
+            : []),
     ],
 })

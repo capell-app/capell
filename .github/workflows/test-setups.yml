@@ -1,0 +1,75 @@
+name: Tests on other setups
+
+# The whole suite on SQLite, with the shards of the Fast PR gate, where pull requests do not look:
+#   - the next PHP version
+#   - the oldest releases composer.json allows, which a site with other packages can end up with
+#   - three random orders, for tests that only pass because of the one before them
+# Runs at night and by hand. Release ready reads the result.
+#
+# To repeat a random order, start it by hand with the seed from the summary of the red run.
+
+on:
+  schedule:
+    - cron: '3 1 * * *'
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: 'Run only this random order, for example the one of a red run.'
+        required: false
+        type: string
+        default: ''
+  # Temporary, until this file is on main: a new workflow cannot be started by hand before that.
+  push:
+    branches: [ci/release-checks]
+    paths:
+      - '.github/workflows/test-setups.yml'
+      - '.github/workflows/test-fast-pr.yml'
+      - 'composer.json'
+
+permissions:
+  contents: read
+
+jobs:
+  next-php:
+    name: PHP 8.5
+    if: ${{ !inputs.seed }}
+    uses: ./.github/workflows/test-fast-pr.yml
+    with:
+      php-version: '8.5'
+
+  lowest-dependencies:
+    name: Oldest dependencies
+    if: ${{ !inputs.seed }}
+    uses: ./.github/workflows/test-fast-pr.yml
+    with:
+      lowest-dependencies: true
+
+  seeds:
+    name: Pick the random orders
+    runs-on: ubuntu-latest
+    outputs:
+      seeds: ${{ steps.pick.outputs.seeds }}
+    steps:
+      - name: Pick the seeds
+        id: pick
+        env:
+          SEED: ${{ inputs.seed }}
+        run: |
+          if [ -n "$SEED" ]; then
+            [[ "$SEED" =~ ^[0-9]{1,9}$ ]] || { echo "::error::The seed must be a whole number."; exit 1; }
+            seeds="[\"$SEED\"]"
+          else
+            seeds="[\"$((RANDOM * 32768 + RANDOM))\", \"$((RANDOM * 32768 + RANDOM))\", \"$((RANDOM * 32768 + RANDOM))\"]"
+          fi
+          echo "seeds=$seeds" | tee -a "$GITHUB_OUTPUT"
+
+  random-order:
+    name: Random order ${{ matrix.seed }}
+    needs: seeds
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: ${{ fromJSON(needs.seeds.outputs.seeds) }}
+    uses: ./.github/workflows/test-fast-pr.yml
+    with:
+      random-order-seed: ${{ matrix.seed }}

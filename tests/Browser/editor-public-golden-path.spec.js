@@ -1,3 +1,4 @@
+const { execFileSync } = require('node:child_process')
 const path = require('node:path')
 
 const { test, expect } = require('@playwright/test')
@@ -14,6 +15,15 @@ const baseUrl = process.env.CAPELL_GOLDEN_PATH_URL
 const artifactDir =
     process.env.CAPELL_GOLDEN_PATH_ARTIFACT_DIR ??
     path.resolve('test-results/editor-public-golden-path')
+
+/** With a real queue the stored page goes when the worker gets to it. Without one there is nothing to wait for. */
+const waitForQueue = () => {
+    const script = process.env.CAPELL_GOLDEN_PATH_WAIT_FOR_QUEUE
+
+    if (script) {
+        execFileSync('php', [script], { stdio: 'inherit', timeout: 90_000 })
+    }
+}
 
 test.describe('editor to anonymous golden path', () => {
     let diagnostics
@@ -190,6 +200,7 @@ test.describe('editor to anonymous golden path', () => {
         })
 
         await diagnostics.step('cached anonymous delivery', async () => {
+            waitForQueue()
             anonymousContext = await browser.newContext()
             anonymousPage = await anonymousContext.newPage()
             diagnostics.registerPage(anonymousPage, 'anonymous-published')
@@ -326,6 +337,7 @@ test.describe('editor to anonymous golden path', () => {
             'republish invalidates cached delivery',
             async () => {
                 await anonymousContext.close()
+                waitForQueue()
                 anonymousContext = await browser.newContext()
                 anonymousPage = await anonymousContext.newPage()
                 diagnostics.registerPage(anonymousPage, 'anonymous-republished')
@@ -409,6 +421,7 @@ test.describe('editor to anonymous golden path', () => {
             'restore invalidates cached delivery',
             async () => {
                 await anonymousContext.close()
+                waitForQueue()
                 anonymousContext = await browser.newContext()
                 anonymousPage = await anonymousContext.newPage()
                 diagnostics.registerPage(anonymousPage, 'anonymous-restored')

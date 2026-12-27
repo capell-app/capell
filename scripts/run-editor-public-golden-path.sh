@@ -15,6 +15,53 @@ server_log=""
 diagnostic_secrets='[]'
 laravel_skeleton_version="${CAPELL_GOLDEN_PATH_LARAVEL_VERSION:-13.0.0}"
 
+# The same site and journey on another setup. Leave it empty for the usual one.
+#   small-memory   PHP-FPM behind nginx with the memory limits the hosting guide names
+#   redis          cache, sessions and queue on Redis, with a real queue worker
+#   firefox|webkit the editor journey in that browser
+#   accessibility  the axe rules on the main screens
+variant="${CAPELL_GOLDEN_PATH_VARIANT:-}"
+web_memory_limit="${CAPELL_GOLDEN_PATH_WEB_MEMORY_LIMIT:-128M}"
+browser=chromium
+install_php=(php)
+helper_pids=()
+journeys=(
+    tests/Browser/editor-public-golden-path.spec.js
+    tests/Browser/admin-phone-width.spec.js
+    packages/admin/tests/Browser/rich-editor-stored-html.spec.js
+    packages/admin/tests/Browser/changes-without-typing.spec.js
+    packages/frontend/tests/Browser/default-demo-smoke.spec.js
+)
+
+case "${variant}" in
+    '') ;;
+    small-memory)
+        # docs/operations/marketplace-hosting.md: installing needs 384 MB, everyday commands 256 MB without OPcache.
+        # The everyday limit is the php.ini one, so the processes a command starts have it too.
+        install_php=(php -d memory_limit=384M)
+        if [[ "$(php -r 'echo ini_get("memory_limit");')" != 256M ]]; then
+            echo "Set memory_limit=256M in the php.ini of the command line for the small-memory setup." >&2
+            exit 2
+        fi
+        ;;
+    redis)
+        : "${REDIS_HOST:?Set REDIS_HOST to the Redis server}"
+        : "${REDIS_PORT:?Set REDIS_PORT to the Redis port}"
+        journeys=(tests/Browser/editor-public-golden-path.spec.js)
+        ;;
+    firefox | webkit)
+        browser="${variant}"
+        journeys=(tests/Browser/editor-public-golden-path.spec.js)
+        ;;
+    accessibility)
+        journeys=(tests/Browser/accessibility.spec.js)
+        ;;
+    *)
+        echo "Unknown CAPELL_GOLDEN_PATH_VARIANT: ${variant}" >&2
+        exit 2
+        ;;
+esac
+
 if [[ ! -f "${packages_root}/packages/discovery-foundation/composer.json" || ! -f "${packages_root}/packages/html-cache/composer.json" || ! -f "${packages_root}/packages/layout-builder/composer.json" || ! -f "${packages_root}/packages/navigation/composer.json" ]]; then
     echo "CAPELL_PACKAGES_ROOT must point to a capell-packages checkout containing discovery-foundation, html-cache, layout-builder and navigation." >&2
     exit 2
@@ -71,6 +118,12 @@ write_failure_evidence() {
 
 cleanup() {
     local status=$?
+    local helper_pid
+
+    for helper_pid in ${helper_pids[@]+"${helper_pids[@]}"}; do
+        kill "${helper_pid}" 2>/dev/null || true
+        wait "${helper_pid}" 2>/dev/null || true
+    done
 
     if [[ -n "${server_pid}" ]] && kill -0 "${server_pid}" 2>/dev/null; then
         kill "${server_pid}"
@@ -219,10 +272,22 @@ CAPELL_HTML_CACHE_HIT_RECORDING=false
 CAPELL_HTML_CACHE_INVALIDATION_MODE=instant
 ENV
 
+if [[ "${variant}" == redis ]]; then
+    sed -i.bak -E '/^(CACHE_STORE|SESSION_DRIVER|QUEUE_CONNECTION|REDIS_[A-Z]+)=/d' .env
+    cat >> .env <<ENV
+CACHE_STORE=redis
+SESSION_DRIVER=redis
+QUEUE_CONNECTION=redis
+REDIS_CLIENT=phpredis
+REDIS_HOST=${REDIS_HOST}
+REDIS_PORT=${REDIS_PORT}
+ENV
+fi
+
 php artisan key:generate --force --ansi
 php artisan package:discover --ansi
 php artisan migrate --force --ansi
-php artisan capell:install \
+"${install_php[@]}" artisan capell:install \
     --no-interaction \
     --url="${base_url}" \
     --packages=all \
@@ -264,12 +329,144 @@ fi
 npm run build
 php artisan optimize:clear --ansi
 
-(
-    cd "${consumer_root}/public"
-    exec php -S "127.0.0.1:${server_port}" \
-        "${consumer_root}/vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php"
-) > "${server_log}" 2>&1 &
-server_pid=$!
+start_built_in_server() {
+    (
+        cd "${consumer_root}/public"
+        exec php -S "127.0.0.1:${server_port}" \
+            "${consumer_root}/vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php"
+    ) > "${server_log}" 2>&1 &
+    server_pid=$!
+}
+
+# php_admin_value: nothing in the application can raise the limit for itself. One worker, as the
+# built-in server has, so SQLite never sees two writers.
+start_small_memory_server() {
+    local fpm_binary probe
+
+    fpm_binary="$(command -v php-fpm8.4 || command -v php-fpm)"
+    mkdir -p "${consumer_root}/server"
+    cat > "${consumer_root}/server/fpm.conf" <<FPM
+[global]
+daemonize = no
+error_log = ${consumer_root}/server/fpm.log
+[www]
+listen = ${consumer_root}/server/fpm.sock
+pm = static
+pm.max_children = 1
+catch_workers_output = yes
+access.log = ${consumer_root}/server/memory.log
+access.format = "%{mega}M MB %s %m %r"
+php_admin_value[memory_limit] = ${web_memory_limit}
+FPM
+    cat > "${consumer_root}/server/nginx.conf" <<NGINX
+daemon off;
+pid ${consumer_root}/server/nginx.pid;
+error_log ${consumer_root}/server/nginx.log;
+events {}
+http {
+    include /etc/nginx/mime.types;
+    access_log off;
+    client_max_body_size 64m;
+    client_body_temp_path ${consumer_root}/server/body;
+    fastcgi_temp_path ${consumer_root}/server/fastcgi;
+    proxy_temp_path ${consumer_root}/server/proxy;
+    scgi_temp_path ${consumer_root}/server/scgi;
+    uwsgi_temp_path ${consumer_root}/server/uwsgi;
+    server {
+        listen 127.0.0.1:${server_port};
+        root ${consumer_root}/public;
+        location / {
+            try_files \$uri /index.php?\$query_string;
+        }
+        location ~ ^/(index|limits)\.php\$ {
+            include /etc/nginx/fastcgi_params;
+            fastcgi_param SCRIPT_FILENAME \$document_root\$fastcgi_script_name;
+            fastcgi_pass unix:${consumer_root}/server/fpm.sock;
+            fastcgi_buffer_size 32k;
+            fastcgi_buffers 16 32k;
+            fastcgi_read_timeout 120;
+        }
+    }
+}
+NGINX
+    "${fpm_binary}" -d opcache.enable=1 -y "${consumer_root}/server/fpm.conf" > "${server_log}" 2>&1 &
+    helper_pids+=("$!")
+    nginx -e "${consumer_root}/server/nginx.log" -c "${consumer_root}/server/nginx.conf" >> "${server_log}" 2>&1 &
+    server_pid=$!
+
+    # The limit counts only when the server really runs with it.
+    echo '<?php echo ini_get("memory_limit"), " ", (opcache_get_status(false)["opcache_enabled"] ?? false) ? "opcache" : "no opcache";' > "${consumer_root}/public/limits.php"
+    probe="$(curl --retry 20 --retry-delay 1 --retry-all-errors --silent --show-error "${base_url}/limits.php")"
+    rm "${consumer_root}/public/limits.php"
+    if [[ "${probe}" != "${web_memory_limit} opcache" ]]; then
+        echo "The web server runs with [${probe}], not with ${web_memory_limit} and OPcache." >&2
+        exit 1
+    fi
+}
+
+start_queue_worker() {
+    php -d memory_limit=640M artisan queue:work redis --queue=default,cdn,capell-marketplace --memory=512 --tries=1 --sleep=1 \
+        > "${consumer_root}/storage/logs/queue-worker.log" 2>&1 &
+    helper_pids+=("$!")
+    # The journey runs this before it reads the page as a visitor: it waits for the worker, never does its work.
+    cat > "${consumer_root}/wait-for-queue.php" <<'PHP'
+<?php
+require __DIR__ . '/vendor/autoload.php';
+$app = require __DIR__ . '/bootstrap/app.php';
+$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+$waiting = static fn (): int => array_sum(array_map(
+    static fn (string $queue): int => Illuminate\Support\Facades\Queue::connection('redis')->size($queue),
+    ['default', 'cdn', 'capell-marketplace'],
+));
+for ($tries = 0; $tries < 240 && $waiting() > 0; $tries++) {
+    usleep(250_000);
+}
+if ($waiting() > 0) {
+    throw new RuntimeException($waiting() . ' job(s) are still waiting on Redis after a minute.');
+}
+PHP
+    export CAPELL_GOLDEN_PATH_WAIT_FOR_QUEUE="${consumer_root}/wait-for-queue.php"
+}
+
+# Says what the setup really used. A journey can pass while the setup under test was never in use.
+check_small_memory() {
+    local out_of_memory summary
+
+    summary="$(sort -rn "${consumer_root}/server/memory.log" | awk '!seen[$0]++' | head -8)"
+    printf 'Most memory one request took, with a limit of %s:\n%s\n' "${web_memory_limit}" "${summary}"
+    out_of_memory="$(grep -rhoE 'Allowed memory size of [0-9]+ bytes exhausted[^{]*' "${consumer_root}/server/fpm.log" "${consumer_root}/storage/logs" | sort | uniq -c || true)"
+    if [[ -n "${out_of_memory}" ]]; then
+        printf 'PHP ran out of memory:\n%s\n' "${out_of_memory}" >&2
+        return 1
+    fi
+}
+
+check_redis() {
+    local worker_log="${consumer_root}/storage/logs/queue-worker.log"
+
+    printf 'Jobs the worker did:\n'
+    grep -oE '[A-Za-z\\]+ \.+ .*(DONE|FAIL)$' "${worker_log}" | awk '{print $1, $NF}' | sort | uniq -c || true
+    if ! grep -q ' DONE$' "${worker_log}" || grep -q ' FAIL$' "${worker_log}"; then
+        echo "The queue worker did no job, or a job failed." >&2
+        return 1
+    fi
+    php artisan tinker --execute='
+        $store = Illuminate\Support\Facades\Cache::getStore();
+        $keys = Illuminate\Support\Facades\Redis::connection("cache")->command("dbsize");
+        $session = config("session.driver");
+        echo "cache: ".get_class($store).", keys on Redis: {$keys}, sessions: {$session}, session files: ".count(glob(storage_path("framework/sessions/*"))).PHP_EOL;
+        if (! $store instanceof Illuminate\Cache\RedisStore || $keys < 1 || $session !== "redis" || glob(storage_path("framework/sessions/*")) !== []) { throw new RuntimeException("The site did not keep its cache and sessions on Redis."); }
+    '
+}
+
+case "${variant}" in
+    small-memory) start_small_memory_server ;;
+    redis)
+        start_queue_worker
+        start_built_in_server
+        ;;
+    *) start_built_in_server ;;
+esac
 
 server_ready=false
 for attempt in {1..30}; do
@@ -289,19 +486,19 @@ fi
 # One after the other: the server answers one request at a time. Every journey runs, so one that
 # fails does not hide what the next would have found.
 failed_journeys=()
-for spec in \
-    tests/Browser/editor-public-golden-path.spec.js \
-    tests/Browser/admin-phone-width.spec.js \
-    packages/admin/tests/Browser/rich-editor-stored-html.spec.js \
-    packages/admin/tests/Browser/changes-without-typing.spec.js; do
+for spec in "${journeys[@]}"; do
     journey="$(basename "${spec}" .spec.js)"
     if CAPELL_GOLDEN_PATH_URL="${base_url}" \
         CAPELL_GOLDEN_PATH_ARTIFACT_DIR="${artifact_dir}" \
+        CAPELL_GOLDEN_PATH_BROWSER="${browser}" \
+        CAPELL_SMOKE_URL="${base_url}" \
+        CAPELL_SMOKE_ADMIN_EMAIL="${admin_email}" \
+        CAPELL_SMOKE_ADMIN_PASSWORD="${admin_password}" \
         CAPELL_CONSUMER_VENDOR="${consumer_root}/vendor" \
         "${repository_root}/node_modules/.bin/playwright" test \
         "${repository_root}/${spec}" \
         --config="${repository_root}/playwright.config.js" \
-        --project=chromium \
+        --project="${browser}" \
         --output="${consumer_root}/playwright-output/${journey}" \
         --reporter=line; then
         echo "Journey passed: ${journey}"
@@ -311,6 +508,12 @@ for spec in \
     fi
 done
 
-if [[ "${#failed_journeys[@]}" -gt 0 ]]; then
+setup_ok=true
+case "${variant}" in
+    small-memory) check_small_memory || setup_ok=false ;;
+    redis) check_redis || setup_ok=false ;;
+esac
+
+if [[ "${#failed_journeys[@]}" -gt 0 || "${setup_ok}" != true ]]; then
     exit 1
 fi

@@ -134,7 +134,7 @@ it('runs every phpunit suite, Arch included, in the fast pull request gate', fun
             ->and($command)->toMatch('/--configuration=phpunit\\.xml(?!\\S)/')
             ->and(array_diff(
                 preg_match_all('/ (--[a-z-]+)/', (string) preg_replace('/\$\{[^}]*\}/', 'x', (string) $command), $options) ? $options[1] : [],
-                ['--colors', '--parallel', '--processes', '--compact', '--shard', '--stop-on-error', '--stop-on-failure', '--log-junit', '--configuration'],
+                ['--colors', '--parallel', '--processes', '--compact', '--shard', '--stop-on-error', '--stop-on-failure', '--order-by', '--random-order-seed', '--log-junit', '--configuration'],
             ))->toBe([], 'only options that do not narrow the run are allowed on the gate command')
             ->and(preg_replace('/\$\{[^}]*\}/', 'x', (string) $command))->not->toMatch('/vendor\/bin\/pest(?: --[^ ]+)* [^-]/');
     }

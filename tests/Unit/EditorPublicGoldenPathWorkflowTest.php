@@ -11,7 +11,7 @@ use Symfony\Component\Yaml\Yaml;
 it('runs the editor journey on tags, nightly on main, on request and before an editor change merges, and retains bounded failure evidence', function (): void {
     /** @var array<string, mixed> $workflow */
     $workflow = Yaml::parseFile(dirname(__DIR__, 2) . '/.github/workflows/editor-public-golden-path.yml');
-    expect(array_keys($workflow['on']))->toEqualCanonicalizing(['pull_request', 'push', 'schedule', 'workflow_dispatch'])
+    expect(array_keys($workflow['on']))->toEqualCanonicalizing(['pull_request', 'push', 'schedule', 'workflow_call', 'workflow_dispatch'])
         ->and($workflow['on']['pull_request']['paths'])->toContain('packages/core/**', 'packages/admin/**', 'packages/frontend/**', 'tests/Browser/**')
         ->and($workflow['on']['push'])->toBe(['tags' => ['*']])
         ->and($workflow['on']['schedule'])->toHaveCount(1)
@@ -84,8 +84,8 @@ it('prepares an isolated cache-enabled consumer and dispatches the public lifecy
             static fn (string $line): array => json_decode($line, true, flags: JSON_THROW_ON_ERROR),
             file($fixture->files->root . '/evidence/journeys.jsonl', FILE_IGNORE_NEW_LINES) ?: [],
         );
-        expect($journeys)->toHaveCount(4);
-        foreach (['tests/Browser/editor-public-golden-path', 'tests/Browser/admin-phone-width', 'packages/admin/tests/Browser/rich-editor-stored-html', 'packages/admin/tests/Browser/changes-without-typing'] as $index => $spec) {
+        expect($journeys)->toHaveCount(5);
+        foreach (['tests/Browser/editor-public-golden-path', 'tests/Browser/admin-phone-width', 'packages/admin/tests/Browser/rich-editor-stored-html', 'packages/admin/tests/Browser/changes-without-typing', 'packages/frontend/tests/Browser/default-demo-smoke'] as $index => $spec) {
             expect($journeys[$index]['url'])->toBe('http://127.0.0.1:8765')
                 ->and($journeys[$index]['arguments'])->toContain($fixture->files->root . '/' . $spec . '.spec.js', '--project=chromium', '--output=' . $consumer . '/playwright-output/' . basename($spec));
         }
@@ -108,6 +108,39 @@ it('prepares an isolated cache-enabled consumer and dispatches the public lifecy
         $fixture->close();
     }
 });
+
+it('runs on another setup only what that setup is about, and refuses one it does not know', function (string $variant, int $exitCode, array $specs, string $browser): void {
+    $fixture = goldenPathCommandFixture();
+    $fixture->fake('composer', <<<'PHP'
+        if ($argv[1] === 'create-project') {
+            $root = $argv[count($argv) - 2];
+            foreach (['database', 'public', 'storage/logs'] as $path) { mkdir($root . '/' . $path, 0755, true); }
+            file_put_contents($root . '/.env.example', 'APP_NAME=Consumer');
+            file_put_contents($root . '/vite.config.js', 'export default {}');
+        }
+        PHP);
+    $fixture->fake('php', 'if (in_array("--version", $argv, true)) { echo "Laravel Framework 13.0.0"; }');
+    $fixture->files->write('node_modules/.bin/playwright', "#!/usr/bin/env bash\necho \"journey: \$*\"\n");
+    chmod($fixture->files->root . '/node_modules/.bin/playwright', 0755);
+
+    try {
+        $process = runGoldenPathFixture($fixture, ['CAPELL_GOLDEN_PATH_VARIANT' => $variant]);
+        preg_match_all('#^journey: test \S+/(\S+)\.spec\.js .*--project=(\S+)#m', $process->getOutput(), $journeys);
+
+        expect($process->getExitCode())->toBe($exitCode, $process->getErrorOutput())
+            ->and($journeys[1])->toBe($specs)
+            ->and(array_unique($journeys[2]))->toBe($specs === [] ? [] : [$browser]);
+    } finally {
+        $fixture->close();
+    }
+})->with([
+    'Firefox' => ['firefox', 0, ['editor-public-golden-path'], 'firefox'],
+    'WebKit' => ['webkit', 0, ['editor-public-golden-path'], 'webkit'],
+    'axe' => ['accessibility', 0, ['accessibility'], 'chromium'],
+    'a misspelt one' => ['fire-fox', 2, [], ''],
+    // The command line of the test runner has no 256 MB limit, so the setup would prove nothing.
+    'small memory without the limit' => ['small-memory', 2, [], ''],
+]);
 
 it('runs every journey and names the ones that failed', function (): void {
     $fixture = goldenPathCommandFixture();

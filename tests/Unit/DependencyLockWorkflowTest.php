@@ -136,8 +136,18 @@ it('lets every job of the nightly run end after a failure, and stops a pull requ
         'needs.sentinel.result' => 'failure',
     ])->evaluate($jobs[$job]['if']);
 
-    expect(new WorkflowConditionEvaluator(['inputs.fresh-dependencies' => true])->evaluate($stopsAtFirst))->toBeFalse()
-        ->and(new WorkflowConditionEvaluator(['inputs.fresh-dependencies' => false])->evaluate($stopsAtFirst))->toBeTrue();
+    $stops = static fn (array $inputs): bool => new WorkflowConditionEvaluator($inputs + [
+        'inputs.fresh-dependencies' => false,
+        'inputs.lowest-dependencies' => false,
+        'inputs.php-version' => '8.4',
+        'inputs.random-order-seed' => '',
+    ])->evaluate($stopsAtFirst);
+
+    expect($stops([]))->toBeTrue()
+        ->and($stops(['inputs.fresh-dependencies' => true]))->toBeFalse()
+        ->and($stops(['inputs.lowest-dependencies' => true]))->toBeFalse()
+        ->and($stops(['inputs.php-version' => '8.5']))->toBeFalse()
+        ->and($stops(['inputs.random-order-seed' => '7']))->toBeFalse();
 
     foreach (['test-behaviour', 'test-unit', 'test-portability'] as $job) {
         expect($jobs[$job]['strategy']['fail-fast'])->toBeFalse()
