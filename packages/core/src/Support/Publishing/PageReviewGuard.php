@@ -9,7 +9,6 @@ use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Enums\PublishVisibilityStateEnum;
 use Capell\Core\Models\Contracts\Publishable;
 use Capell\Core\Models\Page;
-use Capell\Core\Models\PageDraft;
 use Capell\Core\Support\Permissions\PermissionTeamContext;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Carbon\CarbonImmutable;
@@ -56,7 +55,7 @@ final class PageReviewGuard
     /**
      * Whether a changed copy of this record can be held for review: a handler is installed and the record is
      * a page. The handler can say no for a page with `stagesChangesTo()`, as when its site does not work with
-     * copies. Changes to a live record that cannot be staged are kept in its draft (see {@see PageDraft}).
+     * copies. Changes to a live record that cannot be staged are kept in its draft (the shared draft of the page).
      */
     public static function canStage(Model $record): bool
     {

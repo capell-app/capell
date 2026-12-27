@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Capell\Core\Contracts\Publishing;
 
-use Capell\Core\Models\PageDraft;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 
@@ -19,7 +18,7 @@ interface PageApprovals
 
     /**
      * Somebody pressed Send for review. Their changes are in the page already when visitors do not see it, or in its
-     * {@see PageDraft} when they do.
+     * the page's shared draft when they do.
      */
     public function sendForReview(Model $record, Authenticatable $sender): void;
 }

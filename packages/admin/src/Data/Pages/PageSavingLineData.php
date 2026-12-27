@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Data\Pages;
 
+use Spatie\LaravelData\Data;
+
 /** The one line above the form of a page with something waiting. `capell-admin::components.page-saving-line` shows it. */
-final readonly class PageSavingLineData
+final class PageSavingLineData extends Data
 {
     /**
      * @param  string  $text  "You have changes that are not live", or "Goes live 3 January, 09:00"
@@ -14,11 +16,11 @@ final readonly class PageSavingLineData
      * @param  string|null  $hint  the dates in full, with their time zone
      */
     public function __construct(
-        public string $text,
-        public ?string $draftBy = null,
-        public ?string $liveUrl = null,
-        public bool $canDiscard = false,
-        public bool $canChangeSchedule = false,
-        public ?string $hint = null,
+        public readonly string $text,
+        public readonly ?string $draftBy = null,
+        public readonly ?string $liveUrl = null,
+        public readonly bool $canDiscard = false,
+        public readonly bool $canChangeSchedule = false,
+        public readonly ?string $hint = null,
     ) {}
 }

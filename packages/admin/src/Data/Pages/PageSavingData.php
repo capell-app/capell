@@ -8,9 +8,10 @@ use Capell\Admin\Actions\Pages\ResolvePageSavingAction;
 use Capell\Admin\Enums\PageStandingEnum;
 use Capell\Admin\Enums\SaveButtonEnum;
 use Capell\Admin\Enums\SaveMenuEnum;
+use Spatie\LaravelData\Data;
 
 /** How one person saves one page: the answer of {@see ResolvePageSavingAction}, the same for every editor of the page. */
-final readonly class PageSavingData
+final class PageSavingData extends Data
 {
     /**
      * @param  SaveButtonEnum|null  $main  null when this person cannot save the page here
@@ -18,11 +19,11 @@ final readonly class PageSavingData
      * @param  bool  $hasPreview  whether visitors do not see all of the page yet, so there is something to preview before anything is typed
      */
     public function __construct(
-        public PageStandingEnum $standing,
-        public ?SaveButtonEnum $main = null,
-        public array $menu = [],
-        public ?PageSavingLineData $line = null,
-        public bool $hasPreview = false,
+        public readonly PageStandingEnum $standing,
+        public readonly ?SaveButtonEnum $main = null,
+        public readonly array $menu = [],
+        public readonly ?PageSavingLineData $line = null,
+        public readonly bool $hasPreview = false,
     ) {}
 
     /** Whether this way of saving is the main button or in its menu. */
