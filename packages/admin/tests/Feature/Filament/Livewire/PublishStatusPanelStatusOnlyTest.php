@@ -117,11 +117,14 @@ it('shows one status for a record that is both publishable and statusable', func
     createStatusPublishableRecords();
     $record = StatusPublishableRecord::query()->create(['status' => $enabled, 'visible_from' => now()->subDay()]);
 
-    Livewire::test(PublishStatusPanel::class, ['recordClass' => StatusPublishableRecord::class, 'recordId' => $record->getKey()])
+    $panel = Livewire::test(PublishStatusPanel::class, ['recordClass' => StatusPublishableRecord::class, 'recordId' => $record->getKey()])
         ->assertSee($shown)
-        ->assertDontSee($absent)
-        ->assertActionVisible('toggleStatus')
-        ->callAction('toggleStatus');
+        ->assertActionVisible('toggleStatus');
+
+    // The row with its date reads "Published on" while the record is switched off; that is no second status.
+    expect(str_replace(__('capell-admin::publish_panel.published_on'), '', $panel->html()))->not->toContain($absent);
+
+    $panel->callAction('toggleStatus');
 
     expect($record->fresh()?->isEnabled())->toBe(! $enabled);
 })->with([
