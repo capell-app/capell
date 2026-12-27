@@ -445,7 +445,8 @@ check_redis() {
     local worker_log="${consumer_root}/storage/logs/queue-worker.log"
 
     printf 'Jobs the worker did:\n'
-    grep -oE '[A-Za-z\\]+ \.+ .*(DONE|FAIL)$' "${worker_log}" | awk '{print $1, $NF}' | sort | uniq -c || true
+    # "2026-01-31 12:00:00 App\Jobs\Name ..... 10ms DONE"; a long name leaves no room for the dots.
+    grep -aE ' (DONE|FAIL)$' "${worker_log}" | sed -E 's/^ *[0-9-]+ [0-9:]+ +//; s/ *\.* +[^ ]+ (DONE|FAIL)$/ \1/' | sort | uniq -c || true
     if ! grep -q ' DONE$' "${worker_log}" || grep -q ' FAIL$' "${worker_log}"; then
         echo "The queue worker did no job, or a job failed." >&2
         return 1
@@ -488,6 +489,11 @@ fi
 failed_journeys=()
 for spec in "${journeys[@]}"; do
     journey="$(basename "${spec}" .spec.js)"
+    only=()
+    if [[ "${journey}" == default-demo-smoke ]]; then
+        # Its administration test expects the demo's SEO fields; the editor journey covers that part here.
+        only=(--grep 'public homepage')
+    fi
     if CAPELL_GOLDEN_PATH_URL="${base_url}" \
         CAPELL_GOLDEN_PATH_ARTIFACT_DIR="${artifact_dir}" \
         CAPELL_GOLDEN_PATH_BROWSER="${browser}" \
@@ -497,6 +503,7 @@ for spec in "${journeys[@]}"; do
         CAPELL_CONSUMER_VENDOR="${consumer_root}/vendor" \
         "${repository_root}/node_modules/.bin/playwright" test \
         "${repository_root}/${spec}" \
+        ${only[@]+"${only[@]}"} \
         --config="${repository_root}/playwright.config.js" \
         --project="${browser}" \
         --output="${consumer_root}/playwright-output/${journey}" \

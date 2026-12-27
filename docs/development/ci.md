@@ -6,10 +6,10 @@ Capell's CI runs code-quality checks and divides the test suite with Pest's nati
 
 `composer test:preflight` runs Pest's parallel suite. Pull-request jobs set `PEST_SHARD` and use `composer test:fast:ci` to select their native Pest shard.
 
-On ready pull requests, the three SQLite Fast PR gate shards start alongside
+On ready pull requests, the five SQLite Fast PR gate shards start alongside
 matrix resolution. Sentinel waits only for matrix resolution, then the Test All
 behaviour, unit and portability jobs wait for sentinel. Fast PR gate remains an
-independent failing job: all three fast shards and all Test All cells must pass
+independent failing job: all five fast shards and all Test All cells must pass
 for a successful workflow. Draft, Dependabot and targeted-dispatch conditions,
 and concurrency cancellation, still apply.
 
@@ -26,6 +26,25 @@ Run `composer test:shards` when the timing manifest needs refreshing. Pest write
 This checkout uses Pest 5 with its native sharding support.
 
 Use `composer test:preflight:serial -- <paths or filter>` for focused selections. With the locked Pest 5.3.x, a filter across the whole tree can report passing tests while its parallel result has `hasTests=false` and exits 1. Retain that exit as a tooling failure; use the serial runner for focused proof and require the full parallel suite and hosted matrix before merge.
+
+## Checks before a release
+
+Pull requests test one setup: PHP 8.4, the locked dependencies and Chromium. Two workflows look at the others every
+night, and can be started by hand:
+
+- **Tests on other setups** runs the whole suite on PHP 8.5, on the oldest dependencies `composer.json` allows, and
+  three times in a random order. A red random order names its seed in the summary; start the workflow with that seed to
+  repeat it.
+- **Editor journey on other setups** installs a new site and runs the editor journey with 128 MB for the web, with
+  cache, sessions and queue on Redis, in Firefox and in WebKit. It also checks the sign-in screen, page list, page form,
+  visual editor and starter home page with axe, against WCAG 2.2 AA.
+
+**Release ready** is started by hand with a commit. It starts every check listed in `.github/ci/release-ready.txt` that
+has not passed on that commit yet, waits for them, and ends green only when all of them are green on exactly that commit.
+Its summary holds a table with a link to each run. Add a new wide check to that list.
+
+The **Upgrade path** runs in the merge queue, every night, and on pull requests that touch migrations, settings, the
+installer, the upgrade commands or `composer.json`.
 
 ## Immutable lock admission
 
@@ -164,7 +183,7 @@ target remains `1.x`, so verify its workflow and secret policies separately.
 
 All read-only workflow checkouts discard credentials immediately after fetching,
 including Test All's reusable fast gate, asset formatting, package builds,
-coverage, extension audit, browser smoke, Windows verification, CodeQL and
+coverage, extension audit, Windows verification, CodeQL and
 Workflow Lint. The credential contract discovers all monorepo workflows,
 split workflows and the forwarding template. Changelog's dedicated write-back
 job is the sole exception: its commit action uses persisted checkout credentials

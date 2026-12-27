@@ -21,8 +21,8 @@ Broad tests and preflights use the [host release verification gate](../../docs/r
 - Full repository gate before completion: `composer preflight:all`
 - Local equivalent of the hosted Test All topology:
   `composer test:all:matrix:local`
-- Upgrade path from the last published release (run by the merge queue, on `main` and
-  nightly, not per PR): `heavy run -w 2 upgrade-path -- scripts/upgrade-path.sh`. Run it
+- Upgrade path from the last published release (run by the merge queue, nightly,
+  and on pull requests that touch migrations, settings, the installer or upgrade commands): `heavy run -w 2 upgrade-path -- scripts/upgrade-path.sh`. Run it
   locally for a change to migrations, upgrade steps or the upgrade pipeline, and again with
   `--database mariadb` (needs Docker) for a migration, since production runs MariaDB 11.8. A removal of
   data that is intended is declared, with its reason, in

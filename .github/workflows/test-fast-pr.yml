@@ -60,22 +60,36 @@ jobs:
             testbench: 11.*
             db: sqlite
             shard: 1
-            total_shards: 3
+            total_shards: 5
             artifact_slug: l13-1
           - php: 8.4
             laravel: 13.*
             testbench: 11.*
             db: sqlite
             shard: 2
-            total_shards: 3
+            total_shards: 5
             artifact_slug: l13-2
           - php: 8.4
             laravel: 13.*
             testbench: 11.*
             db: sqlite
             shard: 3
-            total_shards: 3
+            total_shards: 5
             artifact_slug: l13-3
+          - php: 8.4
+            laravel: 13.*
+            testbench: 11.*
+            db: sqlite
+            shard: 4
+            total_shards: 5
+            artifact_slug: l13-4
+          - php: 8.4
+            laravel: 13.*
+            testbench: 11.*
+            db: sqlite
+            shard: 5
+            total_shards: 5
+            artifact_slug: l13-5
 
     steps:
       - name: Checkout code
@@ -84,6 +98,10 @@ jobs:
           # Release-plan tests read immutable trees from earlier commits.
           fetch-depth: 0
           persist-credentials: false
+        env:
+          # A download that stalls is given up after 30 seconds, and the action asks again.
+          GIT_HTTP_LOW_SPEED_LIMIT: 10000
+          GIT_HTTP_LOW_SPEED_TIME: 30
       # Only locked installs are cached. Update Pest shards saves under the same key, so
       # it installs the lock too; a cache filled by an update would bring the newest
       # releases back into pull requests.

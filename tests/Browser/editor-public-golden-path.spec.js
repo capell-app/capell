@@ -217,8 +217,12 @@ test.describe('editor to anonymous golden path', () => {
             })
             diagnostics.assertHealthy('published MISS checkpoint')
 
+            // Another visitor, whose browser has no copy of its own to answer with.
+            anonymousContext = await browser.newContext()
+            anonymousPage = await anonymousContext.newPage()
+            diagnostics.registerPage(anonymousPage, 'anonymous-published-again')
             allowStylesheetRecovery(anonymousPage)
-            const hitResponse = await anonymousPage.reload({
+            const hitResponse = await anonymousPage.goto(publicUrl, {
                 waitUntil: 'domcontentloaded',
             })
             await expectPublicPage({
@@ -355,8 +359,15 @@ test.describe('editor to anonymous golden path', () => {
                 })
                 diagnostics.assertHealthy('republish MISS checkpoint')
 
+                // Another visitor, whose browser has no copy of its own to answer with.
+                anonymousContext = await browser.newContext()
+                anonymousPage = await anonymousContext.newPage()
+                diagnostics.registerPage(
+                    anonymousPage,
+                    'anonymous-republished-again',
+                )
                 allowStylesheetRecovery(anonymousPage)
-                const hitResponse = await anonymousPage.reload({
+                const hitResponse = await anonymousPage.goto(publicUrl, {
                     waitUntil: 'domcontentloaded',
                 })
                 await expectPublicPage({

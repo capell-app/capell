@@ -30,7 +30,7 @@ async function firstPage(page) {
     await open(page, '/admin/pages')
     // The first cell of a row, not an entry of a menu that is still closed.
     const link = page
-        .locator('.fi-main td a[href*="/admin/pages/"][href$="/edit"]')
+        .locator('.fi-main td a[href*="/admin/pages/"][href*="/edit"]')
         .filter({ visible: true })
         .first()
     await expect(link).toBeVisible()
