@@ -6,7 +6,7 @@ const SENSITIVE_KEY =
 
 /** Each engine has its own words for a request the page itself broke off. */
 function isAbort(message) {
-    return /ERR_ABORTED|NS_BINDING_ABORTED|Load request cancelled/i.test(
+    return /ERR_ABORTED|NS_BINDING_ABORTED|NS_ERROR_ABORT|Load request cancelled/i.test(
         message,
     )
 }

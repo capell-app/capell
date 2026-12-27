@@ -25,35 +25,22 @@ async function signIn(page) {
     await page.waitForLoadState('networkidle')
 }
 
-/** The address of the first page in the list, without its last part. */
-async function firstPage(page) {
-    await open(page, '/admin/pages')
-    // The first cell of a row, not an entry of a menu that is still closed.
-    const link = page
-        .locator('.fi-main td a[href*="/admin/pages/"][href*="/edit"]')
-        .filter({ visible: true })
-        .first()
-    await expect(link).toBeVisible()
-
-    return new URL(await link.getAttribute('href'), baseUrl).pathname.replace(
-        /\/edit$/,
-        '',
-    )
-}
+// The home page the installation makes.
+const homePage = '/admin/pages/1'
 
 const screens = {
     'sign-in screen': async (page) => open(page, '/admin/login'),
     'page list': async (page) => {
         await signIn(page)
-        await firstPage(page)
+        await open(page, '/admin/pages')
     },
     'page form': async (page) => {
         await signIn(page)
-        await open(page, `${await firstPage(page)}/edit`)
+        await open(page, `${homePage}/edit`)
     },
     'visual editor': async (page) => {
         await signIn(page)
-        await open(page, `${await firstPage(page)}/visual-editor`)
+        await open(page, `${homePage}/visual-editor`)
     },
     'starter home page': async (page) => open(page, '/'),
 }
