@@ -193,12 +193,12 @@ it('saves the theme and the page type opened from a site row, and leaves the sit
 
 it('keeps the colour changed in the theme opened from a site row', function (): void {
     Blueprint::factory()->theme()->default()->create();
-    $theme = Theme::factory()->createOne(['meta' => ['editor' => ['brand' => ['primaryColor' => '#0f766e', 'accentColor' => '#b91c1c']]]]);
+    $theme = Theme::factory()->createOne(['meta' => ['editor' => ['brand' => ['primaryColor' => '#1d4ed8', 'accentColor' => '#b91c1c']]]]);
     $site = Site::factory()->theme($theme)->createOne();
 
     Livewire::test(ListSites::class)
         ->mountTableAction('edit-theme', $site)
-        ->assertSchemaStateSet(['meta.editor.brand.primaryColor' => '#0f766e', 'meta.editor.brand.accentColor' => '#b91c1c'])
+        ->assertSchemaStateSet(['meta.editor.brand.primaryColor' => '#1d4ed8', 'meta.editor.brand.accentColor' => '#b91c1c'])
         ->fillForm(['meta' => ['editor' => ['brand' => ['primaryColor' => '#123456']]]])
         ->callMountedAction()
         ->assertHasNoFormErrors();

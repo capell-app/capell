@@ -237,12 +237,12 @@ it('saves the theme opened from a layout row, and leaves the layout alone', func
 
 it('keeps the colour changed in the theme opened from a layout row', function (): void {
     Blueprint::factory()->theme()->default()->create();
-    $theme = Theme::factory()->createOne(['meta' => ['editor' => ['brand' => ['primaryColor' => '#0f766e', 'accentColor' => '#b91c1c']]]]);
+    $theme = Theme::factory()->createOne(['meta' => ['editor' => ['brand' => ['primaryColor' => '#1d4ed8', 'accentColor' => '#b91c1c']]]]);
     $layout = Layout::factory()->createOne(['theme_id' => $theme->getKey()]);
 
     Livewire::test(ListLayouts::class)
         ->mountTableAction('edit-theme', $layout)
-        ->assertSchemaStateSet(['meta.editor.brand.primaryColor' => '#0f766e', 'meta.editor.brand.accentColor' => '#b91c1c'])
+        ->assertSchemaStateSet(['meta.editor.brand.primaryColor' => '#1d4ed8', 'meta.editor.brand.accentColor' => '#b91c1c'])
         ->fillForm(['meta' => ['editor' => ['brand' => ['primaryColor' => '#123456']]]])
         ->callMountedAction()
         ->assertHasNoFormErrors();

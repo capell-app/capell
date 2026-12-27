@@ -7,10 +7,14 @@ namespace Capell\Admin\Data\Themes;
 use Capell\Admin\Actions\Themes\ResolveThemeEditorSchemaAction;
 use Capell\Core\Models\Theme;
 use Capell\Core\ThemeStudio\Data\ThemeDefinitionData;
+use Capell\Core\ThemeStudio\Typography\ThemeFontCatalogue;
 use Spatie\LaravelData\Data;
 
 final class ThemeEditorStateData extends Data
 {
+    /** The site reads the fonts among the tokens. */
+    public const array FONTS = ['headingFont', 'bodyFont'];
+
     /**
      * @param  array<string, mixed>  $preset
      * @param  array<string, mixed>  $brand
@@ -34,6 +38,7 @@ final class ThemeEditorStateData extends Data
         public array $admin,
     ) {}
 
+    /** The colours, fonts and corners stay empty: a theme has its own, and only what somebody chooses is stored. */
     public static function defaults(?ThemeDefinitionData $definition = null): self
     {
         $activePreset = $definition?->presets[0]->key ?? 'default';
@@ -43,12 +48,10 @@ final class ThemeEditorStateData extends Data
                 'active' => $activePreset,
             ],
             brand: [
-                'primaryColor' => '#0f766e',
-                'accentColor' => '#f59e0b',
-                'neutralColor' => '#111827',
-                'headingFont' => 'inter',
-                'bodyFont' => 'inter',
-                'radius' => 'md',
+                'primaryColor' => null,
+                'accentColor' => null,
+                'neutralColor' => null,
+                'radius' => null,
             ],
             header: [
                 'enabled' => true,
@@ -57,11 +60,11 @@ final class ThemeEditorStateData extends Data
                 'overHero' => false,
             ],
             surface: [
-                'surfaceColor' => '#ffffff',
-                'foregroundColor' => '#111827',
+                'surfaceColor' => null,
+                'foregroundColor' => null,
                 'container' => 'lg',
                 'headingScale' => 'balanced',
-                'cardDensity' => 'comfortable',
+                'cardDensity' => null,
             ],
             footer: [
                 'enabled' => true,
@@ -148,18 +151,19 @@ final class ThemeEditorStateData extends Data
     /** @return array<string, string> */
     private static function tokenSelections(?ThemeDefinitionData $definition, mixed $state): array
     {
-        if (! $definition instanceof ThemeDefinitionData || ! is_array($state)) {
+        if (! is_array($state)) {
             return [];
         }
 
-        $tokens = resolve(ResolveThemeEditorSchemaAction::class)
-            ->handle($definition)
-            ->tokensByKey();
+        $tokens = $definition instanceof ThemeDefinitionData
+            ? resolve(ResolveThemeEditorSchemaAction::class)->handle($definition)->tokensByKey()
+            : [];
 
         return collect($state)
             ->filter(fn (mixed $value, mixed $key): bool => is_string($key)
-                && isset($tokens[$key])
-                && $tokens[$key]->accepts($value))
+                && (isset($tokens[$key])
+                    ? $tokens[$key]->accepts($value)
+                    : in_array($key, self::FONTS, true) && is_string($value) && ThemeFontCatalogue::has($value)))
             ->map(fn (mixed $value): string => (string) $value)
             ->all();
     }
