@@ -11,6 +11,7 @@ use Capell\Core\Contracts\SiteSpec\SiteSpecApplier;
 use Capell\Core\Data\SiteSpec\CapellSiteSpecData;
 use Capell\Core\Data\SiteSpec\CapellSiteSpecNavigationData;
 use Capell\Core\Enums\PropertyType;
+use Capell\Core\Enums\PublishVisibilityStateEnum;
 use Capell\Core\EventSourcing\Enums\PageVersionSource;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\Blueprint;
@@ -272,6 +273,32 @@ it('only exposes the coming soon homepage for a private import', function (bool 
         ->and($aboutResolution->page?->getKey())->toBe($public ? $about->getKey() : null)
         ->and(Page::query()->whereBelongsTo($site)->publishedDate()->count())->toBe($public ? 2 : 1);
     Http::assertNothingSent();
+})->with(['private' => false, 'acknowledged public' => true]);
+
+it('dates the pages an import publishes at the moment of the import, and they are live at once', function (bool $public): void {
+    $this->freezeSecond();
+    $payload = importSiteSpecPayload();
+    $payload['initialVisibility'] = $public ? 'public' : 'private';
+    $payload['acknowledgePublic'] = $public;
+    $payload['media'] = ['images' => []];
+    $payload['extensions'] = [];
+    $payload['navigations'] = [];
+    $path = writeSiteSpec($payload);
+
+    try {
+        $site = BuildSiteFromSpecFileAction::run($path);
+    } finally {
+        unlink($path);
+    }
+
+    $live = $site->pages()->publishedDate()->orderBy('id')->get();
+
+    expect($live->pluck('name')->all())->toBe($public ? ['Home', 'About'] : ['Home']);
+
+    foreach ($live as $page) {
+        expect($page->visible_from?->toDateTimeString())->toBe(now()->toDateTimeString())
+            ->and($page->publishVisibilityState())->toBe(PublishVisibilityStateEnum::published);
+    }
 })->with(['private' => false, 'acknowledged public' => true]);
 
 it('requires an explicit legacy privacy audit and repairs identical private imports without undoing publication decisions', function (): void {
