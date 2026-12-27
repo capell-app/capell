@@ -7,6 +7,7 @@ use BezhanSalleh\FilamentShield\Support\Utils;
 use Capell\Admin\Actions\Pages\ResolvePageSavingAction;
 use Capell\Admin\Contracts\Extenders\PublishPanelExtender;
 use Capell\Admin\Data\PagePublishStateData;
+use Capell\Admin\Data\Pages\PublishPanelViewData;
 use Capell\Admin\Enums\PublishPanelStatusEnum;
 use Capell\Admin\Filament\Livewire\PublishStatusPanel;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
@@ -19,6 +20,7 @@ use Capell\Core\Models\Site;
 use Capell\Core\Models\Translation;
 use Capell\Core\Support\Publishing\PageReviewGuard;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Blade;
@@ -412,6 +414,28 @@ it('names the date a page went live without calling it the last publication', fu
     'live, German' => ['de', false, 'Live seit'],
     'unpublished, English' => ['en', true, 'Published on'],
     'unpublished, German' => ['de', true, 'Veröffentlicht am'],
+]);
+
+it('does not call a switched-off record live', function (bool $enabled, string $label, string $otherLabel): void {
+    $view = new PublishPanelViewData(
+        status: PublishPanelStatusEnum::published,
+        publishedAt: CarbonImmutable::now()->subDays(4),
+        goesLiveAt: null,
+        expiresAt: null,
+        updatedAt: null,
+        createdAt: null,
+        editorName: null,
+        creatorName: null,
+        enabled: $enabled,
+    );
+
+    $html = view('capell-admin::livewire.partials.publish-status-rows', ['view' => $view, 'isPage' => false])->render();
+
+    expect($html)->toContain($label)
+        ->not->toContain($otherLabel);
+})->with([
+    'switched on' => [true, 'Live since', 'Published on'],
+    'switched off' => [false, 'Published on', 'Live since'],
 ]);
 
 it('shows the workspace row only when the draft handler finds an active saved draft', function (int $draftCount): void {
