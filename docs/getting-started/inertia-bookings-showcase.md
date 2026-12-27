@@ -19,7 +19,7 @@ The extension documentation entry point lives in [Packages and extensions](../pa
 
 ## Install And Enable
 
-The packages in this set are not on Packagist yet, so Composer cannot install them from there. Once a project has the booking theme, the runtime, the selected adapter, the matching theme component pack and the Bookings package, enable them:
+The Inertia runtime and its adapters are not on Packagist yet, and the booking theme and its component packs are not published yet, so Composer cannot install this set. Bookings is a paid package, which Composer installs with [paid package access](install-matrix.md#paid-package-access). Once a project has the booking theme, the runtime, the selected adapter, the matching theme component pack and the Bookings package, enable them:
 
 ```bash
 php artisan capell:package-cache:clear
