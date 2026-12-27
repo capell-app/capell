@@ -75,6 +75,9 @@ final class InstalledRuntimeLifecycle
 
     private bool $startingUp = false;
 
+    /** What waits for a late activation is being made ready, and may refresh the packages itself. */
+    private bool $announcing = false;
+
     public function __construct(private readonly Application $app)
     {
         $this->reported = new WeakMap;
@@ -150,7 +153,8 @@ final class InstalledRuntimeLifecycle
     /** Bootstrap failures deny protected surfaces, never the application's entry points. */
     public function refreshForBootstrap(?string $package = null): void
     {
-        $this->startingUp = $package === null;
+        // Work done just before a late activation refreshes too, and what it turns on was not on at the start.
+        $this->startingUp = $package === null && ! $this->announcing;
         try {
             $this->refresh($package);
         } catch (Throwable $throwable) {
@@ -197,6 +201,25 @@ final class InstalledRuntimeLifecycle
         }
     }
 
+    /** Makes what the application left for later, such as the admin panels, while its own code is still what is on disk. */
+    public function completeWhatWaits(): void
+    {
+        // The packages the application started with are activated as its start ends, which is not late.
+        if ($this->startingUp || $this->announcing || ! $this->app->isBooted()) {
+            return;
+        }
+
+        $this->announcing = true;
+
+        try {
+            foreach ($this->beforeLateActivation as $callback) {
+                $callback();
+            }
+        } finally {
+            $this->announcing = false;
+        }
+    }
+
     /**
      * Runs the callback before a package starts in an application that has already started.
      *
@@ -215,7 +238,7 @@ final class InstalledRuntimeLifecycle
      */
     public function duringProviderRegistration(Closure $callback, ?string $package = null): mixed
     {
-        $this->announceLateActivation();
+        $this->completeWhatWaits();
         $this->registrationDepth++;
         try {
             $result = $callback();
@@ -245,7 +268,7 @@ final class InstalledRuntimeLifecycle
         }
 
         $this->assertCanActivate($package);
-        $this->announceLateActivation();
+        $this->completeWhatWaits();
         $this->refreshing = true;
 
         try {
@@ -291,18 +314,6 @@ final class InstalledRuntimeLifecycle
     public function failed(Throwable $throwable): bool
     {
         return $this->lastFailure?->get() === $throwable;
-    }
-
-    private function announceLateActivation(): void
-    {
-        // The packages the application started with are activated as its start ends, which is not late.
-        if ($this->startingUp || ! $this->app->isBooted()) {
-            return;
-        }
-
-        foreach ($this->beforeLateActivation as $callback) {
-            $callback();
-        }
     }
 
     /** @param list<string> $checked */

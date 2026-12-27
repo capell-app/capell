@@ -585,6 +585,25 @@ it('says whether a package starts with the application or was turned on while it
     expect($starting)->toBe([RuntimeLifecycleFixture::$packageName => true, 'test/independent-runtime' => false]);
 });
 
+// Bug caught: the panels are made just before a package is turned on, which turned it on as if it had been on all along.
+it('does not take a package for an old one when the work before its activation turns it on', function (): void {
+    $runtime = resolve(InstalledRuntimeLifecycle::class);
+    $starting = [];
+    Event::listen(InstalledRuntimeRefreshed::class, static function (InstalledRuntimeRefreshed $event) use (&$starting): void {
+        $starting[$event->package->name] = $event->applicationStarting;
+    });
+    $runtime->beforeLateActivation(static function () use ($runtime): void {
+        $runtime->refreshForBootstrap();
+    });
+
+    CapellCore::registerPackage('test/independent-runtime');
+    CapellCore::markPackageInstalled('test/independent-runtime');
+    $runtime->register(OrdinaryRuntimeChildFixture::class, 'test/independent-runtime', 'runtime', static fn (): null => null);
+    $runtime->refresh();
+
+    expect($starting)->toBe(['test/independent-runtime' => false]);
+});
+
 it('does not log the original hook exception again through the exception handler', function (): void {
     $provider = app()->register(RuntimeLifecycleFixture::class);
     $provider->fail = true;

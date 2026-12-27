@@ -10,6 +10,7 @@ use Capell\Marketplace\Enums\MarketplaceInstallIntentStatus;
 use Capell\Marketplace\Enums\MarketplaceRuntimePropagationStatus;
 use Capell\Marketplace\Models\MarketplaceInstallAttempt;
 use Capell\Marketplace\Tests\Support\RecordingMarketplaceRuntimeRefresher;
+use Illuminate\Support\Facades\Cache;
 
 beforeEach(function (): void {
     config()->set('capell.multi_node', false);
@@ -25,6 +26,15 @@ it('stays quiet on a plain single-process host', function (): void {
     expect($notice)->toBeNull()
         ->and($refresher->refreshCount)->toBe(0)
         ->and($attempt->events()->count())->toBe(0);
+});
+
+// Bug caught: after an update a worker went on with the old code and made the admin panels from the new files.
+it('has the queue workers start again, also on a plain host', function (): void {
+    Cache::forget('illuminate:queue:restart');
+
+    PropagateMarketplaceRuntimeStateAction::run(marketplaceRuntimeStateAttempt());
+
+    expect(Cache::get('illuminate:queue:restart'))->toBeInt();
 });
 
 it('refreshes this node and still asks for an octane restart on a single-node host', function (): void {

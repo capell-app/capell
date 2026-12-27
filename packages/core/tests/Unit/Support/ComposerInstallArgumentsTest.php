@@ -10,6 +10,7 @@ use Capell\Core\Enums\PackageTypeEnum;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Support\Composer\InstallPackageArguments;
 use Capell\Core\Support\Install\NullProgressReporter;
+use Capell\Core\Support\Packages\InstalledRuntimeLifecycle;
 use Capell\Tests\Support\Fakes\FakeProcessFactory;
 
 it('uses catalogue prerelease constraints consistently without lowering host stability', function (bool $dryRun): void {
@@ -39,6 +40,21 @@ it('uses catalogue prerelease constraints consistently without lowering host sta
     'preflight' => true,
     'require' => false,
 ]);
+
+// Bug caught: an installation made the admin panels after Composer, from the new files on top of the old code it had loaded.
+it('has what waits made before Composer changes the files', function (): void {
+    GetPluginsAction::mock()->shouldReceive('handle')->with('download')->andReturn(collect());
+    $factory = FakeProcessFactory::bind()->push(exitCode: 1, errorOutput: 'unavailable');
+    $asked = [];
+    resolve(InstalledRuntimeLifecycle::class)->beforeLateActivation(static function () use ($factory, &$asked): void {
+        $asked[] = count($factory->commands());
+    });
+
+    expect(fn (): mixed => RequireExtraPackagesAction::run(['vendor/package:^2.0'], new NullProgressReporter))
+        ->toThrow(RuntimeException::class, 'unavailable')
+        ->and($factory->commands())->toHaveCount(1)
+        ->and($asked)->toBe([0]);
+});
 
 it('retains a prerelease constraint when Composer has already downloaded a selected dependency', function (): void {
     CapellCore::registerPackage('capell-app/address');

@@ -20,6 +20,7 @@ use Filament\Support\Commands\AssetsCommand;
 use Illuminate\Container\Container;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Console\RouteListCommand;
+use Illuminate\Queue\Worker;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Facade;
 use Livewire\LivewireManager;
@@ -37,6 +38,9 @@ use Throwable;
  */
 final class LatePanels
 {
+    /** The one worker of this process. Its class is not bound, so only this name gives it. */
+    private const string QUEUE_WORKER = 'queue.worker';
+
     /** The panels are not made yet. */
     private bool $waiting = false;
 
@@ -215,6 +219,13 @@ final class LatePanels
         } catch (Throwable $throwable) {
             // Half a list of panels must never pass for the whole one.
             $this->failure = $throwable;
+
+            // Every later job of this worker would meet the same failure, so it stops after this one. The other workers
+            // have panels of their own, and the worker that takes its place makes them afresh.
+            $worker = $this->app->resolved(self::QUEUE_WORKER) ? $this->app->make(self::QUEUE_WORKER) : null;
+            if ($worker instanceof Worker) {
+                $worker->shouldQuit = true;
+            }
 
             throw $throwable;
         } finally {

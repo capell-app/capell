@@ -52,6 +52,20 @@ function latePanelsSite(): string
         $status = (require __DIR__ . '/bootstrap/app.php')->handleCommand(new Symfony\Component\Console\Input\ArgvInput);
         $status === 0 || throw new RuntimeException('The command ended with ' . $status . '.');
         PHP);
+    // Octane's own start: bin/bootstrap.php says this is no command, then the application starts as for a request.
+    $files->put($site . '/octane', <<<'PHP'
+        <?php
+        ini_set('memory_limit', '-1');
+        $_ENV['APP_RUNNING_IN_CONSOLE'] = false;
+        require __DIR__ . '/vendor/autoload.php';
+        $app = require __DIR__ . '/bootstrap/app.php';
+        $app->instance('request', Illuminate\Http\Request::create('https://site.example.test/'));
+        $app->make(Illuminate\Contracts\Http\Kernel::class)->bootstrap();
+        echo json_encode([
+            'waiting' => $app->make(Capell\Admin\Support\Panels\LatePanels::class)->isWaiting(),
+            'panels' => array_keys($app->make(Filament\PanelRegistry::class)->panels),
+        ], JSON_THROW_ON_ERROR);
+        PHP);
     $files->put($site . '/routes/web.php', '<?php ' . Route::class . "::view('/', 'home')->name('home'); " . Route::class . "::view('/{any}', 'any')->where('any', '.*')->name('any');");
     $files->put($site . '/database/database.sqlite', '');
 
@@ -62,10 +76,10 @@ function latePanelsSite(): string
  * @param  list<string>  $command
  * @param  array<string, string>  $environment
  */
-function latePanelsCommand(string $site, array $command, array $environment = []): string
+function latePanelsCommand(string $site, array $command, array $environment = [], string $script = 'artisan'): string
 {
     // Hang ceiling only: a command takes a second or two.
-    $process = new Process([PHP_BINARY, $site . '/artisan', ...$command], $site, [
+    $process = new Process([PHP_BINARY, $site . '/' . $script, ...$command], $site, [
         'APP_ENV' => 'local',
         'APP_KEY' => 'base64:' . base64_encode(str_repeat('a', 32)),
         'APP_URL' => 'https://site.example.test',
@@ -89,7 +103,7 @@ function latePanelsRouteCache(string $site): string
 {
     $cache = (string) file_get_contents($site . '/bootstrap/cache/routes-v7.php');
 
-    return (string) preg_replace(['/generated::\w+/', '/s:4:"self";s:32:"[0-9a-f]{32}"/'], ['generated', 'self'], $cache);
+    return (string) preg_replace(['/generated::\w+/', '/s:4:"self";(?:s:32:"[0-9a-f]{32}"|i:\d+)/'], ['generated', 'self'], $cache);
 }
 
 beforeEach(function (): void {
@@ -112,6 +126,13 @@ it('makes them at the start when the application asks for that', function (): vo
     $light = json_decode(latePanelsCommand($this->site, ['site:light'], ['CAPELL_ADMIN_PANEL_IN_EVERY_COMMAND' => 'true']), true, flags: JSON_THROW_ON_ERROR);
 
     expect($light['waiting'])->toBeFalse();
+});
+
+// Bug caught: Octane runs under the command line, so its workers would have made the panels inside a visitor's request.
+it('makes them at the start of an Octane worker', function (): void {
+    $worker = json_decode(latePanelsCommand($this->site, [], script: 'octane'), true, flags: JSON_THROW_ON_ERROR);
+
+    expect($worker)->toBe(['waiting' => false, 'panels' => ['admin', 'staff']]);
 });
 
 it('mails the right address of an admin page, also beside a panel of the application', function (bool $cached): void {
@@ -139,6 +160,19 @@ it('gives every job of a queue worker the same panel, whichever job asks first',
         ['waited' => true, 'address' => 'https://site.example.test/admin/pages'],
         ['waited' => false, 'address' => 'https://site.example.test/admin/pages'],
     ]);
+});
+
+// Bug caught: one failure while the panels were made failed every later job of that worker that links to the admin.
+it('lets a queue worker stop after a job in which the panels could not be made', function (): void {
+    latePanelsCommand($this->site, ['site:queue']);
+    file_put_contents($this->site . '/storage/staff-panel-broken', '');
+    latePanelsCommand($this->site, ['queue:work', '--stop-when-empty']);
+
+    $attempts = new PDO('sqlite:' . $this->site . '/database/database.sqlite')
+        ->query('select attempts from jobs order by attempts');
+
+    // The first job asks for no panel and is done, the second failed once, and the third still waits for a new worker.
+    expect(array_map(intval(...), $attempts instanceof PDOStatement ? $attempts->fetchAll(PDO::FETCH_COLUMN) : []))->toBe([0, 1]);
 });
 
 // Bug caught: route:cache starts a second application, whose routes were cached without those of any panel.

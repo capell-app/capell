@@ -10,6 +10,7 @@ use Filament\Panel;
 use Filament\PanelProvider;
 use Illuminate\Support\Facades\Route;
 use Override;
+use RuntimeException;
 
 /** A panel of the application's own, on a domain of its own, beside Capell's. */
 final class StaffPanelProvider extends PanelProvider
@@ -17,6 +18,8 @@ final class StaffPanelProvider extends PanelProvider
     #[Override]
     public function panel(Panel $panel): Panel
     {
+        throw_if(is_file(storage_path('staff-panel-broken')), RuntimeException::class, 'The staff panel cannot be made now.');
+
         return $panel
             ->id('staff')
             ->path('staff')
