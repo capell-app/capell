@@ -8,7 +8,10 @@
             this.$nextTick(() => {
                 this.form = document.querySelector('#form')
                 if (!this.form) return
-                this.handler = () => {
+                this.handler = (event) => {
+                    // Keeping a copy fills an empty title from the name, so a pause halfway
+                    // would leave half of it there. Leaving the name counts as a change.
+                    if (event.type === 'input' && event.target.id === 'form.name') return
                     clearTimeout(this.timer)
                     this.timer = setTimeout(() => {
                         this.$wire.$commit().catch(() => { this.unavailable = true })

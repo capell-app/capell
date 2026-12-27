@@ -8,6 +8,7 @@ the `Update Changelog` workflow.
 ## Unreleased
 
 - The title of a new page starts as a copy of its name. Clicking into it selects the copy in Safari too, so what you type replaces it, as in Chrome and Firefox. A title you typed yourself is left as it is.
+- A pause while you write the name of a new page no longer leaves half of it as the title.
 - Capell needs `aimeos/laravel-nestedset` 7.3.2 or later. Before 7.3, deleting a page with pages below it did not work. Before 7.3.2, the admin could list the pages above a page in the wrong order.
 - Running the upgrade keeps roles as they are set, with older libraries too.
 - PHP 8.5 is supported: the whole test suite runs on it, as on PHP 8.4. Capell still asks for PHP 8.4 or later. The [compatibility page](docs/operations/compatibility.md) also names the browsers, the memory and what Windows needs.

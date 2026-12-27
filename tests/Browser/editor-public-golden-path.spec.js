@@ -121,10 +121,29 @@ test.describe('editor to anonymous golden path', () => {
             const titleInput = adminPage
                 .getByLabel('Page title', { exact: true })
                 .first()
-            await nameInput.fill(pageFixture.internalName)
-            // Leaving the name copies it into the empty title. Click and paste as a
-            // person does: their own title must replace the copy, not follow it.
+            // A pause while writing the name, longer than the form waits before it keeps
+            // a copy, must not leave half of the name in the title.
+            await adminPage.waitForLoadState('networkidle')
+            const [firstWord] = pageFixture.internalName.split(' ')
+            await nameInput.fill(firstWord)
+            await adminPage.waitForTimeout(1500)
+            await expect(titleInput).toHaveValue('')
+            await nameInput.pressSequentially(
+                pageFixture.internalName.slice(firstWord.length),
+            )
+            // Leaving the name copies it into the empty title and selects it. Click and
+            // paste as a person does: their own title must replace the copy, not follow it.
             await titleInput.click()
+            await expect
+                .poll(() =>
+                    titleInput.evaluate((field) =>
+                        field.value.slice(
+                            field.selectionStart,
+                            field.selectionEnd,
+                        ),
+                    ),
+                )
+                .toBe(pageFixture.internalName)
             await adminPage.keyboard.insertText(pageFixture.draftTitle)
             await titleInput.blur()
             await expect(titleInput).toHaveValue(pageFixture.draftTitle)
