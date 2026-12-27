@@ -25,8 +25,21 @@ async function signIn(page) {
     await page.waitForLoadState('networkidle')
 }
 
-// The home page the installation makes.
-const homePage = '/admin/pages/1'
+/** The first page that offers the visual editor: the not-found and maintenance pages have none. */
+async function editablePage(page) {
+    for (let id = 1; id <= 10; id += 1) {
+        const path = `/admin/pages/${id}`
+        const response = await page.request.get(
+            `${baseUrl}${path}/visual-editor`,
+        )
+
+        if (response.status() === 200) {
+            return path
+        }
+    }
+
+    throw new Error('No page of the new site offers the visual editor')
+}
 
 const screens = {
     'sign-in screen': async (page) => open(page, '/admin/login'),
@@ -36,11 +49,11 @@ const screens = {
     },
     'page form': async (page) => {
         await signIn(page)
-        await open(page, `${homePage}/edit`)
+        await open(page, `${await editablePage(page)}/edit`)
     },
     'visual editor': async (page) => {
         await signIn(page)
-        await open(page, `${homePage}/visual-editor`)
+        await open(page, `${await editablePage(page)}/visual-editor`)
     },
     'starter home page': async (page) => open(page, '/'),
 }
@@ -65,7 +78,13 @@ for (const [name, visit] of Object.entries(screens)) {
                 impact,
                 help,
                 places: nodes.length,
-                first: nodes.slice(0, 3).map(({ target }) => target.join(' ')),
+                first: nodes
+                    .slice(0, 5)
+                    .map(({ target, html, failureSummary }) => ({
+                        at: target.join(' '),
+                        html: html.slice(0, 300),
+                        why: failureSummary,
+                    })),
             })),
         ).toEqual([])
         await context.close()

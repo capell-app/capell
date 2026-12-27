@@ -3,7 +3,8 @@ name: Tests on other setups
 # The whole suite on SQLite, with the shards of the Fast PR gate, where pull requests do not look:
 #   - the next PHP version
 #   - the oldest releases composer.json allows, which a site with other packages can end up with
-#   - three random orders, for tests that only pass because of the one before them
+#   - three random orders of the test files, for one that only passes because of the file before it
+#     (the parallel runner keeps the tests inside one file in their order)
 # Runs at night and by hand. Release ready reads the result.
 #
 # To repeat a random order, start it by hand with the seed from the summary of the red run.

@@ -46,8 +46,7 @@ jobs:
     env:
       CACHE_STORE: array
       PAO_DISABLE: 1
-      PEST_ORDER_BY: ${{ inputs.random-order-seed && 'random' || 'default' }}
-      PEST_ORDER_SEED: ${{ inputs.random-order-seed || '0' }}
+      PEST_RANDOM_SEED: ${{ inputs.random-order-seed }}
       # Set only on the runs that test another setup, so that their artifacts can stand beside each other.
       SETUP_SUFFIX: ${{ inputs.random-order-seed && format('-seed-{0}', inputs.random-order-seed) || inputs.lowest-dependencies && '-lowest' || inputs.php-version && format('-php-{0}', inputs.php-version) || '' }}
     strategy:
@@ -217,8 +216,8 @@ jobs:
       - name: Say which random order this is
         if: ${{ inputs.random-order-seed }}
         run: |
-          echo "Random order seed: $PEST_ORDER_SEED"
-          echo "Random order seed for shard ${{ matrix.shard }}/${{ matrix.total_shards }}: \`$PEST_ORDER_SEED\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "Random order seed: $PEST_RANDOM_SEED"
+          echo "Random order seed for shard ${{ matrix.shard }}/${{ matrix.total_shards }}: \`$PEST_RANDOM_SEED\`" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Run test:fast
         env:

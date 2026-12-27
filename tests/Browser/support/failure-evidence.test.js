@@ -225,6 +225,14 @@ test('ignores only the page editor lock release beacon that ends with its page',
     const release = '/admin/api/pages/2/content-lock/release'
 
     assert.equal(failuresFor(abortedRequest('ping', release)), 0)
+    // Firefox has its own name for the same request, and its own words.
+    assert.equal(
+        failuresFor({
+            ...abortedRequest('beacon', release),
+            failure: () => ({ errorText: 'NS_ERROR_ABORT' }),
+        }),
+        0,
+    )
     assert.equal(failuresFor(abortedRequest('fetch', release)), 1)
     assert.equal(
         failuresFor(

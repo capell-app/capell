@@ -126,15 +126,19 @@ it('runs every phpunit suite, Arch included, in the fast pull request gate', fun
         ->and($configuration->xpath('/phpunit[@defaultTestSuite]'))->toBeEmpty()
         ->and($configuration->xpath('/phpunit/testsuites/testsuite[@name="Arch"]/directory[@suffix="Test.php"]'))->toHaveCount(1)
         ->and($configuration->xpath('/phpunit/testsuites/testsuite/exclude[contains(., "Arch")]'))->toBeEmpty();
+    // Only a run with a seed names an order. An order or seed option on the usual run makes the runner
+    // warn, and a warning ends the run red with nothing but passed tests.
+    $order = ' ${PEST_RANDOM_SEED:+--order-by=random --random-order-seed=$PEST_RANDOM_SEED}';
+    expect(substr_count((string) $composer['scripts']['test:fast:ci'], $order))->toBe(1);
     foreach (['test:fast', 'test:fast:ci'] as $script) {
-        $command = $composer['scripts'][$script];
+        $command = str_replace($order, '', (string) $composer['scripts'][$script]);
         expect($command)->toBeString()
             // A call to another script could hide a filter; only the @php launcher is expected.
             ->and($command)->not->toMatch('/@(?!php\\b)/')
             ->and($command)->toMatch('/--configuration=phpunit\\.xml(?!\\S)/')
             ->and(array_diff(
                 preg_match_all('/ (--[a-z-]+)/', (string) preg_replace('/\$\{[^}]*\}/', 'x', (string) $command), $options) ? $options[1] : [],
-                ['--colors', '--parallel', '--processes', '--compact', '--shard', '--stop-on-error', '--stop-on-failure', '--order-by', '--random-order-seed', '--log-junit', '--configuration'],
+                ['--colors', '--parallel', '--processes', '--compact', '--shard', '--stop-on-error', '--stop-on-failure', '--log-junit', '--configuration'],
             ))->toBe([], 'only options that do not narrow the run are allowed on the gate command')
             ->and(preg_replace('/\$\{[^}]*\}/', 'x', (string) $command))->not->toMatch('/vendor\/bin\/pest(?: --[^ ]+)* [^-]/');
     }

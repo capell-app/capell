@@ -717,10 +717,11 @@ class JourneyDiagnostics {
     }
 
     // The page editor gives up its lock with a beacon as the person leaves. The
-    // browser still sends it, but reports it as aborted because its page is gone.
+    // browser still sends it, but reports it as aborted because its page is gone. Chromium calls
+    // it a ping, Firefox a beacon.
     isLockReleaseBeacon(request) {
         return (
-            request.resourceType?.() === 'ping' &&
+            ['ping', 'beacon'].includes(request.resourceType?.()) &&
             /^\/admin\/api\/pages\/\d+\/content-lock\/release$/.test(
                 new URL(request.url()).pathname,
             )

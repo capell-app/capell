@@ -33,8 +33,8 @@ Pull requests test one setup: PHP 8.4, the locked dependencies and Chromium. Two
 night, and can be started by hand:
 
 - **Tests on other setups** runs the whole suite on PHP 8.5, on the oldest dependencies `composer.json` allows, and
-  three times in a random order. A red random order names its seed in the summary; start the workflow with that seed to
-  repeat it.
+  three times with the test files in a random order; tests inside one file keep theirs. A red random order names its
+  seed in the summary; start the workflow with that seed to repeat it.
 - **Editor journey on other setups** installs a new site and runs the editor journey with 128 MB for the web, with
   cache, sessions and queue on Redis, in Firefox and in WebKit. It also checks the sign-in screen, page list, page form,
   visual editor and starter home page with axe, against WCAG 2.2 AA.
