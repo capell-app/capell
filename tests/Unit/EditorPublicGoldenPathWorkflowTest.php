@@ -125,10 +125,10 @@ it('runs on another setup only what that setup is about, and refuses one it does
 
     try {
         $process = runGoldenPathFixture($fixture, ['CAPELL_GOLDEN_PATH_VARIANT' => $variant]);
-        preg_match_all('#^journey: test \S+/(\S+)\.spec\.js .*--project=(\S+)#m', $process->getOutput(), $journeys);
+        preg_match_all('#journey: test \S+/(\S+)\.spec\.js .*--project=(\S+)#m', $process->getOutput(), $journeys);
 
         expect($process->getExitCode())->toBe($exitCode, $process->getErrorOutput())
-            ->and($journeys[1])->toBe($specs)
+            ->and($journeys[1])->toBe($specs, $process->getOutput())
             ->and(array_unique($journeys[2]))->toBe($specs === [] ? [] : [$browser]);
     } finally {
         $fixture->close();

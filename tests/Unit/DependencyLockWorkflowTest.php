@@ -139,7 +139,7 @@ it('lets every job of the nightly run end after a failure, and stops a pull requ
     $stops = static fn (array $inputs): bool => new WorkflowConditionEvaluator($inputs + [
         'inputs.fresh-dependencies' => false,
         'inputs.lowest-dependencies' => false,
-        'inputs.php-version' => '8.4',
+        'inputs.php-version' => '',
         'inputs.random-order-seed' => '',
     ])->evaluate($stopsAtFirst);
 

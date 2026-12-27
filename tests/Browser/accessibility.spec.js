@@ -28,7 +28,11 @@ async function signIn(page) {
 /** The address of the first page in the list, without its last part. */
 async function firstPage(page) {
     await open(page, '/admin/pages')
-    const link = page.locator('.fi-main a[href$="/edit"]').first()
+    // The first cell of a row, not an entry of a menu that is still closed.
+    const link = page
+        .locator('.fi-main td a[href*="/admin/pages/"][href$="/edit"]')
+        .filter({ visible: true })
+        .first()
     await expect(link).toBeVisible()
 
     return new URL(await link.getAttribute('href'), baseUrl).pathname.replace(

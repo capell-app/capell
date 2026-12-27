@@ -107,9 +107,10 @@ jobs:
       - name: Install browser harness
         run: |
           npm ci --ignore-scripts
-          npx playwright install --with-deps "$BROWSER"
+          npx playwright install --with-deps chromium ${BROWSER:+"$BROWSER"}
         env:
-          BROWSER: ${{ (inputs.variant == 'firefox' || inputs.variant == 'webkit') && inputs.variant || 'chromium' }}
+          # The contracts below always need Chromium.
+          BROWSER: ${{ (inputs.variant == 'firefox' || inputs.variant == 'webkit') && inputs.variant || '' }}
 
       - name: Verify redaction and public-output contracts
         run: npm run test:editor-public-golden-path:contracts
