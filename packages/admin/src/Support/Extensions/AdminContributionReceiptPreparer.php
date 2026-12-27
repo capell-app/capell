@@ -25,6 +25,9 @@ final readonly class AdminContributionReceiptPreparer implements PreparesExtensi
         }
 
         $this->container->make(AdminRuntimeActivator::class)->prepare();
-        $this->container->make(LatePanels::class)->build();
+
+        if ($this->container->bound(LatePanels::class)) {
+            $this->container->make(LatePanels::class)->build();
+        }
     }
 }
