@@ -1,4 +1,6 @@
 name: Test All
+# Release ready counts a run with this name only when it is red: it tests one part.
+run-name: "${{ inputs.cell && format('Part only: {0}', inputs.cell) || '' }}"
 
 on:
   pull_request:

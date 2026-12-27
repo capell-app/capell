@@ -225,6 +225,14 @@ test('ignores only the page editor lock release beacon that ends with its page',
     const release = '/admin/api/pages/2/content-lock/release'
 
     assert.equal(failuresFor(abortedRequest('ping', release)), 0)
+    // Firefox has its own name for the same request, and its own words.
+    assert.equal(
+        failuresFor({
+            ...abortedRequest('beacon', release),
+            failure: () => ({ errorText: 'NS_ERROR_ABORT' }),
+        }),
+        0,
+    )
     assert.equal(failuresFor(abortedRequest('fetch', release)), 1)
     assert.equal(
         failuresFor(
@@ -238,6 +246,50 @@ test('ignores only the page editor lock release beacon that ends with its page',
             failure: () => ({ errorText: 'net::ERR_CONNECTION_REFUSED' }),
         }),
         1,
+    )
+})
+
+test('ignores the lock release of a sign-out only once the server has answered it', () => {
+    const failuresFor = ({
+        status = 200,
+        answered = true,
+        pathname = '/admin/api/pages/2/content-lock/release',
+    }) => {
+        const diagnostics = new JourneyDiagnostics({
+            artifactDir: 'unused',
+            secretValues: [],
+        })
+        const page = new EventEmitter()
+        const url = `https://example.test${pathname}`
+        // Safari's words. The page leaves for the sign-out as soon as the answer begins.
+        const request = {
+            failure: () => ({ errorText: 'Load request cancelled' }),
+            method: () => 'POST',
+            resourceType: () => 'fetch',
+            url: () => url,
+            isNavigationRequest: () => false,
+        }
+        diagnostics.registerPage(page, 'admin')
+
+        if (answered) {
+            page.emit('response', {
+                request: () => request,
+                status: () => status,
+                url: () => url,
+            })
+        }
+
+        page.emit('requestfailed', request)
+
+        return diagnostics.failures.map(({ type }) => type)
+    }
+
+    assert.deepEqual(failuresFor({}), [])
+    assert.deepEqual(failuresFor({ answered: false }), ['network'])
+    assert.deepEqual(failuresFor({ status: 500 }), ['backend', 'network'])
+    assert.deepEqual(
+        failuresFor({ pathname: '/admin/api/pages/2/content-lock/heartbeat' }),
+        ['network'],
     )
 })
 

@@ -10,11 +10,18 @@ use Capell\Admin\Filament\Resources\Users\UserResource;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Illuminate\Support\Facades\DB;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
 
 uses(CreatesAdminUser::class);
+
+beforeEach(function (): void {
+    // The page names up to two administrators, so a person whom an earlier test left in the
+    // database would be named beside the one a test here makes.
+    DB::table((string) config('permission.table_names.model_has_roles', 'model_has_roles'))->delete();
+});
 
 /** An editor who can open Pages but not Users. */
 function actingAsPagesOnlyEditor(): void

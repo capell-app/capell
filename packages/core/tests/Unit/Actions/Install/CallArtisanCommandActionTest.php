@@ -105,7 +105,7 @@ it('falls back to the fresh application with equivalent CLI arguments output and
             ->and($payload['options']['languages'])->toBe(['en', 'fr'])
             ->and($payload['options']['no-interaction'])->toBeTrue()
             ->and($payload['cwd'])->toBe(realpath($directory))
-            ->and($payload['php'])->toBe('8.4')
+            ->and($payload['php'])->toBe(PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION)
             ->and($result->errorOutput)->toBe('Fresh stderr.')
             ->and($streamed[Process::OUT])->toBe($result->output)
             ->and($streamed[Process::ERR])->toBe($result->errorOutput)

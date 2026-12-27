@@ -567,7 +567,7 @@ export default function capellContentLockHeartbeat(config) {
                 this.readOnly,
             )
             this.applyInert()
-            this.form.setAttribute('aria-readonly', String(this.readOnly))
+            // A form cannot be announced as read-only: the notice above it is an alert and says why.
             // aria-disabled on the form would also disable its exempt controls for assistive technology.
             this.form.setAttribute(
                 'aria-disabled',

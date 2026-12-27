@@ -5,7 +5,7 @@ Thanks for your interest in improving Capell. This guide outlines workflow, codi
 ## Quick Start
 
 1. Fork & clone the repository.
-2. Provision the checkout. The supported runtime is PHP 8.4, and the normal route is the repository's Docker harness, driven by the `./capell` wrapper:
+2. Provision the checkout. Pull requests are tested on PHP 8.4, so develop on it. The normal route is the repository's Docker harness, driven by the `./capell` wrapper:
     ```bash
     ./capell up -d
     ./capell composer install

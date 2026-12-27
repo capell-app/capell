@@ -263,6 +263,11 @@ test('read-only mode keeps the version history button usable and locks the title
         'data-capell-content-lock-read-only',
         '',
     )
+    // A form may not carry it; the notice above the form is what is read out.
+    await expect(page.locator('#form')).not.toHaveAttribute(
+        'aria-readonly',
+        /.*/,
+    )
 
     const state = (selector) =>
         page.locator(selector).evaluate((element) => ({

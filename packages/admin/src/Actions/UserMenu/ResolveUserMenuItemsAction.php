@@ -29,8 +29,8 @@ final class ResolveUserMenuItemsAction
 
         return collect($definitions)
             ->sortBy([
-                fn (UserMenuItemData $item): int => $item->sort,
-                fn (UserMenuItemData $item): string => $item->key,
+                fn (UserMenuItemData $first, UserMenuItemData $second): int => $first->sort <=> $second->sort,
+                fn (UserMenuItemData $first, UserMenuItemData $second): int => $first->key <=> $second->key,
             ])
             ->mapWithKeys(function (UserMenuItemData $item) use ($user): array {
                 try {

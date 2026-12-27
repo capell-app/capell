@@ -13,12 +13,29 @@ on:
         required: false
         type: boolean
         default: false
+      php-version:
+        description: 'PHP version to test on instead of the one the shards name.'
+        required: false
+        type: string
+        default: ''
+      lowest-dependencies:
+        description: 'Test the oldest releases composer.json allows instead of composer.lock, without the vendor cache.'
+        required: false
+        type: boolean
+        default: false
+      random-order-seed:
+        description: 'Run the tests in random order with this seed. Empty for the usual order.'
+        required: false
+        type: string
+        default: ''
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: >-
+    ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-${{ inputs.php-version || '8.4'
+    }}-${{ inputs.lowest-dependencies && 'lowest' || 'usual' }}-${{ inputs.random-order-seed || 'ordered' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -29,9 +46,12 @@ jobs:
     env:
       CACHE_STORE: array
       PAO_DISABLE: 1
+      PEST_RANDOM_SEED: ${{ inputs.random-order-seed }}
+      # Set only on the runs that test another setup, so that their artifacts can stand beside each other.
+      SETUP_SUFFIX: ${{ inputs.random-order-seed && format('-seed-{0}', inputs.random-order-seed) || inputs.lowest-dependencies && '-lowest' || inputs.php-version && format('-php-{0}', inputs.php-version) || '' }}
     strategy:
-      # A pull request stops at its first red shard. The nightly run lets every shard end, so that one night names every failure.
-      fail-fast: ${{ !inputs.fresh-dependencies }}
+      # A pull request stops at its first red shard. The other runs let every shard end, so that one run names every failure.
+      fail-fast: ${{ !inputs.fresh-dependencies && !inputs.lowest-dependencies && inputs.php-version == '' && inputs.random-order-seed == '' }}
       matrix:
         include:
           - php: 8.4
@@ -39,22 +59,36 @@ jobs:
             testbench: 11.*
             db: sqlite
             shard: 1
-            total_shards: 3
+            total_shards: 5
             artifact_slug: l13-1
           - php: 8.4
             laravel: 13.*
             testbench: 11.*
             db: sqlite
             shard: 2
-            total_shards: 3
+            total_shards: 5
             artifact_slug: l13-2
           - php: 8.4
             laravel: 13.*
             testbench: 11.*
             db: sqlite
             shard: 3
-            total_shards: 3
+            total_shards: 5
             artifact_slug: l13-3
+          - php: 8.4
+            laravel: 13.*
+            testbench: 11.*
+            db: sqlite
+            shard: 4
+            total_shards: 5
+            artifact_slug: l13-4
+          - php: 8.4
+            laravel: 13.*
+            testbench: 11.*
+            db: sqlite
+            shard: 5
+            total_shards: 5
+            artifact_slug: l13-5
 
     steps:
       - name: Checkout code
@@ -63,12 +97,17 @@ jobs:
           # Release-plan tests read immutable trees from earlier commits.
           fetch-depth: 0
           persist-credentials: false
+        env:
+          # A download that stalls is given up after 30 seconds, and the action asks again.
+          GIT_HTTP_LOW_SPEED_LIMIT: 10000
+          GIT_HTTP_LOW_SPEED_TIME: 30
       # Only locked installs are cached. Update Pest shards saves under the same key, so
       # it installs the lock too; a cache filled by an update would bring the newest
       # releases back into pull requests.
       - name: Cache Dependencies PHP
         id: php-cache
-        if: ${{ !inputs.fresh-dependencies }}
+        # Its key names the usual PHP version, so another one installs for itself.
+        if: ${{ !inputs.fresh-dependencies && !inputs.lowest-dependencies && inputs.php-version == '' }}
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: vendor
@@ -77,7 +116,7 @@ jobs:
       - name: Setup PHP
         uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
         with:
-          php-version: ${{ matrix.php }}
+          php-version: ${{ inputs.php-version || matrix.php }}
           extensions: curl, dom, fileinfo, gd, intl, json, libxml, mbstring, pdo_sqlite, simplexml, sqlite3, zip
           tools: composer:v2
           coverage: none
@@ -114,7 +153,7 @@ jobs:
       # Pull requests install composer.lock, so an upstream release reaches them only
       # through its own lock-update pull request.
       - name: Install locked PHP dependencies
-        if: ${{ !inputs.fresh-dependencies && steps.php-cache.outputs.cache-hit != 'true' }}
+        if: ${{ !inputs.fresh-dependencies && !inputs.lowest-dependencies && steps.php-cache.outputs.cache-hit != 'true' }}
         run: composer install --no-interaction --no-progress --ansi --optimize-autoloader
 
       # The nightly run tests the newest releases composer.json allows.
@@ -155,6 +194,13 @@ jobs:
             openspout/openspout:^4.22
           composer update --no-interaction --no-progress --ansi --optimize-autoloader --with-all-dependencies -W
 
+      # What somebody gets whose other packages hold Capell's requirements at their lowest.
+      - name: Lower to the oldest PHP dependencies
+        if: ${{ inputs.lowest-dependencies }}
+        run: |
+          composer update --no-interaction --no-progress --ansi --optimize-autoloader --prefer-lowest --prefer-stable
+          composer show --no-interaction --direct
+
       - name: Audit updated dependencies
         if: ${{ inputs.audit && matrix.shard == 1 }}
         # Security advisories still fail the audit. An abandoned package with no
@@ -167,6 +213,12 @@ jobs:
           echo "DB_CONNECTION=sqlite" >> .env
           echo "DB_DATABASE=:memory:" >> .env
 
+      - name: Say which random order this is
+        if: ${{ inputs.random-order-seed }}
+        run: |
+          echo "Random order seed: $PEST_RANDOM_SEED"
+          echo "Random order seed for shard ${{ matrix.shard }}/${{ matrix.total_shards }}: \`$PEST_RANDOM_SEED\`" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Run test:fast
         env:
           PEST_JUNIT_LOG: junit-fast-${{ matrix.artifact_slug }}.xml
@@ -177,6 +229,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: junit-fast-${{ matrix.artifact_slug }}
+          name: junit-fast-${{ matrix.artifact_slug }}${{ env.SETUP_SUFFIX }}
           path: junit-fast-${{ matrix.artifact_slug }}.xml
           if-no-files-found: warn

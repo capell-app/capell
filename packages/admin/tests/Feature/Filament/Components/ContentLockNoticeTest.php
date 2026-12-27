@@ -43,6 +43,13 @@ it('offers a reload and nothing else when the script is older than the page', fu
         ->and(implode('', contentLockNoticeTexts($page, $notice)))->toContain(__('capell-admin::message.content_lock_outdated'));
 });
 
+it('reads out that somebody else is editing the page', function (): void {
+    $spoken = contentLockNoticeTexts(contentLockNotice(), '[role="alert"][x-show*="readOnly"]:not([data-capell-content-lock-outdated])');
+
+    expect($spoken)->toHaveCount(1)
+        ->and($spoken[0])->toContain(__('capell-admin::message.content_lock_read_only'));
+});
+
 it('gives every notice an icon', function (): void {
     $page = contentLockNotice();
 

@@ -6,6 +6,7 @@ namespace Capell\Admin\Tests\Unit\Filament\Plugin;
 
 use Capell\Admin\Tests\AdminTestCase;
 use Capell\Core\Support\TableName;
+use Composer\InstalledVersions;
 use Illuminate\Routing\Route as RoutingRoute;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
@@ -25,7 +26,11 @@ final class InstalledPanelRuntimeArtisanRouteCacheTest extends AdminTestCase
 
         // Core's admin route files and the declared icon picker stay owned by the admin panel.
         $this->get(route('capell-admin.extension-asset'))->assertRedirect('/admin/login');
-        $this->get(route('guava-icon-picker.index'))->assertRedirect('/admin/login');
+        // The icon picker has no address of its own before 5.0.
+        if (version_compare((string) InstalledVersions::getVersion('guava/filament-icon-picker'), '5.0.0', '>=')) {
+            $this->get(route('guava-icon-picker.index'))->assertRedirect('/admin/login');
+        }
+
         // Filament's global export download still sends a signed-out visitor to sign in, and a signed-in one on
         // to the originating panel.
         DB::table(TableName::resolve('admin_transfer_origins'))->insert(['transfer_type' => 'export', 'transfer_key' => '7', 'panel' => 'admin', 'host' => 'localhost']);

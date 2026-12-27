@@ -1,3 +1,4 @@
+const { execFileSync } = require('node:child_process')
 const path = require('node:path')
 
 const { test, expect } = require('@playwright/test')
@@ -14,6 +15,15 @@ const baseUrl = process.env.CAPELL_GOLDEN_PATH_URL
 const artifactDir =
     process.env.CAPELL_GOLDEN_PATH_ARTIFACT_DIR ??
     path.resolve('test-results/editor-public-golden-path')
+
+/** With a real queue the stored page goes when the worker gets to it. Without one there is nothing to wait for. */
+const waitForQueue = () => {
+    const script = process.env.CAPELL_GOLDEN_PATH_WAIT_FOR_QUEUE
+
+    if (script) {
+        execFileSync('php', [script], { stdio: 'inherit', timeout: 90_000 })
+    }
+}
 
 test.describe('editor to anonymous golden path', () => {
     let diagnostics
@@ -111,10 +121,31 @@ test.describe('editor to anonymous golden path', () => {
             const titleInput = adminPage
                 .getByLabel('Page title', { exact: true })
                 .first()
-            await nameInput.fill(pageFixture.internalName)
-            // Leaving the name copies it into the empty title. Click and paste as a
-            // person does: their own title must replace the copy, not follow it.
+            // A pause while writing the name, longer than the form waits before it keeps
+            // a copy, must not leave half of the name in the title. Nor may a copy that is
+            // still due from a change in the field before.
+            await adminPage.waitForLoadState('networkidle')
+            const [firstWord] = pageFixture.internalName.split(' ')
+            await adminPage.locator('#form').dispatchEvent('change')
+            await nameInput.fill(firstWord)
+            await adminPage.waitForTimeout(1500)
+            await expect(titleInput).toHaveValue('')
+            await nameInput.pressSequentially(
+                pageFixture.internalName.slice(firstWord.length),
+            )
+            // Leaving the name copies it into the empty title and selects it. Click and
+            // paste as a person does: their own title must replace the copy, not follow it.
             await titleInput.click()
+            await expect
+                .poll(() =>
+                    titleInput.evaluate((field) =>
+                        field.value.slice(
+                            field.selectionStart,
+                            field.selectionEnd,
+                        ),
+                    ),
+                )
+                .toBe(pageFixture.internalName)
             await adminPage.keyboard.insertText(pageFixture.draftTitle)
             await titleInput.blur()
             await expect(titleInput).toHaveValue(pageFixture.draftTitle)
@@ -190,6 +221,7 @@ test.describe('editor to anonymous golden path', () => {
         })
 
         await diagnostics.step('cached anonymous delivery', async () => {
+            waitForQueue()
             anonymousContext = await browser.newContext()
             anonymousPage = await anonymousContext.newPage()
             diagnostics.registerPage(anonymousPage, 'anonymous-published')
@@ -206,8 +238,12 @@ test.describe('editor to anonymous golden path', () => {
             })
             diagnostics.assertHealthy('published MISS checkpoint')
 
+            // Another visitor, whose browser has no copy of its own to answer with.
+            anonymousContext = await browser.newContext()
+            anonymousPage = await anonymousContext.newPage()
+            diagnostics.registerPage(anonymousPage, 'anonymous-published-again')
             allowStylesheetRecovery(anonymousPage)
-            const hitResponse = await anonymousPage.reload({
+            const hitResponse = await anonymousPage.goto(publicUrl, {
                 waitUntil: 'domcontentloaded',
             })
             await expectPublicPage({
@@ -326,6 +362,7 @@ test.describe('editor to anonymous golden path', () => {
             'republish invalidates cached delivery',
             async () => {
                 await anonymousContext.close()
+                waitForQueue()
                 anonymousContext = await browser.newContext()
                 anonymousPage = await anonymousContext.newPage()
                 diagnostics.registerPage(anonymousPage, 'anonymous-republished')
@@ -343,8 +380,15 @@ test.describe('editor to anonymous golden path', () => {
                 })
                 diagnostics.assertHealthy('republish MISS checkpoint')
 
+                // Another visitor, whose browser has no copy of its own to answer with.
+                anonymousContext = await browser.newContext()
+                anonymousPage = await anonymousContext.newPage()
+                diagnostics.registerPage(
+                    anonymousPage,
+                    'anonymous-republished-again',
+                )
                 allowStylesheetRecovery(anonymousPage)
-                const hitResponse = await anonymousPage.reload({
+                const hitResponse = await anonymousPage.goto(publicUrl, {
                     waitUntil: 'domcontentloaded',
                 })
                 await expectPublicPage({
@@ -409,6 +453,7 @@ test.describe('editor to anonymous golden path', () => {
             'restore invalidates cached delivery',
             async () => {
                 await anonymousContext.close()
+                waitForQueue()
                 anonymousContext = await browser.newContext()
                 anonymousPage = await anonymousContext.newPage()
                 diagnostics.registerPage(anonymousPage, 'anonymous-restored')

@@ -24,9 +24,9 @@ class MarketingStudioActionRegistry extends AbstractKeyedRegistry
         return collect($this->allItems())
             ->filter(fn (MarketingStudioActionData $action): bool => $action->isVisible())
             ->sortBy([
-                fn (MarketingStudioActionData $action): int => $action->section->caseOrdinal(),
-                fn (MarketingStudioActionData $action): int => $action->sort,
-                fn (MarketingStudioActionData $action): string => $action->resolvedLabel(),
+                fn (MarketingStudioActionData $first, MarketingStudioActionData $second): int => $first->section->caseOrdinal() <=> $second->section->caseOrdinal(),
+                fn (MarketingStudioActionData $first, MarketingStudioActionData $second): int => $first->sort <=> $second->sort,
+                fn (MarketingStudioActionData $first, MarketingStudioActionData $second): int => $first->resolvedLabel() <=> $second->resolvedLabel(),
             ])
             ->groupBy(fn (MarketingStudioActionData $action): string => $action->section->value)
             ->map(fn (Collection $actions): array => array_values($actions->values()->all()))

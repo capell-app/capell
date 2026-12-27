@@ -570,7 +570,8 @@ it('does not create a retry while another process holds the shared composer oper
     expect(MarketplaceInstallAttempt::query()
         ->where('composer_name', $source->composer_name)
         ->count())->toBe(1);
-});
+    // Windows has no pcntl, so there is no second process to hold the lock there.
+})->skipOnWindows();
 
 it('allows only one active retry for a terminal attempt', function (): void {
     Queue::fake();

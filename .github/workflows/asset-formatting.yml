@@ -48,6 +48,7 @@ jobs:
         with:
           php-version: '8.4'
           tools: pint
+          coverage: none
 
       - name: Install npm dependencies
         run: npm ci

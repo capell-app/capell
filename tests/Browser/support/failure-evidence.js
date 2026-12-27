@@ -4,6 +4,13 @@ const path = require('node:path')
 const SENSITIVE_KEY =
     /(?:authorization|cookie|credential|email|key|licen[cs]e|password|secret|signature|token)/i
 
+/** Each engine has its own words for a request the page itself broke off. */
+function isAbort(message) {
+    return /ERR_ABORTED|NS_BINDING_ABORTED|NS_ERROR_ABORT|Load request cancelled/i.test(
+        message,
+    )
+}
+
 function escapeRegExp(value) {
     return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
@@ -161,6 +168,7 @@ class JourneyDiagnostics {
         this.allowedResponses = []
         this.allowedLivewireRedirects = []
         this.allowedReloads = []
+        this.answeredRequests = new WeakSet()
     }
 
     registerPage(page, label) {
@@ -194,24 +202,18 @@ class JourneyDiagnostics {
         page.on('requestfailed', (request) => {
             const message = request.failure()?.errorText ?? 'Request failed'
 
-            if (
-                message.includes('ERR_ABORTED') &&
-                request.isNavigationRequest?.() === true
-            ) {
+            if (isAbort(message) && request.isNavigationRequest?.() === true) {
                 return
             }
 
             if (
-                message.includes('ERR_ABORTED') &&
+                isAbort(message) &&
                 this.consumeAllowedRequestAbort(request, page)
             ) {
                 return
             }
 
-            if (
-                message.includes('ERR_ABORTED') &&
-                this.isLockReleaseBeacon(request)
-            ) {
+            if (isAbort(message) && this.isFinishedLockRelease(request)) {
                 return
             }
 
@@ -234,6 +236,10 @@ class JourneyDiagnostics {
         })
 
         page.on('response', (response) => {
+            if (response.status() < 400) {
+                this.answeredRequests.add(response.request())
+            }
+
             this.consumeAllowedLivewireRedirect(response, page)
             this.completeAllowedReload(response, page)
 
@@ -534,10 +540,7 @@ class JourneyDiagnostics {
     }
 
     deferAllowedLivewireRedirectFailure(request, page, label, message) {
-        if (
-            !message.includes('ERR_ABORTED') ||
-            request.isNavigationRequest?.() === true
-        ) {
+        if (!isAbort(message) || request.isNavigationRequest?.() === true) {
             return false
         }
 
@@ -663,7 +666,7 @@ class JourneyDiagnostics {
                 candidate.page === page && candidate.requests.has(request),
         )
 
-        if (!allowed || !message.includes('ERR_ABORTED')) {
+        if (!allowed || !isAbort(message)) {
             return false
         }
 
@@ -719,10 +722,13 @@ class JourneyDiagnostics {
     }
 
     // The page editor gives up its lock with a beacon as the person leaves. The
-    // browser still sends it, but reports it as aborted because its page is gone.
-    isLockReleaseBeacon(request) {
+    // browser still sends it, but reports it as aborted because its page is gone. Chromium calls
+    // it a ping, Firefox a beacon. Signing out asks for it with a fetch and leaves as soon as
+    // the server answers, so Safari reports the rest of an answer nobody reads as cancelled.
+    isFinishedLockRelease(request) {
         return (
-            request.resourceType?.() === 'ping' &&
+            (['ping', 'beacon'].includes(request.resourceType?.()) ||
+                this.answeredRequests.has(request)) &&
             /^\/admin\/api\/pages\/\d+\/content-lock\/release$/.test(
                 new URL(request.url()).pathname,
             )

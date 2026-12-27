@@ -133,8 +133,11 @@ final readonly class RoleChangeHistory
         $named = collect((array) config('filament-shield.custom_permissions'))->map(static fn (mixed $label, int|string $key): mixed => is_int($key) ? $label : $key);
 
         // Earlier versions of Shield wrote some names another way, so where it can have used this one, somebody chose it.
+        // An older version passes over the setting that keeps names as written, so the setting itself counts here.
         return $named->contains($permission)
-            && (data_get($shield, 'permissions.case') !== 'pascal' || Str::studly($permission) === $permission);
+            && (data_get($shield, 'permissions.format_custom_permission_keys') === false
+                || data_get($shield, 'permissions.case') !== 'pascal'
+                || Str::studly($permission) === $permission);
     }
 
     /** @return list<string> */

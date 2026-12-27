@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 return [
+    'default' => 'Standard',
     'deletion_impact_incoming_links' => '{1}:count Seite oder Block verlinkt hierher|[2,*]:count Seiten oder Blöcke verlinken hierher',
     'deletion_impact_links_review' => 'Gezählt werden nur erfasste Links.',
     'deletion_impact_layouts' => '{1}:count bekanntes Layout|[2,*]:count bekannte Layouts',

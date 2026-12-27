@@ -35,7 +35,7 @@ class UrlParamsRepeater extends Repeater
                 );
             })
             ->mutateDehydratedStateUsing(
-                fn (array $state): array => collect($state)
+                fn (?array $state): array => collect($state)
                     ->mapWithKeys(fn (array $item): array => [$item['key'] => $item['value']])
                     ->all(),
             )

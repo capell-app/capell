@@ -71,7 +71,8 @@ foreach ($mutatedPaths as $relativePath) {
             break;
         }
 
-        if (is_dir($parent) && (! is_readable($parent) || ! is_executable($parent))) {
+        // Windows has no traverse permission, and is_executable() says no to every directory there.
+        if (is_dir($parent) && (! is_readable($parent) || (PHP_OS_FAMILY !== 'Windows' && ! is_executable($parent)))) {
             $failures[] = sprintf('%s is inaccessible: parent %s requires read and traverse permissions.', $relativePath, $parent);
 
             continue 2;

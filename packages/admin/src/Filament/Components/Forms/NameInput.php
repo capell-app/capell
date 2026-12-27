@@ -92,10 +92,12 @@ class NameInput extends TextInput
                 for (const next of ['pointerdown', 'keydown']) {
                     document.addEventListener(next, () => move.abort(), { capture: true, signal: move.signal });
                 }
-                // The mouse places its cursor after focus, so select once the click is complete.
-                document.addEventListener('focusin', () => document.querySelector(':active')
-                    ? document.addEventListener('click', select, { once: true, signal: move.signal })
-                    : select(), { once: true, signal: move.signal });
+                // A move by keyboard ends with the focus. A press of the mouse places its cursor after that,
+                // in Safari even after the click event, so select again once the click is over.
+                document.addEventListener('focusin', () => {
+                    select();
+                    document.addEventListener('click', () => setTimeout(() => move.signal.aborted || select()), { once: true, signal: move.signal });
+                }, { once: true, signal: move.signal });
             }
         JS;
     }

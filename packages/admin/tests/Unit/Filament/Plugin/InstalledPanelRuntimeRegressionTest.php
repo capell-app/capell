@@ -167,6 +167,10 @@ final class InstalledPanelRuntimeRegressionTest extends AdminTestCase
 
     public function test_icon_picker_waits_for_the_admin_panel_to_be_synchronised(): void
     {
+        if (! class_exists(IconIndexController::class)) {
+            $this->markTestSkipped('The icon picker has no address of its own before 5.0.');
+        }
+
         $runtime = new InstalledPanelRuntime(resolve(Router::class));
         $this->app->instance(InstalledPanelRuntime::class, $runtime);
 
@@ -318,6 +322,10 @@ final class InstalledPanelRuntimeRegressionTest extends AdminTestCase
 
     public function test_icon_picker_uses_the_panel_that_registered_its_route(): void
     {
+        if (! class_exists(IconIndexController::class)) {
+            $this->markTestSkipped('The icon picker has no address of its own before 5.0.');
+        }
+
         $route = null;
         Route::name('filament.portal.')->middleware('panel:portal')->group(static function () use (&$route): void {
             $route = Route::get('/portal/icons', IconIndexController::class);

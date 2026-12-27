@@ -98,7 +98,7 @@ it('starts sentinel independently of the still failing fast PR gate', function (
 
     $fast = Yaml::parseFile(dirname(__DIR__, 2) . '/.github/workflows/test-fast-pr.yml');
     expect($fast['jobs']['test']['continue-on-error'] ?? false)->toBeFalse()
-        ->and($fast['jobs']['test']['strategy']['matrix']['include'])->toHaveCount(3);
+        ->and($fast['jobs']['test']['strategy']['matrix']['include'])->toHaveCount(5);
 });
 
 it('runs every phpunit suite, Arch included, in the fast pull request gate', function (): void {
@@ -119,15 +119,19 @@ it('runs every phpunit suite, Arch included, in the fast pull request gate', fun
         // A skipped or ignored gate step, or an environment variable that could smuggle in an option, narrows the run too.
         ->and(array_diff(array_keys($gateSteps[0]), ['name', 'env', 'run']))->toBe([])
         ->and(array_keys($gateSteps[0]['env']))->toBe(['PEST_JUNIT_LOG', 'PEST_SHARD'])
-        ->and(array_map(static fn (array $row): string => $row['shard'] . '/' . $row['total_shards'], $fast['jobs']['test']['strategy']['matrix']['include']))->toBe(['1/3', '2/3', '3/3'])
+        ->and(array_map(static fn (array $row): string => $row['shard'] . '/' . $row['total_shards'], $fast['jobs']['test']['strategy']['matrix']['include']))->toBe(['1/5', '2/5', '3/5', '4/5', '5/5'])
         ->and($gateSteps[0]['env']['PEST_SHARD'])->toBe('${{ matrix.shard }}/${{ matrix.total_shards }}')
         ->and($suites['Arch'] ?? [])->toBe(['./packages/*/tests/Arch'])
         ->and($configuration->xpath('/phpunit/groups'))->toBeEmpty()
         ->and($configuration->xpath('/phpunit[@defaultTestSuite]'))->toBeEmpty()
         ->and($configuration->xpath('/phpunit/testsuites/testsuite[@name="Arch"]/directory[@suffix="Test.php"]'))->toHaveCount(1)
         ->and($configuration->xpath('/phpunit/testsuites/testsuite/exclude[contains(., "Arch")]'))->toBeEmpty();
+    // Only a run with a seed names an order. An order or seed option on the usual run makes the runner
+    // warn, and a warning ends the run red with nothing but passed tests.
+    $order = ' ${PEST_RANDOM_SEED:+--order-by=random --random-order-seed=$PEST_RANDOM_SEED}';
+    expect(substr_count((string) $composer['scripts']['test:fast:ci'], $order))->toBe(1);
     foreach (['test:fast', 'test:fast:ci'] as $script) {
-        $command = $composer['scripts'][$script];
+        $command = str_replace($order, '', (string) $composer['scripts'][$script]);
         expect($command)->toBeString()
             // A call to another script could hide a filter; only the @php launcher is expected.
             ->and($command)->not->toMatch('/@(?!php\\b)/')

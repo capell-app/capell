@@ -17,6 +17,17 @@ on:
   schedule:
     - cron: '53 2 * * *'
   workflow_dispatch:
+  # The same journey on another setup; see editor-journey-setups.yml.
+  workflow_call:
+    inputs:
+      variant:
+        description: 'Setup to run on: small-memory, redis, firefox, webkit or accessibility. Empty for the usual one.'
+        required: false
+        type: string
+        default: ''
+    secrets:
+      ACCESS_TOKEN:
+        required: true
   push:
     tags:
       - '*'
@@ -25,7 +36,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: editor-public-golden-path-${{ github.event.pull_request.number || github.ref }}
+  group: editor-public-golden-path-${{ inputs.variant || 'usual' }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -69,9 +80,22 @@ jobs:
         uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
         with:
           php-version: '8.4'
-          extensions: dom, fileinfo, gd, intl, mbstring, simplexml, sqlite3
+          extensions: dom, fileinfo, gd, intl, mbstring, simplexml, sqlite3${{ inputs.variant == 'redis' && ', redis' || '' }}
           tools: composer:v2
           coverage: none
+          # The hosting guide's limit for everyday commands without OPcache; the script raises it for the installation.
+          ini-values: memory_limit=${{ inputs.variant == 'small-memory' && '256M' || '-1' }}
+
+      - name: Set up PHP-FPM
+        if: ${{ inputs.variant == 'small-memory' }}
+        run: |
+          command -v php-fpm8.4 || sudo apt-get install --yes --no-install-recommends php8.4-fpm
+          command -v nginx || sudo apt-get install --yes --no-install-recommends nginx
+          sudo systemctl stop php8.4-fpm nginx || true
+
+      - name: Start Redis
+        if: ${{ inputs.variant == 'redis' }}
+        run: docker run --detach --rm --name capell-redis --publish 127.0.0.1:6379:6379 redis:8.4-alpine
 
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -83,7 +107,10 @@ jobs:
       - name: Install browser harness
         run: |
           npm ci --ignore-scripts
-          npx playwright install --with-deps chromium
+          npx playwright install --with-deps chromium ${BROWSER:+"$BROWSER"}
+        env:
+          # The contracts below always need Chromium.
+          BROWSER: ${{ (inputs.variant == 'firefox' || inputs.variant == 'webkit') && inputs.variant || '' }}
 
       - name: Verify redaction and public-output contracts
         run: npm run test:editor-public-golden-path:contracts
@@ -93,13 +120,16 @@ jobs:
           CAPELL_GOLDEN_PATH_ARTIFACT_DIR: ${{ runner.temp }}/editor-public-golden-path
           CAPELL_GOLDEN_PATH_REQUIRE_CLEAN: 'true'
           CAPELL_PACKAGES_ROOT: ${{ github.workspace }}/repositories/capell-packages-4
+          CAPELL_GOLDEN_PATH_VARIANT: ${{ inputs.variant }}
+          REDIS_HOST: 127.0.0.1
+          REDIS_PORT: '6379'
         run: npm run test:editor-public-golden-path
 
       - name: Upload redacted failure evidence
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: editor-public-golden-path-${{ github.run_id }}-${{ github.run_attempt }}
+          name: editor-public-golden-path-${{ inputs.variant || 'usual' }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/editor-public-golden-path
           if-no-files-found: warn
           retention-days: 7

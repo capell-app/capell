@@ -8,7 +8,8 @@
             "php": {
                 "allowed": "^8.4",
                 "tested": [
-                    "8.4"
+                    "8.4",
+                    "8.5"
                 ],
                 "versions": [
                     {
@@ -19,7 +20,7 @@
                     {
                         "version": "8.5",
                         "allowed": true,
-                        "tested": false
+                        "tested": true
                     },
                     {
                         "version": "8.6",

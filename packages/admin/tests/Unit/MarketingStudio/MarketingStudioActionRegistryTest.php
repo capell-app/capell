@@ -44,3 +44,23 @@ it('sorts visible marketing studio actions by section and sort order', function 
         ->and(collect($actions[MarketingStudioSectionEnum::Audience->value])->pluck('key')->all())
         ->toContain('test.audience');
 });
+
+it('lists the actions of a section by their sort number, then by name', function (): void {
+    foreach ([['late', 30], ['early', 10], ['middle b', 20], ['middle a', 20]] as [$label, $sort]) {
+        CapellAdmin::registerMarketingStudioAction(new MarketingStudioActionData(
+            key: 'order.' . $label,
+            label: $label,
+            url: '/admin/' . $sort,
+            section: MarketingStudioSectionEnum::Audience,
+            sort: $sort,
+        ));
+    }
+
+    $labels = collect(CapellAdmin::getMarketingStudioActions()[MarketingStudioSectionEnum::Audience->value])
+        ->filter(fn (MarketingStudioActionData $action): bool => str_starts_with($action->key, 'order.'))
+        ->map(fn (MarketingStudioActionData $action): string => $action->resolvedLabel())
+        ->values()
+        ->all();
+
+    expect($labels)->toBe(['early', 'middle a', 'middle b', 'late']);
+});

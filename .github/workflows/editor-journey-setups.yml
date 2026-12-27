@@ -1,0 +1,40 @@
+name: Editor journey on other setups
+
+# The editor journey installs a site, signs in, writes, publishes and visits. Here it does so on
+# the setups people run Capell on, which the usual run does not have:
+#   - PHP-FPM with the memory limits docs/operations/marketplace-hosting.md names (128 MB for the web)
+#   - cache, sessions and queue on Redis, with a real queue worker
+#   - Firefox, and WebKit, the engine of Safari
+# and it holds the main screens to the axe rules for WCAG 2.2 AA.
+# Runs at night and by hand. Release ready reads the result.
+
+on:
+  schedule:
+    - cron: '29 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  journey:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: 128 MB for the web
+            variant: small-memory
+          - name: Cache, sessions and queue on Redis
+            variant: redis
+          - name: Firefox
+            variant: firefox
+          - name: Safari (WebKit)
+            variant: webkit
+          - name: Accessibility (axe)
+            variant: accessibility
+    uses: ./.github/workflows/editor-public-golden-path.yml
+    with:
+      variant: ${{ matrix.variant }}
+    secrets:
+      ACCESS_TOKEN: ${{ secrets.ACCESS_TOKEN }}

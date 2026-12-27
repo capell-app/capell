@@ -10,7 +10,7 @@
   (the App repository's `.agents/docs/07-*` holds the full version). Return it to `main`
   the moment any branch work here lands or pauses — a stale branch left checked out
   gets silently inherited by the next worktree provisioned from it.
-- The supported runtime is PHP 8.4. Do not interpret failures from a different host
+- Develop on PHP 8.4, which pull requests are tested on. Do not interpret failures from a different host
   PHP as release evidence.
 - Provision a new worktree completely before the first gate, in this order:
   `./capell up -d`, `./capell composer install`, `./capell npm ci --no-audit --no-fund`. Container tests need Linux-native npm dependencies; host `npm ci` may install macOS-native modules instead. Host-only verification needs a separate host-native install; do not alternate the two against the same `node_modules/`.

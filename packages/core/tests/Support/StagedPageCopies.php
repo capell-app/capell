@@ -11,6 +11,7 @@ use Capell\Core\Support\Publishing\PageReviewGuard;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -28,6 +29,8 @@ final class StagedPageCopies
 
     private int $workspace = 0;
 
+    private readonly bool $isTransactionLost;
+
     /** @var array<int, list<int>> the live pages with a copy, by workspace */
     private array $staged = [];
 
@@ -43,8 +46,9 @@ final class StagedPageCopies
                 || Schema::table($table, fn (Blueprint $table) => $table->unsignedBigInteger('workspace_id')->default(0));
         }
 
-        // MySQL ends the test's transaction when a column is added.
-        DB::getPdo()->inTransaction() || DB::getPdo()->beginTransaction();
+        // MySQL ends the test's transaction when a column is added, and keeps what the test made before it.
+        $this->isTransactionLost = ! DB::getPdo()->inTransaction();
+        $this->isTransactionLost && DB::getPdo()->beginTransaction();
 
         $this->scopes = Model::getAllGlobalScopes();
 
@@ -60,10 +64,14 @@ final class StagedPageCopies
         app()->instance(PageReviewGuard::HANDLER, $this);
     }
 
-    /** Global scopes outlive a test. */
+    /** Global scopes outlive a test, and so do the columns and rows that MySQL kept: the next test builds its database again. */
     public function end(): void
     {
         Model::setAllGlobalScopes($this->scopes);
+
+        if ($this->isTransactionLost) {
+            RefreshDatabaseState::$migrated = false;
+        }
     }
 
     public function stage(Page $page, int $workspace): Page

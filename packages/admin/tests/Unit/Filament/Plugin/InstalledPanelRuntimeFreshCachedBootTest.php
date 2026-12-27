@@ -6,6 +6,7 @@ namespace Capell\Admin\Tests\Unit\Filament\Plugin;
 
 use Capell\Admin\Tests\AdminTestCase;
 use Capell\Admin\Tests\Fixtures\Filament\Plugin\DomainCapellPanelProvider;
+use Guava\IconPicker\Http\Controllers\IconIndexController;
 use Illuminate\Support\Facades\File;
 use Symfony\Component\Process\Process;
 
@@ -32,12 +33,16 @@ final class InstalledPanelRuntimeFreshCachedBootTest extends AdminTestCase
         $this->assertTrue($answers['routes_cached']);
         // Admin code registered before the admin package recorded anything is refused, not served as public.
         $this->assertSame(503, $answers['early_admin']['status']);
-        // An admin plugin's endpoint registered that early is still the admin panel's, not a public route.
-        $this->assertStringEndsWith('/admin/login', (string) $answers['early_plugin']['location']);
         // The token-keyed internal preview is public: it answers for itself, without a token, rather than being refused.
         $this->assertSame(404, $answers['peek_preview']['status']);
-        // Capell's admin routes and the icon picker are the admin panel's and send guests to sign in.
-        $this->assertStringEndsWith('/admin/login', (string) $answers['icon_picker']['location']);
+        // The icon picker has no address of its own before 5.0.
+        if (class_exists(IconIndexController::class)) {
+            // An admin plugin's endpoint is the admin panel's, not a public route, also when registered that early.
+            $this->assertStringEndsWith('/admin/login', (string) $answers['early_plugin']['location']);
+            $this->assertStringEndsWith('/admin/login', (string) $answers['icon_picker']['location']);
+        }
+
+        // Capell's admin routes are the admin panel's and send guests to sign in.
         $this->assertStringEndsWith('/admin/login', (string) $answers['admin_asset']['location']);
         // The domain panel serves its routes on its domain only.
         $this->assertSame('http://' . DomainCapellPanelProvider::DOMAIN . '/desk/login', $answers['desk']['location']);

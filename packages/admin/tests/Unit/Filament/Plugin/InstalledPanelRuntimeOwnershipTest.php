@@ -13,6 +13,7 @@ use Capell\Admin\Tests\AdminTestCase;
 use Capell\Admin\Tests\Fixtures\Filament\Plugin\RuntimeCounterComponent;
 use Capell\Tests\Fixtures\Models\User;
 use Closure;
+use Composer\InstalledVersions;
 use Filament\Actions\Exports\Models\Export;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Routing\Route as RoutingRoute;
@@ -197,6 +198,10 @@ final class InstalledPanelRuntimeOwnershipTest extends AdminTestCase
     /** The icon picker only serves admin forms, so it is owned by the default panel. */
     public function test_the_icon_picker_runs_the_default_panel_authentication(): void
     {
+        if (version_compare((string) InstalledVersions::getVersion('guava/filament-icon-picker'), '5.0.0', '<')) {
+            $this->markTestSkipped('The icon picker has no address of its own before 5.0.');
+        }
+
         $this->get(route('guava-icon-picker.index'))->assertRedirect('/admin/login');
     }
 

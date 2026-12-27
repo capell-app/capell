@@ -1,0 +1,76 @@
+name: Release ready
+
+# Answers one question: is this commit ready for a release? Give it the commit. It starts every wide
+# check listed in .github/ci/release-ready.txt on that commit, waits for them, and its last job is
+# green only when all of them are. A check that is already green on the commit is not started again,
+# so after mending one red check, starting this once more runs only what is still missing.
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: 'Full commit on main to release (40 characters)'
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: release-ready-${{ inputs.commit }}
+  cancel-in-progress: false
+
+jobs:
+  start:
+    name: Start the checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      # The commit gets a branch of its own for as long as the checks run.
+      contents: write
+      actions: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Start what is not green on this commit yet
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ inputs.commit }}
+        run: python3 -B scripts/release-ready.py start "$COMMIT"
+
+  ready:
+    name: Every check is green on this commit
+    # Also after a check that could not be started: the table names it.
+    if: ${{ !cancelled() }}
+    needs: start
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Wait for the checks and write the table
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ inputs.commit }}
+        run: python3 -B scripts/release-ready.py wait "$COMMIT"
+
+  tidy:
+    name: Remove the branch of this commit
+    if: ${{ always() }}
+    needs: ready
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Remove it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ inputs.commit }}
+        run: gh api --method DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/release-ready/$COMMIT" || echo "There was none."

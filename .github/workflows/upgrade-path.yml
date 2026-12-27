@@ -1,19 +1,33 @@
 name: Upgrade path
+# Release ready counts a run with this name only when it is red: it tests one part.
+run-name: "${{ inputs.from && format('Part only: {0}', inputs.from) || '' }}"
 
 # Proves a site on the last published Capell release upgrades cleanly to this Core: the upgrade
 # and every upgrade step succeed, no data goes, and the public and admin pages still render.
-# It runs in the merge queue and after merges to main rather than on every PR push: the run
-# installs a whole application twice over, so it is too slow for the fast PR gate. A broken
-# upgrade is caught before it reaches main, and again on main for direct pushes. A nightly run
-# covers a new published release and Packagist releases of the companion packages, which change
-# without a Core merge. Run it by hand with workflow_dispatch, or locally with
-# scripts/upgrade-path.sh.
+# It runs in the merge queue, at night, by hand, and on pull requests that touch what an upgrade
+# goes through: migrations, settings, the installer, the upgrade commands and composer.json. The
+# nightly run also covers a new published release and Packagist releases of the companion
+# packages, which change without a Core merge, and a change merged past the queue. Run it by hand
+# with workflow_dispatch, or locally with scripts/upgrade-path.sh.
 
 on:
   merge_group:
     types: [checks_requested]
-  push:
-    branches: [main]
+  pull_request:
+    paths:
+      - 'composer.json'
+      - 'packages/*/composer.json'
+      - 'packages/*/database/**'
+      - 'packages/*/src/Settings/**'
+      - 'packages/*/src/**/*Install*'
+      - 'packages/*/src/**/*Install*/**'
+      - 'packages/*/src/**/*Upgrade*'
+      - 'packages/*/src/**/*Upgrade*/**'
+      - 'packages/*/src/**/*SetupCommand.php'
+      - 'scripts/upgrade-path.sh'
+      - 'scripts/upgrade-path/**'
+      - 'tests/Shell/upgrade-path.sh'
+      - '.github/workflows/upgrade-path.yml'
   schedule:
     # Nightly, off-peak UTC, clear of the first page timing run.
     - cron: '47 3 * * *'
@@ -29,7 +43,7 @@ permissions:
 
 concurrency:
   group: upgrade-path-${{ github.event.merge_group.head_sha || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'push' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   upgrade-path:

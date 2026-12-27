@@ -119,9 +119,17 @@ class DefaultBlueprintConfigurator implements ConfiguratorInterface
                         ->label(__('capell-admin::form.type'))
                         ->required()
                         ->reactive()
-                        ->afterStateUpdated(function (?string $state, Set $set): void {
+                        ->afterStateUpdated(function (?string $state, Get $get, Set $set): void {
                             $set('admin.configurator', null);
                             $set('admin.type_configurator', $this->defaultBlueprintConfiguratorFor($state));
+
+                            // The form of the chosen type appears without its defaults, and an unset box is saved as
+                            // "no": visitors would not reach the pages of the new type.
+                            foreach (['meta.accessible', 'meta.listable', 'meta.sitemap'] as $shownUnlessRefused) {
+                                if ($get($shownUnlessRefused) === null) {
+                                    $set($shownUnlessRefused, true);
+                                }
+                            }
                         })
                         ->options(fn (): array => BlueprintSubjectOptions::all()),
 
