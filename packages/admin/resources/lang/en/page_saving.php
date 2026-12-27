@@ -21,6 +21,7 @@ return [
     // The line above the form.
     'waiting' => 'You have changes that are not live',
     'goes_live' => 'Goes live :date',
+    'overdue' => 'Was to go live :date, and has not',
     'comes_down' => 'Comes down :date',
     'draft_by' => 'Draft by :name, :time',
     'someone' => 'somebody',
@@ -43,13 +44,16 @@ return [
     'cancel_schedule_title' => 'Cancel these dates?',
     'cancel_schedule_body' => 'The page stays as it is now until you publish or unpublish it.',
     'scheduled' => 'The dates are set',
+    'change_schedule' => 'Change the dates',
     'cancel_schedule' => 'Cancel the dates',
     'schedule_cancelled' => 'The dates are cancelled',
     'live_changed_before_schedule' => 'The live page changed after this draft was started: :changes. Publish the draft yourself, so that you can see what it replaces.',
+    'scheduler_stopped' => 'This site has not run its timed tasks lately, so the draft may not go live by itself. Ask whoever looks after the site to check them.',
 
     // What a save, a discard or a date did.
     'saved_live' => 'Saved. Visitors see your changes now.',
     'draft_saved' => 'Draft saved. Visitors do not see it.',
+    'dated_draft_saved' => 'Draft saved. It goes live :date.',
     'unpublish_body' => 'Visitors will no longer see this page.',
     'discard_title' => 'Discard the draft?',
     'discard_body' => 'The draft is deleted for everybody. The live page stays as it is.',
@@ -69,6 +73,7 @@ return [
     'schedule_stopped_failed' => 'The draft did not go live at its time. The live page is as it was, and the draft is kept. :reason',
     'schedule_not_live' => 'The page was not live any more.',
     'schedule_nobody' => 'The person who chose the date may not publish it any more.',
+    'schedule_in_bin' => 'The page was in the bin.',
     'schedule_problem' => 'Something went wrong. Open the draft and publish it.',
     'open_page' => 'Open the page',
 ];

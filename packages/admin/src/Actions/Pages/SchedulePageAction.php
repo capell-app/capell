@@ -12,9 +12,11 @@ use Capell\Core\Data\Publishing\PublicationTransitionResultData;
 use Capell\Core\Enums\Publishing\PublicationTransitionOutcome;
 use Capell\Core\Enums\PublishVisibilityStateEnum;
 use Capell\Core\Exceptions\PageDraftNotPublishedException;
+use Capell\Core\Exceptions\PageDraftSavedMeanwhileException;
 use Capell\Core\Models\Contracts\Publishable;
 use Capell\Core\Models\PageDraft;
 use Capell\Core\Support\PageDrafts\PageDraftParts;
+use Capell\Core\Support\Publishing\PageReviewGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
@@ -27,7 +29,7 @@ use Lorisleiva\Actions\Concerns\AsObject;
  * Sets when a page goes live and when it comes down, together or not at all. Of a page that is live already, it is the
  * draft that goes live at that date.
  *
- * @method static void run(Model&Publishable $record, User $actor, ?CarbonImmutable $goesLive, ?CarbonImmutable $comesDown)
+ * @method static void run(Model&Publishable $record, User $actor, ?CarbonImmutable $goesLive, ?CarbonImmutable $comesDown, ?string $openedRevision)
  */
 final class SchedulePageAction
 {
@@ -37,19 +39,20 @@ final class SchedulePageAction
     public function __construct(private readonly PageDraftParts $parts) {}
 
     /**
+     * @param  string|null  $openedRevision  the draft this person saw, or null when the page had none
+     *
      * @throws AuthorizationException when this person may not publish the page
+     * @throws PageDraftSavedMeanwhileException when it is not the draft this person saw
      * @throws PageDraftNotPublishedException when the dates cannot be set, with the reason
      */
-    public function handle(Model&Publishable $record, User $actor, ?CarbonImmutable $goesLive, ?CarbonImmutable $comesDown): void
+    public function handle(Model&Publishable $record, User $actor, ?CarbonImmutable $goesLive, ?CarbonImmutable $comesDown, ?string $openedRevision): void
     {
         $this->refuseUnless($goesLive instanceof CarbonImmutable || $comesDown instanceof CarbonImmutable, fn (): mixed => __('capell-admin::page_saving.choose_a_date'));
         $this->refuseUnless(! $goesLive instanceof CarbonImmutable || ! $comesDown instanceof CarbonImmutable || $comesDown->isAfter($goesLive), fn (): mixed => __('capell-admin::page_saving.comes_down_first'));
 
-        // Read before the transaction starts, so that the lock is the first thing in it: see LockPageDraftAction.
-        $opened = PageDraft::of($record)?->revision;
-
-        DB::transaction(function () use ($record, $actor, $goesLive, $comesDown, $opened): void {
-            [$stored, $draft] = LockPageDraftAction::run($record, $actor, $opened, writesPage: true);
+        DB::transaction(function () use ($record, $actor, $goesLive, $comesDown, $openedRevision): void {
+            [$stored, $draft] = LockPageDraftAction::run($record, $actor, $openedRevision, writesPage: true);
+            throw_unless(PageReviewGuard::mayPublish($actor, $stored), AuthorizationException::class, (string) __('capell-admin::message.publish_not_allowed'));
 
             if ($stored->publishVisibilityState() === PublishVisibilityStateEnum::published) {
                 $this->scheduleDraft($stored, $draft, $actor, $goesLive);

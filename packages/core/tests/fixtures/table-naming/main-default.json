@@ -677,11 +677,22 @@
         ]
     },
     "page_drafts": {
-        "indexes": ["page_drafts_record_unique", "primary"],
+        "indexes": [
+            "page_drafts_goes_live_at_index",
+            "page_drafts_record_unique",
+            "primary"
+        ],
         "foreign_keys": [
             {
                 "name": null,
                 "columns": ["saved_by"],
+                "foreign_schema": "main",
+                "foreign_table": "users",
+                "foreign_columns": ["id"]
+            },
+            {
+                "name": null,
+                "columns": ["scheduled_by"],
                 "foreign_schema": "main",
                 "foreign_table": "users",
                 "foreign_columns": ["id"]

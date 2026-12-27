@@ -148,6 +148,7 @@
 
 .capell-page-editor .fi-header .fi-ac [data-publish-menu] {
     height: 100%;
+    min-width: 2.5rem;
     padding-inline: 0.5rem;
     /* The line between the two parts, in the colour of the button's own words. */
     border-inline-start: 1px solid

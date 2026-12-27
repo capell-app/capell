@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Actions\Pages;
 
+use Capell\Core\Actions\PageDrafts\LockPageDraftAction;
 use Capell\Core\Enums\PublishVisibilityStateEnum;
 use Capell\Core\Exceptions\PageDraftNotPublishedException;
 use Capell\Core\Exceptions\PageDraftSavedMeanwhileException;
@@ -16,6 +17,7 @@ use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Foundation\Auth\User;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -64,8 +66,15 @@ final class PublishDuePageDraftsAction
         $record = $this->recordOf($draft);
         $person = $draft->scheduledBy;
 
-        // In the bin, or its extension is switched off: the draft waits with it.
+        // Its extension is switched off: the draft waits with it.
         if (! $record instanceof Model || ! $record instanceof Publishable) {
+            return false;
+        }
+
+        // Otherwise it would go live the minute somebody takes the page out of the bin, however much later.
+        if ($record->trashed()) {
+            $this->stop($draft, $record, (string) __('capell-admin::page_saving.schedule_in_bin'));
+
             return false;
         }
 
@@ -80,7 +89,14 @@ final class PublishDuePageDraftsAction
                 throw_unless(PageReviewGuard::mayPublish($person, $record), PageDraftNotPublishedException::class, (string) __('capell-admin::page_saving.schedule_nobody'));
                 throw_unless($record->publishVisibilityState() === PublishVisibilityStateEnum::published, PageDraftNotPublishedException::class, (string) __('capell-admin::page_saving.schedule_not_live'));
 
-                PublishPageDraftAction::run($record, $person, $draft->revision);
+                DB::transaction(static function () use ($draft, $record, $person): void {
+                    [, $due] = LockPageDraftAction::run($record, $person, $draft->revision, writesPage: true);
+
+                    // Somebody took the date away, or chose a later one, after this run found the draft.
+                    throw_unless($due instanceof PageDraft && $due->isDue(), PageDraftSavedMeanwhileException::class, $due);
+
+                    PublishPageDraftAction::run($record, $person, $draft->revision);
+                });
             });
 
             return true;
@@ -105,12 +121,12 @@ final class PublishDuePageDraftsAction
         return false;
     }
 
-    /** The page as the job finds it, whichever site it is of. Not one in the bin. */
+    /** The page as the job finds it, whichever site it is of, also one in the bin. */
     private function recordOf(PageDraft $draft): ?Model
     {
         $class = Relation::getMorphedModel($draft->record_type) ?? $draft->record_type;
 
-        return is_a($class, Model::class, true) ? $class::query()->find($draft->record_id) : null;
+        return is_a($class, Model::class, true) ? $class::query()->withoutGlobalScope(SoftDeletingScope::class)->find($draft->record_id) : null;
     }
 
     /** @param  callable(): void  $publish */

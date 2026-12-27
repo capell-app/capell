@@ -251,7 +251,7 @@ it('keeps a person’s own words when the page itself is saved at the same momen
 function dueDraftOf(Page $page, User $person): PageDraft
 {
     SavePageDraftAction::run($page, $person, ['form' => [...Livewire::test(EditPage::class, ['record' => $page->getKey()])->instance()->data, 'name' => 'Due words']], null);
-    SchedulePageAction::run($page, $person, CarbonImmutable::now()->addMinute(), null);
+    SchedulePageAction::run($page, $person, CarbonImmutable::now()->addMinute(), null, PageDraft::query()->sole()->revision);
     Date::setTestNow(now()->addMinutes(2));
 
     return PageDraft::query()->sole();
@@ -270,6 +270,15 @@ it('puts a due draft live once when the scheduler runs on two servers at the sam
         ->and($this->page->fresh()->name)->toBe('Due words')
         ->and(array_count_values(array_filter($names))['Due words'] ?? 0)->toBe(1)
         ->and(PageDraft::query()->count())->toBe(0);
+});
+
+it('leaves a due draft alone when its date is taken away at that moment', function (): void {
+    dueDraftOf($this->page, $this->person);
+    justBeforeTheLock(static fn (): int => PageDraft::query()->update(['goes_live_at' => null, 'scheduled_by' => null]));
+
+    expect(PublishDuePageDraftsAction::run())->toBe(0)
+        ->and($this->page->fresh()->name)->toBe('Before')
+        ->and(PageDraft::query()->count())->toBe(1);
 });
 
 it('leaves a due draft that a colleague saves at that moment, and puts their words live in the next run', function (): void {
@@ -291,7 +300,7 @@ it('refuses a date for a draft that a colleague saved at that moment', function 
     justBeforeTheLock(colleagueSavesTheDraft($this->page->getKey(), $this->colleague->getKey(), $opened->revision));
 
     expect(function (): void {
-        SchedulePageAction::run($this->page, $this->person, CarbonImmutable::now()->addDay(), null);
+        SchedulePageAction::run($this->page, $this->person, CarbonImmutable::now()->addDay(), null, PageDraft::query()->sole()->revision);
     })->toThrow(PageDraftSavedMeanwhileException::class)
         ->and(PageDraft::query()->sole()->goes_live_at)->toBeNull();
 });

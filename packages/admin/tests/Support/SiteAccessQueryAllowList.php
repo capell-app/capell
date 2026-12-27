@@ -62,7 +62,7 @@ final class SiteAccessQueryAllowList
             'packages/admin/src/Actions/Pages/PublishDuePageDraftsAction.php' => [
                 'handle|' . PageDraft::class . "::query()->whereNotNull('goes_live_at')->where('goes_live_at', '<=', now())->oldest('goes_live_at')->orderBy('id')->pluck('id')",
                 'handle|' . PageDraft::class . '::query()->with(\'scheduledBy\')->find($id)',
-                'recordOf|$class::query()->find($draft->record_id)',
+                'recordOf|$class::query()->withoutGlobalScope(' . SoftDeletingScope::class . '::class)->find($draft->record_id)',
                 'stop|' . PageDraft::class . '::query()->whereKey($draft->getKey())->where(\'revision\', $draft->revision)->where(\'goes_live_at\', $draft->goes_live_at)->update([\'goes_live_at\' => null, \'scheduled_by\' => null])',
             ],
             'packages/admin/src/Support/PageDrafts/PageFormDraftPart.php' => [

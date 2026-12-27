@@ -27,6 +27,7 @@
                 tag="button"
                 type="button"
                 wire:click="mountAction('schedulePage')"
+                :aria-label="__('capell-admin::page_saving.change_schedule')"
             >
                 {{ __('capell-admin::page_saving.change') }}
             </x-filament::link>
@@ -35,6 +36,7 @@
                 type="button"
                 color="gray"
                 wire:click="mountAction('cancelPageSchedule')"
+                :aria-label="__('capell-admin::page_saving.cancel_schedule')"
             >
                 {{ __('capell-admin::page_saving.cancel') }}
             </x-filament::link>

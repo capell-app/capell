@@ -94,6 +94,7 @@ use Capell\Admin\Support\Pages\PageUrlRewritePromptState;
 use Capell\Admin\Support\Pages\RecordSaves;
 use Capell\Admin\Support\Pages\VisitorAccess;
 use Capell\Admin\Support\PageUrlPresenter;
+use Capell\Admin\Support\Publishing\SavingMoment;
 use Capell\Admin\Support\Publishing\ScheduleTime;
 use Capell\Admin\Support\Publishing\SetupAdviceWarning;
 use Capell\Admin\Support\Schemas\AdminSchemaExtensionPipeline;
@@ -107,6 +108,7 @@ use Capell\Core\Enums\PublishVisibilityStateEnum;
 use Capell\Core\EventSourcing\Aggregates\CapellAggregateRoot;
 use Capell\Core\EventSourcing\Support\PageRevisionBatch;
 use Capell\Core\Exceptions\PageDraftNotPublishedException;
+use Capell\Core\Exceptions\PageDraftSavedMeanwhileException;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\Contracts\Publishable;
 use Capell\Core\Models\Contracts\Translatable;
@@ -119,6 +121,7 @@ use Capell\Core\Models\Translation;
 use Capell\Core\Support\CapellCoreHelper;
 use Capell\Core\Support\Database\ConcurrencyErrors;
 use Capell\Core\Support\Dates\DisplayDate;
+use Capell\Core\Support\Diagnostics\SchedulerHeartbeat;
 use Capell\Core\Support\PageTree\PageTreeLock;
 use Capell\Core\Support\Permissions\DeveloperTools;
 use Capell\Core\Support\Permissions\SiteAccess;
@@ -1285,6 +1288,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
      * Restoring a version from the History drawer replaces the page's
      * content, so the editor reloads rather than keep the old content in its
      * form, where a later save would write it back over the restored version.
+     * What was typed and not saved stays kept, so the reloaded editor offers it.
      * The confirmation is sent with the redirect, so it shows once it has reloaded.
      */
     #[On('page-version-restored')]
@@ -1293,8 +1297,6 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         if ($pageId !== (int) $this->record->getKey()) {
             return;
         }
-
-        $this->discardEditorScratchDraft();
 
         Notification::make()
             ->success()
@@ -1580,13 +1582,12 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
 
         $actions[] = $this->place($this->saveDraftAction(), $this->savesDraftFromMenu() ? self::SLOT_PUBLISH_MENU : self::SLOT_PRIMARY);
 
-        foreach ([
-            // The line above the form has Change once there is a date.
-            $this->schedulePageAction()->visible(fn (): bool => $this->saving()->offers(SaveMenuEnum::Schedule)),
-            $this->unpublishPageAction(),
-        ] as $action) {
-            $actions[] = $this->place($action, self::SLOT_PUBLISH_MENU);
-        }
+        // Once there is a date, Change on the line above the form opens it, and it is in no menu.
+        $actions[] = $this->place(
+            $this->schedulePageAction()->visible(fn (): bool => $this->saving()->offers(SaveMenuEnum::Schedule) || $this->saving()->line?->canChangeSchedule === true),
+            $this->saving()->offers(SaveMenuEnum::Schedule) ? self::SLOT_PUBLISH_MENU : self::SLOT_UNLISTED,
+        );
+        $actions[] = $this->place($this->unpublishPageAction(), self::SLOT_PUBLISH_MENU);
 
         return $actions;
     }
@@ -1744,7 +1745,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             ->icon(SaveMenuEnum::Schedule->getIcon())
             ->visible(fn (): bool => $this->canChangePublication())
             ->modalWidth(Width::Medium)
-            ->modalDescription(fn (): ?string => $this->standing() === PageStandingEnum::Live ? null : $this->setupAdviceWarning())
+            ->modalDescription(fn (): ?string => $this->standing() === PageStandingEnum::Live ? $this->beforeDraftIsScheduled() : $this->setupAdviceWarning())
             ->fillForm(fn (): array => array_map(
                 static fn (?string $date): ?string => $date !== null && CarbonImmutable::parse($date)->isFuture() && ! PagePublishSentinel::isDraftValue(CarbonImmutable::parse($date)) ? $date : null,
                 $dates(),
@@ -1788,7 +1789,8 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             ->visible(fn (): bool => $this->canChangePublication())
             ->requiresConfirmation()
             ->modalHeading(__('capell-admin::page_saving.cancel_schedule_title'))
-            ->modalDescription(__('capell-admin::page_saving.cancel_schedule_body'))
+            // The dates in full, with their time zone: the line above the form has them only in a tip for the mouse.
+            ->modalDescription(fn (): HtmlString => new HtmlString(nl2br(e(trim($this->saving()->line?->hint . "\n" . __('capell-admin::page_saving.cancel_schedule_body'))))))
             ->modalSubmitActionLabel(__('capell-admin::page_saving.cancel_schedule'))
             ->action(fn (): bool => $this->changeDates(
                 fn (Model&Publishable $record, User $actor) => CancelPageScheduleAction::run($record, $actor),
@@ -2023,7 +2025,13 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         $isSaved = $this->keepFormInPageDraft();
 
         if ($isSaved && $notify) {
-            $notification = Notification::make()->success()->title(__('capell-admin::page_saving.draft_saved'))->send();
+            $goesLive = $this->pageDraft()?->goes_live_at;
+            $notification = Notification::make()
+                ->success()
+                ->title($goesLive?->isFuture() === true
+                    ? __('capell-admin::page_saving.dated_draft_saved', ['date' => SavingMoment::say($goesLive, ScheduleTime::zoneFor($this->record))])
+                    : __('capell-admin::page_saving.draft_saved'))
+                ->send();
             $this->publishedMessageId = $notification->getId();
         }
 
@@ -2049,9 +2057,23 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         }
 
         return $wasSaved && $this->changeDates(
-            fn (Model&Publishable $record, User $actor) => SchedulePageAction::run($record, $actor, ...$dates),
+            fn (Model&Publishable $record, User $actor) => SchedulePageAction::run($record, $actor, $dates[0], $dates[1], $this->pageDraftRevision),
             (string) __('capell-admin::page_saving.scheduled'),
         );
+    }
+
+    /** What nobody can be asked when the date comes: which other pages change too, and whether anything runs at that time. */
+    private function beforeDraftIsScheduled(): ?string
+    {
+        $pages = $this->pagesPublishedWithDraft();
+        $heartbeat = resolve(SchedulerHeartbeat::class);
+        $lastRun = $heartbeat->lastBeatAt();
+        $sentences = array_filter([
+            $pages === [] ? null : (string) __('capell-admin::page_drafts.other_pages', ['pages' => implode(', ', $pages)]),
+            ! $lastRun instanceof CarbonImmutable || $heartbeat->isStale($lastRun) ? (string) __('capell-admin::page_saving.scheduler_stopped') : null,
+        ]);
+
+        return $sentences === [] ? null : implode(' ', $sentences);
     }
 
     /** @param  Closure(Model&Publishable, User): void  $change */
@@ -2069,6 +2091,12 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         } catch (PageDraftNotPublishedException $pageDraftNotPublishedException) {
             $record->refresh();
             Notification::make('page-publication-change-refused')->warning()->title($pageDraftNotPublishedException->getMessage())->persistent()->send();
+
+            return false;
+        } catch (PageDraftSavedMeanwhileException $pageDraftSavedMeanwhileException) {
+            $record->refresh();
+            $this->keepWords();
+            $this->tellWhoChangedTheDraft($pageDraftSavedMeanwhileException->draft);
 
             return false;
         }

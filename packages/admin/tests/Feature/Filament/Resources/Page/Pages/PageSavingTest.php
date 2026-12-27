@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Capell\Admin\Actions\Pages\PublishDuePageDraftsAction;
+use Capell\Admin\Actions\Pages\SchedulePageAction;
 use Capell\Admin\Filament\Livewire\PageScratchDraftPanel;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Support\PageDrafts\PageFormDraftPart;
@@ -11,11 +12,15 @@ use Capell\Admin\Support\Pages\RecordSaves;
 use Capell\Admin\Tests\Fixtures\Models\RealSiteScopedAdminResourceUser as Person;
 use Capell\Admin\Tests\Support\PageDraftDesk;
 use Capell\Core\Enums\PublishVisibilityStateEnum;
+use Capell\Core\Exceptions\PageDraftSavedMeanwhileException;
 use Capell\Core\Models\ContentLock;
 use Capell\Core\Models\EditorScratchDraft;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageDraft;
+use Capell\Core\Support\Diagnostics\SchedulerHeartbeat;
+use Carbon\CarbonImmutable;
 use Filament\Facades\Filament;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Date;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
@@ -229,3 +234,89 @@ it('keeps a due draft and drops its date when it may not go live', function (Clo
     'the person may not publish any more' => [fn (Page $page, Person $person): mixed => $person->roles()->detach()],
     'the page is not live' => [fn (Page $page): mixed => $page->update(['visible_until' => now()->subMinute()])],
 ]);
+
+it('changes a date from the line above the form, for a draft and for a page that waits for its date', function (): void {
+    ($this->open)()->set('data.name', 'Winter hours')
+        ->callAction('schedulePage', ['goes_live' => '2027-01-03 09:00:00', 'comes_down' => null])
+        ->callAction('schedulePage', ['goes_live' => '2027-01-05 09:00:00', 'comes_down' => null])
+        ->assertHasNoActionErrors()
+        ->assertSee('Goes live 5 January 2027, 09:00');
+    expect(PageDraft::of($this->page)?->goes_live_at?->toDateTimeString())->toBe('2027-01-05 09:00:00');
+
+    $page = $this->desk->pageNamed('Sale', ['visible_from' => '2027-01-03 09:00:00']);
+    ($this->open)($page)->callAction('schedulePage', ['goes_live' => '2027-01-06 09:00:00', 'comes_down' => null])->assertHasNoActionErrors();
+    expect($page->refresh()->visible_from?->toDateTimeString())->toBe('2027-01-06 09:00:00');
+});
+
+it('offers what was typed after an older version was restored', function (): void {
+    ($this->open)()->set('data.name', 'Winter hours')->call('reloadAfterVersionRestore', $this->page->id)->assertRedirect();
+
+    expect(EditorScratchDraft::query()->sole()->payload['name'])->toBe('Winter hours');
+});
+
+it('dates only the draft somebody saw, and only for who may publish the page', function (): void {
+    ($this->open)()->set('data.name', 'Winter hours')->callAction('saveDraft');
+    $seen = PageDraft::of($this->page)?->revision;
+    ($this->as)($this->colleague);
+    ($this->open)()->set('data.name', 'Cleo’s words')->callAction('saveDraft');
+    $newest = PageDraft::of($this->page)?->revision;
+    $new = $this->desk->pageNamed('New page', ['visible_from' => PagePublishSentinel::draftValue()]);
+    $date = CarbonImmutable::parse('2027-01-03 09:00:00');
+
+    expect(function () use ($date, $seen): void {
+        SchedulePageAction::run($this->page, $this->editor, $date, null, $seen);
+    })->toThrow(PageDraftSavedMeanwhileException::class)
+        ->and(function () use ($date, $newest): void {
+            SchedulePageAction::run($this->page, $this->author, $date, null, $newest);
+        })->toThrow(AuthorizationException::class)
+        ->and(function () use ($new, $date): void {
+            SchedulePageAction::run($new, $this->author, $date, null, null);
+        })->toThrow(AuthorizationException::class)
+        ->and(PageDraft::of($this->page)?->goes_live_at)->toBeNull();
+});
+
+it('drops the date of a draft whose page is in the bin, so that it does not go live when the page comes back', function (): void {
+    ($this->open)()->set('data.name', 'Winter hours')->callAction('schedulePage', ['goes_live' => '2027-01-03 09:00:00', 'comes_down' => null]);
+    $this->page->refresh()->delete();
+    Date::setTestNow('2027-01-03 09:00:30');
+
+    expect(PublishDuePageDraftsAction::run())->toBe(0)
+        ->and(($this->draftName)())->toBe('Winter hours')
+        ->and(PageDraft::of($this->page)?->goes_live_at)->toBeNull();
+});
+
+it('says before a draft gets a date that timed tasks do not run, and afterwards that it is late', function (): void {
+    $description = fn (): string => (string) ($this->open)()->mountAction('schedulePage')->instance()->getMountedAction()?->getModalDescription();
+    expect($description())->toContain('has not run its timed tasks lately');
+
+    resolve(SchedulerHeartbeat::class)->record();
+    expect($description())->toBe('');
+
+    ($this->open)()->set('data.name', 'Winter hours')->callAction('schedulePage', ['goes_live' => '2027-01-03 09:00:00', 'comes_down' => null]);
+    Date::setTestNow('2027-01-03 09:10:00');
+    ($this->open)()->assertSee('Was to go live today 09:00, and has not');
+});
+
+it('says that a dated draft goes live at its date when it is saved, and what its two links change', function (): void {
+    ($this->open)()->set('data.name', 'Winter hours')
+        ->callAction('schedulePage', ['goes_live' => '2027-01-03 09:00:00', 'comes_down' => null])
+        ->assertSeeHtml('aria-label="Change the dates"')
+        ->assertSeeHtml('aria-label="Cancel the dates"')
+        ->set('data.name', 'Winter opening hours')
+        ->callAction('saveDraft')
+        ->assertNotified('Draft saved. It goes live 3 January 2027, 09:00.');
+
+    // An author may not publish it: the date is dropped, and nothing says that it goes live.
+    ($this->as)($this->author);
+    ($this->open)()->set('data.name', 'Ada’s words')->callAction('saveDraft')->assertNotified('Draft saved. Visitors do not see it.');
+});
+
+it('has the time zone in the window for the dates and in the one that cancels them', function (): void {
+    ($this->open)()->set('data.name', 'Winter hours')
+        ->mountAction('schedulePage')
+        ->assertMountedActionModalSee('Times are in the UTC time zone.')
+        ->unmountAction()
+        ->callAction('schedulePage', ['goes_live' => '2027-01-03 09:00:00', 'comes_down' => null])
+        ->mountAction('cancelPageSchedule')
+        ->assertMountedActionModalSee('09:00 (UTC)');
+});

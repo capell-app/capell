@@ -105,9 +105,12 @@ final class ResolvePageSavingAction
             return null;
         }
 
-        $say = static fn (string $what, string $when): string => (string) match ($what) {
-            'goes_live' => __('capell-admin::page_saving.goes_live', ['date' => $when]),
-            'comes_down' => __('capell-admin::page_saving.comes_down', ['date' => $when]),
+        // The run that puts it live comes every minute, so after a few of them nothing is going to happen by itself.
+        $isOverdue = $isLive && $draft?->goes_live_at?->lt(now()->subMinutes(5)) === true;
+        $say = static fn (string $what, string $when): string => (string) match (true) {
+            $what === 'goes_live' && $isOverdue => __('capell-admin::page_saving.overdue', ['date' => $when]),
+            $what === 'goes_live' => __('capell-admin::page_saving.goes_live', ['date' => $when]),
+            default => __('capell-admin::page_saving.comes_down', ['date' => $when]),
         };
         $sentences = [];
         $hints = [];
