@@ -353,7 +353,8 @@ it('keeps nothing when the text editor fills in the paragraph of an empty text a
     expect(EditorScratchDraft::query()->count())->toBe(1);
 
     $form->set($content . '.content.0', ['type' => 'paragraph', 'attrs' => ['textAlign' => 'start']]);
-    expect(json_encode(EditorScratchDraft::query()->sole()->payload))->not->toContain('Typed');
+    // The form is what the page holds again, so the word that was taken back is not offered to anybody.
+    expect(EditorScratchDraft::query()->count())->toBe(0);
 });
 
 it('keeps the words of a refused publish as they were typed, and not as the undone save left it', function (): void {

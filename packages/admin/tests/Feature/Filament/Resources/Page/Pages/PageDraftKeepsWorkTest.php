@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Capell\Admin\Filament\Resources\Pages\Pages\CreatePage;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Tests\Feature\Filament\Resources\Page\Pages\Fixtures\EditPageSubclass;
+use Capell\Admin\Tests\Feature\Filament\Resources\Page\Pages\Fixtures\EditPageThatCountsReads;
 use Capell\Admin\Tests\Feature\Filament\Resources\Page\Pages\Fixtures\EditPageWithPluginEditor;
 use Capell\Admin\Tests\Support\KeptPageForms;
 use Capell\Core\Actions\EditorScratchDrafts\PruneEditorScratchDraftsAction;
@@ -14,13 +15,18 @@ use Capell\Core\Models\ContentLock;
 use Capell\Core\Models\EditorScratchDraft;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
+use Capell\Core\Models\PageDraft;
 use Capell\Core\Models\Translation;
 use Capell\Core\Support\EditorScratchDrafts\EditorDraftImages;
 use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
+use Filament\Resources\Events\RecordSaved;
+use Filament\Support\Exceptions\Halt;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Livewire\Features\SupportTesting\Testable;
@@ -445,4 +451,206 @@ it('keeps an image in the recovery of a page that is not created yet', function 
     $payload = EditorScratchDraft::query()->where('record_id', 0)->latest('id')->firstOrFail()->payload;
 
     expect(imagesInDocument($payload)[0]['id'])->toStartWith(EditorDraftImages::DIRECTORY);
+});
+
+/**
+ * Sends the calls in one request, as the browser does when they come right after each other.
+ *
+ * @param  array<int, string>  $methods
+ */
+function callTogether(Testable $editor, array $methods): Testable
+{
+    return $editor->update(calls: array_values(array_map(static fn (string $method): array => ['method' => $method, 'params' => [], 'path' => ''], $methods)));
+}
+
+it('keeps nothing beside a page that was just saved, whichever of the save and the autosave runs first', function (string $save, array $order, bool $isLive): void {
+    /** @var list<string> $order */
+    [$page] = draftImagePage();
+
+    if (! $isLive) {
+        $page->update(['visible_from' => now()->addCentury()]);
+    }
+
+    $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->set('data.name', 'Typed and saved');
+    expect(EditorScratchDraft::query()->count())->toBe(1);
+
+    callTogether($editor, array_map(static fn (string $call): string => $call === 'save' ? $save : $call, $order))->assertHasNoErrors();
+
+    expect(EditorScratchDraft::query()->count())->toBe(0);
+
+    // What is typed after the save is newer, so it is kept.
+    $editor->set('data.name', 'Typed after the save')->call('autosave');
+    expect(EditorScratchDraft::query()->sole()->payload['name'])->toBe('Typed after the save');
+})->with([
+    'saved as a draft' => 'saveFormOnly',
+    'published' => 'saveAndPublish',
+])->with([
+    'autosave behind the save' => [['save', 'autosave']],
+    'autosave before the save' => [['autosave', 'save']],
+])->with(['live' => true, 'not live' => false]);
+
+it('keeps nothing beside the draft of a live page that was just saved', function (): void {
+    [$page] = draftImagePage();
+    $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->set('data.name', 'Typed and saved');
+
+    $editor->update(calls: [
+        ['method' => 'mountAction', 'params' => ['saveDraft'], 'path' => ''],
+        ['method' => 'autosave', 'params' => [], 'path' => ''],
+    ]);
+
+    expect(PageDraft::of($page)?->part('form')['name'] ?? null)->toBe('Typed and saved')
+        ->and(EditorScratchDraft::query()->count())->toBe(0);
+});
+
+it('lets go of what was kept once it is typed back to what is stored', function (): void {
+    [$page] = draftImagePage();
+    $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
+    $editor->call('autosave');
+
+    expect(EditorScratchDraft::query()->count())->toBe(0);
+
+    $editor->set('data.name', 'Typed')->call('autosave');
+    expect(EditorScratchDraft::query()->count())->toBe(1);
+
+    $editor->set('data.name', $page->name)->call('autosave');
+    expect(EditorScratchDraft::query()->count())->toBe(0);
+});
+
+it('keeps blocks that only changed places', function (): void {
+    [$page, $translation] = draftImagePage(ContentStructure::Blocks);
+    $translation->update(['content' => [
+        ['type' => 'content', 'data' => ['content' => '<p>First</p>']],
+        ['type' => 'content', 'data' => ['content' => '<p>Second</p>']],
+    ]]);
+    $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
+    $blocks = data_get($editor->instance(), contentPath($translation));
+    expect($blocks)->toHaveCount(2);
+
+    $editor->set(contentPath($translation), array_reverse($blocks, preserve_keys: true))->call('autosave');
+
+    expect(array_keys(data_get(KeptPageForms::sole(), Str::after(contentPath($translation), 'data.'))))->toBe(array_reverse(array_keys($blocks)));
+});
+
+it('keeps pictures that only changed places', function (): void {
+    [$page] = draftImagePage();
+    $pictures = ['f3c1a010-4f0e-4a53-9d0f-0b6f6a523f1f' => 'a.jpg', '0b6f6a52-4f0e-4a53-9d0f-3f1f5f3c1a01' => 'b.jpg'];
+    $turned = array_reverse($pictures, preserve_keys: true);
+
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->set('data.gallery', $pictures)
+        ->assertSet('isFormKept', true)
+        ->set('data.gallery', $turned)
+        ->assertSet('isFormKept', false)
+        ->call('autosave')
+        ->assertSet('isFormKept', true);
+
+    expect(array_keys(KeptPageForms::sole()['gallery']))->toBe(array_keys($turned));
+});
+
+it('keeps the form of a page that was saved elsewhere since, also when it was typed back', function (): void {
+    [$page] = draftImagePage();
+    $name = $page->name;
+    $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->set('data.name', 'Typed');
+
+    $this->travel(5)->minutes();
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->set('data.name', 'Saved in another tab')->call('saveAndPublish')->assertHasNoErrors();
+
+    $editor->set('data.name', $name)->call('autosave');
+
+    expect(EditorScratchDraft::query()->sole()->payload['name'])->toBe($name);
+});
+
+it('asks before leaving only when something is unsaved, not when a text editor filled in empty settings', function (): void {
+    [$page, $translation] = draftImagePage();
+    $attributes = contentPath($translation) . '.content.0.attrs';
+    $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
+    // As the browser compares it, in Filament's own script.
+    $asks = static fn (): bool => md5(str_replace('\\', '', (string) json_encode($editor->instance()->data, JSON_UNESCAPED_UNICODE))) !== $editor->instance()->savedDataHash;
+    $fillIn = static fn (string $setting): Testable => $editor->set($attributes, [...data_get($editor->instance(), $attributes, []), $setting => null]);
+
+    $editor->set('data.name', 'Saved')->call('saveAndPublish')->assertHasNoErrors();
+    $fillIn('bareIn');
+    expect(data_get($editor->instance(), $attributes))->toHaveKey('bareIn')
+        ->and($asks())->toBeFalse();
+
+    $editor->set('data.name', 'Not saved');
+    $fillIn('stored');
+    expect($asks())->toBeTrue();
+});
+
+it('keeps the form when the save in front of the autosave was undone', function (string $save): void {
+    [$page] = draftImagePage();
+    $name = $page->name;
+    $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->set('data.name', 'Typed and not saved');
+    Event::listen(RecordSaved::class, static fn () => throw (new Halt)->rollBackDatabaseTransaction());
+
+    callTogether($editor, [$save, 'autosave']);
+    $editor->call('autosave');
+
+    expect($page->refresh()->name)->toBe($name)
+        ->and(EditorScratchDraft::query()->sole()->payload['name'])->toBe('Typed and not saved');
+})->with(['saveFormOnly', 'saveAndPublish']);
+
+it('says that a block changed by a button is not kept yet, and keeps it', function (string $button): void {
+    [$page, $translation] = draftImagePage(ContentStructure::Blocks);
+    $translation->update(['content' => [
+        ['type' => 'content', 'data' => ['content' => '<p>First</p>']],
+        ['type' => 'content', 'data' => ['content' => '<p>Second</p>']],
+    ]]);
+    $path = contentPath($translation);
+    $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->assertSet('isFormKept', true)
+        ->set('data.name', 'Typed')
+        ->call('autosave')
+        ->assertSet('isFormKept', true);
+    [$first, $second] = array_keys(data_get($editor->instance(), $path));
+
+    $editor->callAction(TestAction::make($button)->schemaComponent(Str::after($path, 'data.'))->arguments($button === 'add' ? ['block' => 'content'] : ['item' => $first]))
+        ->assertHasNoErrors();
+    $blocks = array_keys(data_get($editor->instance(), $path));
+    expect($blocks)->not->toBe([$first, $second]);
+    $editor->assertSet('isFormKept', false);
+
+    $editor->call('autosave')->assertSet('isFormKept', true);
+    expect(array_keys(data_get(KeptPageForms::sole(), Str::after($path, 'data.'))))->toBe($blocks);
+})->with(['delete', 'moveDown', 'add']);
+
+it('says what is kept after a save that was undone, and after one that was not', function (): void {
+    [$page] = draftImagePage();
+    $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->set('data.name', 'Kept');
+    $isUndone = true;
+    Event::listen(RecordSaved::class, static function () use (&$isUndone): void {
+        throw_if($isUndone, (new Halt)->rollBackDatabaseTransaction());
+    });
+
+    // The words are still kept, so nothing has to be kept again, and what is typed next is.
+    $editor->call('saveFormOnly')->assertSet('isFormKept', true);
+    expect(EditorScratchDraft::query()->sole()->payload['name'])->toBe('Kept');
+    $editor->set('data.name', 'Typed next')->assertSet('isFormKept', true);
+    expect(EditorScratchDraft::query()->sole()->payload['name'])->toBe('Typed next');
+
+    $isUndone = false;
+    $editor->call('saveFormOnly')->assertHasNoErrors()->assertSet('isFormKept', true);
+    expect(EditorScratchDraft::query()->count())->toBe(0);
+});
+
+it('reads the whole form once for a request, however many settings a text editor fills in', function (): void {
+    [$page, $translation] = draftImagePage();
+    $attributes = contentPath($translation) . '.content.0.attrs.';
+    $editor = Livewire::test(EditPageThatCountsReads::class, ['record' => $page->getRouteKey()]);
+
+    EditPageThatCountsReads::$reads = 0;
+    $editor->update(updates: array_fill_keys(array_map(static fn (int $number): string => $attributes . 'setting' . $number, range(1, 40)), null));
+
+    expect(EditPageThatCountsReads::$reads)->toBe(1);
+});
+
+it('says that a page nobody touched is kept, also once the browser has sent its numbers back', function (): void {
+    [$page] = draftImagePage();
+    $page->update(['order' => 3]);
+    $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->assertSet('isFormKept', true);
+
+    $editor->call('$refresh')->assertSet('isFormKept', true)
+        ->call('autosave');
+    expect(EditorScratchDraft::query()->count())->toBe(0);
 });

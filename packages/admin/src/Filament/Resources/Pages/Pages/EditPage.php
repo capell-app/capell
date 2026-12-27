@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Filament\Resources\Pages\Pages;
 
+use BackedEnum;
 use Capell\Admin\Actions\EditorImpact\BuildRecordImpactPreviewAction;
 use Capell\Admin\Actions\MutateContentPresenterAction;
 use Capell\Admin\Actions\Pages\BuildPageDeletionImpactAction;
@@ -166,6 +167,7 @@ use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 
 use function Livewire\store;
 
@@ -278,6 +280,22 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     #[Locked]
     public ?string $autosavedAt = null;
 
+    /** The form as this tab last loaded or stored it, as a hash. A form that still equals it holds nothing unsaved. */
+    #[Locked]
+    public ?string $storedFormHash = null;
+
+    /** The form as it is kept for this person alone from this tab, as a hash. Null while nothing is kept. */
+    #[Locked]
+    public ?string $keptFormHash = null;
+
+    /**
+     * Whether the form of this answer is stored, or kept, just as it stands. The browser goes by this and by what was
+     * changed there since, and by nothing it remembers itself: a button changes the form after its words were kept,
+     * also in the same request, and a save can be undone.
+     */
+    #[Locked]
+    public bool $isFormKept = true;
+
     /** The page's latest recorded version when this form was loaded from it, stored with each autosave. */
     #[Locked]
     public ?int $pageVersionOpen = null;
@@ -356,6 +374,12 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     /** @var array<string, mixed> Where this request has kept the form so far, which stays when a save after it is undone. */
     private array $keptBesideSave = [];
 
+    /** Whether this request opens the form, so what is in it is what is stored. */
+    private bool $isOpening = false;
+
+    /** @var array{0: array<string, mixed>|null, 1: string}|null the form that was read last in this request, and its hash */
+    private ?array $hashedForm = null;
+
     /** Whether the save in progress was to change what visitors see. */
     private bool $wasGoingLive = false;
 
@@ -412,6 +436,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         }
 
         $this->runInRecordContext(fn () => $this->openPageDraft());
+        $this->isOpening = true;
     }
 
     /** The editor that held the page's words when the form opened, while this person may use it. */
@@ -861,13 +886,15 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             $this->runInRecordContext(fn () => $this->leaveOutDeletedFiles());
         }
 
-        $this->keepWords();
+        $this->keepWords(onlyUnsaved: true);
     }
 
     /**
      * Called by the editor a few seconds after typing stops. It keeps the form in
      * this person's one autosaved draft of the page, overwriting the last one. It
      * never saves the page, so it never publishes and records no version.
+     *
+     * The browser may send it in one request with a save, and it runs after that save then.
      */
     public function autosave(): void
     {
@@ -877,7 +904,24 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             return;
         }
 
-        $this->keepWords();
+        $this->keepWords(onlyUnsaved: true);
+    }
+
+    /** Once for a request, however many fields it sent: this reads the whole form. */
+    public function dehydrate(): void
+    {
+        // An editor that extends this one may still have filled in something when the form opened. Nobody typed that.
+        if ($this->isOpening) {
+            $this->storedFormHash = $this->hashOfContent();
+        }
+
+        $hash = $this->hashOfContent();
+        $this->isFormKept = $hash === ($this->keptFormHash ?? $this->storedFormHash);
+
+        // The question before leaving compares every setting, the empty ones too, so it would come for a saved page.
+        if ($hash === $this->storedFormHash) {
+            $this->rememberData();
+        }
     }
 
     /** Whether visitors do not see all of this page yet, also before anything is typed. */
@@ -971,6 +1015,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
 
         $this->refusedByCopy = $kept instanceof KeptPageForm ? $this->copyThatRefused($kept) : $this->refusedByCopy;
         $this->runInRecordContext(fn () => $this->leaveOutDeletedFiles());
+        $this->keptFormHash = $draft instanceof EditorScratchDraft ? $this->hashOfContent() : null;
 
         if ($isOlder) {
             Notification::make('editor-scratch-draft-older')
@@ -1334,6 +1379,17 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     }
 
     /**
+     * The whole form as a hash of what is in it. It is read as the browser gets it: a number field holds 1.0 when the form
+     * opens and 1 when the browser has sent it back, and that is no change.
+     *
+     * @param  array<string, mixed>|null  $form
+     */
+    protected function readForm(?array $form): string
+    {
+        return hash('xxh128', json_encode($this->contentOf($form), JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE));
+    }
+
+    /**
      * A staged copy's translations and addresses live in its workspace, so the
      * form reads them there.
      */
@@ -1417,6 +1473,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         // Words typed while the save ran stay in the browser only where its answer fits what was sent.
         if (is_array($this->data) && is_array($this->data['translations'] ?? null)) {
             $this->data['translations'] = RenderedStateBindings::inTypedShape($this->typedTranslations, $this->data['translations']);
+            $this->rememberStoredForm();
         }
     }
 
@@ -2005,6 +2062,20 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         StoredRecord::lock($record);
     }
 
+    /** Puts a stored form in this one, with its photos and files, and says whether the form could take it. */
+    protected function showKeptForm(KeptPageForm $kept): bool
+    {
+        $this->useDraftImages($kept->payload[self::AUTOSAVE_IMAGES_KEY] ?? null, $kept->listsFilesOfEverybody());
+
+        if (! $this->restoreRecoveredFormState($this->withUploadsBack($this->withLanguagesOfRecord($this->withoutAutosaveMeta($kept->payload)), $this->data, $kept->listsFilesOfEverybody()))) {
+            return false;
+        }
+
+        $this->leaveOutDeletedFiles();
+
+        return true;
+    }
+
     private function rememberWhetherSaved(): bool
     {
         if ($this->wasSavedInThisRequest) {
@@ -2196,8 +2267,10 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     /**
      * Keeps what was typed. When a busy database refuses, StoppedSave tries again, and in the end tells the person:
      * the words are in the browser then, and the editor goes on trying to keep them.
+     *
+     * @param  bool  $onlyUnsaved  a form that equals what is stored is not kept beside it, and earlier words of this tab go
      */
-    private function keepWords(): void
+    private function keepWords(bool $onlyUnsaved = false): void
     {
         if ($this->wereWordsRefused) {
             return;
@@ -2205,7 +2278,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
 
         try {
             // A staged copy's row is only found inside its workspace.
-            $this->runInRecordContext(fn () => $this->saveScratchDraft());
+            $this->runInRecordContext(fn () => $onlyUnsaved && $this->isFormStored() ? $this->dropOutdatedWords() : $this->saveScratchDraft());
             $this->wordsAreNotKept = false;
             StoppedSave::keptWords(true);
         } catch (Throwable $throwable) {
@@ -2227,6 +2300,92 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         }
     }
 
+    /** Remembers the form as it is stored now, once that is certain: a save around it can still be undone. */
+    private function rememberStoredForm(): void
+    {
+        $hash = $this->hashOfContent();
+
+        DB::afterCommit(function () use ($hash): void {
+            $this->storedFormHash = $hash;
+        });
+    }
+
+    /**
+     * Whether the page, or its draft, holds exactly what is in the form. Once it was saved elsewhere it no longer does,
+     * and a form that was refused is kept, also when nothing in it was changed here.
+     */
+    private function isFormStored(): bool
+    {
+        return $this->storedFormHash !== null
+            && $this->refusedByCopy === null
+            && ! $this->replacesColleaguesWords
+            && $this->storedFormHash === $this->hashOfContent()
+            && $this->savesSinceOpen() === []
+            && (! $this->usesPageDraft() || PageDraft::of($this->record)?->revision === $this->pageDraftRevision);
+    }
+
+    /** This tab's earlier words were taken back or saved since, so they are not offered to anybody who comes back. */
+    private function dropOutdatedWords(): void
+    {
+        if ($this->ownWords() instanceof EditorScratchDraft) {
+            $this->discardEditorScratchDraft();
+        }
+
+        $this->autosavedAt = null;
+        $this->keptFormHash = null;
+        $this->notSavedBecauseOf = null;
+    }
+
+    /** Read again only when the form has changed since: PHP sees at once that two copies of an array are the same one. */
+    private function hashOfContent(): string
+    {
+        if ($this->hashedForm === null || $this->hashedForm[0] !== $this->data) {
+            $this->hashedForm = [$this->data, $this->readForm($this->data)];
+        }
+
+        return $this->hashedForm[1];
+    }
+
+    /**
+     * The form without what the text editors and the open tab add to it by themselves. Unlike in withoutEmptySettings the
+     * order of blocks counts here: two blocks that changed places are a change. The browser compares in the same way.
+     */
+    private function contentOf(mixed $value): mixed
+    {
+        if ($value instanceof TemporaryUploadedFile) {
+            return $value->getFilename();
+        }
+
+        if (! is_array($value)) {
+            return $value instanceof BackedEnum ? $value->value : (is_object($value) ? json_encode($value) : $value);
+        }
+
+        $kept = [];
+
+        foreach ($value as $key => $item) {
+            $content = $key === 'activeTab' || Str::endsWith((string) $key, '_choosing') ? null : $this->contentOf($item);
+
+            if ($content !== null) {
+                $kept[$key] = $content;
+            }
+        }
+
+        if (in_array($value['type'] ?? null, ['doc', 'paragraph'], true) && blank($kept['content'] ?? null)) {
+            return null;
+        }
+
+        if (($kept['attrs'] ?? null) === []) {
+            unset($kept['attrs']);
+        }
+
+        // Blocks, rows and files are kept under a key each, in their order. The settings of one block have no order.
+        if (! array_all($value, static fn (mixed $item, int|string $key): bool => is_array($item) || Str::isUuid($key))) {
+            ksort($kept);
+        }
+
+        return $kept;
+    }
+
     /** Remembers where the form is kept once that is certain: a save around it can still be undone. */
     private function rememberWhereWordsAre(): void
     {
@@ -2235,10 +2394,12 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             'pageDraftRevision' => $this->pageDraftRevision,
             'pageDraftFormHash' => $this->pageDraftFormHash,
             'replacesColleaguesWords' => $this->replacesColleaguesWords,
+            'keptFormHash' => $this->hashOfContent(),
         ];
 
         DB::afterCommit(function () use ($kept): void {
             $this->keptBesideSave = $kept;
+            $this->keptFormHash = $kept['keptFormHash'];
         });
     }
 
@@ -3284,6 +3445,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
 
     private function notifyEditorSaved(): void
     {
+        $this->rememberStoredForm();
         $this->dispatch('page-editor-saved', pageId: (int) $this->record->getKey(), recordClass: $this->record::class);
         $this->dispatch('page-editor-save-acknowledged', pageId: (int) $this->record->getKey(), data: is_array($this->data) ? $this->data : null);
     }
@@ -3382,20 +3544,6 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         }
 
         $this->catchUpPageDraft();
-    }
-
-    /** Puts a stored form in this one, with its photos and files, and says whether the form could take it. */
-    private function showKeptForm(KeptPageForm $kept): bool
-    {
-        $this->useDraftImages($kept->payload[self::AUTOSAVE_IMAGES_KEY] ?? null, $kept->listsFilesOfEverybody());
-
-        if (! $this->restoreRecoveredFormState($this->withUploadsBack($this->withLanguagesOfRecord($this->withoutAutosaveMeta($kept->payload)), $this->data, $kept->listsFilesOfEverybody()))) {
-            return false;
-        }
-
-        $this->leaveOutDeletedFiles();
-
-        return true;
     }
 
     /** Whether these words were typed on another draft of the page than the one it has now. */
@@ -3540,6 +3688,10 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
 
         $this->autosavedAt = null;
         $this->notSavedBecauseOf = null;
+        // The save around it can still be undone, and then the words are kept as before.
+        DB::afterCommit(function (): void {
+            $this->keptFormHash = null;
+        });
 
         $this->dispatch('page-scratch-draft-updated', pageId: (int) $this->record->getKey());
     }

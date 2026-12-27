@@ -269,7 +269,6 @@ for (const [label, factory] of sources) {
     })
 }
 
-
 for (const [label, factory] of sources) {
     test(`${label}: an admin served over plain HTTP still keeps the unsaved edit in the browser`, async () => {
         const m = await mount(factory, undefined, { secureContext: false })
@@ -282,13 +281,122 @@ for (const [label, factory] of sources) {
                 JSON.parse(m.storage.getItem(key)).data.title,
                 'typed after opening',
             )
-            const before = m.storage.keys().filter((k) => k.includes(':emergency:')).length
+            const before = m.storage
+                .keys()
+                .filter((k) => k.includes(':emergency:')).length
             m.component.saveEmergencyDraft()
-            const after = m.storage.keys().filter((k) => k.includes(':emergency:')).length
+            const after = m.storage
+                .keys()
+                .filter((k) => k.includes(':emergency:')).length
             assert.equal(after, before + 1)
             assert.equal(m.component.localDraftUnavailable, false)
         } finally {
             m.restore()
         }
     })
+}
+
+// The form as the text editors and a later save leave it: the same words, written down differently.
+const STORED = {
+    name: 'Harbour',
+    updated_at: '2026-01-02T10:00:00Z',
+    meta: { layout: 'wide', image: [] },
+    gallery: {
+        '0b6f6a52-4f0e-4a53-9d0f-3f1f5f3c1a01': 'harbour.jpg',
+        'f3c1a010-4f0e-4a53-9d0f-0b6f6a523f1f': 'boat.jpg',
+    },
+    translations: {
+        'record-1': {
+            title: 'Harbour',
+            updated_at: '2026-01-02T10:00:00Z',
+            content: {
+                one: { type: 'text', data: { size: 'l', text: 'First' } },
+                two: { type: 'text', data: { size: 's', text: 'Second' } },
+            },
+        },
+    },
+}
+const sameWords = () => {
+    const copy = structuredClone(STORED)
+    copy.updated_at = copy.translations['record-1'].updated_at =
+        '2026-01-02T09:00:00Z'
+    copy.meta = { image: [], layout: 'wide', hero: null }
+    copy.activeTab = 'seo'
+    copy.translations['record-1'].content.one.data = {
+        text: 'First',
+        size: 'l',
+        link: null,
+    }
+    return copy
+}
+const otherWords = {
+    'another word': (copy) => (copy.name = 'Harbours'),
+    'an emptied field': (copy) => (copy.translations['record-1'].title = ''),
+    'a picture taken away': (copy) => delete copy.meta.layout,
+    'blocks that changed places': (copy) => {
+        const { one, two } = copy.translations['record-1'].content
+        copy.translations['record-1'].content = { two, one }
+    },
+    'pictures that changed places': (copy) =>
+        (copy.gallery = Object.fromEntries(
+            Object.entries(copy.gallery).reverse(),
+        )),
+    'a date a person set': (copy) =>
+        (copy.meta.updated_at = '2026-01-02T09:00:00Z'),
+}
+const reopenedWith = async (factory, data) => {
+    const m = await mount(factory)
+    for (const key of m.storage.keys())
+        if (key.startsWith(PAGE_KEY)) m.storage.removeItem(key)
+    const key = `${PAGE_KEY}:emergency:left`
+    m.storage.setItem(
+        key,
+        JSON.stringify({ version: 1, data, savedAt: Date.now() }),
+    )
+    m.component.$wire.data = structuredClone(STORED)
+    m.component.init()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    return { ...m, key }
+}
+
+for (const [label, factory] of sources) {
+    test(`${label}: a copy that holds what the page holds is not offered, and goes`, async () => {
+        const m = await reopenedWith(factory, sameWords())
+        try {
+            assert.equal(m.component.localDraftAvailable, false)
+            assert.equal(m.storage.getItem(m.key), null)
+        } finally {
+            m.restore()
+        }
+    })
+
+    test(`${label}: leaving a page whose text editors only filled in empty settings leaves no copy`, async () => {
+        const m = await reopenedWith(factory, sameWords())
+        try {
+            m.component.$wire.data = sameWords()
+            m.component.release()
+            await new Promise((resolve) => setTimeout(resolve, 0))
+            assert.deepEqual(
+                m.storage.keys().filter((key) => key.startsWith(PAGE_KEY)),
+                [],
+            )
+        } finally {
+            m.restore()
+        }
+    })
+
+    for (const [name, change] of Object.entries(otherWords)) {
+        test(`${label}: a copy with ${name} is offered and stays`, async () => {
+            const copy = sameWords()
+            change(copy)
+            const m = await reopenedWith(factory, copy)
+            try {
+                assert.equal(m.component.localDraftAvailable, true)
+                assert.deepEqual(m.component.localDraft, copy)
+                assert.notEqual(m.storage.getItem(m.key), null)
+            } finally {
+                m.restore()
+            }
+        })
+    }
 }
