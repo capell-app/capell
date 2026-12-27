@@ -21,6 +21,7 @@ use Capell\Admin\Filament\Resources\Pages\RelationManagers\ChildrenRelationManag
 use Capell\Admin\Support\HeaderNavigation\HeaderNavigationAccessResolver;
 use Capell\Admin\Support\Pages\NarrowScreen;
 use Capell\Admin\Support\Pages\PageOpeningPreference;
+use Capell\Core\Enums\PageEditingMode;
 use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Layout;
@@ -355,6 +356,16 @@ it('keeps the form as it was for a plain text page', function (bool $offered): v
     expect(textBoxes($form))->toBeNull();
     $form->assertDontSee('The words of this page are in its parts.');
 })->with(['with the other editor' => [true], 'where the other editor does not open' => [false]]);
+
+it('keeps the form as it was for a page that offers its title and content only', function (): void {
+    $this->actingAsAdmin();
+    wordsEditorForPages(offered: false);
+    $page = pageThatOpens(fromParts: true, content: '<p></p>', attributes: ['meta' => [PageEditingMode::META_KEY => PageEditingMode::Simple->value]]);
+    $form = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
+
+    expect(textBoxes($form))->toBeNull();
+    $form->assertDontSee('The words of this page are in its parts.');
+});
 
 it('still says where the words are, without the button, where the other editor does not open', function (bool $isCopy): void {
     $this->actingAsAdmin();

@@ -12,6 +12,7 @@ use Capell\Admin\Support\Pages\NarrowScreen;
 use Capell\Admin\Support\Pages\PageOpeningPreference;
 use Capell\Core\Actions\GetEditPageResourceUrlAction;
 use Capell\Core\Actions\GetResourceFromBlueprintAction;
+use Capell\Core\Enums\PageEditingMode;
 use Capell\Core\Models\Page;
 use Filament\Facades\Filament;
 use Illuminate\Database\Eloquent\Collection;
@@ -77,7 +78,8 @@ final class ResolvePageEditorProviderAction
 
     /**
      * An editor that can hold words, wherever the words are now. It comes without an address when the person may not open
-     * it for this page, a copy that waits in a workspace for example.
+     * it for this page, a copy that waits in a workspace for example. A page whose form offers no layout has its words in
+     * the text boxes, so it gets none.
      */
     public function offeredWordsEditor(Page $page): ?OfferedPageEditorData
     {
@@ -89,7 +91,9 @@ final class ResolvePageEditorProviderAction
 
         $editor = array_find($this->providers(), static fn (PageEditorProvider $provider): bool => $provider instanceof PageWordsEditor);
 
-        return $editor instanceof PageWordsEditor && $this->mayHaveEditor($page) ? new OfferedPageEditorData($editor, null) : null;
+        return $editor instanceof PageWordsEditor && $this->mayHaveEditor($page) && PageEditingMode::forPage($page)->showsLayout()
+            ? new OfferedPageEditorData($editor, null)
+            : null;
     }
 
     private function offer(Page $page): ?OfferedPageEditorData
