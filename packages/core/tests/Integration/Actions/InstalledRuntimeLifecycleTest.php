@@ -566,6 +566,25 @@ it('continues independent bootstrap activation after a hook fails', function ():
     expect($ran)->toBeTrue()->and(CapellCore::isPackageInstalled(RuntimeLifecycleFixture::$packageName))->toBeFalse();
 });
 
+it('says whether a package starts with the application or was turned on while it runs', function (): void {
+    $runtime = resolve(InstalledRuntimeLifecycle::class);
+    $starting = [];
+    Event::listen(InstalledRuntimeRefreshed::class, static function (InstalledRuntimeRefreshed $event) use (&$starting): void {
+        $starting[$event->package->name] = $event->applicationStarting;
+    });
+
+    CapellCore::markPackageInstalled(RuntimeLifecycleFixture::$packageName);
+    $runtime->register(RuntimeLifecycleFixture::class, RuntimeLifecycleFixture::$packageName, 'runtime', static fn (): null => null);
+    $runtime->refreshForBootstrap();
+
+    CapellCore::registerPackage('test/independent-runtime');
+    CapellCore::markPackageInstalled('test/independent-runtime');
+    $runtime->register(OrdinaryRuntimeChildFixture::class, 'test/independent-runtime', 'runtime', static fn (): null => null);
+    $runtime->refresh();
+
+    expect($starting)->toBe([RuntimeLifecycleFixture::$packageName => true, 'test/independent-runtime' => false]);
+});
+
 it('does not log the original hook exception again through the exception handler', function (): void {
     $provider = app()->register(RuntimeLifecycleFixture::class);
     $provider->fail = true;

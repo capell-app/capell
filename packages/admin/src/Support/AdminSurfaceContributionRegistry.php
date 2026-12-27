@@ -11,6 +11,7 @@ use Capell\Core\Data\Extensions\ExtensionOrderDiagnosticData;
 use Capell\Core\Exceptions\ExtensionContributionConflictException;
 use Capell\Core\Support\Extensions\ExtensionOrderResolver;
 use Capell\Core\Support\Extensions\ExtensionPosition;
+use Closure;
 use Filament\Pages\Page;
 use Filament\Resources\Resource;
 use Filament\Widgets\Widget;
@@ -33,6 +34,12 @@ final class AdminSurfaceContributionRegistry
     private array $replacedContributions = [];
 
     private bool $frozen = false;
+
+    /** @var array{array<string, array<string, AdminSurfaceContributionData>>, array<string, array<string, AdminSurfaceContributionData>>}|null What was here when the place was kept. */
+    private ?array $before = null;
+
+    /** @var list<array{bool, AdminSurfaceContributionData}> What came since, in order: whether it replaces, and with what. */
+    private array $since = [];
 
     public function __construct(private readonly ?ExtensionOrderResolver $orderResolver = null) {}
 
@@ -66,6 +73,9 @@ final class AdminSurfaceContributionRegistry
 
         $this->contributions[$contribution->type->value][$contribution->key] = $contribution;
         unset($this->orderedContributions[$contribution->type->value]);
+        if ($this->before !== null) {
+            $this->since[] = [false, $contribution];
+        }
     }
 
     public function replace(AdminSurfaceContributionData $contribution): void
@@ -81,6 +91,49 @@ final class AdminSurfaceContributionRegistry
         $this->replacedContributions[$contribution->type->value][$contribution->key] ??= $this->contributions[$contribution->type->value][$contribution->key];
         $this->contributions[$contribution->type->value][$contribution->key] = $contribution;
         unset($this->orderedContributions[$contribution->type->value]);
+        if ($this->before !== null) {
+            $this->since[] = [true, $contribution];
+        }
+    }
+
+    /** Keeps this place for the screens the panels find when they are made. */
+    public function holdPlace(): void
+    {
+        $this->before = [$this->contributions, $this->replacedContributions];
+        $this->since = [];
+    }
+
+    /**
+     * Runs the callback as if nothing had been registered since the place was kept, then registers that again.
+     *
+     * @param  Closure(): void  $callback
+     */
+    public function fillPlace(Closure $callback): void
+    {
+        if ($this->before === null) {
+            $callback();
+
+            return;
+        }
+
+        $since = $this->since;
+        $frozen = $this->frozen;
+        [$this->contributions, $this->replacedContributions] = $this->before;
+        $this->orderedContributions = [];
+        $this->before = null;
+        $this->since = [];
+        $this->frozen = false;
+
+        try {
+            $callback();
+        } finally {
+            foreach ($since as [$replaces, $contribution]) {
+                $replaces ? $this->replace($contribution) : $this->register($contribution);
+            }
+
+            $this->since = [];
+            $this->frozen = $frozen;
+        }
     }
 
     public function freeze(): void
@@ -175,6 +228,8 @@ final class AdminSurfaceContributionRegistry
         $this->contributions = [];
         $this->orderedContributions = [];
         $this->replacedContributions = [];
+        $this->since = [];
+        $this->before = $this->before === null ? null : [[], []];
         $this->frozen = false;
     }
 

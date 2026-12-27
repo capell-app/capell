@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Support\Extensions;
 
 use Capell\Admin\Support\AdminRuntimeActivator;
+use Capell\Admin\Support\Panels\LatePanels;
 use Capell\Core\Contracts\Extensions\PreparesExtensionContributionReceipts;
 use Illuminate\Contracts\Container\Container;
 use Override;
@@ -24,5 +25,6 @@ final readonly class AdminContributionReceiptPreparer implements PreparesExtensi
         }
 
         $this->container->make(AdminRuntimeActivator::class)->prepare();
+        $this->container->make(LatePanels::class)->build();
     }
 }

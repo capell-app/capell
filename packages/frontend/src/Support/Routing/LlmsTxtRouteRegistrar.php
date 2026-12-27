@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Frontend\Support\Routing;
 
+use Capell\Core\Support\Routing\RoutesSoFar;
 use Capell\Frontend\Http\Controllers\LlmsTxtController;
 use Illuminate\Routing\Route as RoutingRoute;
 use Illuminate\Support\Facades\Route;
@@ -23,7 +24,7 @@ final class LlmsTxtRouteRegistrar
         $routes = Route::getRoutes();
 
         foreach (self::ROUTES as $uri => $name) {
-            $claimed = collect($routes->getRoutes())->contains(
+            $claimed = collect(RoutesSoFar::of($routes))->contains(
                 static fn (RoutingRoute $route): bool => $route->uri() === $uri && in_array('GET', $route->methods(), true),
             );
 

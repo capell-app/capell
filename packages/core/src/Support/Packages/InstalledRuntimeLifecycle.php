@@ -11,6 +11,7 @@ use Capell\Core\Facades\CapellCore;
 use Capell\Core\Http\Middleware\EnsureInstalledRuntimeAvailable;
 use Capell\Core\Support\Extensions\ExtensionContributionReceiptContext;
 use Capell\Core\Support\Extensions\ExtensionContributionReceiptRegistry;
+use Capell\Core\Support\Routing\RoutesSoFar;
 use Capell\Core\Support\Runtime\RuntimeRoleResolver;
 use Closure;
 use Illuminate\Container\Container;
@@ -68,6 +69,11 @@ final class InstalledRuntimeLifecycle
 
     /** @var WeakMap<Throwable, true> */
     private WeakMap $reported;
+
+    /** @var list<Closure(): void> */
+    private array $beforeLateActivation = [];
+
+    private bool $startingUp = false;
 
     public function __construct(private readonly Application $app)
     {
@@ -144,6 +150,7 @@ final class InstalledRuntimeLifecycle
     /** Bootstrap failures deny protected surfaces, never the application's entry points. */
     public function refreshForBootstrap(?string $package = null): void
     {
+        $this->startingUp = $package === null;
         try {
             $this->refresh($package);
         } catch (Throwable $throwable) {
@@ -153,6 +160,8 @@ final class InstalledRuntimeLifecycle
             // until an explicit refresh.
             throw_if($package === null && $this->partialProviders?->get() === $throwable, $throwable);
             throw_if(! $this->failed($throwable) && ! $this->unavailable, $throwable);
+        } finally {
+            $this->startingUp = false;
         }
     }
 
@@ -189,6 +198,16 @@ final class InstalledRuntimeLifecycle
     }
 
     /**
+     * Runs the callback before a package starts in an application that has already started.
+     *
+     * @param  Closure(): void  $callback
+     */
+    public function beforeLateActivation(Closure $callback): void
+    {
+        $this->beforeLateActivation[] = $callback;
+    }
+
+    /**
      * @template T
      *
      * @param  Closure(): T  $callback
@@ -196,6 +215,7 @@ final class InstalledRuntimeLifecycle
      */
     public function duringProviderRegistration(Closure $callback, ?string $package = null): mixed
     {
+        $this->announceLateActivation();
         $this->registrationDepth++;
         try {
             $result = $callback();
@@ -225,6 +245,7 @@ final class InstalledRuntimeLifecycle
         }
 
         $this->assertCanActivate($package);
+        $this->announceLateActivation();
         $this->refreshing = true;
 
         try {
@@ -245,7 +266,7 @@ final class InstalledRuntimeLifecycle
                 $activated = array_keys($this->activatedPackages);
                 foreach ($activated as $package) {
                     if ($this->app->isBooted()) {
-                        $this->app->make(Dispatcher::class)->dispatch(new InstalledRuntimeRefreshed(CapellCore::getPackage($package)));
+                        $this->app->make(Dispatcher::class)->dispatch(new InstalledRuntimeRefreshed(CapellCore::getPackage($package), $this->startingUp));
                     }
 
                     unset($this->activatedPackages[$package]);
@@ -270,6 +291,18 @@ final class InstalledRuntimeLifecycle
     public function failed(Throwable $throwable): bool
     {
         return $this->lastFailure?->get() === $throwable;
+    }
+
+    private function announceLateActivation(): void
+    {
+        // The packages the application started with are activated as its start ends, which is not late.
+        if ($this->startingUp || ! $this->app->isBooted()) {
+            return;
+        }
+
+        foreach ($this->beforeLateActivation as $callback) {
+            $callback();
+        }
     }
 
     /** @param list<string> $checked */
@@ -393,7 +426,7 @@ final class InstalledRuntimeLifecycle
                 $this->states[$provider] = 'activating';
                 $router = $this->app->make(Router::class);
                 $routes = $router->getRoutes();
-                $before = array_map(spl_object_id(...), $routes->getRoutes());
+                $before = array_map(spl_object_id(...), RoutesSoFar::of($routes));
 
                 try {
                     $receipts = $this->app->make(ExtensionContributionReceiptRegistry::class);
@@ -420,7 +453,7 @@ final class InstalledRuntimeLifecycle
 
                     throw $throwable;
                 } finally {
-                    foreach ($routes->getRoutes() as $route) {
+                    foreach (RoutesSoFar::of($routes) as $route) {
                         if (! in_array(spl_object_id($route), $before, true)) {
                             $this->packageRoutes[$package][] = $route;
                         }
