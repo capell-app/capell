@@ -31,7 +31,7 @@ return [
     'goes_live' => 'Publishes on',
     'not_scheduled' => 'Not scheduled',
     'preview' => 'Preview',
-    'published_label' => 'Last published',
+    'published_label' => 'Live since',
     'published_on' => 'Published on',
     'publishing_actions' => 'Publishing actions',
     'publish_now' => 'Publish now',
