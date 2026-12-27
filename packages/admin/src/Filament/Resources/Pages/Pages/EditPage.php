@@ -2020,6 +2020,20 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         StoredRecord::lock($record);
     }
 
+    /** Puts a stored form in this one, with its photos and files, and says whether the form could take it. */
+    protected function showKeptForm(KeptPageForm $kept): bool
+    {
+        $this->useDraftImages($kept->payload[self::AUTOSAVE_IMAGES_KEY] ?? null, $kept->listsFilesOfEverybody());
+
+        if (! $this->restoreRecoveredFormState($this->withUploadsBack($this->withLanguagesOfRecord($this->withoutAutosaveMeta($kept->payload)), $this->data, $kept->listsFilesOfEverybody()))) {
+            return false;
+        }
+
+        $this->leaveOutDeletedFiles();
+
+        return true;
+    }
+
     private function rememberWhetherSaved(): bool
     {
         if ($this->wasSavedInThisRequest) {
@@ -3479,20 +3493,6 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         }
 
         $this->catchUpPageDraft();
-    }
-
-    /** Puts a stored form in this one, with its photos and files, and says whether the form could take it. */
-    private function showKeptForm(KeptPageForm $kept): bool
-    {
-        $this->useDraftImages($kept->payload[self::AUTOSAVE_IMAGES_KEY] ?? null, $kept->listsFilesOfEverybody());
-
-        if (! $this->restoreRecoveredFormState($this->withUploadsBack($this->withLanguagesOfRecord($this->withoutAutosaveMeta($kept->payload)), $this->data, $kept->listsFilesOfEverybody()))) {
-            return false;
-        }
-
-        $this->leaveOutDeletedFiles();
-
-        return true;
     }
 
     /** Whether these words were typed on another draft of the page than the one it has now. */
