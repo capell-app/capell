@@ -7,6 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- `capell:admin-setup` also adds the views an extension keeps in `resources/modules/*/views` to the admin's `theme.css`. A class used only there could be missing from the admin's styles. Run the command again and build your styles to add the lines to an existing site.
 - The page editor and the role screens ask fewer questions of the database.
 - Stored pages follow changes made during a Lockdown. Each page is built again on its next visit, so the first visits after a Lockdown take longer.
 - Sites, domains, pages, languages, menus and layouts are read from the cache again where `serializable_classes` is `false` in `config/cache.php`, as in a new Laravel application. Such an application could not use what it had stored, and built and wrote it again on each visit. They are stored as plain rows there. What an earlier version stored is built again once, so there is nothing to do after the update.

@@ -89,8 +89,12 @@ final class TailwindSourceRegistrar
         return collect($this->installedCapellPackagePaths())
             ->sortKeys()
             ->values()
-            ->map(fn (string $packagePath): ?string => $this->tailwindSourceForPackagePath($packagePath, $themeCss))
+            ->flatMap(fn (string $packagePath): array => [
+                $this->tailwindSourceForPackagePath($packagePath, $themeCss),
+                $this->tailwindSourceForPackageModules($packagePath, $themeCss),
+            ])
             ->filter()
+            ->values()
             ->all();
     }
 
@@ -266,18 +270,34 @@ final class TailwindSourceRegistrar
             return null;
         }
 
+        return sprintf("@source '%s/**/*.blade.php';", $this->pathFromThemeCss($viewsPath, $themeCss));
+    }
+
+    /** A package can keep the views of its parts beside its own, each in `resources/modules/<part>/views`. */
+    private function tailwindSourceForPackageModules(string $packagePath, string $themeCss): ?string
+    {
+        $modulesPath = $packagePath . '/resources/modules';
+        $viewDirectories = glob($modulesPath . '/*/views', GLOB_ONLYDIR);
+
+        if ($viewDirectories === false || $viewDirectories === []) {
+            return null;
+        }
+
+        return sprintf("@source '%s/*/views/**/*.blade.php';", $this->pathFromThemeCss($modulesPath, $themeCss));
+    }
+
+    private function pathFromThemeCss(string $directory, string $themeCss): string
+    {
         // Canonicalise both ends so that two spellings of the same directory
         // (symlinks, "../" segments, differing checkout roots) produce one
-        // stable @source entry and the de-duplication below keeps holding.
-        $realViewsPath = realpath($viewsPath);
+        // stable @source entry and the de-duplication in register() keeps holding.
+        $realDirectory = realpath($directory);
         $realThemeCssDirectory = realpath(dirname($themeCss));
 
-        $relativePath = $this->relativePath(
+        return $this->relativePath(
             $realThemeCssDirectory !== false ? $realThemeCssDirectory : dirname($themeCss),
-            $realViewsPath !== false ? $realViewsPath : $viewsPath,
+            $realDirectory !== false ? $realDirectory : $directory,
         );
-
-        return sprintf("@source '%s/**/*.blade.php';", $relativePath);
     }
 
     /** @return array<string, string> */
