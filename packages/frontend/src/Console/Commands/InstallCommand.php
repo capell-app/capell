@@ -8,6 +8,7 @@ use Capell\Core\Actions\Install\PublishVendorMigrationsAction;
 use Capell\Core\Actions\PublishMigrationsAction;
 use Capell\Core\Console\Commands\Concerns\CallsRequiredCommands;
 use Capell\Core\Console\Commands\Concerns\DescribesCommandOptions;
+use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Support\Install\NullProgressReporter;
 use Capell\Core\Support\Migration\MigrationFilesystemInterface;
 use Capell\Frontend\Actions\GenerateTailwindAssetsAction;
@@ -72,8 +73,15 @@ class InstallCommand extends Command
             $this->line($line);
         }
 
+        // Capell's own built files, in public/vendor/capell-frontend. No page renders without them.
         if (! $this->callRequired('vendor:publish', ['--tag' => 'capell-frontend-assets', '--force' => true])) {
             return self::FAILURE;
+        }
+
+        // The files an application builds its own front end from stay as they are until it asks for
+        // Capell's with `capell:frontend-after-install`.
+        if (InstallMode::isEmbedded()) {
+            return self::SUCCESS;
         }
 
         if (! $this->callRequired('vendor:publish', ['--tag' => 'capell-frontend-publish', '--force' => true])) {

@@ -245,12 +245,21 @@ The rest of the option's contract:
 - `capell:uninstall --panel=<id>` takes out the same provider line and import, through the existing removal path.
 - Running the option twice changes nothing the second time.
 
+### Before the install
+
+An application that has only required Capell with Composer keeps its own type names, policies, routes and scheduled tasks. `ApplicationInstallation` says whether Capell is installed, and `whenInstalled()` holds the application-wide registrations back until an install begins (`InstallStepExecutor` calls `begin()`).
+
+- Providers read the answer from `storage/framework/cache/capell-installation.json`. They never ask the database while they boot, so build steps go on working without one.
+- `package:discover`, which Composer runs after every change, writes the file. It looks for Capell in the application's own `app`, `config`, `database`, `routes` and `bootstrap` files, where an install leaves its panel, migrations and settings.
+- Migrations, and at most once a minute a web request after its response, compare a "not installed" answer with the database. This finds an install that was made on another server.
+- Without the file, and always in embedded mode, Capell counts as installed.
+
 ### What the first version of the option does
 
 `php artisan capell:install --panel=<id> --admin-email=<existing account>`:
 
 - Finds the panel provider in `app/Providers/Filament` by panel ID, class, file name or path through `PanelProviderTargetResolver`, and refuses when no single provider matches, listing the panel IDs it found.
-- Refuses unless `--admin-email` names an existing account, and refuses `--force`, `--demo`, `--theme`, `--site-type` and `--packages`. It installs Core and Admin only; themes and extensions are added from Admin afterwards. The theme prompt is not offered.
+- Refuses unless `--admin-email` names an existing account, and refuses `--force`, `--demo`, `--theme`, `--site-type` and `--packages`. It installs Core and Admin, and Frontend and Marketplace when Composer brought them (`capell-app/capell` contains all four); themes and extensions are added from Admin afterwards. Frontend's set-up publishes its settings migrations and its own built files (`public/vendor/capell-frontend` and `public/capell-logo.svg`): the Vite config and stylesheets wait for `capell:frontend-after-install`. The theme prompt is not offered.
 - Refuses when the provider already adds `CapellAdminPlugin` without `->embedded()`, or when `panel()` is not a single `return $panel->...` chain, and asks for the line to be added by hand. It also refuses when the database already holds a standalone install.
 - Writes `CAPELL_PANEL_MODE=embedded` to `.env` before it touches the provider (`CapellAdminPlugin::make()->embedded()` refuses to boot without it). Without a `.env`, the environment must already set it.
 - Writes `CAPELL_REFUSE_ACCOUNTS_WITHOUT_POLICY=false` to `.env` when the key is not there, and says that a Users or Roles screen of the host's needs a policy.

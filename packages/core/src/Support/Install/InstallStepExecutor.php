@@ -60,6 +60,7 @@ final class InstallStepExecutor
     {
         if ($stepKey !== InstallPlan::STEP_PREFLIGHT_CHECKS) {
             InstallRunState::rememberInitialInstallation($state->inputData->initialInstallation);
+            resolve(ApplicationInstallation::class)->begin();
         }
 
         config(['app.url' => $state->inputData->siteUrl]);

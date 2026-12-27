@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Capell\Core\Actions\Install\CreateAdditionalInstallUsersAction;
 use Capell\Core\Actions\Install\PublishVendorMigrationsAction;
 use Capell\Core\Data\NewUserData;
+use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Install\InstallRunState;
 use Capell\Core\Support\Install\Patches\EmbeddedPanelPluginPatch;
@@ -184,9 +185,27 @@ it('prints the files and tables an embedded install would change, and changes no
         ->and($output)->toContain((string) __('capell-core::install.embedded.plan.provider', ['path' => 'app/Providers/Filament/BackofficePanelProvider.php']))
         ->toContain((string) __('capell-core::install.embedded.plan.env'))
         ->toContain('- pages')
+        // Named by a variable and by a constant of the migration.
+        ->toContain('- capell_role_assignments')
+        ->toContain('- capell_admin_report_findings')
         ->toContain((string) __('capell-core::install.embedded.plan.unchanged_list'))
+        // Named under "Not changed", so not among the tables it creates.
+        ->not->toContain('- roles')
+        ->not->toContain('- model_has_roles')
         ->and(File::get($provider))->toBe($before)
         ->and(File::get(base_path('.env')))->toBe("APP_NAME=Acme\n");
+});
+
+it('plans the public pages as well when Composer brought Frontend', function (): void {
+    embeddedHostProvider();
+    $options = ['--panel' => 'backoffice', '--admin-email' => 'owner@acme.test', '--plan' => true];
+    $line = (string) __('capell-core::install.embedded.plan.frontend_files');
+
+    CapellCore::clearPackages();
+    expect(runEmbeddedInstall($options)[1])->not->toContain($line);
+
+    CapellCore::registerPackage('capell-app/frontend');
+    expect(runEmbeddedInstall($options)[1])->toContain($line);
 });
 
 it('adds the embedded plugin to the panel once and then reports it as applied', function (): void {

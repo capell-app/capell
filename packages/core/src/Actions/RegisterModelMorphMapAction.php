@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Core\Actions;
 
+use Capell\Core\Support\Install\ApplicationInstallation;
 use Capell\Core\Support\Permissions\HostUserType;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -18,6 +19,11 @@ final class RegisterModelMorphMapAction
     /** @param array<string, class-string<Model>> $aliases */
     public function handle(array $aliases): void
     {
+        // Registered again, with every model of Capell's, as soon as an installation begins.
+        if (! resolve(ApplicationInstallation::class)->isInstalled()) {
+            return;
+        }
+
         $existing = HostUserType::withoutEarlierName(Relation::morphMap());
 
         // Package aliases retain Laravel's last-registration-wins ownership.

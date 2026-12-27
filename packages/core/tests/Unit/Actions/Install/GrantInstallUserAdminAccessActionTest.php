@@ -22,6 +22,18 @@ it('grants the configured super admin role to the installer user', function (): 
     expect($user->fresh()->hasRole('super_admin'))->toBeTrue();
 });
 
+it("changes nothing of the application's own on the account it makes the owner", function (): void {
+    config(['capell.install.mode' => 'embedded']);
+    $user = User::factory()->createOne();
+    DB::table('users')->where('id', $user->id)->update(['updated_at' => '2020-01-01 00:00:00']);
+
+    GrantInstallUserAdminAccessAction::run($user->refresh(), new NullProgressReporter);
+
+    $stored = DB::table('users')->where('id', $user->id);
+    expect((bool) $stored->value('show_developer_tools'))->toBeTrue()
+        ->and($stored->value('updated_at'))->toBe('2020-01-01 00:00:00');
+});
+
 it('grants the Shield super admin role when the Capell role is not configured', function (): void {
     $originalRoles = config('capell.roles');
     $originalShieldRole = config('filament-shield.super_admin.name');
