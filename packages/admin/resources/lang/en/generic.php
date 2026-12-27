@@ -210,6 +210,7 @@ return [
     'extension_lifecycle_disabled_action' => 'Re-enable this extension when you are ready to use it.',
     'extension_lifecycle_failed_action' => 'Review the extension failure and resolve it before enabling the extension.',
     'extension_attention_reason_composer_drift' => 'The installed files no longer match this record. Reinstall it or remove the record.',
+    'extension_install_first' => 'Install or enable first: :extensions',
     'extension_health_alerts' => 'Health alerts',
     'extension_alert_action_verify_site_or_buy_licence' => 'Verify this site or buy a licence in Marketplace.',
     'extension_alert_action_update_extension' => 'Update the extension.',

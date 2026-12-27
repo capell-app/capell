@@ -45,6 +45,7 @@ return [
         'complete' => 'Capell is installed into the :panel panel. Sign in as :email to open it.',
         'accounts_open' => 'If your panel has a Users or Roles screen of its own, add a policy for its model first: without one, Filament opens the screen to everybody who may enter the panel.',
         'accounts_closed' => 'If your panel has a Users or Roles screen of its own, Capell keeps it closed to everybody but its Administrators until you add a policy for its model or set CAPELL_REFUSE_ACCOUNTS_WITHOUT_POLICY=false in the environment.',
+        'theme_sources' => "Add these lines to your panel's theme CSS file, then run npm run build. Without them Capell's screens open without their styles. No theme yet? Run php artisan make:filament-theme first.",
         'plan' => [
             'title' => 'Capell install plan for the :panel panel',
             'files' => 'Files changed',

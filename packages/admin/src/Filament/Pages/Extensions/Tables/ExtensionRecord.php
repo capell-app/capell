@@ -24,6 +24,28 @@ final class ExtensionRecord
             && CapellCore::canInstallPackage($packageName);
     }
 
+    /**
+     * The extensions that must be installed before this one can be, by the names the list shows.
+     *
+     * @param  array<string, mixed>  $record
+     * @return list<string>
+     */
+    public static function installFirst(array $record): array
+    {
+        $packageName = $record['packageName'] ?? null;
+
+        if (! is_string($packageName) || $packageName === '' || ($record['installed'] ?? false) === true) {
+            return [];
+        }
+
+        return array_map(
+            fn (string $requirement): string => CapellCore::hasPackage($requirement)
+                ? CapellCore::getPackage($requirement)->getShortName()
+                : $requirement,
+            array_values(array_filter(CapellCore::getMissingRequirements($packageName), is_string(...))),
+        );
+    }
+
     /** @param array<string, mixed> $record */
     public static function canDelete(array $record): bool
     {

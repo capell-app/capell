@@ -4,11 +4,15 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Filament\Configurators\Themes;
 
+use Capell\Admin\Actions\Themes\ResolveChosenThemeLookAction;
+use Capell\Admin\Actions\Themes\ResolveThemeDefinitionsAction;
 use Capell\Admin\Actions\Themes\ResolveThemeEditorSchemaAction;
+use Capell\Admin\Actions\Themes\ResolveThemeOwnLookAction;
 use Capell\Admin\Contracts\ConfiguratorInterface;
 use Capell\Admin\Contracts\ConfiguratorTypeEnumInterface;
 use Capell\Admin\Contracts\Extenders\ThemeSchemaExtender;
 use Capell\Admin\Data\Themes\ThemeEditorContextData;
+use Capell\Admin\Data\Themes\ThemeEditorGroupData;
 use Capell\Admin\Data\Themes\ThemeEditorTokenData;
 use Capell\Admin\Enums\ConfiguratorTypeEnum;
 use Capell\Admin\Enums\SchemaExtenderEnum;
@@ -23,22 +27,25 @@ use Capell\Admin\Filament\Components\Forms\IconPicker;
 use Capell\Admin\Filament\Components\Forms\MediaLibraryFileUpload;
 use Capell\Admin\Filament\Components\Forms\StatusToggle;
 use Capell\Admin\Filament\Components\Forms\Theme\DetailsSchema;
+use Capell\Admin\Filament\Components\Forms\Theme\ThemeColorPicker;
 use Capell\Admin\Filament\Concerns\HasConfigurator;
 use Capell\Admin\Support\Configurators\ConfiguratorResolver;
 use Capell\Admin\Support\Themes\ThemeEditorExtensionRegistry;
 use Capell\Core\Models\Theme;
+use Capell\Core\ThemeStudio\Assets\ThemeTokenValidator;
 use Capell\Core\ThemeStudio\Data\ThemeDefinitionData;
 use Capell\Core\ThemeStudio\Theme\ThemeRegistry;
 use Capell\Core\ThemeStudio\Typography\ThemeFontCatalogue;
 use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\CodeEditor;
-use Filament\Forms\Components\ColorPicker;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 use Illuminate\Database\Eloquent\Model;
@@ -49,6 +56,9 @@ class FoundationThemeConfigurator implements ConfiguratorInterface
     use HasConfigurator;
 
     protected static ConfiguratorTypeEnumInterface $configuratorType = ConfiguratorTypeEnum::Theme;
+
+    /** @var array<string, array<string, mixed>> */
+    private array $ownLooks = [];
 
     public static function getKey(): string
     {
@@ -64,8 +74,11 @@ class FoundationThemeConfigurator implements ConfiguratorInterface
     /** @return array<int, mixed> */
     public function make(Schema $schema): array
     {
+        // A new theme needs its name first; for a theme that is there, the name is a rare thing to change.
+        $isNew = $schema->isCreating() || in_array($schema->getOperation(), ['create', 'createOption', 'replicate'], true);
+
         return [
-            ...DetailsSchema::make($schema),
+            ...($isNew ? DetailsSchema::make($schema) : []),
             Hidden::make('blueprint_id')
                 ->default(fn (): int|string|null => $schema->isCreating() ? $this->resolveTypeId() : null)
                 ->dehydrated($schema->isCreating()),
@@ -75,13 +88,11 @@ class FoundationThemeConfigurator implements ConfiguratorInterface
                     Grid::make()
                         ->columnSpan(['@lg' => 3])
                         ->schema([
-                            $this->quickSetupSection($schema),
-                            $this->brandSection(),
+                            $this->coloursSection($schema),
+                            $this->fontsSection($schema),
                             $this->headerSection(),
                             ...$this->schemaDrivenSections($schema),
                             $this->footerSection(),
-                            $this->assetsSection(),
-                            $this->advancedSection($schema),
                             ...$this->packageExtensionSections($schema),
                         ]),
                     Section::make(__('capell-admin::theme-library.actions.preview'))
@@ -113,12 +124,30 @@ class FoundationThemeConfigurator implements ConfiguratorInterface
                     View::make('capell-admin::filament.forms.layout-impact-preview')
                         ->columnSpanFull(),
                 ]),
-            Grid::make()
+            Section::make(__('capell-admin::theme-editor.sections.advanced'))
+                ->description(__('capell-admin::theme-editor.descriptions.advanced'))
                 ->columnSpanFull()
+                ->collapsed()
                 ->schema([
-                    DefaultToggle::make('default'),
-                    StatusToggle::make('status')
-                        ->inline(),
+                    ...($isNew ? [] : DetailsSchema::make($schema)),
+                    $this->quickSetupSection($schema),
+                    // Quieter words in one theme, a tint behind sections in another: it has no name that is true for all.
+                    Grid::make()
+                        ->columnSpanFull()
+                        ->statePath('meta.editor')
+                        ->schema([
+                            $this->colourField($schema, 'neutralColor', __('capell-admin::theme-editor.fields.neutral_color'))
+                                ->helperText(__('capell-admin::theme-editor.help.neutral_color')),
+                        ]),
+                    $this->assetsSection(),
+                    $this->developerSection($schema),
+                    Grid::make()
+                        ->columnSpanFull()
+                        ->schema([
+                            DefaultToggle::make('default'),
+                            StatusToggle::make('status')
+                                ->inline(),
+                        ]),
                 ]),
         ];
     }
@@ -136,6 +165,9 @@ class FoundationThemeConfigurator implements ConfiguratorInterface
                     ->helperText(__('capell-admin::theme-library.help.preset'))
                     ->dehydrated(fn (): bool => $this->presetOptions($this->schemaRecord($schema)) !== [])
                     ->live()
+                    ->afterStateUpdated(function (mixed $state, mixed $old, Get $get, Set $set) use ($schema): void {
+                        $this->followPreset($this->ownLook($schema, $old), $this->ownLook($schema, $state), $get, $set);
+                    })
                     ->native(false),
                 IconPicker::make('admin.editor.icon'),
                 Textarea::make('admin.editor.description')
@@ -149,49 +181,40 @@ class FoundationThemeConfigurator implements ConfiguratorInterface
             ]);
     }
 
-    protected function brandSection(): Section
+    protected function coloursSection(Schema $schema): Section
     {
-        return Section::make(__('capell-admin::theme-editor.sections.brand'))
-            ->description(__('capell-admin::theme-editor.descriptions.brand'))
-            ->statePath('meta.editor.brand')
+        $colours = [
+            $this->colourField($schema, 'primaryColor', __('capell-admin::theme-editor.fields.primary_color'))
+                ->afterStateUpdated(function (mixed $state, mixed $old, Get $get, Set $set) use ($schema): void {
+                    $this->accentFollowsPrimary($schema, $state, $old, $get, $set);
+                }),
+            $this->colourField($schema, 'accentColor', __('capell-admin::theme-editor.fields.accent_color')),
+        ];
+
+        if ($this->showsPageSettings($schema)) {
+            $colours[] = $this->colourField($schema, 'surfaceColor', __('capell-admin::theme-editor.fields.surface_color'));
+            $colours[] = $this->colourField($schema, 'foregroundColor', __('capell-admin::theme-editor.fields.foreground_color'));
+        }
+
+        return Section::make(__('capell-admin::theme-editor.sections.colours'))
+            ->description(__('capell-admin::theme-editor.descriptions.colours'))
+            ->statePath('meta.editor')
+            ->columns(['@sm' => 2])
+            ->schema($colours);
+    }
+
+    protected function fontsSection(Schema $schema): Section
+    {
+        return Section::make(__('capell-admin::theme-editor.sections.fonts'))
+            ->statePath('meta.editor')
             ->columns(['@sm' => 2])
             ->schema([
-                ColorPicker::make('primaryColor')
-                    ->label(__('capell-admin::theme-editor.fields.primary_color'))
-                    ->default('#0f766e')
-                    ->hex()
-                    ->hexColor()
-                    ->live(debounce: 400),
-                ColorPicker::make('accentColor')
-                    ->label(__('capell-admin::theme-editor.fields.accent_color'))
-                    ->default('#f59e0b')
-                    ->hex()
-                    ->hexColor()
-                    ->live(debounce: 400),
-                ColorPicker::make('neutralColor')
-                    ->label(__('capell-admin::theme-editor.fields.neutral_color'))
-                    ->default('#111827')
-                    ->hex()
-                    ->hexColor()
-                    ->live(debounce: 400),
-                Select::make('radius')
+                $this->fontField($schema, 'headingFont', __('capell-admin::theme-editor.fields.heading_font')),
+                $this->fontField($schema, 'bodyFont', __('capell-admin::theme-editor.fields.body_font')),
+                Select::make('brand.radius')
                     ->label(__('capell-admin::theme-editor.fields.radius'))
                     ->options(ThemeStudioRadiusEnum::options())
-                    ->default('md')
-                    ->live(),
-                Select::make('headingFont')
-                    ->label(__('capell-admin::theme-editor.fields.heading_font'))
-                    ->options(ThemeFontCatalogue::options())
-                    ->in(array_keys(ThemeFontCatalogue::all()))
-                    ->default(ThemeFontCatalogue::DEFAULT_KEY)
-                    ->selectablePlaceholder(false)
-                    ->live(),
-                Select::make('bodyFont')
-                    ->label(__('capell-admin::theme-editor.fields.body_font'))
-                    ->options(ThemeFontCatalogue::options())
-                    ->in(array_keys(ThemeFontCatalogue::all()))
-                    ->default(ThemeFontCatalogue::DEFAULT_KEY)
-                    ->selectablePlaceholder(false)
+                    ->placeholder(fn (Get $get): string => $this->ownChoice($schema, $get('preset.active'), 'radius', ThemeStudioRadiusEnum::options()))
                     ->live(),
             ]);
     }
@@ -220,34 +243,28 @@ class FoundationThemeConfigurator implements ConfiguratorInterface
             ]);
     }
 
-    protected function surfaceSection(): Section
+    protected function pageSection(Schema $schema): Section
     {
+        $densities = [];
+
+        foreach (ThemeStudioCardDensityEnum::cases() as $density) {
+            $densities[$density->value] = $density->getLabel();
+        }
+
         return Section::make(__('capell-admin::theme-editor.sections.surface'))
             ->description(__('capell-admin::theme-editor.descriptions.surface'))
-            ->statePath('meta.editor.surface')
+            ->statePath('meta.editor')
             ->columns(['@sm' => 2])
             ->schema([
-                ColorPicker::make('surfaceColor')
-                    ->label(__('capell-admin::theme-editor.fields.surface_color'))
-                    ->hex()
-                    ->hexColor()
-                    ->live(debounce: 400),
-                ColorPicker::make('foregroundColor')
-                    ->label(__('capell-admin::theme-editor.fields.foreground_color'))
-                    ->hex()
-                    ->hexColor()
-                    ->live(debounce: 400),
-                Select::make('container')
+                Select::make('surface.container')
                     ->label(__('capell-admin::form.container'))
                     ->options(ThemeContainerWidthEnum::options())
                     ->default('lg')
                     ->live(),
-                Select::make('cardDensity')
+                Select::make('surface.cardDensity')
                     ->label(__('capell-admin::theme-editor.fields.card_density'))
-                    ->options([
-                        ThemeStudioCardDensityEnum::Compact->value => ThemeStudioCardDensityEnum::Compact->getLabel(),
-                        ThemeStudioCardDensityEnum::Comfortable->value => ThemeStudioCardDensityEnum::Comfortable->getLabel(),
-                    ])
+                    ->options($densities)
+                    ->placeholder(fn (Get $get): string => $this->ownChoice($schema, $get('preset.active'), 'cardDensity', $densities))
                     ->live(),
             ]);
     }
@@ -255,23 +272,11 @@ class FoundationThemeConfigurator implements ConfiguratorInterface
     /** @return array<int, Section> */
     protected function schemaDrivenSections(Schema $schema): array
     {
-        $record = $this->schemaRecord($schema);
-
-        if (! $record instanceof Theme) {
-            return [];
+        if ($this->showsPageSettings($schema)) {
+            return [$this->pageSection($schema)];
         }
 
-        $definition = $this->themeDefinition($record);
-
-        if (! $definition instanceof ThemeDefinitionData) {
-            return [$this->surfaceSection()];
-        }
-
-        $groups = ResolveThemeEditorSchemaAction::run($definition)->groups;
-
-        if ($groups === []) {
-            return [$this->surfaceSection()];
-        }
+        $groups = $this->controlGroups($schema);
 
         $sections = [];
 
@@ -351,7 +356,7 @@ class FoundationThemeConfigurator implements ConfiguratorInterface
             ]);
     }
 
-    protected function advancedSection(Schema $schema): Section
+    protected function developerSection(Schema $schema): Section
     {
         $components = [
             TextInput::make('mainClass')
@@ -374,8 +379,8 @@ class FoundationThemeConfigurator implements ConfiguratorInterface
             }
         }
 
-        return Section::make(__('capell-admin::theme-editor.sections.advanced'))
-            ->description(__('capell-admin::theme-editor.descriptions.advanced'))
+        return Section::make(__('capell-admin::theme-editor.sections.developer'))
+            ->description(__('capell-admin::theme-editor.descriptions.developer'))
             ->statePath('meta.editor.advanced')
             ->columns(['@sm' => 2])
             ->schema($components);
@@ -409,6 +414,143 @@ class FoundationThemeConfigurator implements ConfiguratorInterface
         }
 
         return $resolver->resolveDefaultType(ConfiguratorTypeEnum::Theme)->getKey();
+    }
+
+    private function colourField(Schema $schema, string $key, string $label): ThemeColorPicker
+    {
+        return ThemeColorPicker::make(ResolveChosenThemeLookAction::PARTS[$key] . '.' . $key)
+            ->label($label)
+            ->helperText(fn (ThemeColorPicker $component, Get $get): ?string => $key === 'surfaceColor' || ! $component->isChosen()
+                ? null
+                : $this->readingWarning($component->getState(), $get('surface.surfaceColor') ?? $this->ownLook($schema, $get('preset.active'))['surfaceColor'] ?? null))
+            ->ownColourUsing(fn (Get $get): mixed => $this->ownLook($schema, $get('preset.active'))[$key] ?? null);
+    }
+
+    /** Visitors get another colour in place of one that fades into the page. */
+    private function readingWarning(mixed $colour, mixed $background): ?string
+    {
+        if (! is_string($colour) || preg_match(ResolveChosenThemeLookAction::COLOUR_PATTERN, $colour) !== 1) {
+            return null;
+        }
+
+        if (! is_string($background) || preg_match(ResolveChosenThemeLookAction::COLOUR_PATTERN, $background) !== 1) {
+            return null;
+        }
+
+        return (new ThemeTokenValidator)->contrastIssues($colour, $background) === []
+            ? null
+            : (string) __('capell-admin::theme-editor.help.hard_to_read');
+    }
+
+    /**
+     * Foundation draws its buttons and links in the accent, so an accent nobody chose goes along with the primary
+     * colour, as in guided setup. The form shows it at once, and the accent can still be given back to the theme.
+     */
+    private function accentFollowsPrimary(Schema $schema, mixed $primary, mixed $before, Get $get, Set $set): void
+    {
+        $record = $this->schemaRecord($schema);
+
+        if (! $record instanceof Theme || ! ResolveChosenThemeLookAction::siteReadsTheRecord($record)) {
+            return;
+        }
+
+        $own = $this->ownLook($schema, $get('preset.active'));
+        $accent = $get('brand.accentColor');
+
+        if (filled($accent) && ! $this->isSameColour($accent, $own['accentColor'] ?? null) && ! $this->isSameColour($accent, $before)) {
+            return;
+        }
+
+        $set('brand.accentColor', $this->isSameColour($primary, $own['primaryColor'] ?? null) ? ($own['accentColor'] ?? null) : $primary);
+    }
+
+    private function isSameColour(mixed $first, mixed $second): bool
+    {
+        return is_string($first) && is_string($second) && strcasecmp($first, $second) === 0;
+    }
+
+    private function fontField(Schema $schema, string $key, string $label): Select
+    {
+        return Select::make('tokens.' . $key)
+            ->label($label)
+            ->options(ThemeFontCatalogue::options())
+            ->in(array_keys(ThemeFontCatalogue::all()))
+            ->placeholder(fn (Get $get): string => $this->ownChoice($schema, $get('preset.active'), $key, ThemeFontCatalogue::options()))
+            ->live();
+    }
+
+    /**
+     * The empty choice of a list, which names what the theme has by itself.
+     *
+     * @param  array<array-key, mixed>  $options
+     */
+    private function ownChoice(Schema $schema, mixed $preset, string $key, array $options): string
+    {
+        $own = $this->ownLook($schema, $preset)[$key] ?? null;
+        $name = is_string($own) ? ($options[$own] ?? null) : null;
+
+        return is_string($name)
+            ? (string) __('capell-admin::theme-editor.options.themes_own_named', ['name' => $name])
+            : (string) __('capell-admin::theme-editor.options.themes_own');
+    }
+
+    /**
+     * What the theme has by itself in this preset.
+     *
+     * @return array<string, mixed>
+     */
+    private function ownLook(Schema $schema, mixed $preset): array
+    {
+        $record = $this->schemaRecord($schema);
+
+        if (! $record instanceof Theme) {
+            return [];
+        }
+
+        $preset = is_string($preset) ? $preset : '';
+
+        return $this->ownLooks[$record->key . '|' . $preset] ??= $this->resolveOwnLook($record, $preset === '' ? null : $preset);
+    }
+
+    /** @return array<string, mixed> */
+    private function resolveOwnLook(Theme $theme, ?string $preset): array
+    {
+        $definitions = ResolveThemeDefinitionsAction::run();
+
+        return ResolveThemeOwnLookAction::run($definitions[$theme->key] ?? null, $preset, $definitions);
+    }
+
+    /**
+     * Colours nobody chose change with the preset; chosen ones stay.
+     *
+     * @param  array<string, mixed>  $before
+     * @param  array<string, mixed>  $after
+     */
+    private function followPreset(array $before, array $after, Get $get, Set $set): void
+    {
+        foreach (ResolveChosenThemeLookAction::COLOURS as $key => $part) {
+            $path = 'meta.editor.' . $part . '.' . $key;
+            $colour = $get($path);
+
+            if (blank($colour) || (is_string($colour) && strcasecmp($colour, (string) ($before[$key] ?? '')) === 0)) {
+                $set($path, $after[$key] ?? null);
+            }
+        }
+    }
+
+    /** A theme that brings its own controls has no use for the general ones for the page. */
+    private function showsPageSettings(Schema $schema): bool
+    {
+        return $this->schemaRecord($schema) instanceof Theme && $this->controlGroups($schema) === [];
+    }
+
+    /** @return array<array-key, ThemeEditorGroupData> */
+    private function controlGroups(Schema $schema): array
+    {
+        $record = $this->schemaRecord($schema);
+        $definition = $record instanceof Theme ? $this->themeDefinition($record) : null;
+
+        return $definition instanceof ThemeDefinitionData ? ResolveThemeEditorSchemaAction::run($definition)->groups : [];
     }
 
     /** @return array<string, string> */

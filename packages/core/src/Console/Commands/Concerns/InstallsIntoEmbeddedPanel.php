@@ -14,6 +14,7 @@ use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Support\Install\PanelProviderTargetResolver;
 use Capell\Core\Support\Install\Patches\EmbeddedPanelPluginPatch;
+use Capell\Core\Support\Packages\PackageInstallRoot;
 use Capell\Core\Support\Patching\EnvFileEditor;
 use Capell\Core\Support\Patching\PatchStatus;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -147,9 +148,29 @@ trait InstallsIntoEmbeddedPanel
             $this->line((string) (config(self::ACCOUNTS_CONFIG_KEY) === false
                 ? __('capell-core::install.embedded.accounts_open')
                 : __('capell-core::install.embedded.accounts_closed')));
+            $this->outputPanelThemeSources();
         }
 
         return $result;
+    }
+
+    /**
+     * The host's own theme is built without Capell's views until it names them. The folder depends on whether
+     * Composer brought capell-app/capell or the packages one by one, so the lines are printed ready to copy.
+     */
+    private function outputPanelThemeSources(): void
+    {
+        $this->newLine();
+        $this->line((string) __('capell-core::install.embedded.theme_sources'));
+
+        foreach (array_intersect(['capell-app/admin', 'capell-app/marketplace'], $this->embeddedPackages()) as $package) {
+            $this->line(sprintf(
+                "@source '../../../../%s/**/*.blade.php';",
+                PackageInstallRoot::relativeToApplication($package, 'resources/views'),
+            ));
+        }
+
+        $this->line("@source '../../../../storage/capell/tailwind-classes.txt';");
     }
 
     /** @return list<string> */

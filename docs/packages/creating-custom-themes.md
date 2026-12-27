@@ -172,6 +172,9 @@ shape:
 - `meta.editor.advanced.*`
 - `admin.editor.*`
 
+A colour, font or corner nobody chose is not stored. `$state` holds the theme's own value for a colour it names in
+its preset, and `null` where it names none.
+
 Do not read old flat `meta` or `admin` editor fields from new extension code.
 Legacy fields remain compatibility data only.
 

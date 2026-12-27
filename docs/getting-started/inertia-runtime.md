@@ -6,10 +6,11 @@ The bridge is package-owned. A host app should install the runtime package, one 
 
 ## Install And Enable
 
-For a Vue app, install and enable the bridge plus the Vue adapter:
+`capell-app/inertia`, `capell-app/inertia-vue-adapter` and `capell-app/inertia-react-adapter` are not on Packagist yet, so Composer cannot install them from there. In local development, add a Composer path repository for wherever the packages are checked out, then require them.
+
+For a Vue app, enable the bridge plus the Vue adapter:
 
 ```bash
-composer require capell-app/inertia capell-app/inertia-vue-adapter
 php artisan capell:package-cache:clear
 php artisan capell:package-cache
 php artisan capell:extension-install capell-app/inertia --dry-run
@@ -17,17 +18,13 @@ php artisan capell:extension-install capell-app/inertia
 php artisan capell:extension-install capell-app/inertia-vue-adapter
 ```
 
-For React, replace the adapter package and set the adapter value in `.env`:
-
-```bash
-composer require capell-app/inertia capell-app/inertia-react-adapter
-```
+For React, use `capell-app/inertia-react-adapter` in place of the Vue adapter and set the adapter value in `.env`:
 
 ```dotenv
 CAPELL_INERTIA_ADAPTER=react
 ```
 
-Then install and enable `capell-app/inertia` and `capell-app/inertia-react-adapter` through the same `capell:extension-install` flow. In local development, add the package path repository for wherever those extension packages are checked out before requiring them.
+Then enable `capell-app/inertia` and `capell-app/inertia-react-adapter` through the same `capell:extension-install` flow.
 
 ## Packages
 
