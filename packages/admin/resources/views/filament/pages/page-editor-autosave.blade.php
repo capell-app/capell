@@ -1,29 +1,21 @@
 {{--
-    The page editor autosaves this person's draft a few seconds after they stop changing
-    it, or at once when they leave the text box or the tab. It only keeps the draft: the
-    page changes when they publish. The status stays quiet.
+    The badge beside the name says where the page stands, and nothing else. The one beside it opens a preview, while
+    there is something to preview and an extension can draw it.
 
-    Typing fires an input event. An image, a link, a format or a pasted passage does not,
-    so those are watched for as well. Most of them also happen without changing anything
-    (an arrow key, a toolbar menu), so the draft is only saved when the form is different.
-    An image or link chosen in a dialog reaches the text through run-rich-editor-commands.
-    TinyMCE types inside its own frame, where no event reaches this page, so its text is
-    noticed when it reaches the form.
+    What is typed is kept for this person alone a few seconds after they stop, or at once when they leave the text box
+    or the tab. Nobody hears of it: it is offered when they come back without having saved.
 
-    When a busy database refuses the draft, the words are only in this window. The status says so
-    and the draft is tried again a little later.
+    Typing fires an input event. An image, a link, a format or a pasted passage does not, so those are watched for as
+    well. Most of them also happen without changing anything (an arrow key, a toolbar menu), so the words are only kept
+    when the form is different. An image or link chosen in a dialog reaches the text through run-rich-editor-commands.
+    TinyMCE types inside its own frame, where no event reaches this page, so its text is noticed when it reaches the form.
 
-    "Published" is only true for what was typed before it. The message goes once something newer is
-    typed, also when it arrives late, and the next one takes its place. A message that something was not
-    saved stays until it is.
-
-    It is the badge beside the name: where the page stands, or what happens to the words typed since. Its
-    messages lie on top of each other, so it always takes the room of the longest one, and neither the name
-    nor the buttons move while somebody works.
+    When a busy database refuses the words, they are only in this window. The server says so in a message, and they are
+    tried again a little later. "Saved" is only true for what was typed before it, so that message goes once something
+    newer is typed. A message that something was not saved stays until it is.
 --}}
 <div
     x-data="{
-        saving: false,
         unsaved: false,
         isNewer: false,
         isRepeat: false,
@@ -129,7 +121,7 @@
             }
         },
         save() {
-            this.saving = this.unsaved = true
+            this.unsaved = true
             $wire
                 .autosave()
                 .then(
@@ -144,7 +136,6 @@
                     },
                     () => {},
                 )
-                .finally(() => (this.saving = false))
         },
     }"
     x-init="
@@ -178,53 +169,24 @@
     x-on:content-lock-free.window="unsaved && save()"
     x-on:page-editor-saved.window="pageWasSaved()"
     class="capell-record-badge"
-    role="status"
-    aria-live="polite"
     data-page-editor-autosave
-    data-record-state="{{ $state->key }}"
+    data-record-state="{{ $standing->value }}"
 >
-    <span
-        class="invisible"
-        x-bind:class="{ invisible: ! (saving) }"
-        ><x-filament::badge
-            color="gray"
-            >{{
-            __('capell-admin::scratch_drafts.autosaving')
-        }}</x-filament::badge
-        ></span
+    <x-filament::badge
+        :color="$standing->getColor()"
+        data-page-standing
     >
-    <span
-        class="invisible"
-        x-bind:class="{ invisible: ! (! saving && unsaved) }"
-        ><x-filament::badge
-            color="danger"
-            >{{
-            __('capell-admin::scratch_drafts.not_autosaved')
-        }}</x-filament::badge
-        ></span
-    >
-    <span
-        class="invisible"
-        x-bind:class="{ invisible: ! (! saving && ! unsaved && ($wire.autosavedAt || (timer && before === null))) }"
-        x-bind:title="$wire.autosavedAt ? new Date($wire.autosavedAt).toLocaleString() : ''"
-        data-page-editor-draft-status
-        ><x-filament::badge
-            :color="$draftDiffersFromSite ? 'warning' : $state->color"
-            >{{
-                $draftDiffersFromSite ? __('capell-admin::publish_panel.badge_unpublished_changes') : $state->label
-            }}</x-filament::badge
-        ></span
-    >
-    {{-- Not while a change waits to be saved: visitors do not see that change. --}}
-    <span
-        class="invisible"
-        x-bind:class="{ invisible: ! (! saving && ! unsaved && ! $wire.autosavedAt && ! (timer && before === null)) }"
-        data-page-editor-saved-status
-        ><x-filament::badge
-            :color="$state->color"
-            >{{
-            $state->label
-        }}</x-filament::badge
-        ></span
-    >
+        {{ $standing->getLabel() }}
+    </x-filament::badge>
+    @if ($preview)
+        {{-- Its place is kept while there is nothing to preview, so nothing else moves when it comes or goes. --}}
+        <span
+            @class(['capell-page-preview', 'invisible' => ! $hasPreview])
+            x-bind:class="{ invisible: ! (@js($hasPreview) || isNewer || $wire.autosavedAt) }"
+            wire:key="page-preview-{{ $hasPreview ? 'always' : 'typed' }}"
+            data-page-preview
+        >
+            {{ $preview }}
+        </span>
+    @endif
 </div>

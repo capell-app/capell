@@ -140,15 +140,15 @@ function livePageForReviewGuard(array $attributes = []): Page
     ]);
 }
 
-it('opens a live page for reading for an editor who cannot publish when nothing can stage their edits', function (): void {
+it('gives an editor who cannot publish a draft of a live page, and nothing that changes the page', function (): void {
     $page = livePageForReviewGuard();
     signInPageContributor($page);
     $name = $page->name;
 
     Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
         ->assertActionHidden('save')
-        ->assertActionHidden('saveDraft')
-        ->assertFormFieldDisabled('name')
+        ->assertActionVisible('saveDraft')
+        ->assertFormFieldEnabled('name')
         ->set('data.name', 'Not reviewed')
         ->call('save')
         ->assertNotified(__('capell-admin::message.page_changes_need_review'));
@@ -916,7 +916,7 @@ it('still publishes a new page on creation for a publisher', function (bool $han
     $blueprint = Blueprint::factory()->page()->createOne();
     signInPageCreator($site)->givePermissionTo(CapellPermission::PublishPage->name());
 
-    Livewire::test(CreatePage::class)->assertSee(__('capell-admin::button.save_and_publish'));
+    Livewire::test(CreatePage::class)->assertSee('Publish');
     createPageFromCreateForm($site, $blueprint, 'Published page');
 
     expect(Page::query()->where('name', 'Published page')->firstOrFail()->publishVisibilityState())
@@ -961,7 +961,7 @@ it('keeps the dates of a page a creator makes inside an open workspace, which go
     $blueprint = Blueprint::factory()->page()->createOne();
     signInPageCreator($site);
 
-    Livewire::test(CreatePage::class)->assertSee(__('capell-admin::button.save_and_publish'));
+    Livewire::test(CreatePage::class)->assertSee('Publish');
     createPageFromCreateForm($site, $blueprint, 'Workspace page');
 
     Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])

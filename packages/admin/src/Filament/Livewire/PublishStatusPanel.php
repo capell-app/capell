@@ -24,6 +24,7 @@ use Capell\Admin\Support\Pages\RecordSaves;
 use Capell\Admin\Support\Publishing\PagesWaitingForReview;
 use Capell\Admin\Support\Publishing\ScheduleTime;
 use Capell\Admin\Support\Publishing\SetupAdviceWarning;
+use Capell\Core\Contracts\Pageable;
 use Capell\Core\Data\Publishing\PublicationTransitionResultData;
 use Capell\Core\Enums\UrlTypeEnum;
 use Capell\Core\EventSourcing\Contracts\EventSourced;
@@ -416,7 +417,13 @@ final class PublishStatusPanel extends Component implements HasActions, HasSchem
      */
     public function showsActionBar(): bool
     {
-        return $this->canEdit() && ! $this->record() instanceof Page;
+        return $this->canEdit() && ! $this->isPage();
+    }
+
+    /** The top of a page's form says where it stands and when it goes live, and has every button for that. */
+    public function isPage(): bool
+    {
+        return is_a($this->recordClass, Pageable::class, true);
     }
 
     public function showsVersionHistoryLink(): bool

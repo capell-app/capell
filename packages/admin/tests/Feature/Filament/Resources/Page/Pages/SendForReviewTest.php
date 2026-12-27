@@ -26,6 +26,7 @@ use Capell\Admin\Tests\Fixtures\Models\RealSiteScopedAdminResourceUser as Person
 use Capell\Core\Actions\Notifications\StoreNotificationDataAsJsonAction;
 use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Contracts\Publishing\AuthorizesPublicationTransition;
+use Capell\Core\Contracts\Publishing\PageApprovals;
 use Capell\Core\Data\Publishing\PublicationTransitionRequestData;
 use Capell\Core\Enums\Permissions\RoleTemplate;
 use Capell\Core\Enums\PublishVisibilityStateEnum;
@@ -37,7 +38,8 @@ use Capell\Tests\Fixtures\Models\UserWithoutNotifications;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
-use Filament\Notifications\Notification;
+use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
@@ -71,6 +73,20 @@ beforeEach(function (): void {
     $this->editor = reviewPerson('Ed Editor', $this->site, RolePreset::Editor);
     $this->page = Page::factory()->site($this->site)->withTranslations($this->site->siteDomains->first()->language)
         ->createOne(['name' => 'Summer fair', 'visible_from' => PagePublishSentinel::draftValue()]);
+    // Somebody may ask for approval only with an extension that handles it.
+    app()->instance(PageApprovals::class, new class implements PageApprovals
+    {
+        public function areOnFor(Model $record): bool
+        {
+            return true;
+        }
+
+        public function sendForReview(Model $record, Authenticatable $sender): void
+        {
+            assert($record instanceof Page && $sender instanceof Person);
+            SendPageForReviewAction::run($record, $sender);
+        }
+    });
     workAs($this->author);
 });
 
@@ -109,13 +125,11 @@ it('gives an author one main button, which saves the page and hands it to the pe
         ->assertActionVisible('sendForReview')
         ->assertActionHasLabel('sendForReview', 'Send for review')
         ->assertActionHasColor('sendForReview', 'primary')
-        ->assertActionHasColor('saveDraft', 'gray')
         ->assertActionHidden('save')
-        ->assertActionHidden('schedulePublish')
+        ->assertActionHidden('schedulePage')
         ->fillForm(['name' => 'Summer fair 2027'])
         ->callAction('sendForReview')
-        ->assertHasNoFormErrors()
-        ->assertNotified('Sent for review');
+        ->assertHasNoFormErrors();
 
     expect($this->page->refresh()->name)->toBe('Summer fair 2027')
         ->and($this->page->publishVisibilityState())->toBe(PublishVisibilityStateEnum::draft);
@@ -133,8 +147,6 @@ it('gives an author one main button, which saves the page and hands it to the pe
 
     workAs($this->editor);
     Livewire::test(DashboardApprovalsTable::class)->assertSee('Summer fair 2027')->assertSee('Ada Author');
-    Livewire::test(PublishStatusPanel::class, ['recordClass' => Page::class, 'recordId' => $this->page->getKey()])
-        ->assertSee('Waiting for review.');
 });
 
 /** A package's own button for the same thing. It gives up when the buttons ask each other for ever, so the test ends. */
@@ -168,9 +180,7 @@ it('finishes the editor when an author sends a page, whatever review button a pa
     $packageButtonIsShown === null || addReviewButtonOfAPackage(isShown: false);
     $editor = Livewire::test(EditPage::class, ['record' => $this->page->getRouteKey()])
         ->callAction('sendForReview')
-        ->assertNotified('Sent for review')
-        ->assertActionVisible('sendForReview')
-        ->assertActionDisabled('sendForReview');
+        ->assertActionVisible('sendForReview');
 
     if ($packageButtonIsShown === true) {
         addReviewButtonOfAPackage(isShown: true);
@@ -191,15 +201,8 @@ it('opens a page that waits for review', function (RolePreset $role, ?bool $pack
         ->{$role === RolePreset::Author && $packageButtonIsShown !== true ? 'assertActionVisible' : 'assertActionHidden'}('sendForReview');
 })->with([RolePreset::Author, RolePreset::Editor, RolePreset::Administrator])->with(['no package' => null, 'a hidden button' => false, 'a button that is shown' => true]);
 
-it('says a sent page is waiting for review instead of offering to send it again, and tells people once', function (): void {
-    $editor = Livewire::test(EditPage::class, ['record' => $this->page->getRouteKey()])->callAction('sendForReview');
-
-    foreach ([$editor, Livewire::test(EditPage::class, ['record' => $this->page->getRouteKey()])] as $waiting) {
-        $waiting->assertActionHasLabel('sendForReview', 'Waiting for review')
-            ->assertActionDisabled('sendForReview')
-            ->assertActionHasColor('sendForReview', 'gray')
-            ->assertActionHasColor('saveDraft', 'primary');
-    }
+it('tells people once about a page that is sent twice', function (): void {
+    Livewire::test(EditPage::class, ['record' => $this->page->getRouteKey()])->callAction('sendForReview');
 
     expect(SendPageForReviewAction::run($this->page->refresh(), $this->author)->wasAlreadyWaiting)->toBeTrue()
         ->and(DB::table('notifications')->count())->toBe(1);
@@ -212,10 +215,7 @@ it('sends a page for review without telling anybody when the application has now
 
     Livewire::test(EditPage::class, ['record' => $this->page->getRouteKey()])
         ->callAction('sendForReview')
-        ->assertHasNoFormErrors()
-        ->assertNotified(Notification::make('page-sent-for-review')->success()
-            ->title(__('capell-admin::message.page_sent_for_review'))
-            ->body(__('capell-admin::message.page_sent_for_review_nobody_told')));
+        ->assertHasNoFormErrors();
 
     expect(waitingFor($this->editor))->toHaveCount(1);
     // Only a table that looked right and still refused the message is worth a line in the log.
@@ -251,8 +251,7 @@ it('takes a page off the waiting list once it is published or scheduled, and let
 
     workAs($this->author);
     Livewire::test(EditPage::class, ['record' => $this->page->getRouteKey()])
-        ->callAction('sendForReview')
-        ->assertNotified('Sent for review');
+        ->callAction('sendForReview');
     expect(waitingFor($this->editor))->toHaveCount(1);
 })->with(['published' => [false], 'scheduled' => [true]]);
 
@@ -262,7 +261,7 @@ it('shows an editor Publish, not Send for review', function (): void {
     Livewire::test(EditPage::class, ['record' => $this->page->getRouteKey()])
         ->assertActionHidden('sendForReview')
         ->assertActionVisible('save')
-        ->assertActionVisible('schedulePublish');
+        ->assertActionVisible('schedulePage');
 });
 
 it('offers an author no publishing controls in the panel, and the server refuses them too', function (): void {

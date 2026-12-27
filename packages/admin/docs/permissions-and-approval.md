@@ -20,15 +20,29 @@ The `page_role_restrictions` table uses a polymorphic `restrictable` morph so re
 
 Model: `Capell\Core\Models\PageRoleRestriction`.
 
-## Preview, and discarding changes
+## Saving, publishing and the shared draft
 
-**Preview** opens the page with your own unpublished changes in a new tab, whether the page is live or still a draft. Only somebody who may edit the page can open the link, and each person sees only their own changes. Visitors keep seeing the live page, and a preview never fills a cache they read. Changes to a layout's own blocks, and a main photo chosen but not saved, show once they are saved.
+The main button says what happens. `Capell\Admin\Actions\Pages\ResolvePageSavingAction` decides it for a page and a person, so every screen that saves a page can ask the same place.
 
-The editor says **Draft saved, not live** while you have changes that are not published, and **Published** when you have none and the page is live. **Discard my changes**, under More, deletes your changes after asking and brings back the words as last saved.
+| The page                | May publish                       | May only edit  |
+| ----------------------- | --------------------------------- | -------------- |
+| New, or not on the site | **Publish**                       | **Save draft** |
+| Live, no draft          | **Save**: visitors see it at once | **Save draft** |
+| Live, with a draft      | **Publish**                       | **Save draft** |
+
+There is one button, with an arrow. The arrow holds **Save draft** (**Save as draft** on a live page), **Schedule** and **Unpublish** (live page). Below a line are Sitemap, Replicate, Delete and what extensions add, and below another line the developer tools. Every save and publish goes into History by itself. Cmd/Ctrl+S does **Save** on a live page and **Save draft** everywhere else, so it never puts something live that was not live before.
+
+A page has one draft, shared by everybody who may edit the page. A live page with a draft opens on it and says "You have changes that are not live", who saved it and when. **Discard** asks once and brings back the live words. If the live page changed after the draft began, Publish names what changed and asks first.
+
+What somebody types and does not save is kept for that person only. It never changes the live page or the draft. Capell mentions it only when they come back to it, with **Restore** and **Discard**, or when keeping it fails.
+
+**Schedule** asks when the page goes live and, if wanted, when it comes down, in the site's time zone. On a live page it schedules the draft: `capell:publish-due-page-drafts` runs every minute through Laravel's scheduler and publishes it with the rights of whoever scheduled it. If somebody who may not publish saves the draft again, the date is dropped and whoever set it is told.
+
+**Preview** is a badge with an eye beside the page's status. An extension provides it, such as `capell-app/filament-peek`, by implementing `Capell\Admin\Contracts\Extenders\PagePreviewActionExtender`; Core shows the first visible action. The badge appears once something is typed, and while the page is not live or has a draft waiting. Without such an extension there is no badge.
 
 ## Send for review
 
-Somebody who may edit a page but not publish it, such as an Author, sees **Send for review** as the page editor's main button until the page is live. It saves the page, records the submission with `SubmitPageForReviewAction` and leaves the page off the site. The page then waits under **Needs approval** on the dashboard of everybody who may publish it on that site, and each of them gets one admin notification. While it waits, the button reads **Waiting for review** and **Save version** saves further changes; nobody is told twice.
+The page editor shows **Send for review** in place of **Save draft** as the main button when a package that handles approvals binds `Capell\Core\Contracts\Publishing\PageApprovals` and has them on for that page. `SubmitPageForReviewAction` records the submission and leaves the page off the site. The page then waits under **Needs approval** on the dashboard of everybody who may publish it on that site, and each of them gets one admin notification.
 
 The notification bell shows when the application can support it: the user model uses Laravel's `Notifiable`, and the `notifications` table has Laravel's columns, with `data` stored as JSON on PostgreSQL. Without that the page still waits on the dashboard and nobody is notified.
 
@@ -114,8 +128,8 @@ Core exposes the review steps as Actions for workflow packages to call: `SubmitP
 
 Someone who can update a page but not publish it cannot change what visitors see or will see on a live or scheduled page, on any install. What they can do instead depends on whether their change can be held:
 
-- **When a package that can stage page edits is installed** (Publishing Studio binds `capell.workspace.page-draft-handler`), the editor offers them **Submit for review** and **Save draft**, which keep their changes in a staged copy of the page and leave the page as it is. The rule then covers a page taken off the site too.
-- **Without one**, the page opens for reading only. A notice above the form names people who can change it. A page taken off the site can still be edited and sent for review, because visitors do not see it.
+- **When a package that can stage page edits is installed** (Publishing Studio binds `capell.workspace.page-draft-handler`), the editor keeps their changes in a staged copy of the page and leaves the page as it is. The rule then covers a page taken off the site too.
+- **Without one**, their one button is **Save draft**. It saves the page's shared draft, and somebody who may publish puts it live. A page taken off the site can still be edited, because visitors do not see it.
 
 Save changes, Delete, Restore, returning the page to draft, cancelling its expiry, changing its web addresses, restoring a version, writing its publish dates and changing its layout in the layout builder are refused on the server either way. `Capell\Core\Support\Publishing\PageReviewGuard` makes that decision, by the roles the person holds on the page's own site. The same rule applies outside the editor: the Pages list refuses Delete, bulk delete, restore, force delete and bulk move of such a page for that person (the page policy asks the guard, so anything that authorises through it is covered), a bulk move reports the page as skipped because it needs review, the agent tools that write page properties or terms in place refuse it, and the URLs manager refuses to edit, delete, restore or copy the page's own web addresses (including the automatic redirects a slug change leaves behind, since changing their type or URL would give the page a new address), or to point a redirect at it. Deleting a page, moving it, or giving it a new slug is also refused while any page beneath it needs review, so a never-published parent cannot be used to take a live child down or change its address. That check does not depend on the form: the URL rewrite (the one place every address change passes through) and the page's delete, restore and parent-change hooks refuse it for someone signed in whose changes need review, so an agent tool, action or future form is held to it too; writes with nobody signed in (the console, queued jobs, imports) carry on. An application that uses Core without this package has no page policy, so it has to register one, or define an `update` gate, before a signed-in person can change a live page. Restoring an earlier version of a page writes it with model events off, so the restore asks the same guard itself: it is refused for someone who cannot publish when the version would put the page back on the web, or change its slug or parent above a page visitors see. To let such a role change live pages, give it `Publish:Page`. A new page always starts as a draft for somebody who may not publish it.
 

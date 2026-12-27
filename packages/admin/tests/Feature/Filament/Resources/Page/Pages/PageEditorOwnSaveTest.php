@@ -10,7 +10,6 @@ use Capell\Admin\Tests\Support\KeptPageForms;
 use Capell\Core\Enums\ContentStructure;
 use Capell\Core\EventSourcing\Models\StoredEvent;
 use Capell\Core\Models\Blueprint;
-use Capell\Core\Models\ContentLock;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Translation;
@@ -47,7 +46,7 @@ function saveAsColleague(Closure $save): void
     test()->actingAs($me);
 }
 
-it('reopens on the changes after "Edit with blocks" and asks nothing', function (): void {
+it('restores the changes after "Edit with blocks" without a warning', function (): void {
     [$page, $translation] = ownSavePage();
     $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->set('data.name', 'Before the switch');
     $opened = $editor->get('pageVersionOpen');
@@ -63,14 +62,13 @@ it('reopens on the changes after "Edit with blocks" and asks nothing', function 
 
     $editor->set('data.name', 'After the switch');
 
-    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
-        ->assertSet('autosaveIsStale', false)
-        ->assertSet('defaultAction', null)
+    KeptPageForms::reopen(EditPage::class, $page)
+        ->assertNotNotified(__('capell-admin::scratch_drafts.restored_older'))
         ->assertSet('data.name', 'After the switch')
         ->assertActionEnabled('save');
 });
 
-it('asks about one’s own save in another tab, says when it was made, and asks nothing after an answer', function (string $editorClass, bool $hasVersions): void {
+it('refuses to save over one’s own save in another tab, says when it was made, and warns whoever restores the words', function (string $editorClass, bool $hasVersions): void {
     $this->travelTo(now()->setTime(9, 0));
     [$page] = ownSavePage();
 
@@ -100,14 +98,8 @@ it('asks about one’s own save in another tab, says when it was made, and asks 
         ->assertSet('newerOwnSaveAt', $time);
     expect($page->refresh()->name)->toBe('From the second tab');
 
-    $reloaded = Livewire::test($editorClass, ['record' => $page->getRouteKey()])
-        ->assertSet('autosaveIsStale', true)
-        ->assertSet('data.name', 'From the second tab');
-    expect((string) $reloaded->instance()->resolveStaleAutosaveAction()->getModalDescription())
-        ->toContain('You saved this page in another tab at ' . $time);
-
-    $reloaded->callAction('resolveStaleAutosave')->assertSet('data.name', 'Typed on in the first tab');
-    Livewire::test($editorClass, ['record' => $page->getRouteKey()])->assertSet('autosaveIsStale', false);
+    Livewire::test($editorClass, ['record' => $page->getRouteKey()])->assertSet('data.name', 'From the second tab');
+    $reloaded = KeptPageForms::reopen($editorClass, $page)->assertNotified(__('capell-admin::scratch_drafts.restored_older'))->assertSet('data.name', 'Typed on in the first tab');
     $reloaded->call('save')->assertHasNoErrors();
 
     expect($page->refresh()->name)->toBe('Typed on in the first tab');
@@ -129,8 +121,8 @@ it('never takes what this tab saved for a newer version', function (): void {
     expect($sent['params'] ?? null)->toMatchArray(['recordId' => $page->getKey(), 'before' => $opened]);
     $editor->dispatch('editor-record-changed-here', ...$sent['params'])->assertSet('pageVersionOpen', $sent['params']['after']);
 
-    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
-        ->assertSet('autosaveIsStale', false)
+    KeptPageForms::reopen(EditPage::class, $page)
+        ->assertNotNotified(__('capell-admin::scratch_drafts.restored_older'))
         ->assertSet('data.name', 'My changes');
 
     $editor->call('save')->assertHasNoErrors()->assertNotNotified(__('capell-admin::message.newer_save_blocked_body'));
@@ -149,7 +141,7 @@ it('does not let a change made here hide a save made elsewhere before it', funct
 
     $editor->call('save')->assertSet('newerOwnSaveAt', fn (?string $time): bool => $time !== null);
     expect($page->refresh()->name)->toBe('From another tab');
-    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->assertSet('autosaveIsStale', true);
+    KeptPageForms::reopen(EditPage::class, $page)->assertNotified(__('capell-admin::scratch_drafts.restored_older'));
 })->with([
     'a button of the editor' => [fn (): Closure => fn (Testable $editor): Testable => $editor->callAction('unpublishPage')],
     'the Publish panel' => [fn (): Closure => function (Testable $editor, Page $page): void {
@@ -172,8 +164,8 @@ it('still notices a colleague’s save when one’s own came after it', function
     $page->refresh()->update(['name' => 'Saved by me']);
 
     Livewire::test($editorClass, ['record' => $page->getRouteKey()])
-        ->assertSet('autosaveIsStale', true)
         ->assertNotSet('data.name', 'My changes');
+    KeptPageForms::reopen($editorClass, $page)->assertNotified(__('capell-admin::scratch_drafts.restored_older'));
 })->with(['a page' => EditPage::class, 'a record without versions' => EditPageSubclass::class]);
 
 it('refuses to save over text only a colleague changed on a record without versions', function (): void {
@@ -189,7 +181,7 @@ it('refuses to save over text only a colleague changed on a record without versi
         ->and($page->refresh()->name)->toBe('Live name');
 });
 
-it('asks about a save nobody was signed in for', function (): void {
+it('warns about a save nobody was signed in for', function (): void {
     [$page] = ownSavePage();
     Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->set('data.name', 'My changes');
 
@@ -199,68 +191,7 @@ it('asks about a save nobody was signed in for', function (): void {
     $page->update(['name' => 'Imported']);
     test()->actingAs($me);
 
-    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->assertSet('autosaveIsStale', true);
-});
-
-it('frees the form at once and does not ask again after either answer', function (string $answer, string $name): void {
-    [$page] = ownSavePage();
-    $me = auth()->user();
-    assert($me instanceof User);
-    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->set('data.name', 'My changes');
-    saveAsColleague(fn (): bool => $page->update(['name' => 'Saved by a colleague']));
-
-    // The colleague is still on the page, so nothing autosaves for anybody else.
-    ContentLock::query()->delete();
-    test()->actingAs(test()->createUserWithRole('super_admin', ['name' => 'Sam']));
-    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
-    test()->actingAs($me);
-
-    $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->assertSet('autosaveIsStale', true);
-    $answer === 'mine'
-        ? $editor->callAction('resolveStaleAutosave')
-        : $editor->callAction(['resolveStaleAutosave', 'useSavedPage']);
-
-    $editor->assertSet('autosaveIsStale', false)->assertSet('data.name', $name);
-    expect($editor->instance()->getSchema('form')->isDisabled())->toBeFalse()
-        ->and($page->refresh()->name)->toBe('Saved by a colleague');
-
-    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
-        ->assertSet('autosaveIsStale', false)
-        ->assertSet('defaultAction', null)
-        ->assertSet('data.name', $name);
-})->with([
-    'Keep mine' => ['mine', 'My changes'],
-    'Use the published version' => ['published', 'Saved by a colleague'],
-]);
-
-it('shows the newest version when it was saved again while the question was open', function (bool $byColleague): void {
-    [$page] = ownSavePage();
-    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->set('data.name', 'My changes');
-    saveAsColleague(fn (): bool => $page->update(['name' => 'Saved by a colleague']));
-
-    $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->assertSet('autosaveIsStale', true);
-    $again = fn (): bool => $page->update(['name' => 'Saved once more']);
-    $byColleague ? saveAsColleague($again) : $again();
-
-    $editor->callAction(['resolveStaleAutosave', 'useSavedPage'])
-        ->assertSet('data.name', 'Saved once more')
-        ->call('save')
-        ->assertHasNoErrors();
-
-    expect($page->refresh()->name)->toBe('Saved once more');
-})->with(['by a colleague' => true, 'by the same person in another tab' => false]);
-
-it('asks again when the page was saved once more before Keep mine', function (): void {
-    [$page] = ownSavePage();
-    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->set('data.name', 'My changes');
-    $page->update(['name' => 'Saved in another tab']);
-
-    $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->assertSet('autosaveIsStale', true);
-    $page->update(['name' => 'Saved there once more']);
-    $editor->callAction('resolveStaleAutosave')->assertSet('data.name', 'My changes')->call('save');
-
-    expect($page->refresh()->name)->toBe('Saved there once more');
-    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->assertSet('autosaveIsStale', true);
+    KeptPageForms::reopen(EditPage::class, $page)->assertNotified(__('capell-admin::scratch_drafts.restored_older'));
 });
 
 it('tells the browser which versions somebody else saved', function (): void {

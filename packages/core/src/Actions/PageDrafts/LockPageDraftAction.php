@@ -26,12 +26,13 @@ final class LockPageDraftAction
 
     /**
      * @param  string|null  $openedRevision  null when the page had no draft
+     * @param  bool  $writesPage  the change is for the page itself, not for its draft
      * @return array{Model, PageDraft|null} the record as it is stored now, and its draft
      *
      * @throws AuthorizationException
      * @throws PageDraftSavedMeanwhileException
      */
-    public function handle(Model $record, Authenticatable $actor, ?string $openedRevision): array
+    public function handle(Model $record, Authenticatable $actor, ?string $openedRevision, bool $writesPage = false): array
     {
         // The lock comes first. Reading who may do this fixes what the transaction sees, and MariaDB from 11.6.2 on refuses
         // to lock a row that somebody changed since.
@@ -41,8 +42,10 @@ final class LockPageDraftAction
 
         Gate::forUser($actor)->authorize('update', $stored);
 
-        // Changes that wait for a review are kept in the copy that is reviewed, never in the draft a publisher publishes.
-        if (PageReviewGuard::isStagedCopy($stored) || PageReviewGuard::requiresReview($actor, $stored)) {
+        // Everybody who may edit the page shares its draft; only somebody who may publish it changes what visitors see.
+        // Where changes are held in a copy for review, they are kept there and never in the draft.
+        if (PageReviewGuard::isStagedCopy($stored)
+            || (($writesPage || PageReviewGuard::canStage($stored)) && PageReviewGuard::requiresReview($actor, $stored))) {
             throw new AuthorizationException((string) __('capell::message.page_change_needs_review'));
         }
 

@@ -368,7 +368,7 @@ it('does not schedule older words over a draft that was saved a moment ago', fun
         DB::table('pages')->where('id', $page->getKey())->update(['name' => 'Theirs']);
     });
 
-    $edited->callAction('schedulePublish', ['publish_at' => now()->addDays(2)->startOfMinute()->toDateTimeString()]);
+    $edited->callAction('schedulePage', ['goes_live' => now()->addDays(2)->startOfMinute()->toDateTimeString()]);
 
     expect(toldToPerson())->toBe([__('capell-admin::message.save_stopped')])
         ->and($page->fresh()->name)->not->toBe('After')

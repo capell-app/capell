@@ -8,8 +8,10 @@
     $status = $view->status;
     // One badge: the lifecycle status, unless the record is switched off, which overrides it.
     $showsLifecycle = $view->isPublishable() && (! $view->isStatusable() || $view->isEnabled());
+    // The top of a page's form says the rest.
+    $isPage = $this->isPage();
     $showsRows = $view->isPublishable()
-        && (! $view->isLive() || $view->publishedAt !== null || ($view->hasScheduledUnpublish() && $view->expiresAt !== null));
+        && ($view->publishedAt !== null || (! $isPage && (! $view->isLive() || ($view->hasScheduledUnpublish() && $view->expiresAt !== null))));
 @endphp
 
 {{-- Filament's own section frame, as on the settings card below it: the ring-1 utility
@@ -28,7 +30,9 @@
         </h3>
 
         <div class="flex flex-wrap items-center justify-end gap-1.5">
-            @if ($showsLifecycle)
+            @if ($isPage && $showsLifecycle)
+                {{-- The badge is beside the name. --}}
+            @elseif ($showsLifecycle)
                 <x-filament::badge
                     :color="$status->getColor()"
                     :icon="$status->getIcon()"
@@ -52,7 +56,7 @@
             class="space-y-2.5 border-t border-gray-100 px-4 py-3 text-sm dark:border-white/10"
         >
             {{-- A live page needs no sentence: the badge and the date rows already say it. --}}
-            @if ($view->isPublishable() && ! $view->isLive())
+            @if (! $isPage && $view->isPublishable() && ! $view->isLive())
                 <p
                     class="text-gray-950 dark:text-white"
                     data-publish-summary
@@ -69,7 +73,7 @@
                 </p>
             @endif
 
-            @include('capell-admin::livewire.partials.publish-status-rows', ['view' => $view])
+            @include('capell-admin::livewire.partials.publish-status-rows', ['view' => $view, 'isPage' => $isPage])
 
             @if ($this->blockers !== [])
                 <div data-publish-blockers>

@@ -25,8 +25,8 @@ use Illuminate\Database\Eloquent\Relations\Relation;
  * They must when the record is the page itself rather than a staged copy, visitors see
  * it or will see it, and the person may not publish it. An installed package that can
  * stage page edits (it binds {@see self::HANDLER} with a `stageForReview` method, as
- * Publishing Studio does) keeps those changes in a copy for review; without one nothing
- * can hold them, so they are refused and the editor opens for reading. A new record is never
+ * Publishing Studio does) keeps those changes in a copy for review; without one they are
+ * kept in the page's draft, which only somebody who may publish puts live. A new record is never
  * held back while the handler stages new records (see {@see self::stagesNewRecords()}).
  *
  * A page that was taken off the site is held back only while its changes can be staged.
@@ -54,11 +54,15 @@ final class PageReviewGuard
 
     /**
      * Whether a changed copy of this record can be held for review: a handler is installed and the record is
-     * a page. A package's own page-like record has no copy to hold, so its live record opens for reading.
+     * a page. The handler can say no for a page with `stagesChangesTo()`, as when its site does not work with
+     * copies. Changes to a live record that cannot be staged are kept in its draft (the shared draft of the page).
      */
     public static function canStage(Model $record): bool
     {
-        return $record instanceof Page && self::handler() !== null;
+        $handler = $record instanceof Page ? self::handler() : null;
+
+        return $handler !== null
+            && (! is_callable([$handler, 'stagesChangesTo']) || $handler->stagesChangesTo($record) === true);
     }
 
     /**

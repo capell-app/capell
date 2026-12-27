@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Capell\Core\Actions\PageDrafts;
 
+use Capell\Core\Events\PageDraftScheduleStopped;
 use Capell\Core\Exceptions\PageDraftSavedMeanwhileException;
 use Capell\Core\Models\PageDraft;
+use Capell\Core\Support\Publishing\PageReviewGuard;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -57,7 +59,16 @@ final class SavePageDraftAction
                 'revision' => (string) Str::uuid(),
                 'parts' => $kept,
                 'saved_at' => now(),
-            ])->save();
+            ]);
+
+            // Otherwise these words would reach visitors without anybody who may publish them.
+            if ($draft->goes_live_at !== null && ! PageReviewGuard::mayPublish($actor, $stored)) {
+                $scheduler = $draft->scheduledBy;
+                $draft->fill(['goes_live_at' => null, 'scheduled_by' => null]);
+                DB::afterCommit(static fn () => event(new PageDraftScheduleStopped($stored, $scheduler, $actor)));
+            }
+
+            $draft->save();
 
             return $draft;
         }, self::ATTEMPTS);

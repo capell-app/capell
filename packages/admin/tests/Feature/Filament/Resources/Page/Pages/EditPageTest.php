@@ -29,7 +29,6 @@ use Capell\Admin\Tests\Fixtures\Models\FlatPage;
 use Capell\Admin\Tests\Fixtures\Widgets\FormattedFieldFilamentWidget;
 use Capell\Core\Actions\Redirects\CreateAutomaticRedirectAction;
 use Capell\Core\Contracts\Pageable;
-use Capell\Core\Contracts\Themes\ThemePreviewRendererInterface;
 use Capell\Core\Enums\ContentStructure;
 use Capell\Core\Enums\PageTypeEnum;
 use Capell\Core\Enums\PublishVisibilityStateEnum;
@@ -376,34 +375,7 @@ it('renders the edit page without a canonical page url', function (): void {
         ->toBeNull();
 });
 
-it('offers no Preview when nothing installed can draw the page', function (): void {
-    Livewire::test(EditPage::class, ['record' => Page::factory()->pending()->createOne()->getRouteKey()])
-        ->assertSuccessful()
-        ->assertActionHidden('previewDraftPage');
-});
-
-it('offers Preview on draft and live pages', function (): void {
-    app()->instance(ThemePreviewRendererInterface::class, Mockery::mock(ThemePreviewRendererInterface::class));
-    Route::get('/admin/preview/page/{page}', fn (): string => 'Preview')
-        ->name('capell.admin.preview-page');
-
-    $draft = Page::factory()->pending()->createOne();
-    $published = Page::factory()->createOne(['visible_from' => now()->subDay()]);
-
-    Livewire::test(EditPage::class, [
-        'record' => $draft->getRouteKey(),
-    ])
-        ->assertSuccessful()
-        ->assertActionVisible('previewDraftPage');
-
-    Livewire::test(EditPage::class, [
-        'record' => $published->getRouteKey(),
-    ])
-        ->assertSuccessful()
-        ->assertActionVisible('previewDraftPage');
-});
-
-it('labels the primary button Publish on a live page, with no Save version and no tooltip covering the top bar', function (): void {
+it('labels the primary button Save on a live page, with no tooltip covering the top bar', function (): void {
     $page = Page::factory()->createOne([
         'visible_from' => now()->subDay(),
         'visible_until' => null,
@@ -413,8 +385,8 @@ it('labels the primary button Publish on a live page, with no Save version and n
         'record' => $page->getRouteKey(),
     ])
         ->assertActionVisible('save')
-        ->assertActionHasLabel('save', __('capell-admin::button.publish'))
-        ->assertActionHidden('saveDraft');
+        ->assertActionHasLabel('save', 'Save')
+        ->assertActionVisible('saveDraft');
 
     expect($livewire->instance()->getAction('save')?->getTooltip())->toBeNull();
 });
@@ -433,7 +405,7 @@ it('labels the primary button Publish only on a draft page', function (): void {
         ->assertActionVisible('saveDraft');
 });
 
-it('saves a scheduled page with Publish and leaves its date alone', function (): void {
+it('saves a scheduled page with Save draft and leaves its date alone', function (): void {
     $page = Page::factory()->withTranslations()->createOne(['visible_from' => now()->addWeek()->startOfMinute(), 'visible_until' => null]);
     $visibleFrom = $page->visible_from?->toDateTimeString();
 
@@ -442,11 +414,11 @@ it('saves a scheduled page with Publish and leaves its date alone', function ():
     ])
         ->assertActionVisible('save')
         ->assertActionHasLabel('save', __('capell-admin::button.publish'))
-        ->assertActionHidden('saveDraft')
+        ->assertActionVisible('saveDraft')
         ->fillForm(['name' => 'Edited without publishing'])
-        ->callAction('save')
+        ->callAction('saveDraft')
         ->assertHasNoFormErrors()
-        ->assertNotNotified(__('capell-admin::message.published_notification'));
+        ->assertNotNotified('Saved. Visitors see your changes now.');
 
     $page->refresh();
 
@@ -470,7 +442,7 @@ it('puts an expired page back on the site with Publish, clearing its end date', 
         ->fillForm(['name' => 'Edited and published'])
         ->callAction('save')
         ->assertHasNoFormErrors()
-        ->assertNotified(__('capell-admin::message.published_notification'));
+        ->assertNotified('Saved. Visitors see your changes now.');
 
     $page->refresh();
 

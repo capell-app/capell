@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Filament\Livewire;
 
+use Capell\Admin\Support\Publishing\ScheduleTime;
 use Capell\Core\Contracts\Pageable;
 use Capell\Core\Models\EditorScratchDraft;
 use Capell\Core\Models\Page;
@@ -14,7 +15,6 @@ use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
@@ -41,13 +41,8 @@ final class PageScratchDraftPanel extends Component
     #[Locked]
     public ?string $currentContext = null;
 
-    /** What the person is asked before their words take the place of the ones in the form. */
-    #[Locked]
-    public string $restoreQuestion = '';
-
-    public function mount(int $pageId, ?string $locale = null, ?string $currentContext = null, string $recordClass = Page::class, ?string $restoreQuestion = null): void
+    public function mount(int $pageId, ?string $locale = null, ?string $currentContext = null, string $recordClass = Page::class): void
     {
-        $this->restoreQuestion = $restoreQuestion ?? (string) __('capell-admin::scratch_drafts.restore_confirm');
         abort_if(! is_a($recordClass, Model::class, true) || ! is_a($recordClass, Pageable::class, true), 404);
 
         $this->recordClass = $recordClass;
@@ -75,50 +70,8 @@ final class PageScratchDraftPanel extends Component
             ->where(fn (Builder $query) => $query->where('context', self::CONTEXT)->orWhere('context', 'like', self::CONTEXT . ':%'))
             ->when($this->currentContext !== null, fn (Builder $query) => $query->where('context', '!=', $this->currentContext))
             ->where('expires_at', '>', CarbonImmutable::now('UTC'))
-            ->oldest('saved_at')->orderBy('id')
+            ->latest('saved_at')->latest('id')
             ->first();
-    }
-
-    /**
-     * Other people's autosaved drafts of this page, newest first, so whoever opens
-     * it knows someone has changes that are not on the page yet. The content lock
-     * still decides who may edit.
-     *
-     * @return list<array{name: string, time: string}>
-     */
-    #[Computed]
-    public function othersUnsaved(): array
-    {
-        $user = auth()->user();
-        $page = $this->page();
-
-        if (! $user instanceof Authenticatable || ! $page instanceof Model || ! Gate::forUser($user)->allows('update', $page)) {
-            return [];
-        }
-
-        $provider = Auth::getProvider();
-
-        return array_values(SiteAccess::current()->query(EditorScratchDraft::class)
-            ->where('user_id', '!=', $user->getAuthIdentifier())
-            ->where('site_id', $page->getAttribute('site_id'))
-            ->where('record_type', $page->getMorphClass())
-            ->where('record_id', $page->getKey())
-            ->where('locale', $this->locale)
-            ->where('context', self::CONTEXT)
-            ->where('expires_at', '>', CarbonImmutable::now('UTC'))
-            ->latest('saved_at')
-            ->limit(5)
-            ->get()
-            ->map(function (EditorScratchDraft $draft) use ($provider): array {
-                $owner = $provider->retrieveById($draft->user_id);
-                $name = $owner === null ? null : data_get($owner, 'name');
-
-                return [
-                    'name' => is_string($name) && $name !== '' ? $name : (string) __('capell-admin::scratch_drafts.someone'),
-                    'time' => (string) $draft->saved_at?->diffForHumans(),
-                ];
-            })
-            ->all());
     }
 
     public function restore(?int $draftId = null, ?string $revision = null, ?string $contentHash = null): void
@@ -186,15 +139,6 @@ final class PageScratchDraftPanel extends Component
             ->send();
     }
 
-    #[On('page-scratch-draft-conflict')]
-    public function showCurrentRecovery(int $pageId, ?string $currentContext = null): void
-    {
-        if ($pageId === $this->pageId) {
-            $this->currentContext = $currentContext;
-            unset($this->draft);
-        }
-    }
-
     #[On('page-scratch-draft-updated')]
     public function refreshDraft(int $pageId): void
     {
@@ -206,6 +150,13 @@ final class PageScratchDraftPanel extends Component
     public function render(): View
     {
         return view('capell-admin::livewire.page-scratch-draft-panel');
+    }
+
+    public function zone(): string
+    {
+        $page = $this->page();
+
+        return $page instanceof Model ? ScheduleTime::zoneFor($page) : (string) config('app.timezone');
     }
 
     private function page(): ?Model

@@ -34,10 +34,10 @@ function pageInZone(string $zone, DateTimeInterface $visibleFrom): Page
 it('says which time zone a publish date is in before it is saved, and publishes at that moment', function (string $zone, string $typed, string $stored, array $explained): void {
     $page = pageInZone($zone, PagePublishSentinel::draftValue());
 
-    $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->mountAction('schedulePublish');
+    $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->mountAction('schedulePage');
     $editor->assertMountedActionModalSee($zone);
 
-    $editor->fillForm(['publish_at' => $typed]);
+    $editor->fillForm(['goes_live' => $typed]);
     foreach ($explained as $words) {
         $editor->assertMountedActionModalSee($words);
     }
@@ -60,8 +60,8 @@ it('does not mention the clocks around a change that leaves the time alone', fun
     $page = pageInZone('Europe/London', PagePublishSentinel::draftValue());
 
     Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
-        ->mountAction('schedulePublish')
-        ->fillForm(['publish_at' => $typed])
+        ->mountAction('schedulePage')
+        ->fillForm(['goes_live' => $typed])
         ->assertMountedActionModalSee('Europe/London')
         ->assertMountedActionModalDontSee('The clocks');
 })->with(['2027-03-28 00:59', '2027-03-28 02:00', '2027-10-31 00:59', '2027-10-31 02:00']);
@@ -80,9 +80,9 @@ it('schedules in the time zone the owner chose on the site screen, which wins ov
         ->assertHasNoFormErrors();
 
     Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
-        ->mountAction('schedulePublish')
+        ->mountAction('schedulePage')
         ->assertMountedActionModalSee('Times are in the Europe/London')
-        ->fillForm(['publish_at' => '2027-06-12 09:00'])
+        ->fillForm(['goes_live' => '2027-06-12 09:00'])
         ->callMountedAction()
         ->assertHasNoFormErrors();
 
@@ -101,14 +101,14 @@ it('refuses only a time that has passed in the site time zone', function (string
     $page = pageInZone($zone, PagePublishSentinel::draftValue());
 
     Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
-        ->callAction('schedulePublish', data: ['publish_at' => $passed])
-        ->assertHasFormErrors(['publish_at'])
+        ->callAction('schedulePage', data: ['goes_live' => $passed])
+        ->assertHasFormErrors(['goes_live'])
         ->assertMountedActionModalSee('Choose a time that has not passed.');
 
     expect($page->refresh()->publishVisibilityState())->toBe(PublishVisibilityStateEnum::draft);
 
     Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
-        ->callAction('schedulePublish', data: ['publish_at' => $upcoming])
+        ->callAction('schedulePage', data: ['goes_live' => $upcoming])
         ->assertHasNoFormErrors();
 
     expect($page->refresh()->publishVisibilityState())->toBe(PublishVisibilityStateEnum::scheduled);
@@ -120,10 +120,10 @@ it('refuses only a time that has passed in the site time zone', function (string
 
 it('reads the same time back wherever the schedule is shown', function (): void {
     $page = pageInZone('Europe/London', CarbonImmutable::parse('2027-06-12 08:00', 'UTC'));
-    $shown = '12 Jun 2027, 09:00 (Europe/London, UTC+01:00)';
+
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->assertSee('09:00');
 
     Livewire::test(PublishStatusPanel::class, ['recordClass' => Page::class, 'recordId' => $page->getKey()])
-        ->assertSee($shown)
         ->mountAction('schedulePublish')
         ->assertMountedActionModalSee('Saturday 12 Jun 2027, 09:00 (Europe/London, UTC+01:00)');
 
@@ -131,21 +131,21 @@ it('reads the same time back wherever the schedule is shown', function (): void 
         ->toBe('Publishes 12 Jun 2027, 09:00 (Europe/London, UTC+01:00).');
 });
 
-it('schedules an unpublish in the site time zone from the editor and the panel', function (string $component): void {
+it('schedules an unpublish in the site time zone from the editor and the panel', function (string $component, string $action, string $field): void {
     $page = pageInZone('Europe/London', now()->subDay());
     $parameters = $component === EditPage::class ? ['record' => $page->getRouteKey()] : ['recordClass' => Page::class, 'recordId' => $page->getKey()];
 
     Livewire::test($component, $parameters)
-        ->mountAction('scheduleUnpublish')
+        ->mountAction($action)
         ->assertMountedActionModalSee('Europe/London, UTC+00:00')
-        ->set('mountedActions.0.data.unpublish_at', '2027-06-12 09:00')
+        ->set('mountedActions.0.data.' . $field, '2027-06-12 09:00')
         ->assertMountedActionModalSee('09:00 (Europe/London, UTC+01:00)')
         ->callMountedAction();
 
     expect($page->refresh()->visible_until?->utc()->format('Y-m-d H:i'))->toBe('2027-06-12 08:00');
 })->with([
-    'editor' => [EditPage::class],
-    'panel' => [PublishStatusPanel::class],
+    'editor' => [EditPage::class, 'schedulePage', 'comes_down'],
+    'panel' => [PublishStatusPanel::class, 'scheduleUnpublish', 'unpublish_at'],
 ]);
 
 it('schedules several pages in the time zone their site uses', function (): void {

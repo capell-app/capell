@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Capell\Admin\Actions\Pages\PublishPageDraftAction;
 use Capell\Admin\Enums\RolePreset;
 use Capell\Admin\Tests\Support\PageDraftDesk;
 use Capell\Core\Actions\EditorScratchDrafts\PruneEditorScratchDraftsAction;
@@ -89,13 +90,19 @@ it('keeps whose draft it is when somebody opens it and changes nothing, and ends
         ->and(PageDraft::query()->count())->toBe(0);
 });
 
-it('lets nobody save or discard a draft who may not publish the live page', function (): void {
+it('shares the draft of a live page with everybody who may edit it, and lets only who may publish put it live', function (): void {
+    $before = $this->desk->liveRows($this->page);
     $draft = SavePageDraftAction::run($this->page, $this->editor, $this->desk->twoParts(), null);
     $this->desk->signIn($this->author);
 
-    expect(fn (): mixed => SavePageDraftAction::run($this->page, $this->author, ['name' => ['from' => 'Opening hours', 'to' => 'Mine']], $draft->revision))->toThrow(AuthorizationException::class)
-        ->and(fn (): mixed => DiscardPageDraftAction::run($this->page, $this->author, $draft->revision))->toThrow(AuthorizationException::class)
-        ->and(PageDraft::of($this->page)?->revision)->toBe($draft->revision);
+    $draft = SavePageDraftAction::run($this->page, $this->author, ['name' => ['from' => 'Opening hours', 'to' => 'Mine']], $draft->revision);
+
+    expect($draft->savedBy?->name)->toBe('Ada Author')
+        ->and(fn (): mixed => PublishPageDraftAction::run($this->page, $this->author, $draft->revision))->toThrow(AuthorizationException::class)
+        ->and($this->desk->liveRows($this->page))->toBe($before);
+
+    DiscardPageDraftAction::run($this->page, $this->author, $draft->revision);
+    expect(PageDraft::of($this->page))->toBeNull();
 });
 
 it('refuses somebody of another site', function (): void {

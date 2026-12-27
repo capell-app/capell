@@ -124,7 +124,7 @@ function whatDecidesTheQuestion(Page $page, Testable ...$editors): string
         'locks' => ContentLock::query()->toBase()->get(['model_id', 'user_id'])->map(fn (object $lock): array => (array) $lock)->all(),
         'signedIn' => Auth::id(),
         'editors' => array_map(fn (Testable $editor): array => collect([
-            'recordKeyOpen', 'workspaceOpen', 'pageVersionOpen', 'refusedByCopy', 'autosaveIsStale', 'notSavedBecauseOf', 'newerSaveBy', 'newerOwnSaveAt',
+            'recordKeyOpen', 'workspaceOpen', 'pageVersionOpen', 'refusedByCopy', 'notSavedBecauseOf', 'newerSaveBy', 'newerOwnSaveAt',
         ])->mapWithKeys(fn (string $property): array => [$property => $editor->get($property)])->all(), $editors),
     ];
 
@@ -242,7 +242,7 @@ it('does not take a save of the staged copy for one of the page, or the other wa
 
     $copy->set('data.name', 'Saved in the copy')->call('save')->assertHasNoErrors();
     $live->set('data.name', 'My live words');
-    openRecord($page)->assertSet('autosaveIsStale', false)->assertSet('data.name', 'My live words');
+    KeptPageForms::reopen(EditPage::class, $page)->assertNotNotified(__('capell-admin::scratch_drafts.restored_older'))->assertSet('data.name', 'My live words');
     $live->call('saveAndPublish')->assertHasNoErrors()->assertSet('newerOwnSaveAt', null);
 
     expect(storedName($page))->toBe('My live words');
@@ -279,7 +279,7 @@ it('still notices when publishing a workspace changed the page, on the page and 
     }
 });
 
-it('keeps the words and the block photo of a staged copy with "Keep mine"', function (): void {
+it('keeps the words and the block photo of a staged copy with Restore', function (): void {
     $page = pageToStage(ContentStructure::Blocks, [['type' => 'content', 'data' => ['content' => '<p>First</p>']]]);
     $copy = StagedCopies::of($page);
     $photos = function (Testable $editor): array {
@@ -299,8 +299,7 @@ it('keeps the words and the block photo of a staged copy with "Keep mine"', func
     openRecord($copy)->set('data.name', 'From another tab')->call('save')->assertHasNoErrors();
     $first->set('data.name', 'Mine');
 
-    $reopened = openRecord($copy)->assertSet('autosaveIsStale', true)->callAction('resolveStaleAutosave')
-        ->assertSet('autosaveIsStale', false)
+    $reopened = KeptPageForms::reopen(EditPage::class, $copy)
         ->assertSet('data.name', 'Mine');
     expect($photos($reopened))->toBe($photos($first));
 
@@ -309,7 +308,7 @@ it('keeps the words and the block photo of a staged copy with "Keep mine"', func
         ->and($photos(openRecord($copy)))->toBe($photos($first));
 });
 
-it('asks before words that a staged copy refused replace what a colleague saved in it', function (string $way, bool $isStillEdited, bool $noticesRefusal): void {
+it('warns before words that a staged copy refused replace what a colleague saved in it', function (string $way, bool $isStillEdited, bool $noticesRefusal): void {
     $page = pageToStage();
     $copy = StagedCopies::of($page);
     app()->instance('capell.workspace.page-draft-handler', new StagedCopies($noticesRefusal));
@@ -339,15 +338,7 @@ it('asks before words that a staged copy refused replace what a colleague saved 
     expect(storedName($copy))->toBe('Saved in the copy', whatDecidesTheQuestion($page, $live));
     ContentLock::query()->delete();
 
-    $reloaded = openRecord($page);
-    expect($reloaded->get('autosaveIsStale'))->toBeTrue(whatDecidesTheQuestion($page, $live, $reloaded));
-    $reloaded->assertSet('defaultAction', 'resolveStaleAutosave');
-    $way === 'submitPageForReview' ? $reloaded->assertActionDisabled($way) : stageOneWay($reloaded, $way);
-    expect(storedName($copy))->toBe('Saved in the copy');
-
-    $reloaded->mountAction('resolveStaleAutosave')->assertMountedActionModalSee('copy of this page that is waiting in a workspace');
-    $reloaded->callMountedAction()->assertSet('autosaveIsStale', false)->assertSet('data.name', 'From the live page');
-    $way === 'submitPageForReview' && $reloaded->assertActionEnabled($way);
+    $reloaded = KeptPageForms::reopen(EditPage::class, $page)->assertNotified(__('capell-admin::scratch_drafts.restored_older'))->assertSet('data.name', 'From the live page');
     // These copies cannot take the form from the review button, which loaded the page's own translations first.
     stageOneWay($reloaded, $way === 'submitPageForReview' ? 'saveAsDraftWithLocation' : $way);
     expect(storedName($copy))->toBe('From the live page')
@@ -359,7 +350,7 @@ it('asks before words that a staged copy refused replace what a colleague saved 
     'for review, with a package that notices' => ['submitPageForReview', true, true],
 ]);
 
-it('goes on asking about the copy when the words are typed on after a reload', function (): void {
+it('goes on warning about the copy when the words are typed on after a reload', function (): void {
     $page = pageToStage();
     $copy = StagedCopies::of($page);
     $colleague = test()->createUserWithRole('super_admin', ['name' => 'Sam']);
@@ -371,13 +362,13 @@ it('goes on asking about the copy when the words are typed on after a reload', f
     test()->actingAs($person);
     stageOneWay($live->set('data.name', 'From the live page'), 'saveAsDraftWithLocation');
 
-    openRecord($page)->assertSet('autosaveIsStale', false)->assertSet('data.name', 'From the live page')
+    KeptPageForms::reopen(EditPage::class, $page)->assertNotNotified(__('capell-admin::scratch_drafts.restored_older'))->assertSet('data.name', 'From the live page')
         ->set('data.name', 'Typed on')->call('autosave');
     test()->actingAs($colleague);
     $theirs->set('data.name', 'Saved in the copy')->call('save')->assertHasNoErrors();
     test()->actingAs($person);
 
-    openRecord($page)->assertSet('autosaveIsStale', true);
+    KeptPageForms::reopen(EditPage::class, $page)->assertNotified(__('capell-admin::scratch_drafts.restored_older'));
 });
 
 it('opens the page the words are on from the message that a staged copy refused them', function (): void {

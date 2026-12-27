@@ -31,7 +31,7 @@
     @endif
 
     {{-- Goes live / schedule reveal (hidden once live, and once expired from people who may not schedule it again) --}}
-    @if (! $view->isLive() && (! $view->isExpired() || $this->schedulePublishAction->isVisible()))
+    @if (! $isPage && ! $view->isLive() && (! $view->isExpired() || $this->schedulePublishAction->isVisible()))
         <div class="flex items-center gap-2">
             @svg(Heroicon::OutlinedClock->getIconForSize(IconSize::Small), $iconClass, ['aria-hidden' => 'true'])
             <span class="{{ $labelClass }}">
@@ -62,7 +62,7 @@
 
     {{-- Unpublishes on: only when a real date is set. Without one, managers schedule it from the
          footer menu, so the panel never shows a "Never" placeholder row. --}}
-    @if (($view->isLive() || $view->isScheduled()) && $view->hasScheduledUnpublish() && $view->expiresAt !== null)
+    @if (! $isPage && ($view->isLive() || $view->isScheduled()) && $view->hasScheduledUnpublish() && $view->expiresAt !== null)
         <div class="flex items-center gap-2">
             @svg(Heroicon::OutlinedCalendarDays->getIconForSize(IconSize::Small), $iconClass, ['aria-hidden' => 'true'])
             <span class="{{ $labelClass }}">
@@ -83,7 +83,7 @@
     @endif
 
     {{-- Expired notice --}}
-    @if ($view->isExpired() && $view->expiresAt !== null)
+    @if (! $isPage && $view->isExpired() && $view->expiresAt !== null)
         <div class="flex items-center gap-2">
             @svg(Heroicon::OutlinedExclamationTriangle->getIconForSize(IconSize::Small), 'text-danger-500 dark:text-danger-400 h-4 w-4 shrink-0', ['aria-hidden' => 'true'])
             <span class="{{ $labelClass }}">

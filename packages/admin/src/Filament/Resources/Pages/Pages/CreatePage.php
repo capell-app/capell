@@ -13,6 +13,7 @@ use Capell\Admin\Data\Configurators\ConfiguratorContextData;
 use Capell\Admin\Data\Pages\PageAuthoringInputData;
 use Capell\Admin\Enums\ConfiguratorTypeEnum;
 use Capell\Admin\Enums\ResourceEnum;
+use Capell\Admin\Enums\SaveButtonEnum;
 use Capell\Admin\Filament\Components\Forms\Page\TranslationsRepeater;
 use Capell\Admin\Filament\Concerns\HasConfigurableFormActionPosition;
 use Capell\Admin\Filament\Concerns\KeepsImagesInDrafts;
@@ -77,6 +78,8 @@ class CreatePage extends CreateRecord implements HasPageResource
 
     /** A host's panel need not ask before somebody leaves with unsaved words; the page editor always does. */
     protected ?bool $hasUnsavedDataChangesAlert = true;
+
+    protected static bool $canCreateAnother = false;
 
     protected bool $createdAsDraft = false;
 
@@ -242,7 +245,6 @@ class CreatePage extends CreateRecord implements HasPageResource
         return [
             $this->getCreateFormAction(),
             $this->getCreateAsDraftFormAction(),
-            $this->getCreateAnotherFormAction(),
             $this->getCancelFormAction(),
         ];
     }
@@ -257,7 +259,6 @@ class CreatePage extends CreateRecord implements HasPageResource
                     $this->create();
                 }),
             $this->getCreateAsDraftFormAction(),
-            $this->getCreateAnotherFormAction(),
             $this->getCancelFormAction(),
         ];
     }
@@ -265,10 +266,8 @@ class CreatePage extends CreateRecord implements HasPageResource
     protected function getCreateAsDraftFormAction(): Action
     {
         return Action::make('createAsDraft')
-            ->label(__('capell-admin::button.save_as_draft'))
-            ->tooltip(__('capell-admin::button.save_as_draft_tooltip'))
-            ->icon('heroicon-o-document-text')
-            ->color('gray')
+            ->label(SaveButtonEnum::SaveDraft->getLabel())
+            ->color(fn (): string => $this->newPageNeedsReview() ? 'primary' : 'gray')
             ->action('createAsDraft');
     }
 
@@ -276,7 +275,7 @@ class CreatePage extends CreateRecord implements HasPageResource
     protected function getCreateFormAction(): Action
     {
         return parent::getCreateFormAction()
-            ->label(__('capell-admin::button.save_and_publish'))
+            ->label(SaveButtonEnum::Publish->getLabel())
             ->hidden(fn (): bool => $this->newPageNeedsReview());
     }
 
@@ -309,7 +308,7 @@ class CreatePage extends CreateRecord implements HasPageResource
     protected function getCreatedNotificationTitle(): ?string
     {
         if ($this->createdAsDraft) {
-            return __('capell-admin::message.saved_as_draft');
+            return __('capell-admin::page_saving.draft_saved');
         }
 
         return parent::getCreatedNotificationTitle();
