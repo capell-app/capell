@@ -12,7 +12,7 @@ const view = readFileSync(
 const attribute = (name) => view.match(new RegExp(`\\s${name}="([^"]*)"`))[1]
 
 /** Runs the view's own script against a stand-in page, and counts the autosaves it asks for. */
-const editor = (t, { framed = false } = {}) => {
+const editor = (t, { framed = false, form = { text: 'Published' } } = {}) => {
     t.mock.timers.enable({ apis: ['setTimeout'] })
 
     const listeners = {}
@@ -23,7 +23,7 @@ const editor = (t, { framed = false } = {}) => {
     }
     const watchers = {}
     const closed = []
-    let answered
+    let answered, sent, finished
     globalThis.window = {
         dispatchEvent: (event) => {
             assert.equal(event.type, 'close-notification')
@@ -31,7 +31,12 @@ const editor = (t, { framed = false } = {}) => {
         },
         Livewire: {
             interceptMessage(callback) {
-                callback({ onSuccess: (listener) => (answered = listener) })
+                callback({
+                    message: { component: { id: 'editor' } },
+                    onSend: (listener) => (sent = listener),
+                    onSuccess: (listener) => (answered = listener),
+                    onFinish: (listener) => (finished = listener),
+                })
 
                 return () => (answered = null)
             },
@@ -39,9 +44,10 @@ const editor = (t, { framed = false } = {}) => {
     }
     const $wire = {
         id: 'editor',
-        data: { text: 'Published' },
+        data: structuredClone(form),
+        autosavedAt: null,
         saves: 0,
-        __instance: { canonical: { data: { text: 'Published' } } },
+        __instance: { canonical: { data: structuredClone(form) } },
         autosave() {
             this.saves++
 
@@ -69,6 +75,8 @@ const editor = (t, { framed = false } = {}) => {
         $wire,
         state,
         closed,
+        send: () => sent(),
+        finish: () => finished(),
         answer: () => answered?.({ onRender: (callback) => callback() }),
         published(words, id) {
             const earlier = $wire.publishedMessageId ?? null
@@ -76,6 +84,24 @@ const editor = (t, { framed = false } = {}) => {
             $wire.publishedMessageId = id
             watchers.publishedMessageId(id, earlier)
             run(attribute('x-on:page-editor-saved.window'))
+            run(attribute('x-on:page-editor-save-acknowledged.window'))
+        },
+        /** Only the dates changed: the page is said to be saved, and its form was not. */
+        datesChanged: () => run(attribute('x-on:page-editor-saved.window')),
+        /** The server answers with a form it changed itself, such as a picture that a button took out. */
+        changedByServer(data) {
+            $wire.__instance.canonical.data = data
+            $wire.data = structuredClone(data)
+            watchers.data()
+        },
+        /** The server kept the form as it was sent, together with something else. */
+        keptByServer(data) {
+            $wire.__instance.canonical.data = data
+            $wire.autosavedAt = '2026-12-27T03:00:00+00:00'
+        },
+        set(data) {
+            $wire.data = data
+            watchers.data()
         },
         notKept: (value) => {
             $wire.wordsAreNotKept = value
@@ -87,7 +113,7 @@ const editor = (t, { framed = false } = {}) => {
         },
         free: () => run(attribute('x-on:content-lock-free.window')),
         fire: (name, inside = '.fi-fo-rich-editor') =>
-            listeners[name]({
+            listeners[name]?.({
                 target: {
                     closest: (selector) => selector.includes(inside),
                 },
@@ -169,11 +195,132 @@ test('a dialog or the publish menu saves nothing', (t) => {
 
     for (const name of ['input', 'change', 'click', 'keydown']) {
         page.fire(name, '.fi-modal')
-        page.change(`Changed by ${name}`)
         page.wait()
     }
 
     assert.equal(page.$wire.saves, 0)
+})
+
+test('a picture chosen in a dialog is kept once it is in the form', (t) => {
+    const page = editor(t)
+    page.fire('click', '.fi-modal')
+    page.changedByServer({ text: 'Published', image: 'harbour.jpg' })
+    page.wait()
+    assert.equal(page.$wire.saves, 1)
+})
+
+test('another choice, a removed tag and a removed picture are kept without any typing', (t) => {
+    const form = { text: 'Published', author: 1, tags: ['a', 'b'], image: 'a' }
+
+    for (const [name, change] of Object.entries({
+        'another choice': { author: 2 },
+        'a removed tag': { tags: ['a'] },
+        'the last tag removed': { tags: [] },
+        'a cleared choice': { author: null },
+    })) {
+        const page = editor(t, { form })
+        page.set({ ...form, ...change })
+        assert.equal(page.state.isNewer, true, name)
+        page.wait()
+        assert.equal(page.$wire.saves, 1, name)
+        t.mock.timers.reset()
+    }
+
+    const page = editor(t, { form })
+    page.changedByServer({ ...form, image: null })
+    assert.equal(page.state.isNewer, true)
+    page.wait()
+    assert.equal(page.$wire.saves, 1)
+})
+
+test('a change that is taken back before it was kept leaves nothing to keep or preview', (t) => {
+    const page = editor(t, { form: { tags: ['a'] } })
+    page.set({ tags: [] })
+    page.set({ tags: ['a'] })
+    assert.equal(page.state.isNewer, false)
+    page.wait()
+    assert.equal(page.$wire.saves, 0)
+})
+
+test('what the server kept already is not sent again', (t) => {
+    const page = editor(t, { form: { parent: 1 } })
+    page.set({ parent: 2 })
+    page.keptByServer({ parent: 2 })
+    page.wait()
+    assert.equal(page.$wire.saves, 0)
+
+    page.set({ parent: 1 })
+    page.wait()
+    assert.equal(page.$wire.saves, 1)
+})
+
+test('a change that was saved before it was kept does not become a draft', (t) => {
+    const page = editor(t, { form: { tags: ['a'] } })
+    page.set({ tags: [] })
+    page.published({ tags: [] }, 'first')
+    assert.equal(page.state.isNewer, false)
+    page.wait()
+    assert.equal(page.$wire.saves, 0)
+})
+
+test('a save that takes long does not leave what it saved as a draft', (t) => {
+    const page = editor(t, { form: { tags: ['a'] } })
+    page.set({ tags: [] })
+    page.send()
+    page.wait()
+    page.wait()
+    assert.equal(page.$wire.saves, 0)
+
+    page.published({ tags: [] }, 'first')
+    page.finish()
+    page.wait()
+    assert.equal(page.$wire.saves, 0)
+
+    // Changed while it was saved: that is kept once the answer is there.
+    page.send()
+    page.set({ tags: ['b'] })
+    page.published({ tags: [] }, 'second')
+    page.wait()
+    page.finish()
+    page.wait()
+    assert.equal(page.$wire.saves, 1)
+})
+
+test('new dates do not make an unsaved change look saved', (t) => {
+    const page = editor(t, { form: { image: 'a' } })
+    page.changedByServer({ image: null })
+    page.datesChanged()
+    assert.equal(page.state.isNewer, true)
+    page.wait()
+    assert.equal(page.$wire.saves, 1)
+})
+
+test('an open tab, a picture box that is open and empty settings are no change', (t) => {
+    const text = (attrs, content = []) => ({
+        type: 'doc',
+        content: [{ type: 'image', attrs }, ...content],
+    })
+    const form = { activeTab: 1, content: text({ src: 'a', id: 'b' }) }
+    const page = editor(t, { form })
+    page.set({
+        activeTab: 2,
+        image_source_choosing: true,
+        content: text({ id: 'b', src: 'a', width: null }),
+    })
+    assert.equal(page.state.isNewer, false)
+    page.wait()
+    assert.equal(page.$wire.saves, 0)
+})
+
+test('blocks in another order are a change', (t) => {
+    const [a, b] = [
+        { type: 'text', data: { text: 'A' } },
+        { type: 'text', data: { text: 'B' } },
+    ]
+    const page = editor(t, { form: { blocks: { a, b } } })
+    page.set({ blocks: { b, a } })
+    page.wait()
+    assert.equal(page.$wire.saves, 1)
 })
 
 test('text typed in the TinyMCE frame saves the draft, and text from the server does not', (t) => {
