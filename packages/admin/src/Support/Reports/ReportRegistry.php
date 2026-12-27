@@ -38,10 +38,10 @@ final class ReportRegistry extends AbstractKeyedRegistry
     {
         return collect($this->allItems())
             ->sortBy([
-                fn (ReportDefinitionData $report): string => $report->package,
-                fn (ReportDefinitionData $report): string => $report->category,
-                fn (ReportDefinitionData $report): int => $report->navigationSort,
-                fn (ReportDefinitionData $report): string => $report->resolvedLabel(),
+                fn (ReportDefinitionData $first, ReportDefinitionData $second): int => $first->package <=> $second->package,
+                fn (ReportDefinitionData $first, ReportDefinitionData $second): int => $first->category <=> $second->category,
+                fn (ReportDefinitionData $first, ReportDefinitionData $second): int => $first->navigationSort <=> $second->navigationSort,
+                fn (ReportDefinitionData $first, ReportDefinitionData $second): int => $first->resolvedLabel() <=> $second->resolvedLabel(),
             ])
             ->all();
     }

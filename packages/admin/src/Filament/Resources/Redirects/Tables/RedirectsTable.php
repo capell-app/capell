@@ -22,7 +22,9 @@ use Capell\Admin\Support\Redirects\RedirectHealthRequestCache;
 use Capell\Admin\Support\Redirects\RedirectSourceUrl;
 use Capell\Core\Enums\RedirectStatusCodeEnum;
 use Capell\Core\Models\Language;
+use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
+use Capell\Core\Models\RedirectHealthSnapshot;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Filament\Actions\Action;
@@ -37,6 +39,9 @@ use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Gate;
 
 class RedirectsTable implements TableConfigurator
@@ -46,7 +51,15 @@ class RedirectsTable implements TableConfigurator
         return ListKit::collapsibleFilters($table)
             ->filtersFormSchema(ListKit::fewFilters(...))
             ->modifyQueryUsing(
-                fn (Builder $query): Builder => $query->with(['language', 'site.defaultDomain', 'siteDomain', 'pageable', 'redirectHealthSnapshot']),
+                fn (Builder $query): Builder => $query->with([
+                    'language',
+                    'site.defaultDomain',
+                    'siteDomain',
+                    'pageable' => fn (Relation $relation): Relation => $relation instanceof MorphTo
+                        ? $relation->morphWith([Page::class => ['site', 'blueprint.roleRestrictions']])
+                        : $relation,
+                    'redirectHealthSnapshot',
+                ]),
             )
             ->defaultSort('created_at', 'desc')
             ->columns(static::getTableColumns())
@@ -150,8 +163,9 @@ class RedirectsTable implements TableConfigurator
                 ->searchable()
                 ->size('sm')
                 ->wrap()
-                ->description(fn (PageUrl $record): ?string => self::targetDescription($record))
-                ->placeholder(__('capell-admin::generic.auto_resolved')),
+                // A column without a value shows no description, so the page would stay unnamed.
+                ->state(fn (PageUrl $record): string => filled($record->target_url) ? $record->target_url : (string) __('capell-admin::generic.auto_resolved'))
+                ->description(fn (PageUrl $record): ?string => self::targetDescription($record)),
             TextColumn::make('status_code')
                 ->label(__('capell-admin::table.status_code'))
                 ->badge()
@@ -221,11 +235,11 @@ class RedirectsTable implements TableConfigurator
     {
         $redirectHealth = self::redirectHealthFor($record);
 
-        if (! is_object($redirectHealth) || ! property_exists($redirectHealth, 'has_chain')) {
+        if (! $redirectHealth instanceof RedirectHealthSnapshot) {
             return __('capell-admin::table.chain_warning_unknown');
         }
 
-        return $redirectHealth->has_chain === true
+        return $redirectHealth->has_chain
             ? __('capell-admin::table.chain_warning_detected')
             : __('capell-admin::table.chain_warning_none');
     }
@@ -253,15 +267,18 @@ class RedirectsTable implements TableConfigurator
         return $language instanceof Language && LanguageResource::canEdit($language);
     }
 
+    /** The page's name, by the same access check as the page. */
     private static function targetDescription(PageUrl $record): ?string
     {
         $pageable = $record->getRelationValue('pageable');
 
-        if (! is_object($pageable) || ! property_exists($pageable, 'name')) {
+        if (! $pageable instanceof Model || ! Gate::allows('view', $pageable)) {
             return null;
         }
 
-        return is_string($pageable->name) ? $pageable->name : null;
+        $name = $pageable->getAttribute('name');
+
+        return is_string($name) && $name !== '' ? $name : null;
     }
 
     private static function redirectHealthFor(PageUrl $record): ?object

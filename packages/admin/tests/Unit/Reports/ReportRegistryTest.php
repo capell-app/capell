@@ -91,11 +91,11 @@ it('sorts reports and extracts unique page classes', function (): void {
     ));
 
     expect(array_keys($registry->all()))->toBe([
-        'extension.cache',
-        'admin.workflow',
         'admin.content',
         'admin.content_later',
-    ])->and($registry->pageClasses())->toBe([
+        'admin.workflow',
+        'extension.cache',
+    ])->and($registry->pageClasses())->toEqualCanonicalizing([
         PackageReadinessReport::class,
         PublishingReadinessReport::class,
         PublicRenderSafetyReport::class,

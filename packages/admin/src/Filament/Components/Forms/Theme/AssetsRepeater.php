@@ -30,7 +30,7 @@ class AssetsRepeater extends Repeater
                         ->all(),
                 );
             })
-            ->mutateDehydratedStateUsing(fn (array $state): array => collect($state)->pluck('file')->toArray())
+            ->mutateDehydratedStateUsing(fn (?array $state): array => collect($state)->pluck('file')->toArray())
             ->simple(
                 TextInput::make(name: 'file')
                     ->label(__('capell-admin::form.file'))
