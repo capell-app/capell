@@ -82,7 +82,7 @@ it('renders without errors for editor role', function (): void {
     $user->assignRole(config('capell.roles.editor', 'editor'));
     $this->actingAs($user);
 
-    Livewire::test(MyWorkQueueFilamentWidget::class)->assertOk();
+    Livewire::test(MyWorkQueueFilamentWidget::class)->assertOk()->assertSee('Draft page');
 });
 
 it('filters queue items by the selected dashboard date range', function (): void {

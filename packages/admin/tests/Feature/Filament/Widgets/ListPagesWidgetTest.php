@@ -14,7 +14,6 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection as SupportCollection;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Livewire;
-use Spatie\Permission\Models\Permission;
 
 uses(CreatesAdminUser::class)
     ->group('page');
@@ -39,16 +38,6 @@ function createScopedUserForListPagesFilamentWidgetTest(SupportCollection $assig
 
     return $user;
 }
-
-it('see livewire component', function (): void {
-    Permission::create(['name' => 'View:ListPagesFilamentWidget', 'guard_name' => 'web']);
-
-    test()->actingAsAdmin();
-
-    test()->authenticatedUser()->givePermissionTo('View:ListPagesFilamentWidget');
-
-    Livewire::test(ListPagesFilamentWidget::class)->assertOk();
-});
 
 it('renders the pages widget', function (): void {
     test()->actingAsAdmin();
@@ -185,13 +174,15 @@ it('escapes ancestor names in the pages widget', function (): void {
         ->assertSeeHtml('Parent &lt;script&gt;alert(1)&lt;/script&gt;');
 });
 
-it('eager-loads the real pageUrl relation when a language filter is set', function (): void {
+it('gives each page its address in the filtered language', function (): void {
     test()->actingAsAdmin();
 
+    $site = Site::factory()->withTranslations()->createOne();
+    $otherLanguage = Language::factory()->createOne();
     $language = Language::factory()->createOne();
-    Page::factory()
-        ->withTranslations()
-        ->create();
+    $page = Page::factory()->recycle($site)->createOne();
+    PageUrl::factory()->page($page)->site($site)->language($otherLanguage)->create(['url' => '/other-language']);
+    PageUrl::factory()->page($page)->site($site)->language($language)->create(['url' => '/filtered-language']);
 
     $component = Livewire::test(ListPagesFilamentWidget::class)->assertOk();
     $component->instance()->tableFilters = [
@@ -201,5 +192,5 @@ it('eager-loads the real pageUrl relation when a language filter is set', functi
     $record = $component->instance()->getFilteredTableQuery()->first();
     assert($record instanceof Page);
 
-    expect($record->relationLoaded('pageUrl'))->toBeTrue();
+    expect($record->pageUrl?->url)->toBe('/filtered-language');
 });

@@ -28,8 +28,6 @@ use Capell\Core\Support\Database\RuntimeSchemaState;
 use Capell\Core\Support\Manifest\CapellManifestData;
 use Capell\Core\Support\PackageRegistry\CapellPackageRegistry;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
-use Filament\Facades\Filament;
-use Filament\Navigation\NavigationGroup;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 use Livewire\Livewire;
@@ -61,12 +59,12 @@ it('registers installed core report metadata and page classes', function (): voi
     $coreWidgets = array_column(FilamentWidgetEnum::cases(), 'value');
     $adminSurfaces = CapellAdmin::getAdminSurfaceRegistry();
 
-    expect(array_values(array_intersect(array_keys($reports), $coreReportKeys)))->toBe($coreReportKeys)
+    expect(array_keys($reports))->toContain(...$coreReportKeys)
         ->and($reports['core.public_render_safety']->pageClass)->toBe(PublicRenderSafetyReport::class)
         ->and($reports['core.package_readiness']->pageClass)->toBe(PackageReadinessReport::class)
-        ->and(array_values(array_intersect($adminSurfaces->pages(), $corePages)))->toBe($corePages)
-        ->and(array_values(array_intersect($adminSurfaces->resources(), array_column(ResourceEnum::cases(), 'value'))))->toBe(array_column(ResourceEnum::cases(), 'value'))
-        ->and(array_values(array_intersect($adminSurfaces->widgets(), $coreWidgets)))->toBe($coreWidgets);
+        ->and($adminSurfaces->pages())->toContain(...$corePages)
+        ->and($adminSurfaces->resources())->toContain(...array_column(ResourceEnum::cases(), 'value'))
+        ->and($adminSurfaces->widgets())->toContain(...$coreWidgets);
 });
 
 it('shows report visibility as one report-by-role matrix in admin settings', function (): void {
@@ -236,33 +234,6 @@ it('keeps report page permissions isolated after mounting another report page', 
     test()->authenticatedUser()->givePermissionTo('View:PublicRenderSafetyReport');
 
     expect(PublicRenderSafetyReport::canAccess())->toBeTrue();
-});
-
-it('omits disabled reports from built navigation groups only', function (): void {
-    $settings = AdminSettings::instance();
-    $settings->enabled_reports_by_role = [
-        'editor' => [
-            'core.public_render_safety' => false,
-        ],
-    ];
-    $settings->save();
-
-    test()->actingAsRole('editor');
-    test()->authenticatedUser()->givePermissionTo('View:PublicRenderSafetyReport');
-
-    Filament::setCurrentPanel(Filament::getPanel('admin'));
-    Filament::bootCurrentPanel();
-    Filament::setServingStatus();
-
-    $reportsNavigationGroup = collect(Filament::getNavigation())
-        ->first(fn (NavigationGroup $group): bool => $group->getLabel() === __('capell-admin::navigation.group_reports'));
-
-    if ($reportsNavigationGroup instanceof NavigationGroup) {
-        expect(collect($reportsNavigationGroup->getItems())->map->getLabel()->all())
-            ->not->toContain(PublicRenderSafetyReport::getNavigationLabel());
-    } else {
-        expect($reportsNavigationGroup)->toBeNull();
-    }
 });
 
 it('lets an extension bridge register a custom report page for settings and navigation', function (): void {

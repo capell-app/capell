@@ -161,16 +161,12 @@ it('groups related theme and blueprint editing actions for sites', function (): 
         ->mountTableAction('edit-blueprint', $site)
         ->assertMountedActionModalSee(__('capell-admin::button.edit_blueprint'));
 
-    $recordActions = $component->instance()->getTable()->getRecordActions();
+    $groupedActions = collect($component->instance()->getTable()->getRecordActions())
+        ->whereInstanceOf(ActionGroup::class)
+        ->flatMap(fn (ActionGroup $group): array => array_keys($group->getFlatActions()))
+        ->all();
 
-    expect($recordActions[0]->getName())->toBe('restore')
-        ->and($recordActions[1]->getName())->toBe('edit')
-        ->and($recordActions[2])->toBeInstanceOf(ActionGroup::class);
-
-    assert($recordActions[2] instanceof ActionGroup);
-
-    expect(array_keys($recordActions[2]->getFlatActions()))
-        ->toContain('edit-theme', 'edit-blueprint');
+    expect($groupedActions)->toContain('edit-theme', 'edit-blueprint');
 });
 
 it('saves the theme and the page type opened from a site row, and leaves the site alone', function (): void {

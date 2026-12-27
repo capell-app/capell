@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 use Capell\Admin\Providers\AdminServiceProvider;
 use Capell\Core\Facades\CapellCore;
+use Capell\Core\Models\Language;
+use Capell\Core\Models\Page;
+use Capell\Core\Models\Site;
 
 it('admin package does not have frontend scope', function (): void {
     $package = CapellCore::getPackage(AdminServiceProvider::$packageName);
@@ -37,10 +40,12 @@ it('requires the Spatie media library Filament plugin', function (): void {
 });
 
 it('registers the optional default page creation action bridge', function (): void {
-    expect(app()->bound('capell.admin.create-default-pages-action'))->toBeTrue();
-    $action = resolve('capell.admin.create-default-pages-action');
+    $site = Site::factory()->createOne();
+    Language::factory()->createOne();
 
-    expect(is_callable($action))->toBeTrue();
+    resolve('capell.admin.create-default-pages-action')($site);
+
+    expect(Page::query()->where('site_id', $site->id)->exists())->toBeTrue();
 });
 
 it('declares the admin setup lifecycle command in the Capell manifest', function (): void {
