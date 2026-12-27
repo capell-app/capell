@@ -34,11 +34,13 @@ final class ApplicationInstallation
     /** @var list<Closure(): void> */
     private array $waiting = [];
 
+    private bool $registeredHere = false;
+
     public function __construct(private readonly Application $app, private readonly ?string $composerRoot = null) {}
 
     public function isInstalled(): bool
     {
-        return ($this->record()['installed'] ?? true) || InstallMode::isEmbedded();
+        return $this->registeredHere || ($this->record()['installed'] ?? true) || InstallMode::isEmbedded();
     }
 
     /**
@@ -65,6 +67,14 @@ final class ApplicationInstallation
         if ($recorded === false || ($recorded === null && $this->isApplicationItself())) {
             $this->write(true);
         }
+
+        $this->runWaiting();
+    }
+
+    /** Registers what is held back in this process only: a command of Capell's own needs it, installed or not. */
+    public function runWaiting(): void
+    {
+        $this->registeredHere = true;
 
         if ($this->waiting === []) {
             return;

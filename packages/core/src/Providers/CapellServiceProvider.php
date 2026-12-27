@@ -825,6 +825,13 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
             resolve(ApplicationInstallation::class)->checkDatabase();
         });
 
+        // The install begins the installation itself, once it knows which panel it goes into.
+        Event::listen(CommandStarting::class, static function (CommandStarting $event): void {
+            if (str_starts_with($event->command, 'capell:') && $event->command !== 'capell:install') {
+                resolve(ApplicationInstallation::class)->runWaiting();
+            }
+        });
+
         if (! $this->app->runningInConsole()) {
             $this->app->terminating(static function (): void {
                 resolve(ApplicationInstallation::class)->checkAgain();

@@ -10,22 +10,29 @@ use Acme\HostPanel\Models\Shop\Product;
 use Acme\HostPanel\Policies\Shop\ProductPolicy;
 use Capell\Admin\Providers\Filament\AdminPanelProvider;
 use Capell\Admin\Tests\AdminTestCase;
+use Capell\Core\Data\VendorAssetData;
+use Capell\Core\Enums\VendorAssetEnum;
+use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\Page;
 use Capell\Core\Support\Install\ApplicationInstallation;
 use Capell\Frontend\Providers\FrontendServiceProvider;
 use Capell\Tests\Fixtures\Models\User;
+use Illuminate\Console\Events\CommandStarting;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use MichalOravec\PaginateRoute\PaginateRouteServiceProvider;
 use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\Console\Input\ArrayInput;
+use Symfony\Component\Console\Output\NullOutput;
 
 /**
  * An application with its own panel, people, roles and policies: with Capell only required by Composer, and
@@ -112,6 +119,23 @@ final class ApplicationBeforeInstallTest extends AdminTestCase
         $this->assertTrue(Route::has('capell.admin.preview-page'));
         // The next process finds the installation too.
         $this->assertTrue(new ApplicationInstallation($this->app)->isInstalled());
+    }
+
+    public function test_a_command_of_capell_has_what_it_needs_before_an_installation(): void
+    {
+        $stylesheets = static fn (): bool => CapellCore::getVendorAssetsForType(VendorAssetEnum::TailwindImport)
+            ->contains(static fn (VendorAssetData $asset): bool => $asset->value === 'resources/css/capell-frontend.css');
+        $this->assertFalse($stylesheets());
+
+        Event::dispatch(new CommandStarting('migrate', new ArrayInput([]), new NullOutput));
+        Event::dispatch(new CommandStarting('capell:install', new ArrayInput([]), new NullOutput));
+        $this->assertFalse($stylesheets());
+
+        Event::dispatch(new CommandStarting('capell:frontend-tailwind-assets', new ArrayInput([]), new NullOutput));
+        $this->assertTrue($stylesheets());
+        $this->assertSame('page', (new Page)->getMorphClass());
+        // The application still counts as not installed in every other process.
+        $this->assertFalse(new ApplicationInstallation($this->app)->isInstalled());
     }
 
     #[DataProvider('installedApplications')]

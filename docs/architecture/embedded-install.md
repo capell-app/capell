@@ -247,7 +247,7 @@ The rest of the option's contract:
 
 ### Before the install
 
-An application that has only required Capell with Composer keeps its own type names, policies, routes and scheduled tasks. `ApplicationInstallation` says whether Capell is installed, and `whenInstalled()` holds the application-wide registrations back until an install begins (`InstallStepExecutor` calls `begin()`).
+An application that has only required Capell with Composer keeps its own type names, policies, routes and scheduled tasks. `ApplicationInstallation` says whether Capell is installed, and `whenInstalled()` holds the application-wide registrations back until an install begins (`InstallStepExecutor` calls `begin()`). Any other `capell:` command registers them for its own process only, so it works before an install and records nothing.
 
 - Providers read the answer from `storage/framework/cache/capell-installation.json`. They never ask the database while they boot, so build steps go on working without one.
 - `package:discover`, which Composer runs after every change, writes the file. It looks for Capell in the application's own `app`, `config`, `database`, `routes` and `bootstrap` files, where an install leaves its panel, migrations and settings.
