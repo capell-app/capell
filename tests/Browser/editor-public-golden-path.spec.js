@@ -222,6 +222,15 @@ test.describe('editor to anonymous golden path', () => {
 
         await diagnostics.step('republish changed content', async () => {
             await adminPage.bringToFront()
+            // Publishing says the same words. While that message is still there, it would pass for the
+            // one of this save, and the next step would begin before the save is answered.
+            await expect(
+                adminPage
+                    .locator('.fi-no-notification')
+                    .getByText('Saved. Visitors see your changes now.', {
+                        exact: true,
+                    }),
+            ).toHaveCount(0, { timeout: 20_000 })
             await adminPage
                 .getByLabel('Page title', { exact: true })
                 .first()
