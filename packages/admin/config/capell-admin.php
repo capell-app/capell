@@ -51,6 +51,12 @@ return [
 
     'domain' => env('CAPELL_ADMIN_DOMAIN'),
 
+    'panel' => [
+        // A command makes the admin panels when it first needs one, which saves memory in every other command. Turn
+        // this on when an application's own panel provider sets up something its jobs or commands rely on.
+        'build_in_every_command' => env('CAPELL_ADMIN_PANEL_IN_EVERY_COMMAND', false),
+    ],
+
     'auto_clear_cache' => env('CAPELL_AUTO_CLEAR_CACHE', true),
 
     'auto_refresh_cache' => env('CAPELL_AUTO_REFRESH_CACHE', false),

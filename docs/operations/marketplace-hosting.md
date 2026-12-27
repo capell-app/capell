@@ -64,6 +64,34 @@ Local automation needs write access to `composer.json`, `composer.lock`, and `ve
 
 With `CAPELL_SERVER_SIDE_TOOLING` unset or false, deleting an extension package from the admin panel fails with the server-side tooling message. This is deliberate: package removal changes the release and must happen in the deployment pipeline or on a host explicitly declared capable of server-side tooling.
 
+### PHP memory
+
+<a id="php-memory"></a>
+
+Every extension you install is loaded by each Artisan command and each admin page, so the memory PHP needs grows with their number:
+
+| Installed                  | PHP `memory_limit` |
+| -------------------------- | ------------------ |
+| Core with a few extensions | 128 MB             |
+| Many extensions            | 256 MB             |
+
+Measured on a new site, without OPcache:
+
+| What runs                                     | Core alone | Core with ten extensions | All extensions |
+| --------------------------------------------- | ---------- | ------------------------ | -------------- |
+| A light Artisan command                       | 80 MB      | 90 MB                    | 119 MB         |
+| A queue job                                   | 81 MB      | 89 MB                    | 124 MB         |
+| A queue job that links to a page of the admin | 92 MB      | 101 MB                   | 157 MB         |
+| A public page                                 | 89 MB      | 98 MB                    | 152 MB         |
+| The dashboard                                 | 94 MB      | 101 MB                   | 151 MB         |
+| The page editor                               | 115 MB     | 122 MB                   | 182 MB         |
+
+Your own code, large pages and pictures come on top. A command makes the admin panel only when something in it asks for the panel, such as the address of an admin page. If code of yours needs the panel from the start of every command, set `CAPELL_ADMIN_PANEL_IN_EVERY_COMMAND=true`; each command then takes more memory, about 35 MB with all extensions.
+
+Raise the limit before you install many extensions: a process that runs out of memory stops with `Allowed memory size of … bytes exhausted`. The web server and the command line often read different `php.ini` files, so set it in both; `php --ini` names the one for the command line. Leave a higher limit, or `-1` for no limit, as it is.
+
+PHP's limit counts for queue workers too. A worker started with `--memory=512`, as described next, needs a `memory_limit` above 512 MB, or `-1`. With a lower one PHP stops the worker in the middle of a job, before `--memory` can stop it between two jobs.
+
 ### Queue worker
 
 <a id="queue-worker"></a>

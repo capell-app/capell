@@ -26,6 +26,7 @@ use Capell\Frontend\Support\Cache\PublicRenderDataCacheDependencyRegistry;
 use Capell\Frontend\Support\Render\PublicRenderDataContributorRegistry;
 use Capell\Frontend\Support\Render\RenderHookRegistry;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Facade;
 use Illuminate\Support\Facades\Schema;
 
 it('checks empty agent presence in one query without admitting another page or site', function (): void {
@@ -177,6 +178,30 @@ it('renders the anonymous page with semantic islands and no authoring bridge', f
         ->not->toContain('private-internal-set-name')->not->toContain('confirmationToken')
         ->and(DB::getQueryLog())->toBe([]);
     DB::disableQueryLog();
+});
+
+it('prepares each page of one run on its own', function (): void {
+    config(['capell-frontend.html_cache' => false, 'capell-frontend.write_html_cache' => false]);
+    $site = Site::factory()->withTranslations(siteDomainData: [
+        'domain' => 'localhost', 'scheme' => 'http', 'path' => null, 'default' => true,
+    ])->create();
+    Page::factory()->site($site)->home()
+        ->withTranslations(data: ['title' => 'Public agent page'], slug: '/')
+        ->create(['meta' => null, 'visible_from' => now()->subDay()]);
+
+    // The hooks are made while the application starts.
+    resolve(RenderHookRegistry::class);
+
+    $preparePage = function (): void {
+        // What the queue does before each job.
+        app()->forgetScopedInstances();
+        Facade::clearResolvedInstances();
+
+        $this->get('/', ['HTTP_HOST' => 'localhost'])->assertOk()->assertSee('data-capell-agent-tools', false);
+    };
+
+    $preparePage();
+    $preparePage();
 });
 
 it('invalidates a referring page when a referenced page is withdrawn', function (): void {

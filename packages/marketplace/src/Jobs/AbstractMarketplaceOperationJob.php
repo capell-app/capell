@@ -62,6 +62,7 @@ use Capell\Marketplace\Models\MarketplaceInstallAttempt;
 use Capell\Marketplace\Support\MarketplaceOperationVocabulary;
 use Capell\Marketplace\Support\MarketplaceWorkerHeartbeat;
 use Carbon\CarbonInterface;
+use Filament\PanelRegistry;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -780,6 +781,10 @@ abstract class AbstractMarketplaceOperationJob implements ShouldBeUnique, Should
 
     private function runWithLock(MarketplaceComposerRunner $composer): void
     {
+        // A worker makes the admin panels when something first asks for them. After Composer that would be from the new
+        // files, inside a process that still runs the old ones, so they are made now.
+        resolve(PanelRegistry::class)->all();
+
         $attempt = MarketplaceInstallAttempt::query()->find($this->installAttemptId);
 
         if (! $attempt instanceof MarketplaceInstallAttempt) {

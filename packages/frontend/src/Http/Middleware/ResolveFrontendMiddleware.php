@@ -17,6 +17,7 @@ use Capell\Frontend\Support\State\FrontendState;
 use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Livewire\Mechanisms\FrontendAssets\FrontendAssets;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -41,6 +42,11 @@ final class ResolveFrontendMiddleware
     {
         $this->localeScope->restore();
         $this->state->reset();
+
+        // Livewire notes for the whole process that its script and styles are written. Each page writes its own.
+        $livewireAssets = resolve(FrontendAssets::class);
+        $livewireAssets->hasRenderedScripts = false;
+        $livewireAssets->hasRenderedStyles = false;
 
         // The site locale must not outlive this request. app()->terminating()
         // is not guaranteed to run — it does not fire under the test kernel, and

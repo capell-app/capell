@@ -271,6 +271,8 @@ composer require <vendor>/<purchased-package>
 php artisan capell:extension-install <vendor>/<purchased-package>
 ```
 
+A site with many extensions needs more memory than PHP's usual 128 MB. Set at least 256 MB first; see [PHP memory](../operations/marketplace-hosting.md#php-memory).
+
 Themes need one further step in Admin: open **Sites**, edit the site, choose the installed theme in the **Theme** field, and save.
 
 The credential expires 30 minutes after it is issued and is stored only as a hash by Capell. A credential issued for a single package installation is also bound to that installation's instance and domain, so it cannot be reused for another site. Composer may retain the supplied credential in its local authentication configuration, so keep that file out of source control and replace the credential when it expires. Never put the token in deployment output, support requests, queue payloads, or application logs.

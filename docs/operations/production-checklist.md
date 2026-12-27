@@ -38,7 +38,7 @@ php artisan capell:frontend-optimizer:status --json
 
 ## Hosting checklist
 
-- Capell supports immutable 128 MB shared-hosting limits by running bounded, resumable install steps. It does not inspect or change PHP's `memory_limit`.
+- PHP's usual `memory_limit` of 128 MB is enough for Core with a few extensions; the installer works in small, resumable steps to stay within it. With many extensions, set 256 MB or more for the web server and for the command line. A queue worker needs a PHP limit above its own `--memory`. See [PHP memory](marketplace-hosting.md#php-memory). Capell does not change the limit.
 - A non-`sync` queue needs a persistent queue worker. Laravel's scheduler is separate and needs `php artisan schedule:run` every minute in production.
 - Keep `storage/` and `bootstrap/cache/` writable by the web and worker users, and know where the host records PHP and web-server errors.
 - Process execution (`proc_open`) is required for local automated Composer and package lifecycle work. Marketplace readiness reports this before confirmation and changes the call to action to deployment/manual instructions when the limitation is deliberate. Do not bypass the check or increase browser timeouts; enable the process API, use a deployment publisher, or apply the recorded commands during deployment. Database backup commands have their own binary checks.

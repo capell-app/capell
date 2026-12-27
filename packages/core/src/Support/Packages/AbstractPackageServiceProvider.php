@@ -126,6 +126,11 @@ abstract class AbstractPackageServiceProvider extends PackageServiceProvider imp
 
     protected function isDiscoveringPackages(): bool
     {
+        // Only a console process has a running command.
+        if (! $this->app->runningInConsole()) {
+            return false;
+        }
+
         $arguments = Request::server('argv') ?? [];
 
         return is_array($arguments) && in_array('package:discover', $arguments, true);

@@ -6,6 +6,8 @@
 php artisan capell:admin-setup
 ```
 
+Running setup again keeps what is there: sites, pages, layouts, content types, themes, languages, dashboard widgets and default roles stay as you changed them. It only makes what is missing, and says what it added. To add another site, use **Sites** in the admin.
+
 Use `--integration-only` when the content, language, theme, and Shield setup has already been handled:
 
 ```sh

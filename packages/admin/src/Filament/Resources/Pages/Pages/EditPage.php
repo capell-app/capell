@@ -439,7 +439,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         $this->isOpening = true;
     }
 
-    /** The editor that held the page's words when the form opened, while this person may use it. */
+    /** The editor that held the page's words when the form opened. It has an address while this person may open it. */
     public function wordsEditor(): ?OfferedPageEditorData
     {
         if ($this->wordsAreInAnotherEditor === false || ! $this->record instanceof Page) {

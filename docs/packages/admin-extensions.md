@@ -157,6 +157,8 @@ CapellAdmin::registerDashboardFilamentWidget(ExampleHealthWidget::class, Dashboa
 
 Widgets should implement `Capell\Admin\Contracts\CapellFilamentWidgetContract` when they participate in Capell dashboard settings.
 
+People add package widgets to their dashboard themselves. The exception is a Getting started list: register it with `CapellAdmin::registerDashboardPanel(DashboardRegionEnum::Setup, …, DashboardEnum::Main)` and give the class a negative `$sort`. It then stands first on the dashboard of everyone whose `canView()` is true, unless they took it off in **Edit dashboard**, so return `false` once the person has done or hidden its steps, or can do none of them. While a site is being set up, Capell's own list takes that place.
+
 ## User Menu Items
 
 Use the user menu registry for admin-only package shortcuts and attention counts:
@@ -249,7 +251,7 @@ Common tags:
 | Admin header Tools entry                                        | `HeaderMenuItem::TAG`                 |
 | Content under the title of any edit page                        | `EditRecordHeadingExtender::TAG`      |
 
-An editor that can hold a page's words itself implements `PageWordsEditor`, which extends `PageEditorProvider`. A click on a page whose words it holds then opens that editor instead of the page form: in the Pages list, the search, the dashboard and after setup. The page form of such a page says where the words are, and keeps its empty text boxes closed. `ResolvePageEditorProviderAction` decides this in one place; use it for a link of your own that opens a page. The form's own address always opens the form, and so does every link on a window as narrow as a phone.
+An editor that can hold a page's words itself implements `PageWordsEditor`, which extends `PageEditorProvider`. A click on a page whose words it holds then opens that editor instead of the page form: in the Pages list, the search, the dashboard and after setup. The page form of such a page says where the words are, and keeps its empty text boxes closed. It also says so when `urlFor()` returns no address for the page, but without the button; a page whose form offers its title and content only keeps its text boxes as they are. `ResolvePageEditorProviderAction` decides this in one place; use it for a link of your own that opens a page. The form's own address always opens the form, and so does every link on a window as narrow as a phone.
 
 Prefer extenders over modifying admin resources directly.
 

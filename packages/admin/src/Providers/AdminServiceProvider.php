@@ -299,6 +299,7 @@ use Capell\Admin\Support\Pages\PageOpeningPreference;
 use Capell\Admin\Support\Pages\PageUrlRewritePromptState;
 use Capell\Admin\Support\Pages\ResourcePageViewRegistry;
 use Capell\Admin\Support\PaletteRequestState;
+use Capell\Admin\Support\Panels\LatePanels;
 use Capell\Admin\Support\Permissions\AdminRoleTemplatePermissions;
 use Capell\Admin\Support\Permissions\EmbeddedExtensionPermissions;
 use Capell\Admin\Support\Permissions\HostAccountPolicies;
@@ -635,6 +636,8 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         $this->app->bind(AdminPanelUrlResolver::class, FilamentAdminPanelUrlResolver::class);
         $this->app->tag([AdminUserAccessCheck::class, AdminRouteOwnershipCheck::class, AdminPanelUserRoleCheck::class, HostAccountPolicyCheck::class, EarlierUserNameCheck::class, StoredPeopleCheck::class, PeopleCanWorkCheck::class], DoctorCheck::TAG);
         $this->app->singleton(InstalledPanelRuntime::class);
+        $this->app->singleton(LatePanels::class, static fn (Application $app): LatePanels => new LatePanels($app));
+        $this->app->booting(static fn () => resolve(LatePanels::class)->arrange());
         // Asked for as soon as the application has started, before a request sets anybody's language.
         $this->app->singleton(SiteOwnLocale::class, static fn (): SiteOwnLocale => new SiteOwnLocale((string) config('app.locale', 'en')));
         $this->app->booted(static fn (Application $app): SiteOwnLocale => $app->make(SiteOwnLocale::class));
@@ -668,6 +671,11 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         });
         Livewire::addPersistentMiddleware([EnsureInstalledPanelAvailable::class]);
         $this->app->make(Dispatcher::class)->listen(InstalledRuntimeRefreshed::class, static function (InstalledRuntimeRefreshed $event): void {
+            // Panels that are still to be made will hold what this package adds.
+            if (resolve(LatePanels::class)->isWaiting()) {
+                return;
+            }
+
             foreach (Filament::getPanels() as $panel) {
                 if ($panel->hasPlugin(CapellAdminPlugin::ID)) {
                     try {
@@ -726,6 +734,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
 
         if (! $orderingAudit->hasSource(AdminSurfaceContributionRegistry::class)) {
             $orderingAudit->register(AdminSurfaceContributionRegistry::class, static function (): array {
+                resolve(LatePanels::class)->build();
                 $diagnostics = [];
                 $adminSurfaceContributionRegistry = resolve(AdminSurfaceContributionRegistry::class);
 
@@ -890,10 +899,12 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
                 return;
             }
 
-            foreach (resolve(InstalledPanelRuntime::class)->panelPathCollisions() as $collision) {
-                [$route, $panel] = explode(' -> ', $collision, 2) + [1 => ''];
-                Log::warning(__('capell-admin::message.route_panel_path_collision', ['route' => $route, 'panel' => $panel]));
-            }
+            resolve(LatePanels::class)->withPanels(static function (): void {
+                foreach (resolve(InstalledPanelRuntime::class)->panelPathCollisions() as $collision) {
+                    [$route, $panel] = explode(' -> ', $collision, 2) + [1 => ''];
+                    Log::warning(__('capell-admin::message.route_panel_path_collision', ['route' => $route, 'panel' => $panel]));
+                }
+            });
         });
         // A Livewire update replays the persistent middleware of the route that rendered the
         // component; that route is reconciled first, as it stands now. Registered at boot, once

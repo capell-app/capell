@@ -11,6 +11,7 @@ use Capell\Core\Data\PackageData;
 use Capell\Core\Enums\PackageTypeEnum;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\CapellExtension;
+use Capell\Core\Models\Site;
 use Capell\Core\Support\Install\InstallPlan;
 use Capell\Core\Support\Install\InstallRunState;
 use Capell\Core\Support\Install\InstallStepExecutor;
@@ -404,6 +405,26 @@ it('runs the setup command when seedDefaultData is true', function (): void {
 
     expect(TrackingSetupCommand::$executionOrder)->toContain('test:setup');
 });
+
+it('sets packages up for the site that is there when an install is run again with another name', function (?string $existing, string $expected): void {
+    Storage::fake();
+    app()->instance(MigrationFilesystemInterface::class, new FakeMigrationFilesystem);
+
+    if ($existing !== null) {
+        Site::factory()->createOne(['name' => $existing]);
+    }
+
+    CapellCore::registerPackage(name: 'test');
+    CapellCore::getPackage('test')->setupAction = LifecycleRecorderAction::class;
+    CapellCore::getPackage('test')->setupParams = ['sites'];
+
+    InstallPackagesAction::run(makeInstallInputData(packages: ['test'], siteName: 'Second name'), null, new NullProgressReporter);
+
+    expect(LifecycleRecorderAction::$calls)->toBe([['package' => 'test', 'arguments' => ['--sites' => [$expected]]]]);
+})->with([
+    'a first install' => [null, 'Second name'],
+    'an install that stopped after it made the site' => ['First name', 'First name'],
+]);
 
 it('runs setup lifecycle actions even when no setup command is declared', function (): void {
     Storage::fake();

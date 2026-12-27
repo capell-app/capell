@@ -50,6 +50,7 @@ use Capell\Admin\Support\Navigation\EmbeddedNavigationManager;
 use Capell\Admin\Support\Navigation\WorkspaceNavigationManager;
 use Capell\Admin\Support\Notifications\NotificationBell;
 use Capell\Admin\Support\Pages\EditRecordAfterHeading;
+use Capell\Admin\Support\Panels\LatePanels;
 use Capell\Admin\Support\Schemas\SectionNesting;
 use Capell\Admin\Support\SitePermissionScopeResolver;
 use Capell\Core\Actions\Packages\FindUnmetPackageRequirementsAction;
@@ -226,7 +227,7 @@ class CapellAdminPlugin implements Plugin
             AdminPanelEntrypoint::embedIn($panel);
         }
 
-        if (! app()->isBooted()) {
+        if (! resolve(LatePanels::class)->applicationHasStarted()) {
             resolve(InstalledRuntimeLifecycle::class)->refreshForBootstrap();
         }
 
@@ -319,7 +320,7 @@ class CapellAdminPlugin implements Plugin
             ->registerNavigationItems($panel)
             ->registerSettings($panel);
 
-        app()->booted(function () use ($panel): void {
+        resolve(LatePanels::class)->whenStarted(function () use ($panel): void {
             try {
                 $this->synchronizePanelAdminSurface($panel);
             } catch (Throwable $throwable) {
@@ -390,6 +391,13 @@ class CapellAdminPlugin implements Plugin
             );
     }
 
+    /** What installed packages add to the application itself, which a command needs before it needs a panel. */
+    public function registerPackages(): void
+    {
+        resolve(InstalledRuntimeLifecycle::class)->refreshForBootstrap();
+        $this->registerInstalledPackageAdminProviders()->registerConfigurators();
+    }
+
     public function synchronizeCurrentPanelAdminSurface(): void
     {
         $panel = FilamentFacade::getCurrentPanel();
@@ -429,7 +437,7 @@ class CapellAdminPlugin implements Plugin
         $runtime->guard($panel, function () use ($panel): void {
             $this->registerInstalledPackageAdminProviders()->registerConfigurators();
             // Route topology and Livewire component membership belong to bootstrap.
-            if (! app()->isBooted()) {
+            if (! resolve(LatePanels::class)->applicationHasStarted()) {
                 $this->synchronizeAdminSurface($panel);
             }
 
@@ -607,7 +615,7 @@ class CapellAdminPlugin implements Plugin
         // otherwise the people who use Capell get it, and nobody else in the application sees anything new.
         $this->addNotificationBell($panel, static fn (): bool => CapellScreen::isFor($panel->auth()->user()));
 
-        app()->booted(function () use ($panel): void {
+        resolve(LatePanels::class)->whenStarted(function () use ($panel): void {
             try {
                 $this->synchronizePanelAdminSurface($panel);
             } catch (Throwable $throwable) {
