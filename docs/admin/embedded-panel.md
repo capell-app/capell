@@ -4,15 +4,19 @@ If your application already runs a Filament panel, you can add Capell's screens 
 
 ## Set it up
 
-1. Install Core and Admin, then run the installer with your panel's ID and an account that already exists:
+1. Install Capell, then run the installer with your panel's ID and an account that already exists:
 
     ```bash
-    composer require capell-app/core capell-app/admin -W
+    composer require capell-app/capell
     php artisan capell:install --panel=backoffice --admin-email=you@example.com --plan
     php artisan capell:install --panel=backoffice --admin-email=you@example.com
     ```
 
-    `composer require` alone changes nothing in how your application works. `composer require capell-app/capell` does as well: it brings Frontend and Marketplace too, and the install then sets those up. `--plan` lists every file and table the install would change, and changes nothing. The install adds the plugin line below to your panel provider and sets two values in `.env`: `CAPELL_PANEL_MODE=embedded` and `CAPELL_REFUSE_ACCOUNTS_WITHOUT_POLICY=false`. Set both in your other environments too. The account gets the Administrator role on every site.
+    `composer require` alone changes nothing in how your application works. `--plan` lists every file and table the install would change, and changes nothing. The install adds the plugin line below to your panel provider and sets two values in `.env`: `CAPELL_PANEL_MODE=embedded` and `CAPELL_REFUSE_ACCOUNTS_WITHOUT_POLICY=false`. Set both in your other environments too. The account gets the Administrator role on every site.
+
+    If Composer stops because Filament or another package is locked to an older version, add `-W` to the first command. Composer then updates those packages too, so test your application afterwards.
+
+    If visitors should never see Capell pages, for example because Capell only holds content for an application of your own, replace the first command with `composer require capell-app/core capell-app/admin -W`. That leaves out Frontend and Marketplace.
 
     ```php
     ->plugin(CapellAdminPlugin::make()->embedded())
@@ -23,10 +27,12 @@ If your application already runs a Filament panel, you can add Capell's screens 
 2. Add Capell's views to your panel theme, then run `npm run build`. Without this step Capell's screens open with oversized icons and no spacing. If your panel has no theme yet, make one with `php artisan make:filament-theme` first. In the theme CSS file:
 
     ```css
-    @source '../../../../vendor/capell-app/admin/resources/views/**/*.blade.php';
-    @source '../../../../vendor/capell-app/marketplace/resources/views/**/*.blade.php';
+    @source '../../../../vendor/capell-app/capell/packages/admin/resources/views/**/*.blade.php';
+    @source '../../../../vendor/capell-app/capell/packages/marketplace/resources/views/**/*.blade.php';
     @source '../../../../storage/capell/tailwind-classes.txt';
     ```
+
+    With `capell-app/core` and `capell-app/admin` alone, the first line is `@source '../../../../vendor/capell-app/admin/resources/views/**/*.blade.php';` and the second is not needed.
 
 3. If your panel has a Users or Roles screen of its own, make sure its model has a policy, for example with `php artisan make:policy UserPolicy --model=User`. Without one, Filament opens the screen to everybody who may enter the panel. Capell's own roles do not decide this. `php artisan capell:doctor` names a model that has no policy.
 
@@ -73,9 +79,30 @@ With `capell-app/capell`, everything for public pages is there except the build.
 php artisan capell:frontend-after-install --apply
 ```
 
-The first time, the command prints an import and an `input` line for `vite.config.js`. Add them and run it again.
+The first time, the command prints an import and an `input` line for `vite.config.js`. Add them and run it again. The command then writes Capell's stylesheet to `resources/css/capell`, adds the npm packages your theme needs to `package.json`, installs them and runs your build.
 
-With `capell-app/core` and `capell-app/admin` alone, nothing shows Capell pages to visitors, and the page editor has no **Preview** button. To add public pages:
+### Add the visual editor, menus and a theme
+
+These are free extensions. Layout Builder brings the visual editor, Navigation brings menus, and Theme Foundation is the theme the others build on:
+
+```bash
+composer require capell-app/layout-builder capell-app/navigation capell-app/theme-foundation -W
+php artisan capell:extension-install capell-app/layout-builder
+php artisan capell:extension-install capell-app/navigation
+php artisan capell:extension-install capell-app/theme-foundation
+```
+
+The visual editor has screens of its own, so add this line to your panel theme's CSS file: `@source '../../../../vendor/capell-app/layout-builder/resources/views/**/*.blade.php';`. Without it, parts of the editor lack spacing. Then build:
+
+```bash
+php artisan capell:frontend-after-install --apply
+```
+
+After `composer require` you can also install them in your panel: open **Extensions**, then **Available**, and choose **Install**. An extension that needs another one first names it there. Add the line and run the last command afterwards, and again whenever you add a theme. To use another theme, open **Themes** from Capell's **Settings** screen and choose **Use this theme**.
+
+### If you installed Core and Admin alone
+
+Nothing shows Capell pages to visitors, and the page editor has no **Preview** button. To add public pages later:
 
 ```bash
 composer require capell-app/frontend capell-app/marketplace capell-app/navigation capell-app/layout-builder capell-app/theme-foundation -W
@@ -86,8 +113,11 @@ php artisan capell:upgrade
 php artisan capell:frontend-after-install --apply
 ```
 
-- `capell:upgrade` creates the tables of Frontend and Marketplace, which `capell:extension-install` does not accept. Run it after the three installs, because Theme Foundation's upgrade needs a table that Layout Builder creates. Until it has run, the Extensions screen shows an error.
-- `capell:frontend-after-install` prints an import and an `input` line for `vite.config.js` when they are missing. Add them and run it again.
+`capell:upgrade` creates the tables of Frontend and Marketplace, which `capell:extension-install` does not accept. Run it after the three installs, because Theme Foundation's upgrade needs a table that Layout Builder creates. Until it has run, the Extensions screen shows an error.
+
+Your panel theme's CSS file needs two more lines before the last command: the one for the visual editor above, and `@source '../../../../vendor/capell-app/marketplace/resources/views/**/*.blade.php';`.
+
+### Your own routes
 
 Your application's own routes always win. Capell serves `/` only when you remove your own route for it.
 
