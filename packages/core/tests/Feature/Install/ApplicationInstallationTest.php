@@ -27,13 +27,18 @@ function recordInstallation(bool $installed, int $secondsAgo = 0): void
 }
 
 beforeEach(function (): void {
-    File::delete(applicationInstallation()->path());
-    $this->hostFile = app_path('ExampleOfTheHost.php');
-    File::ensureDirectoryExists(app_path());
+    // An application folder of its own: other tests leave files that name Capell in the shared one.
+    $this->originalBasePath = base_path();
+    $this->hostRoot = storage_path('framework/testing/host-app-' . bin2hex(random_bytes(6)));
+    $this->hostFile = $this->hostRoot . '/app/ExampleOfTheHost.php';
+    File::ensureDirectoryExists(dirname($this->hostFile));
+    File::ensureDirectoryExists($this->hostRoot . '/storage/framework/cache');
+    app()->setBasePath($this->hostRoot);
 });
 
 afterEach(function (): void {
-    File::delete([applicationInstallation()->path(), $this->hostFile]);
+    app()->setBasePath($this->originalBasePath);
+    File::deleteDirectory($this->hostRoot);
 });
 
 it('counts as installed until something says otherwise', function (): void {
