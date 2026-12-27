@@ -281,6 +281,25 @@ it('leaves a due draft alone when its date is taken away at that moment', functi
         ->and(PageDraft::query()->count())->toBe(1);
 });
 
+it('tries a due draft again at once when the database stops it', function (): void {
+    dueDraftOf($this->page, $this->person);
+    $isStopped = false;
+    DB::connection()->beforeExecuting(static function (string $sql) use (&$isStopped): void {
+        // In the transaction that publishes, which is inside the one that looks whether the draft is still due.
+        if ($isStopped || DB::connection()->transactionLevel() < 2 || ! str_contains($sql, 'for update')) {
+            return;
+        }
+
+        $isStopped = true;
+
+        throw new PDOException('Deadlock found when trying to get lock; try restarting transaction');
+    });
+
+    expect(PublishDuePageDraftsAction::run())->toBe(1)
+        ->and($isStopped)->toBeTrue()
+        ->and($this->page->fresh()->name)->toBe('Due words');
+});
+
 it('leaves a due draft that a colleague saves at that moment, and puts their words live in the next run', function (): void {
     $due = dueDraftOf($this->page, $this->person);
     $form = [...$due->parts['form'], 'name' => 'Theirs'];

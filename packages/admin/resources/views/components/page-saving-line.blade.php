@@ -23,10 +23,14 @@
 
     <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
         @if ($line->canChangeSchedule)
+            {{-- It saves the form, so it waits for a file that is still on its way, as Schedule in the menu does. --}}
             <x-filament::link
                 tag="button"
                 type="button"
+                class="capell-waits-for-uploads"
                 wire:click="mountAction('schedulePage')"
+                :data-capell-waits-for-uploads="__('capell-admin::message.wait_for_upload')"
+                :data-capell-upload-failed="__('capell-admin::message.upload_failed')"
                 :aria-label="__('capell-admin::page_saving.change_schedule')"
             >
                 {{ __('capell-admin::page_saving.change') }}

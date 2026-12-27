@@ -40,6 +40,9 @@ final class PublishDuePageDraftsAction
     /** After this long a problem that did not go away is no longer tried again. */
     private const int GIVES_UP_AFTER_MINUTES = 60;
 
+    /** The transaction here is around the one in PublishPageDraftAction, which cannot be tried again on its own then. */
+    private const int ATTEMPTS = 3;
+
     /** @return int how many went live */
     public function handle(): int
     {
@@ -96,7 +99,7 @@ final class PublishDuePageDraftsAction
                     throw_unless($due instanceof PageDraft && $due->isDue(), PageDraftSavedMeanwhileException::class, $due);
 
                     PublishPageDraftAction::run($record, $person, $draft->revision);
-                });
+                }, self::ATTEMPTS);
             });
 
             return true;

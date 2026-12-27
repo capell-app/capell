@@ -19,9 +19,11 @@ use Capell\Core\Models\Page;
 use Capell\Core\Models\PageDraft;
 use Capell\Core\Support\Diagnostics\SchedulerHeartbeat;
 use Carbon\CarbonImmutable;
+use Dom\HTMLDocument;
 use Filament\Facades\Filament;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Facades\Lang;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 
@@ -320,3 +322,17 @@ it('has the time zone in the window for the dates and in the one that cancels th
         ->mountAction('cancelPageSchedule')
         ->assertMountedActionModalSee('09:00 (UTC)');
 });
+
+it('lets Change wait for a file that is still on its way, as Schedule in the menu does', function (): void {
+    $html = ($this->open)()->set('data.name', 'Winter hours')
+        ->callAction('schedulePage', ['goes_live' => '2027-01-03 09:00:00', 'comes_down' => null])
+        ->html();
+    $change = HTMLDocument::createFromString($html, LIBXML_NOERROR)->querySelector('[data-page-saving-line] [aria-label="Change the dates"]');
+
+    expect($change?->getAttribute('data-capell-waits-for-uploads'))->toBe(__('capell-admin::message.wait_for_upload'))
+        ->and($change?->getAttribute('data-capell-upload-failed'))->toBe(__('capell-admin::message.upload_failed'));
+});
+
+it('says in German why a photo or file stops a save or a restore', function (string $key): void {
+    expect(Lang::hasForLocale('capell-admin::scratch_drafts.' . $key, 'de'))->toBeTrue();
+})->with(['images_lost', 'image_without_description', 'uploads_lost', 'upload_without_name', 'restore_incompatible']);
