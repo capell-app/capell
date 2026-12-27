@@ -67,33 +67,36 @@ final class ResolvePageEditorProviderAction
         }
     }
 
-    /** The editor that holds this page's words, when the person may use it. */
+    /** The editor that holds this page's words. It comes without an address when the person may not open it for this page. */
     public function wordsEditor(Page $page): ?OfferedPageEditorData
     {
-        $offer = $this->offeredWordsEditor($page);
+        $editor = $this->offeredWordsEditor($page);
 
-        return $offer?->provider instanceof PageWordsEditor && $offer->provider->holdsWordsOf($page) ? $offer : null;
+        return $editor?->provider instanceof PageWordsEditor && $editor->provider->holdsWordsOf($page) ? $editor : null;
     }
 
-    /** An editor that can hold words and that the person may use for this page, wherever the words are now. */
+    /**
+     * An editor that can hold words, wherever the words are now. It comes without an address when the person may not open
+     * it for this page, a copy that waits in a workspace for example.
+     */
     public function offeredWordsEditor(Page $page): ?OfferedPageEditorData
     {
         $offer = $this->offer($page);
 
-        return $offer?->provider instanceof PageWordsEditor ? $offer : null;
+        if ($offer instanceof OfferedPageEditorData) {
+            return $offer->provider instanceof PageWordsEditor ? $offer : null;
+        }
+
+        $editor = array_find($this->providers(), static fn (PageEditorProvider $provider): bool => $provider instanceof PageWordsEditor);
+
+        return $editor instanceof PageWordsEditor && $this->mayHaveEditor($page) ? new OfferedPageEditorData($editor, null) : null;
     }
 
     private function offer(Page $page): ?OfferedPageEditorData
     {
         $providers = $this->providers();
 
-        if ($providers === [] || $page->trashed()) {
-            return null;
-        }
-
-        $this->prepare([$page]);
-
-        if (! $this->isListedUnderPages($page)) {
+        if ($providers === [] || ! $this->mayHaveEditor($page)) {
             return null;
         }
 
@@ -106,6 +109,17 @@ final class ResolvePageEditorProviderAction
         }
 
         return null;
+    }
+
+    private function mayHaveEditor(Page $page): bool
+    {
+        if ($page->trashed()) {
+            return false;
+        }
+
+        $this->prepare([$page]);
+
+        return $this->isListedUnderPages($page);
     }
 
     private function opensInEditor(PageEditorProvider $provider, Page $page): bool

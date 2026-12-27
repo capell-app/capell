@@ -7,6 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- The page form says where the words of a page are also when the other editor does not open for it: on a copy that waits in a workspace, or for somebody who may not use that editor. The empty text boxes stay closed there too. Before, they stood open, and words typed in them could stay invisible to visitors.
 - The page editor and the role screens ask fewer questions of the database.
 - Stored pages follow changes made during a Lockdown. Each page is built again on its next visit, so the first visits after a Lockdown take longer.
 - Sites, domains, pages, languages, menus and layouts are read from the cache again where `serializable_classes` is `false` in `config/cache.php`, as in a new Laravel application. Such an application could not use what it had stored, and built and wrote it again on each visit. They are stored as plain rows there. What an earlier version stored is built again once, so there is nothing to do after the update.
