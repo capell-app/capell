@@ -59,8 +59,8 @@ it('proves effective access for a correctly assigned admin', function (): void {
         ->and($result->evidence['matching_assignment_count'])->toBe(1);
 });
 
-it('rejects orphan, wrong-guard, and wrong-morph role assignments', function (string $guard, string $morphType, int $modelId): void {
-    User::factory()->createOne();
+it('rejects orphan, wrong-guard, and wrong-morph role assignments', function (string $guard, string $morphType, bool $orphan): void {
+    $user = User::factory()->createOne();
     $role = Role::query()->firstOrCreate([
         'name' => config('filament-shield.super_admin.name', 'super_admin'),
         'guard_name' => $guard,
@@ -68,7 +68,7 @@ it('rejects orphan, wrong-guard, and wrong-morph role assignments', function (st
     DB::table('model_has_roles')->insert([
         'role_id' => $role->id,
         'model_type' => $morphType,
-        'model_id' => $modelId,
+        'model_id' => $orphan ? $user->getKey() + 1 : $user->getKey(),
         'team_id' => null,
     ]);
 
@@ -77,9 +77,9 @@ it('rejects orphan, wrong-guard, and wrong-morph role assignments', function (st
     expect($result->passed)->toBeFalse()
         ->and($result->evidence['accessible_user_count'])->toBe(0);
 })->with([
-    'orphan assignment' => ['web', User::class, 999_999],
-    'wrong guard' => ['api', User::class, 1],
-    'wrong morph type' => ['web', 'another-user-type', 1],
+    'orphan assignment' => ['web', User::class, true],
+    'wrong guard' => ['api', User::class, false],
+    'wrong morph type' => ['web', 'another-user-type', false],
 ]);
 
 it('rejects an invalid configured user model', function (): void {

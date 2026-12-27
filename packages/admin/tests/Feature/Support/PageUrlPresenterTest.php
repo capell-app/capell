@@ -10,6 +10,7 @@ use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
 use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Table;
 use Illuminate\Support\HtmlString;
 
 it('returns null instead of throwing when a page url has no active site domain', function (): void {
@@ -50,9 +51,9 @@ it('uses the full page url as the pages table url column label', function (): vo
     $livewire = Mockery::mock(HasTable::class);
     $livewire->shouldReceive('getTableFilterState')->with('filter')->andReturn([]);
 
-    $method = new ReflectionMethod(PagesTable::class, 'getUrlColumnState');
+    $livewire->shouldReceive('getTableRecordKey')->andReturn((string) $page->getKey());
 
-    $state = $method->invoke(null, $page, $livewire);
+    $state = PagesTable::configure(Table::make($livewire))->getColumn('url')?->record($page)->getState();
 
     expect($state)->toBeInstanceOf(HtmlString::class)
         ->and($state->toHtml())->toContain('>https://example.test/about</a>');

@@ -87,7 +87,7 @@ it('replaces the underlying file and updates file metadata on the returned recor
 
     expect($replacedMedia)->toBeInstanceOf(Media::class)
         ->and($replacedMedia->file_name)->toBe('original.txt')
-        ->and($replacedMedia->size)->toBeGreaterThan(0);
+        ->and($replacedMedia->size)->toBe(strlen('replacement file content that is longer'));
 });
 
 it('preserves the original UUID on the replacement so existing URL references stay valid', function (): void {

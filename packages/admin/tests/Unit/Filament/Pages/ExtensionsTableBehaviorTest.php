@@ -20,6 +20,7 @@ use Capell\Core\Support\Settings\SettingsGroupMetadata;
 use Capell\Core\Support\Settings\SettingsSchemaRegistry;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
+use Filament\Forms\Components\Select;
 use Filament\Schemas\Components\Component as SchemaComponent;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
@@ -173,7 +174,12 @@ it('builds extension filter indicators and product group options from table stat
         })
         ->all();
 
-    $tagOptionsMethod = new ReflectionMethod(ExtensionsTable::class, 'tagOptions');
+    $productGroups = static function (Table $table): array {
+        $filter = array_find($table->getFilters(withHidden: true), static fn (BaseFilter $filter): bool => $filter->getName() === 'extension_filters');
+        $select = array_find(expectPresent($filter)->getFormSchema(), static fn (mixed $field): bool => $field instanceof Select && $field->getName() === 'tag');
+
+        return expectPresent($select)->getOptions();
+    };
 
     expect($indicators)->toContain(
         __('capell-admin::filter.search') . ': Metrics',
@@ -181,11 +187,11 @@ it('builds extension filter indicators and product group options from table stat
         __('capell-admin::filter.price') . ': ' . __('capell-admin::filter.paid'),
         __('capell-admin::filter.health') . ': ' . __('capell-admin::filter.health_critical'),
     )
-        ->and($tagOptionsMethod->invoke(null, $livewire))->toBe([
+        ->and($productGroups($table))->toBe([
             'Content' => 'Content',
             'Analytics' => 'Analytics',
         ])
-        ->and($tagOptionsMethod->invoke(null, new ExtensionTableBehaviorLivewireWithoutGroups))->toBe([])
+        ->and($productGroups(extensionTableForBehaviorTest(new ExtensionTableBehaviorLivewireWithoutGroups)))->toBe([])
         ->and($table->getEmptyStateHeading())->toBe(__('capell-admin::generic.no_extensions_available_heading'));
 });
 

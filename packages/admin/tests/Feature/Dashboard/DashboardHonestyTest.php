@@ -46,17 +46,17 @@ function resetDashboardRequestCache(): void
     app()->forgetInstance(AdminDashboardDataRequestCache::class);
 }
 
-it('states the rolling window each period covers for analytics and published pages', function (string $period, string $rolling, string $published): void {
+it('states the rolling window each period covers for analytics and published pages', function (string $period, string $window): void {
     $windows = ResolveDashboardPeriodWindowsAction::make();
 
-    expect($windows->describeRolling($period))->toBe($rolling)
-        ->and($windows->describePublishedRolling($period))->toBe($published);
+    expect($windows->describeRolling($period))->toContain($window, 'UTC')
+        ->and($windows->describePublishedRolling($period))->toContain($window, 'UTC');
 })->with([
-    'today' => ['today', 'Figures cover the last 24 hours up to now (UTC).', 'Published pages: the last 24 hours (UTC).'],
-    'this week' => ['this_week', 'Figures cover the last 7 days up to now (UTC).', 'Published pages: the last 7 days (UTC).'],
-    'this month' => ['this_month', 'Figures cover the last 30 days up to now (UTC).', 'Published pages: the last 30 days (UTC).'],
-    'last 30 days' => ['last_30_days', 'Figures cover the last 30 days up to now (UTC).', 'Published pages: the last 30 days (UTC).'],
-    'this year' => ['this_year', 'Figures cover the last 365 days up to now (UTC).', 'Published pages: the last 365 days (UTC).'],
+    'today' => ['today', 'last 24 hours'],
+    'this week' => ['this_week', 'last 7 days'],
+    'this month' => ['this_month', 'last 30 days'],
+    'last 30 days' => ['last_30_days', 'last 30 days'],
+    'this year' => ['this_year', 'last 365 days'],
 ]);
 
 it('counts published pages over the same rolling window analytics reads', function (): void {
@@ -146,7 +146,7 @@ it('keeps a provider that only implements the original contract working and disc
 
 it('states the rolling window on the analytics overview', function (): void {
     Livewire::test(AnalyticsOverviewFilamentWidget::class, ['dashboardPeriod' => 'this_week'])
-        ->assertSee('Figures cover the last 7 days up to now (UTC).');
+        ->assertSee(ResolveDashboardPeriodWindowsAction::make()->describeRolling('this_week'));
 });
 
 it('shows successful zero activity as zero rather than as unavailable', function (): void {

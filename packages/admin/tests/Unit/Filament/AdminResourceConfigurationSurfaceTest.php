@@ -16,6 +16,7 @@ use Capell\Admin\Filament\Resources\Pages\Schemas\PageForm;
 use Capell\Admin\Filament\Resources\Pages\Tables\PagesTable;
 use Capell\Admin\Filament\Resources\Redirects\Schemas\RedirectForm;
 use Capell\Admin\Filament\Resources\Redirects\Tables\RedirectsTable;
+use Capell\Admin\Filament\Resources\Sites\Pages\ListSites;
 use Capell\Admin\Filament\Resources\Sites\Schemas\SiteDomainForm;
 use Capell\Admin\Filament\Resources\Sites\Schemas\SiteForm;
 use Capell\Admin\Filament\Resources\Sites\Tables\SiteDomainsTable;
@@ -37,16 +38,15 @@ use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Page as PageModel;
 use Capell\Core\Models\Site;
-use Filament\Actions\DeleteBulkAction;
-use Filament\Actions\RestoreBulkAction;
+use Filament\Actions\Testing\TestAction;
 use Filament\Schemas\Components\Component as SchemaComponent;
 use Filament\Schemas\Schema;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Filters\BaseFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
+use Livewire\Livewire as LivewireFacade;
 
 beforeEach(function (): void {
     test()->actingAsAdmin();
@@ -237,7 +237,7 @@ it('builds the major admin resource forms with their expected persisted fields',
     expect(adminFormSurface(UserForm::class))->toContain('name', 'email', 'password', 'roles');
 });
 
-it('applies site table language filtering and reports bulk action failures without stopping the batch', function (): void {
+it('filters the site table by language', function (): void {
     $english = Language::factory()->english()->createOne();
     $welsh = Language::factory()->forCountry('Welsh', 'cy', 'cy', 'gb-wls', order: 2)->createOne();
 
@@ -263,19 +263,43 @@ it('applies site table language filtering and reports bulk action failures witho
 
     expect($filteredIds)->toContain($matchingSite->getKey())
         ->and($filteredIds)->not->toContain($otherSite->getKey());
+});
 
-    $deleteSpy = bindFakeAction(DeleteSiteAction::class, false);
-    $restoreSpy = bindFakeAction(RestoreSiteAction::class, false);
-    $sites = new EloquentCollection([$matchingSite, $otherSite]);
+it('deletes and restores the other selected sites when one fails, and says how many it managed', function (): void {
+    $failingSite = Site::factory()->withTranslations()->createOne();
+    $otherSite = Site::factory()->withTranslations()->createOne();
+    $failFor = static fn (DeleteSiteAction|RestoreSiteAction $action): object => new readonly class($action, $failingSite->getKey())
+    {
+        public function __construct(private DeleteSiteAction|RestoreSiteAction $action, private int $failingKey) {}
 
-    $deleteMethod = new ReflectionMethod(SitesTable::class, 'deleteBulk');
-    $deleteMethod->invoke(null, DeleteBulkAction::make('delete'), $sites);
+        public function handle(Site $site): bool
+        {
+            throw_if($site->getKey() === $this->failingKey, RuntimeException::class, 'This site cannot be handled.');
 
-    $restoreMethod = new ReflectionMethod(SitesTable::class, 'restoreBulk');
-    $restoreMethod->invoke(null, RestoreBulkAction::make('restore'), $sites);
+            return $this->action->handle($site);
+        }
+    };
+    app()->bind(DeleteSiteAction::class, fn (): object => $failFor(new DeleteSiteAction));
+    app()->bind(RestoreSiteAction::class, fn (): object => $failFor(new RestoreSiteAction));
 
-    expect($deleteSpy->called)->toBeTrue()
-        ->and($restoreSpy->called)->toBeTrue();
+    LivewireFacade::test(ListSites::class)
+        ->selectTableRecords([$failingSite->getKey(), $otherSite->getKey()])
+        ->callAction(TestAction::make('delete')->table()->bulk())
+        ->assertNotified(trans_choice('filament-actions::delete.multiple.notifications.deleted_partial.title', 1, ['count' => 1, 'total' => 2]));
+
+    expect(Site::query()->find($failingSite->getKey()))->not->toBeNull()
+        ->and(Site::query()->find($otherSite->getKey()))->toBeNull();
+
+    (new DeleteSiteAction)->handle($failingSite);
+
+    LivewireFacade::test(ListSites::class)
+        ->filterTable('trashed', false)
+        ->selectTableRecords([$failingSite->getKey(), $otherSite->getKey()])
+        ->callAction(TestAction::make('restore')->table()->bulk())
+        ->assertNotified(trans_choice('filament-actions::restore.multiple.notifications.restored_partial.title', 1, ['count' => 1, 'total' => 2]));
+
+    expect(Site::query()->find($failingSite->getKey()))->toBeNull()
+        ->and(Site::query()->find($otherSite->getKey()))->not->toBeNull();
 });
 
 /**
