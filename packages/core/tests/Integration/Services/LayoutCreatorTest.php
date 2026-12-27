@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-use Capell\Core\Contracts\ModelInterceptors\LayoutInterceptorInterface;
 use Capell\Core\Enums\LayoutEnum;
 use Capell\Core\Enums\LayoutGroupEnum;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\Layout;
 use Capell\Core\Support\Creator\LayoutCreator;
+use Capell\Core\Tests\Support\Fixtures\Autoload\AddsLayoutSettingInterceptor;
 
 it('creates all layouts for each LayoutEnum case via setup', function (): void {
     $creator = resolve(LayoutCreator::class);
@@ -89,7 +89,7 @@ it('keeps what people changed on a layout and adds only what is new', function (
         'meta' => ['description' => ''],
         'admin' => ['notes' => 'Ours'],
     ]);
-    CapellCore::registerModelInterceptor(Layout::class, AddsLayoutSetting::class, LayoutEnum::Home);
+    CapellCore::registerModelInterceptor(Layout::class, AddsLayoutSettingInterceptor::class, LayoutEnum::Home);
 
     $creator->setup();
 
@@ -101,13 +101,3 @@ it('keeps what people changed on a layout and adds only what is new', function (
         ->and($home->admin)->toBe(['notes' => 'Ours', 'icon' => 'star'])
         ->and(Layout::query()->default()->sole()->is($own))->toBeTrue();
 });
-
-final class AddsLayoutSetting implements LayoutInterceptorInterface
-{
-    public function beforeCreate(array $data): array
-    {
-        return [...$data, 'meta' => ['columns' => 2], 'admin' => ['notes' => 'Theirs', 'icon' => 'star']];
-    }
-
-    public function afterCreated(Layout $layout, array $data): void {}
-}
