@@ -84,6 +84,8 @@ The FLUX connector must be authenticated before generating these assets. Once au
 
 Core documentation captures come from `scripts/screenshots/prepare-workbench.sh`, which runs `capell:install --demo --theme=none`. That seeds almost no content, because the core, admin and frontend `capell.json` files all declare `"demo": null`, and no theme is installed. Content-rich captures (for example the "Index of Practice" demo) come from the `theme-submissions` package's demo content in capell-packages-4, so run those passes from capell-packages-4.
 
+Preparation runs with `APP_ENV=local`, because `capell:install --force` refuses a production application. The capture then serves the prepared site with `APP_ENV=production`, set in `screenshots.config.mjs`.
+
 `prepare-workbench.sh` rewrites the shared Testbench skeleton under `vendor/` and leaves a `.capell-workbench-prepared` marker there, because the capture serves from it. Tests and static analysis booted from a rewritten skeleton fail for reasons unrelated to the change, so `composer preflight` refuses to run those stages while the marker exists.
 
 Before rewriting, preparation copies the pristine skeleton to `storage/framework/testing/testbench-skeleton-pristine`. `scripts/local-core-screenshots.sh` restores it when the run ends, whether the capture passed or failed, and removes the marker. Two cases need you to restore it yourself:

@@ -90,7 +90,10 @@ else
     export PHP_INI_SCAN_DIR=":${REPOSITORY_ROOT}/workbench/php"
 fi
 export APP_URL
-export APP_ENV=production
+# capell:install refuses --force in production because it deletes all data. This database is
+# disposable, so it is prepared as a local application. The capture still serves it in
+# production mode, through screenshots.config.mjs.
+export APP_ENV=local
 export APP_DEBUG=false
 export CAPELL_SCREENSHOT_DISPLAY_ORIGIN="${DISPLAY_URL}"
 export APP_KEY='base64:/MjiNkPfjAngJBfuMDsnFBxDynZGOKk3O6P0u0MhvJE='

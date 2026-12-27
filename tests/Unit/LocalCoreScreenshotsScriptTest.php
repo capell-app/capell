@@ -24,6 +24,7 @@ if (($argv[1] ?? '') === 'vendor/bin/testbench' && ($argv[2] ?? '') === 'capell:
         'options' => $options,
         'database' => getenv('DB_DATABASE'),
         'connection' => getenv('DB_CONNECTION'),
+        'environment' => getenv('APP_ENV'),
     ], JSON_THROW_ON_ERROR));
 }
 CAPTURE);
@@ -40,6 +41,8 @@ BINARY);
             'PATH' => $fixture->root . '/bin' . PATH_SEPARATOR . getenv('PATH'),
             'FIXTURE_PHP' => PHP_BINARY,
             'FIXTURE_CAPTURE' => $fixture->root . '/capture.php',
+            // The caller's own environment name must not reach the install.
+            'APP_ENV' => 'production',
         ]);
         // Hang ceiling only: a busy host must slow this down, never fail it.
         $process->setTimeout(300);
@@ -48,6 +51,9 @@ BINARY);
         $install = json_decode(file_get_contents($fixture->root . '/install.json'), true, flags: JSON_THROW_ON_ERROR);
         expect($install['options'])->not->toHaveKey('--package-mode')
             ->and($install['options']['--theme'])->toBe('none')
+            // capell:install refuses --force in production, so the disposable workbench is prepared as a local application.
+            ->and($install['options'])->toHaveKey('--force')
+            ->and($install['environment'])->toBe('local')
             ->and($install['connection'])->toBe('sqlite')
             ->and($install['database'])->toBe($fixture->root . '/workbench/database/screenshots.sqlite')
             ->and(file_get_contents($fixture->root . '/workbench/database/migrations/0001_create_users_table.php'))->toBe('owned migration');
