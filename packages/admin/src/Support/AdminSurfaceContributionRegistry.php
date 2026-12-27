@@ -11,6 +11,7 @@ use Capell\Core\Data\Extensions\ExtensionOrderDiagnosticData;
 use Capell\Core\Exceptions\ExtensionContributionConflictException;
 use Capell\Core\Support\Extensions\ExtensionOrderResolver;
 use Capell\Core\Support\Extensions\ExtensionPosition;
+use Closure;
 use Filament\Pages\Page;
 use Filament\Resources\Resource;
 use Filament\Widgets\Widget;
@@ -33,6 +34,17 @@ final class AdminSurfaceContributionRegistry
     private array $replacedContributions = [];
 
     private bool $frozen = false;
+
+    /** @var array{array<string, array<string, AdminSurfaceContributionData>>, array<string, array<string, AdminSurfaceContributionData>>}|null What was here when the place was kept. */
+    private ?array $before = null;
+
+    /** @var list<array{bool, AdminSurfaceContributionData}> What came since, in order: whether it replaces, and with what. */
+    private array $since = [];
+
+    /** @var list<array{bool, AdminSurfaceContributionData}> The first of what came since, which stands where the panels first read. */
+    private array $first = [];
+
+    private bool $filling = false;
 
     public function __construct(private readonly ?ExtensionOrderResolver $orderResolver = null) {}
 
@@ -66,6 +78,9 @@ final class AdminSurfaceContributionRegistry
 
         $this->contributions[$contribution->type->value][$contribution->key] = $contribution;
         unset($this->orderedContributions[$contribution->type->value]);
+        if ($this->before !== null) {
+            $this->since[] = [false, $contribution];
+        }
     }
 
     public function replace(AdminSurfaceContributionData $contribution): void
@@ -81,6 +96,60 @@ final class AdminSurfaceContributionRegistry
         $this->replacedContributions[$contribution->type->value][$contribution->key] ??= $this->contributions[$contribution->type->value][$contribution->key];
         $this->contributions[$contribution->type->value][$contribution->key] = $contribution;
         unset($this->orderedContributions[$contribution->type->value]);
+        if ($this->before !== null) {
+            $this->since[] = [true, $contribution];
+        }
+    }
+
+    /**
+     * Keeps this place for the screens the panels find when they are made.
+     *
+     * @param  (Closure(): void)|null  $first  Registers what the panels add as soon as they read what is here.
+     */
+    public function holdPlace(?Closure $first = null): void
+    {
+        $this->before = [$this->contributions, $this->replacedContributions];
+        $this->since = [];
+
+        if ($first instanceof Closure) {
+            $first();
+        }
+
+        $this->first = $this->since;
+        $this->since = [];
+    }
+
+    /**
+     * Runs the callback as if nothing had been registered since the place was kept, then registers that again.
+     *
+     * @param  Closure(): void  $callback
+     */
+    public function fillPlace(Closure $callback): void
+    {
+        if ($this->before === null) {
+            $callback();
+
+            return;
+        }
+
+        $since = $this->since;
+        $frozen = $this->frozen;
+        [$this->contributions, $this->replacedContributions] = $this->before;
+        $this->orderedContributions = [];
+        $this->before = null;
+        $this->since = [];
+        $this->frozen = false;
+        $this->filling = true;
+
+        try {
+            $callback();
+        } finally {
+            $this->addFirst();
+            $this->addAgain($since);
+
+            $this->since = [];
+            $this->frozen = $frozen;
+        }
     }
 
     public function freeze(): void
@@ -109,6 +178,8 @@ final class AdminSurfaceContributionRegistry
     /** @return array<string, array<string, AdminSurfaceContributionData>> */
     public function all(): array
     {
+        $this->addFirst();
+
         return $this->contributions;
     }
 
@@ -175,6 +246,9 @@ final class AdminSurfaceContributionRegistry
         $this->contributions = [];
         $this->orderedContributions = [];
         $this->replacedContributions = [];
+        $this->since = [];
+        $this->first = [];
+        $this->before = $this->before === null ? null : [[], []];
         $this->frozen = false;
     }
 
@@ -224,6 +298,8 @@ final class AdminSurfaceContributionRegistry
     /** @return list<AdminSurfaceContributionData> */
     private function ordered(AdminSurfaceContributionType $type): array
     {
+        $this->addFirst();
+
         if (isset($this->orderedContributions[$type->value])) {
             return $this->orderedContributions[$type->value];
         }
@@ -257,5 +333,26 @@ final class AdminSurfaceContributionRegistry
         }
 
         return implode(':', [$position->kind, (string) $position->priority, $position->anchor ?? '']);
+    }
+
+    /** While the panels are made: adds what stands where they first read, once. */
+    private function addFirst(): void
+    {
+        if (! $this->filling) {
+            return;
+        }
+
+        $this->filling = false;
+        $first = $this->first;
+        $this->first = [];
+        $this->addAgain($first);
+    }
+
+    /** @param  list<array{bool, AdminSurfaceContributionData}>  $contributions */
+    private function addAgain(array $contributions): void
+    {
+        foreach ($contributions as [$replaces, $contribution]) {
+            $replaces ? $this->replace($contribution) : $this->register($contribution);
+        }
     }
 }

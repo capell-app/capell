@@ -136,6 +136,13 @@ final class SiteAccessQueryAllowList
             // Filament's navigation manager, not a model query: the override reads
             // the parent's registered groups before regrouping them.
             'packages/admin/src/Support/Navigation/WorkspaceNavigationManager.php' => ['get|parent::get()'],
+            // Filament's list of panels and the router's list of routes, neither of which is a query.
+            'packages/admin/src/Support/Panels/LatePanelRegistry.php' => [
+                'getDefault|parent::getDefault()',
+                'get|parent::get($id, $isStrict)',
+                'all|parent::all()',
+            ],
+            'packages/admin/src/Support/ProvenanceRouteCollection.php' => ['get|parent::get($method)'],
             // Installation readiness is global; an actor with no site grants
             // must not be offered installation for an already installed CMS.
             'packages/admin/src/Filament/Pages/CapellDashboard.php' => ['getWidgets|' . Site::class . '::query()->exists()', 'dashboardEnum|' . Site::class . '::query()->exists()'],

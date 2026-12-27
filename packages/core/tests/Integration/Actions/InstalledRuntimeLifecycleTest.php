@@ -314,6 +314,69 @@ it('does not activate installed runtime during package discovery', function (): 
     expect($provider->registrations)->toBe(['runtime']);
 });
 
+it('reads the running command only in a console process', function (string $command): void {
+    $provider = app()->register(RuntimeLifecycleFixture::class);
+    CapellCore::markPackageInstalled(RuntimeLifecycleFixture::$packageName);
+    $previous = request()->server('argv');
+    $console = new ReflectionProperty(app(), 'isRunningInConsole');
+    $before = $console->getValue(app());
+    request()->server->set('argv', [$command]);
+    $console->setValue(app(), false);
+
+    try {
+        resolve(InstalledRuntimeLifecycle::class)->refresh();
+        expect($provider->registrations)->toBe(['runtime']);
+    } finally {
+        $console->setValue(app(), $before);
+        request()->server->set('argv', $previous);
+    }
+})->with(['capell:install', 'package:discover']);
+
+it('keeps an extension that was on switched off in the installer until something is installed again', function (): void {
+    CapellCore::registerPackage(BootCallbackRuntimeFixture::$packageName, serviceProviderClass: BootCallbackRuntimeFixture::class);
+    CapellCore::forcePackageInstalled(BootCallbackRuntimeFixture::$packageName, false);
+    $listening = app()->register(RuntimeLifecycleFixture::class);
+    $installed = app()->register(BootCallbackRuntimeFixture::class);
+    CapellCore::markPackageInstalled(RuntimeLifecycleFixture::$packageName);
+    $previous = request()->server('argv');
+    request()->server->set('argv', ['artisan', 'capell:install', '--force']);
+
+    try {
+        resolve(InstalledRuntimeLifecycle::class)->refresh();
+        expect($listening->registrations)->toBe([]);
+
+        // The installer empties the database, and this one was not chosen again.
+        CapellCore::markPackageUninstalled(RuntimeLifecycleFixture::$packageName);
+        InstallPackageAction::run(CapellCore::getPackage(BootCallbackRuntimeFixture::$packageName));
+        expect($installed->registrations)->toBe(['runtime'])
+            ->and($listening->registrations)->toBe([]);
+
+        InstallPackageAction::run(CapellCore::getPackage(RuntimeLifecycleFixture::$packageName));
+        expect($listening->registrations)->toBe(['runtime']);
+    } finally {
+        request()->server->set('argv', $previous);
+    }
+});
+
+it('switches the extensions of an unfinished installation on once the installer goes on with it', function (): void {
+    CapellCore::registerPackage(BootCallbackRuntimeFixture::$packageName, serviceProviderClass: BootCallbackRuntimeFixture::class);
+    CapellCore::forcePackageInstalled(BootCallbackRuntimeFixture::$packageName, false);
+    $earlier = app()->register(RuntimeLifecycleFixture::class);
+    app()->register(BootCallbackRuntimeFixture::class);
+    CapellCore::markPackageInstalled(RuntimeLifecycleFixture::$packageName);
+    $previous = request()->server('argv');
+    request()->server->set('argv', ['artisan', 'capell:install']);
+
+    try {
+        resolve(InstalledRuntimeLifecycle::class)->refresh();
+        InstallPackageAction::run(CapellCore::getPackage(BootCallbackRuntimeFixture::$packageName));
+    } finally {
+        request()->server->set('argv', $previous);
+    }
+
+    expect($earlier->registrations)->toBe(['runtime']);
+});
+
 it('never repeats a listener or a completed provider after a mid-hook exception', function (): void {
     $runtime = resolve(InstalledRuntimeLifecycle::class);
     CapellCore::markPackageInstalled(RuntimeLifecycleFixture::$packageName);
@@ -564,6 +627,44 @@ it('continues independent bootstrap activation after a hook fails', function ():
     });
     $runtime->refreshForBootstrap();
     expect($ran)->toBeTrue()->and(CapellCore::isPackageInstalled(RuntimeLifecycleFixture::$packageName))->toBeFalse();
+});
+
+it('says whether a package starts with the application or was turned on while it runs', function (): void {
+    $runtime = resolve(InstalledRuntimeLifecycle::class);
+    $starting = [];
+    Event::listen(InstalledRuntimeRefreshed::class, static function (InstalledRuntimeRefreshed $event) use (&$starting): void {
+        $starting[$event->package->name] = $event->applicationStarting;
+    });
+
+    CapellCore::markPackageInstalled(RuntimeLifecycleFixture::$packageName);
+    $runtime->register(RuntimeLifecycleFixture::class, RuntimeLifecycleFixture::$packageName, 'runtime', static fn (): null => null);
+    $runtime->refreshForBootstrap();
+
+    CapellCore::registerPackage('test/independent-runtime');
+    CapellCore::markPackageInstalled('test/independent-runtime');
+    $runtime->register(OrdinaryRuntimeChildFixture::class, 'test/independent-runtime', 'runtime', static fn (): null => null);
+    $runtime->refresh();
+
+    expect($starting)->toBe([RuntimeLifecycleFixture::$packageName => true, 'test/independent-runtime' => false]);
+});
+
+// Bug caught: the panels are made just before a package is turned on, which turned it on as if it had been on all along.
+it('does not take a package for an old one when the work before its activation turns it on', function (): void {
+    $runtime = resolve(InstalledRuntimeLifecycle::class);
+    $starting = [];
+    Event::listen(InstalledRuntimeRefreshed::class, static function (InstalledRuntimeRefreshed $event) use (&$starting): void {
+        $starting[$event->package->name] = $event->applicationStarting;
+    });
+    $runtime->beforeLateActivation(static function () use ($runtime): void {
+        $runtime->refreshForBootstrap();
+    });
+
+    CapellCore::registerPackage('test/independent-runtime');
+    CapellCore::markPackageInstalled('test/independent-runtime');
+    $runtime->register(OrdinaryRuntimeChildFixture::class, 'test/independent-runtime', 'runtime', static fn (): null => null);
+    $runtime->refresh();
+
+    expect($starting)->toBe(['test/independent-runtime' => false]);
 });
 
 it('does not log the original hook exception again through the exception handler', function (): void {

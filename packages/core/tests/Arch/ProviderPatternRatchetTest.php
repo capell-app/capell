@@ -79,6 +79,8 @@ it('keeps registries on the shared keyed base or an explicit distinct-shape allo
         'packages/core/src/ThemeStudio/Theme/WidgetPresentationRegistry.php',
         // Collects tagged first-run task contributors in container order and drops duplicate task keys; it is not a keyed contribution map.
         'packages/admin/src/Support/Dashboard/FirstRunTaskRegistry.php',
+        // Filament's own list of panels, made when it is first read; Filament fixes its shape.
+        'packages/admin/src/Support/Panels/LatePanelRegistry.php',
         'packages/frontend/src/Support/Assets/FrontendPackageDependencyRegistry.php',
         'packages/frontend/src/Support/Cache/CacheInvalidationDependencyRegistry.php',
         'packages/frontend/src/Support/Cache/CacheInvalidationRegistry.php',

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Marketplace\Actions;
 
+use Capell\Core\Actions\RuntimeRefresh\RestartQueueWorkersAction;
 use Capell\Marketplace\Contracts\MarketplaceRuntimeRefresher;
 use Capell\Marketplace\Enums\MarketplaceInstallAttemptEventLevel;
 use Capell\Marketplace\Enums\MarketplaceInstallFailureStage;
@@ -41,6 +42,8 @@ final class PropagateMarketplaceRuntimeStateAction
     public function handle(MarketplaceInstallAttempt $attempt): ?string
     {
         $this->invalidateOpcache();
+        // A queue worker reads a class when it first needs it, so one from before this would mix old and new code.
+        RestartQueueWorkersAction::run();
 
         // A declared topology, not a detected one. capell.multi_node is what the
         // operator said about this installation, it defaults to false, and
