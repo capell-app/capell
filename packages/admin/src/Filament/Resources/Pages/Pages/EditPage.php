@@ -2655,6 +2655,11 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         $version = $payload[self::AUTOSAVE_PAGE_VERSION_KEY] ?? null;
         $savedAt = $payload[self::AUTOSAVE_RECORD_SAVED_AT_KEY] ?? null;
 
+        // Saved again, or deleted and restored, with the words it had: nothing of the page is newer than the draft.
+        if ($this->stillHolds($payload[self::AUTOSAVE_SAVED_STATE_KEY] ?? null)) {
+            return [];
+        }
+
         return is_int($version) && ($version > 0 || is_int($savedAt))
             ? $this->savesSince($version, is_int($savedAt) ? $savedAt : 0, $withCopy ? $this->copyThatRefused($draft) : null)
             : [];

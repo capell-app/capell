@@ -213,6 +213,7 @@ it('saves after nobody signed in, such as a scheduled job, saved the page', func
 it('does not speak of a newer version after the person deleted and restored their own page', function (bool $changedSince): void {
     $page = twoTabsPage();
     openTab($page)->fillForm(['name' => 'Not saved yet'])->call('autosave');
+    Date::setTestNow(now()->addMinute());
 
     $page->refresh()->delete();
     expect(RestorePageCascadeAction::run($page->refresh()))->toBeTrue();
