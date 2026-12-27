@@ -204,18 +204,77 @@ it('shows an extension tab keyed for Layout as a section of the Layout tab, and 
     expect($page->refresh()->getMeta('hero_probe'))->toBe('Tall');
 });
 
-it('shows Name, Parent page, Template and Order in that order in the sidebar, and saves the order', function (): void {
+it('keeps an extension tab keyed for menus as a tab of its own before Advanced, and leaves it out while it is hidden', function (bool $visible): void {
+    $extender = new readonly class($visible) implements PageSchemaExtender
+    {
+        public function __construct(private bool $visible) {}
+
+        public function extendRelationManagers(Model $record, array $relationManagers): array
+        {
+            return $relationManagers;
+        }
+
+        public function extendTabs(Schema $configurator, array $tabs): array
+        {
+            return [
+                Tab::make('Menus probe')
+                    ->key(DefaultPageConfigurator::MENUS_TAB_KEY, isInheritable: false)
+                    ->visible($this->visible)
+                    ->schema([Text::make('In the main menu')]),
+                ...$tabs,
+            ];
+        }
+
+        public function extendTranslationComponentsForHook(Schema $configurator, PageTranslationSchemaHookEnum $hook): array
+        {
+            return [];
+        }
+
+        public function extendSidebarComponents(Schema $configurator): array
+        {
+            return [];
+        }
+    };
+    app()->instance($extender::class, $extender);
+    app()->tag([$extender::class], PageSchemaExtender::TAG);
+
+    $page = Page::factory()->withTranslations()->createOne();
+
+    $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
+
+    expect(pageEditorTabRows($editor))->toContain([
+        __('capell-admin::tab.layout'),
+        __('capell-admin::tab.seo_settings'),
+        ...($visible ? ['Menus probe'] : []),
+        __('capell-admin::tab.advanced'),
+    ]);
+
+    $visible ? $editor->assertSeeText('In the main menu') : $editor->assertDontSeeText('In the main menu');
+})->with(['visible' => [true], 'hidden' => [false]]);
+
+it('shows Name, Parent page and Template in that order in the sidebar, and Order once, first in the Advanced tab', function (): void {
     $page = Page::factory()->withTranslations()->createOne(['order' => 7]);
 
     $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
     $names = pageEditorFieldNames($editor);
     $positions = array_flip($names);
 
-    expect($positions)->toHaveKeys(['name', 'parent_id', 'blueprint_id', 'order'])
+    expect($positions)->toHaveKeys(['name', 'parent_id', 'blueprint_id'])
         ->and($positions['name'])->toBeLessThan($positions['parent_id'])
         ->and($positions['parent_id'])->toBeLessThan($positions['blueprint_id'])
-        ->and($positions['blueprint_id'])->toBeLessThan($positions['order'])
+        ->and(array_count_values($names)['order'] ?? 0)->toBe(1)
         ->and($editor->get('data.order'))->toEqual(7);
+
+    $advanced = collect(pageEditorComponents($editor))
+        ->first(static fn (mixed $component): bool => $component instanceof Tab && $component->getLabel() === __('capell-admin::tab.advanced'));
+    assert($advanced instanceof Tab);
+    $first = array_values($advanced->getChildComponents())[0] ?? null;
+
+    expect($first)->toBeInstanceOf(TextInput::class);
+    assert($first instanceof TextInput);
+    expect($first->getName())->toBe('order');
+
+    $editor->assertSeeText(__('capell-admin::page_order.helper'));
 
     $editor->fillForm(['name' => 'Renamed page', 'order' => 3])
         ->call('save')
