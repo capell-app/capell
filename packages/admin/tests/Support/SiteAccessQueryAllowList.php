@@ -11,7 +11,6 @@ use Capell\Admin\Support\Editor\StoredHtml\StoredHtmlDocument;
 use Capell\Core\Enums\ExtensionHealthAlertSeverity;
 use Capell\Core\Enums\UrlTypeEnum;
 use Capell\Core\Facades\CapellCore;
-use Capell\Core\Models\EditorScratchDraft;
 use Capell\Core\Models\ExtensionHealthAlert;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Media;
@@ -58,11 +57,13 @@ final class SiteAccessQueryAllowList
             'packages/admin/src/Support/Users/PeopleWhoCannotWork.php' => [
                 'count|$userModel::query()',
             ],
-            'packages/admin/src/Actions/Pages/AdoptAutosaveAsPageDraftAction.php' => [
-                // The page form has authorised this page; only drafts of this one record are read or moved.
-                'handle|$record->newQueryWithoutScopes()->whereKey($record->getKey())->lockForUpdate()->value($record->getKeyName())',
-                'handle|' . PageDraft::class . '::query()->create($draft)',
-                'autosaves|' . EditorScratchDraft::class . '::query()->where(\'record_type\', $record->getMorphClass())->where(\'record_id\', $record->getKey())->where(\'context\', \'page-editor\')->where(\'expires_at\', \'>\', now(\'UTC\'))',
+            // The scheduler has nobody signed in and publishes the due drafts of every site. Each one is published as the person
+            // who set its date, whose right to publish that page on its site is checked again first.
+            'packages/admin/src/Actions/Pages/PublishDuePageDraftsAction.php' => [
+                'handle|' . PageDraft::class . "::query()->whereNotNull('goes_live_at')->where('goes_live_at', '<=', now())->oldest('goes_live_at')->orderBy('id')->pluck('id')",
+                'handle|' . PageDraft::class . '::query()->with(\'scheduledBy\')->find($id)',
+                'recordOf|$class::query()->find($draft->record_id)',
+                'stop|' . PageDraft::class . '::query()->whereKey($draft->getKey())->where(\'revision\', $draft->revision)->where(\'goes_live_at\', $draft->goes_live_at)->update([\'goes_live_at\' => null, \'scheduled_by\' => null])',
             ],
             'packages/admin/src/Support/PageDrafts/PageFormDraftPart.php' => [
                 // Publishing has locked this page after checking the person may update it; its translations belong only to that page morph/key.
@@ -372,8 +373,6 @@ final class SiteAccessQueryAllowList
                 'resolvePageRecord|$query->with([\'blueprint\', \'translations.language\'])',
                 // Filament's Livewire hydrate hook, not Model::hydrate(): it re-authorises the editor on every update.
                 'hydrate|parent::hydrate()',
-                // Filament resolves and authorises this page; only whether it has the open language's own translation is read.
-                'canPreviewLanguage|$this->record->translations()->where(\'language_id\', $languageId)->exists()',
                 // Filament resolves and authorises this record; only when its own translations were saved, and by whom, is read.
                 'savesSince|$this->record->translations()->get()->all()',
             ],

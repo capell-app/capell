@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use Capell\Admin\Filament\Resources\Pages\Pages\CreatePage;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
-use Capell\Admin\Support\Pages\KeptWords;
 use Capell\Admin\Tests\Feature\Filament\Resources\Page\Pages\Fixtures\EditPageSubclass;
 use Capell\Admin\Tests\Support\KeptPageForms;
 use Capell\Core\Actions\EditorScratchDrafts\PruneEditorScratchDraftsAction;
@@ -20,7 +19,6 @@ use Capell\Core\Models\PageDraft;
 use Capell\Core\Models\Translation;
 use Capell\Core\Support\EditorScratchDrafts\EditorDraftUploads;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
-use Filament\Actions\Testing\TestAction;
 use Filament\Notifications\Notification;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Http\UploadedFile;
@@ -83,7 +81,7 @@ it('shows a photo from a draft again and puts it live with Publish', function (s
 
     // Coming back the next day, when the upload itself has gone.
     loseTemporaryUploads();
-    $reopened = Livewire::test($editorClass, ['record' => $page->getRouteKey()])->assertSet('data.name', 'New name');
+    $reopened = KeptPageForms::reopen($editorClass, $page)->assertSet('data.name', 'New name');
     $photo = data_get($reopened->instance(), 'data.image.' . $key);
 
     expect($photo)->toBeInstanceOf(TemporaryUploadedFile::class)
@@ -116,7 +114,7 @@ it('puts the draft photo live in place of the old one, and leaves the old one un
 
     expect($page->refresh()->getMedia('image')->pluck('uuid')->all())->toBe([$old]);
 
-    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->call('saveAndPublish')->assertHasNoErrors();
+    KeptPageForms::reopen(EditPage::class, $page)->call('saveAndPublish')->assertHasNoErrors();
 
     $photos = $page->refresh()->getMedia('image');
 
@@ -138,7 +136,7 @@ it('says which photo has gone, keeps everything else and leaves the live photo a
     loseTemporaryUploads();
     temporaryUploads()->deleteDirectory(EditorDraftUploads::DIRECTORY);
 
-    $reopened = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+    $reopened = KeptPageForms::reopen(EditPage::class, $page)
         ->assertNotified(trans_choice('capell-admin::scratch_drafts.uploads_lost', 1, ['files' => 'harbour.jpg']))
         ->assertSet('data.name', 'Kept name');
 
@@ -153,10 +151,10 @@ it('says which photo has gone, keeps everything else and leaves the live photo a
 it('opens a draft that an earlier version kept without its photo', function (): void {
     $page = draftPhotoPage();
     Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->set('data.name', 'Kept name');
-    $draft = PageDraft::query()->sole();
-    $draft->update(['parts' => ['form' => [...(array) $draft->part('form'), 'image' => [(string) Str::uuid() => []]]]]);
+    $draft = EditorScratchDraft::query()->sole();
+    $draft->update(['payload' => [...$draft->payload, 'image' => [(string) Str::uuid() => []]]]);
 
-    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+    KeptPageForms::reopen(EditPage::class, $page)
         ->assertSet('data.name', 'Kept name')
         ->assertSet('data.image', [])
         ->assertNotified(trans_choice('capell-admin::scratch_drafts.uploads_lost', 1, ['files' => __('capell-admin::scratch_drafts.upload_without_name')]))
@@ -243,7 +241,7 @@ it('keeps the photos of a content block as the draft has them', function (): voi
     ];
     loseTemporaryUploads();
 
-    $reopened = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
+    $reopened = KeptPageForms::reopen(EditPage::class, $page);
     $names = array_map(static fn (TemporaryUploadedFile $file): string => $file->getClientOriginalName(), $photos($reopened)[1]['media']);
 
     expect($names)->toBe([$keys[0] => 'door.jpg', $keys[1] => 'boat.jpg'])
@@ -255,7 +253,7 @@ it('keeps the photos of a content block as the draft has them', function (): voi
     [$gone] = array_keys($draft['_capell_draft_uploads']);
     temporaryUploads()->delete($draft['_capell_draft_uploads'][$gone]['path']);
 
-    $last = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+    $last = KeptPageForms::reopen(EditPage::class, $page)
         ->assertNotified(trans_choice('capell-admin::scratch_drafts.uploads_lost', 1, ['files' => 'door.jpg']))
         ->assertSet('data.name', 'Typed on');
 
@@ -267,10 +265,10 @@ it('takes a photo out of a draft again', function (): void {
     $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
     $key = addPhoto($editor);
 
-    $reopened = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
+    $reopened = KeptPageForms::reopen(EditPage::class, $page);
     $reopened->call('callSchemaComponentMethod', 'form.image', 'deleteUploadedFile', ['fileKey' => $key])->call('autosave');
 
-    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+    KeptPageForms::reopen(EditPage::class, $page)
         ->assertSet('data.image', [])
         ->call('saveAndPublish')
         ->assertHasNoErrors();
@@ -283,7 +281,7 @@ it('keeps one copy of a photo however often the draft is saved, and deletes it o
     $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
     addPhoto($editor);
     $editor->call('autosave')->set('data.name', 'Another change')->call('autosave');
-    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->set('data.name', 'After a reload')->call('autosave');
+    KeptPageForms::reopen(EditPage::class, $page)->set('data.name', 'After a reload')->call('autosave');
 
     $copies = static fn (): array => temporaryUploads()->allFiles(EditorDraftUploads::DIRECTORY);
 
@@ -335,16 +333,6 @@ it('brings back a photo on a page that was never saved', function (): void {
         ->and(data_get($reopened->instance(), 'data.image.' . $key)->exists())->toBeTrue();
 });
 
-it('does not list a kept photo among the words somebody typed', function (): void {
-    $kept = [
-        'image' => [(string) Str::uuid() => 'qwertyuiop.bin'],
-        'name' => 'Words',
-        '_capell_draft_uploads' => ['qwertyuiop.bin' => ['path' => 'x', 'name' => 'door.jpg']],
-    ];
-
-    expect(KeptWords::missingFrom($kept, []))->toBe([['label' => 'Name', 'text' => 'Words']]);
-});
-
 /** @return list<string|null> the names of the photos the page has now */
 function livePhotos(Page $page): array
 {
@@ -358,7 +346,7 @@ function publishPhoto(Page $page, string $name): void
     $tab->call('saveAndPublish')->assertHasNoErrors();
 }
 
-it('never removes a photo that was published from another tab without a question', function (?string $before, bool $reload): void {
+it('never removes a photo that was published from another tab, and says so when the older words are restored', function (?string $before, bool $reload): void {
     $page = draftPhotoPage();
 
     if ($before !== null) {
@@ -372,18 +360,16 @@ it('never removes a photo that was published from another tab without a question
     expect(livePhotos($page))->toBe(['second']);
 
     $first->set('data.name', 'From the first tab');
-    $tab = $reload
-        ? Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->assertSet('autosaveIsStale', true)
-        : $first;
-    $tab->call('saveAndPublish');
+    $reload
+        ? KeptPageForms::reopen(EditPage::class, $page)->assertNotified(__('capell-admin::scratch_drafts.restored_older'))
+        : $first->call('saveAndPublish');
 
-    expect(livePhotos($page))->toBe(['second'])
-        ->and($page->name)->toBe('Harbour tour');
+    expect(livePhotos($page))->toBe(['second'])->and($page->name)->toBe('Harbour tour');
 
-    // "Use the published version" shows that photo and keeps it.
-    $answered = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->callAction(['resolveStaleAutosave', 'useSavedPage']);
-    expect(shownPhotos($answered))->toHaveCount(1);
-    $answered->call('saveAndPublish')->assertHasNoErrors();
+    // Whoever does not restore them sees that photo and keeps it.
+    $opened = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
+    expect(shownPhotos($opened))->toHaveCount(1);
+    $opened->call('saveAndPublish')->assertHasNoErrors();
     expect(livePhotos($page))->toBe(['second']);
 })->with([
     'added, reloaded' => [null, true],
@@ -392,20 +378,14 @@ it('never removes a photo that was published from another tab without a question
     'replaced, not reloaded' => ['first.jpg', false],
 ]);
 
-it('can be published after "Keep mine" when the photo in the draft was replaced from another tab', function (): void {
+it('can be published after Restore when the photo in the draft was replaced from another tab', function (): void {
     $page = draftPhotoPage();
     publishPhoto($page, 'first.jpg');
     $first = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
     publishPhoto($page, 'second.jpg');
     $first->set('data.name', 'From the first tab');
 
-    $reopened = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
-    // That photo stays, so the question does not name it.
-    expect((string) $reopened->instance()->resolveStaleAutosaveAction()->getModalDescription())->not->toContain('takes it off the page');
-    $reopened
-        ->callAction('resolveStaleAutosave')
-        ->call('saveAndPublish')
-        ->assertHasNoErrors();
+    KeptPageForms::reopen(EditPage::class, $page)->call('saveAndPublish')->assertHasNoErrors();
 
     expect(livePhotos($page))->toBe(['second'])
         ->and($page->name)->toBe('From the first tab');
@@ -423,7 +403,7 @@ it('can be saved again after a file name the page never had was refused', functi
     expect(livePhotos($page))->toBe(['first']);
 
     // The draft keeps the words, and the box shows the page's own photo again.
-    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+    KeptPageForms::reopen(EditPage::class, $page)
         ->assertSet('data.name', 'Typed on')
         ->call('save')
         ->assertHasNoErrors();
@@ -432,7 +412,7 @@ it('can be saved again after a file name the page never had was refused', functi
         ->and($page->refresh()->name)->toBe('Typed on');
 })->with(['../../../.env', '/etc/passwd', 'private-elsewhere://other-owner/secret.png']);
 
-it('names the photo and the language added elsewhere that "Keep mine" takes off the page', function (): void {
+it('names the photo and the language added elsewhere that restored words take off the page', function (): void {
     $page = draftPhotoPage();
     $first = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
 
@@ -441,44 +421,32 @@ it('names the photo and the language added elsewhere that "Keep mine" takes off 
     publishPhoto($page, 'harbour.jpg');
     $first->set('data.name', 'From the first tab');
 
-    $reopened = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->assertSet('autosaveIsStale', true);
-    expect((string) $reopened->instance()->resolveStaleAutosaveAction()->getModalDescription())
-        ->toContain(__('capell-admin::scratch_drafts.stale_missing', ['items' => 'Cornish, harbour']));
+    $reopened = KeptPageForms::reopen(EditPage::class, $page)->assertNotified(Notification::make('editor-scratch-draft-older')
+        ->warning()
+        ->title(__('capell-admin::scratch_drafts.restored_older'))
+        ->body(__('capell-admin::scratch_drafts.restored_older_body') . ' ' . __('capell-admin::scratch_drafts.stale_missing', ['items' => 'Cornish, harbour']))
+        ->persistent());
 
-    $reopened->callAction('resolveStaleAutosave')->call('saveAndPublish')->assertHasNoErrors();
+    $reopened->call('saveAndPublish')->assertHasNoErrors();
     expect(livePhotos($page))->toBe([])
         ->and($page->translations()->where('language_id', $language->getKey())->exists())->toBeFalse();
 });
 
-it('names the photo that restoring changes set aside takes off the page, and no longer offers them once saved', function (bool $reloads): void {
+it('no longer offers restored words once they are saved', function (bool $reloads): void {
     $page = draftPhotoPage();
     $first = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
     publishPhoto($page, 'harbour.jpg');
     $first->set('data.name', 'Refused words')->call('save');
-    $second = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->callAction([
-        TestAction::make('resolveStaleAutosave'), TestAction::make('useSavedPage'),
-    ]);
-    $first->set('data.name', 'Refused words, typed on')->call('autosave');
-    $second->set('data.name', 'Other words')->call('autosave');
 
-    $kept = EditorScratchDraft::query()->where('context', 'like', 'page-editor:%')->sole();
-    $second->call('restoreEditorScratchDraft', $page->id, $kept->payload, $kept->id, $kept->revision, $kept->content_hash)
-        ->assertSet('data.name', 'Refused words, typed on')
-        ->assertNotified(Notification::make('editor-scratch-draft-older')
-            ->warning()
-            ->title(__('capell-admin::scratch_drafts.restored_older'))
-            ->body(__('capell-admin::scratch_drafts.restored_older_body') . ' ' . __('capell-admin::scratch_drafts.stale_missing', ['items' => 'harbour']))
-            ->persistent());
-    expect(EditorScratchDraft::query()->whereKey($kept->id)->exists())->toBeTrue();
+    $second = KeptPageForms::reopen(EditPage::class, $page)->assertSet('data.name', 'Refused words');
 
     if ($reloads) {
         $second->call('autosave');
-        $second = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->assertSet('data.name', 'Refused words, typed on');
+        $second = KeptPageForms::reopen(EditPage::class, $page)->assertSet('data.name', 'Refused words');
     }
 
     $second->call('save')->assertHasNoErrors();
-    expect($page->refresh()->name)->toBe('Refused words, typed on')
-        ->and(KeptPageForms::all()->count())->toBe(0);
+    expect($page->refresh()->name)->toBe('Refused words')->and(KeptPageForms::all()->count())->toBe(0);
 })->with(['in one go' => false, 'after a reload' => true]);
 
 it('names a photo added elsewhere to a content block', function (): void {
@@ -495,8 +463,11 @@ it('names a photo added elsewhere to a content block', function (): void {
     $second->call('save')->assertHasNoErrors();
     $first->set('data.name', 'From the first tab');
 
-    $reopened = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->assertSet('autosaveIsStale', true);
-    expect((string) $reopened->instance()->resolveStaleAutosaveAction()->getModalDescription())->toContain(__('capell-admin::scratch_drafts.stale_missing', ['items' => 'door']));
+    KeptPageForms::reopen(EditPage::class, $page)->assertNotified(Notification::make('editor-scratch-draft-older')
+        ->warning()
+        ->title(__('capell-admin::scratch_drafts.restored_older'))
+        ->body(__('capell-admin::scratch_drafts.restored_older_body') . ' ' . __('capell-admin::scratch_drafts.stale_missing', ['items' => 'door']))
+        ->persistent());
 });
 
 it('keeps a photo removed when the draft or the same tab removed it', function (bool $savedInThisTab): void {
@@ -512,8 +483,8 @@ it('keeps a photo removed when the draft or the same tab removed it', function (
     expect(livePhotos($page))->toBe(['first']);
     $editor->set('data.image', []);
 
-    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
-        ->assertSet('autosaveIsStale', false)
+    KeptPageForms::reopen(EditPage::class, $page)
+        ->assertNotNotified(__('capell-admin::scratch_drafts.restored_older'))
         ->assertSet('data.image', [])
         ->call('saveAndPublish')
         ->assertHasNoErrors();
@@ -562,7 +533,7 @@ it('brings back a photo in a content block from the browser’s own recovery', f
 
     expect($photo($reopened))->toBeInstanceOf(TemporaryUploadedFile::class)
         ->and($photo($reopened)->getClientOriginalName())->toBe('door.jpg')
-        ->and($photo(Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])))->toBeInstanceOf(TemporaryUploadedFile::class);
+        ->and($photo(KeptPageForms::reopen(EditPage::class, $page)))->toBeInstanceOf(TemporaryUploadedFile::class);
 
     $reopened->call('saveAndPublish')->assertHasNoErrors();
     expect(Media::query()->where('name', 'door')->count())->toBe(1);
@@ -570,19 +541,6 @@ it('brings back a photo in a content block from the browser’s own recovery', f
     'put back by the page' => true,
     'sent by a script of an earlier version' => false,
 ]);
-
-it('puts no browser copy into a page while it asks which version to use', function (): void {
-    $page = draftPhotoPage();
-    $first = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->set('data.name', 'From the first tab');
-    $page->update(['name' => 'Saved in another tab']);
-
-    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
-        ->assertSet('autosaveIsStale', true)
-        ->call('restoreBrowserCopy', ['name' => 'From the browser'] + $first->instance()->data)
-        ->assertSet('data.name', 'Saved in another tab');
-
-    expect(KeptPageForms::sole()['name'])->toBe('From the first tab');
-});
 
 it('leaves a page image kept as a plain file alone when its replacement has gone', function (): void {
     $page = draftPhotoPage();

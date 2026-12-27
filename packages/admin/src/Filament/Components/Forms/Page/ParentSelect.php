@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Filament\Components\Forms\Page;
 
 use Capell\Admin\Actions\Pages\BuildParentLanguageEligibilityAction;
+use Capell\Admin\Actions\Pages\ResolvePageAvailabilityStateAction;
 use Capell\Admin\Contracts\Extenders\PageTableExtender;
 use Capell\Admin\Data\Pages\ParentLanguageEligibilityData;
 use Capell\Admin\Filament\Components\Forms\PageSelect;
@@ -15,26 +16,30 @@ use Capell\Core\Models\Page;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Capell\Core\Support\TableName;
 use Closure;
-use Filament\Actions\Action;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
+use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
+use Illuminate\Support\HtmlString;
+use Illuminate\Support\Str;
 use Override;
 
 class ParentSelect extends PageSelect
 {
     private ?Schema $relationshipSchema = null;
 
-    private bool $parentLanguageHintsConfigured = false;
+    /** @var array<string, true> The names that more than one page of a site has. */
+    private array $sharedNames = [];
 
     #[Override]
     protected function setUp(): void
     {
         parent::setUp();
 
-        $this->withHintEditAction()
+        $this
             ->hintIcon(fn (): ?string => HelperText::enabled() ? 'heroicon-m-question-mark-circle' : null, tooltip: __('capell-admin::generic.parent_page_info'))
-            ->helperText(fn (Get $get): ?string => $this->languageHelp($get))
+            ->helperText(fn (Get $get): string|Htmlable|null => $this->languageHelp($get))
             ->modifySelectOptionsQueryUsing(fn (Builder $query): Builder => $this->modifyParentQuery($query))
             ->rules([
                 fn (Get $get): Closure => function (string $attribute, mixed $value, Closure $fail) use ($get): void {
@@ -90,28 +95,6 @@ class ParentSelect extends PageSelect
     }
 
     #[Override]
-    public function withHintEditAction(): static
-    {
-        if ($this->parentLanguageHintsConfigured) {
-            return $this;
-        }
-
-        $this->parentLanguageHintsConfigured = true;
-
-        return $this->hintActions([
-            Action::make('edit-parent-translations')
-                ->label(__('capell-admin::parent_languages.edit_parent'))
-                ->openUrlInNewTab()
-                ->url(fn (Get $get): ?string => $this->languageEligibility($get)?->editUrl)
-                ->visible(fn (Get $get): bool => $this->languageEligibility($get)?->editUrl !== null),
-            Action::make('recheck-parent-languages')
-                ->label(__('capell-admin::parent_languages.recheck'))
-                ->visible(fn (Get $get): bool => filled($get($this->getName())))
-                ->action(fn (): null => null),
-        ]);
-    }
-
-    #[Override]
     public function pageGroup(string|Closure $pageGroup): static
     {
         // The generic Pages workspace permits hierarchy across content groups.
@@ -134,6 +117,47 @@ class ParentSelect extends PageSelect
         return $this;
     }
 
+    /** @param  Collection<int, Page>  $pages */
+    #[Override]
+    protected function preparePageOptionLabels(Collection $pages): void
+    {
+        if ($pages->isEmpty()) {
+            return;
+        }
+
+        $this->sharedNames = SiteAccess::current()->query(Page::class)
+            ->whereIn('site_id', $pages->pluck('site_id')->unique()->all())
+            ->whereIn('name', $pages->pluck('name')->unique()->all())
+            ->groupBy('site_id', 'name')
+            ->havingRaw('count(*) > 1')
+            ->get(['site_id', 'name'])
+            ->mapWithKeys(fn (Page $page): array => [$this->nameKey($page) => true])
+            ->all();
+    }
+
+    /** The page's name, and its path only when another page has the same name. */
+    #[Override]
+    protected function pageOptionLabel(Page $page, ?int $site_id = null): string
+    {
+        $site = ($site_id === null || $site_id === 0) && $page->relationLoaded('site') ? $page->site->name . ' » ' : '';
+
+        return static::getSelectOption($page, [
+            'label' => $site . Str::limit($page->name, 40),
+            'note' => isset($this->sharedNames[$this->nameKey($page)]) ? $this->pathOf($page) : '',
+            'states' => array_values(array_filter([ResolvePageAvailabilityStateAction::run($page)->state()])),
+        ]);
+    }
+
+    private function nameKey(Page $page): string
+    {
+        return $page->site_id . '|' . Str::lower($page->name);
+    }
+
+    private function pathOf(Page $page): string
+    {
+        return (string) ($page->pageUrls->first()->url ?? $page->ancestors->pluck('name')->push($page->name)->implode(' » '));
+    }
+
     private function languageEligibility(Get $get): ?ParentLanguageEligibilityData
     {
         $parentId = $get($this->getName());
@@ -151,14 +175,12 @@ class ParentSelect extends PageSelect
         );
     }
 
-    /**
-     * The general explanation lives in the hint tooltip; the helper line only
-     * appears once a parent is chosen and its language status is known.
-     */
-    private function languageHelp(Get $get): ?string
+    /** Nothing while all is well. The general explanation lives in the hint tooltip. */
+    private function languageHelp(Get $get): string|Htmlable|null
     {
         $eligibility = $this->languageEligibility($get);
-        if (! $eligibility instanceof ParentLanguageEligibilityData) {
+
+        if (! $eligibility instanceof ParentLanguageEligibilityData || $eligibility->compatible) {
             return null;
         }
 
@@ -166,16 +188,17 @@ class ParentSelect extends PageSelect
             return (string) __('capell-admin::parent_languages.inaccessible');
         }
 
-        if ($eligibility->compatible) {
-            return (string) __('capell-admin::parent_languages.compatible');
-        }
-
         if ($eligibility->missingLanguages === []) {
             return (string) __('capell-admin::parent_languages.unsupported_language');
         }
 
-        return __('capell-admin::parent_languages.missing', ['languages' => implode(', ', $eligibility->missingLanguages)])
-            . ' ' . ($eligibility->editUrl === null ? __('capell-admin::parent_languages.ask_editor') : __('capell-admin::parent_languages.handoff'));
+        /** @var view-string $view */
+        $view = 'capell-admin::components.forms.parent-language-gap';
+
+        return new HtmlString(view($view, [
+            'message' => __('capell-admin::parent_languages.missing', ['languages' => implode(', ', $eligibility->missingLanguages)]),
+            'parentUrl' => $eligibility->editUrl,
+        ])->render());
     }
 
     /**

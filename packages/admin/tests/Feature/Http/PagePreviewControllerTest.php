@@ -10,7 +10,6 @@ use Capell\Admin\Actions\Themes\CreateThemePreviewUrlAction;
 use Capell\Admin\Enums\PageEnum;
 use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Enums\RolePreset;
-use Capell\Admin\Filament\Resources\Pages\Actions\PreviewDraftPageHeaderAction;
 use Capell\Admin\Tests\Support\Models\TeamScopedPanelUser;
 use Capell\Core\Contracts\Themes\ThemePreviewRendererInterface;
 use Capell\Core\Models\Language;
@@ -230,22 +229,6 @@ it('refuses a page preview to somebody who may only look at the page', function 
     resolve(PermissionRegistrar::class)->forgetCachedPermissions();
 
     test()->actingAs($reader)->get($url)->assertForbidden();
-});
-
-it('offers the draft preview only to editors who may edit the page', function (): void {
-    app()->instance(ThemePreviewRendererInterface::class, Mockery::mock(ThemePreviewRendererInterface::class));
-    $site = Site::factory()->withTranslations()->createOne();
-    $page = Page::factory()->site($site)->withTranslations(languages: $site->language)->createOne(['visible_from' => now()->addWeek()]);
-
-    test()->actingAs(createPagePreviewSiteEditor([$site], canEditPages: true));
-    // The page editor runs under the page's site scope.
-    setPermissionsTeamId($site->getKey());
-    expect(PreviewDraftPageHeaderAction::make()->record($page)->isVisible())->toBeTrue();
-
-    // Without Update:Page the signed preview answers 403, so the editor is not offered it.
-    test()->actingAs(createPagePreviewSiteEditor([$site], canEditPages: false));
-    setPermissionsTeamId($site->getKey());
-    expect(PreviewDraftPageHeaderAction::make()->record($page)->isVisible())->toBeFalse();
 });
 
 it('sends a signed-out visitor to the panel sign-in before the preview signature is checked', function (): void {

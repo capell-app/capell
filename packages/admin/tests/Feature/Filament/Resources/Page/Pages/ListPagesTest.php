@@ -249,6 +249,39 @@ it('does not create a second page at an address that is already taken', function
     expect(Page::query()->where('site_id', $site->id)->where('name', 'About')->count())->toBe(1);
 });
 
+it('adds a sub-page from the row of its parent, on the parent’s site and in one of its languages', function (): void {
+    $english = Language::factory()->english()->createOne(['default' => true]);
+    $french = Language::factory()->french()->createOne(['default' => false]);
+    Site::factory()->language($french)->withTranslations($french)->createOne(['default' => true]);
+    $site = Site::factory()->language($english)->withTranslations([$english, $french])->createOne(['default' => false]);
+    Layout::factory()->createOne(['default' => true, 'site_id' => null]);
+    $type = Blueprint::factory()->page()->default()->createOne();
+    $home = Blueprint::factory()->page()->createOne(['admin' => ['without_parent_page' => true]]);
+    $parent = Page::factory()->site($site)->type($type)->withTranslations($english)->createOne(['name' => 'Services']);
+    $binned = Page::factory()->site($site)->type($type)->withTranslations($english)->createOne();
+    $binned->delete();
+
+    $list = Livewire::test(ListPages::class)
+        ->assertTableActionVisible('addSubPage', $parent)
+        // Drawn in the row, too: a row draws a copy of the action, which the line above does not see.
+        ->assertSeeText('Add sub-page')
+        ->mountTableAction('addSubPage', $parent)
+        ->assertMountedActionModalSee(__('capell-admin::heading.add_sub_page', ['page' => 'Services']))
+        ->assertSchemaStateSet(['site_id' => $site->id, 'language_id' => $english->id, 'blueprint_id' => $type->id]);
+    $fields = $list->instance()->getSchema('mountedActionSchema0')?->getFlatFields(withHidden: true) ?? [];
+    expect($fields['blueprint_id']->getOptions())->not->toHaveKey($home->id)
+        ->and($fields['language_id']->getOptions())->toBe([$english->id => $english->name])
+        ->and($fields['site_id']->isVisible())->toBeFalse();
+
+    $list->fillForm(['name' => 'Repairs'])->callMountedTableAction()->assertHasNoFormErrors();
+    $page = Page::query()->where('name', 'Repairs')->sole();
+    $list->assertRedirect(GetEditPageResourceUrlAction::run($page));
+
+    expect($page->parent_id)->toBe($parent->id)->and($page->site_id)->toBe($site->id);
+
+    Livewire::test(ListPages::class)->filterTable('trashed', true)->assertTableActionHidden('addSubPage', $binned);
+});
+
 it('lets an installed package add a New page choice and act on the created page', function (): void {
     Blueprint::factory()->page()->default()->createOne();
     Site::factory()->withTranslations()->createOne(['default' => true]);

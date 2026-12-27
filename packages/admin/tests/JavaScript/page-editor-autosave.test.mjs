@@ -336,38 +336,19 @@ test('something newer that waits is kept, also when the refused words were publi
     assert.equal(page.$wire.saves, 1)
 })
 
-test('a message that is not shown keeps its place, so the buttons beside it stay where they are', () => {
-    const messages = view.slice(view.indexOf('role="status"'))
-    assert.doesNotMatch(messages, /x-show|x-cloak/)
-    assert.equal(messages.match(/<span/g).length, 4)
-    assert.equal(messages.match(/class="invisible"/g).length, 4)
+test('the badge says where the page stands and never that something is being saved', () => {
+    const badge = view.slice(
+        view.indexOf('<x-filament::badge'),
+        view.indexOf('</x-filament::badge>'),
+    )
+
+    assert.match(badge, /\$standing->getLabel\(\)/)
+    assert.doesNotMatch(badge, /x-show|x-text|x-bind/)
 })
 
-test('the badge says exactly one thing at every moment, so it is never empty while somebody types', () => {
-    const messages = [
-        ...view.matchAll(/x-bind:class="\{ invisible: ! \((.*)\) \}"/g),
-    ].map(
-        ([, shown]) =>
-            new Function(
-                'state',
-                '$wire',
-                `with (state) { return Boolean(${shown}) }`,
-            ),
-    )
-    assert.equal(messages.length, 4)
+test('Preview shows as soon as something is typed, and keeps its place otherwise', () => {
+    const preview = view.slice(view.indexOf('data-page-standing'))
 
-    for (let moment = 0; moment < 32; moment++) {
-        const is = (bit) => Boolean(moment & (1 << bit))
-        const state = {
-            saving: is(0),
-            unsaved: is(1),
-            timer: is(2) ? 7 : null,
-            before: is(3) ? '{}' : null,
-        }
-        const shown = messages.filter((message) =>
-            message(state, { autosavedAt: is(4) ? '2026-01-01' : null }),
-        )
-
-        assert.equal(shown.length, 1, JSON.stringify([state, is(4)]))
-    }
+    assert.match(preview, /'invisible' => ! \$hasPreview/)
+    assert.match(preview, /isNewer \|\| \$wire\.autosavedAt/)
 })

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use BezhanSalleh\FilamentShield\Facades\FilamentShield;
 use BezhanSalleh\FilamentShield\Support\Utils;
+use Capell\Admin\Actions\Pages\ResolvePageSavingAction;
 use Capell\Admin\Contracts\Extenders\PublishPanelExtender;
 use Capell\Admin\Data\PagePublishStateData;
 use Capell\Admin\Enums\PublishPanelStatusEnum;
@@ -157,7 +158,6 @@ it('brings an unpublished page back on a chosen day', function (): void {
     $when = now()->addWeek()->startOfMinute();
 
     panelFor($page)
-        ->assertSee(__('capell-admin::publish_panel.set_date'))
         ->callAction('schedulePublish', ['publish_at' => $when->toDateTimeString()]);
 
     $page->refresh();
@@ -273,7 +273,8 @@ it('refreshes the existing panel when its parent saves and then publishes from t
     expect($panel->instance()->viewData->isDraft())->toBeTrue();
     $panel->assertDontSeeHtml('data-publish-blockers')
         ->assertDontSee('Ready to publish')
-        ->assertSee(__('capell-admin::publish_panel.summary_not_live'));
+        // The badge beside the page's name says that already.
+        ->assertDontSee(__('capell-admin::publish_panel.summary_not_live'));
 
     Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
         ->call('save')
@@ -410,7 +411,7 @@ it('shows the workspace row only when the draft handler finds an active saved dr
     };
     app()->instance('capell.workspace.page-draft-handler', $handler);
 
-    $panel = panelFor($page)->assertSee(__('capell-admin::publish_panel.status_published'));
+    $panel = panelFor($page)->assertSee(__('capell-admin::publish_panel.published_label'));
     $panel->assertSeeHtml('capell-publish-status-panel');
     expect(domCount(domXPath($panel->html()), '//*[@data-workspace-draft-status]'))->toBe($draftCount > 0 ? 1 : 0)
         ->and($handler->checkedPageId)->toBe((int) $page->getKey());
@@ -534,7 +535,7 @@ it('says nothing about publishing checks when they pass', function (bool $schedu
         ->assertDontSee('Page type chosen');
 })->with([false, true]);
 
-it('says a page past its end date is not on the site, and lists nothing to fix before publishing it again', function (): void {
+it('leaves it to the badge to say that a page past its end date is not live, and lists nothing to fix before publishing it again', function (): void {
     test()->actingAsAdmin();
     $site = Site::factory()->hasSiteDomains()->create();
     $site->update(['language_id' => $site->siteDomains->first()->language_id]);
@@ -545,7 +546,7 @@ it('says a page past its end date is not on the site, and lists nothing to fix b
     }
 
     panelFor($page)
-        ->assertSee('Not on your site.')
+        ->assertDontSee('Not on your site.')
         ->assertDontSee('Not live yet')
         ->assertDontSee('Publish now.')
         ->assertDontSeeHtml('data-publish-blockers')
@@ -575,7 +576,7 @@ it('shows the History link is working until the drawer opens, and refuses a seco
         ->assertSeeHtml('if (opening) return; opening = true;');
 });
 
-it('shows Unpublishes on only when a real unpublish date is set', function (bool $scheduledPublish): void {
+it('leaves the day a page comes down to the line above the form, and still lets it be changed', function (bool $scheduledPublish): void {
     test()->actingAsAdmin();
     $page = Page::factory()->create([
         'visible_from' => $scheduledPublish ? now()->addDay() : now()->subDay(),
@@ -591,9 +592,10 @@ it('shows Unpublishes on only when a real unpublish date is set', function (bool
     $unpublishAt = now()->addDays(3)->startOfMinute();
     $page->update(['visible_until' => $unpublishAt]);
 
-    panelFor($page->refresh())
-        ->assertSee(__('capell-admin::publish_panel.expires'))
-        ->assertSee($unpublishAt->translatedFormat('j M Y, H:i'))
+    expect(ResolvePageSavingAction::run($page->refresh(), auth()->user())->line?->text)->toContain('Comes down ');
+
+    panelFor($page)
+        ->assertDontSee(__('capell-admin::publish_panel.expires'))
         ->assertActionVisible('setExpiry')
         ->assertActionHidden('scheduleUnpublish');
 })->with(['live' => false, 'scheduled' => true]);

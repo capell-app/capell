@@ -159,13 +159,12 @@ it('says that a page was not saved when it was saved in another window at the sa
         ->and(versionsOf($this->page))->toBe(2)
         ->and(DB::transactionLevel())->toBe(0);
 
-    // Saving once more does not put this window's words over the other's. They are kept, and the reloaded editor asks.
+    // Saving once more does not put this window's words over the other's. They are kept, and Restore brings them back.
     $form->call('save')->assertSet('newerOwnSaveAt', fn (?string $time): bool => $time !== null)->assertSet('data.name', 'Mine');
     expect(Page::query()->findOrFail($id)->name)->toBe('Other window')
         ->and(versionsOf($this->page))->toBe(2);
 
-    Livewire::test(EditPage::class, ['record' => $id])->assertSet('autosaveIsStale', true)
-        ->callAction('resolveStaleAutosave')->call('save')->assertHasNoFormErrors();
+    KeptPageForms::reopen(EditPage::class, $this->page)->assertSet('data.name', 'Mine')->call('save')->assertHasNoFormErrors();
 
     expect(Page::query()->findOrFail($id)->name)->toBe('Mine')
         ->and(versionsOf($this->page))->toBe(3);
@@ -339,7 +338,7 @@ it('says that the words are not kept while another process holds the page, and k
     Exceptions::assertReported(static fn (QueryException $exception): bool => str_contains($exception->getMessage(), '1205 Lock wait timeout exceeded'));
 
     $editor->call('autosave')->assertSet('wordsAreNotKept', false);
-    expect(PageDraft::of($this->page))->not->toBeNull();
+    expect(KeptPageForms::all()->count())->toBe(1);
 
     $editor->call('saveAndPublish');
     expect($this->page->translations()->sole()->title)->toBe('The last words')

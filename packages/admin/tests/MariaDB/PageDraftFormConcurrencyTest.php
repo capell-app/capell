@@ -2,10 +2,13 @@
 
 declare(strict_types=1);
 
+use Capell\Admin\Actions\Pages\PublishDuePageDraftsAction;
 use Capell\Admin\Actions\Pages\SavePageEditorScratchDraftAction;
+use Capell\Admin\Actions\Pages\SchedulePageAction;
 use Capell\Admin\Data\Pages\PageEditorScratchDraftInputData;
 use Capell\Admin\Filament\Livewire\PageScratchDraftPanel;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
+use Capell\Admin\Tests\Support\KeptPageForms;
 use Capell\Admin\Tests\Support\PageDraftDesk;
 use Capell\Core\Actions\PageDrafts\DiscardPageDraftAction;
 use Capell\Core\Actions\PageDrafts\SavePageDraftAction;
@@ -15,12 +18,17 @@ use Capell\Core\Models\Page;
 use Capell\Core\Models\PageDraft;
 use Capell\Core\Models\Translation;
 use Capell\Core\Support\Publishing\PageReviewGuard;
+use Capell\Core\Support\TableName;
 use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Carbon\CarbonImmutable;
 use Filament\Notifications\NotificationMailbox;
 use Illuminate\Database\DatabaseTransactionsManager;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
+use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
@@ -109,8 +117,8 @@ function colleagueSavesTheDraft(int $page, int $colleague, string $revision): Cl
     );
 }
 
-it('names the colleague and leaves their text alone when they save the draft at the same moment', function (Closure $act, bool $keepsMine): void {
-    $form = Livewire::test(EditPage::class, ['record' => $this->page->getKey()])->fillForm(['name' => 'Mine one'])->call('autosave');
+it('names the colleague and leaves their text alone when they save the draft at the same moment', function (Closure $act): void {
+    $form = Livewire::test(EditPage::class, ['record' => $this->page->getKey()])->fillForm(['name' => 'Mine one'])->callAction('saveDraft');
     $form->fillForm(['name' => 'Mine two']);
 
     resolve(NotificationMailbox::class)->flush();
@@ -126,12 +134,12 @@ it('names the colleague and leaves their text alone when they save the draft at 
     expect(array_column($mailbox->pull(), 'title'))->toBe([__('capell-admin::page_drafts.saved_meanwhile', ['name' => 'Colleague'])])
         ->and(PageDraft::query()->sole()->parts['form']['name'])->toBe('Theirs')
         ->and($form->get('data.name'))->toBe('Mine two')
-        ->and($own)->toBe($keepsMine ? ['Mine two'] : [])
+        ->and($own)->toBe(['Mine two'])
         ->and($this->page->fresh()->name)->toBe('Before');
 })->with([
-    'while the page keeps what is typed' => [static fn (mixed $form): mixed => $form->call('autosave'), true],
-    'while the page is saved' => [static fn (mixed $form): mixed => $form->call('save'), true],
-    'while the changes are thrown away' => [static fn (mixed $form): mixed => $form->callAction('discardMyChanges'), false],
+    'while the draft is saved' => [static fn (mixed $form): mixed => $form->callAction('saveDraft')],
+    'while the draft is published' => [static fn (mixed $form): mixed => $form->call('save')],
+    'while the draft is thrown away' => [static fn (mixed $form): mixed => $form->callAction('discardPageDraft')],
 ]);
 
 function pageIsSaved(Page $page): Closure
@@ -150,7 +158,7 @@ function toldSince(): array
     return array_values(array_column($mailbox->pull(), 'title'));
 }
 
-it('settles the own words of an author when the page is saved at the same moment', function (Closure $act, array $kept): void {
+it('settles the own words of an author when the page is saved at the same moment', function (): void {
     app()->instance(PageReviewGuard::HANDLER, new class
     {
         public function stageForReview(): bool
@@ -170,33 +178,33 @@ it('settles the own words of an author when the page is saved at the same moment
         toldSince();
         justBeforeTheLock(pageIsSaved($desk->page), on: 'site_id');
 
-        $act($form);
+        $form->call('autosave');
 
         expect(toldSince())->not->toContain(__('capell-admin::message.save_may_be_incomplete'))
-            ->and(EditorScratchDraft::query()->get()->map(static fn (EditorScratchDraft $draft): mixed => $draft->payload['name'] ?? null)->all())->toBe($kept)
+            ->and(EditorScratchDraft::query()->get()->map(static fn (EditorScratchDraft $draft): mixed => $draft->payload['name'] ?? null)->all())->toBe(['Mine two'])
             ->and($desk->page->fresh()?->name)->toBe('Opening hours')
             ->and($desk->page->fresh()?->updated_at?->isFuture())->toBeTrue();
     } finally {
         $desk->close();
         app()->forgetInstance(PageReviewGuard::HANDLER);
     }
-})->with([
-    'while the page keeps what is typed' => [static fn (mixed $form): mixed => $form->call('autosave'), ['Mine two']],
-    'while the changes are thrown away' => [static fn (mixed $form): mixed => $form->callAction('discardMyChanges'), []],
-]);
+});
 
-it('takes the answer about older words when the page is saved at the same moment', function (): void {
+it('restores older words when the page is saved at the same moment', function (): void {
     $tab = fn (): mixed => Livewire::test(EditPage::class, ['record' => $this->page->getKey()]);
     $older = $tab();
     $tab()->fillForm(['name' => 'Newer words'])->call('save')->assertHasNoFormErrors();
     $older->fillForm(['name' => 'Refused words'])->call('save');
-    $asked = $tab()->assertSet('autosaveIsStale', true);
+    $kept = EditorScratchDraft::query()->sole();
+    $opened = $tab()->assertSet('data.name', 'Newer words');
     toldSince();
     justBeforeTheLock(pageIsSaved($this->page));
 
-    $asked->callAction('resolveStaleAutosave')->assertSet('autosaveIsStale', false)->assertSet('data.name', 'Refused words');
+    $opened->call('restoreEditorScratchDraft', $this->page->getKey(), $kept->payload, $kept->getKey(), $kept->revision, $kept->content_hash)
+        ->assertSet('data.name', 'Refused words');
 
-    expect(toldSince())->not->toContain(__('capell-admin::message.save_may_be_incomplete'));
+    expect(toldSince())->not->toContain(__('capell-admin::message.save_may_be_incomplete'))
+        ->and(KeptPageForms::sole()['name'])->toBe('Refused words');
 });
 
 it('deletes a recovered copy when the page is saved at the same moment', function (): void {
@@ -236,4 +244,73 @@ it('keeps a person’s own words when the page itself is saved at the same momen
 
     expect($result->wasSaved())->toBeTrue()
         ->and(EditorScratchDraft::query()->sole()->payload['name'])->toBe('My words');
+});
+
+/** A draft of the live page whose date has come. */
+function dueDraftOf(Page $page, User $person): PageDraft
+{
+    SavePageDraftAction::run($page, $person, ['form' => [...Livewire::test(EditPage::class, ['record' => $page->getKey()])->instance()->data, 'name' => 'Due words']], null);
+    SchedulePageAction::run($page, $person, CarbonImmutable::now()->addMinute(), null);
+    Date::setTestNow(now()->addMinutes(2));
+
+    return PageDraft::query()->sole();
+}
+
+it('puts a due draft live once when the scheduler runs on two servers at the same moment', function (): void {
+    dueDraftOf($this->page, $this->person);
+    justBeforeTheLock(static fn (): int => PublishDuePageDraftsAction::run());
+
+    $here = PublishDuePageDraftsAction::run();
+
+    $names = DB::table('stored_events')->where('aggregate_uuid', $this->page->getAttribute('uuid'))->orderBy('aggregate_version')->pluck('event_properties')
+        ->map(static fn (string $properties): mixed => data_get(json_decode($properties, true), 'state.attributes.name'))->all();
+
+    expect($here)->toBe(0)
+        ->and($this->page->fresh()->name)->toBe('Due words')
+        ->and(array_count_values(array_filter($names))['Due words'] ?? 0)->toBe(1)
+        ->and(PageDraft::query()->count())->toBe(0);
+});
+
+it('leaves a due draft that a colleague saves at that moment, and puts their words live in the next run', function (): void {
+    $due = dueDraftOf($this->page, $this->person);
+    $form = [...$due->parts['form'], 'name' => 'Theirs'];
+    [$page, $colleague, $revision] = [$this->page->getKey(), $this->colleague->getKey(), $due->revision];
+    justBeforeTheLock(static fn (): ?PageDraft => SavePageDraftAction::run(Page::query()->findOrFail($page), User::query()->findOrFail($colleague), ['form' => $form], $revision));
+
+    expect(PublishDuePageDraftsAction::run())->toBe(0)
+        ->and($this->page->fresh()->name)->toBe('Before')
+        ->and(PageDraft::query()->sole()->goes_live_at)->not->toBeNull();
+
+    expect(PublishDuePageDraftsAction::run())->toBe(1)
+        ->and($this->page->fresh()->name)->toBe('Theirs');
+});
+
+it('refuses a date for a draft that a colleague saved at that moment', function (): void {
+    $opened = SavePageDraftAction::run($this->page, $this->person, ['form' => ['name' => 'Opened']], null);
+    justBeforeTheLock(colleagueSavesTheDraft($this->page->getKey(), $this->colleague->getKey(), $opened->revision));
+
+    expect(function (): void {
+        SchedulePageAction::run($this->page, $this->person, CarbonImmutable::now()->addDay(), null);
+    })->toThrow(PageDraftSavedMeanwhileException::class)
+        ->and(PageDraft::query()->sole()->goes_live_at)->toBeNull();
+});
+
+it('adds the date to drafts that are there already, and keeps them when the update is taken back and run again', function (): void {
+    SavePageDraftAction::run($this->page, $this->person, ['form' => ['name' => 'Kept']], null);
+    $migration = require dirname(__DIR__, 3) . '/core/database/migrations/2026_12_26_000010_let_page_drafts_go_live_at_a_date.php';
+    Schema::table('page_drafts', static function (Blueprint $table): void {
+        $table->dropForeign(TableName::index('page_drafts', 'scheduled_by', 'foreign'));
+        $table->dropColumn(['scheduled_by']);
+    });
+    Schema::table('page_drafts', static function (Blueprint $table): void {
+        $table->dropColumn('goes_live_at');
+    });
+
+    $migration->up();
+    $migration->down();
+    $migration->up();
+
+    expect(Schema::hasColumns('page_drafts', ['goes_live_at', 'scheduled_by']))->toBeTrue()
+        ->and(PageDraft::query()->sole()->parts['form']['name'])->toBe('Kept')
+        ->and(PageDraft::query()->sole()->goes_live_at)->toBeNull();
 });

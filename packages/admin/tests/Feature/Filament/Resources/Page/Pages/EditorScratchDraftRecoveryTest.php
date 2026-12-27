@@ -9,6 +9,7 @@ use Capell\Admin\Data\Pages\PageEditorScratchDraftInputData;
 use Capell\Admin\Filament\Livewire\PageScratchDraftPanel;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Support\Pages\PagePublishSentinel;
+use Capell\Admin\Tests\Support\KeptPageForms;
 use Capell\Core\Actions\EditorScratchDrafts\SaveEditorScratchDraftAction;
 use Capell\Core\Models\EditorScratchDraft;
 use Capell\Core\Models\Page;
@@ -58,7 +59,7 @@ it('mounts with the requested locale and restores that locale draft', function (
         'locale' => 'fr',
     ])
         ->assertSet('locale', 'fr')
-        ->assertSee('Restore changes')
+        ->assertSee('Restore')
         ->call('restore')
         ->assertDispatched(
             'page-scratch-draft-restored',
@@ -82,7 +83,7 @@ it('does not read or mutate a draft for an editor without update authorization',
     Livewire::test(PageScratchDraftPanel::class, [
         'pageId' => $page->getKey(),
     ])
-        ->assertDontSee('Restore changes')
+        ->assertDontSee('Restore')
         ->call('restore')
         ->assertNotDispatched('page-scratch-draft-restored')
         ->call('discard')
@@ -102,10 +103,10 @@ it('discards the current editor draft and notifies the editor', function (): voi
     Livewire::test(PageScratchDraftPanel::class, [
         'pageId' => $page->getKey(),
     ])
-        ->assertSee('Restore changes')
+        ->assertSee('Restore')
         ->call('discard')
         ->assertNotified(__('capell-admin::scratch_drafts.discarded'))
-        ->assertDontSee('Restore changes');
+        ->assertDontSee('Restore');
 
     expect(EditorScratchDraft::query()
         ->forEditor($editor, $page, app()->getLocale(), 'page-editor')
@@ -119,13 +120,13 @@ it('refreshes the panel when its page draft update event is received', function 
 
     $panel = Livewire::test(PageScratchDraftPanel::class, [
         'pageId' => $page->getKey(),
-    ])->assertSee('Restore changes');
+    ])->assertSee('Restore');
 
     $draft->delete();
 
     $panel
         ->dispatch('page-scratch-draft-updated', pageId: $page->getKey())
-        ->assertDontSee('Restore changes');
+        ->assertDontSee('Restore');
 });
 
 it('saves updated edit data and dispatches the panel refresh event', function (): void {
@@ -133,16 +134,15 @@ it('saves updated edit data and dispatches the panel refresh event', function ()
     $editor = test()->authenticatedUser();
     $payload = ['name' => 'Recovered page name'];
 
-    $component = Livewire::test(EditPage::class, [
+    Livewire::test(EditPage::class, [
         'record' => $page->getRouteKey(),
     ])->set('data', $payload)
         ->assertDispatched('page-scratch-draft-updated', pageId: $page->getKey());
 
-    $draft = PageDraft::query()->sole();
+    $draft = EditorScratchDraft::query()->sole();
 
-    expect($draft->saved_by)->toEqual($editor->getAuthIdentifier())
-        ->and($component->instance()->pageDraftRevision)->toBe($draft->revision)
-        ->and(Arr::except($draft->part('form') ?? [], ['_capell_page_version', '_capell_record_saved_at', '_capell_saved_state', '_capell_made_in', '_capell_admin_locale', '_capell_writers']))->toBe($payload)
+    expect($draft->user_id)->toEqual($editor->getAuthIdentifier())
+        ->and(Arr::except($draft->payload, ['_capell_page_version', '_capell_page_draft', '_capell_record_saved_at', '_capell_saved_state', '_capell_made_in', '_capell_admin_locale', '_capell_writers']))->toBe($payload)
         ->and($page->refresh()->name)->toBe('Saved page');
 });
 
@@ -170,7 +170,6 @@ it('only applies a restore event for the current page to an authorized editor', 
 it('refreshes the panel when a recovery changes after the panel dispatched a restore', function (): void {
     $page = Page::factory()->withTranslations()->createOne();
     $editor = test()->authenticatedUser();
-    // Opened first, so these words stay this person's own and do not become the page's draft.
     $component = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
     $draft = saveEditorScratchDraft($page, $editor, app()->getLocale(), ['name' => 'Before']);
     $panel = Livewire::test(PageScratchDraftPanel::class, ['pageId' => $page->getKey()]);
@@ -200,19 +199,17 @@ it('preserves the autosave when the matching page publish event is received', fu
         ->dispatch('page-publish-state-changed', pageId: $page->getKey())
         ->assertDispatched('page-scratch-draft-updated', pageId: $page->getKey());
 
-    expect(data_get(PageDraft::of($page)?->part('form'), 'name'))->toBe('Published page');
+    expect(KeptPageForms::sole()['name'])->toBe('Published page');
 });
 
-it('reopens an interrupted editor on its autosave and keeps the new changes in it', function (): void {
-    $page = Page::factory()->withTranslations()->createOne();
-    $editor = test()->authenticatedUser();
-    saveEditorScratchDraft($page, $editor, app()->getLocale(), ['name' => 'Interrupted changes']);
+it('opens an interrupted page as it is saved, and keeps changing the words that are restored', function (): void {
+    $page = Page::factory()->withTranslations()->createOne(['name' => 'Saved page']);
+    saveEditorScratchDraft($page, test()->authenticatedUser(), app()->getLocale(), ['name' => 'Interrupted changes']);
 
-    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
-        ->assertSet('data.name', 'Interrupted changes')
-        ->set('data.name', 'New unsaved changes');
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->assertSet('data.name', 'Saved page');
+    KeptPageForms::reopen(EditPage::class, $page)->assertSet('data.name', 'Interrupted changes')->set('data.name', 'New unsaved changes');
 
-    expect(data_get(PageDraft::of($page)?->part('form'), 'name'))->toBe('New unsaved changes');
+    expect(KeptPageForms::sole()['name'])->toBe('New unsaved changes')->and(PageDraft::of($page))->toBeNull();
 });
 
 it('rejects stale session writes and deletes even when content changes back', function (): void {
@@ -246,7 +243,7 @@ it('refuses to discard a recovery snapshot that changed after it was displayed',
     Livewire::test(PageScratchDraftPanel::class, ['pageId' => $page->getKey()])
         ->call('discard', $draft->id, $previousRevision, $draft->content_hash)
         ->assertNotified(__('capell-admin::scratch_drafts.recovery_changed'))
-        ->assertSee('Restore changes');
+        ->assertSee('Restore');
 
     expect($draft->fresh())->not->toBeNull()
         ->and($draft->refresh()->revision)->not->toBe($previousRevision);
@@ -257,27 +254,28 @@ it('refreshes and explains when another editor removed the displayed recovery', 
     $editor = test()->authenticatedUser();
     $draft = saveEditorScratchDraft($page, $editor, app()->getLocale(), ['name' => 'Interrupted']);
     $panel = Livewire::test(PageScratchDraftPanel::class, ['pageId' => $page->getKey()])
-        ->assertSee('Restore changes');
+        ->assertSee('Restore');
 
     $draft->delete();
 
     $panel->call($action, $draft->id, $draft->revision, $draft->content_hash)
         ->assertNotDispatched('page-scratch-draft-restored')
         ->assertNotified(__('capell-admin::scratch_drafts.recovery_changed'))
-        ->assertDontSee('Restore changes')
+        ->assertDontSee('Restore')
         ->assertDontSee(__('capell-admin::scratch_drafts.discard'));
 })->with(['restore', 'discard']);
 
-it('initialises the autosave context when hydrating an editor from an older snapshot', function (): void {
+it('goes on keeping words in an editor that was open during an update', function (): void {
     $page = Page::factory()->withTranslations()->createOne();
     $component = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
     $snapshot = $component->snapshot;
-    unset($snapshot['data']['scratchDraftContext'], $snapshot['data']['scratchDraftRevision'], $snapshot['checksum']);
+    unset($snapshot['data']['scratchDraftContext'], $snapshot['checksum']);
     $snapshot['checksum'] = Checksum::generate($snapshot);
     $component->snapshot = $snapshot;
     $component->set('data.name', 'After upgrade')->assertSuccessful();
-    expect($component->instance()->scratchDraftContext)->toBe('page-editor')
-        ->and($component->instance()->scratchDraftRevision)->not->toBeNull();
+
+    expect($component->instance()->scratchDraftContext)->toStartWith('page-editor:')
+        ->and(KeptPageForms::sole()['name'])->toBe('After upgrade');
 });
 
 it('preserves a newer legacy draft written without a revision token', function (): void {
@@ -304,14 +302,13 @@ it('reconciles a lost response only when the exact editor write already committe
         ->and($retry->revision)->toBe($first->revision)->and($different->wasSaved())->toBeFalse();
 });
 
-it('keeps the words apart, and does not start the draft again, after somebody threw the draft away', function (): void {
+it('goes on keeping the words after somebody threw the kept ones away', function (): void {
     $page = Page::factory()->withTranslations()->createOne();
     $component = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->set('data.name', 'First');
-    PageDraft::query()->delete();
-    $component->set('data.name', 'After it went')->assertNotified(__('capell-admin::page_drafts.gone_meanwhile'));
+    EditorScratchDraft::query()->delete();
+    $component->set('data.name', 'After it went');
 
-    expect(PageDraft::query()->count())->toBe(0)
-        ->and(EditorScratchDraft::query()->sole()->payload['name'])->toBe('After it went');
+    expect(PageDraft::query()->count())->toBe(0)->and(KeptPageForms::sole()['name'])->toBe('After it went');
 });
 
 it('sends the acknowledged form data with the editor saved event', function (): void {
@@ -383,5 +380,5 @@ it('offers a page draft when the editor names the page class', function (): void
     Livewire::test(PageScratchDraftPanel::class, [
         'pageId' => $page->getKey(),
         'recordClass' => Page::class,
-    ])->assertSee('Restore changes');
+    ])->assertSee('Restore');
 });

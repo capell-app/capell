@@ -52,7 +52,7 @@ it('warns before a page goes live that still shows the advice setup wrote, and s
     $page = contactPageFromSetup();
 
     $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
-        ->mountAction('schedulePublish')
+        ->mountAction('schedulePage')
         ->assertMountedActionModalSee(ADVICE_ON_CONTACT)
         ->unmountAction()
         ->mountAction('save')

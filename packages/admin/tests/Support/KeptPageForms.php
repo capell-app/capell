@@ -8,7 +8,6 @@ use Capell\Core\Models\EditorScratchDraft;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageDraft;
 use Illuminate\Support\Collection;
-use Livewire\Component;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 
@@ -33,7 +32,7 @@ final class KeptPageForms
     /**
      * Somebody comes back to a page they left without saving, and presses Restore.
      *
-     * @param  class-string<Component>  $editor
+     * @param  string  $editor  the class of the page's form
      */
     public static function reopen(string $editor, Page $page): Testable
     {

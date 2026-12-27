@@ -120,7 +120,7 @@ it('shows each layout option with its page count once', function (): void {
         ->and($text)->toMatch('/Pages:? 3/');
 });
 
-it('says a draft page is a draft once, and keeps one schedule action', function (): void {
+it('says a draft page is a draft once', function (): void {
     $site = pageFormClarityStore();
     $page = Page::factory()->site($site)->createOne(['visible_from' => PagePublishSentinel::draftValue()]);
 
@@ -128,12 +128,9 @@ it('says a draft page is a draft once, and keeps one schedule action', function 
         Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->html(),
     )));
 
-    expect(substr_count($text, 'Draft'))->toBe(1)
+    expect(substr_count($text, 'Not live yet'))->toBe(0)
         ->and($text)->not->toContain('Not published yet')
-        ->and($text)->toContain('Not live yet. Visitors cannot see this page.')
-        ->and($text)->toContain('Set date')
-        ->and(substr_count($text, 'Publish on'))->toBe(0)
-        ->and(substr_count($text, 'Publishes on'))->toBe(1);
+        ->and($text)->not->toContain('Set date');
 });
 
 it('says a page has an active URL instead of leaving the availability column blank', function (): void {
