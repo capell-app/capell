@@ -27,7 +27,7 @@ Start with the symptom you can see:
 | Admin command or page is missing after Composer | Run `composer dump-autoload && php artisan optimize:clear`                                                                                                                   |
 | Frontend CSS is missing                         | [Recover missing frontend CSS](#recover-missing-frontend-css)                                                                                                                |
 | Public content is stale                         | Use **Tools > Clear all site caches** in Admin, then see [Published pages still show old content](#published-pages-still-show-old-content)                                   |
-| PHP reports `Allowed memory size ... exhausted` | Rerun `capell:install`, identify the failing step in its output, and report it as a batching defect                                                                          |
+| PHP reports `Allowed memory size ... exhausted` | Give the command the limit in [PHP memory](marketplace-hosting.md#php-memory) and run it again. If it still stops, report the step its output names                          |
 | Install health remains red                      | Run the printed `Fix:` command and `php artisan capell:doctor`                                                                                                               |
 
 ## Install and hosting

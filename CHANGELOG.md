@@ -9,7 +9,7 @@ the `Update Changelog` workflow.
 
 - The home page of a new site carries the site's name exactly as you typed it. "acme ltd" became "Acme Ltd" and "eBay" became "Ebay" in its title and welcome line. Home pages that exist already keep their title.
 - A Getting started list from an extension, such as Welcome Tour's, stands first on the dashboard while somebody has steps left in it. It had to be added by hand under **More actions**. It goes when the steps are done or the list is hidden.
-- The hosting guide says how much memory PHP needs: 128 MB for Core with a few extensions, 256 MB with many.
+- The hosting guide says how much memory PHP needs: 128 MB for the website and the admin with OPcache, 256 MB for commands without OPcache, and 384 MB to install, upgrade or warm up. `capell:doctor` warns when the command line may use too little, and says what to change.
 - Artisan commands and queue workers take less memory: the admin panel is made when something first asks for it, such as a mail that links to an admin page, and no longer at the start of each command. With all extensions installed a light command went from 155 MB to 119 MB. Set `CAPELL_ADMIN_PANEL_IN_EVERY_COMMAND=true` to have it made at the start as before.
 - The page form says where the words of a page are also when the other editor does not open for it: on a copy that waits in a workspace, or for somebody who may not use that editor. The empty text boxes stay closed there too. Before, they stood open, and words typed in them could stay invisible to visitors.
 - The page editor and the role screens ask fewer questions of the database.

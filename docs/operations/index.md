@@ -35,7 +35,7 @@ Site Health shows whether the site is ready for visitors. Every upgrade keeps a 
 | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | Public pages are stale              | Cache state, queue worker, optional HTML Cache package, CDN purge.                                                  |
 | Admin is missing pages/settings     | `php artisan optimize:clear`, permissions, package install state.                                                   |
-| Install exhausts PHP memory         | Rerun `capell:install` and identify the unbounded step in its output.                                               |
+| Install exhausts PHP memory         | Rerun `capell:install` with the limit in [PHP memory](marketplace-hosting.md#php-memory).                           |
 | Jobs or scheduled work are idle     | Check the [queue worker](troubleshooting.md#queue-worker) and [scheduler](troubleshooting.md#scheduler) separately. |
 | A page fails with "table not found" | Pending migrations: [Missing migrations](troubleshooting.md#missing-migrations).                                    |
 | Pages lack their critical CSS       | Optional optimiser: [Failed critical CSS job](troubleshooting.md#failed-critical-css-job).                          |

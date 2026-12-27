@@ -149,4 +149,12 @@ return [
         'small' => 'PHP takes uploads of up to :limit MB, so an ordinary photo from a phone is refused.',
         'small_remediation' => 'Set upload_max_filesize and post_max_size to at least 16M in the php.ini of your website, then restart PHP. The command line and the website can each have a php.ini of their own.',
     ],
+    'command_memory' => [
+        'label' => 'Memory for commands',
+        'enough' => 'Commands may use as much memory as they need.',
+        'without_opcache' => 'Commands may use up to :limit MB and run without OPcache. With every extension installed they then need 256 MB.',
+        'without_opcache_remediation' => 'In the php.ini that php --ini names, set memory_limit to at least 256M, or to at least 128M together with opcache.enable_cli=1.',
+        'with_opcache' => 'Commands may use up to :limit MB. With every extension installed they need 128 MB.',
+        'with_opcache_remediation' => 'In the php.ini that php --ini names, set memory_limit to at least 128M.',
+    ],
 ];
