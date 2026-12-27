@@ -16,7 +16,7 @@ final class SlugEditorClientForTest
      * Execute the handlers on the rendered native input, rather than inventing
      * a manual flag that the browser did not submit.
      *
-     * @return array{slug: string, manual: bool, editing: bool, modified: bool, visitUrl: ?string, visitText: ?string}
+     * @return array{slug: string, manual: bool, editing: bool, modified: bool, focused: ?string, visitUrl: ?string, visitText: ?string}
      */
     public static function update(string $html, string $statePath, string $slug, string $interaction, bool $manual = false): array
     {
@@ -25,7 +25,7 @@ final class SlugEditorClientForTest
 
     /**
      * @param  list<array{slug: string, interaction: string}>  $steps
-     * @return array{slug: string, manual: bool, editing: bool, modified: bool, visitUrl: ?string, visitText: ?string}
+     * @return array{slug: string, manual: bool, editing: bool, modified: bool, focused: ?string, visitUrl: ?string, visitText: ?string}
      */
     public static function sequence(string $html, string $statePath, array $steps, bool $manual = false): array
     {
@@ -65,9 +65,17 @@ final class SlugEditorClientForTest
                 }
             }
 
+            $refs = [];
+            foreach ($xpath->query('.//*[@x-ref]', $wrapper) ?: [] as $element) {
+                if ($element instanceof DOMElement) {
+                    $refs[$element->getAttribute('x-ref')] = $element->getAttribute('aria-label');
+                }
+            }
+
             $process = new Process(['node', __DIR__ . '/slug-editor-client.cjs']);
             $process->setInput(json_encode([
                 'alpine' => $wrapper->getAttribute('x-data'),
+                'refs' => $refs,
                 'input' => $input->getAttribute('x-on:input'),
                 'wireModel' => $input->getAttribute('wire:model'),
                 'enter' => $input->getAttribute('x-on:keydown.enter.prevent') ?: $input->getAttribute('x-on:keydown.enter'),
@@ -80,7 +88,7 @@ final class SlugEditorClientForTest
             ], JSON_THROW_ON_ERROR));
             $process->mustRun();
 
-            /** @var array{slug: string, manual: bool, editing: bool, modified: bool, visitUrl: ?string, visitText: ?string} $result */
+            /** @var array{slug: string, manual: bool, editing: bool, modified: bool, focused: ?string, visitUrl: ?string, visitText: ?string} $result */
             $result = json_decode($process->getOutput(), true, flags: JSON_THROW_ON_ERROR);
 
             return $result;

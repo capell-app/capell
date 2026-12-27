@@ -11,6 +11,8 @@ use Illuminate\Support\Collection;
 
 final class FixtureAlertsFilamentWidget extends ResourceAlertsFilamentWidget
 {
+    public string $alertMessage = 'Test alert message';
+
     /**
      * @return Collection<string, MessageData>
      */
@@ -18,7 +20,7 @@ final class FixtureAlertsFilamentWidget extends ResourceAlertsFilamentWidget
     {
         return collect([
             'test' => new MessageData(
-                message: 'Test alert message',
+                message: $this->alertMessage,
                 type: AlertTypeEnum::Warning,
                 icon: 'heroicon-o-shield-exclamation',
             ),

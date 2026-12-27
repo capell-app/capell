@@ -17,5 +17,8 @@ it('replicates a generic model', function (): void {
     $clone = ReplicateModelAction::run($page);
 
     expect($clone)->toBeInstanceOf(Page::class)
-        ->and($clone->getKey())->not()->toBe($page->getKey());
+        ->and($clone->getKey())->not()->toBe($page->getKey())
+        ->and($clone->site_id)->toBe($page->site_id)
+        ->and($clone->layout_id)->toBe($page->layout_id)
+        ->and($clone->blueprint_id)->toBe($page->blueprint_id);
 });

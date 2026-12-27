@@ -8,6 +8,7 @@ use Capell\Admin\Enums\Extensions\ExtensionRemovalMode;
 use Capell\Admin\Support\Extensions\ExtensionRemovalRouter;
 use Capell\Admin\Support\Extensions\InRequestExtensionRemovalCoordinator;
 use Capell\Admin\Tests\Feature\Support\Extensions\Fixtures\RecordingRemovalCoordinator;
+use Capell\Tests\Support\FilamentNotificationSnapshots;
 
 function removalRequest(): ExtensionRemovalRequestData
 {
@@ -47,20 +48,30 @@ it('still stops, and says why, when the coordinator refuses to queue', function 
     // A refusal must not fall through to an in-request Composer write: the
     // whole point of routing was to stop doing that.
     expect(ExtensionRemovalRouter::shouldRemoveInRequest(removalRequest(), 'Routed Extension'))->toBeFalse();
+
+    $notice = FilamentNotificationSnapshots::pull()->sole();
+
+    expect($notice->getStatus())->toBe('danger')
+        ->and($notice->getTitle())->toBe('Not queued')
+        ->and($notice->getBody())->toBe('Another operation is active.');
 });
 
 it('discloses instructions and removes nothing on a manual-only site', function (): void {
     $coordinator = bindRemovalCoordinator(ExtensionRemovalMode::ManualInstructions);
 
     expect(ExtensionRemovalRouter::shouldRemoveInRequest(removalRequest(), 'Routed Extension'))->toBeFalse()
-        ->and($coordinator->queuedRequests)->toBe([]);
+        ->and($coordinator->queuedRequests)->toBe([])
+        ->and(FilamentNotificationSnapshots::pull()->sole()->getBody())
+        ->toBe('Run composer remove capell-app/routed-extension while building the next release.');
 });
 
 it('performs the removal in this request when nothing else can, having warned first', function (): void {
     $coordinator = bindRemovalCoordinator(ExtensionRemovalMode::InRequest);
 
     expect(ExtensionRemovalRouter::shouldRemoveInRequest(removalRequest(), 'Routed Extension'))->toBeTrue()
-        ->and($coordinator->queuedRequests)->toBe([]);
+        ->and($coordinator->queuedRequests)->toBe([])
+        ->and(FilamentNotificationSnapshots::pull()->sole()->getBody())
+        ->toBe(__('capell-admin::message.extension_removal_in_request_body'));
 });
 
 it('defaults to the in-request path so a site without the marketplace keeps working', function (): void {

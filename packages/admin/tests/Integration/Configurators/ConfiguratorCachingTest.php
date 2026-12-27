@@ -5,7 +5,6 @@ declare(strict_types=1);
 use Capell\Admin\Data\AdminSurfaceContributionData;
 use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Filament\Configurators\Pages\DefaultPageConfigurator;
-use Capell\Admin\Support\CapellAdminManager;
 use Illuminate\Filesystem\Filesystem;
 
 beforeEach(function (): void {
@@ -40,20 +39,6 @@ it('hasCachedConfigurators returns false when no cache file exists', function ()
     expect(CapellAdmin::hasCachedConfigurators())->toBeFalse();
 });
 
-it('restoreCachedConfigurators re-populates discoveredConfigurators from the cache file', function (): void {
-    CapellAdmin::cacheConfigurators();
-
-    $cachePath = CapellAdmin::getConfiguratorCachePath();
-
-    // Force the cached state by bypassing the console guard via reflection
-    $manager = resolve(CapellAdminManager::class);
-
-    $manager->restoreCachedConfigurators();
-
-    expect($manager->hasCachedConfigurators())->toBeTrue()
-        ->and($cachePath)->toBe(CapellAdmin::getConfiguratorCachePath());
-});
-
 it('restores cached configurators through the admin surface registry used by runtime consumers', function (): void {
     CapellAdmin::clearAdminSurfaceContributions();
     CapellAdmin::contributeToAdminSurface(AdminSurfaceContributionData::configurator(
@@ -76,7 +61,8 @@ it('restores cached configurators through the admin surface registry used by run
 
     CapellAdmin::restoreCachedConfigurators();
 
-    expect(CapellAdmin::getConfigurators('page')['package-page'])->toBe(DefaultPageConfigurator::class);
+    expect(CapellAdmin::hasCachedConfigurators())->toBeTrue()
+        ->and(CapellAdmin::getConfigurators('page')['package-page'])->toBe(DefaultPageConfigurator::class);
 
     CapellAdmin::clearAdminSurfaceContributions();
 });

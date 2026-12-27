@@ -5,17 +5,27 @@ declare(strict_types=1);
 use Capell\Admin\Filament\Components\Forms\Interactions\InteractionSettingsSchema;
 use Capell\Core\Contracts\InteractionTargetCapabilityContributor;
 use Capell\Core\Enums\InteractionTargetType;
+use Filament\Forms\Components\Repeater;
+use Filament\Schemas\Components\Section;
 
-it('builds a progressive interaction schema for widget and fragment targets', function (): void {
-    $schema = InteractionSettingsSchema::make();
+/**
+ * @param  array<int, mixed>  $schema
+ * @return list<string> the state paths the interactions are saved under
+ */
+function interactionSettingsStatePaths(array $schema): array
+{
+    return array_values(collect($schema)
+        ->flatMap(static fn (Section $section): array => (array) $section->getDefaultChildComponents())
+        ->map(static fn (Repeater $repeater): string => $repeater->getName())
+        ->all());
+}
 
-    expect($schema)->toHaveCount(1);
+it('saves interactions under the Capell metadata by default', function (): void {
+    expect(interactionSettingsStatePaths(InteractionSettingsSchema::make()))->toBe(['__capell.interactions']);
 });
 
 it('can be scoped to layout builder block metadata', function (): void {
-    $schema = InteractionSettingsSchema::make('interactions');
-
-    expect($schema)->toHaveCount(1);
+    expect(interactionSettingsStatePaths(InteractionSettingsSchema::make('interactions')))->toBe(['interactions']);
 });
 
 it('hides the fragment interaction target while no public fragment owner is registered', function (): void {

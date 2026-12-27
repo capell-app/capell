@@ -281,16 +281,12 @@ function mediaCredit(CapellMedia $media): ?string
 
 it('opens a side panel with the details of a file from its row', function (): void {
     config()->set('capell-admin.media_library.default_layout', 'list');
-    $site = Site::factory()->createOne();
-    $media = CapellMedia::factory()->model($site)->fileType('png')->createOne(['collection_name' => 'uploads', 'name' => 'Side panel hero', 'file_name' => 'side-panel-hero.png']);
+    $site = Site::factory()->createOne(['name' => 'Harbour shop']);
+    $media = CapellMedia::factory()->model($site)->fileType('png')->createOne(['collection_name' => 'uploads', 'name' => 'Side panel hero', 'file_name' => 'side-panel-hero.png', 'size' => 5120]);
 
     Livewire::test(ListMedia::class)
         ->mountTableAction('preview', $media)
-        ->assertSee('Side panel hero');
-
-    expect(view('capell-admin::filament.resources.media.preview', ['previewUrl' => null, 'name' => 'Side panel hero', 'details' => ['Size' => '1 KB']])->render())
-        ->toContain('Size')
-        ->toContain('1 KB');
+        ->assertMountedActionModalSee(['Side panel hero', 'image/png', '5 KB', 'Site: Harbour shop']);
 });
 
 it('names a table that cannot be read, and moves nothing', function (): void {
