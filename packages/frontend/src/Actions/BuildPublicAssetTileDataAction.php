@@ -46,6 +46,7 @@ final class BuildPublicAssetTileDataAction
         $onTop = $imagePosition === 'top';
         $title ??= '';
         $renderedImage = null;
+        $imageLinkName = null;
         if ($image !== null) {
             $class = implode(' ', array_filter([
                 'asset-tile-image w-full overflow-hidden object-cover object-center',
@@ -53,7 +54,10 @@ final class BuildPublicAssetTileDataAction
                 $rounded ? 'rounded' : '',
             ]));
             $height = $onTop ? 224 : 192;
-            $renderedImage = Blade::render('<x-capell::media :media="$image" :alt="$title" fit="contain" :height="$height" loading="lazy" :class="$class" />', ['image' => $image, 'title' => $title, 'height' => $height, 'class' => $class]);
+            $alt = $image instanceof MediaContract ? ResolvePublicMediaAltTextAction::run($image, $title) : $title;
+            // A decorative picture says nothing, so the link around it needs a name of its own.
+            $imageLinkName = $alt === '' && $title !== '' ? strip_tags($title) : null;
+            $renderedImage = Blade::render('<x-capell::media :media="$image" :alt="$alt" fit="contain" :height="$height" loading="lazy" :class="$class" />', ['image' => $image, 'alt' => $alt, 'height' => $height, 'class' => $class]);
         }
 
         $translation = PublicPageRelations::loaded($parent, 'translation');
@@ -85,6 +89,7 @@ final class BuildPublicAssetTileDataAction
             beforeTitle: $this->hooks->renderAll(RenderHookLocation::BeforeTitle, $item),
             afterTitle: $this->hooks->renderAll(RenderHookLocation::AfterTitle, $item),
             footer: $this->hooks->renderAll(RenderHookLocation::Footer, $item),
+            imageLinkName: $imageLinkName,
         );
     }
 }

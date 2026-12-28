@@ -24,3 +24,23 @@ it('preserves supplied context and appends the caller without synthetic request 
         ->and($logged[0]->context)->not->toHaveKey('request_id')
         ->and($logged[0]->context['caller']['class'])->toBe($this::class);
 });
+
+it('names the file and line that wrote the entry', function (): void {
+    config()->set('logging.channels.capell', ['driver' => 'monolog', 'handler' => NullHandler::class]);
+    config()->set('capell-frontend.debug_log', true);
+
+    $entries = [];
+    Event::listen(MessageLogged::class, static function (MessageLogged $message) use (&$entries): void {
+        $entries[$message->message] = $message->context['caller'];
+    });
+    $frontendLogger = new FrontendLogger;
+
+    $warningLine = __LINE__ + 1;
+    $frontendLogger->warning('direct');
+    // log() passes through info(), so one more step lies inside the logger.
+    $logLine = __LINE__ + 1;
+    $frontendLogger->log('through another method');
+
+    expect($entries['direct'])->toMatchArray(['file' => __FILE__, 'line' => $warningLine])
+        ->and($entries['through another method'])->toMatchArray(['file' => __FILE__, 'line' => $logLine]);
+});

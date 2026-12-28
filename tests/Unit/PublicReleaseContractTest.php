@@ -391,14 +391,20 @@ it('keeps out the Theme Foundation releases that would print the stand-in for th
         ->and(Semver::satisfiedBy(['1.0.1', '1.0.65', '1.0.65.1', '1.0.66', '1.1.0'], $refused))->toBe(['1.0.1', '1.0.65', '1.0.65.1']);
 })->with(['the package' => '/packages/core/composer.json', 'the full library' => '/composer.json']);
 
-it('keeps Admin and Marketplace from staying behind when Core moves to 1.0.100', function (): void {
+it('keeps Admin and Marketplace from staying behind when Core moves on', function (): void {
     $manifest = json_decode(file_get_contents(dirname(__DIR__, 2) . '/packages/core/composer.json'), true, 512, JSON_THROW_ON_ERROR);
 
-    foreach (['capell-app/admin', 'capell-app/marketplace'] as $package) {
+    $tooOld = [
+        // Up to 1.0.100 its uninstall dialog says that removing the package deletes the data, which Core no longer does.
+        'capell-app/admin' => ['1.0.1', '1.0.99', '1.0.100'],
+        'capell-app/marketplace' => ['1.0.1', '1.0.99'],
+    ];
+
+    foreach ($tooOld as $package => $versions) {
         $refused = $manifest['conflict'][$package] ?? '';
 
         expect($refused)->not->toBe('', $package)
-            ->and(Semver::satisfiedBy(['1.0.1', '1.0.99', '1.0.100', '1.0.101', '1.1.0'], $refused))->toBe(['1.0.1', '1.0.99']);
+            ->and(Semver::satisfiedBy(['1.0.1', '1.0.99', '1.0.100', '1.0.101', '1.1.0'], $refused))->toBe($versions);
     }
 });
 

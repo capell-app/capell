@@ -31,7 +31,7 @@ jobs:
       SOURCE_PR_BASE: ${{ github.event.pull_request.base.ref }}
       SOURCE_PR_HEAD: ${{ github.event.pull_request.head.ref }}
       MONOREPO_REPOSITORY: capell-app/capell
-      MONOREPO_BASE: 1.x
+      MONOREPO_BASE: main
     steps:
       - name: Validate forwarding token
         env:
@@ -70,7 +70,7 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: capell-app/capell
-          ref: 1.x
+          ref: main
           token: ${{ secrets.SPLIT_PR_FORWARD_TOKEN || secrets.ACCESS_TOKEN }}
           path: monorepo
           persist-credentials: false

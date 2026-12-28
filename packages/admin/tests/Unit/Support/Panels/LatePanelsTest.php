@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Capell\Core\Support\Manifest\ManifestLoader;
 use Capell\Core\Support\Manifest\ManifestValidator;
 use Illuminate\Filesystem\Filesystem;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Route;
 use Symfony\Component\Process\Process;
 
@@ -17,7 +18,7 @@ function latePanelsSite(): string
     $root = dirname(__DIR__, 6);
     $site = sys_get_temp_dir() . '/capell-late-panels-' . bin2hex(random_bytes(8));
     $files = new Filesystem;
-    foreach (['bootstrap/cache', 'config', 'database', 'routes', 'app', 'lang', 'public', 'resources/views', 'storage/framework/cache/data', 'storage/framework/views', 'storage/logs'] as $folder) {
+    foreach (['bootstrap/cache', 'config', 'database', 'routes', 'app', 'lang', 'public', 'resources/views', 'storage/framework/cache/data', 'storage/framework/sessions', 'storage/framework/views', 'storage/logs'] as $folder) {
         $files->ensureDirectoryExists($site . '/' . $folder);
     }
 
@@ -72,14 +73,10 @@ function latePanelsSite(): string
     return $site;
 }
 
-/**
- * @param  list<string>  $command
- * @param  array<string, string>  $environment
- */
-function latePanelsCommand(string $site, array $command, array $environment = [], string $script = 'artisan'): string
+/** @return array<string, string> */
+function latePanelsEnvironment(string $site): array
 {
-    // Hang ceiling only: a command takes a second or two.
-    $process = new Process([PHP_BINARY, $site . '/' . $script, ...$command], $site, [
+    return [
         'APP_ENV' => 'local',
         'APP_KEY' => 'base64:' . base64_encode(str_repeat('a', 32)),
         'APP_URL' => 'https://site.example.test',
@@ -89,13 +86,80 @@ function latePanelsCommand(string $site, array $command, array $environment = []
         'LOG_CHANNEL' => 'single',
         'MAIL_MAILER' => 'log',
         'QUEUE_CONNECTION' => 'database',
-        ...$environment,
-    ], timeout: 300);
+    ];
+}
+
+/**
+ * @param  list<string>  $command
+ * @param  array<string, string>  $environment
+ */
+function latePanelsCommand(string $site, array $command, array $environment = [], string $script = 'artisan'): string
+{
+    // Hang ceiling only: a command takes a second or two.
+    $process = new Process([PHP_BINARY, $site . '/' . $script, ...$command], $site, [...latePanelsEnvironment($site), ...$environment], timeout: 300);
     $process->run();
 
     expect($process->getExitCode())->toBe(0, $process->getErrorOutput() . $process->getOutput());
 
     return $process->getOutput();
+}
+
+/** Gives the site a home page, an About page and a route of its own on the path of the admin. */
+function latePanelsPages(string $site): void
+{
+    $root = dirname(__DIR__, 6);
+    $files = new Filesystem;
+    foreach (['laravel-medialibrary/config/media-library.php', 'laravel-settings/config/settings.php', 'laravel-permission/config/permission.php'] as $config) {
+        $files->copy($root . '/vendor/spatie/' . $config, $site . '/config/' . basename($config));
+    }
+
+    $files->copyDirectory($root . '/packages/frontend/publishes/build', $site . '/public/vendor/capell-frontend');
+    $files->put($site . '/routes/web.php', '<?php ' . Route::class . "::view('/admin/unclaimed', 'home');");
+    // One request, as a web server starts it, with what the visitor cannot see in a header.
+    $files->put($site . '/server.php', <<<'PHP'
+        <?php
+        ini_set('memory_limit', '-1');
+        $_SERVER['HTTPS'] = 'on';
+        require __DIR__ . '/vendor/autoload.php';
+        $app = require __DIR__ . '/bootstrap/app.php';
+        $kernel = $app->make(Illuminate\Contracts\Http\Kernel::class);
+        $request = Illuminate\Http\Request::capture();
+        $response = $kernel->handle($request);
+        $response->headers->set('X-Panels', $app->make(Capell\Admin\Support\Panels\LatePanels::class)->isWaiting() ? 'waiting' : 'made');
+        $response->send();
+        $kernel->terminate($request, $response);
+        PHP);
+    latePanelsCommand($site, ['site:pages']);
+}
+
+/**
+ * What a visitor gets from each address, from a web server of the test's own.
+ *
+ * @param  list<string>  $addresses
+ * @param  array<string, string>  $environment
+ * @return array<string, array{status: int, location: string, panels: string}>
+ */
+function latePanelsVisits(string $site, array $addresses, array $environment = []): array
+{
+    $server = new Process([PHP_BINARY, '-S', '127.0.0.1:0', $site . '/server.php'], $site, [...latePanelsEnvironment($site), 'SESSION_DRIVER' => 'file', ...$environment], timeout: 300);
+    $server->start();
+
+    try {
+        $server->waitUntil(static fn (string $type, string $output): bool => str_contains($output, 'started'));
+        expect(preg_match('#http://(127\.0\.0\.1:\d+)#', $server->getErrorOutput() . $server->getOutput(), $found))->toBe(1);
+        Http::allowStrayRequests(['http://127.0.0.1:*']);
+        $visits = [];
+        foreach ($addresses as $address) {
+            $response = Http::withHeaders(['Host' => (string) parse_url($address, PHP_URL_HOST)])
+                ->withoutRedirecting()->timeout(120)
+                ->get('http://' . ($found[1] ?? '') . parse_url($address, PHP_URL_PATH));
+            $visits[$address] = ['status' => $response->status(), 'location' => $response->header('Location'), 'panels' => $response->header('X-Panels')];
+        }
+
+        return $visits;
+    } finally {
+        $server->stop();
+    }
 }
 
 /** The route cache without the parts that are random in every run. */
@@ -196,3 +260,38 @@ it('lists and caches the same routes in the same order as when the panels are ma
     expect($cache)->toBe(latePanelsRouteCache($this->site))
         ->and($cache)->toContain('filament.staff.help');
 })->with(['the panel of Capell' => [false], 'a panel of the application' => [true]]);
+
+// Bug caught: a queue worker made the whole admin panel to look up the address of a page, which left a page little memory.
+it('draws a page in a queue worker without the panels, and makes them for an address of a panel', function (): void {
+    latePanelsPages($this->site);
+    latePanelsCommand($this->site, ['route:cache']);
+    latePanelsCommand($this->site, ['site:queue-pages']);
+    latePanelsCommand($this->site, ['queue:work', '--stop-when-empty']);
+
+    $drawn = array_map(static fn (string $line): array => json_decode($line, true, flags: JSON_THROW_ON_ERROR), file($this->site . '/storage/drawn.log', FILE_IGNORE_NEW_LINES) ?: []);
+
+    expect($drawn)->toBe([
+        ['address' => 'https://site.example.test/about', 'status' => 200, 'waiting' => true],
+        ['address' => 'https://site.example.test/', 'status' => 200, 'waiting' => true],
+        // A route on the admin's path that no panel claims is never served, also when nothing has made the panels yet.
+        ['address' => 'https://site.example.test/admin/unclaimed', 'status' => 503, 'waiting' => false],
+        ['address' => 'https://staff.example.test/staff/login', 'status' => 200, 'waiting' => false],
+    ]);
+});
+
+it('serves a visitor a page without the panels, and each panel at its own address', function (string $path): void {
+    latePanelsPages($this->site);
+    $environment = ['CAPELL_ADMIN_PATH' => $path];
+    latePanelsCommand($this->site, ['route:cache'], $environment);
+
+    $page = 'https://site.example.test/about';
+    $missing = 'https://site.example.test/nowhere';
+    $admin = 'https://site.example.test/' . $path . '/pages';
+    $staff = 'https://staff.example.test/staff';
+    $visits = latePanelsVisits($this->site, [$page, $missing, $admin, $staff], $environment);
+
+    expect($visits[$page])->toMatchArray(['status' => 200, 'panels' => 'waiting'])
+        ->and($visits[$missing])->toMatchArray(['status' => 404, 'panels' => 'waiting'])
+        ->and($visits[$admin])->toMatchArray(['status' => 302, 'location' => 'https://site.example.test/' . $path . '/login'])
+        ->and($visits[$staff])->toMatchArray(['status' => 302, 'location' => 'https://staff.example.test/staff/login']);
+})->with(['the usual path' => ['admin'], 'another path' => ['office']]);

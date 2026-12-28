@@ -8,10 +8,16 @@ use Capell\Core\Actions\RemovePackageAction;
 use Capell\Core\Actions\UninstallPackageAction;
 use Capell\Core\Data\Extensions\ExtensionVerificationIssueData;
 use Capell\Core\Data\Extensions\ExtensionVerificationReportData;
+use Capell\Core\Enums\ExtensionStatusEnum;
 use Capell\Core\Enums\PackageTypeEnum;
+use Capell\Core\Events\PackageUninstalled;
+use Capell\Core\Exceptions\PackageUninstallRefusedException;
 use Capell\Core\Facades\CapellCore;
+use Capell\Core\Models\CapellExtension;
 use Capell\Core\Support\Composer\ComposerStateSnapshot;
+use Capell\Marketplace\Actions\BuildMarketplaceInstallOperationsSummaryAction;
 use Capell\Marketplace\Actions\RestoreComposerStateAction;
+use Capell\Marketplace\Actions\RetryMarketplaceInstallAttemptAction;
 use Capell\Marketplace\Actions\RunPostOperationHealthCheckAction;
 use Capell\Marketplace\Contracts\MarketplaceComposerChangePublisher;
 use Capell\Marketplace\Contracts\MarketplaceComposerRemovalAuthorizer;
@@ -23,6 +29,7 @@ use Capell\Marketplace\Enums\MarketplaceInstallFailureStage;
 use Capell\Marketplace\Enums\MarketplaceInstallFailureType;
 use Capell\Marketplace\Enums\MarketplaceInstallIntentStatus;
 use Capell\Marketplace\Enums\MarketplaceOperationType;
+use Capell\Marketplace\Filament\Pages\MarketplacePackageOperationsPage;
 use Capell\Marketplace\Jobs\RunMarketplaceUninstallAttemptJob;
 use Capell\Marketplace\Models\MarketplaceInstallAttempt;
 use Capell\Marketplace\Support\MarketplaceExtensionRemovalCoordinator;
@@ -34,17 +41,30 @@ use Capell\Marketplace\Tests\Support\UninstallRecordingPublisher;
 use Capell\Marketplace\Tests\Support\UninstallRecordingRemover;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Carbon\CarbonImmutable;
+use Filament\Notifications\BroadcastNotification;
+use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Str;
+use Livewire\Livewire;
+use Spatie\Permission\Models\Permission;
 
 uses(CreatesAdminUser::class);
 
+beforeEach(function (): void {
+    JobUninstallDataDeleter::reset();
+    // Every site has this record; Capell notes on it whose data was deleted.
+    CapellExtension::query()->updateOrCreate(['composer_name' => 'capell-app/core'], ['status' => ExtensionStatusEnum::Enabled]);
+});
+
 const UNINSTALL_PACKAGE_NAME = 'capell-app/marketplace-uninstall-package';
 
-function registerRemovablePackage(): void
+/** @param class-string|null $provider one that deletes the data of the extension, or null for an extension that keeps it */
+function registerRemovablePackage(?string $provider = null): void
 {
-    CapellCore::registerPackage(UNINSTALL_PACKAGE_NAME, PackageTypeEnum::Plugin, version: '1.0.0');
+    CapellCore::registerPackage(UNINSTALL_PACKAGE_NAME, PackageTypeEnum::Plugin, $provider, version: '1.0.0');
     CapellCore::markPackageInstalled(UNINSTALL_PACKAGE_NAME);
 }
 
@@ -261,7 +281,6 @@ it('deletes retained package files after the extension lifecycle was already uni
 
 it('deletes extension-owned data when the lifecycle was already uninstalled', function (): void {
     Notification::fake();
-    JobUninstallDataDeleter::$deletedPackages = [];
     CapellCore::registerPackage(UNINSTALL_PACKAGE_NAME, PackageTypeEnum::Plugin, JobUninstallDataDeleter::class, version: '1.0.0');
     idleComposerRunner();
     $removals = [];
@@ -279,9 +298,7 @@ it('deletes extension-owned data when the lifecycle was already uninstalled', fu
 it('deletes extension-owned data only when the operator asked for it', function (bool $deleteData): void {
     Notification::fake();
     test()->createUserWithRole('super_admin');
-    JobUninstallDataDeleter::$deletedPackages = [];
-    CapellCore::registerPackage(UNINSTALL_PACKAGE_NAME, PackageTypeEnum::Plugin, JobUninstallDataDeleter::class, version: '1.0.0');
-    CapellCore::markPackageInstalled(UNINSTALL_PACKAGE_NAME);
+    registerRemovablePackage(JobUninstallDataDeleter::class);
     idleComposerRunner();
     $removals = [];
     fakeSuccessfulPackageRemoval($removals);
@@ -316,26 +333,363 @@ it('fails at the lifecycle stage without ever reaching Composer when the teardow
 
     expect($attempt->status)->toBe(MarketplaceInstallIntentStatus::Failed)
         ->and($attempt->failure_stage)->toBe(MarketplaceInstallFailureStage::Lifecycle->value)
-        ->and($attempt->failure_reason)->toBe('The extension refused to tear itself down.')
+        ->and($attempt->failure_reason)->toContain('The extension refused to tear itself down.')
+        ->and($attempt->failure_reason)->toContain('still installed')
         ->and($removals)->toBe([]);
 });
 
-it('fails at the Composer stage with its reason when the files cannot be removed after the teardown', function (): void {
+it('says what is gone and what to do next when Composer cannot remove the files', function (bool $deleteData, ?string $provider, string $gone): void {
     Notification::fake();
-    registerRemovablePackage();
+    registerRemovablePackage($provider);
     idleComposerRunner();
     fakeUninstallComposerRestore();
-    failPackageRemoval('Composer could not remove the package.');
+    failPackageRemoval('The disk is full.');
 
-    $attempt = uninstallAttempt(deletePackage: true);
+    $attempt = uninstallAttempt(deletePackage: true, deleteData: $deleteData);
     runUninstallJob($attempt);
     $attempt->refresh();
 
     expect($attempt->status)->toBe(MarketplaceInstallIntentStatus::Failed)
         ->and($attempt->failure_stage)->toBe(MarketplaceInstallFailureStage::Composer->value)
-        // The Composer stage threw rather than exiting non-zero, so the state is
-        // restored and the failure is reported with the thrown reason.
-        ->and($attempt->failure_reason)->toContain('Composer could not remove the package.');
+        ->and($attempt->failure_type)->toBe(MarketplaceInstallFailureType::LifecycleException->value)
+        ->and($attempt->failure_reason)->toContain(UNINSTALL_PACKAGE_NAME)
+        ->and($attempt->failure_reason)->toContain('NOT undone')
+        // The two buttons that finish the job or bring the extension back, and the cause.
+        ->and($attempt->failure_reason)->toContain(__('capell-admin::button.delete'))
+        ->and($attempt->failure_reason)->toContain(__('capell-admin::button.install_extension'))
+        ->and($attempt->failure_reason)->toContain('The disk is full.')
+        // Lists show only the start of the sentence, so the loss has to stand there.
+        ->and(Str::limit($attempt->failure_reason, 160))->toContain($gone)
+        ->and(uninstallTimelineHas($attempt, 'timeline_rollback_lifecycle_retained'))->toBeTrue();
+})->with([
+    'data deleted too' => [true, JobUninstallDataDeleter::class, 'already been deleted'],
+    'data kept' => [false, JobUninstallDataDeleter::class, 'already switched off'],
+    'an extension that cannot delete its data' => [true, null, 'already switched off'],
+]);
+
+it('warns somebody who kept the data that Delete would remove it', function (): void {
+    Notification::fake();
+    registerRemovablePackage(JobUninstallDataDeleter::class);
+    idleComposerRunner();
+    fakeUninstallComposerRestore();
+    failPackageRemoval('The disk is full.');
+
+    $attempt = uninstallAttempt(deletePackage: true);
+    runUninstallJob($attempt);
+
+    expect($attempt->refresh()->failure_reason)->toContain('composer remove ' . UNINSTALL_PACKAGE_NAME)
+        ->and($attempt->failure_reason)->toContain('deletes the data too');
+});
+
+it('says that data may be gone when deleting it stops half-way', function (): void {
+    Notification::fake();
+    registerRemovablePackage(JobUninstallDataDeleter::class);
+    idleComposerRunner();
+    fakeUninstallComposerRestore();
+    JobUninstallDataDeleter::$failsHalfWay = 'The second table is locked.';
+
+    $attempt = uninstallAttempt(deletePackage: true, deleteData: true);
+    runUninstallJob($attempt);
+
+    expect($attempt->refresh()->failure_reason)->toContain('may already be deleted')
+        ->and($attempt->failure_reason)->toContain('The second table is locked.')
+        // One click must not start deleting again: the Extensions page asks first.
+        ->and(resolve(RetryMarketplaceInstallAttemptAction::class)->canRetry($attempt))->toBeFalse();
+});
+
+/** Let a cancel arrive while Composer runs, and Composer finish. */
+function cancelDuringPackageRemoval(MarketplaceInstallAttempt $attempt): void
+{
+    RemovePackageAction::mock()->shouldReceive('handle')->andReturnUsing(function () use ($attempt): array {
+        $attempt->newQuery()->whereKey($attempt->getKey())->update(['status' => MarketplaceInstallIntentStatus::CancelRequested->value]);
+
+        return ['package' => UNINSTALL_PACKAGE_NAME, 'status' => 'removed', 'message' => 'removed', 'output' => 'Package removed', 'cache_cleared' => true];
+    });
+}
+
+/** Leave the attempt as a worker does that is killed while Composer runs: started, and never finished. */
+function killWorkerDuringPackageRemoval(MarketplaceInstallAttempt $attempt, MarketplaceInstallIntentStatus $status = MarketplaceInstallIntentStatus::Running): void
+{
+    failPackageRemoval('Killed here.');
+    runUninstallJob($attempt);
+    $attempt->refresh()->forceFill(['status' => $status, 'failure_reason' => null, 'failure_type' => null, 'failure_stage' => null, 'completed_at' => null])->save();
+}
+
+it('keeps the data of somebody who did not ask to delete it, however the uninstall ends', function (Closure $run): void {
+    Notification::fake();
+    registerRemovablePackage(JobUninstallDataDeleter::class);
+    idleComposerRunner();
+    fakeUninstallComposerRestore();
+
+    $attempt = uninstallAttempt(deletePackage: true);
+    $run($attempt);
+    $attempt->refresh();
+
+    expect($attempt->status->isActiveInstallOperation())->toBeFalse()
+        ->and(JobUninstallDataDeleter::$deletedPackages)->toBe([])
+        ->and($attempt->failure_reason)->toContain('deleted none of its data')
+        ->and($attempt->failure_reason)->not->toContain('already been deleted')
+        ->and($attempt->failure_reason)->not->toContain('may already be deleted')
+        // The button that looks like the way to finish takes the data with it.
+        ->and($attempt->failure_reason)->toContain('it deletes the data too')
+        ->and(resolve(RetryMarketplaceInstallAttemptAction::class)->canRetry($attempt))->toBeFalse();
+})->with([
+    'Composer fails' => [function (MarketplaceInstallAttempt $attempt): void {
+        failPackageRemoval('The disk is full.');
+        runUninstallJob($attempt);
+    }],
+    'the files cannot be put back' => [function (MarketplaceInstallAttempt $attempt): void {
+        app()->instance(RestoreComposerStateAction::class, new class
+        {
+            public function handle(ComposerStateSnapshot $snapshot, int $timeoutSeconds = 300): bool
+            {
+                throw new RuntimeException('The backup copy cannot be read.');
+            }
+        });
+        failPackageRemoval('The disk is full.');
+        runUninstallJob($attempt);
+    }],
+    'the health check fails' => [function (MarketplaceInstallAttempt $attempt): void {
+        $removals = [];
+        fakeSuccessfulPackageRemoval($removals);
+        failUninstallHealthCheck('The site did not boot after the uninstall.');
+        runUninstallJob($attempt);
+    }],
+    'cancelled during Composer' => [function (MarketplaceInstallAttempt $attempt): void {
+        cancelDuringPackageRemoval($attempt);
+        runUninstallJob($attempt);
+    }],
+    'cancelled before Composer' => [function (MarketplaceInstallAttempt $attempt): void {
+        Event::listen(PackageUninstalled::class, static fn () => $attempt->newQuery()->whereKey($attempt->getKey())->update(['status' => MarketplaceInstallIntentStatus::CancelRequested->value]));
+        runUninstallJob($attempt);
+    }],
+    'the worker is killed and the job sent again' => [function (MarketplaceInstallAttempt $attempt): void {
+        killWorkerDuringPackageRemoval($attempt);
+        runUninstallJob($attempt);
+    }],
+    'the worker is killed after a cancel' => [function (MarketplaceInstallAttempt $attempt): void {
+        killWorkerDuringPackageRemoval($attempt, MarketplaceInstallIntentStatus::CancelRequested);
+        runUninstallJob($attempt);
+    }],
+    'the worker is killed and the queue gives up' => [function (MarketplaceInstallAttempt $attempt): void {
+        killWorkerDuringPackageRemoval($attempt);
+        new RunMarketplaceUninstallAttemptJob((int) $attempt->getKey())->failed(new RuntimeException('The job ran too long.'));
+    }],
+    'the worker is killed and nothing sends the job again' => [function (MarketplaceInstallAttempt $attempt): void {
+        killWorkerDuringPackageRemoval($attempt);
+        Date::setTestNow(now()->addHour());
+        // As a dashboard does.
+        BuildMarketplaceInstallOperationsSummaryAction::run();
+    }],
+]);
+
+it('tells the truth about a killed worker on the next page view', function (bool $deleteData, string $told): void {
+    Notification::fake();
+    Permission::findOrCreate('View:ExtensionsPage', 'web');
+    test()->actingAsAdmin();
+    test()->authenticatedUser()->givePermissionTo('View:ExtensionsPage');
+    registerRemovablePackage(JobUninstallDataDeleter::class);
+    idleComposerRunner();
+    fakeUninstallComposerRestore();
+    $attempt = uninstallAttempt(deletePackage: true, deleteData: $deleteData);
+    killWorkerDuringPackageRemoval($attempt);
+
+    // It can still be running, so the page says how far it is and closes nothing.
+    Livewire::test(MarketplacePackageOperationsPage::class)
+        ->assertSuccessful()
+        ->assertSee($told)
+        ->assertSee('not finished yet');
+    expect($attempt->refresh()->status)->toBe(MarketplaceInstallIntentStatus::Running);
+
+    // Silent for longer than any run may take.
+    Date::setTestNow(now()->addHour());
+    Livewire::test(MarketplacePackageOperationsPage::class, ['selectedOperationId' => (int) $attempt->getKey()])
+        ->assertSuccessful()
+        ->assertSee($told)
+        ->assertDontSee('not finished yet');
+    expect($attempt->refresh()->status)->toBe(MarketplaceInstallIntentStatus::Failed);
+})->with([
+    'data deleted' => [true, 'already been deleted'],
+    'data kept' => [false, 'deleted none of its data'],
+]);
+
+it('says that data may be gone when the worker is killed while it is being deleted', function (): void {
+    Notification::fake();
+    registerRemovablePackage(JobUninstallDataDeleter::class);
+    idleComposerRunner();
+    fakeUninstallComposerRestore();
+    JobUninstallDataDeleter::$failsHalfWay = 'Killed here.';
+    $attempt = uninstallAttempt(deletePackage: true, deleteData: true);
+    runUninstallJob($attempt);
+    $attempt->refresh()->forceFill(['status' => MarketplaceInstallIntentStatus::Running, 'failure_reason' => null, 'failure_type' => null, 'failure_stage' => null, 'completed_at' => null])->save();
+
+    runUninstallJob($attempt);
+
+    expect($attempt->refresh()->status)->toBe(MarketplaceInstallIntentStatus::Failed)
+        ->and($attempt->failure_reason)->toContain('may already be deleted')
+        ->and(JobUninstallDataDeleter::$deletedPackages)->toHaveCount(1);
+});
+
+it('never deletes the data of an extension that was installed again', function (bool $runLifecycle): void {
+    Notification::fake();
+    registerRemovablePackage(JobUninstallDataDeleter::class);
+    idleComposerRunner();
+    fakeUninstallComposerRestore();
+    $removals = [];
+    fakeSuccessfulPackageRemoval($removals);
+    $attempt = $runLifecycle
+        ? uninstallAttempt(deletePackage: true, deleteData: true)
+        : composerOnlyUninstallAttempt([UNINSTALL_PACKAGE_NAME], deleteData: true);
+
+    CapellCore::markPackageUninstalled(UNINSTALL_PACKAGE_NAME);
+    Date::setTestNow(now()->addMinutes(5));
+    CapellCore::markPackageInstalled(UNINSTALL_PACKAGE_NAME);
+    runUninstallJob($attempt);
+
+    expect(JobUninstallDataDeleter::$deletedPackages)->toBe([])
+        ->and($removals)->toBe([])
+        ->and(CapellCore::isPackageInstalled(UNINSTALL_PACKAGE_NAME))->toBeTrue()
+        ->and($attempt->refresh()->failure_reason)->toContain('installed again')
+        ->and(resolve(RetryMarketplaceInstallAttemptAction::class)->canRetry($attempt))->toBeFalse();
+})->with(['uninstall' => [true], 'delete after an uninstall' => [false]]);
+
+it('claims no lost data when the uninstall was refused before it began', function (): void {
+    Notification::fake();
+    registerRemovablePackage(JobUninstallDataDeleter::class);
+    idleComposerRunner();
+    fakeUninstallComposerRestore();
+    UninstallPackageAction::mock()->shouldReceive('handle')->andThrow(new PackageUninstallRefusedException('Its theme is in use.'));
+
+    $attempt = uninstallAttempt(deletePackage: true, deleteData: true);
+    runUninstallJob($attempt);
+
+    expect($attempt->refresh()->failure_reason)->toBe('Its theme is in use.');
+});
+
+it('offers no retry once the extension is off', function (): void {
+    Notification::fake();
+    registerRemovablePackage();
+    idleComposerRunner();
+    fakeUninstallComposerRestore();
+    failPackageRemoval('The disk is full.');
+
+    $attempt = uninstallAttempt(deletePackage: true);
+    runUninstallJob($attempt);
+
+    expect(resolve(RetryMarketplaceInstallAttemptAction::class)->canRetry($attempt->refresh()))->toBeFalse();
+});
+
+it('says what is gone when the worker was killed during Composer', function (MarketplaceInstallIntentStatus $status, bool $deliveredAgain): void {
+    Notification::fake();
+    registerRemovablePackage(JobUninstallDataDeleter::class);
+    idleComposerRunner();
+    fakeUninstallComposerRestore();
+    failPackageRemoval('Killed here.');
+
+    // What the killed worker leaves: everything up to Composer on record, and the attempt never finished.
+    $attempt = uninstallAttempt(deletePackage: true, deleteData: true);
+    runUninstallJob($attempt);
+    $attempt->refresh()->forceFill(['status' => $status, 'failure_reason' => null, 'failure_type' => null, 'failure_stage' => null, 'completed_at' => null])->save();
+
+    if ($deliveredAgain) {
+        runUninstallJob($attempt);
+    } else {
+        new RunMarketplaceUninstallAttemptJob((int) $attempt->getKey())->failed(new RuntimeException('The job ran too long.'));
+    }
+
+    expect($attempt->refresh()->status)->toBe(MarketplaceInstallIntentStatus::Failed)
+        ->and($attempt->failure_reason)->toContain('already been deleted');
+})->with([
+    'the queue gives up' => [MarketplaceInstallIntentStatus::Running, false],
+    'the queue sends the job again' => [MarketplaceInstallIntentStatus::Running, true],
+    'cancelled in the meantime' => [MarketplaceInstallIntentStatus::CancelRequested, true],
+]);
+
+it('tells the truth about files and data when a cancel comes in during Composer', function (): void {
+    Notification::fake();
+    registerRemovablePackage(JobUninstallDataDeleter::class);
+    idleComposerRunner();
+    fakeUninstallComposerRestore();
+    $attempt = uninstallAttempt(deletePackage: true, deleteData: true);
+    cancelDuringPackageRemoval($attempt);
+
+    runUninstallJob($attempt);
+
+    expect($attempt->refresh()->status)->toBe(MarketplaceInstallIntentStatus::Cancelled)
+        ->and($attempt->failure_reason)->toContain('already been deleted')
+        ->and($attempt->failure_reason)->toContain('on this site again')
+        ->and(resolve(RetryMarketplaceInstallAttemptAction::class)->canRetry($attempt))->toBeFalse();
+});
+
+it('deletes the data of an extension that is already off while its code is still there', function (): void {
+    Notification::fake();
+    CapellCore::registerPackage(UNINSTALL_PACKAGE_NAME, PackageTypeEnum::Plugin, JobUninstallDataDeleter::class, version: '1.0.0');
+    idleComposerRunner();
+    fakeUninstallComposerRestore();
+    $deletedBeforeComposer = null;
+    RemovePackageAction::mock()->shouldReceive('handle')->andReturnUsing(function () use (&$deletedBeforeComposer): never {
+        $deletedBeforeComposer = JobUninstallDataDeleter::$deletedPackages;
+
+        throw new RuntimeException('The disk is full.');
+    });
+
+    $attempt = composerOnlyUninstallAttempt([UNINSTALL_PACKAGE_NAME], deleteData: true);
+    runUninstallJob($attempt);
+
+    expect($deletedBeforeComposer)->toBe([UNINSTALL_PACKAGE_NAME])
+        ->and($attempt->refresh()->failure_reason)->toContain('already been deleted')
+        // The person chooses Delete again, which asks first.
+        ->and(resolve(RetryMarketplaceInstallAttemptAction::class)->canRetry($attempt))->toBeFalse();
+
+    // Deleting is promised to be safe once, so a second Delete goes straight to Composer.
+    runUninstallJob(composerOnlyUninstallAttempt([UNINSTALL_PACKAGE_NAME], deleteData: true));
+
+    expect(JobUninstallDataDeleter::$deletedPackages)->toBe([UNINSTALL_PACKAGE_NAME]);
+});
+
+it('says so when the data could not be deleted', function (?string $provider, string $told): void {
+    Notification::fake();
+    $user = test()->createUserWithRole('super_admin');
+    registerRemovablePackage($provider);
+    idleComposerRunner();
+    $removals = [];
+    fakeSuccessfulPackageRemoval($removals);
+
+    runUninstallJob(uninstallAttempt(deletePackage: true, deleteData: true, overrides: ['user_id' => (string) $user->getKey()]));
+
+    Notification::assertSentTo(
+        $user,
+        BroadcastNotification::class,
+        fn (BroadcastNotification $notification): bool => str_contains((string) $notification->data['body'], $told),
+    );
+})->with([
+    'the extension deletes it' => [JobUninstallDataDeleter::class, 'was deleted'],
+    'the extension has no step for it' => [null, 'may still be in the database'],
+]);
+
+it('claims no files on this site when they could not be put back either', function (): void {
+    Notification::fake();
+    registerRemovablePackage(JobUninstallDataDeleter::class);
+    idleComposerRunner();
+    app()->instance(RestoreComposerStateAction::class, new class
+    {
+        public function handle(ComposerStateSnapshot $snapshot, int $timeoutSeconds = 300): bool
+        {
+            throw new RuntimeException('The backup copy cannot be read.');
+        }
+    });
+    failPackageRemoval('The disk is full.');
+
+    $attempt = uninstallAttempt(deletePackage: true, deleteData: true);
+    runUninstallJob($attempt);
+    $attempt->refresh();
+
+    expect($attempt->failure_type)->toBe(MarketplaceInstallFailureType::RollbackFailed->value)
+        ->and($attempt->failure_reason)->toContain('already been deleted')
+        ->and($attempt->failure_reason)->toContain('The disk is full.')
+        ->and($attempt->failure_reason)->toContain('The backup copy cannot be read.')
+        ->and($attempt->failure_reason)->not->toContain('still on this site')
+        ->and(uninstallTimelineHas($attempt, 'timeline_rollback_lifecycle_retained'))->toBeFalse();
 });
 
 it('rolls back and names the teardown as retained when the health check fails', function (): void {
@@ -428,8 +782,8 @@ it('uninstalls a package whose files no longer pass verification', function (): 
             new ExtensionVerificationIssueData(ExtensionVerificationIssueData::CHECKSUM_MISMATCH, 'The files differ.', 'Reinstall it.'),
         ], [], CarbonImmutable::now()),
     );
-    $attempt = uninstallAttempt();
     registerRemovablePackage();
+    $attempt = uninstallAttempt();
     idleComposerRunner();
     runUninstallJob($attempt);
     expect($attempt->refresh()->status)->toBe(MarketplaceInstallIntentStatus::Succeeded);

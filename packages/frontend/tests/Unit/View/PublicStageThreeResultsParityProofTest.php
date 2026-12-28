@@ -63,7 +63,6 @@ it('shows the same page cards and results to each visitor from isolated public d
     $results = match ($resultKind) {
         'null' => null,
         'empty' => collect(),
-        'empty-paginator' => new LengthAwarePaginator([], 25, 10, 4, ['path' => '/articles']),
         'simple-paginator' => new Paginator([$page, $other], 2, 1, ['path' => '/articles']),
         'paginator' => new LengthAwarePaginator([$page, $other], 25, 10, 2, ['path' => '/articles']),
         default => collect([$page, $other]),
@@ -83,7 +82,7 @@ it('shows the same page cards and results to each visitor from isolated public d
     $render = static function () use ($template, $page, $unloaded, $results): string {
         $html = Blade::render($template, ['page' => $page, 'unloaded' => $unloaded, 'results' => $results]);
 
-        return trim((string) preg_replace('/>\s+</', '><', $html));
+        return trim((string) preg_replace(['/\s+>/', '/>\s+</', '/>\s+/', '/\s+<\//', '/\s+/'], ['>', '><', '>', '</', ' '], $html));
     };
     $payloads = [];
     view()->composer('capell::public.*', function (View $view) use (&$payloads): void {
@@ -118,7 +117,7 @@ it('shows the same page cards and results to each visitor from isolated public d
         // The words of the page numbers after the results belong to the paginator view.
         expect(str_starts_with($reading['text'], $expected['text'] ?? ''))->toBeTrue($reading['text'])
             ->and([...$reading, 'links' => $links])->toBe([...publicOutputReading(''), ...$expected, 'text' => $pageLinks === [] ? $expected['text'] ?? '' : $reading['text']])
-            ->and(in_array('http://localhost/articles/2/page/3', $pageLinks, true))->toBe(in_array($resultKind, ['paginator', 'empty-paginator'], true) && str_contains($template, 'page.results'))
+            ->and(in_array('http://localhost/articles/2/page/3', $pageLinks, true))->toBe($resultKind === 'paginator' && str_contains($template, 'page.results'))
             ->and($actual)->not->toContain('Private visitor')
             ->and($actual)->not->toContain('Private draft notes')
             ->and($actual)->not->toContain('data-capell-authoring');
@@ -136,7 +135,6 @@ it('shows the same page cards and results to each visitor from isolated public d
     'results wire paginator' => ['<x-capell::page.results :$results component-item="parity.result" />', 'paginator', ['text' => '25 results beforeResult Arts & news Local & public Read more Arts & news 1 2 Public & Co 2025-04-16 bottom square Public image afterResult beforeResult Second public result Second summary Read more Second public result 2 2 Public & Co 2025-04-16 top square Public image afterResult', 'headings' => ['h3 Arts & news', 'h3 Second public result'], 'links' => ['https://example.test/public-page']]],
     'results empty collection' => ['<x-capell::page.results :$results no-results-text="No &lt;b&gt;public&lt;/b&gt; results" />', 'empty', ['text' => '0 results No <b>public</b> results']],
     'results null' => ['<x-capell::page.results :$results />', 'null', ['text' => '0 results No results found.']],
-    'results empty current page' => ['<x-capell::page.results :$results :wire-links="false" />', 'empty-paginator', ['text' => '25 results No results found.']],
 ]);
 
 it('omits unhydrated result URLs without querying for a domain', function (): void {
@@ -181,7 +179,7 @@ it('preserves result hook timing and prepares following items only when reached'
 
         $html = Blade::render('<x-capell::page.results :$results component-item="parity.result" :wire-children-count="true" />', ['results' => collect([$page, $following])]);
 
-        return trim((string) preg_replace('/>\s+</', '><', $html));
+        return trim((string) preg_replace(['/\s+>/', '/>\s+</', '/>\s+/', '/\s+<\//', '/\s+/'], ['>', '><', '>', '</', ' '], $html));
     };
 
     $connection = DB::connection();

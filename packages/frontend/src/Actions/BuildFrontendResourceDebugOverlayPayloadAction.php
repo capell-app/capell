@@ -40,9 +40,12 @@ class BuildFrontendResourceDebugOverlayPayloadAction
             'conflicts' => collect($conflicts)
                 ->filter(fn (mixed $conflict): bool => is_array($conflict))
                 ->map(fn (array $conflict): array => [
-                    'source' => $conflict['source'] ?? null,
-                    'kind' => $conflict['kind'] ?? null,
-                    'variants' => count($conflict['variants'] ?? []),
+                    'code' => $conflict['code'] ?? null,
+                    'severity' => $conflict['severity'] ?? null,
+                    'handle' => $conflict['handle'] ?? null,
+                    'package' => $conflict['package'] ?? null,
+                    'url' => $conflict['url'] ?? null,
+                    'message' => $conflict['message'] ?? null,
                 ])
                 ->values()
                 ->all(),

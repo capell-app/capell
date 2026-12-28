@@ -7,6 +7,7 @@ namespace Capell\Core\Actions;
 use Capell\Core\Actions\RuntimeRefresh\ForgetRoutesOfInactivePackageAction;
 use Capell\Core\Actions\RuntimeRefresh\RestartQueueWorkersAction;
 use Capell\Core\Data\PackageData;
+use Capell\Core\Enums\ExtensionDataDeletionEnum;
 use Capell\Core\Enums\ListenerEnum;
 use Capell\Core\Events\PackageUninstalled;
 use Capell\Core\Exceptions\PackageCacheRebuildException;
@@ -15,13 +16,14 @@ use Capell\Core\Exceptions\PackageUninstallRefusedException;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Support\Packages\ActiveThemeUninstallGuard;
 use Capell\Core\Support\Packages\PackageLifecycleRunner;
+use Closure;
 use Exception;
 use Illuminate\Support\Facades\Event;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 
 /**
- * @method static void run(PackageData $package, bool $delete = false, bool $deleteData = false, bool $requiresServerSideTooling = false)
+ * @method static void run(PackageData $package, bool $delete = false, bool $deleteData = false, bool $requiresServerSideTooling = false, ?Closure $onDataDeletion = null)
  */
 class UninstallPackageAction
 {
@@ -29,6 +31,9 @@ class UninstallPackageAction
     use AsObject;
 
     /**
+     * @param  bool  $delete  Whether Composer removes the package files too. It says nothing about the data.
+     * @param  bool  $deleteData  Whether the extension's data goes. Without it the data stays, whatever else is removed.
+     * @param  (Closure(ExtensionDataDeletionEnum): void)|null  $onDataDeletion  Told when deleting data begins and how it ended.
      * @param  bool  $requiresServerSideTooling  Whether the Composer removal this
      *                                           uninstall may trigger is an unattended write driven by an HTTP
      *                                           request. A property of the call site rather than of the removal:
@@ -40,6 +45,7 @@ class UninstallPackageAction
         bool $delete = false,
         bool $deleteData = false,
         bool $requiresServerSideTooling = false,
+        ?Closure $onDataDeletion = null,
     ): void {
         if (! $package->isInstalled()) {
             throw new Exception(sprintf("Plugin '%s' is not installed.", $package->name));
@@ -56,7 +62,13 @@ class UninstallPackageAction
         new ActiveThemeUninstallGuard()->assert($package);
 
         $retryCommand = 'php artisan capell:extension-uninstall ' . $package->name
-            . ($delete ? ' --delete-package' : ($deleteData ? ' --delete-data' : ''));
+            // The command deletes the data with the package, which somebody who keeps it must not be told to run.
+            . match (true) {
+                $delete && $deleteData => ' --delete-package',
+                $deleteData => ' --delete-data',
+                $delete => ' && composer remove ' . $package->name,
+                default => '',
+            };
         // Reject known permission failures without changing files. Hooks still
         // need the published migrations, and a failing hook must leave them intact.
         self::runMigrationCleanup($package, $retryCommand, dryRun: true);
@@ -77,22 +89,18 @@ class UninstallPackageAction
             try {
                 RemovePackageAction::run($package->name, requiresServerSideTooling: $requiresServerSideTooling);
             } catch (PackageCacheRebuildException $exception) {
-                // The package is gone, so its data and its record go too before this is reported.
-                self::deleteDataAndFinalize($package);
+                // The package is gone, so what was asked for its data and its record happen before this is reported.
+                self::deleteDataAndFinalize($package, $deleteData, $onDataDeletion);
 
                 throw $exception;
             }
 
-            self::deleteDataAndFinalize($package);
+            self::deleteDataAndFinalize($package, $deleteData, $onDataDeletion);
 
             return;
         }
 
-        if ($delete || $deleteData) {
-            self::deleteDataAndFinalize($package);
-        } else {
-            self::finalizeUninstall($package);
-        }
+        self::deleteDataAndFinalize($package, $deleteData, $onDataDeletion);
 
         if ($delete) {
             RemovePackageAction::run($package->name, requiresServerSideTooling: $requiresServerSideTooling);
@@ -108,9 +116,12 @@ class UninstallPackageAction
         }
     }
 
-    private static function deleteDataAndFinalize(PackageData $package): void
+    private static function deleteDataAndFinalize(PackageData $package, bool $deleteData, ?Closure $onDataDeletion): void
     {
-        DeleteExtensionDataAction::run($package);
+        if ($deleteData) {
+            DeleteExtensionDataAction::run($package, $onDataDeletion);
+        }
+
         self::finalizeUninstall($package);
     }
 

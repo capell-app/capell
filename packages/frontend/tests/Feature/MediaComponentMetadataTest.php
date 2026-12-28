@@ -12,6 +12,8 @@ use Capell\Core\Models\Translation;
 use Capell\Frontend\Support\State\FrontendState;
 use Illuminate\Support\Facades\Blade;
 
+require_once dirname(__DIR__, 4) . '/tests/Support/DomQuery.php';
+
 it('uses localized media alt text for rendered frontend images', function (): void {
     $language = Language::factory()->english()->create();
     $media = Media::factory()->image()->create([
@@ -165,4 +167,54 @@ it('renders an empty alt attribute for decorative media', function (): void {
     expect($html)
         ->toContain('alt=""')
         ->not->toContain('Ignored decorative alt');
+});
+
+it('reads out the text a picture has of its own wherever the picture stands beside a title', function (string $template, array $meta, string $title, string $expected): void {
+    $language = Language::factory()->english()->create();
+    $media = Media::factory()->image()->create([
+        'model_type' => 'frontend-media-test',
+        'model_id' => 1,
+        'name' => 'harbour-dsc-0042',
+        'custom_properties' => ['width' => 640, 'height' => 360],
+    ]);
+    Translation::factory()->language($language)->for($media, 'translatable')->create(['meta' => $meta]);
+
+    resolve(FrontendState::class)
+        ->withLanguage($language)
+        ->withTheme(Theme::factory()->defaultMeta()->create());
+
+    $html = Blade::render($template, ['media' => $media, 'title' => $title]);
+
+    expect(domAttribute(domElement(domXPath($html), '//img[@alt]'), 'alt'))->toBe($expected);
+})->with([
+    'content' => ['<x-capell::content :image="$media" :title="$title" />'],
+    'card' => ['<x-capell::asset.index :image="$media" :title="$title" />'],
+    'tile' => ['<x-capell::asset.tile :image="$media" :title="$title" />'],
+])->with([
+    'own text, no title' => [['alt' => 'Boats in the harbour'], '', 'Boats in the harbour'],
+    'own text beside a title' => [['alt' => 'Boats in the harbour'], 'Our town', 'Boats in the harbour'],
+    'decoration without a title' => [['alt' => 'Unused', 'decorative' => true], '', ''],
+    'decoration beside a title' => [['alt' => 'Unused', 'decorative' => true], 'Our town', ''],
+    'no text of its own' => [[], 'Our town', 'Our town'],
+]);
+
+it('reads out the own text of a picture listed as media', function (): void {
+    $language = Language::factory()->english()->create();
+    $media = Media::factory()->image()->create(['model_type' => 'frontend-media-test', 'model_id' => 1]);
+    Translation::factory()->language($language)->for($media, 'translatable')->create(['meta' => ['alt' => 'Boats in the harbour']]);
+    resolve(FrontendState::class)->withLanguage($language)->withTheme(Theme::factory()->defaultMeta()->create());
+
+    expect(Blade::render('<x-capell::media.asset :asset="$media" :loop="null" />', ['media' => $media]))
+        ->toContain('alt="Boats in the harbour"');
+});
+
+it('keeps a name on the link around a decorative picture in a tile', function (): void {
+    $language = Language::factory()->english()->create();
+    $media = Media::factory()->image()->create(['model_type' => 'frontend-media-test', 'model_id' => 1]);
+    Translation::factory()->language($language)->for($media, 'translatable')->create(['meta' => ['decorative' => true]]);
+    resolve(FrontendState::class)->withLanguage($language)->withTheme(Theme::factory()->defaultMeta()->create());
+
+    $html = Blade::render('<x-capell::asset.tile :image="$media" title="Our town" url="/town" />', ['media' => $media]);
+
+    expect(domAttribute(domElement(domXPath($html), '//a[img]'), 'title'))->toBe('Our town');
 });

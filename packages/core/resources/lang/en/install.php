@@ -370,6 +370,10 @@ return [
                 'label' => 'Theme',
                 'detail' => ':package is active. Switch or adjust it under Admin → Themes.',
             ],
+            'queue_worker' => [
+                'label' => 'Worker',
+                'detail' => 'Run php artisan queue:work in a second terminal and leave it running: emails and photo sizes wait for it.',
+            ],
             'package_blog' => [
                 'label' => 'Blog',
                 'detail' => 'Blog is installed with no articles yet. Write the first one in Admin.',

@@ -31,6 +31,7 @@ use Capell\Marketplace\Filament\Livewire\MarketplaceExtensionsBrowser;
 use Capell\Marketplace\Filament\Pages\MarketplacePackageOperationsPage;
 use Capell\Marketplace\Filament\Pages\MarketplacePage;
 use Capell\Marketplace\Filament\Support\MarketplaceCatalogueRecordProvider;
+use Capell\Marketplace\Filament\Support\MarketplaceInstallActionPresenter;
 use Capell\Marketplace\Jobs\RunMarketplaceInstallAttemptJob;
 use Capell\Marketplace\Jobs\RunMarketplaceUpdateAttemptJob;
 use Capell\Marketplace\Jobs\WarmMarketplaceCatalogueCacheJob;
@@ -40,6 +41,7 @@ use Capell\Marketplace\Models\MarketplaceInstallIntent;
 use Capell\Marketplace\Models\MarketplaceInstance;
 use Capell\Marketplace\Services\MarketplaceClient;
 use Capell\Marketplace\Support\ArtisanMarketplaceRuntimeRefresher;
+use Capell\Marketplace\Tests\Support\FollowsNoticeButton;
 use Capell\Marketplace\Tests\Support\RecordingMarketplaceRuntimeRefresher;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Capell\Tests\Support\FilamentNotificationSnapshots;
@@ -1345,6 +1347,54 @@ it('redirects account verification required grouped installs through a hosted in
         && ($request->data()['install_options']['beta_acknowledged'] ?? null) === true
         && ($request->data()['install_options']['capell-app/protected-suite'] ?? null) === ['starter_content' => true]
         && ($request->data()['install_options']['protected-suite'] ?? null) === ['starter_content' => true]);
+});
+
+it('leads on from a blocked install wherever the catalogue is open', function (string $reason, bool $linked, string $button): void {
+    grantMarketplaceBrowserManagementAccess();
+    config(['app.url' => 'https://customer-site.test']);
+
+    if ($linked) {
+        MarketplaceInstance::query()->create([
+            'instance_id' => 'instance-123',
+            'signing_secret_encrypted' => 'test-secret',
+            'connection_mode' => MarketplaceConnectionMode::AccountLinked,
+            'account_id' => 'acct_123',
+            'last_heartbeat_at' => now(),
+        ]);
+    }
+
+    Http::fake([
+        'https://marketplace.test/api/marketplace/connections' => Http::response(['data' => [
+            'connection_session_id' => 'mcs_321',
+            'approval_url' => 'https://marketplace.test/marketplace/connect/mcs_321',
+            'expires_at' => now()->addMinutes(10)->toIso8601String(),
+        ]], 201),
+        'https://marketplace.test/api/extensions*' => Http::response(['data' => [], 'links' => ['next' => null]]),
+    ]);
+
+    resolve(MarketplaceInstallActionPresenter::class)->sendBlockedNotification([
+        'is_paid' => true,
+        'install_eligibility_policy' => ['state' => 'blocked', 'block_reason' => $reason, 'can_install' => false],
+    ]);
+    $catalogue = Livewire::test(MarketplaceExtensionsBrowser::class);
+
+    expect(FollowsNoticeButton::press($catalogue))->toContain($button);
+    $catalogue->assertRedirect('https://marketplace.test/marketplace/connect/mcs_321');
+})->with([
+    'no account linked' => ['account_required', false, 'Connect'],
+    'address not verified' => ['email_verification_required', true, 'Verify'],
+]);
+
+it('shows no account button to somebody who may not use it', function (): void {
+    grantMarketplaceBrowserViewOnlyAccess();
+
+    resolve(MarketplaceInstallActionPresenter::class)->sendBlockedNotification([
+        'is_paid' => true,
+        'install_eligibility_policy' => ['state' => 'blocked', 'block_reason' => 'account_required', 'can_install' => false],
+    ]);
+
+    expect(FilamentNotificationSnapshots::pull()->sole()->getActions())->toBe([]);
+    Livewire::test(MarketplaceExtensionsBrowser::class)->call('continueMarketplaceAccount')->assertForbidden();
 });
 
 it('detects transitive beta dependencies in install review', function (): void {

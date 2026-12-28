@@ -334,8 +334,12 @@ final class InstalledPanelRuntime
             return;
         }
 
-        // A request served inside a command is held to the same rules as any other.
-        resolve(LatePanels::class)->build();
+        // A request served inside a command is held to the same rules as any other. The address of a page is judged
+        // the same with and without the panels, so it does not make them.
+        if (! $this->isJudgedWithoutPanels($route)) {
+            resolve(LatePanels::class)->build();
+        }
+
         ProvenanceRouteCollection::install($this->router);
         $this->demoteLegacyHost($route);
         $this->refreshRefusal($route);
@@ -670,6 +674,12 @@ final class InstalledPanelRuntime
         }
 
         $this->synchronised[$panel->getId()] = $panel;
+        // Panels made at the start of a request are there before the cached routes, and each of those routes is judged as
+        // it is matched. Panels made during the request leave that table alone too.
+        if (resolve(LatePanels::class)->isFinishingDuringRequest()) {
+            return;
+        }
+
         if ($this->classifiedSignature === $this->routeTableSignature()) {
             return;
         }
@@ -1336,7 +1346,7 @@ final class InstalledPanelRuntime
             }
         }
 
-        if (! $asMatched || $includeUnknown) {
+        if (! $asMatched || $includeUnknown || $panels === []) {
             return $panels;
         }
 
@@ -1507,9 +1517,41 @@ final class InstalledPanelRuntime
         }
     }
 
+    /**
+     * Whether refusal() needs no panel to judge the route: nothing but its address could tie it to one, and its address
+     * cannot be a panel's. Any other route, and one that cannot be read, waits for the panels.
+     */
+    private function isJudgedWithoutPanels(Route $route): bool
+    {
+        if (PanelOwnership::of($route)?->kind !== RouteOwnershipEnum::Unclassified || ! $this->answersOutsidePanelPaths($route)) {
+            return false;
+        }
+
+        try {
+            return $this->panelsNamedBy($route, asMatched: true, includeUnknown: true) === [];
+        } catch (Throwable) {
+            return false;
+        }
+    }
+
+    /**
+     * The home page, which no panel path covers, and a fallback for any address, which Laravel serves only when no
+     * other route answers: every address of a panel has gone to that panel by then.
+     */
+    private function answersOutsidePanelPaths(Route $route): bool
+    {
+        $uri = trim($route->uri(), '/');
+
+        return $uri === '' || ($route->isFallback && preg_match('/^\{\w+\??\}$/', $uri) === 1);
+    }
+
     /** @param list<array{path: string, domains: list<CompiledRoute>}>|null $matchers */
     private function matchesPanelPath(Route $route, ?array $matchers = null): bool
     {
+        if ($this->answersOutsidePanelPaths($route)) {
+            return false;
+        }
+
         $uri = trim($route->uri(), '/');
         foreach ($matchers ?? $this->panelPathMatchers() as ['path' => $path, 'domains' => $domains]) {
             if (! $this->overlapsPanelDomains($route, $domains)) {

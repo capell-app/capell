@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Capell\Admin\Actions\Extensions\UninstallExtensionPackagesAction;
 use Capell\Core\Actions\UninstallPackageAction;
 use Capell\Core\Data\PackageData;
+use Capell\Core\Enums\ExtensionDataDeletionEnum;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Support\Migration\MigrationFilesystem;
 use Capell\Core\Support\Migration\MigrationFilesystemInterface;
@@ -48,7 +49,9 @@ it('returns the failed package and message after preserving completed uninstalls
             bool $delete = false,
             bool $deleteData = false,
             bool $requiresServerSideTooling = false,
+            ?Closure $onDataDeletion = null,
         ): void {
+            $onDataDeletion?->__invoke($package->name === 'vendor/failing-extension' ? ExtensionDataDeletionEnum::Started : ExtensionDataDeletionEnum::Deleted);
             $this->calls->packages[] = [$package->name, $delete, $deleteData, $requiresServerSideTooling];
 
             throw_if($package->name === 'vendor/failing-extension', RuntimeException::class, 'Unable to uninstall failing extension.');
@@ -68,7 +71,10 @@ it('returns the failed package and message after preserving completed uninstalls
     expect($result->successful)->toBeFalse()
         ->and($result->uninstalledPackageNames)->toBe(['vendor/completed-extension'])
         ->and($result->failedPackageName)->toBe('vendor/failing-extension')
-        ->and($result->failureMessage)->toBe('Unable to uninstall failing extension.')
+        ->and($result->failureMessage)->toContain('Unable to uninstall failing extension.')
+        // What is gone, and what may be gone, by name: the error does not say it.
+        ->and($result->failureMessage)->toContain(__('capell-admin::message.extension_data_deleted', ['extensions' => 'vendor/completed-extension']))
+        ->and($result->failureMessage)->toContain(__('capell-admin::message.extension_data_part_way', ['extensions' => 'vendor/failing-extension']))
         ->and($calls->packages)->toBe([
             ['vendor/completed-extension', true, true, true],
             ['vendor/failing-extension', true, true, true],

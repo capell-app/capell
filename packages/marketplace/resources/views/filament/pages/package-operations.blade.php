@@ -187,6 +187,20 @@
                     </div>
                 </dl>
 
+                @if ($runningNote = \Capell\Marketplace\Support\MarketplaceUninstallProgress::runningNote($selectedOperation))
+                    <x-filament::section
+                        class="mt-6"
+                        compact
+                    >
+                        <div
+                            class="text-warning-700 dark:text-warning-300 text-sm"
+                            role="status"
+                        >
+                            {{ $runningNote }}
+                        </div>
+                    </x-filament::section>
+                @endif
+
                 @if ($selectedOperation->failure_reason)
                     <x-filament::section
                         class="mt-6"

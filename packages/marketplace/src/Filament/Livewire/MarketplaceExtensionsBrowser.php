@@ -26,6 +26,7 @@ use Capell\Marketplace\Enums\MarketplaceInstallFailureStage;
 use Capell\Marketplace\Enums\MarketplaceInstallIntentStatus;
 use Capell\Marketplace\Enums\MarketplaceInstallState;
 use Capell\Marketplace\Enums\MarketplaceReviewedSelectionOutcome;
+use Capell\Marketplace\Filament\Concerns\ContinuesMarketplaceAccount;
 use Capell\Marketplace\Filament\Pages\MarketplaceExtensionDetailPage;
 use Capell\Marketplace\Filament\Pages\MarketplacePackageOperationsPage;
 use Capell\Marketplace\Filament\Pages\MarketplacePage;
@@ -50,6 +51,7 @@ use Throwable;
 
 final class MarketplaceExtensionsBrowser extends Component implements HasActions, HasSchemas, HasTable
 {
+    use ContinuesMarketplaceAccount;
     use InteractsWithActions;
     use InteractsWithSchemas;
     use InteractsWithTable;

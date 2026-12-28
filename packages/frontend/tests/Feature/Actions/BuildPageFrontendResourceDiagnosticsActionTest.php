@@ -87,3 +87,27 @@ it('tells the debug overlay what a page loads, how heavy it is and what is wrong
         ->and($script['placement'] ?? null)->toBe('head')
         ->and($script['kind'] ?? null)->toBeString();
 });
+
+it('says in the debug overlay which file a conflict is about', function (): void {
+    app()->bind('test.frontend-resource-conflict-contributor', fn (): FrontendResourceContributor => new class implements FrontendResourceContributor
+    {
+        public function resources(FrontendResourceContextData $context): array
+        {
+            return [new FrontendResourceContributionData(FrontendResourceData::style(
+                'capell-app/gallery:remote',
+                'capell-app/gallery',
+                new ExternalResourceSourceData('https://cdn.example.test/gallery.css'),
+            ))];
+        }
+    });
+    app()->tag('test.frontend-resource-conflict-contributor', FrontendResourceContributor::TAG);
+
+    $conflicts = BuildFrontendResourceDebugOverlayPayloadAction::run(Page::factory()->createOne())['conflicts'];
+
+    expect(collect($conflicts)->firstWhere('url', 'https://cdn.example.test/gallery.css'))->toMatchArray([
+        'code' => 'external-integrity-missing',
+        'severity' => 'warning',
+        'handle' => 'capell-app/gallery:remote',
+        'package' => 'capell-app/gallery',
+    ]);
+});

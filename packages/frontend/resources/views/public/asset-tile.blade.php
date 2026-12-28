@@ -22,6 +22,7 @@
             @if ($renderData->url)
                 <a
                     href="{{ $renderData->url }}"
+                    @if ($renderData->imageLinkName !== null) title="{{ $renderData->imageLinkName }}" @endif
                     @wireNavigate
                 >
                     {!! $renderData->renderedImage !!}

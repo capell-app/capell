@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Capell\Tests\Support\Psr4TestDeclarationScanner;
+use Symfony\Component\Process\Process;
 
 it('keeps named test declarations autoloadable through their Composer PSR-4 mappings', function (): void {
     $violations = new Psr4TestDeclarationScanner()->scan(dirname(__DIR__, 4));
@@ -141,3 +142,11 @@ it('ignores hidden descendants while retaining ordinary root and package fixture
         }
     }
 })->group('Core');
+
+it('gives an answer when the check is run by hand', function (): void {
+    $check = new Process([PHP_BINARY, 'scripts/check-test-psr4.php'], dirname(__DIR__, 4));
+    $check->run();
+
+    expect($check->getExitCode())->toBe(0, $check->getOutput() . $check->getErrorOutput())
+        ->and($check->getOutput())->toContain('PSR-4 violations: 0');
+});

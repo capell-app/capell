@@ -22,6 +22,7 @@ use Capell\Core\Support\Cache\PublicReadRequestMemo;
 use Capell\Core\Support\PublicRead\PublicPageReadEligibilityRegistry;
 use Capell\Core\Support\PublicRead\PublicPageTextRegistry;
 use Capell\Frontend\Actions\ListPagesAction;
+use Capell\Frontend\Actions\LoadCanonicalPageAction;
 use Capell\Frontend\Contracts\RenderedModelTracker;
 use Capell\Frontend\Data\PageListingRequestData;
 use Capell\Frontend\Enums\CacheEnum;
@@ -407,11 +408,6 @@ class PageLoader
             ),
         ]);
 
-        // Read again: this page can be stored for longer than the page it names stays open.
-        if (data_get($page->meta, 'canonical_pageable_id') !== null) {
-            $page->load(['canonicalPage.pageUrls', 'canonicalPage.blueprint']);
-        }
-
         $languages = SiteLoader::languages();
 
         $page->pageUrls->each(function (PageUrl $pageUrl) use ($languages, $site): void {
@@ -419,12 +415,7 @@ class PageLoader
                 ->setRelation('siteDomain', $site->siteDomains->firstWhere('language_id', $pageUrl->language_id));
         });
 
-        if ($page->relationLoaded('canonicalPage') && $page->canonicalPage instanceof Model && $page->canonicalPage instanceof Pageable && $page->canonicalPage->relationLoaded('pageUrls')) {
-            $page->canonicalPage->pageUrls->each(function (PageUrl $pageUrl) use ($languages, $site): void {
-                $pageUrl->setRelation('language', $languages->firstWhere('id', $pageUrl->language_id))
-                    ->setRelation('siteDomain', $site->siteDomains->firstWhere('language_id', $pageUrl->language_id));
-            });
-        }
+        LoadCanonicalPageAction::run($page, $site);
 
         self::trackModelOrCollection($page);
 

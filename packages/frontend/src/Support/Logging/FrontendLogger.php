@@ -73,9 +73,9 @@ class FrontendLogger
     }
 
     /**
-     * Append caller location to the given context by inspecting the backtrace.
-     * Skips frames inside this logger class so the real caller (first frame
-     * outside this class) is recorded.
+     * Append the place that wrote the entry to the given context.
+     * A backtrace frame names the function it is in and the file and line that called it, so the place comes from
+     * the last frame inside this logger, and the class and function from the frame after it.
      *
      * @param  array<string,mixed>  $context
      * @return array<string,mixed>
@@ -86,26 +86,26 @@ class FrontendLogger
             return $context;
         }
 
-        $backtrace = debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS);
+        $calledFrom = null;
+        $within = null;
 
-        foreach ($backtrace as $frame) {
-            if (isset($frame['class']) && $frame['class'] === self::class) {
-                // skip frames that originate from this logger
-                continue;
+        foreach (debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS) as $frame) {
+            if (($frame['class'] ?? null) !== self::class && isset($calledFrom['file'])) {
+                $within = $frame;
+
+                break;
             }
 
-            if (! isset($frame['file'])) {
-                continue;
-            }
+            $calledFrom = $frame;
+        }
 
+        if (isset($calledFrom['file'])) {
             $context['caller'] = [
-                'file' => $frame['file'],
-                'line' => $frame['line'] ?? 0,
-                'class' => $frame['class'] ?? null,
-                'function' => $frame['function'],
+                'file' => $calledFrom['file'],
+                'line' => $calledFrom['line'] ?? 0,
+                'class' => $within['class'] ?? null,
+                'function' => $within['function'] ?? null,
             ];
-
-            break;
         }
 
         return $context;

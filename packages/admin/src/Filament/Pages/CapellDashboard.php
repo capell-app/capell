@@ -193,12 +193,7 @@ class CapellDashboard extends Dashboard
 
         // Pages setup created wait to be published: say so and offer it, without keeping anyone off the dashboard.
         if (GuidedSetup::mayPublishAwaitingSite()) {
-            Notification::make('guided-setup-awaiting-publication')
-                ->info()
-                ->title((string) __('capell-admin::setup.awaiting_publication'))
-                ->body((string) __('capell-admin::setup.awaiting_publication_body'))
-                ->actions([Action::make('publish')->label((string) __('capell-admin::setup.awaiting_publication_action'))->url(GuidedSetup::getUrl())])
-                ->send();
+            GuidedSetup::awaitingPublicationNotice()->send();
         }
     }
 

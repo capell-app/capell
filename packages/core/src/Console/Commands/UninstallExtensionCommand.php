@@ -7,6 +7,7 @@ namespace Capell\Core\Console\Commands;
 use Capell\Core\Actions\UninstallPackageAction;
 use Capell\Core\Console\Commands\Concerns\DescribesCommandOptions;
 use Capell\Core\Data\PackageData;
+use Capell\Core\Enums\ExtensionDataDeletionEnum;
 use Capell\Core\Exceptions\PackageCacheRebuildException;
 use Capell\Core\Exceptions\PackageMigrationCleanupException;
 use Capell\Core\Exceptions\PackageUninstallRefusedException;
@@ -72,16 +73,38 @@ final class UninstallExtensionCommand extends Command
 
             $this->line(sprintf('Uninstalling extension: %s', $package->name));
 
+            $dataDeletion = null;
+
             try {
-                UninstallPackageAction::run($package, delete: $deletePackage, deleteData: $deleteData);
+                UninstallPackageAction::run(
+                    $package,
+                    delete: $deletePackage,
+                    deleteData: $deleteData,
+                    onDataDeletion: static function (ExtensionDataDeletionEnum $outcome) use (&$dataDeletion): void {
+                        $dataDeletion = $outcome;
+                    },
+                );
             } catch (PackageMigrationCleanupException|PackageCacheRebuildException|PackageUninstallRefusedException $exception) {
                 $this->error($exception->getMessage());
 
                 return CommandAlias::FAILURE;
+            } finally {
+                // Also when Composer fails afterwards: its error does not say that the data is gone.
+                $this->reportDataDeletion($package->name, $dataDeletion);
             }
         }
 
         return CommandAlias::SUCCESS;
+    }
+
+    private function reportDataDeletion(string $packageName, ?ExtensionDataDeletionEnum $outcome): void
+    {
+        match ($outcome) {
+            null => null,
+            ExtensionDataDeletionEnum::Deleted, ExtensionDataDeletionEnum::DeletedEarlier => $this->line(sprintf('The data of %s has been deleted.', $packageName)),
+            ExtensionDataDeletionEnum::Started => $this->warn(sprintf('Part or all of the data of %s may already be deleted. Only a backup can bring it back.', $packageName)),
+            ExtensionDataDeletionEnum::NoStep => $this->warn(sprintf('The data of %s was not deleted, because the extension brings no step for that. Its tables may still be in the database.', $packageName)),
+        };
     }
 
     /**

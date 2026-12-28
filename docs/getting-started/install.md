@@ -74,6 +74,7 @@ Installation complete
 1. With `--open`, the site starts and your browser opens the sign-in link. Without it, run `php artisan serve` and open the link yourself. Press **Sign in**. The link works once; `php artisan capell:user owner@example.test` prints a new one.
 2. You land on **Set up your site**, where you name the site and say what it is for. **Pages** in the sidebar lists every page.
 3. Open `http://localhost:8000` in a private window. You see your home page without signing in.
+4. Run `php artisan queue:work` in a second terminal and leave it running. What you publish is live without it, but emails, the smaller sizes of your photos and other background work wait for it. On a server, [keep a worker running](../operations/going-live.md#queue-worker).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../images/admin-pages-list-dark.png">

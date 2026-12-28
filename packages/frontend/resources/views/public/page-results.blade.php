@@ -1,9 +1,11 @@
 <div
     {{ $attributes->merge(['class' => 'capell-component capell-page-results results @container']) }}
 >
-    <p class="sr-only" role="status" aria-live="polite">
-        {{ $renderData->resultCount }} {{ $renderData->resultCount === 1 ? __('capell-frontend::messages.result_found') : __('capell-frontend::messages.results_found') }}
-    </p>
+    @unless ($renderData->pastLastPage)
+        <p class="sr-only" role="status" aria-live="polite">
+            {{ $renderData->resultCount }} {{ $renderData->resultCount === 1 ? __('capell-frontend::messages.result_found') : __('capell-frontend::messages.results_found') }}
+        </p>
+    @endunless
     @if ($renderData->empty)
         {!! $renderData->renderedNoResults !!}
     @else
