@@ -102,6 +102,8 @@ The limit holds for that process only. Other PHP processes that it starts read `
 
 A command makes the admin panel only when something in it asks for the panel, such as the address of an admin page. If code of yours needs the panel from the start of every command, set `CAPELL_ADMIN_PANEL_IN_EVERY_COMMAND=true`; each command then takes more memory, about 35 MB with all extensions.
 
+The same holds for the pages of your site where routes are cached, as `php artisan optimize` does: a queue worker that draws a page, and a visitor who opens one, leave the panel unmade. Without cached routes the panel is made to find out which page an address belongs to, so cache routes on a live site. The setting above also has the panel made for visitors.
+
 ### Queue worker
 
 <a id="queue-worker"></a>
