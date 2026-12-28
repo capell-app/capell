@@ -6,7 +6,9 @@ namespace Capell\Frontend\Actions;
 
 use Capell\Core\Models\Site;
 use Capell\Frontend\Contracts\StaticErrorPageStore;
+use Capell\Frontend\Exceptions\FrontendStylesNotBuiltException;
 use Capell\Frontend\Support\Error\ErrorPageRegenerationFingerprint;
+use Capell\Frontend\Support\Error\ErrorPageRegenerationScope;
 use Illuminate\Contracts\Cache\Lock;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Facades\Cache;
@@ -85,7 +87,7 @@ class RegenerateSiteErrorPagesAction
                 return;
             }
 
-            GenerateErrorPageCacheAction::run($site);
+            resolve(ErrorPageRegenerationScope::class)->onlyWithStyles(static fn (): array => GenerateErrorPageCacheAction::run($site));
 
             if ($currentFingerprint !== null) {
                 // Stored before the render started, so a change that lands
@@ -95,6 +97,11 @@ class RegenerateSiteErrorPagesAction
         } catch (Throwable $throwable) {
             $this->fingerprint->forget($siteId);
 
+            // A new site is made before its styles are built. The build makes these pages as it ends.
+            if ($this->stylesAreNotBuiltYet($throwable) && ! $this->fingerprint->hasArtefacts($siteId)) {
+                return;
+            }
+
             Log::warning('capell: error page regeneration failed', [
                 'site_id' => $siteId,
                 'exception' => $throwable->getMessage(),
@@ -102,6 +109,18 @@ class RegenerateSiteErrorPagesAction
         } finally {
             $lock?->release();
         }
+    }
+
+    private function stylesAreNotBuiltYet(Throwable $throwable): bool
+    {
+        // A failure inside a view arrives wrapped in the view's own exception.
+        for ($cause = $throwable; $cause instanceof Throwable; $cause = $cause->getPrevious()) {
+            if ($cause instanceof FrontendStylesNotBuiltException) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function currentFingerprint(Site $site): ?string

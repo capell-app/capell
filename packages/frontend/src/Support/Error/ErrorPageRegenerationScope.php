@@ -19,9 +19,35 @@ final class ErrorPageRegenerationScope
     /** @var array<int, int> */
     private array $generationDepth = [];
 
+    private bool $needsStyles = false;
+
     public function isGenerating(int $siteId): bool
     {
         return ($this->generationDepth[$siteId] ?? 0) > 0;
+    }
+
+    /** Whether the pages made now are only worth storing with their styles. */
+    public function needsStyles(): bool
+    {
+        return $this->needsStyles;
+    }
+
+    /**
+     * @template T
+     *
+     * @param  Closure(): T  $callback
+     * @return T
+     */
+    public function onlyWithStyles(Closure $callback): mixed
+    {
+        $before = $this->needsStyles;
+        $this->needsStyles = true;
+
+        try {
+            return $callback();
+        } finally {
+            $this->needsStyles = $before;
+        }
     }
 
     /**

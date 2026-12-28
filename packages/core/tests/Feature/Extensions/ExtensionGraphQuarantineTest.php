@@ -12,6 +12,7 @@ use Capell\Core\Data\Extensions\ExtensionVerificationIssueData;
 use Capell\Core\Data\Extensions\ExtensionVerificationReportData;
 use Capell\Core\Exceptions\ExtensionVerificationFailedException;
 use Capell\Core\Facades\CapellCore;
+use Capell\Core\Models\CapellExtension;
 use Capell\Core\Models\ExtensionQuarantine;
 use Capell\Core\Octane\Resettable;
 use Capell\Core\Support\Diagnostics\Checks\ExtensionVerificationCheck;
@@ -22,7 +23,10 @@ use Capell\Core\Tests\Support\RuntimeLifecycleFixture;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Filesystem\Filesystem;
+use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Testing\PendingCommand;
 
 afterEach(fn () => VerifyInstalledExtensionAction::clearFake());
@@ -107,6 +111,22 @@ it('reads the quarantine store again once it becomes available instead of denyin
     $store->available = true;
 
     expect($gate->allows('vendor/example'))->toBeTrue();
+});
+
+it('says nothing about quarantine on a new site, and warns on a site whose update is not finished', function (): void {
+    $warnings = 0;
+    Event::listen(MessageLogged::class, static function (MessageLogged $entry) use (&$warnings): void {
+        $warnings += $entry->level === 'warning' ? 1 : 0;
+    });
+    $extensions = (new CapellExtension)->getTable();
+    Schema::drop((new ExtensionQuarantine)->getTable());
+    Schema::rename($extensions, 'extensions_before_the_first_migration');
+
+    expect(ExtensionQuarantine::quarantinedNames())->toBe([])->and($warnings)->toBe(0);
+
+    Schema::rename('extensions_before_the_first_migration', $extensions);
+
+    expect(ExtensionQuarantine::quarantinedNames())->toBe([])->and($warnings)->toBe(1);
 });
 
 it('fails closed when the quarantine query fails after the table is found', function (): void {
