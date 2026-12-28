@@ -22,7 +22,8 @@ use Throwable;
  * fresh, because the scheduler dispatches the heartbeat jobs and a stopped
  * scheduler is reported by the hosting platform check. On the database
  * driver, jobs that have waited too long are reported whatever the scheduler
- * is doing.
+ * is doing, and outside production too: a new application puts its jobs in the
+ * database, and nothing in it starts a worker.
  */
 final class QueueWorkerCheck extends AbstractDoctorCheck
 {
@@ -61,7 +62,7 @@ final class QueueWorkerCheck extends AbstractDoctorCheck
     {
         $label = $this->text(__('capell-core::health.queue_worker.label'));
 
-        if ($installSummary || ! $this->application->environment('production')) {
+        if ($installSummary) {
             return $this->passed($label, self::STATE_NOT_CHECKED, $this->text(__('capell-core::health.queue_worker.not_checked')));
         }
 
@@ -82,6 +83,20 @@ final class QueueWorkerCheck extends AbstractDoctorCheck
         }
 
         $waiting = $this->waitingDatabaseJobs($queues);
+
+        if (! $this->application->environment('production')) {
+            return $waiting === []
+                ? $this->passed($label, self::STATE_NOT_CHECKED, $this->text(__('capell-core::health.queue_worker.not_checked')))
+                : new DoctorCheckResultData(
+                    label: $label,
+                    passed: false,
+                    message: $this->waitingMessage($waiting),
+                    remediation: $this->text(__('capell-core::health.queue_worker.waiting_remediation')),
+                    severity: $this->severity(),
+                    evidence: ['state' => self::STATE_STOPPED, 'waiting_jobs' => $waiting],
+                );
+        }
+
         $schedulerBeatAt = $this->schedulerHeartbeat->lastBeatAt();
         $schedulerRunning = $schedulerBeatAt instanceof CarbonImmutable && ! $this->schedulerHeartbeat->isStale($schedulerBeatAt);
 
@@ -134,13 +149,7 @@ final class QueueWorkerCheck extends AbstractDoctorCheck
         }
 
         if ($waiting !== []) {
-            $messages[] = $this->text(__('capell-core::health.queue_worker.waiting', [
-                'queues' => implode(', ', array_map(
-                    static fn (string $queue, int $count): string => sprintf('%s (%d)', $queue, $count),
-                    array_keys($waiting),
-                    $waiting,
-                )),
-            ]));
+            $messages[] = $this->waitingMessage($waiting);
         }
 
         if ($unknown !== []) {
@@ -216,6 +225,18 @@ final class QueueWorkerCheck extends AbstractDoctorCheck
         }
 
         return $waiting;
+    }
+
+    /** @param  array<string, int>  $waiting  queue name => waiting job count */
+    private function waitingMessage(array $waiting): string
+    {
+        return $this->text(__('capell-core::health.queue_worker.waiting', [
+            'queues' => implode(', ', array_map(
+                static fn (string $queue, int $count): string => sprintf('%s (%d)', $queue, $count),
+                array_keys($waiting),
+                $waiting,
+            )),
+        ]));
     }
 
     /** @param  array<string, mixed>  $evidence */
