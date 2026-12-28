@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Capell\Core\Actions\DeleteExtensionDataAction;
 use Capell\Core\Actions\DeletePackageMigrationsAction;
 use Capell\Core\Actions\DisablePackageAction;
 use Capell\Core\Actions\UninstallPackageAction;
@@ -9,6 +10,7 @@ use Capell\Core\Contracts\PackageLifecycleAction;
 use Capell\Core\Contracts\ProgressReporter;
 use Capell\Core\Data\PackageData;
 use Capell\Core\Enums\CacheEnum;
+use Capell\Core\Enums\ExtensionDataDeletionEnum;
 use Capell\Core\Enums\ExtensionStatusEnum;
 use Capell\Core\Enums\PackageTypeEnum;
 use Capell\Core\Enums\RuntimeRole;
@@ -438,7 +440,7 @@ it('keeps a composer-discovered package uninstalled after extension cache refres
     expect(CapellCore::isPackageInstalled($composerName))->toBeFalse();
 });
 
-it('deletes a package through composer remove when requested', function (): void {
+it('removes the package files, and the data only when that was asked for as well', function (bool $deleteData): void {
     UninstallPackageActionDataDeleter::$deletedPackages = [];
 
     CapellCore::registerPackage('vendor/package', PackageTypeEnum::Plugin, version: '^1.0');
@@ -447,10 +449,32 @@ it('deletes a package through composer remove when requested', function (): void
     CapellCore::forcePackageInstalled('vendor/package');
     bindSuccessfulComposerRemoveProcess('vendor/package');
 
-    UninstallPackageAction::run(CapellCore::getPackage('vendor/package'), delete: true);
+    UninstallPackageAction::run(CapellCore::getPackage('vendor/package'), delete: true, deleteData: $deleteData);
 
     expect(CapellCore::isPackageInstalled('vendor/package'))->toBeFalse()
-        ->and(UninstallPackageActionDataDeleter::$deletedPackages)->toBe(['vendor/package']);
+        ->and(UninstallPackageActionDataDeleter::$deletedPackages)->toBe($deleteData ? ['vendor/package'] : []);
+})->with(['data too' => true, 'data kept' => false]);
+
+it('deletes the data of an extension that is off once, and again only after it was installed again', function (): void {
+    UninstallPackageActionDataDeleter::$deletedPackages = [];
+    CapellExtension::query()->updateOrCreate(['composer_name' => 'capell-app/core'], ['status' => ExtensionStatusEnum::Enabled]);
+    CapellCore::registerPackage(name: 'vendor/data-package', serviceProviderClass: UninstallPackageActionDataDeleter::class, version: '1.0.0');
+    CapellCore::markPackageInstalled('vendor/data-package');
+    $package = CapellCore::getPackage('vendor/data-package');
+
+    UninstallPackageAction::run($package, deleteData: true);
+
+    expect(DeleteExtensionDataAction::run($package))->toBe(ExtensionDataDeletionEnum::DeletedEarlier)
+        ->and(UninstallPackageActionDataDeleter::$deletedPackages)->toHaveCount(1);
+
+    // Installed again, so there can be new data, and this time it is kept.
+    CapellCore::markPackageInstalled('vendor/data-package');
+    UninstallPackageAction::run(CapellCore::getPackage('vendor/data-package'));
+
+    expect(UninstallPackageActionDataDeleter::$deletedPackages)->toHaveCount(1)
+        // Nobody may be told that this data is gone.
+        ->and(DeleteExtensionDataAction::run($package))->toBe(ExtensionDataDeletionEnum::Deleted)
+        ->and(UninstallPackageActionDataDeleter::$deletedPackages)->toHaveCount(2);
 });
 
 it('completes Capell lifecycle cleanup before deleting package files through Composer', function (): void {

@@ -51,7 +51,7 @@ it('preserves the base public component HTML for each visitor', function (bool $
     $render = static function () use ($template, $page, $unloaded, $listPage, $item, $date, $author, $media): string {
         $html = Blade::render($template, ['page' => $page, 'unloaded' => $unloaded, 'listPage' => $listPage, 'item' => $item, 'date' => $date, 'author' => $author, 'media' => $media]);
 
-        return trim((string) preg_replace('/>\s+</', '><', $html));
+        return trim((string) preg_replace(['/\s+>/', '/>\s+</', '/>\s+/', '/\s+<\//', '/\s+/'], ['>', '><', '>', '</', ' '], $html));
     };
 
     $payloads = [];

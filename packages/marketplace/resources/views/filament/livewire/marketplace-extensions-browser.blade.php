@@ -91,6 +91,11 @@
         wire:init="loadMarketplaceResults"
     @endif
 >
+    <div
+        class="hidden"
+        wire:connect-marketplace.window="continueMarketplaceAccount"
+    ></div>
+
     @if ($marketplaceResultsFetched)
         <div class="relative min-h-80 space-y-4">
             <div

@@ -392,7 +392,7 @@ final class InstallMarketplaceExtensionAction
                         ->color('danger')
                         ->link()
                         ->close()
-                        ->dispatch('open-marketplace'),
+                        ->dispatch('connect-marketplace'),
                 ])
                 ->persistent();
         }

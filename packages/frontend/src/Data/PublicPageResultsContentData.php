@@ -15,5 +15,6 @@ final class PublicPageResultsContentData extends Data implements PublicRenderDat
         public readonly string $renderedItems,
         public readonly string $renderedNoResults,
         public readonly string $renderedPagination,
+        public readonly bool $pastLastPage = false,
     ) {}
 }

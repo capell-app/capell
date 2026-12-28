@@ -33,5 +33,6 @@ final class PublicAssetTileData extends Data implements PublicRenderData
         public readonly string $beforeTitle,
         public readonly string $afterTitle,
         public readonly string $footer,
+        public readonly ?string $imageLinkName = null,
     ) {}
 }

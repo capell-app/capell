@@ -10,6 +10,7 @@ use Capell\Admin\Filament\Concerns\HasCapellPageShield;
 use Capell\Admin\Filament\Pages\ExtensionsPage;
 use Capell\Marketplace\Actions\BuildMarketplaceInstallDiagnosticBundleAction;
 use Capell\Marketplace\Actions\CancelMarketplaceInstallAttemptAction;
+use Capell\Marketplace\Actions\RecoverInterruptedMarketplaceUninstallsAction;
 use Capell\Marketplace\Actions\ResolveMarketplaceInstallOperationAction;
 use Capell\Marketplace\Actions\RetryMarketplaceInstallAttemptAction;
 use Capell\Marketplace\Enums\MarketplaceInstallFailureType;
@@ -101,6 +102,7 @@ final class MarketplacePackageOperationsPage extends Page implements HasTable
 
     public function mount(): void
     {
+        RecoverInterruptedMarketplaceUninstallsAction::run();
         $this->loadDefaultActiveTab();
 
         if (! array_key_exists($this->activeTab, $this->getTabs())) {

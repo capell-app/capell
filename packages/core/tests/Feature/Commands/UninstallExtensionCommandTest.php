@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Capell\Core\Actions\RemovePackageAction;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Support\Migration\MigrationFilesystemInterface;
 use Capell\Core\Tests\Support\Stubs\FakeMigrationFilesystem;
@@ -68,6 +69,23 @@ it('can delete extension data during command uninstall', function (): void {
 
     expect(UninstallExtensionCommandDataDeleter::$deletedPackages)->toBe(['vendor/example-extension']);
 });
+
+it('says what became of the data, also when Composer cannot remove the package', function (bool $hasStep, string $told): void {
+    CapellCore::registerPackage(
+        name: 'vendor/example-extension',
+        serviceProviderClass: $hasStep ? UninstallExtensionCommandDataDeleter::class : null,
+    );
+    CapellCore::forcePackageInstalled('vendor/example-extension');
+    RemovePackageAction::mock()->shouldReceive('handle')->once()->andThrow(new RuntimeException('The disk is full.'));
+    $output = new BufferedOutput;
+
+    expect(fn (): int => Artisan::call('capell:extension-uninstall', ['extension' => 'vendor/example-extension', '--delete-package' => true], $output))
+        ->toThrow(RuntimeException::class, 'The disk is full.')
+        ->and($output->fetch())->toContain($told);
+})->with([
+    'deleted' => [true, 'has been deleted'],
+    'the extension has no step for it' => [false, 'was not deleted'],
+]);
 
 it('rejects default non-interactive runs without an extension or all flag', function (): void {
     CapellCore::registerPackage('vendor/example-extension');
