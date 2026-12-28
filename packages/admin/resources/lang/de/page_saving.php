@@ -11,6 +11,12 @@ return [
     'save_as_draft' => 'Als Entwurf speichern',
     'schedule' => 'Zeitpunkt planen',
     'unpublish' => 'Offline nehmen',
+    'save_to' => 'In :name speichern',
+
+    // Asked by Save while a workspace is open.
+    'save_live_title' => 'Die Seite online ändern?',
+    'save_to_instead' => 'Besucher sehen das sofort. Lieber in :name speichern?',
+    'workspace_not_open' => 'Der Arbeitsbereich ist nicht mehr offen, deshalb wurde nichts gespeichert. Ihre Änderungen stehen noch im Formular.',
 
     // The badge beside the name.
     'standing_live' => 'Online',

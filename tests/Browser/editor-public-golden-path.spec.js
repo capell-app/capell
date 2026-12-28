@@ -155,6 +155,12 @@ test.describe('editor to anonymous golden path', () => {
                 page: adminPage,
                 destinationPathname: /^\/admin\/pages\/\d+\/edit$/,
             })
+            // Publish is the one button; Save draft stands behind its arrow.
+            await adminPage
+                .locator('[data-publish-menu]')
+                .getByRole('button')
+                .first()
+                .click()
             await adminPage
                 .getByRole('button', {
                     name: 'Save draft',

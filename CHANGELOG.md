@@ -7,6 +7,11 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- With a workspace open in preview, a page's form offers **Save to** that workspace first behind the arrow, where the installed extension can keep the page in it. **Save** asks once before visitors see the change, with both ways as buttons. Without an open workspace nothing changes.
+- A new page has one button at the top right, **Publish**, or **Save draft** for somebody whose pages are reviewed first. The rest is behind the arrow beside it, as on the edit page. It had three buttons at the bottom. Cmd or Ctrl+S saves a draft.
+- The help beside the date of a new page names the buttons that are there now.
+- Opening guided setup after the site is set up says that setup is finished. It blamed the role of the person.
+- The page that says why an admin screen cannot be opened is visible again. Its words were there, but its scripts were missing, and the screen below the top bar stayed empty.
 - Two people who make a page with the same title at the same moment no longer both get it on MySQL. The second one is told that the address is taken, as when the page was there already. Two pages that get the same address at the same moment, for example by a new slug, no longer both keep it either, on MySQL, MariaDB and PostgreSQL. Going back to an earlier version of a page looks once more for its address too, right before it is put back. On a site in several languages, **New page** starts in the site's main language; it started in any of them.
 - A page that names another page as its main version now does so in its canonical link, and gives search engines the language links of that page. A main page that names yet another page or address, or that belongs to another site, is not used, and the copy stands for itself. The same goes for a main page that is kept out of search engines or has no words in the language of the copy.
 - A new site has its stored error and maintenance pages as soon as the installation ends. They were missing until somebody changed the site, and an error or a maintenance notice came in Capell's standard words instead of the site's own. A later build of the styles makes them again too. An installation no longer fills the log with warnings about missing styles or a missing table.

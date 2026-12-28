@@ -63,16 +63,16 @@ it('renders guided setup and publish sections on the create page form', function
         ->assertSee(__('capell-admin::form.publish_setup'))
         ->assertSee(__('capell-admin::generic.publish_setup_description'))
         ->assertSee(__('capell-admin::generic.page_layout_select_info'))
-        ->assertSee('Save as draft');
+        ->assertSee('Save draft');
 
     $document = domXPath($form->html());
     $label = domElement($document, '//label[@for="form.visible_from"]');
-    $submit = domElement($document, '//form[@id="form"]//button[@type="submit"]');
-    expect(trim(domText($label)))->toBe(__('capell-admin::form.visible_from'))
-        ->and(trim(domText($submit)))->toBe('Publish');
+    expect(trim(domText($label)))->toBe(__('capell-admin::publish_panel.published_label'));
 
-    expect(strip_tags($form->html()))->toContain('To schedule a future date, save as a draft first, then set Publish on.')
-        ->not->toContain('leave it empty and use Publish now');
+    // The help names the buttons that are there, and none that is gone.
+    expect(strip_tags($form->html()))->toContain('Save draft', 'Schedule')
+        ->not->toContain('Save and Publish')
+        ->not->toContain('Publish on');
 });
 
 it('can search parent results', function (): void {
