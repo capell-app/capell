@@ -531,3 +531,14 @@ it('rejects sentinel cells as targeted hosted repairs', function (string $cell):
     'sentinel unit' => 'sentinel-unit',
     'sentinel database' => 'sentinel-database',
 ]);
+
+it('lets the nightly run and a full run by hand test one commit side by side', function (): void {
+    // Bug caught: both shared one concurrency group, so starting the second cancelled the first.
+    $root = dirname(__DIR__, 2);
+    $nightly = Yaml::parseFile($root . '/.github/workflows/nightly-main.yml');
+    $full = Yaml::parseFile($root . '/.github/workflows/test-full.yml');
+    $whatOnlyNightlySets = array_keys($nightly['jobs']['test-all']['with']);
+
+    expect($whatOnlyNightlySets)->not->toBeEmpty()
+        ->and(preg_match('/inputs\.(' . implode('|', array_map(preg_quote(...), $whatOnlyNightlySets)) . ')\b/', $full['concurrency']['group']))->toBe(1);
+});

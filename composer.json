@@ -253,7 +253,8 @@
         "capell-app/navigation": "<=1.0.64",
         "capell-app/publishing-studio": "<=1.0.68",
         "capell-app/theme-foundation": "<1.0.66",
-        "firebase/php-jwt": "<7.0.0"
+        "firebase/php-jwt": "<7.0.0",
+        "symfony/property-access": "<6.4"
     },
     "replace": {
         "capell-app/admin": "self.version",
@@ -278,7 +279,7 @@
         "barryvdh/laravel-ide-helper": "*",
         "calebdw/larastan-livewire": "^2.4",
         "capell-app/pest-plugin-blade-coverage": "dev-main",
-        "driftingly/rector-laravel": "^2.0",
+        "driftingly/rector-laravel": "^2.5",
         "fakerphp/faker": "^1.24.1",
         "jibaymcs/filament-tour": "^5.0",
         "larastan/larastan": "^3.0",
@@ -291,7 +292,7 @@
         "nikic/php-parser": "^5.8",
         "nunomaduro/collision": "^8.8.3",
         "orchestra/testbench": "*",
-        "pestphp/pest": "^5.3.2",
+        "pestphp/pest": "^5.5",
         "pestphp/pest-plugin-arch": "^5.0",
         "pestphp/pest-plugin-laravel": "^5.0",
         "pestphp/pest-plugin-livewire": "^5.0",
@@ -300,9 +301,9 @@
         "phpstan/phpstan": "2.3.2",
         "phpstan/phpstan-deprecation-rules": "^2.0",
         "phpstan/phpstan-mockery": "^2.0",
-        "rector/rector": "^2.0",
-        "shipmonk/composer-dependency-analyser": "^1.8",
-        "sinnbeck/laravel-dom-assertions": "^3.0 || ^4.0",
+        "rector/rector": "^2.5.8",
+        "shipmonk/composer-dependency-analyser": "^1.8.4",
+        "sinnbeck/laravel-dom-assertions": "^4.2",
         "spatie/laravel-ray": "^1.36"
     },
     "autoload": {

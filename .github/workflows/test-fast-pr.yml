@@ -46,6 +46,7 @@ jobs:
     env:
       CACHE_STORE: array
       PAO_DISABLE: 1
+      CAPELL_OLDEST_DEPENDENCIES: ${{ inputs.lowest-dependencies && '1' || '' }}
       PEST_RANDOM_SEED: ${{ inputs.random-order-seed }}
       # Set only on the runs that test another setup, so that their artifacts can stand beside each other.
       SETUP_SUFFIX: ${{ inputs.random-order-seed && format('-seed-{0}', inputs.random-order-seed) || inputs.lowest-dependencies && '-lowest' || inputs.php-version && format('-php-{0}', inputs.php-version) || '' }}

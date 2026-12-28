@@ -50,7 +50,7 @@ concurrency:
     ${{ inputs.merge_queue_evidence && format('{0}-phpunit-merge-safety', github.head_ref || github.ref)
       || github.event_name == 'workflow_dispatch' && inputs.cell != ''
       && format('{0}-phpunit-target-{1}', github.ref, inputs.cell)
-      || format('{0}-phpunit-full', github.head_ref || github.ref) }}
+      || format('{0}-phpunit-full-{1}', github.head_ref || github.ref, inputs.latest-dependencies && 'newest' || 'locked') }}
   cancel-in-progress: true
 
 permissions:
