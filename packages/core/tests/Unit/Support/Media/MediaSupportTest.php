@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
+use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Media;
 use Capell\Core\Models\PageRoleRestriction;
 use Capell\Core\Support\Media\CustomPathGenerator;
 use Capell\Core\Support\Media\MediaModel;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Spatie\MediaLibrary\MediaCollections\Models\Media as SpatieMedia;
+use Spatie\Permission\Models\Role;
 
 it('resolves the configured media model only when the class exists', function (): void {
     config(['capell.media.model' => null]);
@@ -48,9 +48,13 @@ it('builds deterministic media paths from collection, model type, name, and id',
         ->toBe('uploads/hero_images/marketing-page/launch-hero-image-42/');
 });
 
-it('exposes page role restriction ownership relations', function (): void {
-    $restriction = new PageRoleRestriction;
+it('gives a stored page role restriction its page type and role', function (): void {
+    $blueprint = Blueprint::factory()->page()->create();
+    $role = Role::create(['name' => 'editor', 'guard_name' => 'web']);
+    $blueprint->syncRoleRestrictions([$role->id]);
 
-    expect($restriction->restrictable())->toBeInstanceOf(MorphTo::class)
-        ->and($restriction->role())->toBeInstanceOf(BelongsTo::class);
+    $restriction = PageRoleRestriction::query()->where('role_id', $role->id)->sole();
+
+    expect($restriction->restrictable?->is($blueprint))->toBeTrue()
+        ->and($restriction->role?->name)->toBe('editor');
 });
