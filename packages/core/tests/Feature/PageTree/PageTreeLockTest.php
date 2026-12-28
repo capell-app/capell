@@ -67,6 +67,13 @@ it('does not reword a fault that has nothing to do with waiting', function (): v
     expect(fn (): mixed => PageTreeLock::run($this->first, fn (): array => $this->first->select('select * from nowhere')))->toThrow(QueryException::class);
 });
 
+it('asks the person to try again when the database stops the change because a row changed since it was read', function (): void {
+    $stopped = new QueryException('mariadb', 'select', [], new PDOException("SQLSTATE[HY000]: General error: 1020 Record has changed since last read in table 'page_urls'"));
+
+    expect(fn (): mixed => PageTreeLock::run($this->first, static fn () => throw $stopped))->toThrow(PageTreeBusyException::class)
+        ->and($this->first->transactionLevel())->toBe(0);
+});
+
 it('takes its turn before it reads the tree, and only when a page gets a new place', function (): void {
     $lock = TableName::resolve('site_domain_claim_locks');
     $queries = static function (Closure $change): array {
