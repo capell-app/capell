@@ -7,6 +7,7 @@ namespace Capell\Core\EventSourcing\Rollback\Validators;
 use Capell\Core\EventSourcing\Rollback\Contracts\RollbackValidator;
 use Capell\Core\EventSourcing\Rollback\RollbackIssueData;
 use Capell\Core\Models\PageUrl;
+use Capell\Core\Support\Url\PageUrlClaim;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
@@ -20,6 +21,8 @@ final class PageUrlUniquenessRollbackValidator implements RollbackValidator
     public function validate(Model $model, array $targetState): array
     {
         $issues = [];
+        // In the transaction that restores, the answer must be of now and stay true until the end. A preview waits for nobody.
+        $isRestoring = (new PageUrl)->getConnection()->transactionLevel() > 0;
 
         foreach ($targetState['pageUrls'] ?? [] as $pageUrl) {
             $url = $pageUrl['url'] ?? null;
@@ -27,6 +30,8 @@ final class PageUrlUniquenessRollbackValidator implements RollbackValidator
             if ($url === null) {
                 continue;
             }
+
+            PageUrlClaim::hold($pageUrl['site_id'] ?? null, $pageUrl['language_id'] ?? null, $url);
 
             $conflicts = PageUrl::query()
                 ->where('site_id', $pageUrl['site_id'] ?? null)
@@ -36,7 +41,9 @@ final class PageUrlUniquenessRollbackValidator implements RollbackValidator
                     $query->where('pageable_id', '!=', $model->getKey())
                         ->orWhere('pageable_type', '!=', $model->getMorphClass());
                 })
-                ->exists();
+                ->when($isRestoring, static fn (Builder $query): Builder => $query->lockForUpdate())
+                ->toBase()
+                ->value('id') !== null;
 
             if ($conflicts) {
                 $issues[] = RollbackIssueData::blocking(

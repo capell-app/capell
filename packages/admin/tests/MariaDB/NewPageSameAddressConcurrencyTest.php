@@ -3,12 +3,14 @@
 declare(strict_types=1);
 
 use Capell\Admin\Filament\Resources\Pages\Pages\ListPages;
+use Capell\Core\Actions\SetupPageUrlsAction;
 use Capell\Core\Exceptions\PageUrlCollisionException;
 use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Layout;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
+use Capell\Core\Models\Translation;
 use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Notifications\NotificationMailbox;
@@ -25,12 +27,13 @@ use Spatie\Permission\PermissionRegistrar;
 uses(CreatesAdminUser::class)->group('mariadb');
 
 /**
- * Two people make a page with the same title at the same moment. It needs a second process whose page is committed, so
+ * Two people make a page with the same title, or give two pages the same address, at the same moment. It needs a second process whose page is committed, so
  * SQLite cannot run it. Declared only in phpunit.mariadb.xml; it throws, never skips, away from the disposable database.
+ * It runs on PostgreSQL too, with DB_CONNECTION=pgsql.
  */
 beforeEach(function (): void {
     throw_unless(
-        DB::connection()->getDriverName() === 'mysql' && DB::connection()->getDatabaseName() === 'capell_editor_race_test',
+        in_array(DB::connection()->getDriverName(), ['mysql', 'pgsql'], true) && DB::connection()->getDatabaseName() === 'capell_editor_race_test',
         RuntimeException::class,
         'Run with DB_CONNECTION=mysql DB_DATABASE=capell_editor_race_test against a disposable MariaDB server: vendor/bin/pest --configuration=phpunit.mariadb.xml',
     );
@@ -97,6 +100,22 @@ function toldOnNewPage(): array
     return array_values(array_column($mailbox->pull(), 'title'));
 }
 
+/** Four seconds, or less when the other person was told how it ended. */
+function giveTimeToFinish(string $told): void
+{
+    for ($waited = 0; ! is_file($told) && $waited < 400; $waited++) {
+        time_nanosleep(0, 10_000_000);
+        clearstatcache();
+    }
+}
+
+/** Gives the page another address, as saving it with a new slug does. */
+function movePageTo(Page $page, string $slug): void
+{
+    $page->translations()->sole()->update(['meta' => ['slug' => $slug]]);
+    SetupPageUrlsAction::run($page);
+}
+
 /** Runs the work once, right after the first person's change has read anything: from then on it sees the older state. */
 function afterTheFirstReadOfAChange(Closure $work): void
 {
@@ -134,10 +153,7 @@ it('makes one page and tells the other person when two people make it at the sam
         $other = makePageAsSomebodyElse('About', $person, $told);
 
         // The other person's page is saved by then, or that person waits for this one.
-        for ($waited = 0; ! is_file($told) && $waited < 400; $waited++) {
-            time_nanosleep(0, 10_000_000);
-            clearstatcache();
-        }
+        giveTimeToFinish($told);
     });
 
     $form->callAction('create', ['name' => 'About']);
@@ -183,4 +199,43 @@ it('does not give an address away twice when it was taken after a longer change 
     expect(pagesAtAddress($this->site, '/about'))->toHaveCount(1)
         ->and(in_array($own->getKey(), pagesAtAddress($this->site, '/about'), true))->toBeFalse()
         ->and($isRefused)->toBeTrue();
+});
+
+it('gives a free address to one page when two pages are moved to it at the same moment', function (): void {
+    [$first, $second] = array_map(function (string $slug): Page {
+        $page = Page::factory()->site($this->site)->createOne();
+        Translation::factory()->translatable($page)->slug($slug)->createOne(['language_id' => $this->site->language_id]);
+        SetupPageUrlsAction::run($page);
+
+        return $page;
+    }, ['first', 'second']);
+    $told = $this->told;
+    $other = 0;
+
+    DB::transaction(static function () use ($first, $second, $told, &$other): void {
+        movePageTo($first, 'shared');
+        $other = pcntl_fork();
+
+        if ($other === 0) {
+            DB::setDefaultConnection('new_page_two');
+
+            try {
+                DB::transaction(static fn () => movePageTo(Page::query()->whereKey($second->getKey())->sole(), 'shared'));
+                file_put_contents($told, 'moved');
+            } catch (PageUrlCollisionException|QueryException) {
+                file_put_contents($told, 'refused');
+            } finally {
+                // Ending normally would close the first process's connection.
+                posix_kill(posix_getpid(), SIGKILL);
+            }
+        }
+
+        // The other page is moved by then, or that change waits for this one.
+        giveTimeToFinish($told);
+    });
+    pcntl_waitpid($other, $status);
+
+    expect(pagesAtAddress($this->site, '/shared'))->toBe([$first->getKey()])
+        ->and(pagesAtAddress($this->site, '/second'))->toBe([$second->getKey()])
+        ->and(file_get_contents($told))->toBe('refused');
 });

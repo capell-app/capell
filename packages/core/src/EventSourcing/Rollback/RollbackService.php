@@ -246,6 +246,14 @@ final class RollbackService
 
         try {
             DB::transaction(function () use ($model, $toVersion, $preview): void {
+                // Somebody else may have taken an address since the preview, and the restore writes with model events off.
+                $blocking = array_values(array_filter(
+                    $this->validate($model, $preview->targetState),
+                    static fn (RollbackIssueData $issue): bool => $issue->isBlocking(),
+                ));
+
+                throw_if($blocking !== [], RollbackBlocked::class, $blocking);
+
                 $serializer = $model->eventSourcedSerializer();
                 $versions = resolve(PageVersionContext::class);
 
