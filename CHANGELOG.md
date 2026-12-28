@@ -9,6 +9,7 @@ the `Update Changelog` workflow.
 
 - When `capell:package-cache` cannot build a new package list, the site keeps running on the one it had. Before, a theme whose parent was not installed left the new package list beside the old list of themes.
 - The installer adds the admin theme to `vite.config.js` also where the file names it only in a comment. It took the theme as added, and the admin could open without its styles. The runtime role line in `bootstrap/app.php` and the check of `capell:doctor` on Capell's build files no longer take a comment for the real thing either, nor does the step that adds Capell's own build files. Comments of yours above the last line of `bootstrap/app.php` stay.
+- The installer reads a panel's settings without its comments.
 - The title of a new page starts as a copy of its name. Clicking into it selects the copy in Safari too, so what you type replaces it, as in Chrome and Firefox. A title you typed yourself is left as it is.
 - A pause while you write the name of a new page no longer leaves half of it as the title.
 - Capell needs `aimeos/laravel-nestedset` 7.3.2 or later. Before 7.3, deleting a page with pages below it did not work. Before 7.3.2, the admin could list the pages above a page in the wrong order.
