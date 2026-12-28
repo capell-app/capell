@@ -10,6 +10,7 @@ use Capell\Admin\Data\Extensions\ExtensionRemovalRequestData;
 use Capell\Admin\Data\Extensions\ExtensionUninstallAvailabilityData;
 use Capell\Admin\Filament\Pages\Extensions\Tables\ExtensionRecord;
 use Capell\Admin\Filament\Pages\ExtensionsPage;
+use Capell\Admin\Support\Extensions\ExtensionDataDeletionReport;
 use Capell\Admin\Support\Extensions\ExtensionRemovalRouter;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Checkbox;
@@ -83,6 +84,7 @@ final class UninstallExtensionAction
                     return;
                 }
 
+                $dataReport = new ExtensionDataDeletionReport;
                 $result = UninstallExtensionPackagesAction::run(
                     $availability->uninstallPackageNames,
                     deletePackage: $deletePackage,
@@ -90,6 +92,7 @@ final class UninstallExtensionAction
                     // A Composer write this HTTP request set in motion, gated
                     // exactly as the delete path already was.
                     requiresServerSideTooling: true,
+                    dataReport: $dataReport,
                 );
 
                 if (! $result->successful) {
@@ -102,9 +105,9 @@ final class UninstallExtensionAction
                     ->title($deletePackage
                         ? __('capell-admin::message.extension_deleted', ['extension' => ExtensionRecord::label($record)])
                         : self::successMessage($availability, $record))
-                    ->body($deletePackage
-                        ? __('capell-admin::message.extension_deleted_body')
-                        : self::successBody($availability, $record))
+                    ->body($dataReport->after($deletePackage
+                        ? (string) __('capell-admin::message.extension_deleted_body')
+                        : self::successBody($availability, $record)))
                     ->success()
                     ->send();
 

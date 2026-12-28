@@ -20,6 +20,7 @@ use Capell\Marketplace\Filament\Pages\MarketplaceExtensionDetailPage;
 use Capell\Marketplace\Jobs\RunMarketplaceUpdateAttemptJob;
 use Capell\Marketplace\Models\MarketplaceInstallAttempt;
 use Capell\Marketplace\Models\MarketplaceInstance;
+use Capell\Marketplace\Tests\Support\FollowsNoticeButton;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Notifications\Notification;
 use Illuminate\Support\Facades\Http;
@@ -163,6 +164,61 @@ it('renders activation-required licence input and keeps server failures as field
         ->assertSee(__('capell-marketplace::marketplace.install.license_key_invalid'))
         ->assertDontSee('Private server failure detail.');
 });
+
+it('leads on from a blocked licence activation on the page of the extension', function (bool $linked, string $button): void {
+    Permission::findOrCreate(MarketplacePermission::ViewMarketplacePage->value, 'web');
+    Permission::findOrCreate(ExtensionsPage::MANAGE_PERMISSION, 'web');
+    test()->actingAsAdmin();
+    test()->authenticatedUser()->givePermissionTo([
+        MarketplacePermission::ViewMarketplacePage->value,
+        ExtensionsPage::MANAGE_PERMISSION,
+    ]);
+    config([
+        'app.url' => 'https://customer-site.test',
+        'capell-marketplace.marketplace.base_url' => 'https://marketplace.test/api',
+    ]);
+
+    if ($linked) {
+        MarketplaceInstance::query()->create([
+            'instance_id' => 'instance-123',
+            'signing_secret_encrypted' => 'test-secret',
+            'connection_mode' => MarketplaceConnectionMode::AccountLinked,
+            'account_id' => 'acct_123',
+            'account_email_verified_at' => null,
+            'last_heartbeat_at' => now(),
+        ]);
+    }
+
+    $listing = [
+        'slug' => 'activation-suite',
+        'name' => 'Activation Suite',
+        'composer_name' => 'capell-app/activation-suite',
+        'kind' => 'plugin',
+        'is_paid' => true,
+        'price_cents' => 4900,
+        'install_eligibility' => ['state' => 'activation_required'],
+        'licence' => ['licence_status' => 'purchased', 'can_install' => false],
+    ];
+    Http::fake([
+        'https://marketplace.test/api/extensions/by-composer*' => Http::response(['data' => [$listing]]),
+        'https://marketplace.test/api/extensions/activation-suite' => Http::response(['data' => $listing]),
+        'https://marketplace.test/api/marketplace/connections' => Http::response(['data' => [
+            'connection_session_id' => 'mcs_789',
+            'approval_url' => 'https://marketplace.test/marketplace/connect/mcs_789',
+            'expires_at' => now()->addMinutes(10)->toIso8601String(),
+        ]], 201),
+    ]);
+
+    $page = Livewire::test(MarketplaceExtensionDetailPage::class, ['slug' => 'activation-suite'])
+        ->set('licenseKey', 'a-key')
+        ->call('activateLicence');
+
+    expect(FollowsNoticeButton::press($page))->toContain($button);
+    $page->assertRedirect('https://marketplace.test/marketplace/connect/mcs_789');
+})->with([
+    'no account linked' => [false, 'Connect'],
+    'address not verified' => [true, 'Verify'],
+]);
 
 it('marks rating-only feedback as required in the rendered controls', function (): void {
     Permission::findOrCreate(MarketplacePermission::ViewMarketplacePage->value, 'web');

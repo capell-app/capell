@@ -9,6 +9,7 @@ use Capell\Core\Data\Rendering\FrontendResourceContextData;
 use Capell\Core\Models\Page;
 use Capell\Frontend\Actions\BuildFrontendResourceDebugOverlayPayloadAction;
 use Capell\Frontend\Actions\BuildPageFrontendResourceDiagnosticsAction;
+use Capell\Frontend\Data\Assets\ExternalResourceSourceData;
 use Capell\Frontend\Data\Assets\PublicResourceSourceData;
 use Capell\Frontend\Data\PublicRenderPerformanceBudgetResultData;
 use Capell\Frontend\Data\PublicRenderPerformanceReportData;
@@ -65,7 +66,7 @@ it('builds a filtered debug overlay payload from resource diagnostics', function
                 failures: ['js budget exceeded'],
             ),
             'conflicts' => [
-                ['source' => 'vendor/a.css', 'kind' => 'style', 'variants' => ['a', 'b']],
+                ['code' => 'frontend-resource-plan-invalid', 'severity' => 'error', 'message' => 'Two resources share a name.'],
                 'ignore non-array conflicts',
             ],
             'graph' => [
@@ -94,9 +95,12 @@ it('builds a filtered debug overlay payload from resource diagnostics', function
             ],
             'budgetFailures' => ['js budget exceeded'],
             'conflicts' => [[
-                'source' => 'vendor/a.css',
-                'kind' => 'style',
-                'variants' => 2,
+                'code' => 'frontend-resource-plan-invalid',
+                'severity' => 'error',
+                'handle' => null,
+                'package' => null,
+                'url' => null,
+                'message' => 'Two resources share a name.',
             ]],
             'assets' => [[
                 'source' => 'vendor/a.css',
@@ -108,4 +112,28 @@ it('builds a filtered debug overlay payload from resource diagnostics', function
     } finally {
         BuildPageFrontendResourceDiagnosticsAction::clearFake();
     }
+});
+
+it('says in the debug overlay which file a conflict is about', function (): void {
+    app()->bind('test.frontend-resource-conflict-contributor', fn (): FrontendResourceContributor => new class implements FrontendResourceContributor
+    {
+        public function resources(FrontendResourceContextData $context): array
+        {
+            return [new FrontendResourceContributionData(FrontendResourceData::style(
+                'capell-app/gallery:remote',
+                'capell-app/gallery',
+                new ExternalResourceSourceData('https://cdn.example.test/gallery.css'),
+            ))];
+        }
+    });
+    app()->tag('test.frontend-resource-conflict-contributor', FrontendResourceContributor::TAG);
+
+    $conflicts = BuildFrontendResourceDebugOverlayPayloadAction::run(Page::factory()->createOne())['conflicts'];
+
+    expect(collect($conflicts)->firstWhere('url', 'https://cdn.example.test/gallery.css'))->toMatchArray([
+        'code' => 'external-integrity-missing',
+        'severity' => 'warning',
+        'handle' => 'capell-app/gallery:remote',
+        'package' => 'capell-app/gallery',
+    ]);
 });

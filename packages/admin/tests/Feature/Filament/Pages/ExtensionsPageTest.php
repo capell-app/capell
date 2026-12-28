@@ -44,6 +44,7 @@ use Capell\Admin\Tests\Fixtures\Metrics\SiteAdminMetricsTestCollector;
 use Capell\Core\Actions\DisablePackageAction;
 use Capell\Core\Actions\EnablePackageAction;
 use Capell\Core\Actions\Extensions\PutExtensionFilesInPlaceAction;
+use Capell\Core\Actions\RemovePackageAction;
 use Capell\Core\Actions\Scaffolding\ScaffoldPackageAction;
 use Capell\Core\Contracts\SettingsContract;
 use Capell\Core\Data\Scaffolding\PackageScaffoldInputData;
@@ -68,12 +69,15 @@ use Capell\Core\Support\Packages\PackageSurfaceRegistrar;
 use Capell\Core\Support\Process\ProcessFactoryInterface;
 use Capell\Core\Support\Settings\SettingsGroupMetadata;
 use Capell\Core\Support\Settings\SettingsSchemaRegistry;
+use Capell\Core\Tests\Support\UninstallPackageActionDataDeleter;
 use Capell\Tests\Fixtures\Filament\Pages\ExampleExtensionPage;
 use Capell\Tests\Fixtures\Filament\Pages\PlainRegisteredExtensionPage;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Capell\Tests\Support\FilamentNotificationSnapshots;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Navigation\NavigationItem;
+use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Section;
 use Filament\Tables\Columns\Column;
 use Illuminate\Contracts\Console\Kernel as ConsoleKernel;
@@ -1607,6 +1611,64 @@ it('shows a focused failure notification when Composer package deletion fails', 
     expect(CapellExtension::query()->where('composer_name', 'vendor/local-extension')->exists())->toBeFalse()
         ->and(CapellCore::isPackageInstalled('vendor/local-extension'))->toBeFalse();
 })->with('package list');
+
+it('says on Delete what became of the data, and deletes it only once', function (): void {
+    grantExtensionsPageManagementAccess();
+    fakeExtensionsPageComposerAvailability();
+    UninstallPackageActionDataDeleter::$deletedPackages = [];
+    CapellExtension::query()->updateOrCreate(['composer_name' => 'capell-app/core'], ['status' => ExtensionStatusEnum::Enabled]);
+    CapellCore::registerPackage(
+        name: 'vendor/local-extension',
+        serviceProviderClass: UninstallPackageActionDataDeleter::class,
+        path: extensionPackagePath(),
+        version: '1.2.3',
+    );
+    CapellCore::markPackageInstalled('vendor/local-extension');
+    CapellAdmin::registerExtensionPage('vendor/local-extension', UpgradePage::class);
+    RemovePackageAction::mock()->shouldReceive('handle')->twice()->andThrow(new RuntimeException('The disk is full.'));
+
+    $component = Livewire::test(InstalledExtensionsFilamentWidget::class)
+        ->assertSuccessful()
+        ->callTableAction('uninstallExtension', record: 'vendor/local-extension');
+
+    // Uninstalled, and nobody asked for the data to go.
+    expect(UninstallPackageActionDataDeleter::$deletedPackages)->toBe([]);
+
+    // The first try deletes the data and cannot remove the files. The second must not delete again, and says the same.
+    for ($try = 1; $try <= 2; $try++) {
+        FilamentNotificationSnapshots::pull();
+        $component->callTableAction('deleteExtension', record: 'vendor/local-extension');
+        $body = (string) expectPresent(FilamentNotificationSnapshots::pull()->first(fn (Notification $notification): bool => $notification->getId() === 'extension-uninstall-failed'))->getBody();
+
+        expect($body)->toContain(__('capell-admin::message.extension_data_deleted', ['extensions' => 'vendor/local-extension']))
+            ->and($body)->toContain('The disk is full.')
+            ->and(UninstallPackageActionDataDeleter::$deletedPackages)->toBe(['vendor/local-extension']);
+    }
+});
+
+it('says on Uninstall what became of the data somebody wanted deleted', function (?string $provider, string $told): void {
+    grantExtensionsPageManagementAccess();
+    fakeExtensionsPageComposerAvailability();
+    CapellCore::registerPackage(
+        name: 'vendor/local-extension',
+        serviceProviderClass: $provider,
+        path: extensionPackagePath(),
+        version: '1.2.3',
+    );
+    CapellCore::markPackageInstalled('vendor/local-extension');
+    CapellAdmin::registerExtensionPage('vendor/local-extension', UpgradePage::class);
+
+    Livewire::test(InstalledExtensionsFilamentWidget::class)
+        ->assertSuccessful()
+        ->callTableAction('uninstallExtension', record: 'vendor/local-extension', data: ['delete_extension_data' => true]);
+
+    $notice = expectPresent(FilamentNotificationSnapshots::pull()->first(fn (Notification $notification): bool => $notification->getId() === 'extension-uninstalled'));
+
+    expect((string) $notice->getBody())->toContain($told);
+})->with([
+    'the extension deletes it' => [UninstallPackageActionDataDeleter::class, 'has been deleted'],
+    'the extension has no step for it' => [null, 'was not deleted'],
+]);
 
 it('refuses a web triggered package deletion when server side tooling is disabled', function (): void {
     grantExtensionsPageManagementAccess();

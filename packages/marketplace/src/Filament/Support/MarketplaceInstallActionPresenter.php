@@ -218,11 +218,16 @@ final class MarketplaceInstallActionPresenter
             ->title((string) __('capell-marketplace::marketplace.install.blocked.' . $reason . '.title'))
             ->body((string) __('capell-marketplace::marketplace.install.blocked.' . $reason . '.body'));
 
-        if (in_array($reason, ['not_connected', 'account_required', 'email_verification_required'], true)) {
+        // Without the right to manage the connection, or an address to connect to, the button would lead nowhere.
+        if (in_array($reason, ['not_connected', 'account_required', 'email_verification_required'], true)
+            && $this->connectionFormModel->canManageConnectionActions()
+            && $this->connectionFormModel->canStartRegistration()) {
             $notification
                 ->actions([
                     Action::make('connectMarketplace')
-                        ->label((string) __('capell-marketplace::marketplace.marketplace.connect_button'))
+                        ->label($reason === 'email_verification_required'
+                            ? (string) __('capell-marketplace::marketplace.marketplace.verify_email_button')
+                            : (string) __('capell-marketplace::marketplace.marketplace.connect_button'))
                         ->icon(Heroicon::OutlinedLink)
                         ->color('warning')
                         ->link()

@@ -9,6 +9,7 @@ use Capell\Admin\Data\Extensions\ExtensionPackageUninstallResultData;
 use Capell\Admin\Data\Extensions\ExtensionRemovalRequestData;
 use Capell\Admin\Filament\Pages\Extensions\Tables\ExtensionRecord;
 use Capell\Admin\Filament\Pages\ExtensionsPage;
+use Capell\Admin\Support\Extensions\ExtensionDataDeletionReport;
 use Capell\Admin\Support\Extensions\ExtensionRemovalRouter;
 use Capell\Core\Actions\DeleteExtensionDataAction;
 use Capell\Core\Actions\RemovePackageAction;
@@ -72,12 +73,15 @@ final class DeleteExtensionAction
                     return;
                 }
 
+                $dataReport = new ExtensionDataDeletionReport;
+
                 if ($installed) {
                     $uninstallResult = UninstallExtensionPackagesAction::run(
                         $availability->uninstallPackageNames,
                         deletePackage: false,
                         deleteData: true,
                         requiresServerSideTooling: true,
+                        dataReport: $dataReport,
                     );
 
                     if (! $uninstallResult->successful) {
@@ -86,7 +90,13 @@ final class DeleteExtensionAction
                         return;
                     }
                 } else {
-                    DeleteExtensionDataAction::run($package);
+                    try {
+                        DeleteExtensionDataAction::run($package, $dataReport->recorderFor($package->name));
+                    } catch (Throwable $throwable) {
+                        self::sendRemovalFailedNotification($package, $dataReport->before($throwable->getMessage()), $record);
+
+                        return;
+                    }
                 }
 
                 try {
@@ -95,14 +105,7 @@ final class DeleteExtensionAction
                     // web-triggered install is.
                     RemovePackageAction::run($package->name, requiresServerSideTooling: true);
                 } catch (Throwable $throwable) {
-                    self::sendUninstallFailedNotification(
-                        ExtensionPackageUninstallResultData::failed(
-                            packageName: $package->name,
-                            failureMessage: $throwable->getMessage(),
-                            uninstalledPackageNames: [],
-                        ),
-                        $record,
-                    );
+                    self::sendRemovalFailedNotification($package, $dataReport->before($throwable->getMessage()), $record);
 
                     return;
                 }
@@ -111,12 +114,25 @@ final class DeleteExtensionAction
                     ->title(__('capell-admin::message.extension_deleted', [
                         'extension' => ExtensionRecord::label($record),
                     ]))
-                    ->body(__('capell-admin::message.extension_deleted_body'))
+                    ->body($dataReport->after((string) __('capell-admin::message.extension_deleted_body')))
                     ->success()
                     ->send();
 
                 ExtensionRecord::refreshTable($livewire);
             });
+    }
+
+    /** @param array<string, mixed> $record */
+    private static function sendRemovalFailedNotification(PackageData $package, string $message, array $record): void
+    {
+        self::sendUninstallFailedNotification(
+            ExtensionPackageUninstallResultData::failed(
+                packageName: $package->name,
+                failureMessage: $message,
+                uninstalledPackageNames: [],
+            ),
+            $record,
+        );
     }
 
     /** @param array<string, mixed> $record */

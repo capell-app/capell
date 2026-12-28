@@ -7,6 +7,7 @@ namespace Capell\Admin\Support\Panels;
 use Capell\Admin\Filament\Plugin\CapellAdminPlugin;
 use Capell\Admin\Providers\AdminServiceProvider;
 use Capell\Admin\Providers\Filament\AdminPanelProvider;
+use Capell\Admin\Support\AdminPanelEntrypoint;
 use Capell\Admin\Support\AdminRuntimeActivator;
 use Capell\Admin\Support\AdminSurfaceContributionRegistry;
 use Capell\Admin\Support\ProvenanceRouteCollection;
@@ -30,22 +31,29 @@ use ReflectionClass;
 use Throwable;
 
 /**
- * In a command the panels are made when something first asks for one, or for a route, instead of every time the
- * application starts. Everything else a package registers is still there from the start. What is made late is made
- * as if the application were starting: the same steps in the same order, each route in its usual place.
+ * In a command, and in a web request with cached routes, the panels are made when something first asks for one or for a
+ * route that may be theirs, instead of every time the application starts. Everything else a package registers is still
+ * there from the start. What is made late is made as if the application were starting: the same steps in the same
+ * order, each route in its usual place.
  *
- * Requests, tests, an application Capell is not installed in yet, and Capell inside an application's own panel all
- * make their panels at the start.
+ * Requests without cached routes or for the admin itself, Octane, tests, an application Capell is not installed in yet,
+ * and Capell inside an application's own panel all make their panels at the start.
  */
 final class LatePanels
 {
     /** The one worker of this process. Its class is not bound, so only this name gives it. */
     private const string QUEUE_WORKER = 'queue.worker';
 
+    /** The ways a web server runs PHP that start the application afresh for each request. */
+    private const array ONE_REQUEST_SERVERS = ['fpm-fcgi', 'cgi-fcgi', 'apache2handler', 'litespeed', 'cli-server'];
+
     /** The panels are not made yet. */
     private bool $waiting = false;
 
     private bool $building = false;
+
+    /** The panels are there, and what was left for that moment is running. */
+    private bool $finishing = false;
 
     /** Filament's provider is starting, so its route file may ask for the panels. */
     private bool $filamentStarting = false;
@@ -131,6 +139,12 @@ final class LatePanels
         return $this->app->isBooted() && ! $this->building;
     }
 
+    /** Whether a web request, which has its cached routes already, has just made the panels. */
+    public function isFinishingDuringRequest(): bool
+    {
+        return $this->finishing && ! $this->app->runningInConsole();
+    }
+
     /**
      * Runs the callback once the application has started and the panels and their routes are there.
      *
@@ -213,6 +227,7 @@ final class LatePanels
                 $this->afterwards = [];
 
                 $this->whenThere = [];
+                $this->finishing = true;
                 foreach ($afterwards as $callback) {
                     $callback();
                 }
@@ -231,6 +246,7 @@ final class LatePanels
             throw $throwable;
         } finally {
             $this->building = false;
+            $this->finishing = false;
         }
     }
 
@@ -246,7 +262,7 @@ final class LatePanels
 
     private function mayWait(): bool
     {
-        return $this->app->runningInConsole()
+        return ($this->app->runningInConsole() || $this->isOneCachedRequest())
             && ! $this->app->runningUnitTests()
             && config('capell-admin.panel.build_in_every_command') !== true
             && ! $this->app->resolved(PanelRegistry::class)
@@ -254,6 +270,22 @@ final class LatePanels
             && ! InstallMode::isEmbedded()
             && $this->app->make(ApplicationInstallation::class)->isInstalled()
             && CapellCore::getPackage(AdminServiceProvider::$packageName)->isInstalled();
+    }
+
+    /**
+     * A web server's process that starts the application for one request, with cached routes. Without those the routes of
+     * the panels are needed to find out who answers. A process that serves many requests makes the panels before the
+     * first, and a request for the admin itself needs them anyway.
+     */
+    private function isOneCachedRequest(): bool
+    {
+        if (! in_array(PHP_SAPI, self::ONE_REQUEST_SERVERS, true) || ! $this->app->routesAreCached() || ! $this->app->bound('request')) {
+            return false;
+        }
+
+        $path = AdminPanelEntrypoint::path();
+
+        return $path !== '' && ! $this->app->make('request')->is($path, $path . '/*');
     }
 
     /** What the panel registers for the rest of the application, such as the policies and listeners of packages. */

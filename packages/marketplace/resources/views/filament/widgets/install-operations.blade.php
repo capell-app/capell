@@ -351,6 +351,15 @@
                                     </div>
                                 @endif
 
+                                @if ($runningNote = \Capell\Marketplace\Support\MarketplaceUninstallProgress::runningNote($operation))
+                                    <p
+                                        class="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-200"
+                                        role="status"
+                                    >
+                                        {{ $runningNote }}
+                                    </p>
+                                @endif
+
                                 @if ($operation->failure_reason)
                                     <p class="bg-danger-50 text-danger-700 dark:bg-danger-500/10 dark:text-danger-300 rounded-lg px-3 py-2 text-sm">
                                         {{ $operation->failure_reason }}

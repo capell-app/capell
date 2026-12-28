@@ -10,6 +10,7 @@ use Capell\Admin\Actions\Extensions\ResolveExtensionUninstallAvailabilityAction;
 use Capell\Admin\Actions\SaveSettingsAction;
 use Capell\Admin\Data\Extensions\ExtensionUninstallAvailabilityData;
 use Capell\Admin\Enums\NavigationGroupEnum;
+use Capell\Admin\Support\Extensions\ExtensionDataDeletionReport;
 use Capell\Admin\Support\Navigation\NavigationGroupResolver;
 use Capell\Core\Actions\DisablePackageAction;
 use Capell\Core\Actions\UninstallPackageAction;
@@ -287,6 +288,7 @@ abstract class AbstractPackageSettingsPage extends AbstractAdminSettingsPage
                 }
 
                 $deletePackage = ($data['delete_extension_package'] ?? false) === true;
+                $dataReport = new ExtensionDataDeletionReport;
 
                 try {
                     UninstallPackageAction::run(
@@ -297,13 +299,14 @@ abstract class AbstractPackageSettingsPage extends AbstractAdminSettingsPage
                         // driven by an HTTP request, so it needs server-side tooling
                         // exactly as the extensions page does.
                         requiresServerSideTooling: true,
+                        onDataDeletion: $dataReport->recorderFor($package->name),
                     );
                 } catch (Throwable $throwable) {
                     Notification::make('extension-uninstall-failed')
                         ->title(__('capell-admin::message.extension_uninstall_failed', [
                             'extension' => $package->getShortName(),
                         ]))
-                        ->body($throwable->getMessage())
+                        ->body($dataReport->before($throwable->getMessage()))
                         ->danger()
                         ->send();
 
@@ -314,7 +317,7 @@ abstract class AbstractPackageSettingsPage extends AbstractAdminSettingsPage
                     ->title(__($deletePackage ? 'capell-admin::message.extension_deleted' : 'capell-admin::message.extension_uninstalled', [
                         'extension' => $package->getShortName(),
                     ]))
-                    ->body(__($deletePackage ? 'capell-admin::message.extension_deleted_body' : 'capell-admin::message.extension_uninstalled_body'))
+                    ->body($dataReport->after((string) __($deletePackage ? 'capell-admin::message.extension_deleted_body' : 'capell-admin::message.extension_uninstalled_body')))
                     ->success()
                     ->send();
 

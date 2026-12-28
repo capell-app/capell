@@ -33,7 +33,7 @@ final class BuildPublicNeighborLinkDataAction
                 'h-full w-auto max-w-[5rem] object-cover object-center group-hover:opacity-85 group-focus:opacity-85',
                 'rounded' => PublicModelMeta::get($this->frontend->theme(), 'rounded_images', false),
             ]);
-            $renderedImage = Blade::render('<x-capell::media :media="$image" :alt="$title" fit="crop" :width="200" :class="$class" loading="lazy" />', ['image' => $image, 'title' => $title, 'class' => $class]);
+            $renderedImage = Blade::render('<x-capell::media :media="$image" :alt="$alt" fit="crop" :width="200" :class="$class" loading="lazy" />', ['image' => $image, 'alt' => ResolvePublicMediaAltTextAction::run($image, $title), 'class' => $class]);
         }
 
         return new PublicNeighborLinkData($url, $neighbor, $title, $translation->label ?? $title, $withSummary ? ResolvePublicPageSummaryAction::run($neighborPage) : null, $renderedImage);

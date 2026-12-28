@@ -11,7 +11,9 @@ use Capell\Marketplace\Enums\MarketplaceInstallAttemptEventLevel;
 use Capell\Marketplace\Enums\MarketplaceInstallFailureStage;
 use Capell\Marketplace\Enums\MarketplaceInstallFailureType;
 use Capell\Marketplace\Enums\MarketplaceInstallIntentStatus;
+use Capell\Marketplace\Enums\MarketplaceOperationType;
 use Capell\Marketplace\Models\MarketplaceInstallAttempt;
+use Capell\Marketplace\Support\MarketplaceUninstallProgress;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -92,6 +94,11 @@ final class RetryMarketplaceInstallAttemptAction
         // Once the deploy did arrive, a retry is safe: it carries the delivered
         // marker on, so the job finishes setup without running Composer.
         if ($this->awaitedDeployment($attempt) && ! $this->deliveredByDeployment($attempt)) {
+            return false;
+        }
+
+        // Its message says what to do instead.
+        if ($attempt->operation === MarketplaceOperationType::Uninstall && ! MarketplaceUninstallProgress::of($attempt)->mayRunAgain()) {
             return false;
         }
 

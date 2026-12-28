@@ -305,3 +305,38 @@ it('forgets the figure of an earlier worker when the limit of this one cannot be
 
     expect($heartbeat->memory('redis', 'default'))->toBeNull();
 });
+
+it('warns outside production when jobs wait and nothing works on them, and names the command', function (): void {
+    app()->detectEnvironment(static fn (): string => 'local');
+    Config::set('queue.default', 'database');
+    Config::set('queue.connections.database', ['driver' => 'database', 'table' => 'queue_worker_check_jobs', 'queue' => 'default']);
+    Schema::dropIfExists('queue_worker_check_jobs');
+    Schema::create('queue_worker_check_jobs', function (Blueprint $table): void {
+        $table->id();
+        $table->string('queue');
+        $table->longText('payload');
+        $table->unsignedTinyInteger('attempts');
+        $table->unsignedInteger('reserved_at')->nullable();
+        $table->unsignedInteger('available_at');
+        $table->unsignedInteger('created_at');
+    });
+    DB::table('queue_worker_check_jobs')->insert([
+        'queue' => 'default', 'payload' => '{}', 'attempts' => 0, 'reserved_at' => null, 'available_at' => now()->getTimestamp(), 'created_at' => now()->getTimestamp(),
+    ]);
+
+    // A job that has just been queued says nothing about the worker.
+    expect(queueWorkerResult()->passed)->toBeTrue();
+
+    $this->travel(20)->minutes();
+    $result = queueWorkerResult();
+
+    expect($result->passed)->toBeFalse()
+        ->and($result->isCriticalFailure())->toBeFalse()
+        ->and($result->evidence['waiting_jobs'])->toBe(['default' => 1])
+        ->and($result->remediation)->toContain('php artisan queue:work');
+
+    // A worker takes the job.
+    DB::table('queue_worker_check_jobs')->delete();
+
+    expect(queueWorkerResult()->passed)->toBeTrue();
+});

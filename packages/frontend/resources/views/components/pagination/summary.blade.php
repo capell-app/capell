@@ -8,6 +8,11 @@
         return;
     }
 
+    // Past the last page there is no range to give.
+    if (method_exists($results, 'items') && count($results->items()) === 0) {
+        return;
+    }
+
     $resultsFoundText ??= $results->total() === 1
         ? __('capell-frontend::messages.result_found')
         : __('capell-frontend::messages.results_found');

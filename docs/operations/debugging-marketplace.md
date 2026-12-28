@@ -144,7 +144,13 @@ For removal, use `composer remove vendor/package` after the extension's uninstal
 
 ### Cancelled after Composer or lifecycle
 
-`cancelled_after_composer` means the package files changed before cancellation was observed. For an install, inspect `composer show`, package discovery, and extension lifecycle state before retrying. For an uninstall, Composer may already have removed the package. `cancelled_after_lifecycle` means extension teardown already ran but package files remain; reinstall the extension to restore its registrations before deciding whether to uninstall again.
+`cancelled_after_composer` means the package files changed before cancellation was observed. For an install, inspect `composer show`, package discovery, and extension lifecycle state before retrying. For an uninstall, Capell has put the package files back, and the message says what happened to the data. `cancelled_after_lifecycle` means extension teardown already ran but package files remain; reinstall the extension to restore its registrations before deciding whether to uninstall again.
+
+### Uninstall that did not finish
+
+The message names each extension and says what happened to it: its data was deleted, part of it may be, or Capell deleted none of it. Only a backup brings deleted data back. While the worker is still busy, **Package operations** shows the same with "not finished yet". When a worker was killed, the uninstall is marked as failed as soon as the queue sends the job again, or on the next view of that page once it was silent for longer than an uninstall may take.
+
+**Delete** on the Extensions page deletes the data too. To remove only the package files and keep the data, run the `composer remove` command from the message.
 
 ### Half-installed package
 

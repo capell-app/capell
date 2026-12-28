@@ -13,6 +13,7 @@ use Capell\Frontend\Actions\RenderFrontendUnavailableResponseAction;
 use Capell\Frontend\Contracts\FrontendKernelInterface;
 use Capell\Frontend\Support\Cache\RenderedModelChangeLog;
 use Capell\Frontend\Support\Locale\FrontendLocaleScope;
+use Capell\Frontend\Support\Render\PastLastPageResponse;
 use Capell\Frontend\Support\State\FrontendState;
 use Closure;
 use Illuminate\Http\RedirectResponse;
@@ -66,6 +67,9 @@ final class ResolveFrontendMiddleware
             if ($response->getStatusCode() === Response::HTTP_NOT_FOUND) {
                 $this->countNotFound($request);
             }
+
+            // Not counted: the address itself is a page that is there.
+            PastLastPageResponse::applyTo($request, $response);
 
             return $response;
         } finally {

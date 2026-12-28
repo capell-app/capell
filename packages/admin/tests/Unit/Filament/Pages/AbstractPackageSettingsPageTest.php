@@ -9,12 +9,14 @@ use Capell\Admin\Tests\Fixtures\Autoload\AbstractPackageSettingsPageMissingClass
 use Capell\Admin\Tests\Fixtures\Autoload\AbstractPackageSettingsPageTestPage;
 use Capell\Admin\Tests\Fixtures\Autoload\AbstractPackageSettingsPageTestSchema;
 use Capell\Admin\Tests\Fixtures\Autoload\AbstractPackageSettingsPageTestSettings;
+use Capell\Core\Actions\RemovePackageAction;
 use Capell\Core\Enums\ExtensionStatusEnum;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\CapellExtension;
 use Capell\Core\Support\Process\ProcessFactoryInterface;
 use Capell\Core\Support\Settings\SettingsGroupMetadata;
 use Capell\Core\Support\Settings\SettingsSchemaRegistry;
+use Capell\Core\Tests\Support\UninstallPackageActionDataDeleter;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Capell\Tests\Support\FilamentNotificationSnapshots;
 use Filament\Actions\Action;
@@ -193,6 +195,27 @@ it('can uninstall an extension from the package settings footer', function (): v
     expect(CapellExtension::query()->where('composer_name', 'vendor/settings-extension')->exists())->toBeFalse()
         ->and(CapellCore::isPackageInstalled('vendor/settings-extension'))->toBeFalse();
 });
+
+it('keeps the data when only the package files should go, and names lost data when they cannot', function (bool $deleteData): void {
+    grantPackageSettingsLifecycleAccess();
+    UninstallPackageActionDataDeleter::$deletedPackages = [];
+    CapellCore::registerPackage(name: 'vendor/settings-extension', serviceProviderClass: UninstallPackageActionDataDeleter::class, version: '1.0.0');
+    CapellCore::markPackageInstalled('vendor/settings-extension');
+    registerPackageSettingsMetadata('vendor/settings-extension');
+    RemovePackageAction::mock()->shouldReceive('handle')->once()->andThrow(new RuntimeException('The disk is full.'));
+
+    expectPresent(packageSettingsFormAction('uninstallExtension'))->call(['data' => [
+        'delete_extension_package' => true,
+        'delete_extension_data' => $deleteData,
+    ]]);
+
+    $body = (string) expectPresent(FilamentNotificationSnapshots::pull()->first(fn (Notification $notification): bool => $notification->getId() === 'extension-uninstall-failed'))->getBody();
+    $gone = __('capell-admin::message.extension_data_deleted', ['extensions' => 'vendor/settings-extension']);
+
+    expect($body)->toContain('The disk is full.')
+        ->and(str_contains($body, $gone))->toBe($deleteData)
+        ->and(UninstallPackageActionDataDeleter::$deletedPackages)->toBe($deleteData ? ['vendor/settings-extension'] : []);
+})->with(['data too' => [true], 'data kept' => [false]]);
 
 it('refuses to delete package files from the package settings footer when server side tooling is disabled', function (): void {
     grantPackageSettingsLifecycleAccess();

@@ -8,6 +8,7 @@ use Capell\Core\Data\Manifest\ExtensionInstallTipData;
 use Capell\Core\Data\NewUserData;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Support\Install\InstallHandoffTips;
+use Illuminate\Support\Arr;
 
 beforeEach(function (): void {
     CapellCore::clearPackages();
@@ -383,3 +384,24 @@ it('does not say visitors see the first page when Capell was added to a host pan
     );
     expect(collect($tips)->where('key', 'first_page')->sole()['detail'])->toContain('Visitors do not see it yet')->not->toContain('published at');
 })->with(['editable', 'present_unverified']);
+
+it('ends with the command for the worker where jobs wait for one', function (string $connection, bool $waits): void {
+    config()->set('queue.default', $connection);
+
+    $tips = (new InstallHandoffTips)->build(
+        inputData: installTipsInput(),
+        selectedPackages: ['capell-app/admin', 'capell-app/core'],
+        completed: true,
+        needsFrontendBuild: false,
+        adminUrl: 'https://example.test/admin',
+        adminEmail: null,
+        publicUrl: 'https://example.test/',
+        firstPageStatus: 'editable',
+    );
+
+    expect(in_array('queue_worker', installTipKeys($tips), true))->toBe($waits)
+        ->and(str_contains(Arr::last($tips)['detail'] ?? '', 'php artisan queue:work'))->toBe($waits);
+})->with([
+    'a new Laravel application' => ['database', true],
+    'jobs that run in the request' => ['sync', false],
+]);

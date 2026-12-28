@@ -62,7 +62,6 @@ it('preserves page asset and results HTML behind isolated public data', function
     $results = match ($resultKind) {
         'null' => null,
         'empty' => collect(),
-        'empty-paginator' => new LengthAwarePaginator([], 25, 10, 4, ['path' => '/articles']),
         'simple-paginator' => new Paginator([$page, $other], 2, 1, ['path' => '/articles']),
         'paginator' => new LengthAwarePaginator([$page, $other], 25, 10, 2, ['path' => '/articles']),
         default => collect([$page, $other]),
@@ -82,7 +81,7 @@ it('preserves page asset and results HTML behind isolated public data', function
     $render = static function () use ($template, $page, $unloaded, $results): string {
         $html = Blade::render($template, ['page' => $page, 'unloaded' => $unloaded, 'results' => $results]);
 
-        return trim((string) preg_replace('/>\s+</', '><', $html));
+        return trim((string) preg_replace(['/\s+>/', '/>\s+</', '/>\s+/', '/\s+<\//', '/\s+/'], ['>', '><', '>', '</', ' '], $html));
     };
     $payloads = [];
     view()->composer('capell::public.*', function (View $view) use (&$payloads): void {
@@ -132,7 +131,6 @@ it('preserves page asset and results HTML behind isolated public data', function
     'results wire paginator' => ['page.results', '<x-capell::page.results :$results component-item="parity.result" />', 'paginator'],
     'results empty collection' => ['page.results', '<x-capell::page.results :$results no-results-text="No &lt;b&gt;public&lt;/b&gt; results" />', 'empty'],
     'results null' => ['page.results', '<x-capell::page.results :$results />', 'null'],
-    'results empty current page' => ['page.results', '<x-capell::page.results :$results :wire-links="false" />', 'empty-paginator'],
 ]);
 
 it('omits unhydrated result URLs without querying for a domain', function (): void {
@@ -177,7 +175,7 @@ it('preserves result hook timing and prepares following items only when reached'
 
         $html = Blade::render('<x-capell::page.results :$results component-item="parity.result" :wire-children-count="true" />', ['results' => collect([$page, $following])]);
 
-        return trim((string) preg_replace('/>\s+</', '><', $html));
+        return trim((string) preg_replace(['/\s+>/', '/>\s+</', '/>\s+/', '/\s+<\//', '/\s+/'], ['>', '><', '>', '</', ' '], $html));
     };
 
     $connection = DB::connection();

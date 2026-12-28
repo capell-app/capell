@@ -8,11 +8,16 @@ use Capell\Core\Actions\ResolveRenderableComponentAction;
 use Capell\Core\Enums\RenderableTypeEnum;
 use Capell\Frontend\Data\PublicPageResultsContentData;
 use Capell\Frontend\Enums\RenderHookLocation;
+use Capell\Frontend\Support\Render\PastLastPageResponse;
 use Capell\Frontend\Support\Render\RenderHookRegistry;
 use Capell\Frontend\Support\View\PublicModelMeta;
 use Capell\Frontend\Support\View\PublicPageRelations;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Routing\Route as CurrentRoute;
 use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\HtmlString;
+use Illuminate\Support\Uri;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
@@ -44,11 +49,43 @@ final class BuildPublicPageResultsContentDataAction
             @endforeach
             BLADE, ['results' => $results, 'renderItem' => $renderItem]);
         $renderedNoResults = $empty ? Blade::render('<x-capell::no-results>{{ $content }}</x-capell::no-results>', ['content' => RenderHtmlContentAction::run((string) $noResultsText)]) : '';
+        if ($empty && $results instanceof LengthAwarePaginator && $results->total() > 0) {
+            PastLastPageResponse::notePastLastPage(request());
+
+            return new PublicPageResultsContentData((int) $count, true, '', $this->renderPastLastPage($results), '', pastLastPage: true);
+        }
+
+        if ($results instanceof LengthAwarePaginator && ! $empty && $results->currentPage() > 1) {
+            PastLastPageResponse::noteEntries(request());
+        }
+
         $renderedPagination = $results instanceof LengthAwarePaginator ? Blade::render(<<<'BLADE'
             <x-capell::pagination :$results :wire-links="$wireLinks" scroll-to-element="#main" class="my-6 mt-10 flex flex-col items-center justify-center gap-6 lg:mt-16 dark:text-white" />
             BLADE, ['results' => $results, 'wireLinks' => $wireLinks]) : '';
 
         return new PublicPageResultsContentData((int) $count, $empty, $renderedItems, $renderedNoResults, $renderedPagination);
+    }
+
+    /** The list has entries, but the address asks for a page after the last one. */
+    private function renderPastLastPage(LengthAwarePaginator $results): string
+    {
+        $link = sprintf(
+            '<a class="underline" href="%s">%s</a>',
+            e($this->firstPageUrl($results)),
+            e(__('capell-frontend::messages.first_page_link')),
+        );
+        $sentence = __('capell-frontend::messages.past_last_page', ['page' => $results->currentPage(), 'link' => $link]);
+
+        return Blade::render('<x-capell::no-results>{{ $content }}</x-capell::no-results>', ['content' => new HtmlString($sentence)]);
+    }
+
+    private function firstPageUrl(LengthAwarePaginator $results): string
+    {
+        $url = Route::current() instanceof CurrentRoute ? resolve('paginateroute')->pageUrl(1) : $results->url(1);
+        $pageName = method_exists($results, 'getPageName') ? $results->getPageName() : 'page';
+
+        // The address keeps its other choices, such as a filter, but not the page number that led here.
+        return (string) Uri::of($url)->withoutQuery([$pageName]);
     }
 
     private function renderItem(object $item, mixed $loop, ?bool $hidden, string $componentItem, bool $withParent, bool $wireChildrenCount): string
