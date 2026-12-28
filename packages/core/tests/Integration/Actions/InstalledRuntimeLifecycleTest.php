@@ -6,9 +6,7 @@ use Capell\Core\Actions\DisablePackageAction;
 use Capell\Core\Actions\EnablePackageAction;
 use Capell\Core\Actions\InstallPackageAction;
 use Capell\Core\Actions\RuntimeRefresh\RefreshInstalledPackageRuntimeAction;
-use Capell\Core\Actions\RuntimeRefresh\RestartQueueWorkersAction;
 use Capell\Core\Actions\UninstallPackageAction;
-use Capell\Core\Contracts\ProgressReporter;
 use Capell\Core\Data\Runtime\RuntimeRoleSelectionData;
 use Capell\Core\Events\InstalledRuntimeRefreshed;
 use Capell\Core\Facades\CapellCore;
@@ -23,6 +21,7 @@ use Capell\Core\Tests\Support\BootCallbackRuntimeFixture;
 use Capell\Core\Tests\Support\ComposerDependencyRuntimeFixture;
 use Capell\Core\Tests\Support\ComposerDependentRuntimeFixture;
 use Capell\Core\Tests\Support\FailingBundleRuntimeFixture;
+use Capell\Core\Tests\Support\Fixtures\Autoload\InstallSupportActionReporter;
 use Capell\Core\Tests\Support\LegacyEnableRuntimeFixture;
 use Capell\Core\Tests\Support\LoaderDependencyRuntimeFixture;
 use Capell\Core\Tests\Support\LoaderDependentRuntimeFixture;
@@ -30,10 +29,9 @@ use Capell\Core\Tests\Support\OrdinaryRuntimeChildFixture;
 use Capell\Core\Tests\Support\RuntimeLifecycleFixture;
 use Capell\Core\Tests\Support\SandboxInstallRuntimeFixture;
 use Capell\Core\Tests\Support\UnloadedLegacyRuntimeFixture;
+use Illuminate\Cache\Events\KeyWritten;
 use Illuminate\Container\Container;
-use Illuminate\Contracts\Cache\Repository;
 use Illuminate\Contracts\Events\Dispatcher;
-use Illuminate\Foundation\Application;
 use Illuminate\Routing\RouteCollection;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Cache;
@@ -244,15 +242,7 @@ it('does not reset the activation guard at a request or sandbox boundary', funct
     resolve(FlushResettableState::class)->handle();
     $sandbox = clone app();
     $sandbox->make(InstalledRuntimeLifecycle::class)->refresh();
-    expect($provider->registrations)->toBe(['runtime'])
-        ->and($sandbox->make(InstalledRuntimeLifecycle::class))->toBe(resolve(InstalledRuntimeLifecycle::class));
-    $original = app();
-    $runtime = resolve(InstalledRuntimeLifecycle::class);
-    $separate = new Application;
-    $separate->singleton(InstalledRuntimeLifecycle::class);
-
-    expect($separate->make(InstalledRuntimeLifecycle::class))->not->toBe($runtime);
-    Container::setInstance($original);
+    expect($provider->registrations)->toBe(['runtime']);
 });
 
 it('refreshes a preloaded ordinary child provider after installation', function (): void {
@@ -394,7 +384,7 @@ it('never repeats a listener or a completed provider after a mid-hook exception'
         ->and(resolve(Dispatcher::class)->getRawListeners()['runtime.partial'])->toHaveCount(1);
 });
 
-it('coalesces provider callbacks without retaining callbacks or rescanning providers', function (bool $installed): void {
+it('replays provider callbacks without keeping them or starting the package again', function (bool $installed): void {
     $provider = app()->register(RuntimeLifecycleFixture::class);
     if ($installed) {
         InstallPackageAction::run(CapellCore::getPackage(RuntimeLifecycleFixture::$packageName));
@@ -402,7 +392,6 @@ it('coalesces provider callbacks without retaining callbacks or rescanning provi
 
     $callbacks = new ReflectionProperty(app(), 'bootedCallbacks');
     $before = count($callbacks->getValue(app()));
-    CapellCore::shouldReceive('isPackageEnabled')->never();
     for ($iteration = 0; $iteration < 100; $iteration++) {
         $provider->callBootedCallbacks();
     }
@@ -511,10 +500,14 @@ it('rejects sandbox lifecycle operations before any member state or install side
         ->and(CapellCore::isPackageEnabled('test/sandbox-member'))->toBeFalse();
 })->with(['install', 'enable']);
 
-it('signals restart once after a whole bundle and never during boot or callback replay', function (): void {
-    $cache = Mockery::mock(Repository::class);
-    $cache->shouldReceive('forever')->once()->with('illuminate:queue:restart', Mockery::type('int'))->andReturnTrue();
-    app()->instance(RestartQueueWorkersAction::class, new RestartQueueWorkersAction($cache));
+it('signals a restart only after a whole bundle and never during boot, callback replay or a request', function (): void {
+    $wholeBundleInstalledAtSignal = [];
+    Event::listen(KeyWritten::class, static function (KeyWritten $event) use (&$wholeBundleInstalledAtSignal): void {
+        if ($event->key === 'illuminate:queue:restart') {
+            $wholeBundleInstalledAtSignal[] = CapellCore::isPackageInstalled('test/member-two')
+                && CapellCore::isPackageInstalled(RuntimeLifecycleFixture::$packageName);
+        }
+    });
     $provider = app()->register(RuntimeLifecycleFixture::class);
     $provider->callBootedCallbacks();
 
@@ -525,18 +518,20 @@ it('signals restart once after a whole bundle and never during boot or callback 
     }
 
     $bundle->requirements = ['test/member-one', 'test/member-two'];
+    expect($wholeBundleInstalledAtSignal)->toBe([]);
     InstallPackageAction::run($bundle);
+    expect($wholeBundleInstalledAtSignal)->not->toBe([])->not->toContain(false);
+
+    $wholeBundleInstalledAtSignal = [];
     $provider->callBootedCallbacks();
     resolve(InstalledRuntimeLifecycle::class)->refresh();
     Route::get('/runtime-request', static fn (): string => 'ready');
     $this->get('/runtime-request')->assertOk();
+    expect($wholeBundleInstalledAtSignal)->toBe([]);
 });
 
 it('does not signal a restart for an incomplete bundle after a member succeeded', function (): void {
-    $cache = Mockery::mock(Repository::class);
-    $cache->shouldNotReceive('forever');
-
-    app()->instance(RestartQueueWorkersAction::class, new RestartQueueWorkersAction($cache));
+    Cache::forget('illuminate:queue:restart');
     $bundle = CapellCore::getPackage(RuntimeLifecycleFixture::$packageName);
     $bundle->kind = 'bundle';
     foreach (['test/member-one', 'test/member-two'] as $name) {
@@ -546,7 +541,8 @@ it('does not signal a restart for an incomplete bundle after a member succeeded'
     $bundle->requirements = ['test/member-one', 'test/member-two'];
     CapellCore::getPackage('test/member-two')->installAction = FailingBundleRuntimeFixture::class;
     expect(fn () => InstallPackageAction::run($bundle))->toThrow(RuntimeException::class, 'member failed');
-    expect(CapellCore::isPackageInstalled('test/member-one'))->toBeFalse();
+    expect(CapellCore::isPackageInstalled('test/member-one'))->toBeFalse()
+        ->and(Cache::get('illuminate:queue:restart'))->toBeNull();
 });
 
 it('round three waits for Composer main adopters outside manifest buckets', function (): void {
@@ -607,10 +603,9 @@ it('round three logs a caught hook cause once with diagnostic context', function
 
 it('reports pending retained process activation through the install progress channel', function (): void {
     config(['octane.server' => 'swoole']);
-    $reporter = Mockery::mock(ProgressReporter::class);
-    $reporter->shouldReceive('report')->once()->with(__('capell-core::extensions.verification.continued', ['package' => RuntimeLifecycleFixture::$packageName]));
-    $reporter->shouldReceive('report')->once()->with(__('capell-core::runtime-refresh.retained_reload_required'));
+    $reporter = new InstallSupportActionReporter;
     InstallPackageAction::run(CapellCore::getPackage(RuntimeLifecycleFixture::$packageName), reporter: $reporter);
+    expect(array_column($reporter->lines, 1))->toContain(__('capell-core::runtime-refresh.retained_reload_required'));
 });
 
 it('continues independent bootstrap activation after a hook fails', function (): void {

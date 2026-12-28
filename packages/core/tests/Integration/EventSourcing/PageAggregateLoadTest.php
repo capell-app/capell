@@ -3,13 +3,9 @@
 declare(strict_types=1);
 
 use Capell\Core\EventSourcing\Aggregates\PageAggregate;
-use Capell\Core\EventSourcing\Contracts\CarriesAggregateState;
 use Capell\Core\EventSourcing\Enums\PageWorkflowStatus;
-use Capell\Core\EventSourcing\Events\PageRevisionRecorded;
 use Capell\Core\EventSourcing\Rollback\RollbackService;
 use Capell\Core\Models\Page;
-use Spatie\BetterTypes\Handlers;
-use Spatie\BetterTypes\Method;
 use Spatie\EventSourcing\AggregateRoots\Exceptions\CouldNotPersistAggregate;
 
 beforeEach(function (): void {
@@ -53,28 +49,20 @@ it('goes on from a snapshot', function (): void {
         ->and($page->approve()->persist()->currentStatus())->toBe(PageWorkflowStatus::Approved);
 });
 
-it('passes over every event that holds a whole record', function (): void {
-    $namespace = new ReflectionClass(PageRevisionRecorded::class)->getNamespaceName();
-    $events = array_map(
-        static fn (string $file): string => $namespace . '\\' . basename($file, '.php'),
-        (array) glob(dirname((string) new ReflectionClass(PageRevisionRecorded::class)->getFileName()) . '/*.php'),
-    );
+it('loads the workflow steps alone, and nothing that recording a version or a rollback changed is lost', function (): void {
+    $history = resolve(RollbackService::class);
+    $version = $history->currentVersion($this->page->uuid);
+    $state = $history->targetStateAt($this->page->uuid, $version);
+    $recorded = PageAggregate::retrieve($this->page->uuid)
+        ->submitForReview()
+        ->recordRevision($state)
+        ->recordRollback($version, $state)
+        ->persist();
 
-    expect(new ReflectionMethod(PageAggregate::class, 'versionEvents')->invoke(resolve(PageAggregate::class)))
-        ->toEqualCanonicalizing(array_values(array_filter($events, static fn (string $event): bool => is_a($event, CarriesAggregateState::class, true))));
-});
+    $loaded = PageAggregate::retrieve($this->page->uuid);
 
-it('has no step of its own for an event that it passes over', function (): void {
-    $passedOver = new ReflectionMethod(PageAggregate::class, 'versionEvents')->invoke(resolve(PageAggregate::class));
-    expect($passedOver)->not->toBe([]);
-
-    foreach ($passedOver as $event) {
-        // Looks for them the way the event library does.
-        $step = Handlers::new(PageAggregate::class)->public()->protected()
-            ->reject(static fn (Method $method): bool => in_array($method->getName(), ['handleCommand', 'recordThat', 'apply', 'tap'], true) || $method->accepts(null))
-            ->accepts(new ReflectionClass($event)->newInstanceWithoutConstructor())
-            ->first();
-
-        expect($step?->getName())->toBeNull();
-    }
+    // The review step alone.
+    expect($loaded->getAppliedEvents())->toHaveCount(1)
+        ->and($loaded->currentStatus())->toBe(PageWorkflowStatus::InReview)
+        ->and(get_object_vars($loaded))->toBe(get_object_vars($recorded));
 });

@@ -83,7 +83,7 @@ it('keeps what a page has and the version has nothing of when that has no words,
     $preview = BuildRollbackPreviewAction::run($page, $withoutWords);
 
     expect(notesBeforeRestore($preview))->toBe(['version_without_words'])
-        ->and($preview->issues[0]->message)->toBe('No words were saved with this version. The words, web addresses, parent page and publication dates stay as they are now.')
+        ->and($preview->issues[0]->message)->toBe(__('capell::message.version_without_words'))->not->toContain('::')
         ->and($preview->isBlocked())->toBeFalse()
         ->and(array_column($preview->fields, 'path'))->toBe(['attributes'])
         ->and(fn (): RollbackPreviewData => ApplyRollbackAction::run($page, $withoutWords))->toThrow(RollbackBlocked::class)

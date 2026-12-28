@@ -171,8 +171,7 @@ it('reports a changed package list at once when the removal that changed it was 
     $this->get('/up')->assertOk();
 
     // What the operating system does with the lock of a process that is killed.
-    $handle = new ReflectionProperty($removal, 'handle')->getValue($removal);
-    fclose($handle);
+    unset($removal);
     $this->get('/up')->assertStatus(500);
 
     buildRemovalPackageCache([]);
