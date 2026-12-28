@@ -157,16 +157,11 @@ test.describe('editor to anonymous golden path', () => {
             })
             // Publish is the one button; Save draft stands behind its arrow.
             await adminPage
-                .locator('[data-publish-menu]')
-                .getByRole('button')
-                .first()
+                .locator('.fi-header-actions-ctn')
+                .getByRole('button', { name: 'More', exact: true })
                 .click()
             await adminPage
-                .getByRole('button', {
-                    name: 'Save draft',
-                    exact: true,
-                })
-                .last()
+                .getByRole('menuitem', { name: 'Save draft', exact: true })
                 .click()
             await adminPage.waitForURL(/\/admin\/pages\/\d+\/edit/)
 
