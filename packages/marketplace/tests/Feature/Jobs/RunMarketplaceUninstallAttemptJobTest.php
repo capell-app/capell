@@ -795,8 +795,8 @@ it('reports uninstall progress against its own stage sequence', function (): voi
 
 it('does not verify a package during uninstall', function (): void {
     VerifyInstalledExtensionAction::shouldRun()->never();
-    $attempt = uninstallAttempt();
     registerRemovablePackage();
+    $attempt = uninstallAttempt();
     idleComposerRunner();
     runUninstallJob($attempt);
     expect($attempt->refresh()->status)->toBe(MarketplaceInstallIntentStatus::Succeeded);
