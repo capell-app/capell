@@ -97,7 +97,9 @@ it('gives a page listing its own key for every option that changes what it lists
     $keys = array_map(static fn (array $listing): string => CacheEnum::pages(2, 10, 12, $listing), $options);
 
     expect(array_unique($keys))->toHaveCount(count($options))
-        ->and($keys)->not->toContain(CacheEnum::pages(3, 10, 12), CacheEnum::pages(2, 11, 12), CacheEnum::pages(2, 10, 13));
+        ->and($keys)->not->toContain(CacheEnum::pages(3, 10, 12))
+        ->and($keys)->not->toContain(CacheEnum::pages(2, 11, 12))
+        ->and($keys)->not->toContain(CacheEnum::pages(2, 10, 13));
 });
 
 it('reaches every cached page, site and home entry when a language changes', function (string $key): void {
