@@ -525,6 +525,8 @@ it('keeps free CMS AI claims separate from optional delivery packages', function
         ->not->toContain('Publish your pages to answer engines as clean, RAG-ready JSON')
         ->and($aiReadyGuide)
         ->toContain('optional AI packages')
+        ->toContain('permission checks')
+        ->toContain('public-rendering boundary')
         ->not->toContain('Capell is AI-ready because')
         ->not->toContain('`llms.txt`');
 });
