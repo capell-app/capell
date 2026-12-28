@@ -2,33 +2,10 @@
 
 declare(strict_types=1);
 
-use Capell\Frontend\Support\Cache\FragmentCacheDirective;
 use Illuminate\Support\Facades\Blade;
 
-it('compiles paired cache directives with ttl and surrogate keys', function (): void {
-    $directive = new FragmentCacheDirective;
-
-    expect($directive->compile("'nav-menu', 120, ['site-1']"))
-        ->toBe("<?php \$__capellFragmentArguments1 = ['nav-menu', 120, ['site-1']]; \$__capellFragmentScope1 = get_defined_vars(); echo app('capell-frontend.fragment-cache')->remember((string) (\$__capellFragmentArguments1[0] ?? ''), function() use (\$__capellFragmentScope1) { extract(\$__capellFragmentScope1, EXTR_SKIP); ob_start(); ?>")
-        ->and($directive->compileEnd())
-        ->toBe('<?php return ob_get_clean(); }, (int) ($__capellFragmentArguments1[1] ?? 3600), ($__capellFragmentArguments1[2] ?? [])); ?>');
-});
-
-it('uses defaults and isolates nested directive state between scoped instances', function (): void {
-    $directive = new FragmentCacheDirective;
-
-    $directive->compile("'outer', 60, ['outer']");
-    $directive->compile("'inner', 30, ['inner']");
-
-    expect($directive->compileEnd())
-        ->toBe('<?php return ob_get_clean(); }, (int) ($__capellFragmentArguments2[1] ?? 3600), ($__capellFragmentArguments2[2] ?? [])); ?>');
-
-    $directive = new FragmentCacheDirective;
-
-    expect($directive->compileEnd())->toBe('<?php return ob_get_clean(); }, 3600, []); ?>');
-});
-
-it('renders array arguments and preserves variables from the Blade scope', function (): void {
+function recordingFragmentCache(): object
+{
     $cache = new class
     {
         /** @var list<array{string, int, list<string>}> */
@@ -43,6 +20,30 @@ it('renders array arguments and preserves variables from the Blade scope', funct
         }
     };
     app()->instance('capell-frontend.fragment-cache', $cache);
+
+    return $cache;
+}
+
+it('uses defaults and keeps nested fragments apart', function (): void {
+    $cache = recordingFragmentCache();
+
+    $html = Blade::render(
+        <<<'BLADE'
+        @cache('outer', 60, ['page-1'])
+            <section>Outer @cache('inner')<b>Inner</b>@endcache</section>
+        @endcache
+        BLADE,
+    );
+
+    expect(trim($html))->toBe('<section>Outer <b>Inner</b></section>')
+        ->and($cache->calls)->toEqualCanonicalizing([
+            ['outer', 60, ['page-1']],
+            ['inner', 3600, []],
+        ]);
+});
+
+it('renders array arguments and preserves variables from the Blade scope', function (): void {
+    $cache = recordingFragmentCache();
 
     $html = Blade::render(
         <<<'BLADE'

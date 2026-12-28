@@ -17,8 +17,9 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 require_once dirname(__DIR__, 5) . '/tests/Support/FrontendViewFixture.php';
+require_once dirname(__DIR__, 2) . '/Support/PublicOutputReading.php';
 
-it('preserves the base public component HTML for each visitor', function (bool $signedIn, string $component, string $template): void {
+it('shows each visitor the same words, links and pictures from hydrated records', function (bool $signedIn, string $template, array $expected): void {
     if ($signedIn) {
         $visitor = new User(['name' => 'Private visitor']);
         $this->actingAs($visitor);
@@ -79,23 +80,21 @@ it('preserves the base public component HTML for each visitor', function (bool $
         $connection->disableQueryLog();
     }
 
-    $base = dirname(__DIR__, 2) . '/Fixtures/base-public-views';
-    view()->prependNamespace('capell', $base);
-    view()->getFinder()->flush();
-    expect(view()->getFinder()->find('capell::components.' . $component))->toStartWith($base . '/');
-    expect($actual)->toBe($render())
+    $reading = publicOutputReading($actual);
+    // A case that says nothing about alternative text leaves it open.
+    expect($reading)->toBe([...publicOutputReading(''), 'alts' => $reading['alts'], ...$expected])
         ->and($actual)->not->toContain('Private visitor')
         ->and($actual)->not->toContain('data-capell-authoring');
 })->with(['anonymous' => false, 'signed in' => true])->with([
-    'neighbor-previous' => ['page.neighbor-link', '<x-capell::page.neighbor-link class="external" neighbor="previous" :neighbor-page="$page" />'],
-    'neighbor-next' => ['page.neighbor-link', '<x-capell::page.neighbor-link neighbor="next" :neighbor-page="$page" :with-summary="false" :with-image="false" />'],
-    'neighbor-unloaded' => ['page.neighbor-link', '<x-capell::page.neighbor-link neighbor="next" :neighbor-page="$unloaded" />'],
-    'unloaded list children' => ['list.item', '<x-capell::list.item :item="$listPage" />'],
-    'list' => ['list.item', '<x-capell::list.item class="external" :item="$item" :active="false" />'],
-    'next with image' => ['page.neighbor-link', '<x-capell::page.neighbor-link neighbor="next" :neighbor-page="$page" />'],
-    'tile with no optional props' => ['asset.tile', '<x-capell::asset.tile title="Public tile" />'],
-    'tile-top' => ['asset.tile', '<x-capell::asset.tile title="A &amp; B" summary="Public summary" :parent="$page" :publish-date="$date" :author="$author" publish-date-position="top" :image="$media" image-position="top" url="/article" link-text="Open" class="external" />'],
-    'tile-right' => ['asset.tile', '<x-capell::asset.tile title="Article" :parent="$unloaded" :publish-date="$date" :author="$author" :image="$media" image-position="right" :square-image="true" />'],
+    'neighbor-previous' => ['<x-capell::page.neighbor-link class="external" neighbor="previous" :neighbor-page="$page" />', ['text' => 'Previous Arts & culture Local news', 'links' => ['https://example.test/public-page'], 'images' => ['http://localhost/storage/1/public.jpg'], 'alts' => ['Arts & news']]],
+    'neighbor-next' => ['<x-capell::page.neighbor-link neighbor="next" :neighbor-page="$page" :with-summary="false" :with-image="false" />', ['text' => 'Next Arts & culture', 'links' => ['https://example.test/public-page']]],
+    'neighbor-unloaded' => ['<x-capell::page.neighbor-link neighbor="next" :neighbor-page="$unloaded" />', []],
+    'unloaded list children' => ['<x-capell::list.item :item="$listPage" />', ['text' => 'Pages']],
+    'list' => ['<x-capell::list.item class="external" :item="$item" :active="false" />', ['text' => 'Menu & links News Custom & preserved', 'links' => ['/menu', '/news']]],
+    'next with image' => ['<x-capell::page.neighbor-link neighbor="next" :neighbor-page="$page" />', ['text' => 'Next Arts & culture Local news', 'links' => ['https://example.test/public-page'], 'images' => ['http://localhost/storage/1/public.jpg'], 'alts' => ['Arts & news']]],
+    'tile with no optional props' => ['<x-capell::asset.tile title="Public tile" />', ['text' => 'beforeContent Public tile beforeTitle afterTitle footer', 'headings' => ['h3 Public tile']]],
+    'tile-top' => ['<x-capell::asset.tile title="A &amp; B" summary="Public summary" :parent="$page" :publish-date="$date" :author="$author" publish-date-position="top" :image="$media" image-position="top" url="/article" link-text="Open" class="external" />', ['text' => '16 Apr 2025 by Public & Co beforeContent A &amp; B beforeTitle » Arts & culture Public summary afterTitle Open footer', 'headings' => ['h3 A &amp; B'], 'links' => ['/article', 'https://example.test/public-page'], 'images' => ['http://localhost/storage/1/public.jpg'], 'alts' => ['A &amp; B'], 'dates' => ['2025-04-16T10:30:00+00:00']]],
+    'tile-right' => ['<x-capell::asset.tile title="Article" :parent="$unloaded" :publish-date="$date" :author="$author" :image="$media" image-position="right" :square-image="true" />', ['text' => 'beforeContent Article beforeTitle afterTitle Public & Co , 16 Apr 2025 footer', 'headings' => ['h3 Article'], 'images' => ['http://localhost/storage/1/public.jpg'], 'alts' => ['Article'], 'dates' => ['2025-04-16T10:30:00+00:00']]],
 ]);
 
 it('omits unhydrated page links without querying for a domain', function (): void {

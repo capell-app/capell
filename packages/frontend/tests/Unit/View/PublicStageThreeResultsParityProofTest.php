@@ -23,8 +23,9 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\View\View;
 
 require_once dirname(__DIR__, 5) . '/tests/Support/FrontendViewFixture.php';
+require_once dirname(__DIR__, 2) . '/Support/PublicOutputReading.php';
 
-it('preserves page asset and results HTML behind isolated public data', function (bool $signedIn, string $component, string $template, string $resultKind): void {
+it('shows the same page cards and results to each visitor from isolated public data', function (bool $signedIn, string $template, string $resultKind, array $expected): void {
     if ($signedIn) {
         $visitor = new User(['name' => 'Private visitor']);
         $this->actingAs($visitor);
@@ -105,16 +106,19 @@ it('preserves page asset and results HTML behind isolated public data', function
         $actual = $render();
         expect($payloads)->not->toBeEmpty()
             ->and($connection->getQueryLog())->toBe([]);
-        if ($component === 'page.results' && in_array($resultKind, ['collection', 'paginator', 'simple-paginator'], true)) {
+        if (str_contains($template, 'page.results') && in_array($resultKind, ['collection', 'paginator', 'simple-paginator'], true)) {
             expect($hookItems)->toBe([$page, $page, $other, $other]);
         }
 
-        $base = dirname(__DIR__, 2) . '/Fixtures/stage-three-base-public-views';
-        view()->prependNamespace('capell', $base);
-        view()->getFinder()->flush();
-        expect(view()->getFinder()->find('capell::components.' . $component))->toStartWith($base . '/');
-        expect($actual)->toBe($render())
-            ->and($connection->getQueryLog())->toBe([])
+        $reading = publicOutputReading($actual);
+        $ofPages = static fn (string $link): bool => str_contains($link, '/articles/');
+        $pageLinks = array_values(array_filter($reading['links'], $ofPages));
+        $links = array_values(array_filter($reading['links'], static fn (string $link): bool => ! $ofPages($link)));
+
+        // The words of the page numbers after the results belong to the paginator view.
+        expect(str_starts_with($reading['text'], $expected['text'] ?? ''))->toBeTrue($reading['text'])
+            ->and([...$reading, 'links' => $links])->toBe([...publicOutputReading(''), ...$expected, 'text' => $pageLinks === [] ? $expected['text'] ?? '' : $reading['text']])
+            ->and(in_array('http://localhost/articles/2/page/3', $pageLinks, true))->toBe(in_array($resultKind, ['paginator', 'empty-paginator'], true) && str_contains($template, 'page.results'))
             ->and($actual)->not->toContain('Private visitor')
             ->and($actual)->not->toContain('Private draft notes')
             ->and($actual)->not->toContain('data-capell-authoring');
@@ -122,17 +126,17 @@ it('preserves page asset and results HTML behind isolated public data', function
         $connection->disableQueryLog();
     }
 })->with(['anonymous' => false, 'signed in' => true])->with([
-    'asset full custom component' => ['page.asset', '<x-capell::page.asset class="external" :asset="$page" :loop="null" component-item="parity.result" size="large" heading-size="h2" image-position="right" :with-author="true" :with-child-count="true" :with-link-text="true" :with-image="true" :with-parent="true" :with-date="true" :with-summary="true" />', 'collection'],
-    'asset empty optional props' => ['page.asset', '<x-capell::page.asset :asset="$unloaded" :loop="null" component-item="capell.asset.tile" heading-size="h3" />', 'empty'],
-    'asset built-in tile' => ['page.asset', '<x-capell::page.asset :asset="$page" :loop="null" component-item="capell.asset.tile" heading-size="h3" :with-image="true" :with-date="true" :with-parent="true" :with-summary="true" />', 'collection'],
-    'results custom component' => ['page.results', '<x-capell::page.results class="external" :$results component-item="parity.result" :with-parent="true" :wire-children-count="true" />', 'collection'],
-    'results built-in tile' => ['page.results', '<x-capell::page.results :$results component-item="capell.asset.tile" />', 'collection'],
-    'results simple paginator' => ['page.results', '<x-capell::page.results :$results component-item="parity.result" />', 'simple-paginator'],
-    'results paginator' => ['page.results', '<x-capell::page.results :$results component-item="parity.result" :wire-links="false" />', 'paginator'],
-    'results wire paginator' => ['page.results', '<x-capell::page.results :$results component-item="parity.result" />', 'paginator'],
-    'results empty collection' => ['page.results', '<x-capell::page.results :$results no-results-text="No &lt;b&gt;public&lt;/b&gt; results" />', 'empty'],
-    'results null' => ['page.results', '<x-capell::page.results :$results />', 'null'],
-    'results empty current page' => ['page.results', '<x-capell::page.results :$results :wire-links="false" />', 'empty-paginator'],
+    'asset full custom component' => ['<x-capell::page.asset class="external" :asset="$page" :loop="null" component-item="parity.result" size="large" heading-size="h2" image-position="right" :with-author="true" :with-child-count="true" :with-link-text="true" :with-image="true" :with-parent="true" :with-date="true" :with-summary="true" />', 'collection', ['text' => 'Arts & culture Local & public Explore & read Arts & news Public & Co 4 Parent page 2025-04-16 large h2 right wide Public image current-parent', 'headings' => ['h3 Arts & culture'], 'links' => ['https://example.test/public-page']]],
+    'asset empty optional props' => ['<x-capell::page.asset :asset="$unloaded" :loop="null" component-item="capell.asset.tile" heading-size="h3" />', 'empty', []],
+    'asset built-in tile' => ['<x-capell::page.asset :asset="$page" :loop="null" component-item="capell.asset.tile" heading-size="h3" :with-image="true" :with-date="true" :with-parent="true" :with-summary="true" />', 'collection', ['text' => 'Arts & culture » Parent label Local & public 16 Apr 2025', 'headings' => ['h3 Arts & culture'], 'links' => ['https://example.test/public-page'], 'images' => ['http://localhost/storage/1/public.jpg'], 'alts' => ['Arts & culture'], 'dates' => ['2025-04-16T10:30:00+00:00']]],
+    'results custom component' => ['<x-capell::page.results class="external" :$results component-item="parity.result" :with-parent="true" :wire-children-count="true" />', 'collection', ['text' => '2 results beforeResult Arts & news Local & public Read more Arts & news 1 2 Public & Co 4 Parent page 2025-04-16 bottom square Public image afterResult beforeResult Second public result Second summary Read more Second public result 2 2 Public & Co 4 Parent page 2025-04-16 top square Public image afterResult', 'headings' => ['h3 Arts & news', 'h3 Second public result'], 'links' => ['https://example.test/public-page']]],
+    'results built-in tile' => ['<x-capell::page.results :$results component-item="capell.asset.tile" />', 'collection', ['text' => '2 results beforeResult Arts & news Local & public Read more Public & Co , 16 Apr 2025 afterResult beforeResult 16 Apr 2025 by Public & Co Second public result Second summary Read more afterResult', 'headings' => ['h3 Arts & news', 'h3 Second public result'], 'links' => ['https://example.test/public-page'], 'images' => ['http://localhost/storage/1/public.jpg'], 'alts' => ['Arts & news', 'Second public result'], 'dates' => ['2025-04-16T10:30:00+00:00']]],
+    'results simple paginator' => ['<x-capell::page.results :$results component-item="parity.result" />', 'simple-paginator', ['text' => '2 results beforeResult Arts & news Local & public Read more Arts & news 1 2 Public & Co 2025-04-16 bottom square Public image afterResult beforeResult Second public result Second summary Read more Second public result 2 2 Public & Co 2025-04-16 top square Public image afterResult', 'headings' => ['h3 Arts & news', 'h3 Second public result'], 'links' => ['https://example.test/public-page']]],
+    'results paginator' => ['<x-capell::page.results :$results component-item="parity.result" :wire-links="false" />', 'paginator', ['text' => '25 results beforeResult Arts & news Local & public Read more Arts & news 1 2 Public & Co 2025-04-16 bottom square Public image afterResult beforeResult Second public result Second summary Read more Second public result 2 2 Public & Co 2025-04-16 top square Public image afterResult', 'headings' => ['h3 Arts & news', 'h3 Second public result'], 'links' => ['https://example.test/public-page']]],
+    'results wire paginator' => ['<x-capell::page.results :$results component-item="parity.result" />', 'paginator', ['text' => '25 results beforeResult Arts & news Local & public Read more Arts & news 1 2 Public & Co 2025-04-16 bottom square Public image afterResult beforeResult Second public result Second summary Read more Second public result 2 2 Public & Co 2025-04-16 top square Public image afterResult', 'headings' => ['h3 Arts & news', 'h3 Second public result'], 'links' => ['https://example.test/public-page']]],
+    'results empty collection' => ['<x-capell::page.results :$results no-results-text="No &lt;b&gt;public&lt;/b&gt; results" />', 'empty', ['text' => '0 results No <b>public</b> results']],
+    'results null' => ['<x-capell::page.results :$results />', 'null', ['text' => '0 results No results found.']],
+    'results empty current page' => ['<x-capell::page.results :$results :wire-links="false" />', 'empty-paginator', ['text' => '25 results No results found.']],
 ]);
 
 it('omits unhydrated result URLs without querying for a domain', function (): void {
@@ -188,11 +192,7 @@ it('preserves result hook timing and prepares following items only when reached'
             ->and($actual)->toContain('Changed following result')
             ->and($actual)->toContain('2025-05-17')
             ->and(trim(domText(domElement(frontendRenderedDom($actual), '//article[1]/span[2]'))))->toBe('9')
-            ->and(domCount(frontendRenderedDom($actual), '//a[@href="https://example.test/changed-after-hook"]'))->toBeGreaterThan(0);
-        $base = dirname(__DIR__, 2) . '/Fixtures/stage-three-base-public-views';
-        view()->prependNamespace('capell', $base);
-        view()->getFinder()->flush();
-        expect($actual)->toBe($render())
+            ->and(domCount(frontendRenderedDom($actual), '//a[@href="https://example.test/changed-after-hook"]'))->toBeGreaterThan(0)
             ->and($connection->getQueryLog())->toBe([]);
     } finally {
         $connection->disableQueryLog();

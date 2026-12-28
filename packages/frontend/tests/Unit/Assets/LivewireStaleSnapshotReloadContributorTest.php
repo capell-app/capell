@@ -35,7 +35,8 @@ it('adds the stale snapshot reload script to every page that runs Livewire', fun
 
     expect($resources)->toHaveCount(1)
         ->and($resources[0]->kind)->toBe(FrontendResourceKind::InlineScript)
-        ->and((string) $resources[0]->source->content)->toContain('livewire.interceptRequest')->toContain('status !== 404');
+        // What the script does in a page is run in tests/JavaScript/livewire-stale-snapshot-reload.test.mjs.
+        ->and((string) $resources[0]->source->content)->toContain('possibly because it is out of date');
 });
 
 it('leaves pages without Livewire alone', function (): void {
