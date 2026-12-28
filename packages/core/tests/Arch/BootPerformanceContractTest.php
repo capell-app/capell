@@ -38,22 +38,23 @@ it('keeps first-party wildcard model listeners to the documented bounded set', f
             continue;
         }
 
-        // One event, or a list of them.
-        preg_match_all("/Event::listen\\(\\s*(\\[[^\\]]*\\]|'[^']*')/", $contents, $calls);
-        preg_match_all("/'(eloquent\\.[^']*\\*)'/", implode("\n", $calls[1]), $matches);
+        // Named the same way whether a facade or a dispatcher registers it, one at a time or in a list.
+        preg_match_all('/[\'"]eloquent\.(\w+): \*[\'"]/', $contents, $matches);
 
         if ($matches[1] !== []) {
-            $listeners[$file->getBasename('.php')] = $matches[1];
+            $package = explode('/', substr((string) $file->getPathname(), strlen($sourceRoot) + 1))[0];
+            $listeners[$package] = [...$listeners[$package] ?? [], ...$matches[1]];
         }
     }
 
     ksort($listeners);
+    $listeners = array_map(static fn (array $events): array => collect($events)->sort()->values()->all(), $listeners);
 
     // Each one runs for every model of the application. docs/performance/boot-optimization-candidates.md says why.
     expect($listeners)->toBe([
-        'CapellServiceProvider' => ['eloquent.saved: *', 'eloquent.deleted: *', 'eloquent.restored: *'],
-        'FrontendEventBootstrapper' => ['eloquent.created: *', 'eloquent.updated: *', 'eloquent.deleted: *'],
-        'FrontendServiceProvider' => ['eloquent.retrieved: *', 'eloquent.updated: *', 'eloquent.deleted: *', 'eloquent.restored: *'],
+        'admin' => ['created', 'deleted'],
+        'core' => ['deleted', 'restored', 'saved'],
+        'frontend' => ['created', 'deleted', 'deleted', 'restored', 'retrieved', 'updated', 'updated'],
     ]);
 });
 
@@ -62,13 +63,11 @@ it('wires the package manifest cache into Laravel optimization without a clear h
     // it: this cache gates HTTP boot, so clearing it takes the site down rather
     // than merely slowing it, unlike every other Laravel cache. Removal stays
     // available through the explicit command below.
-    expect(ServiceProvider::$optimizeCommands['capell-package-manifests'] ?? null)
-        ->toBe(PackageCacheCommand::class);
-
-    expect(ServiceProvider::$optimizeClearCommands['capell-package-manifests'] ?? null)
-        ->toBeNull();
-
-    expect(class_exists(PackageClearCacheCommand::class))->toBeTrue();
+    expect(array_intersect(ServiceProvider::$optimizeCommands, [PackageCacheCommand::class, 'capell:package-cache']))
+        ->not->toBeEmpty()
+        ->and(array_intersect(ServiceProvider::$optimizeClearCommands, [PackageClearCacheCommand::class, 'capell:package-cache:clear']))
+        ->toBe([])
+        ->and(Artisan::all())->toHaveKey('capell:package-cache:clear');
 });
 
 it('prevents non-console package discovery in production when the manifest cache is absent', function (): void {
@@ -84,23 +83,16 @@ it('prevents non-console package discovery in production when the manifest cache
 it('rebuilds on demand for non-production web requests when the manifest cache is absent', function (): void {
     // Outside production the per-request discovery cost is irrelevant, and a
     // 500 on every page after a routine cache clear is not.
+    $registry = new CapellPackageRegistry;
     $bootstrapper = bootstrapperForWebRequest(
         sys_get_temp_dir() . '/missing-capell-package-manifests.php',
         isProduction: false,
+        registry: $registry,
     );
 
-    // Boot cannot complete against a mocked Application, so assert the thing
-    // that matters: the deploy-gate failure is not what stops it.
-    $thrown = null;
+    $bootstrapper->bootstrap();
 
-    try {
-        $bootstrapper->bootstrap();
-    } catch (Throwable $throwable) {
-        $thrown = $throwable;
-    }
-
-    expect($thrown?->getMessage() ?? '')
-        ->not->toContain('Run [php artisan capell:package-cache] during deployment.');
+    expect($registry->has('capell-app/core'))->toBeTrue();
 });
 
 it('fails once when a production web request cannot remove an invalid manifest cache', function (): void {
