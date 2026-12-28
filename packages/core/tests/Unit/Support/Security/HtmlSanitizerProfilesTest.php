@@ -21,6 +21,15 @@ dataset('html profiles', [
     'rich text' => [HtmlSanitizerProfile::RichText],
     'comment' => [HtmlSanitizerProfile::Comment],
     'embed' => [HtmlSanitizerProfile::Embed],
+    'heading' => [HtmlSanitizerProfile::Heading],
+]);
+
+// A page heading has no links.
+dataset('html profiles with links', [
+    'strict' => [HtmlSanitizerProfile::Strict],
+    'rich text' => [HtmlSanitizerProfile::RichText],
+    'comment' => [HtmlSanitizerProfile::Comment],
+    'embed' => [HtmlSanitizerProfile::Embed],
 ]);
 
 it('never lets script, handlers, inline styles or script URLs through any profile', function (HtmlSanitizerProfile $profile): void {
@@ -191,7 +200,7 @@ it("keeps a link to a phone number, except in visitors' comments", function (str
 
 it('removes a link that only looks like a phone number or hides another scheme', function (HtmlSanitizerProfile $profile, string $url): void {
     expect(profileSanitizer()->sanitize('<a href="' . $url . '">Go</a>', $profile))->toBe('<a>Go</a>');
-})->with('html profiles')->with([
+})->with('html profiles with links')->with([
     'no number' => ['tel:'],
     'plus sign only' => ['tel:+'],
     'too short' => ['tel:12'],

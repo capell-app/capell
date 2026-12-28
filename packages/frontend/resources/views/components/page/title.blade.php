@@ -1,8 +1,10 @@
 @php
+    use Capell\Core\Support\Content\PageHeading;
     use Capell\Frontend\Actions\GetPageVariablesAction;
 @endphp
 
 @props([
+    'heading' => null,
     'headingSize' => 'h1',
     'title',
 ])
@@ -14,5 +16,5 @@
         ->all();
 @endphp
 <{{ $headingSize }} class="capell-component capell-page-title">
-    {{ __($title, $variables) }}
+    {{ PageHeading::show($heading, __($title, $variables), $variables) }}
 </{{ $headingSize }}>

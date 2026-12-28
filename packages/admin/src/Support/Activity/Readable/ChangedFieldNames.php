@@ -18,6 +18,7 @@ final class ChangedFieldNames
     /** @var array<string, string> */
     private const array WORDS = [
         'translations.title' => 'capell-admin::form.title',
+        'translations.meta.title_html' => 'capell-admin::form.formatted_heading',
         'translations.content' => 'capell-admin::form.content',
     ];
 

@@ -4,6 +4,13 @@ declare(strict_types=1);
 
 return [
     'container' => 'Breite der Seite',
+    'formatted_heading' => 'Formatierte Überschrift',
+    'heading_formatted' => 'Formatiert',
+    'heading_html' => 'Überschrift als HTML',
+    'heading_html_help' => 'Erlaubt sind die Tags :tags sowie span mit der Klasse accent oder muted. Alles andere wird entfernt.',
+    'heading_html_empty' => 'Schreiben Sie die Wörter der Überschrift, nicht nur Tags.',
+    'heading_preview' => 'Vorschau',
+    'heading_words_differ' => 'Die formatierte Überschrift hat andere Wörter als der Titel.',
     'custom_css' => 'Eigenes CSS',
     'main_class' => 'HTML-Klasse des Hauptbereichs',
     'meta_tags' => 'Meta-Tags',

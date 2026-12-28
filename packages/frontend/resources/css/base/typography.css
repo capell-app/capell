@@ -18,6 +18,23 @@
     text-wrap: balance;
 }
 
+/* The two classes a formatted page heading can use. A theme sets --heading-accent. */
+.content-component :is(h1, h2, h3) .accent {
+    color: color-mix(
+        in oklab,
+        var(
+                --heading-accent,
+                var(--theme-accent, var(--color-primary, rgb(37 99 235)))
+            )
+            65%,
+        currentcolor
+    );
+}
+
+.content-component :is(h1, h2, h3) .muted {
+    color: color-mix(in srgb, currentcolor 72%, transparent);
+}
+
 .content-component :where(h1) {
     font-size: 2.5rem;
     line-height: 1.05;
