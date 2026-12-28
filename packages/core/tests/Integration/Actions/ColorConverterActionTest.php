@@ -88,10 +88,10 @@ it('normalises modern alpha values when producing rgba strings', function (): vo
         ->and(ColorConverterAction::run('rgb(10 20 30 / nope)', 'rgba'))->toBe('rgb(10, 20, 30)');
 });
 
-it('caches repeated conversion (same result twice)', function (): void {
-    $first = ColorConverterAction::run('#00ff00', 'rgb');
-    $second = ColorConverterAction::run('#00ff00', 'rgb');
-    expect($first)->toBe($second)->toBe('rgb(0, 255, 0)');
+it('gives each format its own result when one colour is converted again', function (): void {
+    expect(ColorConverterAction::run('#00ff00', 'rgb'))->toBe('rgb(0, 255, 0)')
+        ->and(ColorConverterAction::run('#00ff00', 'hex'))->toBe('#00ff00')
+        ->and(ColorConverterAction::run('#00ff00', 'rgb'))->toBe('rgb(0, 255, 0)');
 });
 
 it('supports plain r,g,b format', function (): void {

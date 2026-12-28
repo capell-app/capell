@@ -68,5 +68,6 @@ it('deduplicates an equivalent built-in declaration decoded from a manifest', fu
     $registry = new AgentToolRegistry;
     $registry->register(resolve(AgentToolDefinitionNormalizer::class)->normalize($decoded));
 
-    expect(BuildAgentToolManifestAction::run(false, true, true, $registry)['tools'])->toHaveCount(4);
+    expect(array_column(BuildAgentToolManifestAction::run(false, true, true, $registry)['tools'], 'name'))
+        ->toBe(array_column($manifest['tools'], 'name'));
 });
