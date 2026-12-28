@@ -37,6 +37,7 @@ use Capell\Marketplace\Enums\MarketplaceInstallState;
 use Capell\Marketplace\Enums\MarketplacePermission;
 use Capell\Marketplace\Filament\Actions\ConnectMarketplaceAccountAction;
 use Capell\Marketplace\Filament\Actions\MarketplaceConnectionFormModel;
+use Capell\Marketplace\Filament\Concerns\ContinuesMarketplaceAccount;
 use Capell\Marketplace\Filament\Support\MarketplaceErrorPresenter;
 use Capell\Marketplace\Filament\Support\MarketplaceInstallActionPresenter;
 use Capell\Marketplace\Filament\Support\MarketplaceUpdateChangelogPresenter;
@@ -64,6 +65,7 @@ use Throwable;
 
 final class MarketplaceExtensionDetailPage extends Page
 {
+    use ContinuesMarketplaceAccount;
     use HasCapellPageShield;
 
     public string $extensionSlug = '';

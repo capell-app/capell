@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Capell\Frontend\Console\Commands;
 
 use Capell\Core\Actions\PublishMigrationsAction;
+use Capell\Core\Actions\Upgrade\PublishPendingMigrationsAction;
+use Capell\Core\Actions\Upgrade\RunDatabaseMigrationsAction;
 use Capell\Core\Actions\Upgrade\RunPublishedDatabaseMigrationsAction;
 use Capell\Core\Console\Commands\Concerns\CallsRequiredCommands;
 use Capell\Frontend\Contracts\SettingsMigrationProviderInterface;
@@ -47,9 +49,18 @@ class UpgradeCommand extends Command
             return self::FAILURE;
         }
 
-        $migrationPublishExitCode = $this->call('vendor:publish', ['--tag' => 'capell-migrations']);
+        // The same three steps as an update from the Marketplace: copy what installed packages bring, then run
+        // core's own pending migrations, then the copies, which may build on core's.
+        try {
+            $published = PublishPendingMigrationsAction::run();
+        } catch (RuntimeException $runtimeException) {
+            $this->error($runtimeException->getMessage());
 
-        if ($migrationPublishExitCode !== self::SUCCESS) {
+            return self::FAILURE;
+        }
+
+        if (! $published->schemaPublished || ! $published->settingsPublished) {
+            $this->line($published->output);
             $this->error(__('capell-frontend::messages.frontend_migration_publish_failed'));
 
             return self::FAILURE;
@@ -57,13 +68,15 @@ class UpgradeCommand extends Command
 
         // A bare migrate would run every registered migrator path, including sources of
         // packages that are not installed; run only the resolved pending host migrations.
-        $schemaMigration = RunPublishedDatabaseMigrationsAction::run();
-        $this->line($schemaMigration->output);
+        foreach ([RunDatabaseMigrationsAction::class, RunPublishedDatabaseMigrationsAction::class] as $migrationAction) {
+            $schemaMigration = $migrationAction::run();
+            $this->line($schemaMigration->output);
 
-        if ($schemaMigration->exitCode !== self::SUCCESS) {
-            $this->error(__('capell-frontend::messages.frontend_schema_migrations_failed'));
+            if ($schemaMigration->exitCode !== self::SUCCESS) {
+                $this->error(__('capell-frontend::messages.frontend_schema_migrations_failed'));
 
-            return self::FAILURE;
+                return self::FAILURE;
+            }
         }
 
         $settingsPath = __DIR__ . '/../../../database/settings';

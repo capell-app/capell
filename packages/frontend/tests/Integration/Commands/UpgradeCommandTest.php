@@ -4,48 +4,63 @@ declare(strict_types=1);
 
 use Capell\Core\Actions\Upgrade\RunPublishedDatabaseMigrationsAction;
 use Capell\Core\Data\MigrationRunResult;
+use Capell\Core\Enums\PackageTypeEnum;
+use Capell\Core\Facades\CapellCore;
 use Capell\Core\Support\Migration\MigrationFilesystemInterface;
 use Capell\Core\Tests\Support\Stubs\FakeMigrationFilesystem;
 use Capell\Frontend\Console\Commands\UpgradeCommand;
 use Capell\Frontend\Support\Static\StaticPageArtifactStore;
+use Capell\Tests\Support\OwnedApplicationPaths;
 use Composer\InstalledVersions;
 use Illuminate\Console\Command;
 use Illuminate\Console\OutputStyle;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Schema;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\NullOutput;
 
-it('runs frontend upgrade command successfully', function (): void {
-    $calls = [];
-    $filesystem = new FakeMigrationFilesystem;
-    app()->instance(MigrationFilesystemInterface::class, $filesystem);
+it('runs to the end by itself and applies the new migrations of installed packages', function (): void {
+    $workspace = new OwnedApplicationPaths(app());
+    $package = $workspace->root . '/extension';
+    File::ensureDirectoryExists($package . '/database/migrations');
+    File::put($package . '/database/migrations/2099_01_01_000001_create_frontend_upgrade_probe_table.php', <<<'PHP'
+        <?php
 
-    $exitCode = makeFrontendUpgradeCommand($calls)->handle();
+        declare(strict_types=1);
 
-    expect($exitCode)->toBe(0)
-        ->and($calls)->toContain([
-            'vendor:publish', ['--tag' => 'capell-migrations'],
-        ])
-        ->and(collect($calls)->contains(
-            fn (array $call): bool => $call[0] === 'migrate' && ! array_key_exists('--path', $call[1]),
-        ))->toBeFalse()
-        ->and($calls)->toContain([
-            'migrate', ['--path' => 'database/settings', '--force' => true],
-        ])
-        ->and($calls)->toContain([
-            'vendor:publish', ['--tag' => 'capell-frontend-assets', '--force' => true],
-        ])
-        ->and($calls)->toContain([
-            'vendor:publish', ['--tag' => 'capell-frontend-publish'],
-        ])
-        ->and(collect($filesystem->calls)->contains(
-            fn (array $call): bool => $call[0] === 'fileExists'
-                && str_ends_with(
-                    (string) $call[1],
-                    '/database/settings/2026_07_29_000001_add_scheduled_publication_invalidation_checkpoint.php',
-                ),
-        ))->toBeTrue();
+        use Illuminate\Database\Migrations\Migration;
+        use Illuminate\Database\Schema\Blueprint;
+        use Illuminate\Support\Facades\Schema;
+
+        return new class extends Migration
+        {
+            public function up(): void
+            {
+                Schema::create('frontend_upgrade_probe', fn (Blueprint $table) => $table->id());
+            }
+        };
+        PHP);
+    CapellCore::registerPackage('vendor/frontend-upgrade-probe', type: PackageTypeEnum::Plugin, path: $package);
+    CapellCore::forcePackageInstalled('vendor/frontend-upgrade-probe');
+
+    // A core migration that arrived with the new release and has not run yet.
+    Schema::drop('metric_events');
+    DB::table('migrations')->where('migration', '2026_07_22_000003_create_metric_events_table')->delete();
+
+    try {
+        $exitCode = Artisan::call('capell:frontend-upgrade');
+
+        expect($exitCode)->toBe(Command::SUCCESS, Artisan::output())
+            ->and(Schema::hasTable('frontend_upgrade_probe'))->toBeTrue()
+            ->and(Schema::hasTable('metric_events'))->toBeTrue()
+            // The settings and asset steps come after the migrations.
+            ->and(File::allFiles(database_path('settings')))->not->toBeEmpty()
+            ->and(File::allFiles(public_path()))->not->toBeEmpty();
+    } finally {
+        $workspace->restore();
+    }
 });
 
 it('withdraws stale exports during upgrade before switching and regenerating', function (?string $version): void {
@@ -61,7 +76,8 @@ it('withdraws stale exports during upgrade before switching and regenerating', f
 
     $store->writeManifest($manifest);
 
-    $deploymentRoot = sys_get_temp_dir() . '/capell-export-deploy-' . bin2hex(random_bytes(8));
+    // The real path: publishing refuses a release reached through a symlink, as macOS's own temporary folder is.
+    $deploymentRoot = (realpath(sys_get_temp_dir()) ?: sys_get_temp_dir()) . '/capell-export-deploy-' . bin2hex(random_bytes(8));
     $incoming = $deploymentRoot . '/releases/incoming';
     $previous = $deploymentRoot . '/releases/previous';
     File::ensureDirectoryExists($incoming);
@@ -120,39 +136,26 @@ it('fails before publishing assets when frontend settings migrations fail', func
         ]);
 });
 
-it('fails before schema and settings migrations when core migration publishing fails', function (): void {
-    $calls = [];
-    $filesystem = new FakeMigrationFilesystem;
-    app()->instance(MigrationFilesystemInterface::class, $filesystem);
+it('stops with the reason when the new migrations cannot be copied', function (): void {
+    config()->set('capell.release_root_mode', 'immutable');
 
-    expect(makeFrontendUpgradeCommand(
-        $calls,
-        migrationPublishExitCode: Command::FAILURE,
-    )->handle())->toBe(Command::FAILURE)
-        ->and($calls)->toBe([
-            ['vendor:publish', ['--tag' => 'capell-migrations']],
-        ])
-        ->and($filesystem->calls)->toBe([]);
+    expect(Artisan::call('capell:frontend-upgrade'))->toBe(Command::FAILURE)
+        ->and(Artisan::output())->toContain('CAPELL_RELEASE_ROOT_MODE');
 });
 
-it('fails before settings publication when core schema migrations fail', function (): void {
+it('stops before settings and assets when a schema migration fails', function (): void {
     $calls = [];
-    $filesystem = new FakeMigrationFilesystem;
-    app()->instance(MigrationFilesystemInterface::class, $filesystem);
+    app()->instance(MigrationFilesystemInterface::class, new FakeMigrationFilesystem);
 
     expect(makeFrontendUpgradeCommand(
         $calls,
         schemaMigrationExitCode: Command::FAILURE,
     )->handle())->toBe(Command::FAILURE)
-        ->and($calls)->toBe([
-            ['vendor:publish', ['--tag' => 'capell-migrations']],
-        ])
-        ->and($filesystem->calls)->toBe([]);
+        ->and($calls)->toBe([]);
 });
 
 function makeFrontendUpgradeCommand(
     array &$calls,
-    int $migrationPublishExitCode = Command::SUCCESS,
     int $schemaMigrationExitCode = Command::SUCCESS,
     int $settingsMigrationExitCode = Command::SUCCESS,
 ): UpgradeCommand {
@@ -160,11 +163,10 @@ function makeFrontendUpgradeCommand(
         ->shouldReceive('handle')
         ->andReturn(new MigrationRunResult($schemaMigrationExitCode, ''));
 
-    $command = new class($calls, $migrationPublishExitCode, $settingsMigrationExitCode) extends UpgradeCommand
+    $command = new class($calls, $settingsMigrationExitCode) extends UpgradeCommand
     {
         public function __construct(
             public array &$calls,
-            private readonly int $migrationPublishExitCode,
             private readonly int $settingsMigrationExitCode,
         ) {
             parent::__construct();
@@ -174,10 +176,6 @@ function makeFrontendUpgradeCommand(
         public function call(mixed $command, array $arguments = []): int
         {
             $this->calls[] = [$command, $arguments];
-
-            if ($command === 'vendor:publish' && $arguments === ['--tag' => 'capell-migrations']) {
-                return $this->migrationPublishExitCode;
-            }
 
             if ($command === 'migrate' && $arguments === [
                 '--path' => 'database/settings',

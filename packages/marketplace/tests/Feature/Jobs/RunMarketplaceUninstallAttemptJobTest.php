@@ -34,6 +34,7 @@ use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Str;
 
 uses(CreatesAdminUser::class);
 
@@ -335,23 +336,57 @@ it('fails at the lifecycle stage without ever reaching Composer when the teardow
         ->and($removals)->toBe([]);
 });
 
-it('tells the operator the teardown was not undone when the removal fails after it ran', function (): void {
+it('says what is gone and what to do next when Composer cannot remove the files', function (bool $deleteData, string $gone): void {
     Notification::fake();
     registerRemovablePackage();
     idleComposerRunner();
     fakeUninstallComposerRestore();
-    failPackageRemoval('Composer could not remove the package.');
+    failPackageRemoval('The disk is full.');
 
-    $attempt = uninstallAttempt(deletePackage: true);
+    $attempt = uninstallAttempt(deletePackage: true, deleteData: $deleteData);
     runUninstallJob($attempt);
     $attempt->refresh();
 
     expect($attempt->status)->toBe(MarketplaceInstallIntentStatus::Failed)
         ->and($attempt->failure_stage)->toBe(MarketplaceInstallFailureStage::Composer->value)
-        // The Composer stage threw rather than exiting non-zero, so the state is
-        // restored and the failure is reported with the thrown reason. The
-        // rollback claim must not read as "nothing happened".
-        ->and($attempt->failure_reason)->toContain('Composer could not remove the package.');
+        ->and($attempt->failure_type)->toBe(MarketplaceInstallFailureType::LifecycleException->value)
+        ->and($attempt->failure_reason)->toContain(UNINSTALL_PACKAGE_NAME)
+        ->and($attempt->failure_reason)->toContain('NOT undone')
+        // The two buttons that finish the job or bring the extension back, and the cause.
+        ->and($attempt->failure_reason)->toContain(__('capell-admin::button.delete'))
+        ->and($attempt->failure_reason)->toContain(__('capell-admin::button.install_extension'))
+        ->and($attempt->failure_reason)->toContain('The disk is full.')
+        // Lists show only the start of the sentence, so the loss has to stand there.
+        ->and(Str::limit($attempt->failure_reason, 160))->toContain($gone)
+        ->and(uninstallTimelineHas($attempt, 'timeline_rollback_lifecycle_retained'))->toBeTrue();
+})->with([
+    'data deleted too' => [true, 'already been deleted'],
+    'data kept' => [false, 'already switched off'],
+]);
+
+it('claims no files on this site when they could not be put back either', function (): void {
+    Notification::fake();
+    registerRemovablePackage();
+    idleComposerRunner();
+    app()->instance(RestoreComposerStateAction::class, new class
+    {
+        public function handle(ComposerStateSnapshot $snapshot, int $timeoutSeconds = 300): bool
+        {
+            throw new RuntimeException('The backup copy cannot be read.');
+        }
+    });
+    failPackageRemoval('The disk is full.');
+
+    $attempt = uninstallAttempt(deletePackage: true, deleteData: true);
+    runUninstallJob($attempt);
+    $attempt->refresh();
+
+    expect($attempt->failure_type)->toBe(MarketplaceInstallFailureType::RollbackFailed->value)
+        ->and($attempt->failure_reason)->toContain('already been deleted')
+        ->and($attempt->failure_reason)->toContain('The disk is full.')
+        ->and($attempt->failure_reason)->toContain('The backup copy cannot be read.')
+        ->and($attempt->failure_reason)->not->toContain('still on this site')
+        ->and(uninstallTimelineHas($attempt, 'timeline_rollback_lifecycle_retained'))->toBeFalse();
 });
 
 it('rolls back and names the teardown as retained when the health check fails', function (): void {

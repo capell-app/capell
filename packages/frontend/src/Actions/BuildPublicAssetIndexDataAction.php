@@ -60,13 +60,13 @@ final class BuildPublicAssetIndexDataAction
             <x-capell::image-source
                 :image="$image"
                 loading="lazy"
-                :alt="$title"
+                :alt="$alt"
                 :width="720"
                 :height="405"
                 sizes="(min-width: 1024px) 30vw, (min-width: 768px) 45vw, 92vw"
                 :class="$imageClass"
             />
-            BLADE, ['image' => $image, 'title' => $title, 'imageClass' => $imageClass]) : '';
+            BLADE, ['image' => $image, 'alt' => $this->imageAlt($image, $title), 'imageClass' => $imageClass]) : '';
         $translation = PublicPageRelations::loaded($parent, 'translation');
         $parentLabel = $translation->label ?? null;
 
@@ -98,6 +98,20 @@ final class BuildPublicAssetIndexDataAction
             afterTitle: $hasContent ? $this->hooks->renderAll(RenderHookLocation::AfterTitle, $item) : '',
             footer: $this->hooks->renderAll(RenderHookLocation::Footer, $item),
         );
+    }
+
+    /** @param array<string, mixed>|ImageSourceData|MediaContract|string|null $image */
+    private function imageAlt(ImageSourceData|MediaContract|array|string|null $image, string $title): string
+    {
+        if ($image instanceof ImageSourceData) {
+            if (filled($image->alt)) {
+                return $image->alt;
+            }
+
+            $image = $image->media;
+        }
+
+        return $image instanceof MediaContract ? ResolvePublicMediaAltTextAction::run($image, $title) : $title;
     }
 
     private function renderDate(CarbonInterface $publishDate, ?object $author): string

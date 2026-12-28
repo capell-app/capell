@@ -7,6 +7,13 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- `capell:frontend-upgrade` runs to its end on its own, new migrations included. It stopped with "File does not exist" as soon as a package had a migration to publish.
+- An uninstall that fails after the extension's data was deleted says so first: the data is gone, only a backup brings it back, and how to finish the uninstall or install the extension again. This holds also where the package files could not be put back.
+- **Connect account** in the Marketplace leads somewhere wherever it is shown, also on an extension's own page. Somebody whose address is not verified gets **Verify email address** instead. Whoever may not manage the connection no longer sees a button that does nothing.
+- A picture's own alternative text is read out in cards, tiles, page content and the links to the next and previous page. The title beside it was read instead. A picture marked as decoration stays silent there.
+- A list opened past its last page says that this page does not exist and links to the first one. It said "Showing 31 to 30".
+- The log of the frontend names the file and line that wrote the entry, not a line of the logger.
+- The data of the resource debug overlay says for each conflict which file it is about and what is wrong.
 - The title of a new page starts as a copy of its name. Clicking into it selects the copy in Safari too, so what you type replaces it, as in Chrome and Firefox. A title you typed yourself is left as it is.
 - A pause while you write the name of a new page no longer leaves half of it as the title.
 - Capell needs `aimeos/laravel-nestedset` 7.3.2 or later. Before 7.3, deleting a page with pages below it did not work. Before 7.3.2, the admin could list the pages above a page in the wrong order.

@@ -37,18 +37,24 @@ use Throwable;
  * back; it does not un-run a lifecycle hook, any more than it un-runs a
  * migration. So this job tracks whether the lifecycle already ran, and when it
  * did, the operator is told that the code came back and the extension's own
- * state did not — a reinstall, not a retry.
+ * state did not, and what is left to do.
+ *
+ * Deleting the data only after Composer succeeded is not possible either: the
+ * code that knows which data is the extension's own is part of the package
+ * that Composer has just removed.
  */
 final class RunMarketplaceUninstallAttemptJob extends AbstractMarketplaceOperationJob
 {
     /**
-     * Whether the extension has already torn itself down.
+     * The extensions that have already torn themselves down.
      *
      * The single fact every honesty claim below is measured against, so it is
      * set at the moment the lifecycle returns rather than inferred afterwards
      * from a registry that the rollback is about to change under it.
+     *
+     * @var list<string>
      */
-    private bool $lifecycleApplied = false;
+    private array $tornDownPackages = [];
 
     // A job already queued before approval support deserialises with this default.
     private ?string $sealedRemovalApproval = null;
@@ -132,10 +138,16 @@ final class RunMarketplaceUninstallAttemptJob extends AbstractMarketplaceOperati
                 deleteData: $options->deleteData,
             );
 
-            $this->lifecycleApplied = true;
+            $this->tornDownPackages[] = $packageName;
         }
 
         $this->recordEvent($attempt, MarketplaceInstallAttemptEventLevel::Success, 'timeline_lifecycle_completed', MarketplaceInstallFailureStage::Lifecycle);
+    }
+
+    #[Override]
+    protected function preparationOutlivesRollback(): bool
+    {
+        return $this->tornDownPackages !== [];
     }
 
     /**
@@ -250,7 +262,7 @@ final class RunMarketplaceUninstallAttemptJob extends AbstractMarketplaceOperati
             // Then the lifecycle, because it is the part that is *not* coming
             // back with the code and the operator cannot discover it from the
             // error.
-            $this->lifecycleApplied => MarketplaceInstallFailureType::LifecycleException,
+            $this->preparationOutlivesRollback() => MarketplaceInstallFailureType::LifecycleException,
             $stage === MarketplaceInstallFailureStage::HealthCheck => MarketplaceInstallFailureType::HealthCheckFailed,
             default => null,
         };
@@ -275,7 +287,7 @@ final class RunMarketplaceUninstallAttemptJob extends AbstractMarketplaceOperati
         array $rollback,
         MarketplaceInstallFailureStage $stage,
     ): array {
-        if (! $this->lifecycleApplied) {
+        if (! $this->preparationOutlivesRollback()) {
             return $rollback;
         }
 
@@ -284,9 +296,15 @@ final class RunMarketplaceUninstallAttemptJob extends AbstractMarketplaceOperati
             : $rollback['failure_reason'];
 
         $options = $this->options($attempt);
-        $reason = (string) __('capell-marketplace::marketplace.operations.rollback_lifecycle_retained', [
-            'package' => $attempt->composer_name,
-            'error' => $originalReason,
+        $packages = implode(', ', $this->tornDownPackages);
+        // What is gone comes first: the lists that show this sentence cut it short.
+        $reason = implode(' ', [
+            $options->deleteData
+                ? (string) __('capell-marketplace::marketplace.operations.uninstall_data_gone', ['packages' => $packages])
+                : (string) __('capell-marketplace::marketplace.operations.uninstall_torn_down', ['packages' => $packages]),
+            $rollback['rolled_back']
+                ? (string) __('capell-marketplace::marketplace.operations.uninstall_next_step', ['error' => $originalReason])
+                : $rollback['failure_reason'],
         ]);
 
         $context = [
@@ -297,13 +315,16 @@ final class RunMarketplaceUninstallAttemptJob extends AbstractMarketplaceOperati
             'deleted_data' => $options->deleteData,
         ];
 
-        $this->recordEvent(
-            $attempt,
-            MarketplaceInstallAttemptEventLevel::Error,
-            'timeline_rollback_lifecycle_retained',
-            $stage,
-            $context,
-        );
+        // It says that the files were put back, which has to be true.
+        if ($rollback['rolled_back']) {
+            $this->recordEvent(
+                $attempt,
+                MarketplaceInstallAttemptEventLevel::Error,
+                'timeline_rollback_lifecycle_retained',
+                $stage,
+                $context,
+            );
+        }
 
         return [
             'rolled_back' => $rollback['rolled_back'],

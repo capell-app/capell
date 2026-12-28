@@ -506,6 +506,12 @@ abstract class AbstractMarketplaceOperationJob implements ShouldBeUnique, Should
         return false;
     }
 
+    /** Whether this run already did something that putting the package files back does not undo. */
+    protected function preparationOutlivesRollback(): bool
+    {
+        return false;
+    }
+
     /**
      * Whether this operation needs no Composer run at all.
      *
@@ -884,8 +890,8 @@ abstract class AbstractMarketplaceOperationJob implements ShouldBeUnique, Should
                 // A Composer run that died by throwing did not get to tell us
                 // whether it had already rewritten composer.json. Nothing here
                 // reverted it on our behalf, so the snapshot has to.
-                $this->restoreInterruptedComposerState($attempt, $snapshot, $throwable->getMessage());
-                $this->markComposerThrowable($attempt, $throwable);
+                $rollbackError = $this->restoreInterruptedComposerState($attempt, $snapshot, $throwable->getMessage());
+                $this->markComposerThrowable($attempt, $throwable, $rollbackError);
 
                 return;
             }
@@ -1422,12 +1428,14 @@ abstract class AbstractMarketplaceOperationJob implements ShouldBeUnique, Should
      * This never throws and never changes the failure being reported. The
      * operator is being told about the Composer failure; a rollback problem is
      * recorded alongside it rather than in place of it.
+     *
+     * @return string|null why the files could not be put back, or null when they are in place
      */
     private function restoreInterruptedComposerState(
         MarketplaceInstallAttempt $attempt,
         ComposerStateSnapshot $snapshot,
         string $originalReason,
-    ): void {
+    ): ?string {
         try {
             $restored = RestoreComposerStateAction::run($snapshot, $this->rollbackBudgetSeconds());
         } catch (Throwable $throwable) {
@@ -1440,13 +1448,13 @@ abstract class AbstractMarketplaceOperationJob implements ShouldBeUnique, Should
             ]);
             $this->recordRollbackOutcome($attempt, false, $originalReason, $throwable->getMessage());
 
-            return;
+            return $throwable->getMessage();
         }
 
         // Nothing was written, so nothing was undone. Claiming a rollback here
         // would be a claim about work that never happened.
         if (! $restored) {
-            return;
+            return null;
         }
 
         try {
@@ -1461,13 +1469,15 @@ abstract class AbstractMarketplaceOperationJob implements ShouldBeUnique, Should
             ]);
             $this->recordRollbackOutcome($attempt, false, $originalReason, $throwable->getMessage());
 
-            return;
+            return $throwable->getMessage();
         }
 
         $this->recordEvent($attempt, MarketplaceInstallAttemptEventLevel::Warning, 'timeline_rollback_completed', MarketplaceInstallFailureStage::Composer, [
             'rolled_back' => true,
         ]);
         $this->recordRollbackOutcome($attempt, true, $originalReason, null);
+
+        return null;
     }
 
     /**
@@ -1568,8 +1578,14 @@ abstract class AbstractMarketplaceOperationJob implements ShouldBeUnique, Should
         );
     }
 
-    private function markComposerThrowable(MarketplaceInstallAttempt $attempt, Throwable $throwable): void
+    private function markComposerThrowable(MarketplaceInstallAttempt $attempt, Throwable $throwable, ?string $rollbackError = null): void
     {
+        if ($this->preparationOutlivesRollback()) {
+            $this->markComposerThrowableAfterPreparation($attempt, $throwable, $rollbackError);
+
+            return;
+        }
+
         TransitionMarketplaceInstallAttemptAction::run(
             $attempt,
             new MarketplaceInstallAttemptTransitionData(
@@ -1577,6 +1593,33 @@ abstract class AbstractMarketplaceOperationJob implements ShouldBeUnique, Should
                 failureReason: $throwable->getMessage(),
                 failureStage: MarketplaceInstallFailureStage::Composer,
                 timelineContext: ['reason' => $throwable->getMessage()],
+            ),
+        );
+    }
+
+    /** Putting the package files back is only half of the truth here, so the operation words the failure itself. */
+    private function markComposerThrowableAfterPreparation(MarketplaceInstallAttempt $attempt, Throwable $throwable, ?string $rollbackError): void
+    {
+        $error = $throwable->getMessage();
+        $reason = $rollbackError === null ? $error : (string) __('capell-marketplace::marketplace.operations.rollback_failed', [
+            'error' => $error,
+            'rollback_error' => $rollbackError,
+        ]);
+        $outcome = $this->decorateRollbackOutcome($attempt, [
+            'rolled_back' => $rollbackError === null,
+            'failure_reason' => $reason,
+            'timeline_context' => ['reason' => $reason, 'error' => $error, 'rolled_back' => $rollbackError === null],
+        ], MarketplaceInstallFailureStage::Composer);
+
+        TransitionMarketplaceInstallAttemptAction::run(
+            $attempt,
+            new MarketplaceInstallAttemptTransitionData(
+                toStatus: MarketplaceInstallIntentStatus::Failed,
+                failureReason: $outcome['failure_reason'],
+                failureStage: MarketplaceInstallFailureStage::Composer,
+                failureType: $this->resolveFailureType($outcome, MarketplaceInstallFailureStage::Composer),
+                errorExcerpt: $error,
+                timelineContext: $outcome['timeline_context'],
             ),
         );
     }

@@ -1,6 +1,7 @@
 @php
     use Capell\Core\Enums\ContentStructure;
     use Capell\Frontend\Actions\BuildPublicContentDataAction;
+    use Capell\Frontend\Actions\ResolvePublicMediaAltTextAction;
 @endphp
 
 @props([
@@ -45,6 +46,7 @@
     $imageHeight = $renderData->imageHeight;
     $roundedImages = $renderData->roundedImages;
     $title = $renderData->title;
+    $imageAlt = $image ? ResolvePublicMediaAltTextAction::run($image, $title) : null;
 
     if (! $headingSize && ! $headingTag) {
         $headingSize = $muted ? $headingTag = 'h4' : $headingTag = 'h3';
@@ -80,7 +82,7 @@
                 fit="crop"
                 :width="$imageWidth"
                 :height="$imageHeight"
-                :alt="$title"
+                :alt="$imageAlt"
                 @class([
                     'h-auto object-cover object-center md:float-right md:max-w-[40%] md:ml-10 md:mt-0',
                     'rounded' => $roundedImages,

@@ -10,7 +10,6 @@
         && $marketplaceConnectionState !== 'needs_configuration';
     $showMarketplaceAccountConnectionAction = $showMarketplaceConnectionActions
         && $marketplaceConnectionState === 'not_connected';
-    $marketplaceNotificationAction = 'connectMarketplaceAccount';
     $marketplaceConnectionBody = $marketplaceConnectionActionsVisible
         ? $marketplaceConnection->connectionBody()
         : (string) __('capell-marketplace::marketplace.marketplace.status.' . $marketplaceConnectionState . '.view_only_body');
@@ -20,7 +19,6 @@
 @endphp
 
 <section
-    wire:connect-marketplace.window="mountAction('{{ $marketplaceNotificationAction }}')"
     @class([
         'rounded-lg border p-4 shadow-sm',
         'border-red-300 bg-red-50 text-gray-950 dark:border-red-500/60 dark:bg-red-950/40 dark:text-gray-100' => $marketplaceConnectionState === 'needs_configuration',

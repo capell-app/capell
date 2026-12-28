@@ -25,3 +25,25 @@ it('preserves supplied context and appends the caller without synthetic request 
 
     (new FrontendLogger)->warning('Frontend warning', ['site_id' => 42]);
 });
+
+it('names the file and line that wrote the entry', function (): void {
+    config()->set('logging.channels.capell');
+    config()->set('capell-frontend.debug_log', true);
+
+    $entries = [];
+    $logger = Mockery::mock(LoggerInterface::class);
+    $logger->shouldReceive('warning', 'info')->andReturnUsing(function (string $message, array $context) use (&$entries): void {
+        $entries[$message] = $context['caller'];
+    });
+    Log::shouldReceive('getLogger')->andReturn($logger);
+    $frontendLogger = new FrontendLogger;
+
+    $warningLine = __LINE__ + 1;
+    $frontendLogger->warning('direct');
+    // log() passes through info(), so one more step lies inside the logger.
+    $logLine = __LINE__ + 1;
+    $frontendLogger->log('through another method');
+
+    expect($entries['direct'])->toMatchArray(['file' => __FILE__, 'line' => $warningLine])
+        ->and($entries['through another method'])->toMatchArray(['file' => __FILE__, 'line' => $logLine]);
+});

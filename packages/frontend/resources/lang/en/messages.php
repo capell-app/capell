@@ -13,6 +13,8 @@ return [
     'frontend_settings_migrations_failed' => 'Frontend settings migrations failed.',
     'of' => 'of',
     'pagination_info' => 'Showing :from to :to of :total results',
+    'past_last_page' => 'This list has no page :page, so please start again on :link.',
+    'first_page_link' => 'the first page',
     'result_found' => 'result',
     'results_found' => 'results',
     'result_range' => ':from to :to',

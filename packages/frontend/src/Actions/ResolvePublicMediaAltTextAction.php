@@ -15,8 +15,14 @@ final class ResolvePublicMediaAltTextAction
     use AsFake;
     use AsObject;
 
-    public function handle(MediaContract $media): string
+    /**
+     * The picture's own text wins, and a picture marked as decoration stays empty. The fallback, such as the heading
+     * beside the picture, is for one that has no text of its own.
+     */
+    public function handle(MediaContract $media, ?string $fallback = null): string
     {
-        return ($media instanceof Media ? $media->getAltText(Frontend::language()) : null) ?? $media->getName();
+        $ownText = $media instanceof Media ? $media->getAltText(Frontend::language()) : null;
+
+        return $ownText ?? $fallback ?? $media->getName();
     }
 }

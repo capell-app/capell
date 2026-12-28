@@ -3,6 +3,11 @@
         $detail = $this->detail();
     @endphp
 
+    <div
+        class="hidden"
+        wire:connect-marketplace.window="continueMarketplaceAccount"
+    ></div>
+
     @if ($this->detailLoadError !== null)
         <x-filament::section>
             <x-slot name="heading">
