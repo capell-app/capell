@@ -26,7 +26,7 @@ it('keeps the formatting a heading may have', function (string $html): void {
     'umlauts and signs' => 'Größe &amp; Maß &lt;50%',
 ]);
 
-it('lets nothing through that could run, load, link or restyle', function (string $html, string $words): void {
+it('lets nothing through that could run, load, link or restyle', function (string $html, string ...$words): void {
     $clean = (string) PageHeading::clean($html);
 
     // Every tag that is left is one of the allowed ones, bare, or a span with one of the two classes.
@@ -34,7 +34,7 @@ it('lets nothing through that could run, load, link or restyle', function (strin
 
     expect($rest)->not->toContain('<')
         ->and($rest)->not->toContain('>')
-        ->and(html_entity_decode(strip_tags($clean)))->toBe($words)
+        ->and(html_entity_decode(strip_tags($clean)))->toBeIn($words)
         ->and(PageHeading::clean($clean) ?? '')->toBe($clean);
 })->with([
     'script' => ['Hi<script>alert(1)</script>', 'Hi'],
@@ -56,10 +56,11 @@ it('lets nothing through that could run, load, link or restyle', function (strin
     'math' => ['Hi<math><mtext><img src=x onerror=alert(1)></mtext></math>', 'Hi'],
     'iframe, object and form' => ['Hi<iframe srcdoc="<script>1</script>"></iframe><object data=x></object><form action=/x><input></form>', 'Hi'],
     'heading closed early' => ['Hi</h1><h1 onclick=alert(1)>there', 'Hithere'],
-    'comment' => ['Hi<!--><img src=x onerror=alert(1)>-->', 'Hi'],
+    // PHP's HTML parser reads these two differently from version to version; what is left are words either way.
+    'comment' => ['Hi<!--><img src=x onerror=alert(1)>-->', 'Hi', 'Hi-->'],
+    'an open tag at the end' => ['Hi <em', 'Hi', 'Hi '],
     'processing instruction' => ['Hi<?php echo 1; ?>there', 'Hithere'],
     'unclosed and wrongly nested tags' => ['<em><strong>Hi</em> there', 'Hi there'],
-    'an open tag at the end' => ['Hi <em', 'Hi '],
     'escaped markup stays words' => ['&lt;script&gt;alert(1)&lt;/script&gt;', '<script>alert(1)</script>'],
     'noscript' => ['Hi<noscript><p title="</noscript><img src=x onerror=alert(1)>">', 'Hi'],
     'custom element' => ['<x-foo onclick=alert(1)>Hi</x-foo>', 'Hi'],
