@@ -148,3 +148,23 @@ it('omits x-default when the default language has no page url', function (): voi
         ->not->toContain('x-default')
         ->toHaveCount(2);
 });
+
+it('gives a copy the language links of the page chosen as its main version, and its own once that page closes', function (): void {
+    $languages = Language::factory()->count(2)->create();
+    [$site, $copy, $layout, $theme, $default] = hreflangFixture($languages);
+    $main = Page::factory()->site($site)->layout($layout)->withTranslations($languages, ['title' => 'Main page'])->published()->createOne();
+    $copy->update(['meta' => ['canonical_pageable_type' => $main->getMorphClass(), 'canonical_pageable_id' => $main->id]]);
+
+    $links = function () use ($copy, $site, $layout, $theme, $default): array {
+        $served = $copy->fresh(['canonicalPage.pageUrls.language', 'canonicalPage.pageUrls.siteDomain', 'canonicalPage.translations', 'canonicalPage.blueprint']);
+
+        return array_column(headAlternates(renderHreflangHead($site, $served, $layout, $theme, $default)), 'href');
+    };
+    $addressesOf = static fn (Page $page): array => $page->pageUrls()->with('siteDomain')->get()->map(fn (PageUrl $url): string => $url->full_url)->all();
+
+    expect(array_unique($links()))->toEqualCanonicalizing($addressesOf($main));
+
+    $main->update(['visible_from' => now()->addYears(100)]);
+
+    expect(array_unique($links()))->toEqualCanonicalizing($addressesOf($copy));
+});

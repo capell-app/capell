@@ -153,8 +153,14 @@ final class BuildPublicHeadDataAction
         $robots = ResolvePageRobotsDirectivesAction::run($page, $language);
         $alternates = [];
         $defaultAlternateUrl = null;
-        $translatedLanguageIds = $page instanceof Model && $page->relationLoaded('translations')
-            ? $page->translations->pluck('language_id')->all()
+        // A page that names another as its main version leaves the language links to that page.
+        $configuredCanonicalUrl = $stringValue(data_get($pageMeta, 'canonical_url'));
+        $mainPage = $page instanceof Pageable && $language instanceof Language && trim($configuredCanonicalUrl ?? '') === ''
+            ? ResolveCanonicalPageAction::run($page, $language) ?? $page
+            : $page;
+        $pageUrls = $mainPage instanceof Model && $mainPage->relationLoaded('pageUrls') ? $mainPage->getRelation('pageUrls') : $pageUrls;
+        $translatedLanguageIds = $mainPage instanceof Model && $mainPage->relationLoaded('translations')
+            ? $mainPage->translations->pluck('language_id')->all()
             : [];
         foreach ($pageUrls instanceof EloquentCollection ? $pageUrls : [] as $url) {
             if (! $url instanceof PageUrl) {
