@@ -4,31 +4,27 @@ declare(strict_types=1);
 
 use Capell\Core\Actions\GenerateThemeImageAction;
 use Capell\Core\Actions\InvalidateGeneratedThemeImageAction;
-use Capell\Core\Enums\CacheEnum;
 use Capell\Core\Events\ThemeColorsUpdated;
 use Capell\Core\Models\Theme;
 use Capell\Core\Support\CapellCoreHelper;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 
-it('flushes theme-related caches on save/delete/restore', function (): void {
-    $theme = Theme::factory()->createOne(['name' => 'Theme1']);
+it('answers again whether there is a default theme once a theme is saved, deleted or restored', function (): void {
+    $theme = Theme::factory()->createOne(['default' => false]);
 
-    Cache::driver('array')->forever(CacheEnum::HasFoundationTheme->value, true);
-    Cache::driver('array')->forever(CacheEnum::Site->value . '-default-fallback', true);
-    $modelRelKey = CacheEnum::RelationExists->value . '-' . Theme::class . '-' . $theme->id . '-assets';
-    Cache::driver('array')->forever($modelRelKey, true);
+    expect(CapellCoreHelper::hasFoundationTheme())->toBeFalse();
 
-    CapellCoreHelper::relationExists($theme, 'assets');
+    $theme->update(['default' => true]);
+    expect(CapellCoreHelper::hasFoundationTheme())->toBeTrue();
 
     $theme->delete();
+    expect(CapellCoreHelper::hasFoundationTheme())->toBeFalse();
 
-    $registryAfter = Cache::driver('array')->get('capell-core-cache-keys', []);
-
-    expect($registryAfter)->not()->toContain(CacheEnum::HasFoundationTheme->value);
+    $theme->restore();
+    expect(CapellCoreHelper::hasFoundationTheme())->toBeTrue();
 });
 
 it('dispatches ThemeColorsUpdated when a new theme is created with colors', function (): void {

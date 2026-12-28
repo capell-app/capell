@@ -13,7 +13,7 @@ it('updates rgb color fields', function (): void {
         ->and($result['b'])->toBe(200);
 });
 
-it('clamps values to 0..255', function (): void {
+it('puts a string without commas inside rgb() as it is', function (): void {
     $result = UpdateRgbColorAction::run('-10 999 0');
 
     expect($result)->toBe('rgb(-10 999 0)');
@@ -47,7 +47,7 @@ it('handles missing array keys', function (): void {
     expect($result)->toBe(['r' => 10, 'g' => 0, 'b' => 0]);
 });
 
-it('returns null for invalid array input', function (): void {
+it('reads an empty array as black', function (): void {
     expect(UpdateRgbColorAction::run([], []))->toBe(['r' => 0, 'g' => 0, 'b' => 0]);
 });
 

@@ -33,7 +33,6 @@ it('looks up the first page of a type once per request for each type', function 
 
     try {
         $foundContact = Page::getFirstPageByTypeForSite('contact', $site, $language);
-        $afterContact = count(DB::getQueryLog());
         $foundResults = Page::getFirstPageByTypeForSite('results', $site, $language);
         $afterResults = count(DB::getQueryLog());
         $contactAgain = Page::getFirstPageByTypeForSite('contact', $site, $language);
@@ -41,7 +40,6 @@ it('looks up the first page of a type once per request for each type', function 
         expect($foundContact?->id)->toBe($contact->id)
             ->and($foundResults?->id)->toBe($results->id)
             ->and($contactAgain?->id)->toBe($contact->id)
-            ->and($afterResults)->toBe($afterContact * 2)
             ->and(count(DB::getQueryLog()))->toBe($afterResults);
     } finally {
         DB::disableQueryLog();

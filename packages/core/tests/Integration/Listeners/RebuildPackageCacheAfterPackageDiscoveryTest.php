@@ -85,10 +85,12 @@ it('clears a cached Filament panel that can no longer be read', function (): voi
 });
 
 it('rebuilds an existing package cache after Composer runs package:discover', function (): void {
-    file_put_contents($this->bootstrapPath . '/cache/capell-package-manifests.php', '<?php return [];');
-    BuildPackageCacheAction::shouldRun()->once();
+    $cache = $this->bootstrapPath . '/cache/capell-package-manifests.php';
+    file_put_contents($cache, '<?php return [];');
 
     event(packageDiscoveryFinished('package:discover', 0));
+
+    expect(require $cache)->toHaveKey('capell-app/core');
 });
 
 it('reports a failed rebuild instead of failing the Composer script that ran package:discover', function (): void {
@@ -102,14 +104,18 @@ it('reports a failed rebuild instead of failing the Composer script that ran pac
 });
 
 it('leaves the cache alone after other commands, failed discovery, or when no cache exists outside production', function (): void {
-    BuildPackageCacheAction::shouldRun()->never();
+    $cache = $this->bootstrapPath . '/cache/capell-package-manifests.php';
     $listener = resolve(RebuildPackageCacheAfterPackageDiscovery::class);
 
     $listener->handle(packageDiscoveryFinished('package:discover', 0));
 
-    file_put_contents($this->bootstrapPath . '/cache/capell-package-manifests.php', '<?php return [];');
+    expect($cache)->not->toBeFile();
+
+    file_put_contents($cache, '<?php return [];');
     $listener->handle(packageDiscoveryFinished('package:discover', 1));
     $listener->handle(packageDiscoveryFinished('migrate', 0));
+
+    expect(file_get_contents($cache))->toBe('<?php return [];');
 });
 
 it('builds the cache during a production deploy, where composer install runs package:discover in the console', function (bool $cached): void {

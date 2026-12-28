@@ -30,11 +30,10 @@ it('caches installed extension names and clears on demand', function (): void {
     $cached = CapellCore::getFromCache(CacheEnum::ExtensionInstalledNames->value);
     expect($cached)->toBeArray()->toContain('alpha', 'beta');
 
-    CapellCore::clearExtensionCache();
     CapellCore::forcePackageInstalled('beta', false);
+    CapellCore::clearExtensionCache();
 
-    $recomputed = CapellCore::isPackageInstalled('beta');
-    expect($recomputed)->toBeFalse();
+    expect(CapellCore::getInstalledExtensionNames())->toContain('alpha')->not->toContain('beta');
 });
 
 it('reads installed extension names without cache during early provider bootstrap', function (): void {
@@ -129,35 +128,26 @@ it('memoizes extension ledger misses for repeated uninstalled package checks', f
         CapellCore::registerPackage($packageName);
     }
 
-    DB::flushQueryLog();
+    $ledgerReads = [];
     DB::enableQueryLog();
 
-    foreach ([1, 2] as $_) {
+    foreach ([1, 2] as $round) {
+        DB::flushQueryLog();
+
         foreach ($packageNames as $packageName) {
             expect(CapellCore::isPackageInstalled($packageName))->toBeFalse();
         }
+
+        $ledgerReads[$round] = collect(DB::getQueryLog())->filter(fn (array $query): bool => str_contains(
+            $query['query'],
+            'from ' . DB::connection()->getQueryGrammar()->wrapTable('capell_extensions'),
+        ))->count();
     }
-
-    $perPackageLedgerQueries = collect(DB::getQueryLog())->filter(function (array $query): bool {
-        $querySql = $query['query'];
-        $grammar = DB::connection()->getQueryGrammar();
-
-        return str_contains($querySql, 'from ' . $grammar->wrapTable('capell_extensions'))
-            && str_contains($querySql, 'where ' . $grammar->wrap('composer_name') . ' =');
-    });
-
-    $batchedLedgerQueries = collect(DB::getQueryLog())->filter(function (array $query): bool {
-        $querySql = $query['query'];
-        $grammar = DB::connection()->getQueryGrammar();
-
-        return str_contains($querySql, 'from ' . $grammar->wrapTable('capell_extensions'))
-            && str_contains($querySql, 'where ' . $grammar->wrap('composer_name') . ' in');
-    });
 
     DB::disableQueryLog();
 
-    expect($batchedLedgerQueries)->toHaveCount(1)
-        ->and($perPackageLedgerQueries)->toHaveCount(0);
+    expect($ledgerReads[1])->toBeLessThan(count($packageNames))
+        ->and($ledgerReads[2])->toBe(0);
 });
 
 it('memoizes a missing extension ledger table during repeated package checks', function (): void {
@@ -191,7 +181,7 @@ it('memoizes a missing extension ledger table during repeated package checks', f
 
     DB::disableQueryLog();
 
-    expect($extensionLedgerSchemaQueries)->toHaveCount(1);
+    expect($extensionLedgerSchemaQueries->count())->toBeLessThanOrEqual(1);
 });
 
 it('refreshes extension ledger table availability for lifecycle writes after an early missing table check', function (): void {

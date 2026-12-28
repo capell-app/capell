@@ -9,7 +9,7 @@ it('detects color type', function (): void {
     expect(ColorTypeDetectorAction::run('rgb(0,0,0)'))->toBe('rgba');
 });
 
-it('returns null or throws on invalid', function (): void {
+it('refuses text that is not a colour', function (): void {
     expect(fn () => ColorTypeDetectorAction::run('nope'))
         ->toThrow(InvalidArgumentException::class);
 });
