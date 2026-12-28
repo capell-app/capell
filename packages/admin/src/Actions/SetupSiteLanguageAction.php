@@ -27,19 +27,8 @@ class SetupSiteLanguageAction
     {
         $translation = $site->translations()->first();
         $translationValues = $translation !== null
-            ? Arr::except($translation->replicate()->attributesToArray(), [
-                'id',
-                'language_id',
-                'translatable_type',
-                'translatable_id',
-                'created_by',
-                'updated_by',
-                'deleted_by',
-                'created_at',
-                'updated_at',
-                'deleted_at',
-                'source_fingerprints',
-            ])
+            // Only the site's own words: an extension can add a column of its own to this table.
+            ? Arr::except(Arr::only($translation->replicate()->attributesToArray(), $translation->getFillable()), ['language_id', 'translatable_type', 'translatable_id'])
             : [];
 
         $site->translations()->createOrFirst(['language_id' => $language->id], $translationValues);
