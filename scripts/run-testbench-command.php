@@ -59,6 +59,11 @@ if (in_array($command, ['list', 'optimize'], true)) {
     }
 }
 
+// Testbench copies its .env.example, with an address of its own, into the shared skeleton and can
+// leave it there, where later commands and test runs would start from it.
+$skeletonEnvironment = $root . '/vendor/orchestra/testbench-core/laravel/.env';
+$hadSkeletonEnvironment = is_file($skeletonEnvironment);
+
 $process = new Process(
     [PHP_BINARY, $root . '/vendor/bin/testbench', ...$arguments],
     $root,
@@ -66,9 +71,16 @@ $process = new Process(
 );
 $process->setTimeout(null);
 
-$exitCode = $process->run(static function (string $type, string $buffer): void {
-    fwrite($type === Process::ERR ? STDERR : STDOUT, $buffer);
-});
+try {
+    $exitCode = $process->run(static function (string $type, string $buffer): void {
+        fwrite($type === Process::ERR ? STDERR : STDOUT, $buffer);
+    });
+} finally {
+    if (! $hadSkeletonEnvironment && is_file($skeletonEnvironment)) {
+        // Another command may take it away at the same moment.
+        @unlink($skeletonEnvironment);
+    }
+}
 
 if ($exitCode !== 0) {
     throw new RuntimeException(sprintf(

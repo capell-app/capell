@@ -75,6 +75,28 @@ it('copies vendor and public storage when links cannot be created', function ():
     }
 });
 
+it('starts every test process without the address another command left in the shared skeleton', function (): void {
+    $root = sys_get_temp_dir() . '/capell-skeleton-env-' . bin2hex(random_bytes(8));
+    $filesystem = new Filesystem;
+    $filesystem->ensureDirectoryExists($root . '/source');
+    $filesystem->ensureDirectoryExists($root . '/vendor');
+    foreach (['.env', '.env.backup', '.env_test_3', '.env.example'] as $file) {
+        file_put_contents($root . '/source/' . $file, "APP_URL=http://left-behind.test\n");
+    }
+
+    try {
+        new ReflectionMethod(IsolatedTestbenchSkeleton::class, 'prepare')
+            ->invoke(null, $root . '/source', $root . '/target', null, $root . '/vendor');
+
+        expect(file_exists($root . '/target/.env'))->toBeFalse()
+            ->and(file_exists($root . '/target/.env.backup'))->toBeFalse()
+            ->and(file_exists($root . '/target/.env_test_3'))->toBeFalse()
+            ->and(file_exists($root . '/target/.env.example'))->toBeTrue();
+    } finally {
+        $filesystem->deleteDirectory($root);
+    }
+});
+
 it('names the skeleton after the run-unique Paratest token and falls back to the worker token', function (string|false $uniqueToken, string $expected): void {
     $root = sys_get_temp_dir() . '/capell-skeleton-test-' . bin2hex(random_bytes(8));
     $checkout = dirname(__DIR__, 3);
