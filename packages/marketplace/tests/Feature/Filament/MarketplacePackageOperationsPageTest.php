@@ -15,7 +15,7 @@ use Capell\Marketplace\Filament\Support\MarketplaceErrorPresenter;
 use Capell\Marketplace\Models\MarketplaceInstallAttempt;
 use Capell\Tests\Support\ClipboardScriptRunner;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
-use Filament\Actions\Action;
+use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\Log;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
@@ -84,23 +84,19 @@ it('uses extension breadcrumbs and header actions with filament table search for
         'completed_at' => now(),
     ]);
 
-    $page = resolve(MarketplacePackageOperationsPage::class);
-    $headerActions = collect((fn (): array => $this->getHeaderActions())->call($page));
-
-    expect($page->getBreadcrumbs())->toBe([
+    expect(resolve(MarketplacePackageOperationsPage::class)->getBreadcrumbs())->toBe([
         ExtensionsPage::getUrl() => __('capell-marketplace::marketplace.operations.extensions'),
         MarketplacePage::getUrl() => MarketplacePage::getNavigationLabel(),
         MarketplacePackageOperationsPage::getNavigationLabel(),
-    ])
-        ->and($headerActions)
-        ->toHaveCount(2)
-        ->each->toBeInstanceOf(Action::class)
-        ->and($headerActions->map(fn (Action $action): string => filamentText($action->getLabel()))->all())->toBe([
-            __('capell-marketplace::marketplace.operations.extensions'),
-            MarketplacePage::getNavigationLabel(),
-        ]);
+    ]);
 
     Livewire::test(MarketplacePackageOperationsPage::class)
+        ->assertActionVisible('extensions')
+        ->assertActionHasLabel('extensions', __('capell-marketplace::marketplace.operations.extensions'))
+        ->assertActionHasUrl('extensions', ExtensionsPage::getUrl())
+        ->assertActionVisible('marketplace')
+        ->assertActionHasLabel('marketplace', MarketplacePage::getNavigationLabel())
+        ->assertActionHasUrl('marketplace', MarketplacePage::getUrl())
         ->set('activeTab', 'failed')
         ->assertCanSeeTableRecords([$seoAttempt, $formsAttempt])
         ->searchTable('seo-suite')
@@ -148,18 +144,25 @@ it('copies the diagnostics on a plain-HTTP host, where the browser has no Clipbo
 });
 
 it('does not log raw operator exception details', function (): void {
-    Log::shouldReceive('warning')
-        ->once()
-        ->with('capell-marketplace: operator action failed', Mockery::on(fn (array $context): bool => $context['extension_slug'] === 'seo-suite'
-                && $context['exception_class'] === RuntimeException::class
-                && ! str_contains(json_encode($context, JSON_THROW_ON_ERROR), 'provider-secret')));
+    $logged = [];
+    Log::listen(function (MessageLogged $entry) use (&$logged): void {
+        $logged[] = ['message' => $entry->message, 'context' => $entry->context];
+    });
 
-    MarketplaceErrorPresenter::notification(
+    $notification = MarketplaceErrorPresenter::notification(
         'Marketplace failed',
         new RuntimeException('Bearer provider-secret'),
         ['extension_slug' => 'seo-suite'],
     );
 
+    // The operator and the log both learn which action failed, never what the provider answered.
+    expect($logged)->toHaveCount(1)
+        ->and($logged[0]['context'])->toMatchArray([
+            'extension_slug' => 'seo-suite',
+            'exception_class' => RuntimeException::class,
+        ])
+        ->and(serialize($logged))->not->toContain('provider-secret')
+        ->and(json_encode($notification->toArray(), JSON_THROW_ON_ERROR))->not->toContain('provider-secret');
 });
 
 it('registers marketplace navigation and resolves translated operation labels', function (): void {

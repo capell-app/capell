@@ -47,11 +47,14 @@ it('keeps the foundation publication and workflow contribution contracts availab
 });
 
 it('documents the publishing studio ownership boundary', function (): void {
-    $documentation = file_get_contents(dirname(__DIR__, 2) . '/docs/development/package-boundaries.md');
+    $documentation = (string) file_get_contents(dirname(__DIR__, 2) . '/docs/development/package-boundaries.md');
 
-    expect($documentation)->toContain(
-        'Publishing Studio owns the advanced collaboration implementation.',
-        'records and decisions, reviewer assignments, release workspaces, field comments,',
+    // Line breaks in the guide are only formatting.
+    expect(preg_replace('/\s+/', ' ', $documentation))->toContain(
+        '`capell-app/publishing-studio`',
+        'reviewer assignments',
+        'release workspaces',
+        'field comments',
         'must not replace the foundation state machine',
     );
 });

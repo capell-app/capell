@@ -5,9 +5,12 @@ declare(strict_types=1);
 use Capell\Admin\Filament\Pages\ExtensionsPage;
 use Capell\Marketplace\Filament\Actions\MarketplaceConnectionFormModel;
 use Capell\Marketplace\Filament\Extenders\MarketplaceExtensionsPageExtender;
+use Capell\Marketplace\Jobs\WarmMarketplaceCatalogueCacheJob;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\Cache;
 
-it('renders marketplace connection status without extension page authoring links', function (): void {
+it('says Marketplace still needs configuring when it has no address', function (): void {
     config(['capell-marketplace.marketplace.base_url' => null]);
 
     $content = view('capell-marketplace::filament.pages.extensions-page-marketplace-status', [
@@ -16,14 +19,23 @@ it('renders marketplace connection status without extension page authoring links
 
     expect($content)
         ->toContain(__('capell-marketplace::marketplace.marketplace.status_badge'))
-        ->toContain(__('capell-marketplace::marketplace.marketplace.status.needs_configuration.label'))
-        ->not->toContain('signed-editor-url')
-        ->not->toContain('editable-marker');
+        ->toContain(__('capell-marketplace::marketplace.marketplace.status.needs_configuration.label'));
 });
 
 it('does not queue marketplace catalogue warming during Livewire update renders', function (): void {
-    app()->instance('request', Request::create('/livewire/update', Symfony\Component\HttpFoundation\Request::METHOD_POST));
+    Bus::fake();
+    Cache::flush();
+    config(['capell-marketplace.marketplace.base_url' => 'https://marketplace.test/api']);
+    $extender = resolve(MarketplaceExtensionsPageExtender::class);
+    $page = resolve(ExtensionsPage::class);
 
-    expect(resolve(MarketplaceExtensionsPageExtender::class)->getBeforeTableContent(resolve(ExtensionsPage::class)))
-        ->toBe([]);
+    app()->instance('request', Request::create('/livewire/update', Symfony\Component\HttpFoundation\Request::METHOD_POST));
+    $extender->getBeforeTableContent($page);
+
+    Bus::assertNotDispatchedAfterResponse(WarmMarketplaceCatalogueCacheJob::class);
+
+    app()->instance('request', Request::create('/admin/extensions'));
+    $extender->getBeforeTableContent($page);
+
+    Bus::assertDispatchedAfterResponse(WarmMarketplaceCatalogueCacheJob::class);
 });

@@ -2,6 +2,13 @@
 
 declare(strict_types=1);
 
+use Capell\Core\Models\Blueprint;
+use Capell\Core\Models\Language;
+use Capell\Core\Models\Layout;
+use Capell\Core\Models\Page;
+use Capell\Core\Models\Site;
+use Capell\Core\Models\SiteDomain;
+use Capell\Core\Models\Theme;
 use Capell\Core\Support\Cache\CacheDependencyRegistry;
 use Capell\Core\Support\Cache\CapellCacheManager;
 use Capell\Frontend\Data\CacheInvalidationRule;
@@ -68,10 +75,11 @@ it('keeps a declared pattern retired in a later request that only reads the cach
     expect($bootProcess()->getFromCache('scheduled-entry-card-7'))->toBeNull();
 });
 
-it('names only models of Core that exist, and the menu of the Navigation package by its own name', function (): void {
-    $named = array_keys(new ReflectionClassConstant(CacheInvalidationDependencyRegistry::class, 'BUILT_IN_DEPENDENCIES')->getValue());
-    $core = array_values(array_filter($named, static fn (string $model): bool => str_starts_with($model, 'Capell\\Core\\')));
+it('knows what to clear when a Core model changes', function (string $model): void {
+    expect(class_exists($model))->toBeTrue()
+        ->and(resolve(CacheInvalidationRegistry::class)->planForModel($model)->rules)->not->toBeEmpty();
+})->with([Site::class, SiteDomain::class, Language::class, Layout::class, Page::class, Theme::class, Blueprint::class]);
 
-    expect(array_values(array_filter($core, class_exists(...))))->toBe($core)
-        ->and(array_values(array_diff($named, $core)))->toBe(['Capell\\Navigation\\Models\\Navigation']);
+it('knows the menu of the Navigation package by its own name', function (): void {
+    expect(resolve(CacheInvalidationDependencyRegistry::class)->patternsFor('Capell\\Navigation\\Models\\Navigation'))->toContain('navigation-*');
 });

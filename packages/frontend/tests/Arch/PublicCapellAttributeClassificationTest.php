@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Capell\Frontend\Support\Security\PublicHtmlSafetyInspector;
+
 /**
  * Single source of truth for `data-capell-*` attribute safety.
  *
@@ -42,7 +44,7 @@ it('classifies every emitted data-capell-* attribute as public-safe or authoring
     expect($unclassified)->toBe(
         [],
         'Found unclassified data-capell-* attribute(s). Add each to the public-safe '
-        . 'families in PublicHtmlSafetyInspector (if anonymous-safe) or to '
+        . 'attributes in PublicOutputLeakPolicy (if anonymous-safe) or to '
         . 'knownAuthoringCapellAttributes() (if admin-only): ' . implode(', ', $unclassified),
     );
 });
@@ -55,45 +57,10 @@ it('treats known authoring data-capell attributes as NOT public-safe', function 
     }
 });
 
-/**
- * Public-safe `data-capell-*` families. KEEP IN SYNC with
- * PublicHtmlSafetyInspector::ALLOWED_CAPELL_RUNTIME_ATTRIBUTE_PREFIXES and
- * ::ALLOWED_CAPELL_RUNTIME_ATTRIBUTES.
- */
+/** Whether a public page may carry the attribute, as the scan of every rendered page decides it. */
 function isPublicSafeCapellAttribute(string $attribute): bool
 {
-    $exact = [
-        'data-capell-interaction',
-        'data-capell-cookie',
-        'data-capell-origin-cookie',
-        'data-capell-page-language',
-        'data-capell-agent-schema',
-        'data-capell-agent-tools',
-        'data-capell-stylesheet-recovery',
-        'data-capell-stylesheet-fallback',
-        'data-capell-stylesheet-recovery-runtime',
-        'data-capell-stylesheet-fallback-active',
-        // Names the consent purpose a gated script or frame waits for.
-        'data-capell-consent',
-        // Marks the notice the privacy runtime shows while a frame waits for consent.
-        'data-capell-consent-placeholder',
-        // A site author's click label, a slug the activity beacon sends in place of link text.
-        'data-capell-track',
-    ];
-
-    if (in_array($attribute, $exact, true)) {
-        return true;
-    }
-
-    $families = [
-        'data-capell-widget-',
-        'data-capell-interaction-',
-        'data-capell-theme-',
-        'data-capell-insights-',
-        'data-capell-language-',
-    ];
-
-    return array_any($families, fn (string $prefix): bool => str_starts_with($attribute, $prefix));
+    return ! new PublicHtmlSafetyInspector()->containsAuthoringSurface(sprintf('<div %s="hero"></div>', $attribute));
 }
 
 /**

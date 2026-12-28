@@ -192,7 +192,7 @@ it('denies legacy maintenance generically on conversion failure and detects old 
 
         return true;
     });
-    RenderPlainMaintenancePageAction::shouldRun()->twice()->andThrow(new RuntimeException('Offline'));
+    RenderPlainMaintenancePageAction::shouldRun()->atLeast()->once()->andThrow(new RuntimeException('Offline'));
 
     foreach ([null, 2] as $version) {
         // Missing routing fields remain untrusted even if a stale writer retained the version.

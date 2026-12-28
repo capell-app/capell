@@ -93,8 +93,8 @@ it('gives coverage workers a larger memory budget with equivalent test configura
     $main = coverageConfigurationSemantics($root . '/phpunit.xml');
     $coverage = coverageConfigurationSemantics($root . '/phpunit-coverage.xml');
 
-    expect($main['memory_limit'])->toBe('2G')
-        ->and($coverage['memory_limit'])->toBe('8G')
+    expect(ini_parse_quantity($main['memory_limit']))->toBeGreaterThan(0)
+        ->and(ini_parse_quantity($coverage['memory_limit']))->toBeGreaterThan(ini_parse_quantity($main['memory_limit']))
         ->and($coverage['configuration'])->toEqual($main['configuration']);
 
     // PHPUnit overrides CLI limits; competing declarations misrepresent worker budgets.
@@ -128,7 +128,7 @@ it('profiles tests using the repository worker configuration', function (): void
         expect($process->getExitCode())->toBe(0);
         $result = json_decode(explode("\n", trim($process->getOutput()))[0], true, flags: JSON_THROW_ON_ERROR);
         expect($result['arguments'])->toBe(['ExampleTest.php', '--configuration=phpunit.xml', '--compact'])
-            ->and($result['memory_limit'])->toBe('2G');
+            ->and($result['memory_limit'])->toBe(coverageConfigurationSemantics(dirname(__DIR__, 2) . '/phpunit.xml')['memory_limit']);
     } finally {
         $fixture->close();
     }

@@ -2,22 +2,49 @@
 
 declare(strict_types=1);
 
+use Capell\Core\Contracts\Themes\ThemePreviewRendererInterface;
 use Capell\Core\Enums\MediaCollectionEnum;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Media;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
+use Capell\Core\Models\Theme;
 use Capell\Core\Models\Translation;
 use Capell\Core\Support\Creator\PageCreator;
-use Capell\Frontend\Actions\RegenerateSiteErrorPagesAction;
+use Capell\Frontend\Contracts\StaticErrorPageStore;
 use Capell\Frontend\Observers\ErrorPageModelInvalidationObserver;
+use Capell\Frontend\Support\Error\ErrorPageFallbackManifestStore;
+use Capell\Frontend\Support\Error\ErrorPageManifestStore;
 use Capell\Frontend\Tests\Support\ParentPageUpdateObserver;
+use Capell\Frontend\Tests\Support\RecordingStaticErrorPageStore;
 use Capell\Frontend\Tests\Support\ThirdPartyErrorPage;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Lorisleiva\Actions\Decorators\JobDecorator;
+use Symfony\Component\HttpFoundation\Response;
+
+beforeEach(function (): void {
+    File::delete(resolve(ErrorPageManifestStore::class)->path());
+    File::delete(resolve(ErrorPageFallbackManifestStore::class)->path());
+
+    $this->storedErrorPages = new RecordingStaticErrorPageStore;
+    app()->instance(StaticErrorPageStore::class, $this->storedErrorPages);
+    app()->instance(ThemePreviewRendererInterface::class, new class implements ThemePreviewRendererInterface
+    {
+        public function render(Theme $theme, Site $site, Page $page, ?Language $language = null, ?SiteDomain $siteDomain = null): Response
+        {
+            return new Response('<h1>Error page of site ' . $site->getKey() . '</h1>');
+        }
+    });
+});
+
+afterEach(function (): void {
+    File::delete(resolve(ErrorPageManifestStore::class)->path());
+    File::delete(resolve(ErrorPageFallbackManifestStore::class)->path());
+});
 
 /**
  * @return array{site: Site, siteDomain: SiteDomain, errorPage: Page}
@@ -35,16 +62,27 @@ function makeErrorPageSite(): array
     return ['site' => $site, 'siteDomain' => $siteDomain, 'errorPage' => $errorPage];
 }
 
-it('dispatches for a site update', function (): void {
+/** @return list<string> the different error pages stored again by the change */
+function errorPagesStoredAgainBy(Closure $change): array
+{
+    $store = resolve(StaticErrorPageStore::class);
+    $store->files = [];
+
+    $change();
+
+    return array_values(array_unique($store->files));
+}
+
+/** @return list<string> */
+function storedErrorPagesOf(Site $site): array
+{
+    return ['<h1>Error page of site ' . $site->getKey() . '</h1>'];
+}
+
+it('stores the error pages again for a site update', function (): void {
     ['site' => $site] = makeErrorPageSite();
 
-    $expectedSiteId = $site->id;
-    RegenerateSiteErrorPagesAction::shouldRun()
-        ->once()
-        ->with($expectedSiteId, false);
-
-    $site->name = 'Renamed site';
-    $site->save();
+    expect(errorPagesStoredAgainBy(fn (): bool => $site->update(['name' => 'Renamed site'])))->toBe(storedErrorPagesOf($site));
 });
 
 it('deduplicates queued regeneration per request without suppressing the next request', function (): void {
@@ -81,132 +119,102 @@ it('deduplicates queued regeneration per request without suppressing the next re
     }
 });
 
-it('dispatches for a site domain update', function (): void {
+it('stores the error pages again for a site domain update', function (): void {
     ['site' => $site, 'siteDomain' => $siteDomain] = makeErrorPageSite();
 
-    RegenerateSiteErrorPagesAction::shouldRun()
-        ->once()
-        ->with($site->id, false);
-
-    $siteDomain->domain = 'changed.test';
-    $siteDomain->save();
+    expect(errorPagesStoredAgainBy(fn (): bool => $siteDomain->update(['domain' => 'changed.test'])))->toBe(storedErrorPagesOf($site))
+        ->and(array_keys($this->storedErrorPages->files))->each->toContain('changed.test');
 });
 
-it('invalidates both owners when a domain is transferred', function (bool $transaction): void {
+it('updates the error pages of both owners when a domain is transferred', function (bool $transaction): void {
     ['site' => $oldSite, 'siteDomain' => $domain] = makeErrorPageSite();
     $newSite = Site::factory()->create();
-    RegenerateSiteErrorPagesAction::shouldRun()->once()->with($oldSite->id, false);
-    RegenerateSiteErrorPagesAction::shouldRun()->once()->with($newSite->id, false);
+    $entries = static fn (Site $site): array => data_get(resolve(ErrorPageManifestStore::class)->read(), 'sites.' . $site->id . '.entries', []);
+    expect($entries($oldSite))->not->toBeEmpty()->and($entries($newSite))->toBeEmpty();
 
-    $transfer = function () use ($domain, $newSite): void {
-        $domain->site_id = $newSite->id;
-        $domain->save();
-    };
-    if ($transaction) {
-        DB::transaction($transfer);
-    } else {
-        $transfer();
-    }
+    $transfer = fn (): bool => $domain->update(['site_id' => $newSite->id]);
+    $stored = errorPagesStoredAgainBy(fn (): bool => $transaction ? DB::transaction($transfer) : $transfer());
+
+    // The old owner no longer answers on the domain, and the new owner does.
+    expect($stored)->toBe(storedErrorPagesOf($newSite))
+        ->and($entries($oldSite))->toBeEmpty()
+        ->and($entries($newSite))->not->toBeEmpty();
 })->with([false, true]);
 
-it('does not regenerate either owner for a rolled back transfer', function (): void {
+it('leaves the error pages of both owners alone for a rolled back transfer', function (): void {
     ['siteDomain' => $domain] = makeErrorPageSite();
     $newSite = Site::factory()->create();
-    RegenerateSiteErrorPagesAction::shouldNotRun();
-    DB::beginTransaction();
-    try {
-        $domain->site_id = $newSite->id;
-        $domain->save();
-    } finally {
-        DB::rollBack();
-    }
+    $manifest = resolve(ErrorPageManifestStore::class)->read();
+
+    $stored = errorPagesStoredAgainBy(function () use ($domain, $newSite): void {
+        DB::beginTransaction();
+        try {
+            $domain->update(['site_id' => $newSite->id]);
+        } finally {
+            DB::rollBack();
+        }
+    });
+
+    expect($stored)->toBe([])
+        ->and(resolve(ErrorPageManifestStore::class)->read())->toBe($manifest);
 });
 
-it('dispatches for an error page update', function (): void {
+it('stores the error pages again for an error page update', function (): void {
     ['site' => $site, 'errorPage' => $errorPage] = makeErrorPageSite();
 
-    RegenerateSiteErrorPagesAction::shouldRun()
-        ->once()
-        ->with($site->id, false);
-
-    $errorPage->name = 'Updated error page';
-    $errorPage->save();
+    expect(errorPagesStoredAgainBy(fn (): bool => $errorPage->update(['name' => 'Updated error page'])))->toBe(storedErrorPagesOf($site));
 });
 
-it('dispatches for an error page update through a third-party page subclass', function (): void {
+it('stores the error pages again for an update through a third-party page subclass', function (): void {
     ['site' => $site, 'errorPage' => $errorPage] = makeErrorPageSite();
     $thirdPartyPage = ThirdPartyErrorPage::query()->findOrFail($errorPage->id);
     ParentPageUpdateObserver::$handled = false;
     Page::observe(ParentPageUpdateObserver::class);
 
-    RegenerateSiteErrorPagesAction::shouldRun()
-        ->once()
-        ->with($site->id, false);
-
-    $thirdPartyPage->name = 'Updated extension error page';
-    $thirdPartyPage->save();
-
-    expect(ParentPageUpdateObserver::$handled)->toBeFalse();
+    expect(errorPagesStoredAgainBy(fn (): bool => $thirdPartyPage->update(['name' => 'Updated extension error page'])))->toBe(storedErrorPagesOf($site))
+        // The subclass really does not reach what listens to the parent class.
+        ->and(ParentPageUpdateObserver::$handled)->toBeFalse();
 });
 
-it('dispatches for a site-level translation update', function (): void {
+it('stores the error pages again for a site-level translation update', function (): void {
     ['site' => $site] = makeErrorPageSite();
 
     $translation = $site->translations()->first();
     throw_unless($translation instanceof Translation, RuntimeException::class, 'Expected a site translation.');
 
-    RegenerateSiteErrorPagesAction::shouldRun()
-        ->once()
-        ->with($site->id, false);
-
-    $translation->title = 'New site title';
-    $translation->save();
+    expect(errorPagesStoredAgainBy(fn (): bool => $translation->update(['title' => 'New site title'])))->toBe(storedErrorPagesOf($site));
 });
 
-it('dispatches for an error page translation update', function (): void {
+it('stores the error pages again for an error page translation update', function (): void {
     ['site' => $site, 'errorPage' => $errorPage] = makeErrorPageSite();
 
     $translation = $errorPage->translations()->first();
     throw_unless($translation instanceof Translation, RuntimeException::class, 'Expected an error page translation.');
 
-    RegenerateSiteErrorPagesAction::shouldRun()
-        ->once()
-        ->with($site->id, false);
-
-    $translation->title = 'New error title';
-    $translation->save();
+    expect(errorPagesStoredAgainBy(fn (): bool => $translation->update(['title' => 'New error title'])))->toBe(storedErrorPagesOf($site));
 });
 
-it('dispatches for a site logo media update', function (): void {
+it('stores the error pages again for a replaced site logo', function (): void {
     ['site' => $site] = makeErrorPageSite();
     $media = Media::factory()
         ->model($site)
         ->collection(MediaCollectionEnum::LogoInverted)
         ->create();
 
-    RegenerateSiteErrorPagesAction::shouldRun()
-        ->once()
-        ->with($site->id, false);
-
-    $media->name = 'Updated logo';
-    $media->save();
+    expect(errorPagesStoredAgainBy(fn (): bool => $media->update(['file_name' => 'replaced-logo.svg'])))->toBe(storedErrorPagesOf($site));
 });
 
-it('dispatches for a deleted site logo media record', function (): void {
+it('stores the error pages again for a deleted site logo', function (): void {
     ['site' => $site] = makeErrorPageSite();
     $media = Media::factory()
         ->model($site)
         ->collection(MediaCollectionEnum::Logo)
         ->create();
 
-    RegenerateSiteErrorPagesAction::shouldRun()
-        ->once()
-        ->with($site->id, false);
-
-    $media->delete();
+    expect(errorPagesStoredAgainBy(fn (): ?bool => $media->delete()))->toBe(storedErrorPagesOf($site));
 });
 
-it('does not dispatch for an unrelated page and its translation', function (): void {
+it('leaves the error pages alone for an unrelated page and its translation', function (): void {
     ['site' => $site] = makeErrorPageSite();
 
     $page = Page::factory()->state(['site_id' => $site->id])->create();
@@ -216,32 +224,22 @@ it('does not dispatch for an unrelated page and its translation', function (): v
         'content' => 'Body',
     ]);
 
-    RegenerateSiteErrorPagesAction::shouldNotRun();
-
-    $page->name = 'Updated regular page';
-    $page->save();
-
-    $translation->title = 'Updated regular title';
-    $translation->save();
+    expect(errorPagesStoredAgainBy(fn (): bool => $page->update(['name' => 'Updated regular page'])))->toBe([])
+        ->and(errorPagesStoredAgainBy(fn (): bool => $translation->update(['title' => 'Updated regular title'])))->toBe([]);
 });
 
-it('does not dispatch for non-logo site media', function (): void {
+it('leaves the error pages alone for site media that is not a logo', function (): void {
     ['site' => $site] = makeErrorPageSite();
     $media = Media::factory()
         ->model($site)
         ->collection(MediaCollectionEnum::Image)
         ->create();
 
-    RegenerateSiteErrorPagesAction::shouldNotRun();
-
-    $media->name = 'Updated image';
-    $media->save();
+    expect(errorPagesStoredAgainBy(fn (): bool => $media->update(['file_name' => 'replaced-image.jpg'])))->toBe([]);
 });
 
-it('does not dispatch for a timestamp-only update', function (): void {
+it('leaves the error pages alone for a timestamp-only update', function (): void {
     ['site' => $site] = makeErrorPageSite();
 
-    RegenerateSiteErrorPagesAction::shouldNotRun();
-
-    $site->touch();
+    expect(errorPagesStoredAgainBy(fn (): bool => $site->touch()))->toBe([]);
 });

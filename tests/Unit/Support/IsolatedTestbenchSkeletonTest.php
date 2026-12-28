@@ -75,18 +75,28 @@ it('copies vendor and public storage when links cannot be created', function ():
     }
 });
 
-it('uses the run-unique Paratest token and falls back to the worker token', function (): void {
-    $originalUniqueToken = getenv('UNIQUE_TEST_TOKEN');
-    $originalTestToken = getenv('TEST_TOKEN');
-    $token = new ReflectionMethod(IsolatedTestbenchSkeleton::class, 'token');
+it('names the skeleton after the run-unique Paratest token and falls back to the worker token', function (string|false $uniqueToken, string $expected): void {
+    $root = sys_get_temp_dir() . '/capell-skeleton-test-' . bin2hex(random_bytes(8));
+    $checkout = dirname(__DIR__, 3);
+    $code = <<<'CODE'
+        require $argv[1] . '/vendor/autoload.php';
+        echo basename(\Capell\Tests\Support\IsolatedTestbenchSkeleton::basePath());
+        CODE;
+    $process = new Process([PHP_BINARY, '-r', $code, $checkout], $checkout, [
+        'CAPELL_TESTBENCH_SKELETON_ROOT' => $root,
+        'TEST_TOKEN' => '11',
+        'UNIQUE_TEST_TOKEN' => $uniqueToken,
+    ]);
+    // Hang ceiling only: a busy host must slow this down, never fail it.
+    $process->setTimeout(300);
     try {
-        putenv('TEST_TOKEN=11');
-        putenv('UNIQUE_TEST_TOKEN=11_run-unique');
-        expect($token->invoke(null))->toBe('11_run-unique');
-        putenv('UNIQUE_TEST_TOKEN');
-        expect($token->invoke(null))->toBe('11');
+        $process->run();
+        expect($process->isSuccessful())->toBeTrue($process->getErrorOutput())
+            ->and($process->getOutput())->toMatch('/(?:^|-)' . $expected . '-[a-f0-9]+$/');
     } finally {
-        putenv($originalUniqueToken === false ? 'UNIQUE_TEST_TOKEN' : 'UNIQUE_TEST_TOKEN=' . $originalUniqueToken);
-        putenv($originalTestToken === false ? 'TEST_TOKEN' : 'TEST_TOKEN=' . $originalTestToken);
+        (new Filesystem)->deleteDirectory($root);
     }
-});
+})->with([
+    'a run-unique token' => ['11_run-unique', '11_run-unique'],
+    'only a worker token' => [false, '11'],
+]);

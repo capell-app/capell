@@ -51,7 +51,7 @@ it('labels only minor and patch Dependabot updates and runs no pull request code
         expect($runs($label['if'], ['steps.metadata.outputs.update-type' => $value]))->toBe($labelled, $type);
     }
 
-    foreach ([['dependabot[bot]', 'dependabot[bot]', true], ['dependabot[bot]', 'howdu', false], ['howdu', 'howdu', false]] as [$author, $actor, $expected]) {
+    foreach ([['dependabot[bot]', 'dependabot[bot]', true], ['dependabot[bot]', 'octocat', false], ['octocat', 'octocat', false]] as [$author, $actor, $expected]) {
         expect($runs($job['if'], ['github.event.pull_request.user.login' => $author, 'github.actor' => $actor]))->toBe($expected);
     }
 });

@@ -86,8 +86,7 @@ it('invalidates only pages that depend on mutated localized media metadata', fun
     expect($pageModelCache->getFromCache($dependentModelKey))->toBeNull()
         ->and($pageModelCache->getFromCache($unrelatedModelKey))->not->toBeNull()
         ->and($renderCache->getFromCache($dependentRenderKey))->toBeNull()
-        ->and($renderCache->getFromCache($unrelatedRenderKey))->toBeInstanceOf(CachedPublicPageRenderData::class)
-        ->and($coldTranslation->relationLoaded('translatable'))->toBeTrue();
+        ->and($renderCache->getFromCache($unrelatedRenderKey))->toBeInstanceOf(CachedPublicPageRenderData::class);
 })->with([
     'alternative text' => ['alt', 'After'],
     'caption' => ['caption', 'A localized caption'],

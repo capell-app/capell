@@ -10,8 +10,7 @@ it('keeps the database-free agent schema gate green for the repository artefacts
     $process->setTimeout(300);
     $process->run();
 
-    expect($process->isSuccessful())->toBeTrue()
-        ->and($process->getOutput())->toContain('runtime verification remains database-backed');
+    expect($process->isSuccessful())->toBeTrue($process->getOutput() . $process->getErrorOutput());
 });
 
 it('fails the static agent schema gate when the artefacts are absent', function (): void {

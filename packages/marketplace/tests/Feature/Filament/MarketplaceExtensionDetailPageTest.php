@@ -742,9 +742,19 @@ it('does not offer the connect account action to a viewer who cannot manage exte
     test()->authenticatedUser()->givePermissionTo(MarketplacePermission::ViewMarketplacePage->value);
 
     config(['capell-marketplace.marketplace.base_url' => 'https://marketplace.test/api']);
-    Http::fake(['https://marketplace.test/api/extensions/seo-suite' => marketplaceDetailResponse()]);
+    Http::fake(['https://marketplace.test/api/extensions/seo-suite' => Http::response([
+        'data' => [
+            'slug' => 'seo-suite',
+            'name' => 'Advanced SEO Suite',
+            'composer_name' => 'capell-app/seo-suite',
+            'kind' => 'plugin',
+            'licence' => ['licence_status' => 'none', 'can_install' => false],
+        ],
+    ])]);
 
     Livewire::test(MarketplaceExtensionDetailPage::class, ['slug' => 'seo-suite'])
         ->assertSuccessful()
+        ->assertSee('Advanced SEO Suite')
+        ->assertActionHidden('connectMarketplaceAccount')
         ->assertDontSeeHtml('data-capell-marketplace-connect-account');
 });

@@ -140,6 +140,6 @@ it('describes --admin-email as using an existing account as it is', function ():
     $installGuide = (string) file_get_contents(dirname(__DIR__, 2) . '/docs/getting-started/install-matrix.md');
 
     expect($installGuide)
-        ->toContain('An existing account with that address is used as it is')
+        ->toMatch('/existing (?:account|one)\b[^.|\n]*\bused as it is/')
         ->not->toContain('`--user=`');
 });

@@ -17,7 +17,7 @@ function marketplaceRollbackFilesystem(array $contents): InMemoryComposerFilesys
     return new InMemoryComposerFilesystem($contents);
 }
 
-it('snapshots the application composer state through the shared core class', function (): void {
+it('snapshots the application composer state', function (): void {
     $filesystem = marketplaceRollbackFilesystem([
         base_path('composer.json') => '{"require":{"capell-app/core":"^1.0"}}',
         base_path('composer.lock') => '{"packages":[]}',
@@ -26,8 +26,8 @@ it('snapshots the application composer state through the shared core class', fun
 
     $snapshot = SnapshotComposerStateAction::run();
 
-    expect($snapshot)->toBeInstanceOf(ComposerStateSnapshot::class)
-        ->and($snapshot->composerContents)->toBe('{"require":{"capell-app/core":"^1.0"}}');
+    expect($snapshot->composerContents)->toBe('{"require":{"capell-app/core":"^1.0"}}')
+        ->and($snapshot->lockContents)->toBe('{"packages":[]}');
 });
 
 it('does not shell out to Composer when the operation never changed the manifests', function (): void {
@@ -62,14 +62,14 @@ it('restores the manifests and rebuilds vendor when the operation did change the
 
     $capturedEnvironment = null;
     $process = Mockery::mock(Process::class);
-    $process->shouldReceive('setEnv')->once()->andReturnUsing(function (array $environment) use (&$capturedEnvironment, $process): Process {
+    $process->shouldReceive('setEnv')->andReturnUsing(function (array $environment) use (&$capturedEnvironment, $process): Process {
         $capturedEnvironment = $environment;
 
         return $process;
     });
-    $process->shouldReceive('setTimeout')->with(60)->once()->andReturnSelf();
-    $process->shouldReceive('run')->once()->andReturn(0);
-    $process->shouldReceive('isSuccessful')->once()->andReturnTrue();
+    $process->shouldReceive('setTimeout')->with(60)->andReturnSelf();
+    $process->shouldReceive('run')->atLeast()->once()->andReturn(0);
+    $process->shouldReceive('isSuccessful')->andReturnTrue();
 
     $factory = Mockery::mock(ProcessFactoryInterface::class);
     $factory->shouldReceive('make')

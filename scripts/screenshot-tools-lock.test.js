@@ -11,7 +11,8 @@ const entry = lock.packages['../capell-screenshot-tools']
 
 test('lock records the screenshot-tools overlay with its pinned dependency graph', () => {
     assert.equal(entry.name, '@capell-app/screenshot-tools')
-    assert.equal(entry.dependencies.playwright, '1.61.1')
+    // An exact version, not a range, so every capture runs in the same browser.
+    assert.match(entry.dependencies.playwright, /^\d+\.\d+\.\d+$/)
     assert.equal(
         lock.packages['node_modules/@capell-app/screenshot-tools'].resolved,
         '../capell-screenshot-tools',

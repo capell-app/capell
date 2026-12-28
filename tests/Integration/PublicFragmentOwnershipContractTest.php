@@ -2,34 +2,40 @@
 
 declare(strict_types=1);
 
-use Capell\Frontend\Contracts\Fragments\PublicFragmentReferenceCodec;
 use Capell\Frontend\Contracts\Fragments\PublicFragmentUrlResolver;
 use Capell\Frontend\Data\Fragments\PublicFragmentReferenceData;
+use Capell\Frontend\Exceptions\PublicFragmentReferenceInvalid;
 use Capell\Frontend\Support\Fragments\PublicFragmentUrlResolverRegistry;
-use Illuminate\Support\Facades\File;
-use PHPUnit\Framework\Assert;
 
-it('exposes only the owner-aware public fragment protocol', function (): void {
-    $legacyContract = implode('', ['Deferred', 'Fragment', 'Reference', 'Builder']);
-    $legacyClass = 'Capell\\Frontend\\Contracts\\' . $legacyContract;
-
-    expect(interface_exists($legacyClass))->toBeFalse()
-        ->and(interface_exists(PublicFragmentReferenceCodec::class))->toBeTrue()
-        ->and(interface_exists(PublicFragmentUrlResolver::class))->toBeTrue()
-        ->and(class_exists(PublicFragmentReferenceData::class))->toBeTrue()
-        ->and(app()->bound(PublicFragmentUrlResolverRegistry::class))->toBeTrue();
-
-    $root = dirname(__DIR__, 2);
-    $paths = [
-        $root . '/packages/frontend/src',
-        $root . '/packages/admin/src',
-        $root . '/docs/frontend',
-        $root . '/docs/performance',
-    ];
-
-    foreach ($paths as $path) {
-        foreach (File::allFiles($path) as $file) {
-            Assert::assertStringNotContainsString($legacyContract, File::get($file->getPathname()), $file->getPathname());
+it('gives a fragment an address only through the package that owns it', function (): void {
+    // As a package does it: bind a resolver and tag it.
+    app()->bind('tests.fragment-owner', static fn (): PublicFragmentUrlResolver => new class implements PublicFragmentUrlResolver
+    {
+        public function owner(): string
+        {
+            return 'owning-package';
         }
-    }
+
+        public function url(PublicFragmentReferenceData $reference): string
+        {
+            return '/_owning-package/' . $reference->contentVersion;
+        }
+    });
+    app()->tag('tests.fragment-owner', PublicFragmentUrlResolver::TAG);
+    app()->forgetScopedInstances();
+
+    $reference = static fn (string $owner): PublicFragmentReferenceData => new PublicFragmentReferenceData(
+        owner: $owner,
+        formatVersion: 1,
+        pageableType: 'page',
+        pageableId: 41,
+        siteId: 7,
+        languageId: 3,
+        contentVersion: 'version-1',
+        ownerContext: [],
+    );
+    $addresses = resolve(PublicFragmentUrlResolverRegistry::class);
+
+    expect($addresses->url($reference('owning-package')))->toBe('/_owning-package/version-1')
+        ->and(fn (): string => $addresses->url($reference('another-package')))->toThrow(PublicFragmentReferenceInvalid::class);
 });

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Capell\Tests\Support\CommandFixture;
 use Symfony\Component\Process\Process;
 
 function runPhpSyntaxFormattingProcess(array $command): Process
@@ -49,13 +50,30 @@ it('keeps parenthesised and PHP 8.4 new-expression method calls parseable throug
     'PHP 8.4 unparenthesised' => ['new ArrayObject()->count()'],
 ]);
 
-it('runs the syntax check on changed PHP files straight after Pint in lint:changed', function (): void {
-    $script = (string) file_get_contents(dirname(__DIR__, 2) . '/scripts/lint-changed.sh');
+it('stops lint:changed when the formatter leaves a changed PHP file that no longer parses', function (string $formatted, bool $parses): void {
+    $fixture = new CommandFixture;
+    foreach (['scripts/lint-changed.sh', 'scripts/check-php-syntax.sh', 'scripts/parallel-workers.php'] as $script) {
+        $fixture->files->copy($script);
+    }
 
-    $pint = strpos($script, '"$PINT_BINARY" --parallel --max-processes=');
-    $syntax = strpos($script, './scripts/check-php-syntax.sh "${PHP_FILES[@]}"');
+    chmod($fixture->files->root . '/scripts/check-php-syntax.sh', 0755);
+    $fixture->files->write('src/Changed.php', "<?php\n\nreturn 1;\n");
+    $fixture->fake('git', 'if (in_array("diff", $argv, true)) { echo "src/Changed.php\n"; }');
+    $fixture->fake('pint', 'file_put_contents("src/Changed.php", ' . var_export("<?php\n\nreturn {$formatted};\n", true) . ');');
 
-    expect($pint)->not->toBeFalse()
-        ->and($syntax)->not->toBeFalse()
-        ->and($syntax)->toBeGreaterThan($pint);
-});
+    try {
+        $process = $fixture->run(['bash', 'scripts/lint-changed.sh'], ['PHP_BINARY' => PHP_BINARY]);
+
+        expect($fixture->calls('pint'))->toHaveCount(1)
+            ->and($process->isSuccessful())->toBe($parses, $process->getOutput() . $process->getErrorOutput());
+
+        if (! $parses) {
+            expect($process->getErrorOutput())->toContain('PHP syntax error after formatting: src/Changed.php');
+        }
+    } finally {
+        $fixture->close();
+    }
+})->with([
+    'a formatted file that parses' => ['(new ArrayObject)->count()', true],
+    'a formatted file that no longer parses' => ['new ArrayObject->count()', false],
+]);

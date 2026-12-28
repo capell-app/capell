@@ -380,9 +380,22 @@ test('reports pending when a framework prevents the submit event', async () => {
     assert.equal(form.submissions, 1)
 })
 
-test('does not expose an invented model-callable interaction API', () => {
-    assert.equal(source.includes('requestUserInteraction'), false)
-    assert.equal(source.includes('autoConfirm'), false)
+test('leaves the confirmation of a form to the person, whatever the model sends', async () => {
+    const form = fixture({ includeForm: true, confirmResult: false })
+    const submit = form.registered[2]
+    const input = { email: 'person@example.test' }
+
+    await assert.rejects(() => submit.execute({ ...input, autoConfirm: true }))
+    assert.equal(form.confirmations.length, 0)
+
+    const result = await submit.execute(input, {
+        autoConfirm: true,
+        requestUserInteraction: async () => true,
+    })
+
+    assert.equal(form.confirmations.length, 1)
+    assert.equal(JSON.parse(result.content[0].text).status, 'pending')
+    assert.equal(form.submissions, 0)
 })
 
 test('registers a later form island and retires its tool when Livewire removes it', async () => {

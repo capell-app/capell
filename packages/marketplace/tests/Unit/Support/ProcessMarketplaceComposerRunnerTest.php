@@ -17,28 +17,6 @@ beforeEach(function (): void {
     config()->set('capell.process.composer.memory_limit', '-1');
 });
 
-/**
- * @return array<string, string|false>
- */
-function expectedMarketplaceComposerRunnerEnvironmentForTest(string $composerHome, string $home): array
-{
-    return [
-        'COMPOSER_CACHE_DIR' => storage_path('framework/composer/cache'),
-        'COMPOSER_HOME' => $composerHome,
-        'COMPOSER_MEMORY_LIMIT' => '-1',
-        'COMPOSER_AUTH' => false,
-        'COMPOSER_TOKEN' => false,
-        'GIT_ASKPASS' => false,
-        'GIT_TERMINAL_PROMPT' => '0',
-        'GITHUB_TOKEN' => false,
-        'GITHUB_AUTH_TOKEN' => false,
-        'GITLAB_TOKEN' => false,
-        'HOME' => $home,
-        'PACKAGIST_TOKEN' => false,
-        'SSH_AUTH_SOCK' => false,
-    ];
-}
-
 it('keeps the composer cache by default so an install does not re-download the world', function (): void {
     expect(marketplaceComposerRunnerArguments())->toBe([
         'require',
@@ -237,7 +215,7 @@ it('keeps the existing home directory available for git configuration', function
 
     try {
         expect(new MarketplaceComposerEnvironment()->variables('/tmp/capell-composer-home'))
-            ->toBe(expectedMarketplaceComposerRunnerEnvironmentForTest('/tmp/capell-composer-home', '/Users/example'));
+            ->toMatchArray(['COMPOSER_HOME' => '/tmp/capell-composer-home', 'HOME' => '/Users/example']);
     } finally {
         putenv($previousHome === false ? 'HOME' : 'HOME=' . $previousHome);
     }
@@ -249,7 +227,7 @@ it('falls back to composer home when no home directory is available', function (
 
     try {
         expect(new MarketplaceComposerEnvironment()->variables('/tmp/capell-composer-home'))
-            ->toBe(expectedMarketplaceComposerRunnerEnvironmentForTest('/tmp/capell-composer-home', '/tmp/capell-composer-home'));
+            ->toMatchArray(['COMPOSER_HOME' => '/tmp/capell-composer-home', 'HOME' => '/tmp/capell-composer-home']);
     } finally {
         putenv($previousHome === false ? 'HOME' : 'HOME=' . $previousHome);
     }

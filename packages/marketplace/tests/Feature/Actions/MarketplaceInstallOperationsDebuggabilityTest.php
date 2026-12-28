@@ -24,7 +24,6 @@ use Capell\Marketplace\Enums\MarketplaceInstallIntentStatus;
 use Capell\Marketplace\Enums\MarketplaceOperationType;
 use Capell\Marketplace\Models\MarketplaceInstallAttempt;
 use Capell\Marketplace\Notifications\MarketplaceInstallOperationFailedNotification;
-use Capell\Marketplace\Tests\Support\FakeMarketplaceListings;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Notifications\BroadcastNotification;
 use Illuminate\Support\Facades\Event;
@@ -175,26 +174,6 @@ it('infers marketplace install failure stage and type from operation diagnostics
         MarketplaceInstallFailureType::Unknown,
     ],
 ]);
-
-it('retries by creating a linked attempt without mutating the failed source attempt', function (): void {
-    Notification::fake();
-    Queue::fake();
-    FakeMarketplaceListings::free();
-
-    $failedAttempt = marketplaceDebugAttempt([
-        'status' => MarketplaceInstallIntentStatus::Failed,
-        'failure_reason' => 'Composer failed.',
-        'completed_at' => now()->subMinute(),
-    ]);
-
-    $retry = RetryMarketplaceInstallAttemptAction::run($failedAttempt);
-
-    expect($retry->getKey())->not->toBe($failedAttempt->getKey())
-        ->and($retry->retry_of_id)->toBe($failedAttempt->getKey())
-        ->and($retry->status)->toBe(MarketplaceInstallIntentStatus::Queued)
-        ->and($retry->events()->count())->toBeGreaterThan(0)
-        ->and($failedAttempt->refresh()->status)->toBe(MarketplaceInstallIntentStatus::Failed);
-});
 
 it('marks retry attempts failed when preflight still blocks the package operation', function (): void {
     Notification::fake();

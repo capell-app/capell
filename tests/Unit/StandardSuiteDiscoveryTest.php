@@ -107,7 +107,13 @@ final class StandardSuiteDiscoveryTest extends TestCase
             }
         }
 
-        $this->assertSame(['packages/frontend/tests/MariaDB/NotFoundActivityCollationTest.php', $proof, 'packages/admin/tests/MariaDB/EditorScratchDraftConcurrencyTest.php', 'packages/core/tests/MariaDB/PackageAdmissionConcurrencyTest.php', 'packages/core/tests/MariaDB/StalePermissionPivotPrimaryKeyTest.php', 'packages/core/tests/MariaDB/PageTreeConcurrencyTest.php', 'packages/core/tests/MariaDB/CacheCounterConcurrencyTest.php', 'packages/core/tests/MariaDB/SaveTogetherConcurrencyTest.php', 'packages/admin/tests/MariaDB/SaveSamePageConcurrencyTest.php', 'packages/admin/tests/MariaDB/PageDraftFormConcurrencyTest.php', 'packages/core/tests/MariaDB/AssetAttachmentKeysTest.php'], $declaredFiles);
+        // A proof left out of its own suite would never run, because the standard suites leave it out too.
+        $proofs = array_map(
+            static fn (string $path): string => substr($path, strlen($root) + 1),
+            glob($root . '/packages/*/tests/MariaDB/*Test.php') ?: [],
+        );
+        $this->assertContains($proof, $proofs);
+        $this->assertEqualsCanonicalizing($proofs, $declaredFiles);
     }
 
     private function matchesPath(string $path, string $pattern): bool

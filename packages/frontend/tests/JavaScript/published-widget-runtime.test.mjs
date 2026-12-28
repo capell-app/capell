@@ -11,6 +11,7 @@ for (const artifact of ['source', 'published']) {
             readFileSync(new URL('manifest.json', build)),
         )
         const observers = []
+        const requests = []
         const placeholder = '<span>Loading</span>'
         const documentResponse =
             '<!doctype html><html><body>Error page</body></html>'
@@ -76,11 +77,14 @@ for (const artifact of ['source', 'published']) {
             clearTimeout,
             queueMicrotask,
             console,
-            fetch: async () => ({
-                ok: true,
-                headers: { get: () => 'no-store' },
-                text: async () => documentResponse,
-            }),
+            fetch: async (url) => {
+                requests.push(new URL(url, 'https://capell.test/').pathname)
+                return {
+                    ok: true,
+                    headers: { get: () => 'no-store' },
+                    text: async () => documentResponse,
+                }
+            },
             sessionStorage: {
                 getItem: () => null,
                 setItem() {},
@@ -130,6 +134,8 @@ for (const artifact of ['source', 'published']) {
             )
         }
         await new Promise((resolve) => setImmediate(resolve))
+        // Without the request the placeholder would stay whatever the runtime does with the answer.
+        assert.deepEqual(requests, ['/_capell/fragments/example'])
         assert.equal(fragment.innerHTML, placeholder)
     })
 }

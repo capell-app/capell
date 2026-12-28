@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
+use Capell\Core\Contracts\PublicRenderData;
 use Capell\Core\Data\Rendering\RenderHookContext;
 use Capell\Frontend\Data\MainContentRenderHookData;
-use Capell\Frontend\Data\PublicMainLayoutData;
 use Capell\Frontend\Enums\RenderHookLocation;
 use Capell\Frontend\Support\Render\RenderHookRegistry;
 use Capell\Tests\Fixtures\Models\User;
@@ -13,8 +13,9 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 require_once dirname(__DIR__, 5) . '/tests/Support/FrontendViewFixture.php';
+require_once dirname(__DIR__, 2) . '/Support/PublicOutputReading.php';
 
-it('preserves main layout HTML and slot ownership for each visitor', function (bool $signedIn, bool $hookOwnsSlot): void {
+it('shows the page slot once to each visitor, whoever renders it', function (bool $signedIn, bool $hookOwnsSlot): void {
     if ($signedIn) {
         $visitor = new User(['name' => 'Private visitor']);
         $this->actingAs($visitor);
@@ -46,7 +47,7 @@ it('preserves main layout HTML and slot ownership for each visitor', function (b
 
     $projected = false;
     view()->composer('capell::public.layout-main', function (View $view) use (&$projected): void {
-        expect($view->getData()['renderData'])->toBeInstanceOf(PublicMainLayoutData::class);
+        expect($view->getData()['renderData'])->toBeInstanceOf(PublicRenderData::class);
         $projected = true;
     });
     $connection = DB::connection();
@@ -59,11 +60,7 @@ it('preserves main layout HTML and slot ownership for each visitor', function (b
         $connection->disableQueryLog();
     }
 
-    $base = dirname(__DIR__, 2) . '/Fixtures/stage-three-base-public-views';
-    view()->prependNamespace('capell', $base);
-    view()->getFinder()->flush();
-    expect(view()->getFinder()->find('capell::components.layout.main'))->toStartWith($base . '/');
-    expect($actual)->toBe($render())
+    expect(publicOutputReading($actual)['text'])->toBe(($hookOwnsSlot ? '' : 'Public title Public body ') . 'Public & private <slot> After content')
         ->and(substr_count($actual, 'Public &amp; private &lt;slot&gt;'))->toBe(1)
         ->and($actual)->toContain('<aside>After content</aside>')
         ->and($actual)->not->toContain('Private visitor')

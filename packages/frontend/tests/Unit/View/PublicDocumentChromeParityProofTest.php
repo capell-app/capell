@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 require_once dirname(__DIR__, 5) . '/tests/Support/FrontendViewFixture.php';
+require_once dirname(__DIR__, 2) . '/Support/PublicOutputReading.php';
 
 function documentChromeSite(): Site
 {
@@ -32,7 +33,7 @@ function documentChromeHtml(string $html): string
     return trim((string) preg_replace(['/\s+>/', '/>\s+</', '/\s+/'], ['>', '><', ' '], $html));
 }
 
-it('preserves the frozen document chrome HTML for anonymous and signed-in visitors', function (bool $signedIn, string $template): void {
+it('shows anonymous and signed-in visitors the same body, content and media', function (bool $signedIn, string $template, array $expected, array $classes = []): void {
     if ($signedIn) {
         $visitor = new User(['name' => 'Private visitor']);
         $this->actingAs($visitor);
@@ -59,20 +60,19 @@ it('preserves the frozen document chrome HTML for anonymous and signed-in visito
         $connection->disableQueryLog();
     }
 
-    $base = dirname(__DIR__, 2) . '/Fixtures/stage-four-base-public-views';
-    view()->prependNamespace('capell', $base);
-    view()->getFinder()->flush();
-    expect(view()->getFinder()->find('capell::components.content'))->toStartWith($base . '/');
-    expect($actual)->toBe($render())
+    $reading = publicOutputReading($actual);
+    // A case that says nothing about alternative text leaves it open.
+    expect($reading)->toBe([...publicOutputReading(''), 'alts' => $reading['alts'], ...$expected])
+        ->and(array_filter($classes, static fn (string $class): bool => ! frontendHasClass($actual, $class)))->toBe([])
         ->and($actual)->not->toContain('Private visitor')
         ->and($actual)->not->toContain('data-capell-authoring');
 })->with(['anonymous' => false, 'signed in' => true])->with([
-    'body' => ['<x-capell::app.body :layout="$layout" :language="null" :page-record="$page" :site="null" :theme="$theme" body-class="external">Body slot</x-capell::app.body>'],
-    'content from frontend context' => ['<x-capell::content content="&lt;p&gt;Public content&lt;/p&gt;" title="Public heading" :image="$media" />'],
-    'content with explicit records' => ['<x-capell::content content="&lt;p&gt;Public content&lt;/p&gt;" title="Public heading" heading-style="secondary" :page-record="$page" :layout="$layout" :theme="$theme" divider="below_heading" />'],
-    'content without image' => ['<x-capell::content content="&lt;p&gt;Public content&lt;/p&gt;" heading-size="h2" text-align="center" />'],
-    'content image without title keeps media alt text' => ['<x-capell::content content="&lt;p&gt;Public content&lt;/p&gt;" :title="null" :image="$media" />'],
-    'rounded media' => ['<x-capell::media :media="$media" alt="Public image" />'],
+    'body' => ['<x-capell::app.body :layout="$layout" :language="null" :page-record="$page" :site="null" :theme="$theme" body-class="external">Body slot</x-capell::app.body>', ['text' => 'Body slot'], ['layout-landing', 'layout-extra', 'theme-extra', 'external']],
+    'content from frontend context' => ['<x-capell::content content="&lt;p&gt;Public content&lt;/p&gt;" title="Public heading" :image="$media" />', ['text' => 'Public heading <p>Public content</p>', 'headings' => ['h3 Public heading'], 'images' => ['http://localhost/storage/1/public.jpg'], 'alts' => ['Public heading']]],
+    'content with explicit records' => ['<x-capell::content content="&lt;p&gt;Public content&lt;/p&gt;" title="Public heading" heading-style="secondary" :page-record="$page" :layout="$layout" :theme="$theme" divider="below_heading" />', ['text' => 'Public heading <p>Public content</p>', 'headings' => ['h3 Public heading']]],
+    'content without image' => ['<x-capell::content content="&lt;p&gt;Public content&lt;/p&gt;" heading-size="h2" text-align="center" />', ['text' => '<p>Public content</p>']],
+    'content image without title' => ['<x-capell::content content="&lt;p&gt;Public content&lt;/p&gt;" :title="null" :image="$media" />', ['text' => '<p>Public content</p>', 'images' => ['http://localhost/storage/1/public.jpg']]],
+    'rounded media' => ['<x-capell::media :media="$media" alt="Public image" />', ['images' => ['http://localhost/storage/1/public.jpg'], 'alts' => ['Public image']]],
 ]);
 
 it('renders the site schema from typed data in the public document', function (): void {
