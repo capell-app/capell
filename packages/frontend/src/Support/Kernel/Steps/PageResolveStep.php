@@ -7,6 +7,7 @@ namespace Capell\Frontend\Support\Kernel\Steps;
 use Capell\Core\Contracts\Pageable;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Site;
+use Capell\Frontend\Actions\LoadCanonicalPageAction;
 use Capell\Frontend\Actions\ResolvePublicPageRequestAction;
 use Capell\Frontend\Contracts\RenderedModelTracker;
 use Capell\Frontend\Data\FrontendWork;
@@ -138,6 +139,12 @@ final class PageResolveStep
         // declared here. Otherwise a change to its words alone would leave its stored copy as it was.
         if ($resolution->page instanceof Model) {
             resolve(RenderedModelTracker::class)->track($resolution->page);
+        }
+
+        $site = $work->state->site();
+
+        if ($site instanceof Site) {
+            LoadCanonicalPageAction::run($resolution->page, $site);
         }
 
         $work->state->withPage($resolution->page);
