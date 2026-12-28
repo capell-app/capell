@@ -6,11 +6,11 @@ use Capell\Marketplace\Contracts\MarketplaceInstalledPackageVersionResolver;
 use Capell\Marketplace\Support\ComposerInstalledPackageVersionResolver;
 use Composer\InstalledVersions;
 
-it('binds the production installed version resolver through the Marketplace service provider', function (): void {
-    expect(resolve(MarketplaceInstalledPackageVersionResolver::class))
-        ->toBeInstanceOf(ComposerInstalledPackageVersionResolver::class)
-        ->and(resolve(MarketplaceInstalledPackageVersionResolver::class)->prettyVersion('package/that-is-not-installed'))
-        ->toBeNull();
+it('reports the versions Composer really installed on this site', function (): void {
+    $versions = resolve(MarketplaceInstalledPackageVersionResolver::class);
+
+    expect($versions->prettyVersion('laravel/framework'))->toBe(InstalledVersions::getPrettyVersion('laravel/framework'))
+        ->and($versions->prettyVersion('package/that-is-not-installed'))->toBeNull();
 });
 
 it('reads changed installed versions from disk without reusing a worker snapshot', function (): void {

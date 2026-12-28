@@ -256,8 +256,8 @@ it('shows a global administrator which sites use the theme and that all sites ch
     Site::factory()->create(['name' => 'Other Site']);
 
     Livewire::test(ThemeExtensionPage::class, ['themeKey' => 'lighthouse'])
-        ->assertSee('make this the default theme')
-        ->assertSee('1 of 2 sites uses Lighthouse.')
+        ->assertSee(trans_choice('capell-marketplace::marketplace.theme_extension.scope_all_description', 2, ['count' => 2]))
+        ->assertSee(trans_choice('capell-marketplace::marketplace.theme_extension.usage_summary', 1, ['count' => 1, 'total' => 2, 'theme' => 'Lighthouse']))
         ->assertSeeHtml('data-capell-theme-site="' . $using->getKey() . '"')
         ->assertSeeHtml('data-capell-theme-site-active')
         ->assertDontSeeHtml('id="theme-extension-site"')
@@ -278,10 +278,10 @@ it('tells a site-scoped administrator that applying to all sites keeps the defau
     test()->actingAs($actor);
 
     Livewire::test(ThemeExtensionPage::class, ['themeKey' => 'scoped-copy'])
-        ->assertSee('The default theme stays as it is.')
-        ->assertDontSee('make this the default theme')
+        ->assertSee(trans_choice('capell-marketplace::marketplace.theme_extension.scope_all_description_scoped', 1, ['count' => 1]))
+        ->assertDontSee(trans_choice('capell-marketplace::marketplace.theme_extension.scope_all_description', 1, ['count' => 1]))
         ->call('applyTheme')
-        ->assertNotified('Theme applied to your sites');
+        ->assertNotified(__('capell-marketplace::marketplace.theme_extension.applied_all_scoped'));
 
     $applied = Theme::query()->where('key', 'scoped-copy')->firstOrFail();
 
@@ -304,7 +304,7 @@ it('warns a site-scoped administrator with no sites instead of failing when they
     Livewire::test(ThemeExtensionPage::class, ['themeKey' => 'no-sites'])
         ->call('applyTheme')
         ->assertNotified(__('capell-marketplace::marketplace.theme_extension.no_sites_to_change'))
-        ->assertSee('You have no sites to change.')
+        ->assertSee(trans_choice('capell-marketplace::marketplace.theme_extension.scope_all_description_scoped', 0, ['count' => 0]))
         ->assertSeeHtml('data-capell-theme-apply-disabled');
 
     expect(Theme::query()->where('key', 'no-sites')->exists())->toBeFalse();

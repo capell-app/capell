@@ -105,8 +105,11 @@ it('renders complete impact while preserving beta dependency acknowledgement', f
         ->assertSee(__('capell-marketplace::marketplace.selection.complete_impact_heading'))
         ->assertSee('Editorial Suite')
         ->assertSee('Workflow Runtime')
-        ->assertSee('Required transitively')
+        ->assertSee(__('capell-marketplace::marketplace.selection.impact_reason_dependency'))
         ->assertSee('workflow_runs')
+        ->assertSee('/workflow')
+        ->assertSee('CleanupJob')
+        ->assertSee('workflow_runs, /workflow, CleanupJob, private, workflow.review')
         ->assertSee('workflow.review')
         ->assertSee(__('capell-marketplace::marketplace.selection.beta_acknowledgement_label'))
         ->assertSee('capell-app/workflow-runtime');

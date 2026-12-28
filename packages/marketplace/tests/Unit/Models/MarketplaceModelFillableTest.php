@@ -74,9 +74,12 @@ it('keeps marketplace runtime models closed to arbitrary mass assignment', funct
 function expectMarketplaceModelRejectsUnfillableAttributes(string $modelClass, array $allowedAttributes): void
 {
     $model = new $modelClass;
+    $model->fill($allowedAttributes);
 
-    expect(fn (): Model => $model->fill($allowedAttributes + [
-        'id' => 999,
-        'is_admin' => true,
-    ]))->toThrow(MassAssignmentException::class);
+    expect(array_keys($model->getAttributes()))->toContain(...array_keys($allowedAttributes));
+
+    foreach (['id' => 999, 'is_admin' => true] as $attribute => $value) {
+        expect(fn (): Model => (new $modelClass)->fill([...$allowedAttributes, $attribute => $value]))
+            ->toThrow(MassAssignmentException::class);
+    }
 }
