@@ -18,6 +18,7 @@ use Capell\Core\EventSourcing\Serializers\PageStateSerializer;
 use Capell\Core\EventSourcing\Support\PageVersionContext;
 use Capell\Core\Exceptions\PageUrlCollisionException;
 use Capell\Core\Models\Page;
+use Capell\Core\Support\PageTree\PageTreeLock;
 use Capell\Core\Support\Publishing\PageReviewGuard;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -246,6 +247,8 @@ final class RollbackService
 
         try {
             DB::transaction(function () use ($model, $toVersion, $preview): void {
+                $this->takeTurn($model, $preview->targetState);
+
                 // Somebody else may have taken an address since the preview, and the restore writes with model events off.
                 $blocking = array_values(array_filter(
                     $this->validate($model, $preview->targetState),
@@ -282,6 +285,21 @@ final class RollbackService
         }
 
         return $preview;
+    }
+
+    /**
+     * The same order as every other change to a page: the page tree when the page gets another place, then the page, and
+     * only then its addresses. In another order a restore and a new page can each wait for what the other one holds.
+     *
+     * @param  array<string, mixed>  $targetState
+     */
+    private function takeTurn(Model&EventSourced $model, array $targetState): void
+    {
+        if ($model instanceof Page && (int) ($targetState['attributes']['parent_id'] ?? 0) !== (int) $model->parent_id) {
+            PageTreeLock::run($model->getConnection(), static fn (): null => null);
+        }
+
+        $model->newQueryWithoutScopes()->whereKey($model->getKey())->toBase()->lockForUpdate()->value($model->getKeyName());
     }
 
     /**

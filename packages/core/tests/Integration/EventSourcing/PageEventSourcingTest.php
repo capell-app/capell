@@ -24,8 +24,10 @@ use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\PageWorkflowState;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Translation;
+use Capell\Core\Support\TableName;
 use Capell\Core\Support\Url\PageUrlRewriteContext;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\Events\TransactionBeginning;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -449,6 +451,33 @@ it('does not go back to an address that another page takes after the preview was
     expect(fn (): mixed => ApplyRollbackAction::run($page->fresh(), $targetVersion))->toThrow(RollbackBlocked::class)
         ->and($isTaken)->toBeTrue()
         ->and($address->fresh()->url)->toBe('moved-slug');
+});
+
+it('waits for its turn in the page tree before it holds an address, when a version is of another place', function (): void {
+    $parent = Page::factory()->createOne();
+    $page = Page::factory()->parent($parent)->createOne();
+    Translation::factory()->translatable($page)->language($page->site->language)->slug('about')->createOne();
+    recordRevisionFor($page);
+    $targetVersion = resolve(RollbackService::class)->currentVersion($page->uuid);
+    $page->forceFill(['parent_id' => null])->save();
+    recordRevisionFor($page);
+    $outside = DB::transactionLevel();
+    $queries = [];
+
+    DB::listen(static function (QueryExecuted $query) use (&$queries, $outside): void {
+        if ($query->connection->transactionLevel() > $outside) {
+            $queries[] = $query->sql;
+        }
+    });
+
+    ApplyRollbackAction::run($page->fresh(), $targetVersion, acceptPartial: true);
+
+    $turn = array_find_key($queries, static fn (string $sql): bool => str_contains($sql, TableName::resolve('site_domain_claim_locks')));
+    $address = array_find_key($queries, static fn (string $sql): bool => str_contains($sql, TableName::resolve('page_urls')));
+
+    expect($page->fresh()->parent_id)->toBe($parent->getKey())
+        ->and($turn)->not->toBeNull()
+        ->and($address)->toBeGreaterThan($turn);
 });
 
 it('projects a publish onto the workflow read model and visible_from', function (): void {

@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 use Capell\Admin\Filament\Resources\Pages\Pages\ListPages;
 use Capell\Core\Actions\SetupPageUrlsAction;
+use Capell\Core\EventSourcing\Exceptions\RollbackBlocked;
+use Capell\Core\EventSourcing\Rollback\Actions\ApplyRollbackAction;
+use Capell\Core\EventSourcing\Rollback\RollbackService;
 use Capell\Core\Exceptions\PageUrlCollisionException;
 use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Layout;
@@ -27,8 +30,9 @@ use Spatie\Permission\PermissionRegistrar;
 uses(CreatesAdminUser::class)->group('mariadb');
 
 /**
- * Two people make a page with the same title, or give two pages the same address, at the same moment. It needs a second process whose page is committed, so
- * SQLite cannot run it. Declared only in phpunit.mariadb.xml; it throws, never skips, away from the disposable database.
+ * Two people make a page with the same title, give two pages the same address, or go back to an earlier version whose
+ * address a new page takes, at the same moment. It needs a second process whose page is committed, so SQLite cannot run
+ * it. Declared only in phpunit.mariadb.xml; it throws, never skips, away from the disposable database.
  * It runs on PostgreSQL too, with DB_CONNECTION=pgsql.
  */
 beforeEach(function (): void {
@@ -131,6 +135,45 @@ function afterTheFirstReadOfAChange(Closure $work): void
         $isDone = true;
         $work();
     });
+}
+
+/** Runs the work once, as soon as the first person's change has asked whether an address is free, and so holds it. */
+function onceAnAddressIsHeld(Closure $work): void
+{
+    $isDone = false;
+
+    Event::listen(QueryExecuted::class, static function (QueryExecuted $query) use (&$isDone, $work): void {
+        if ($isDone || $query->connectionName !== 'new_page_one' || ! str_contains($query->sql, 'page_urls') || ! str_contains($query->sql, 'for update')) {
+            return;
+        }
+
+        $isDone = true;
+        $work();
+    });
+}
+
+/**
+ * A page that stood at /about in the returned version, and stands under another page now. Nobody holds /about.
+ *
+ * @return array{Page, int}
+ */
+function pageMovedAwayFromAbout(Site $site): array
+{
+    $page = Page::factory()->site($site)->createOne(['name' => 'Company']);
+    Translation::factory()->translatable($page)->slug('about')->createOne(['language_id' => $site->language_id]);
+    SetupPageUrlsAction::run($page);
+    $page->load(['translations', 'pageUrls'])->save();
+    $version = resolve(RollbackService::class)->currentVersion($page->uuid);
+
+    $parent = Page::factory()->site($site)->createOne(['name' => 'Services']);
+    Translation::factory()->translatable($parent)->slug('services')->createOne(['language_id' => $site->language_id]);
+    SetupPageUrlsAction::run($parent);
+    $page->forceFill(['parent_id' => $parent->getKey()])->save();
+    // The redirect that the move left behind would keep the address for this page.
+    PageUrl::query()->where('url', '/about')->forceDelete();
+    $page->load(['translations', 'pageUrls'])->save();
+
+    return [$page, $version];
 }
 
 /** @return list<int> the pages that answer at an address of the site */
@@ -239,4 +282,65 @@ it('gives a free address to one page when two pages are moved to it at the same 
     expect(pagesAtAddress($this->site, '/shared'))->toBe([$first->getKey()])
         ->and(pagesAtAddress($this->site, '/second'))->toBe([$second->getKey()])
         ->and(file_get_contents($told))->toBe('refused');
+});
+
+it('puts a page back at its place while somebody makes a new page at the same address', function (): void {
+    [$page, $version] = pageMovedAwayFromAbout($this->site);
+    $told = $this->told;
+    $person = $this->person;
+    $other = 0;
+    onceAnAddressIsHeld(static function () use (&$other, $person, $told): void {
+        $other = makePageAsSomebodyElse('About', $person, $told);
+
+        // The new page needs what this restore holds, so it waits until the restore is committed.
+        giveTimeToFinish($told);
+    });
+
+    ApplyRollbackAction::run(Page::query()->findOrFail($page->getKey()), $version, acceptPartial: true);
+    expect($other)->toBeGreaterThan(0);
+    pcntl_waitpid($other, $status);
+
+    expect(Page::query()->findOrFail($page->getKey())->parent_id)->toBeNull()
+        ->and(pagesAtAddress($this->site, '/about'))->toBe([$page->getKey()])
+        ->and(is_file($told) ? json_decode((string) file_get_contents($told), true) : null)->toBe([__('capell-admin::message.quick_create_page_failed')]);
+});
+
+it('makes a new page while somebody goes back to a version at the same address, and refuses that version', function (): void {
+    [$page, $version] = pageMovedAwayFromAbout($this->site);
+    $parentId = $page->parent_id;
+    $form = Livewire::test(ListPages::class);
+    resolve(NotificationMailbox::class)->flush();
+    $told = $this->told;
+    $other = 0;
+    afterTheFirstReadOfAChange(static function () use (&$other, $page, $version, $told): void {
+        $other = pcntl_fork();
+
+        if ($other === 0) {
+            DB::setDefaultConnection('new_page_two');
+
+            try {
+                ApplyRollbackAction::run(Page::query()->findOrFail($page->getKey()), $version, acceptPartial: true);
+                file_put_contents($told, 'restored');
+            } catch (RollbackBlocked) {
+                file_put_contents($told, 'refused');
+            } catch (Throwable $throwable) {
+                file_put_contents($told, $throwable->getMessage());
+            } finally {
+                // Ending normally would close the first process's connection.
+                posix_kill(posix_getpid(), SIGKILL);
+            }
+        }
+
+        // The restore needs what this new page holds, so it waits until the page is committed.
+        giveTimeToFinish($told);
+    });
+
+    $form->callAction('create', ['name' => 'About']);
+    expect($other)->toBeGreaterThan(0);
+    pcntl_waitpid($other, $status);
+
+    expect(toldOnNewPage())->toBe([__('capell-admin::message.page_created', ['title' => 'About'])])
+        ->and(file_get_contents($told))->toBe('refused')
+        ->and(pagesAtAddress($this->site, '/about'))->toBe([Page::query()->where('name', 'About')->sole()->getKey()])
+        ->and(Page::query()->findOrFail($page->getKey())->parent_id)->toBe($parentId);
 });
