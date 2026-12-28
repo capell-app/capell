@@ -31,6 +31,8 @@ function publicOutputReading(string $html): array
         domElements($page, $query),
     )));
 
+    $fileStore = rtrim((string) config('filesystems.disks.public.url'), '/');
+
     return [
         'text' => $tidy(implode(' ', $texts)),
         'headings' => array_map(
@@ -38,7 +40,11 @@ function publicOutputReading(string $html): array
             domElements($page, '(//h1 | //h2 | //h3 | //h4 | //h5 | //h6)[normalize-space()]'),
         ),
         'links' => $attributes('//a[@href != ""]', 'href'),
-        'images' => $attributes('//img', 'src'),
+        // The address of the file store differs from machine to machine; which file a visitor sees does not.
+        'images' => array_map(
+            static fn (string $source): string => str_replace($fileStore, 'http://localhost/storage', $source),
+            $attributes('//img', 'src'),
+        ),
         'alts' => $attributes('//img[@alt != ""]', 'alt'),
         'dates' => $attributes('//time', 'datetime'),
     ];
