@@ -14,6 +14,7 @@ use Capell\Core\Models\Media;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Theme;
 use Capell\Core\Models\Translation;
+use Capell\Core\Support\Content\PageHeading;
 use Capell\Core\Support\PublicRead\PublicPageTextRegistry;
 use Capell\Core\Support\Themes\ThemeChromeRegistry;
 use Capell\Frontend\Data\PublicLayoutShellData;
@@ -58,6 +59,7 @@ final class BuildPublicLayoutShellDataAction
             footerFile: $footerFile,
             footerFileIsView: $footerFile !== null && $this->view->exists($footerFile),
             aiNotice: $isSystemPageLayout ? null : $this->aiNotice($site, $page),
+            pageHeading: PageHeading::ofTitle($pageTranslation)->ifFormatted(),
         );
     }
 

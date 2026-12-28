@@ -9,6 +9,7 @@ declare(strict_types=1);
  * Usage:
  *   database.php snapshot <dsn> <snapshot.json> [<allowed-changes.json> [<stored-pages.json>]]
  *   database.php compare <before.json> <after.json> <allowed-changes.json>
+ *   database.php stored-again <before.json> <after.json> <allowed-changes.json>
  *   database.php pick-column <snapshot.json> <allowed-changes.json>
  *   database.php page-paths <dsn>
  *   database.php ready <dsn>
@@ -25,9 +26,11 @@ declare(strict_types=1);
  * those tables' row keys and which columns each row filled, and `compare` fails on any other row
  * that went, naming it. A removed row excuses only the values it held.
  * A table under "stored_page_links" links stored pages to the models they show. Given the list
- * stored-pages.php writes, `snapshot` records which pages had a stored copy. `compare` fails when
- * a page stored before is not stored after, or lost any of its links; links of a page that had no
- * stored copy may go, because there is no copy for them to keep up to date.
+ * stored-pages.php writes, `snapshot` records which pages had a stored copy. An upgrade may clear a
+ * stored page, but only whole: `compare` fails when a copy stays without all of its links, because an
+ * edit would never refresh it, and when links stay without their copy. Links of a page that had no
+ * stored copy may go, because there is no copy for them to keep up to date. `stored-again` runs once
+ * the upgrade is finished, and fails when a page stored before is not stored and linked again.
  * `pick-column` names a populated column that a migration can drop, for the seeded
  * destructive-migration fault. `page-paths` lists the addresses the site's pages are published
  * at, so pages no menu links to are checked too. `ready` exits 0 once the server accepts a
@@ -340,14 +343,18 @@ function storedPageLinkLosses(array $before, array $after, string $table, array 
     $losses = [];
     $excused = [];
 
-    foreach (array_diff($before['stored_pages'], $after['stored_pages']) as $page) {
+    // A page cleared whole is made again; `stored-again` checks that it was.
+    $cleared = array_diff($before['stored_pages'], $after['stored_pages']);
+    $linked = linkedPages($after['keys']);
+
+    foreach (array_intersect($cleared, $linked) as $page) {
         $losses[] = sprintf('page %s was stored before the upgrade and is not stored now', $page);
     }
 
     foreach (array_diff_key($before['keys'], $after['keys']) as $key => $filledColumns) {
         $page = json_decode((string) $key, true, flags: JSON_THROW_ON_ERROR)[0];
 
-        if (in_array($page, $before['stored_pages'], true)) {
+        if (in_array($page, $before['stored_pages'], true) && (! in_array($page, $cleared, true) || in_array($page, $linked, true))) {
             $losses[] = sprintf('stored page %s lost its link in table %s (%s: %s)', $page, $table, implode(' / ', $keyColumns), describeRowKey($key));
 
             continue;
@@ -357,6 +364,51 @@ function storedPageLinkLosses(array $before, array $after, string $table, array 
     }
 
     return ['losses' => $losses, 'excused' => $excused];
+}
+
+/**
+ * The addresses that have at least one link.
+ *
+ * @param  array<string, list<string>>  $keys
+ * @return list<string>
+ */
+function linkedPages(array $keys): array
+{
+    return array_values(array_unique(array_map(
+        static fn (string $key): string => (string) json_decode($key, true, flags: JSON_THROW_ON_ERROR)[0],
+        array_keys($keys),
+    )));
+}
+
+/**
+ * The pages stored before the upgrade that are not stored, or have no link, once it is finished.
+ *
+ * @param  array<string, array<string, mixed>>  $before
+ * @param  array<string, array<string, mixed>>  $after
+ * @param  array<string, list<string>>  $storedPageLinks
+ * @return list<string>
+ */
+function pagesNotStoredAgain(array $before, array $after, array $storedPageLinks): array
+{
+    $missing = [];
+
+    foreach (array_keys($storedPageLinks) as $table) {
+        $pages = $before[$table]['stored_pages'] ?? [];
+
+        if ($pages === []) {
+            $missing[] = sprintf('table %s links pages, but none of them was found stored before the upgrade', $table);
+
+            continue;
+        }
+
+        $complete = array_intersect($after[$table]['stored_pages'] ?? [], linkedPages($after[$table]['keys'] ?? []));
+
+        foreach (array_diff($pages, $complete) as $page) {
+            $missing[] = sprintf('page %s was stored before the upgrade and was not stored again after it', $page);
+        }
+    }
+
+    return $missing;
 }
 
 /**
@@ -489,6 +541,22 @@ function main(array $arguments): int
         return 0;
     }
 
+    if ($command === 'stored-again' && count($arguments) === 5) {
+        $missing = pagesNotStoredAgain(readJson($arguments[2]), readJson($arguments[3]), readAllowedChanges($arguments[4])['stored_page_links']);
+
+        foreach ($missing as $page) {
+            printf("LOST: %s\n", $page);
+        }
+
+        if ($missing !== []) {
+            return 1;
+        }
+
+        echo "Every page that was stored before the upgrade is stored again.\n";
+
+        return 0;
+    }
+
     if ($command === 'pick-column' && count($arguments) === 4) {
         $picked = pickColumn(readJson($arguments[2]), readAllowedChanges($arguments[3]));
 
@@ -522,7 +590,7 @@ function main(array $arguments): int
         return 0;
     }
 
-    fwrite(STDERR, "Usage: database.php snapshot|compare|pick-column|page-paths|ready ... (see the file header)\n");
+    fwrite(STDERR, "Usage: database.php snapshot|compare|stored-again|pick-column|page-paths|ready ... (see the file header)\n");
 
     return 2;
 }

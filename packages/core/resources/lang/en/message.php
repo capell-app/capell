@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 return [
+    'formatted_heading_too_long' => 'The formatted heading is longer than :max characters, counting its tags. Shorten it.',
     'site_has_retained_records' => 'This site cannot be permanently deleted because it holds records that must be kept: :records. Release them or move them to another site first.',
     'language_fallback_cycle' => 'That language already falls back to this one, so choosing it would create a loop. Choose another.',
     'language_fallback_self' => 'A language cannot fall back to itself. Choose another, or leave it empty so untranslated pages show not found.',

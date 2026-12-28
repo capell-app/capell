@@ -9,6 +9,7 @@ return [
     'container_widget_settings' => 'Container widget settings',
     'create_type_type' => 'Create blueprint',
     'customise_extensions_dashboard' => 'Customise Extensions dashboard',
+    'edit_heading_as_html' => 'Edit the heading as HTML',
     'edit_layout_record' => 'Edit layout',
     'edit_navigation_record' => 'Edit navigation',
     'edit_page_record' => 'Edit page',

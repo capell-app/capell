@@ -137,7 +137,8 @@ check 'the same removal fails when the allowed changes do not declare it' 1 $?
 
 # The HTML cache lists the models behind every page it renders, including pages it refuses to store.
 # Regenerating the stored pages drops the list of a page with no copy, which read as lost site data.
-# A page that was stored must still be stored afterwards, with every link it had.
+# A page that stays stored keeps every link it had. One that is cleared goes with all its links and is
+# stored again by the end of the upgrade: an extension that empties the store on purpose read as lost data.
 echo '{"tables": {}, "columns": {}, "stored_page_links": {"links": {"key": ["url", "type", "model"], "reason": "a page with no copy has nothing to refresh"}}}' >"$scratch/allowed-links.json"
 sqlite "$scratch/links.sqlite" "
     CREATE TABLE links (id INTEGER PRIMARY KEY, url TEXT, type TEXT, model INTEGER, note TEXT);
@@ -164,6 +165,26 @@ contains 'the stored page and its link are named' "$scratch/lost-link.out" 'stor
 links_after unstored-page '["/"]' "UPDATE links SET note = 'y' WHERE url = '/about';"
 check 'a page stored before and not after fails, although its links remain' 1 $?
 contains 'the page that is no longer stored is named' "$scratch/unstored-page.out" 'page /about was stored before the upgrade and is not stored now'
+links_after cleared-page '["/"]' "DELETE FROM links WHERE url = '/about';"
+check 'a page cleared with all its links passes, because it is made again' 0 $?
+links_after cleared-store '[]' "DELETE FROM links;"
+check 'a store cleared whole passes' 0 $?
+links_after copy-without-list '["/", "/about"]' "DELETE FROM links;"
+check 'copies left behind without their links fail, because nothing would refresh them' 1 $?
+contains 'the copy left behind is named' "$scratch/copy-without-list.out" 'stored page /about lost its link'
+php "$database" compare "$scratch/links.json" "$scratch/cleared-store.json" "$scratch/none.json" >"$scratch/cleared-undeclared.out" 2>&1
+check 'an emptied table that is not declared as a list of stored pages is a loss' 1 $?
+stored_again() { # name of the snapshot taken once the upgrade is finished
+    php "$database" stored-again "$scratch/links.json" "$scratch/$1.json" "$scratch/allowed-links.json" >"$scratch/$1-again.out" 2>&1
+}
+links_after made-again '["/", "/about"]' "UPDATE links SET note = 'new';"
+stored_again made-again
+check 'pages stored again after the upgrade pass' 0 $?
+stored_again cleared-store
+check 'a store that stays empty after the upgrade fails' 1 $?
+contains 'the page that did not come back is named' "$scratch/cleared-store-again.out" 'page /about was stored before the upgrade and was not stored again'
+stored_again copy-without-list
+check 'a page stored again without a link fails' 1 $?
 links_after blanked-link '["/", "/about"]' "DELETE FROM links WHERE url = '/live'; UPDATE links SET note = NULL WHERE url = '/about';"
 check 'links that may go do not excuse a value blanked in a kept row' 1 $?
 cp "$scratch/links.json" "$scratch/links-kept.json"

@@ -24,6 +24,7 @@
                 :content="$renderData->pageContent"
                 :content-type="$renderData->pageContentStructure"
                 :title="$renderData->pageTitle"
+                :heading="$renderData->pageHeading"
                 class="capell-default-theme__content mx-auto max-w-2xl"
                 heading-tag="h1"
                 heading-size="h1"

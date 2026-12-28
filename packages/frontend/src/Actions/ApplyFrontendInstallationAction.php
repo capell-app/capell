@@ -7,12 +7,14 @@ namespace Capell\Frontend\Actions;
 use Capell\Core\Actions\Assets\PlaceFinishedStylesAction;
 use Capell\Core\Actions\RuntimeRefresh\RestartQueueWorkersAction;
 use Capell\Core\Contracts\ProgressReporter;
+use Capell\Core\Models\Site;
 use Capell\Core\Support\Process\ProcessExecutionSupport;
 use Capell\Frontend\Data\Assets\FrontendDependencyPlanData;
 use Capell\Frontend\Enums\FrontendPackageManager;
 use Capell\Frontend\Exceptions\FrontendResourcePlanException;
 use Capell\Frontend\Support\Assets\FrontendViteInputRegistry;
 use Capell\Frontend\Support\Assets\PreviousViteBuild;
+use Capell\Frontend\Support\Assets\ViteManifestReader;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Process;
 use Lorisleiva\Actions\Concerns\AsFake;
@@ -98,13 +100,23 @@ final class ApplyFrontendInstallationAction
         return true;
     }
 
-    /** Stored pages name the previous build's files, so they are rendered again with the new ones. */
+    /**
+     * Stored pages name the previous build's files, so they are rendered again with the new ones. Error pages are
+     * files that no visit renders again, and a new site has none until its first build, so they are made here.
+     */
     private function refreshStoredPages(?ProgressReporter $reporter): void
     {
         try {
             // A running worker remembers the old manifest and would store the old file names again.
             RestartQueueWorkersAction::run();
             RefreshStoredPublicPagesAction::run();
+
+            // This process may have read the manifest of the build before.
+            app()->forgetInstance(ViteManifestReader::class);
+
+            foreach (Site::query()->toBase()->pluck('id') as $siteId) {
+                RegenerateSiteErrorPagesAction::run((int) $siteId);
+            }
         } catch (Throwable $throwable) {
             // Assets can be built where there is no database, for example in a build pipeline.
             $reporter?->report('The assets are built, but stored pages could not be refreshed: ' . $throwable->getMessage());

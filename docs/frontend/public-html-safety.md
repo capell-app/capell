@@ -50,6 +50,15 @@ In-page authoring is a post-load admin feature. The public page loads normally, 
 handlers, inline styles, unvalidated URL attributes and other forbidden markup. Extensions
 are application-global: they must not vary by site, tenant, request, or authenticated user.
 
+## The Heading Of A Page
+
+A page's title and its hero heading can have a formatted form, stored in the translation's `meta` as
+`title_html` and `hero_title_html`. It is shown in the page's `h1` and nowhere else. Core cleans it
+with the `Heading` profile whenever a translation is saved, so the page form, an import, the API and
+an assistant go through the same door, and again each time it is shown. The profile keeps a few
+inline elements, and `span` with the class `accent` or `muted`. It keeps no other attribute, no link
+and no style, and no package can extend it.
+
 ## Head Snippets
 
 Site, theme and page `meta_tags` accept `<meta>` and `<link>` elements only. Capell removes

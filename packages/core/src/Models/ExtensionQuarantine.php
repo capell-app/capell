@@ -60,7 +60,8 @@ final class ExtensionQuarantine extends Model
     {
         $instance = new self;
         if (! Schema::connection($instance->getConnectionName())->hasTable($instance->getTable())) {
-            if (! self::$missingTableLogged) {
+            // Before Capell's own first migration there is nothing to warn about: every new site starts that way.
+            if (! self::$missingTableLogged && Schema::connection($instance->getConnectionName())->hasTable((new CapellExtension)->getTable())) {
                 Log::warning('Extension quarantine table is unavailable before migration.');
                 self::$missingTableLogged = true;
             }

@@ -24,7 +24,9 @@ use Capell\Frontend\Enums\FrontendResourceHintAs;
 use Capell\Frontend\Enums\FrontendResourceHintKind;
 use Capell\Frontend\Enums\FrontendResourceSourceKind;
 use Capell\Frontend\Exceptions\FrontendResourcePlanException;
+use Capell\Frontend\Exceptions\FrontendStylesNotBuiltException;
 use Capell\Frontend\Support\Assets\ViteManifestReader;
+use Capell\Frontend\Support\Error\ErrorPageRegenerationScope;
 use Illuminate\Foundation\Vite;
 use Illuminate\Routing\UrlGenerator;
 use Illuminate\Support\Facades\Log;
@@ -52,6 +54,9 @@ final class ResolveFrontendResourcePlanAction
         try {
             return $this->resolvePlan($contributions, $declaredHints);
         } catch (Throwable $throwable) {
+            // A page for one visitor is better without styles than not at all. A stored error page would stay that way.
+            throw_if($throwable instanceof FrontendStylesNotBuiltException && resolve(ErrorPageRegenerationScope::class)->needsStyles(), $throwable);
+
             if (! app()->environment('production')) {
                 throw $throwable instanceof FrontendResourcePlanException
                     ? $throwable
@@ -498,13 +503,13 @@ final class ResolveFrontendResourcePlanAction
         }
 
         if (! is_file($manifestPath)) {
-            throw new FrontendResourcePlanException(sprintf('Vite manifest not found for frontend resource [%s] at [%s].', $resource->handle, $manifestPath));
+            throw new FrontendStylesNotBuiltException(sprintf('Vite manifest not found for frontend resource [%s] at [%s].', $resource->handle, $manifestPath));
         }
 
         $manifest = $this->manifests->read($manifestPath);
 
         if (! is_array($manifest) || ! isset($manifest[$source->entry]) || ! is_array($manifest[$source->entry])) {
-            throw new FrontendResourcePlanException(sprintf('Vite entry [%s] is missing for frontend resource [%s].', $source->entry, $resource->handle));
+            throw new FrontendStylesNotBuiltException(sprintf('Vite entry [%s] is missing for frontend resource [%s].', $source->entry, $resource->handle));
         }
 
         $entry = $manifest[$source->entry];

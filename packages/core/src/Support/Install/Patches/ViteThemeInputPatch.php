@@ -6,6 +6,7 @@ namespace Capell\Core\Support\Install\Patches;
 
 use Capell\Core\Support\Install\FilamentThemeViteConfig;
 use Capell\Core\Support\Patching\FilePatchPlan;
+use Capell\Core\Support\Patching\JavascriptComments;
 use Capell\Core\Support\Patching\PatchStatus;
 use Capell\Core\Support\Patching\ReviewableFilePatch;
 use Override;
@@ -70,13 +71,14 @@ final class ViteThemeInputPatch implements ReviewableFilePatch
             return PatchStatus::Unsupported;
         }
 
-        if (str_contains($contents, self::THEME_PATH) || FilamentThemeViteConfig::buildsAdminTheme()) {
+        // A comment builds nothing, so a theme that is only named in one still has to be added.
+        if (str_contains(JavascriptComments::blank($contents), self::THEME_PATH) || FilamentThemeViteConfig::buildsAdminTheme()) {
             return PatchStatus::AlreadyApplied;
         }
 
-        return $this->inputArrayMatches($contents)
-            ? PatchStatus::Applicable
-            : PatchStatus::Customised;
+        return $this->endOfInputs($contents) === null
+            ? PatchStatus::Customised
+            : PatchStatus::Applicable;
     }
 
     #[Override]
@@ -94,19 +96,12 @@ final class ViteThemeInputPatch implements ReviewableFilePatch
 
         throw_unless(is_string($contents), RuntimeException::class, 'Could not read vite.config.js.');
 
-        $updatedContents = preg_replace_callback(
-            '/(\binput\s*:\s*\[)([^\]]*?)(\])/s',
-            static function (array $matches): string {
-                $input = rtrim($matches[2]);
-                $separator = str_ends_with($input, ',') ? ' ' : ', ';
+        $end = $this->endOfInputs($contents);
 
-                return $matches[1] . $input . $separator . "'" . self::THEME_PATH . "'" . $matches[3];
-            },
-            $contents,
-            1,
-        );
+        throw_if($end === null, RuntimeException::class, 'Could not register the Filament theme in vite.config.js.');
 
-        throw_if(! is_string($updatedContents) || $updatedContents === $contents, RuntimeException::class, 'Could not register the Filament theme in vite.config.js.');
+        $separator = $contents[$end - 1] === ',' ? ' ' : ', ';
+        $updatedContents = substr_replace($contents, $separator . "'" . self::THEME_PATH . "'", $end, 0);
 
         return new FilePatchPlan(
             $viteConfigPath,
@@ -118,12 +113,22 @@ final class ViteThemeInputPatch implements ReviewableFilePatch
         );
     }
 
-    private function inputArrayMatches(string $contents): bool
+    /** The offset just after the last entry of Laravel's input array, or null when there is no such array. */
+    private function endOfInputs(string $contents): ?int
     {
-        if (! preg_match('/\binput\s*:\s*\[([^\]]*?)\]/s', $contents, $matches)) {
-            return false;
+        if (preg_match('/\binput\s*:\s*\[([^\]]*)\]/', JavascriptComments::blank($contents), $matches, PREG_OFFSET_CAPTURE) !== 1) {
+            return null;
         }
 
-        return preg_match('/[\'\"]resources\/(?:css|js)\//', $matches[1]) === 1;
+        [$entries, $start] = $matches[1];
+
+        // The first closing bracket is not the end of the list when an entry has brackets, such as 'pages/[id].js'.
+        if (str_contains($entries, '[')) {
+            return null;
+        }
+
+        return preg_match('/[\'"]resources\/(?:css|js)\//', $entries) === 1
+            ? $start + strlen(rtrim($entries))
+            : null;
     }
 }

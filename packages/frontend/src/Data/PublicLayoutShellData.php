@@ -6,6 +6,7 @@ namespace Capell\Frontend\Data;
 
 use Capell\Core\Contracts\PublicRenderData;
 use Capell\Core\Enums\ContentStructure;
+use Capell\Core\Support\Content\PageHeading;
 use Spatie\LaravelData\Data;
 
 /** The public layout shell: chrome selectors, branding and system-page content, without records or identifiers. */
@@ -26,5 +27,6 @@ final class PublicLayoutShellData extends Data implements PublicRenderData
         public readonly ?string $footerFile,
         public readonly bool $footerFileIsView,
         public readonly ?string $aiNotice = null,
+        public readonly ?PageHeading $pageHeading = null,
     ) {}
 }

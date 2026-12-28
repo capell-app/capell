@@ -48,29 +48,44 @@ class BuildPackageCacheAction
         $installed = $this->freshness->snapshot();
         $manifests ??= $this->manifestLoader->discover();
 
-        $this->writePackagesCache($manifests);
-        $this->writeThemeChainCache($manifests);
+        // Everything that can go wrong comes before the first of the two lists is replaced, and the package list goes
+        // last: after a failure the site still runs on the list it had.
+        $packages = $this->packages($manifests);
+        $themeChains = $this->themeChains($manifests);
         $this->localAppThemes->writeCache();
         $this->buildRuntimeRoleProviderManifests->run();
+
+        $this->replace('cache/capell-theme-chain.php', $themeChains);
+        $this->replace('cache/capell-package-manifests.php', $packages);
         $this->freshness->recordBuilt($installed);
     }
 
-    /** @param array<string, CapellManifestData> $manifests */
-    private function writePackagesCache(array $manifests): void
+    /** @param array<string, mixed> $list */
+    private function replace(string $path, array $list): void
     {
-        $exportable = array_map(
-            fn (CapellManifestData $manifest): array => $manifest->toArray(),
-            $manifests,
-        );
-
         $this->files->replace(
-            $this->application->bootstrapPath('cache/capell-package-manifests.php'),
-            '<?php return ' . var_export($exportable, return: true) . ';' . PHP_EOL,
+            $this->application->bootstrapPath($path),
+            '<?php return ' . var_export($list, return: true) . ';' . PHP_EOL,
         );
     }
 
-    /** @param array<string, CapellManifestData> $manifests */
-    private function writeThemeChainCache(array $manifests): void
+    /**
+     * @param  array<string, CapellManifestData>  $manifests
+     * @return array<string, array<string, mixed>>
+     */
+    private function packages(array $manifests): array
+    {
+        return array_map(
+            fn (CapellManifestData $manifest): array => $manifest->toArray(),
+            $manifests,
+        );
+    }
+
+    /**
+     * @param  array<string, CapellManifestData>  $manifests
+     * @return array<string, list<string>>
+     */
+    private function themeChains(array $manifests): array
     {
         $registry = new CapellPackageRegistry;
         $registry->fill($manifests);
@@ -85,10 +100,7 @@ class BuildPackageCacheAction
             $chain[ThemeManifestKey::resolve($manifest)] = $this->walkChain($manifest, $registry);
         }
 
-        $this->files->replace(
-            $this->application->bootstrapPath('cache/capell-theme-chain.php'),
-            '<?php return ' . var_export($chain, return: true) . ';' . PHP_EOL,
-        );
+        return $chain;
     }
 
     /**

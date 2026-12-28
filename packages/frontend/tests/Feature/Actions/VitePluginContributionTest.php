@@ -148,7 +148,7 @@ it('asks for a manual edit when a package needs a plugin the configuration canno
 })->with([
     'no plugins array' => [VITE_HELPER_IMPORT . "\nexport default { input: [...capellViteInputs(), 'resources/js/app.js'] };\n"],
     'configuration function' => [VITE_HELPER_IMPORT . "\nexport default defineConfig(({ mode }) => ({ plugins: [laravel({ input: [...capellViteInputs(), 'resources/js/app.js'] })] }));\n"],
-    'plugins only in a later object' => [VITE_HELPER_IMPORT . "\nexport default defineConfig({ build: { outDir: 'public/build' } });\nconst other = { plugins: [legacy()] };\n"],
+    'plugins only in a later object' => [VITE_HELPER_IMPORT . "\nconst input = capellViteInputs();\nexport default defineConfig({ build: { outDir: 'public/build' } });\nconst other = { plugins: [legacy()] };\n"],
     'only a commented helper' => [VITE_HELPER_IMPORT . "\n// capellVitePlugins()\nexport default { input: [...capellViteInputs(), 'resources/js/app.js'] };\n"],
 ]);
 
