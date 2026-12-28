@@ -70,9 +70,6 @@ case "$(cat "$scratch/rec/heavy" 2> /dev/null)" in
     *) fail "heavy received '$(cat "$scratch/rec/heavy" 2> /dev/null)' for one changed file, not weight 1 with label core-pre-push-analysis" ;;
 esac
 grep -q 'analyze:diff' "$scratch/rec/composer" || fail 'the analysis did not run under heavy'
-# shellcheck disable=SC2016 # the hook's own text, not an expansion.
-grep -q -- '--weight "$heavy_weight" core-pre-push-analysis' "$hook" || fail 'the heavy-slot.sh fallback does not use the same weight'
-grep -q "^heavy_weight=$weight\$" "$hook" || fail "the hook's weight for many files is not $weight (the worker cap of $config)"
 
 # Sixty-one changed files make four jobs, so a second worker: the cap's weight.
 for n in $(seq 1 60); do printf '<?php\n' > "$repo/packages/demo/More$n.php"; done
@@ -84,15 +81,48 @@ case "$(cat "$scratch/rec/heavy" 2> /dev/null)" in
     *) fail "heavy received '$(cat "$scratch/rec/heavy" 2> /dev/null)' for 61 changed files, not weight $weight (the worker cap of $config)" ;;
 esac
 
+# Without the heavy command the installed guard takes the run, at the same weight.
+mkdir -p "$scratch/nobin" "$scratch/home/.local/share/heavy"
+cp "$bin/composer" "$scratch/nobin/composer"
+guard="$scratch/home/.local/share/heavy/heavy-slot.sh"
+cat > "$guard" <<'FAKE'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$RECORD/heavy"
+# heavy-slot.sh --weight <n> <label> <command...>
+shift 3
+exec "$@"
+FAKE
+chmod +x "$guard"
+run_hook "$scratch/nobin:/usr/bin:/bin"
+case "$(cat "$scratch/rec/heavy" 2> /dev/null)" in
+    "--weight $weight core-pre-push-analysis "*) ;;
+    *) fail "the installed guard received '$(cat "$scratch/rec/heavy" 2> /dev/null)', not weight $weight" ;;
+esac
+grep -q 'analyze:diff' "$scratch/rec/composer" || fail 'the analysis did not run under the installed guard'
+rm "$guard"
+
 run_hook "$bin:/usr/bin:/bin" HEAVY_SLOT_OWNER='{"root":"/tmp/x"}'
 [ ! -e "$scratch/rec/heavy" ] || fail 'a hook inside a reservation was wrapped again'
 grep -q 'analyze:diff' "$scratch/rec/composer" || fail 'the analysis did not run inside a reservation'
 
-mkdir -p "$scratch/nobin"
-cp "$bin/composer" "$scratch/nobin/composer"
 run_hook "$scratch/nobin:/usr/bin:/bin"
 [ ! -e "$scratch/rec/heavy" ] || fail 'heavy ran though it is absent'
 grep -q 'analyze:diff' "$scratch/rec/composer" || fail 'the analysis did not run without heavy'
-grep -q 'running PHPStan unguarded' "$scratch/out" || fail 'no warning when no heavy queue exists'
+grep -q 'unguarded' "$scratch/out" || fail 'no warning when no heavy queue exists'
+
+# A changed trait is analysed with the class that uses it, although that class did not change.
+git -C "$repo" checkout -q main
+mkdir -p "$repo/packages/demo"
+printf '<?php\nnamespace Demo;\nclass UsesThing { use HasThing; }\n' > "$repo/packages/demo/UsesThing.php"
+git -C "$repo" add packages/demo/UsesThing.php
+git -C "$repo" -c core.hooksPath= commit -qm user
+git -C "$repo" push -q origin main
+git -C "$repo" fetch -q origin
+git -C "$repo" checkout -q -b trait
+printf '<?php\nnamespace Demo;\ntrait HasThing {}\n' > "$repo/packages/demo/HasThing.php"
+git -C "$repo" add packages/demo/HasThing.php
+git -C "$repo" -c core.hooksPath= commit -qm trait
+run_hook "$bin:/usr/bin:/bin"
+grep -q 'packages/demo/UsesThing.php' "$scratch/rec/composer" || fail 'a changed trait was analysed without the class that uses it'
 
 echo "PROOF: the pre-push analysis runs through the heavy queue at weight 1 for up to 60 files, and at weight $weight, the worker cap of $config, above that"

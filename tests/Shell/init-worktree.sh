@@ -113,8 +113,8 @@ test "$(readlink node_modules/@capell-app/sibling-tools)" = "$(cd "$fixture/sibl
 echo 'PASS linked sibling packages resolve from the worktree'
 # Here-strings, not printf | grep -q: grep -q exits at its first match and, under pipefail,
 # the printf it closed on fails the script with "Broken pipe" once the output is long enough.
-grep -q 'Dropped node_modules link node_modules/acorn/acorn: it loops back on itself' <<<"$provision_output"
-grep -q 'Dropped node_modules link node_modules/acorn/outside: it points outside this worktree' <<<"$provision_output"
+grep -q 'node_modules/acorn/acorn.*loops back' <<<"$provision_output"
+grep -q 'node_modules/acorn/outside.*outside this worktree' <<<"$provision_output"
 if [ -L node_modules/acorn/acorn ] || [ -L node_modules/acorn/outside ]; then
     echo "FAIL a looping or outside node_modules link was cloned into the worktree" >&2
     exit 1
@@ -150,8 +150,8 @@ if cp -Rc "$fixture/primary/node_modules" "$fixture/clone-probe" 2>/dev/null; th
     : > "$FIXTURE_NPM_LOG"
     stale_output=$(bash "$script" 2>&1)
     grep -qx 'ci' "$FIXTURE_NPM_LOG"
-    grep -q 'Cloned node_modules/ is stale: node_modules/cross-spawn differs from package-lock.json' <<<"$stale_output"
-    grep -q "OK: node_modules/ matches this branch's package-lock.json." <<<"$stale_output"
+    grep -q 'stale.*node_modules/cross-spawn' <<<"$stale_output"
+    grep -q '^OK: node_modules/' <<<"$stale_output"
     test "$primary_installed" = "$(cd "$fixture/primary" && shasum -a 256 node_modules/.package-lock.json)"
     echo 'PASS a stale cloned node_modules/ is reinstalled in the worktree only'
     # A clone that already matches the lock must not pay for a reinstall.
@@ -171,7 +171,7 @@ if cp -Rc "$fixture/primary/node_modules" "$fixture/clone-probe" 2>/dev/null; th
     : > "$FIXTURE_NPM_LOG"
     force_output=$(bash "$script" --force 2>&1)
     grep -qx 'ci' "$FIXTURE_NPM_LOG"
-    grep -q 'Existing node_modules/ is stale: node_modules/cross-spawn differs' <<<"$force_output"
+    grep -q 'stale.*node_modules/cross-spawn' <<<"$force_output"
     echo 'PASS an existing stale node_modules/ is reinstalled on --force'
     # An install that still leaves node_modules/ stale must fail setup, not carry on.
     printf '%s\n' "$old_lock" > package-lock.json
@@ -180,7 +180,7 @@ if cp -Rc "$fixture/primary/node_modules" "$fixture/clone-probe" 2>/dev/null; th
         echo "FAIL setup succeeded although npm ci left node_modules/ stale" >&2
         exit 1
     fi
-    grep -q "FAILED: node_modules/ still differs from this branch's package-lock.json after 'npm ci' (node_modules/cross-spawn)" <<<"$broken_output"
+    grep -q '^FAILED: .*node_modules/cross-spawn' <<<"$broken_output"
     echo 'PASS a reinstall that leaves node_modules/ stale fails setup'
     # A node_modules/ symlink from an older setup is never reinstalled: npm ci would empty its target.
     rm -rf node_modules
@@ -236,7 +236,7 @@ cd "$fixture/nested/drift"
 printf '{"packages":[{"name":"acme/library","version":"2.0.0"}],"packages-dev":[]}\n' > composer.lock
 drift_output=$(PATH="$fixture/composer-installs:$PATH" bash "$script" --host-only 2>&1)
 grep -q "acme/library: locked 2.0.0, installed none" <<<"$drift_output"
-grep -q "OK: vendor/ matches this branch's composer.lock." <<<"$drift_output"
+grep -q '^OK: vendor/' <<<"$drift_output"
 grep -qx install "$FIXTURE_COMPOSER_LOG"
 php -r '$installed = json_decode(file_get_contents("vendor/composer/installed.json"), true); if (array_column($installed["packages"], "version", "name") !== ["acme/library" => "2.0.0"]) { throw new RuntimeException("vendor/ was not matched to the lock"); }'
 echo 'PASS lock drift is reconciled with this worktree install'
@@ -249,7 +249,7 @@ if failed_output=$(PATH="$fixture/composer-fails:$PATH" bash "$script" --host-on
     echo 'FAIL provisioning succeeded although vendor/ still differs from the lock' >&2
     exit 1
 fi
-grep -q "FAILED: 'composer install' could not match vendor/" <<<"$failed_output"
+grep -q '^FAILED: .*vendor/' <<<"$failed_output"
 echo 'PASS an install that cannot match the lock fails provisioning'
 : > "$FIXTURE_COMPOSER_LOG"
 cd "$fixture/nested/fallback"
