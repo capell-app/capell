@@ -509,7 +509,7 @@ final class ResolveFrontendResourcePlanAction
         $manifest = $this->manifests->read($manifestPath);
 
         if (! is_array($manifest) || ! isset($manifest[$source->entry]) || ! is_array($manifest[$source->entry])) {
-            throw new FrontendResourcePlanException(sprintf('Vite entry [%s] is missing for frontend resource [%s].', $source->entry, $resource->handle));
+            throw new FrontendStylesNotBuiltException(sprintf('Vite entry [%s] is missing for frontend resource [%s].', $source->entry, $resource->handle));
         }
 
         $entry = $manifest[$source->entry];

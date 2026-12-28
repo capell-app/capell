@@ -42,6 +42,8 @@ use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\ScriptFixture;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Log\Events\MessageLogged;
+use Illuminate\Process\FakeProcessResult;
+use Illuminate\Process\PendingProcess;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
@@ -255,7 +257,7 @@ it('uses the finished styles when the package manager is not installed, and says
     'an extension that needs a build' => [false, 'resources/js/stand-in.js', 1, 'an extension brings files that need a build: resources/js/stand-in.js'],
 ]);
 
-it('gives a new site its error pages once its styles are there, with nothing alarming in the log before', function (string $environment): void {
+it('gives a new site its error pages once its styles are there, with nothing alarming in the log before', function (string $environment, bool $hasAnotherBuild): void {
     File::put($this->viteConfigPath, viteConfigWithCapellInputs());
     $store = new RecordingStaticErrorPageStore;
     app()->instance(StaticErrorPageStore::class, $store);
@@ -278,9 +280,26 @@ it('gives a new site its error pages once its styles are there, with nothing ala
 
     $kept = File::exists(public_path('build')) ? public_path('build') . '-kept-by-test' : null;
     $kept === null || File::moveDirectory(public_path('build'), $kept);
-    Process::fake(['*' => Process::result(errorOutput: 'npm: not found', exitCode: 127)]);
+
+    if ($hasAnotherBuild) {
+        File::ensureDirectoryExists(public_path('build'));
+        File::put(public_path('build/manifest.json'), '{"resources/css/app.css": {"file": "assets/app.css"}}');
+    }
+
+    // A site with a build of its own builds again; one without npm takes the finished styles.
+    Process::fake(function (PendingProcess $process) use ($hasAnotherBuild): FakeProcessResult {
+        if (! $hasAnotherBuild) {
+            return Process::result(errorOutput: 'npm: not found', exitCode: 127);
+        }
+
+        if ($process->command === ['npm', 'run', 'build']) {
+            File::put(public_path('build/manifest.json'), '{"resources/css/capell/frontend.css": {"file": "assets/frontend.css"}}');
+        }
+
+        return Process::result();
+    });
     $path = getenv('PATH');
-    putenv('PATH=' . storage_path('framework'));
+    $hasAnotherBuild || putenv('PATH=' . storage_path('framework'));
     $previousEnvironment = app()->environment();
     app()->detectEnvironment(static fn (): string => $environment);
 
@@ -314,7 +333,7 @@ it('gives a new site its error pages once its styles are there, with nothing ala
 
         expect($page)->toBeString()->toContain('rel="stylesheet"');
     }
-})->with(['local', 'production']);
+})->with(['local', 'production'])->with(['no build yet' => false, 'a build from before Capell' => true]);
 
 it('returns package-manager failure output unchanged and adds separate remediation', function (): void {
     File::put($this->viteConfigPath, viteConfigWithCapellInputs());

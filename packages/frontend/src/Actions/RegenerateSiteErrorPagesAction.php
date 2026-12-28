@@ -97,8 +97,9 @@ class RegenerateSiteErrorPagesAction
         } catch (Throwable $throwable) {
             $this->fingerprint->forget($siteId);
 
-            // A new site is made before its styles are built. The build makes these pages as it ends.
-            if ($this->stylesAreNotBuiltYet($throwable) && ! $this->fingerprint->hasArtefacts($siteId)) {
+            // A new site is made before its styles are built. The build makes these pages as it ends, and must say so
+            // when the styles are still missing then.
+            if (! $force && $this->stylesAreNotBuiltYet($throwable) && ! $this->fingerprint->hasArtefacts($siteId)) {
                 return;
             }
 
