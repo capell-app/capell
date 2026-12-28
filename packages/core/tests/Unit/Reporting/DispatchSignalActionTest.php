@@ -49,15 +49,23 @@ it('registers enabled log defaults without requiring published configuration', f
 });
 
 it('emits structured JSON to the default log channel', function (): void {
-    $signal = reportingTestSignal();
-    $result = resolve(DispatchSignalAction::class)->handle($signal);
+    $result = resolve(DispatchSignalAction::class)->handle(reportingTestSignal());
     $records = $this->reportingRecords->getRecords();
 
     expect($result->status)->toBe(DispatchStatus::Reported)
         ->and($result->transport)->toBe('log')
         ->and($records)->toHaveCount(1)
         ->and($records[0]->level->getName())->toBe('ERROR')
-        ->and(json_decode((string) $records[0]->message, true, flags: JSON_THROW_ON_ERROR))->toBe(RedactedSignalData::fromSignal($signal)->toArray())
+        ->and(json_decode((string) $records[0]->message, true, flags: JSON_THROW_ON_ERROR))->toMatchArray([
+            'name' => 'import.failed',
+            'category' => 'dependency',
+            'severity' => 'error',
+            'message' => 'Import failed.',
+            'operator_summary' => 'Check the source.',
+            'correlation_id' => 'trace-1',
+            'run_id' => 'run-1',
+            'context' => ['password' => '[redacted]'],
+        ])
         ->and($records[0]->message)->not->toContain('never-log-this');
 });
 
