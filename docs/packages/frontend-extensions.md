@@ -316,6 +316,7 @@ Do not build your own HTML allowlist. Type-hint `Capell\Core\Contracts\Security\
 | `RichText`         | Editor-authored articles    | Strict plus figures, captions, inline semantics, validated `class` tokens and heading ids                       |
 | `Comment`          | Visitor-authored text       | Paragraphs, emphasis, quotes, code and lists; links get `rel="nofollow ugc noopener noreferrer"`                |
 | `Embed`            | Rich text with video embeds | RichText plus sandboxed `iframe` elements for allowlisted HTTPS player paths, loaded after marketing consent    |
+| `Heading`          | The big heading of a page   | `em`, `strong`, `b`, `i`, `br`, `sub`, `sup`, `small`, `mark`, and `span` with the class `accent` or `muted`    |
 | `SvgUpload`        | Uploaded SVG files          | An SVG element and attribute allowlist parsed as XML; returns an empty string when the file cannot be made safe |
 
 ```php
@@ -328,6 +329,22 @@ $html = app(SanitizesPublicHtml::class)->sanitize($comment->body, HtmlSanitizerP
 No profile keeps scripts, `style` elements or attributes, event handlers, framework bindings such as `x-on:` or `wire:`, `name` attributes, or `javascript:` and `data:` URLs. Links and images are validated by the sanitiser whatever a profile allows.
 
 A package that needs more markup extends a profile while it boots. The extension constructor refuses anything that could execute, load a resource, restyle the page or clobber page globals, so an extension can widen a profile but never bypass it. Only RichText and Embed can be extended, and Embed inherits every RichText extension; Strict and Comment carry content from many packages and from visitors, so no single package may widen them.
+
+## Printing the Title of a Page
+
+A page's title can carry a little formatting in the page's big heading. Where your theme or widget prints the title of a page in its `h1`, print it with `Capell\Core\Support\Content\PageHeading`:
+
+```blade
+@php
+    use Capell\Core\Support\Content\PageHeading;
+@endphp
+
+<h1>{{ PageHeading::show(PageHeading::of($translation), $title) }}</h1>
+```
+
+`of()` takes the hero heading of the page where it has one of its own, otherwise its title. `ofTitle()` always takes the title. `show()` returns the formatted heading, cleaned with the `Heading` profile, or your plain words, which Blade escapes. Keep the double braces. Everywhere else, such as menus, lists, the browser tab and structured data, print the plain title. A theme that does not use the class shows the plain title in its heading too.
+
+Give the two classes `accent` and `muted` a colour inside your headings.
 
 Embed frames only player paths, never a whole host, so a redirect endpoint on the same host is refused. The default hosts are `www.youtube-nocookie.com/embed/` and `player.vimeo.com/video/`. The registry refuses the application, asset and storage hosts, and the sanitiser also refuses the host rendering the page and every site domain, because a frame on the page's own origin could remove its sandbox. Frames are written with `data-src` and `data-capell-consent="marketing"`, so the privacy runtime loads them once marketing consent is granted; until then it shows a translated notice in the frame's place, with a button to the choices panel when a consent manager provides one. Sanitising the output again keeps the frame. Strict output is unchanged from the sanitiser it replaced, apart from refusing link and image URLs with control characters and discarding raw-text elements.
 

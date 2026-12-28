@@ -214,6 +214,7 @@ final class PublicHtmlSanitizer implements SanitizesPublicHtml
     private function sanitizeAttributes(DOMElement $element, string $tagName, HtmlSanitizerPolicy $policy): bool
     {
         $allowedAttributes = $policy->attributesFor($tagName);
+        $fixedClasses = $policy->fixedClassesFor($tagName);
         // A frame this sanitiser already wrote carries its address in data-src; read it before attributes are filtered.
         $embedSource = $tagName === 'iframe'
             ? ($element->getAttribute('src') !== '' ? $element->getAttribute('src') : $element->getAttribute('data-src'))
@@ -223,7 +224,7 @@ final class PublicHtmlSanitizer implements SanitizesPublicHtml
             $name = $attribute->name;
             $allowed = in_array($name, $allowedAttributes, true)
                 || ($name === 'id' && $policy->allowsIdentifierOn($tagName))
-                || ($name === 'class' && $policy->allowsClasses);
+                || ($name === 'class' && ($policy->allowsClasses || $fixedClasses !== []));
 
             if (! $allowed) {
                 $element->removeAttribute($name);
@@ -237,7 +238,7 @@ final class PublicHtmlSanitizer implements SanitizesPublicHtml
         }
 
         if ($element->hasAttribute('class')) {
-            $this->sanitizeClasses($element);
+            $fixedClasses === [] ? $this->sanitizeClasses($element) : $this->keepOneFixedClass($element, $fixedClasses);
         }
 
         foreach (array_keys(self::NUMERIC_ATTRIBUTES) as $numeric) {
@@ -266,6 +267,22 @@ final class PublicHtmlSanitizer implements SanitizesPublicHtml
         }
 
         return true;
+    }
+
+    /**
+     * @param  list<string>  $fixedClasses
+     */
+    private function keepOneFixedClass(DOMElement $element, array $fixedClasses): void
+    {
+        $kept = array_values(array_intersect(preg_split('/\s+/', trim($element->getAttribute('class'))) ?: [], $fixedClasses));
+
+        if ($kept === []) {
+            $element->removeAttribute('class');
+
+            return;
+        }
+
+        $element->setAttribute('class', $kept[0]);
     }
 
     private function sanitizeClasses(DOMElement $element): void

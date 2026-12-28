@@ -461,6 +461,12 @@ a{cursor:pointer}
 .content-component{color:rgb(var(--color-base,15 23 42));overflow-wrap:break-word;font-size:1rem;line-height:1.75}
 .content-component :where(p,ul,ol,blockquote,figure,table){margin-block:1rem 0}
 .content-component :where(h1,h2,h3,h4,h5,h6){color:rgb(var(--color-heading,var(--color-base,15 23 42)));letter-spacing:0;text-wrap:balance;margin-block:1.75rem .75rem;font-weight:650;line-height:1.15}
+.content-component :is(h1,h2,h3) .accent{color:var(--heading-accent,var(--theme-accent,var(--color-primary,#2563eb)))}
+@supports (color:color-mix(in lab, red, red)){.content-component :is(h1,h2,h3) .accent{color:color-mix(in oklab, var(--heading-accent,var(--theme-accent,var(--color-primary,#2563eb))) 65%, currentcolor)}
+}
+.content-component :is(h1,h2,h3) .muted{color:currentColor}
+@supports (color:color-mix(in lab, red, red)){.content-component :is(h1,h2,h3) .muted{color:color-mix(in srgb, currentcolor 72%, transparent)}
+}
 .content-component :where(h1){font-size:2.5rem;line-height:1.05}
 .content-component :where(h2){font-size:2rem;line-height:1.12}
 .content-component :where(h3){font-size:1.5rem}

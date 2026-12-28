@@ -117,6 +117,23 @@ final readonly class HtmlSanitizerPolicy
         'ul' => [],
     ];
 
+    /** @var array<string, list<string>> */
+    private const array HEADING_ELEMENTS = [
+        'b' => [],
+        'br' => [],
+        'em' => [],
+        'i' => [],
+        'mark' => [],
+        'small' => [],
+        'span' => [],
+        'strong' => [],
+        'sub' => [],
+        'sup' => [],
+    ];
+
+    /** @var array<string, list<string>> */
+    private const array HEADING_CLASSES = ['span' => ['accent', 'muted']];
+
     /** @var array<string, true> */
     private const array RICH_TEXT_IDENTIFIER_ELEMENTS = [
         'h2' => true,
@@ -142,6 +159,7 @@ final readonly class HtmlSanitizerPolicy
      * @param  array<string, list<string>>  $elements  element name => allowed attribute names
      * @param  array<string, true>  $identifierElements  elements whose validated id survives
      * @param  array<string, list<string>>  $embedHosts  exact HTTPS host => player path prefixes an iframe may load
+     * @param  array<string, list<string>>  $fixedClasses  element name => the only class names it may carry, where classes are otherwise refused
      */
     private function __construct(
         public HtmlSanitizerProfile $profile,
@@ -150,6 +168,7 @@ final readonly class HtmlSanitizerPolicy
         public array $identifierElements,
         public string $externalLinkRel,
         public array $embedHosts,
+        public array $fixedClasses = [],
     ) {}
 
     public static function for(HtmlSanitizerProfile $profile): self
@@ -168,6 +187,7 @@ final readonly class HtmlSanitizerPolicy
                 'nofollow noopener noreferrer',
                 self::DEFAULT_EMBED_HOSTS,
             ),
+            HtmlSanitizerProfile::Heading => new self($profile, self::HEADING_ELEMENTS, false, [], 'nofollow noopener noreferrer', [], self::HEADING_CLASSES),
             HtmlSanitizerProfile::SvgUpload => throw new InvalidArgumentException('SVG uploads are sanitised as XML by SvgUploadSanitizer, not by an HTML policy.'),
         };
     }
@@ -187,7 +207,16 @@ final readonly class HtmlSanitizerPolicy
             $this->identifierElements,
             $this->externalLinkRel,
             self::merge($this->embedHosts, $extension->embedHosts),
+            $this->fixedClasses,
         );
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function fixedClassesFor(string $element): array
+    {
+        return $this->fixedClasses[$element] ?? [];
     }
 
     public function allowsElement(string $element): bool

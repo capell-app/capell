@@ -9,6 +9,7 @@ use Capell\Core\Enums\ContentStructure;
 use Capell\Core\Models\Layout;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Theme;
+use Capell\Core\Support\Content\PageHeading;
 use Capell\Frontend\Contracts\FrontendContextReader;
 use Capell\Frontend\Data\PublicContentData;
 use Capell\Frontend\Support\View\PublicModelMeta;
@@ -38,6 +39,7 @@ final class BuildPublicContentDataAction
         ?object $layout = null,
         ?object $theme = null,
         mixed $urlParams = null,
+        ?PageHeading $heading = null,
     ): PublicContentData {
         $page = $pageRecord ?? $this->resolve(fn (): ?Pageable => $this->frontend->page());
         $site ??= $this->resolve(fn (): ?Site => $this->frontend->site());
@@ -58,11 +60,14 @@ final class BuildPublicContentDataAction
             ? RenderContentAction::run($content, ContentStructure::Blocks, ['layout' => $layout, 'page' => $page])
             : e(RenderHtmlContentAction::run($content, $pageVariables));
 
+        $title = $this->translatedTitle($title, $translationVariables);
+
         return new PublicContentData(
-            title: $this->translatedTitle($title, $translationVariables),
+            title: $title,
             bodyHtml: is_string($bodyHtml) ? $bodyHtml : '',
             roundedImages: (bool) PublicModelMeta::get($theme, 'rounded_images', false),
             imageHeight: $this->imageHeight($image),
+            heading: PageHeading::show($heading, $title, $translationVariables),
         );
     }
 

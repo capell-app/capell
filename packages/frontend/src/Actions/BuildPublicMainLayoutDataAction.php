@@ -6,6 +6,7 @@ namespace Capell\Frontend\Actions;
 
 use Capell\Core\Contracts\Pageable;
 use Capell\Core\Enums\ContentStructure;
+use Capell\Core\Support\Content\PageHeading;
 use Capell\Core\Support\PublicRead\PublicPageTextRegistry;
 use Capell\Frontend\Data\MainContentRenderHookData;
 use Capell\Frontend\Data\PublicMainLayoutData;
@@ -60,11 +61,12 @@ final class BuildPublicMainLayoutDataAction
             $blueprint = PublicPageRelations::loaded($page, 'blueprint');
             $textHidden = $page instanceof Pageable && $this->pageText->isHidden($page);
             $content = Blade::render(
-                '<x-capell::content :content="$content" :content-type="$type" :title="$title" heading-tag="h1" />',
+                '<x-capell::content :content="$content" :content-type="$type" :title="$title" :heading="$heading" heading-tag="h1" />',
                 [
                     'content' => $textHidden ? '' : ($translation->content ?? ''),
                     'type' => $blueprint->content_structure ?? ContentStructure::Html,
                     'title' => $translation->title ?? '',
+                    'heading' => PageHeading::ofTitle($translation)->ifFormatted(),
                 ],
             );
         }
