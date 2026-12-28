@@ -4,53 +4,39 @@ declare(strict_types=1);
 
 use Capell\Core\Actions\Upgrade\RunPublishedDatabaseMigrationsAction;
 use Capell\Core\Data\MigrationRunResult;
-use Capell\Core\Support\Migration\MigrationFilesystemInterface;
-use Capell\Core\Tests\Support\Stubs\FakeMigrationFilesystem;
-use Capell\Frontend\Actions\GenerateTailwindAssetsAction;
-use Capell\Frontend\Actions\IntegrateViteInputsAction;
-use Capell\Frontend\Actions\WriteViteInputManifestAction;
-use Capell\Frontend\Console\Commands\InstallCommand;
-use Capell\Frontend\Console\Commands\UpgradeCommand;
+use Capell\Frontend\Tests\Support\FrontendLifecycleHost;
 use Illuminate\Console\Command;
-use Symfony\Component\Console\Input\ArrayInput;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\File;
 use Symfony\Component\Console\Output\BufferedOutput;
 
-it('fails frontend lifecycle commands when required asset publication fails', function (string $commandClass, string $failedTag): void {
-    $filesystem = new FakeMigrationFilesystem;
-    app()->instance(MigrationFilesystemInterface::class, $filesystem);
+beforeEach(function (): void {
+    $this->host = new FrontendLifecycleHost(app());
+});
+
+afterEach(function (): void {
+    $this->host->restore();
+});
+
+it('fails frontend lifecycle commands when required asset publication fails', function (string $command, string $failedTag): void {
     RunPublishedDatabaseMigrationsAction::mock()
         ->shouldReceive('handle')
         ->andReturn(new MigrationRunResult(Command::SUCCESS, ''));
-    $generatedAssets = bindFakeAction(GenerateTailwindAssetsAction::class, []);
-    bindFakeAction(WriteViteInputManifestAction::class);
-    bindFakeAction(IntegrateViteInputsAction::class);
-
-    $command = match ($commandClass) {
-        InstallCommand::class => Mockery::mock(InstallCommand::class . '[call,callSilent]', [$filesystem]),
-        UpgradeCommand::class => Mockery::mock(UpgradeCommand::class . '[call,callSilent]', []),
-        default => throw new InvalidArgumentException('Unsupported lifecycle command fixture.'),
-    };
-    $tags = [];
-    $command->shouldReceive('call')->andReturnUsing(function (string $child, array $arguments = []) use (&$tags, $failedTag): int {
-        if ($child === 'vendor:publish') {
-            $tags[] = $arguments['--tag'];
-
-            return $arguments['--tag'] === $failedTag ? 7 : 0;
-        }
-
-        return 0;
-    });
-    $command->setLaravel(app());
+    $this->host->failPublishing($failedTag);
+    $viteConfig = "export default { input: ['resources/js/app.js'] };\n";
+    File::put(base_path('vite.config.js'), $viteConfig);
     $output = new BufferedOutput;
 
-    expect($command->run(new ArrayInput([]), $output))->toBe(Command::FAILURE)
-        ->and($output->fetch())->toContain('vendor:publish', '7')
-        ->and(end($tags))->toBe($failedTag);
-
-    expect($generatedAssets->called)->toBeFalse();
+    expect(Artisan::call($command, ['--no-interaction' => true], $output))->toBe(Command::FAILURE)
+        ->and($output->fetch())->toContain('vendor:publish --tag=' . $failedTag, '7')
+        ->not->toContain('successfully')
+        // Nothing that comes after the files that are missing has been done.
+        ->and(config_path('paginateroute.php'))->not->toBeFile()
+        ->and(resource_path('css/capell/frontend.css'))->not->toBeFile()
+        ->and(File::get(base_path('vite.config.js')))->toBe($viteConfig);
 })->with([
-    'install assets' => [InstallCommand::class, 'capell-frontend-assets'],
-    'install publish' => [InstallCommand::class, 'capell-frontend-publish'],
-    'upgrade assets' => [UpgradeCommand::class, 'capell-frontend-assets'],
-    'upgrade publish' => [UpgradeCommand::class, 'capell-frontend-publish'],
+    'install assets' => ['capell:frontend-install', 'capell-frontend-assets'],
+    'install publish' => ['capell:frontend-install', 'capell-frontend-publish'],
+    'upgrade assets' => ['capell:frontend-upgrade', 'capell-frontend-assets'],
+    'upgrade publish' => ['capell:frontend-upgrade', 'capell-frontend-publish'],
 ]);

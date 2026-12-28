@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
+use Capell\Core\Data\Rendering\FrontendRuntimeManifestData;
 use Capell\Core\Enums\ContentGraph\ContentGraphEdgeKind;
 use Capell\Core\Enums\ContentGraph\ContentGraphEdgeStrength;
+use Capell\Core\Enums\Rendering\RenderingStrategyEnum;
 use Capell\Core\Events\InstalledRuntimeRefreshed;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\ContentGraphEdge;
@@ -30,7 +32,6 @@ it('invalidates dependent page render data when a graph target model changes', f
     $page = Page::factory()
         ->withTranslations()
         ->create(['layout_id' => $layout->id]);
-    $languageId = (int) $page->translations->first()->language_id;
 
     ContentGraphEdge::query()->create([
         'source_type' => Page::class,
@@ -44,11 +45,20 @@ it('invalidates dependent page render data when a graph target model changes', f
     ]);
 
     $cache = resolve(PublicPageRenderDataCache::class);
-    $before = frontendCacheObserverRenderGeneration($cache, Page::class, $page->id, $page->site_id, $languageId);
+    $context = new FrontendRenderContextData(
+        page: $page,
+        site: $page->site,
+        language: $page->languages->firstOrFail(),
+        layout: null,
+        theme: null,
+        runtimeManifest: FrontendRuntimeManifestData::forRenderingStrategy(RenderingStrategyEnum::BladeOnly),
+    );
+    $before = $cache->keyForContext($context);
 
     resolve(FrontendCacheInvalidationObserver::class)->saved($layout);
 
-    expect(frontendCacheObserverRenderGeneration($cache, Page::class, $page->id, $page->site_id, $languageId))->toBe($before + 1);
+    expect($before)->toBeString()
+        ->and($cache->keyForContext($context))->toBeString()->not->toBe($before);
 });
 
 it('observes declared catalogue models and preserves unrelated render entries', function (): void {
@@ -116,23 +126,18 @@ it('observes a changed media backend after runtime refresh exactly once', functi
     config()->set('capell.media.model', FixtureCatalogueProduct::class);
     $events = resolve(Dispatcher::class);
     $refresh = new InstalledRuntimeRefreshed(CapellCore::getPackage('capell-app/frontend'));
+    $listenerCounts = static fn (): array => array_map(
+        static fn (string $event): int => count($events->getListeners('eloquent.' . $event . ': ' . FixtureCatalogueProduct::class)),
+        ['saved', 'deleted', 'restored'],
+    );
     $events->dispatch($refresh);
+    $observedOnce = $listenerCounts();
     $events->dispatch($refresh);
-
-    $assertObservers = static function () use ($events): void {
-        $listeners = $events->getRawListeners();
-        foreach (['saved', 'deleted', 'restored'] as $event) {
-            $modelListeners = $listeners['eloquent.' . $event . ': ' . FixtureCatalogueProduct::class] ?? [];
-            throw_unless(is_array($modelListeners), RuntimeException::class);
-            expect(array_filter(
-                $modelListeners,
-                static fn (mixed $listener): bool => $listener === FrontendCacheInvalidationObserver::class . '@' . $event,
-            ))->toHaveCount(1);
-        }
-    };
-    $assertObservers();
     resolve(FrontendEventBootstrapper::class)->boot();
-    $assertObservers();
+
+    // Another refresh must not make one change of a record clear the cache several times.
+    expect($observedOnce)->each->toBeGreaterThan(0)
+        ->and($listenerCounts())->toBe($observedOnce);
 
     $product->setAttribute('name', 'updated');
     $product->save();
@@ -140,11 +145,3 @@ it('observes a changed media backend after runtime refresh exactly once', functi
     expect($executor->getFromCache('media-render'))->toBeNull()
         ->and($executor->getFromCache('unrelated-render'))->toBe('keep');
 });
-
-function frontendCacheObserverRenderGeneration(PublicPageRenderDataCache $cache, string $pageType, int $pageId, int $siteId, int $languageId): int
-{
-    $reflection = new ReflectionClass($cache);
-    $method = $reflection->getMethod('currentGeneration');
-
-    return $method->invoke($cache, $pageType, $pageId, $siteId, $languageId);
-}

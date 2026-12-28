@@ -14,17 +14,17 @@ use Illuminate\Http\Request;
 uses(TestingFrontend::class)->group('kernel');
 
 dataset('paths', [
-    ['/', false, null],
-    ['/index.php', false, null],
-    ['/non-existent', true, 404],
+    ['/', false],
+    ['/index.php', false],
+    ['/non-existent', true],
 ]);
 
-it('kernel steps produce expected bootstrap result', function (string $path, bool $mayError, ?int $expectedStatus): void {
+it('kernel steps produce expected bootstrap result', function (string $path, bool $isError): void {
     $site = Site::factory()->withTranslations(siteDomainData: ['path' => 'test123'])->create();
-    Page::factory()->site($site)->home()->withTranslations(slug: '/')->create();
+    $homePage = Page::factory()->site($site)->home()->withTranslations(slug: '/')->create();
     $errorType = Blueprint::query()->pageType()->where('key', 'error')->first()
         ?? Blueprint::factory()->page()->state(['key' => 'error'])->create();
-    Page::factory()
+    $errorPage = Page::factory()
         ->site($site)
         ->type($errorType)
         ->withTranslations()
@@ -50,18 +50,10 @@ it('kernel steps produce expected bootstrap result', function (string $path, boo
     expect($result)->toBeInstanceOf(FrontendBootstrapResult::class)
         ->and($result->redirect)->toBeNull();
 
-    if ($mayError) {
-        $context = expectPresent($result->context);
+    $context = expectPresent($result->context);
 
-        expect($context)->not()->toBeNull()
-            ->and($context->isError())->toBeTrue()
-            ->and(resolve(FrontendState::class)->isError())->toBeTrue();
-    } else {
-        $context = expectPresent($result->context);
-
-        expect($result->error)->toBeNull()
-            ->and($context)->not()->toBeNull()
-            ->and($context->isError())->toBeFalse()
-            ->and(resolve(FrontendState::class)->isError())->toBeFalse();
-    }
+    expect($result->error)->toBeNull()
+        ->and($context->isError())->toBe($isError)
+        ->and($context->page()?->is($isError ? $errorPage : $homePage))->toBeTrue()
+        ->and(resolve(FrontendState::class)->isError())->toBe($isError);
 })->with('paths');

@@ -23,15 +23,8 @@ it('serves no browser installer at /install before Capell is installed', functio
     get('/install')->assertNotFound();
 });
 
-it('registers no installer package, provider or route', function (): void {
-    $installerProviders = array_filter(
-        array_keys(app()->getLoadedProviders()),
-        static fn (string $provider): bool => str_starts_with($provider, 'Capell\\Installer\\'),
-    );
-
-    expect($installerProviders)->toBe([])
-        ->and(CapellCore::hasPackage('capell-app/installer'))->toBeFalse()
-        ->and(Route::has('capell-installer.show'))->toBeFalse()
+it('offers no installer package and answers no kind of request under /install', function (): void {
+    expect(CapellCore::hasPackage('capell-app/installer'))->toBeFalse()
         ->and(collect(Route::getRoutes()->getRoutes())->map->uri()->filter(
             static fn (string $uri): bool => $uri === 'install' || str_starts_with($uri, 'install/'),
         )->all())->toBe([]);

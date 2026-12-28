@@ -5,7 +5,6 @@ declare(strict_types=1);
 use Capell\Core\Data\Makers\MakerInputData;
 use Capell\Core\Support\Makers\BuiltIn\ActionMaker;
 use Capell\Core\Support\Makers\BuiltIn\BlueprintMaker;
-use Capell\Core\Support\Makers\BuiltIn\CoreSchemaMaker;
 use Capell\Core\Support\Makers\BuiltIn\DataMaker;
 use Capell\Core\Support\Makers\BuiltIn\ExtenderMaker;
 
@@ -45,38 +44,16 @@ it('previews a blueprint subject model without typed class constants', function 
         ->not->toContain('const string');
 });
 
-it('previews an extender against the current page schema extension contract', function (): void {
+it('previews an extender for the chosen place on the page form', function (): void {
     $preview = resolve(ExtenderMaker::class)->preview(new MakerInputData(
         maker: 'core.extender',
-        values: ['name' => 'HeroFields', 'hook' => 'AfterTitle'],
+        values: ['name' => 'HeroFields', 'hook' => 'BeforeSearchMeta'],
         dryRun: true,
         force: false,
         databaseWrites: false,
     ));
     $file = expectPresent(firstDataItem($preview->files));
 
-    expect($file->contents)
-        ->toContain('extends AbstractPageSchemaExtender')
-        ->toContain('extendTranslationComponentsForHook(Schema $schema, PageTranslationSchemaHookEnum $hook): array')
-        ->toContain('if ($hook !== PageTranslationSchemaHookEnum::AfterTitle)')
-        ->not->toContain('function hook()')
-        ->not->toContain('function fields(')
-        ->not->toContain('extendSettingsTabComponents');
-});
-
-it('previews a schema using the current Filament schema composition shape', function (): void {
-    $preview = resolve(CoreSchemaMaker::class)->preview(new MakerInputData(
-        maker: 'core.schema',
-        values: ['name' => 'Hero'],
-        dryRun: true,
-        force: false,
-        databaseWrites: false,
-    ));
-    $file = expectPresent(firstDataItem($preview->files));
-
-    expect($file->contents)
-        ->toContain('public static function make(Schema $schema): array')
-        ->not->toContain('AbstractSchema');
-    expect($preview->notes->all())
-        ->not->toContain('Register the schema through CapellCore::registerSchema().');
+    expect($file->path)->toBe(app_path('Extenders/HeroFieldsExtender.php'))
+        ->and($file->contents)->toContain('BeforeSearchMeta')->not->toContain('AfterTitle');
 });

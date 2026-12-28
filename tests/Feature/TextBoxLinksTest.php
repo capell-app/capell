@@ -97,7 +97,7 @@ it('says what is wrong before a link that would not work is added', function (st
 
     expect(implode(' ', $editor->errors()->all()))->toContain($message);
 })->with([
-    'no such page' => ['wedding cakes', 'No live page here is called “wedding cakes”.'],
-    'a script' => ['javascript:alert(1)', 'This link would not work.'],
-    'a website without https' => ['example.com', 'Add https:// to the start, like this: https://example.com'],
+    'no such page' => ['wedding cakes', '“wedding cakes”'],
+    'a script' => ['javascript:alert(1)', 'https://'],
+    'a website without https' => ['example.com', 'https://example.com'],
 ]);

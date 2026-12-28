@@ -104,9 +104,10 @@ it('defines the public v1 split package release contract', function (): void {
             return [$composer['name'] => $composer['description'] ?? null];
         });
 
-    expect($descriptions->get('capell-app/core'))->toBe('Laravel CMS content, publishing, extension, install, and upgrade foundations for Capell.')
-        ->and($descriptions->get('capell-app/admin'))->toBe('Filament administration, page editing, recovery, settings, and operations for Capell CMS.')
-        ->and($descriptions->get('capell-app/frontend'))->toBe('Public routing, rendering, themes, assets, and cache-safe delivery for Capell CMS.');
+    // Packagist prints this text on each package's page.
+    foreach ($descriptions as $package => $description) {
+        expect(trim((string) $description))->not->toBe('', $package);
+    }
 
     $frontendCapellManifest = json_decode(
         file_get_contents($root . '/packages/frontend/capell.json'),
@@ -526,12 +527,12 @@ it('keeps free CMS AI claims separate from optional delivery packages', function
     $aiReadyGuide = file_get_contents($root . '/docs/getting-started/ai-ready.md');
 
     expect($readme)
-        ->toContain('optional packages add focused capabilities when the project earns')
+        ->toContain('optional packages')
         ->not->toContain('Publish your pages to answer engines as clean, RAG-ready JSON')
         ->and($aiReadyGuide)
-        ->toContain('The free Capell CMS packages give optional AI packages')
-        ->toContain('structured CMS context, permission checks and a public-rendering boundary')
-        ->toContain('before you add a provider')
+        ->toContain('optional AI packages')
+        ->toContain('permission checks')
+        ->toContain('public-rendering boundary')
         ->not->toContain('Capell is AI-ready because')
         ->not->toContain('`llms.txt`');
 });
@@ -560,15 +561,14 @@ it('keeps split package readmes standalone', function (): void {
 
     foreach (['admin', 'core', 'frontend', 'marketplace'] as $package) {
         $readme = file_get_contents($root . '/packages/' . $package . '/README.md');
-        $releaseBadge = '[![Latest Release](https://img.shields.io/github/v/release/capell-app/' . $package
-            . '?style=flat-square&label=release)](https://github.com/capell-app/' . $package . '/releases/latest)';
 
         expect($readme)
             ->not->toContain('../../docs/')
             ->not->toContain('packages/' . $package . '/')
             ->not->toContain('vendor/bin/pest packages/' . $package . '/')
-            ->toContain("```bash\nvendor/bin/pest tests\n```")
-            ->toContain($releaseBadge)
+            ->toContain("\nvendor/bin/pest tests\n")
+            ->toContain('https://img.shields.io/github/v/release/capell-app/' . $package . '?')
+            ->toContain('https://github.com/capell-app/' . $package . '/releases/latest')
             ->not->toContain('github/v/release/capell-app/capell?')
             ->not->toContain('github.com/capell-app/capell/releases/latest')
             ->toContain('https://docs.capell.app');
@@ -620,9 +620,8 @@ it('publishes recovery and exit guidance without recycled doc heroes', function 
 
     expect($docsIndex)
         ->toContain('operations/export-and-exit.md')
-        ->and($backups)
-        ->toContain('Worked production recovery example')
-        ->toContain('capell_restore_incident_20260712')
+        ->and(explode('## Worked production recovery example', $backups, 2)[1] ?? '')
+        ->toContain('php artisan capell:backup:restore')
         ->and($exitPlan)
         ->toContain('migration-assistant:export')
         ->toContain('Do not delete the source environment');

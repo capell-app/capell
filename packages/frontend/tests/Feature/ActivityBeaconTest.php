@@ -24,14 +24,14 @@ use Capell\Frontend\Http\Controllers\ActivityBeaconController;
 use Capell\Frontend\Support\Http\CrawlerDetector;
 use Capell\Frontend\Support\Routing\ReservedFrontendPathRegistry;
 use Illuminate\Cache\ArrayStore;
+use Illuminate\Cache\Events\KeyWritten;
+use Illuminate\Cache\Events\RetrievingKey;
 use Illuminate\Cache\Repository;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Http\Request;
-use Illuminate\Routing\Route;
-use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Exceptions;
-use Illuminate\Support\Facades\RateLimiter;
 
 function makeActivityBeaconControllerForTest(bool $enabled = true, ?ConsentDecisionProvider $consent = null): ActivityBeaconController
 {
@@ -71,58 +71,67 @@ function makeActivityBeaconControllerForTest(bool $enabled = true, ?ConsentDecis
     );
 }
 
-it('keeps the activity beacon sessionless and rejects other subjects silently', function (): void {
-    $route = collect(resolve(Router::class)->getRoutes()->getRoutes())
-        ->first(fn (Route $route): bool => $route->getName() === 'capell-frontend.activity');
+it('answers the beacon without a session, and records nothing for a subject it does not know', function (): void {
+    config(['capell.privacy.consent.defaults.analytics' => 'granted']);
+    activityBeaconPageForTest();
 
-    expect($route)->toBeInstanceOf(Route::class);
-    throw_unless($route instanceof Route, RuntimeException::class, 'Activity route was not registered.');
+    foreach (['page_view', 'search_term'] as $type) {
+        $response = $this->withHeaders(['User-Agent' => 'Mozilla/5.0'])
+            ->post('http://localhost/_capell/activity', ['type' => $type, 'path' => '/about'])
+            ->assertNoContent();
 
-    expect($route->gatherMiddleware())->not->toContain('web')
-        ->and(resolve(ReservedFrontendPathRegistry::class)->isReserved('_capell/activity'))->toBeTrue()
-        ->and(makeActivityBeaconControllerForTest()(Request::create('/_capell/activity', Symfony\Component\HttpFoundation\Request::METHOD_POST, ['type' => 'search_term']))->getStatusCode())->toBe(204);
+        expect($response->headers->getCookies())->toBe([]);
+    }
+
+    // The page view alone was counted: the address is the beacon's own, and not a page of the site.
+    expect(resolve(ReservedFrontendPathRegistry::class)->isReserved('_capell/activity'))->toBeTrue()
+        ->and(ActivityBucket::query()->pluck('subject_type')->all())->toBe([ActivityBucketSubjectEnum::PageView]);
 });
 
-it('ignores crawler and unknown page beacons without storage writes', function (): void {
+it('records nothing for a crawler or for a page the site does not have', function (string $userAgent, string $path): void {
+    config(['capell.privacy.consent.defaults.analytics' => 'granted']);
+    activityBeaconPageForTest();
+
     expect(makeActivityBeaconControllerForTest()(Request::create(
-        '/_capell/activity',
+        'http://localhost/_capell/activity',
         Symfony\Component\HttpFoundation\Request::METHOD_POST,
-        ['type' => 'page_view', 'path' => '/unknown'],
-        server: ['HTTP_USER_AGENT' => 'Googlebot/2.1'],
+        ['type' => 'page_view', 'path' => $path],
+        server: ['HTTP_USER_AGENT' => $userAgent],
     ))->getStatusCode())->toBe(204)
-        ->and(makeActivityBeaconControllerForTest()(Request::create(
-            '/_capell/activity',
-            Symfony\Component\HttpFoundation\Request::METHOD_POST,
-            ['type' => 'page_view', 'path' => '/unknown'],
-        ))->getStatusCode())->toBe(204);
-});
+        ->and(ActivityBucket::query()->exists())->toBeFalse()
+        ->and(ActivityVisitor::query()->exists())->toBeFalse();
+})->with([
+    'a crawler on a page' => ['Googlebot/2.1', '/about'],
+    'a browser on an unknown page' => ['Mozilla/5.0', '/unknown'],
+]);
 
-it('honors browser privacy signals before resolving or recording a page', function (string $header): void {
-    $request = Request::create('/_capell/activity', Symfony\Component\HttpFoundation\Request::METHOD_POST, [
+it('counts no more views from one address than the limit allows, and keeps that address out of the cache', function (): void {
+    config(['capell.privacy.consent.defaults.analytics' => 'granted', 'capell.analytics.rate_limit_per_minute' => 1]);
+    activityBeaconPageForTest();
+    $cacheKeys = '';
+    Event::listen([KeyWritten::class, RetrievingKey::class], static function (KeyWritten|RetrievingKey $event) use (&$cacheKeys): void {
+        $cacheKeys .= $event->key . "\n";
+    });
+    $view = static fn (string $address): Request => Request::create('http://localhost/_capell/activity', Symfony\Component\HttpFoundation\Request::METHOD_POST, [
         'type' => 'page_view',
         'path' => '/about',
-    ], server: [$header => '1']);
+    ], server: ['REMOTE_ADDR' => $address, 'HTTP_USER_AGENT' => 'Mozilla/5.0']);
 
-    expect(makeActivityBeaconControllerForTest()($request)->getStatusCode())->toBe(204);
-})->with(['HTTP_DNT', 'HTTP_SEC_GPC']);
+    makeActivityBeaconControllerForTest()($view('203.0.113.10'));
+    makeActivityBeaconControllerForTest()($view('203.0.113.10'));
 
-it('rate limits beacon attempts without exposing the raw address in the key', function (): void {
-    config(['capell.analytics.rate_limit_per_minute' => 1]);
-    $request = Request::create('/_capell/activity', Symfony\Component\HttpFoundation\Request::METHOD_POST, [
-        'type' => 'page_view',
-        'path' => '/unknown',
-    ], server: ['REMOTE_ADDR' => '203.0.113.10']);
+    expect((int) ActivityBucket::query()->sum('count'))->toBe(1);
 
-    makeActivityBeaconControllerForTest()($request);
-    makeActivityBeaconControllerForTest()($request);
+    // Another visitor has a limit of their own.
+    makeActivityBeaconControllerForTest()($view('203.0.113.11'));
 
-    $key = 'capell-activity:' . hash_hmac('sha256', '203.0.113.10', (string) config('app.key'));
-
-    expect(RateLimiter::attempts($key))->toBe(1)
-        ->and(RateLimiter::attempts('capell-activity:203.0.113.10'))->toBe(0);
+    expect((int) ActivityBucket::query()->sum('count'))->toBe(2)
+        ->and($cacheKeys)->not->toBe('')
+        ->not->toContain('203.0.113.1');
 });
 
 it('honors a page blueprint that disables visit logging', function (): void {
+    config(['capell.privacy.consent.defaults.analytics' => 'granted']);
     $language = Language::factory()->createOne(['code' => 'en']);
     $site = Site::factory()->createOne(['language_id' => $language->getKey()]);
     SiteDomain::factory()->default()->site($site)->language($language)->create();

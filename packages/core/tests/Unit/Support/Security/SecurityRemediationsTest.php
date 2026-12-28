@@ -119,9 +119,12 @@ it('refuses a symbolic link before creating a backup', function (): void {
 
 it('skips environment changes when the lock cannot be obtained', function (): void {
     $lock = Mockery::mock(Lock::class);
-    $lock->shouldReceive('block')->once()->with(10, Mockery::type('closure'))->andThrow(new LockTimeoutException);
-    Cache::shouldReceive('lock')->once()->with('capell:security:env-remediation', 30)->andReturn($lock);
-    expect((new EnvironmentRemediation)->apply(['APP_DEBUG' => 'false'])->message)->toBe(__('capell-core::security.remediation.env_locked'));
+    $lock->shouldReceive('block')->andThrow(new LockTimeoutException);
+    Cache::shouldReceive('lock')->andReturn($lock);
+    $result = (new EnvironmentRemediation)->apply(['APP_DEBUG' => 'false']);
+
+    expect($result->applied)->toBeFalse()
+        ->and($result->message)->toBe(__('capell-core::security.remediation.env_locked'));
 });
 
 it('waits for the environment file lock and skips safely on timeout', function (): void {

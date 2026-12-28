@@ -14,7 +14,9 @@ use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
 use Filament\Schemas\Schema;
-use Illuminate\Database\Eloquent\Builder;
+use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Table;
+use Illuminate\Contracts\Support\Htmlable;
 
 require_once dirname(__DIR__, 6) . '/tests/Support/DomQuery.php';
 
@@ -24,11 +26,8 @@ it('builds the site media tab schema', function (): void {
     expect($tab->getLabel())->toBe(__('capell-admin::tab.media'));
 });
 
-it('configures page select filter defaults and fluent options', function (): void {
-    $filter = PageSelectFilter::make()->multiple()->modifySelectQueryUsing(fn (Builder $query): Builder => $query);
-
-    expect(PageSelectFilter::getDefaultName())->toBe('page_filter')
-        ->and($filter)->toBeInstanceOf(PageSelectFilter::class);
+it('names the page select filter, so saved filter links keep working', function (): void {
+    expect(PageSelectFilter::make()->getName())->toBe('page_filter');
 });
 
 it('filters pageable table records and describes the selected pages', function (): void {
@@ -81,12 +80,13 @@ it('configures tiny editor defaults for admin content fields', function (): void
  */
 function pageSelectFilterIndicatorForTest(PageSelectFilter $filter, array $state): ?string
 {
-    $reflectionProperty = new ReflectionProperty($filter, 'indicateUsing');
+    $livewire = Mockery::mock(HasTable::class);
+    $livewire->shouldReceive('getTableFilterState')->with($filter->getName())->andReturn($state);
+    $indicator = $filter->table(Table::make($livewire))->getIndicators()[0] ?? null;
 
-    return $filter->evaluate($reflectionProperty->getValue($filter), [
-        'data' => $state,
-        'state' => $state,
-    ]);
+    $label = $indicator?->getLabel();
+
+    return $label instanceof Htmlable ? $label->toHtml() : $label;
 }
 
 it('describes the default site toggle in the site settings schema', function (): void {

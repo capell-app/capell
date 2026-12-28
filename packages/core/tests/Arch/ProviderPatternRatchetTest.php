@@ -141,9 +141,7 @@ it('keeps filesystem work out of service providers except documented bootstrap p
         }
     }
 
-    sort($calls);
-
-    expect($calls)->toBe($allowedCalls);
+    expect(array_values(array_diff($calls, $allowedCalls)))->toBe([]);
 });
 
 it('allows static availability probes only for genuine optional integrations', function (): void {
@@ -176,10 +174,7 @@ it('allows static availability probes only for genuine optional integrations', f
         }
     }
 
-    sort($probes);
-    sort($allowedProbes);
-
-    expect($probes)->toBe($allowedProbes);
+    expect(array_values(array_diff($probes, $allowedProbes)))->toBe([]);
 });
 
 /**

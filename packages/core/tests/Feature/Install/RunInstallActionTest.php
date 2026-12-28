@@ -8,7 +8,9 @@ use Capell\Core\Actions\Install\RunInstallStepAction;
 use Capell\Core\Contracts\ProgressReporter;
 use Capell\Core\Data\InstallInputData;
 use Capell\Core\Data\NewUserData;
+use Capell\Core\Enums\ExtensionStatusEnum;
 use Capell\Core\Facades\CapellCore;
+use Capell\Core\Models\CapellExtension;
 use Capell\Core\Models\Language;
 use Capell\Core\Support\Install\InstallPlan;
 use Capell\Core\Support\Install\InstallRunState;
@@ -196,16 +198,15 @@ function makeRunInstallInputData(
 
 it('reports numbered install steps before executing them', function (): void {
     $inputData = makeRunInstallInputData(packages: []);
-    $stepLabels = [];
-    $executedSteps = [];
+    $events = [];
 
-    $reporter = new class($stepLabels) implements ProgressReporter
+    $reporter = new class($events) implements ProgressReporter
     {
-        public function __construct(private array &$stepLabels) {}
+        public function __construct(private array &$events) {}
 
         public function step(string $label): void
         {
-            $this->stepLabels[] = $label;
+            $this->events[] = $label;
         }
 
         public function report(string $line): void {}
@@ -213,13 +214,13 @@ it('reports numbered install steps before executing them', function (): void {
         public function error(string $line): void {}
     };
 
-    app()->instance(InstallStepExecutor::class, new class($executedSteps)
+    app()->instance(InstallStepExecutor::class, new class($events)
     {
-        public function __construct(private array &$executedSteps) {}
+        public function __construct(private array &$events) {}
 
         public function execute(string $stepKey, InstallRunState $state): InstallRunState
         {
-            $this->executedSteps[] = $stepKey;
+            $this->events[] = 'ran ' . $stepKey;
 
             return $state;
         }
@@ -227,35 +228,24 @@ it('reports numbered install steps before executing them', function (): void {
 
     RunInstallAction::run($inputData, $reporter);
 
-    $steps = InstallPlan::steps($inputData);
-    $firstStep = expectPresent($steps->first());
-    $lastStep = expectPresent($steps->last());
+    $expected = [];
+    $steps = InstallPlan::steps($inputData)->values();
+    foreach ($steps as $index => $step) {
+        $expected[] = sprintf('[%d/%d] %s', $index + 1, $steps->count(), $step->label);
+        $expected[] = 'ran ' . $step->key;
+    }
 
-    expect($stepLabels[0])->toBe('Starting installation…')
-        ->and($stepLabels[1])->toBe(sprintf('[1/%d] %s', $steps->count(), $firstStep->label))
-        ->and($stepLabels)->toContain(sprintf('[%d/%d] %s', $steps->count(), $steps->count(), $lastStep->label))
-        ->and($executedSteps)->toBe($steps->pluck('key')->all());
+    expect($expected)->not->toBeEmpty()
+        ->and(array_slice($events, -count($expected)))->toBe($expected);
 });
 
-it('applies the same url and failure cache cleanup invariants for full and single-step execution', function (string $entryPoint): void {
+it('applies the site url and sees an extension installed meanwhile after a full run or a single step fails', function (string $entryPoint): void {
     config(['app.url' => 'https://before-install.test']);
+    CapellCore::registerPackage('vendor/installed-meanwhile');
 
-    $cacheClearCount = 0;
-    $cacheClearCountDuringFailure = null;
-
-    CapellCore::partialMock()
-        ->shouldReceive('clearExtensionCache')
-        ->twice()
-        ->andReturnUsing(function () use (&$cacheClearCount): void {
-            $cacheClearCount++;
-        });
-
-    $reporter = new class($cacheClearCount, $cacheClearCountDuringFailure) implements ProgressReporter
+    $reporter = new class implements ProgressReporter
     {
-        public function __construct(
-            private int &$cacheClearCount,
-            private ?int &$cacheClearCountDuringFailure,
-        ) {}
+        private bool $failed = false;
 
         public function step(string $label): void {}
 
@@ -263,7 +253,19 @@ it('applies the same url and failure cache cleanup invariants for full and singl
 
         public function error(string $line): void
         {
-            $this->cacheClearCountDuringFailure ??= $this->cacheClearCount;
+            if ($this->failed) {
+                return;
+            }
+
+            // Another process installs the extension after this one has already remembered the list.
+            $this->failed = true;
+            expect(CapellCore::getInstalledExtensionNames())->not->toContain('vendor/installed-meanwhile');
+            CapellExtension::withoutEvents(fn (): CapellExtension => CapellExtension::query()->create([
+                'composer_name' => 'vendor/installed-meanwhile',
+                'status' => ExtensionStatusEnum::Enabled,
+                'enabled_at' => now(),
+                'installed_at' => now(),
+            ]));
         }
     };
 
@@ -289,8 +291,7 @@ it('applies the same url and failure cache cleanup invariants for full and singl
 
     expect($execute)->toThrow(RuntimeException::class, 'Install preflight failed:')
         ->and(config('app.url'))->toBe('not-a-valid-url')
-        ->and($cacheClearCountDuringFailure)->toBe(1)
-        ->and($cacheClearCount)->toBe(2);
+        ->and(CapellCore::getInstalledExtensionNames())->toContain('vendor/installed-meanwhile');
 })->with(['full run', 'single step']);
 
 it('creates a new user and marks the package installed during install with newUser', function (): void {
@@ -476,7 +477,7 @@ it('fails an install step when admin panel integration command fails', function 
     CapellCore::registerPackage(name: 'capell-app/admin');
 
     $kernel = Mockery::mock(ConsoleKernel::class);
-    $kernel->shouldReceive('all')->once()->andReturn(['capell:admin-setup' => true]);
+    $kernel->shouldReceive('all')->andReturn(['capell:admin-setup' => true]);
     $kernel->shouldReceive('call')->once()->with(
         'capell:admin-setup',
         Mockery::on(fn (array $arguments): bool => ($arguments['--integration-only'] ?? false) === true),

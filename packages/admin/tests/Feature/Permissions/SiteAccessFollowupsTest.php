@@ -30,9 +30,8 @@ it('uses installation state for both dashboard paths when an actor has no assign
     test()->actingAs(User::factory()->create());
     $dashboard = new CapellDashboard;
 
-    expect(new ReflectionMethod($dashboard, 'dashboardEnum')->invoke($dashboard))->toBe(DashboardEnum::Main)
-        // An installed site opens the dashboard's own widgets, not the not-installed ones, without the account and framework cards.
-        ->and($dashboard->getWidgets())->toContain(PersonalDraftsWidget::class)
+    // An installed site opens the dashboard's own widgets, not the not-installed ones, without the account and framework cards.
+    expect($dashboard->getWidgets())->toContain(PersonalDraftsWidget::class)
         ->and(array_filter($dashboard->getWidgets(), static fn (mixed $widget): bool => in_array($widget, CapellAdmin::getDashboardFilamentWidgets(DashboardEnum::NotInstalled), true)))->toBe([])
         ->and(array_filter($dashboard->getWidgets(), static fn (mixed $widget): bool => is_string($widget) && (is_a($widget, AccountWidget::class, true) || is_a($widget, FilamentInfoWidget::class, true))))->toBe([]);
 });

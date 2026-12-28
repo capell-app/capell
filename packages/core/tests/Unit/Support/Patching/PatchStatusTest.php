@@ -8,7 +8,8 @@ it('provides a translated label for every patch status', function (): void {
     expect(PatchStatus::Applicable->getLabel())->toBe(__('capell-core::patching.status_applicable'))
         ->and(PatchStatus::AlreadyApplied->getLabel())->toBe(__('capell-core::patching.status_already_applied'))
         ->and(PatchStatus::Customised->getLabel())->toBe(__('capell-core::patching.status_customised'))
-        ->and(PatchStatus::Unsupported->getLabel())->toBe(__('capell-core::patching.status_unsupported'));
+        ->and(PatchStatus::Unsupported->getLabel())->toBe(__('capell-core::patching.status_unsupported'))
+        ->and(array_filter(PatchStatus::cases(), fn (PatchStatus $status): bool => str_starts_with($status->getLabel(), 'capell-core::')))->toBe([]);
 });
 
 it('backs every patch status with a stable string value', function (): void {

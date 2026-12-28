@@ -78,23 +78,32 @@ it('does not override an explicitly configured markdown mail logo', function ():
     expect(config('mail.markdown.logo'))->toBe('https://cdn.example.test/logo.png');
 });
 
-it('registers capell mail components when the host has no markdown component paths', function (): void {
-    config(['mail.markdown.paths' => []]);
-
+it('shows the configured logo in mail when the host has no markdown component paths', function (): void {
+    config(['mail.markdown.paths' => [], 'mail.markdown.logo' => 'https://cdn.example.test/logo.png']);
     ConfigureMailMarkdownComponentsAction::run();
+    app()->forgetInstance(Markdown::class);
 
-    expect(config('mail.markdown.paths'))->toContain(dirname(__DIR__, 2) . '/resources/views/mail');
+    expect((string) new MailMessage()->line('Hello')->render())->toContain('src="https://cdn.example.test/logo.png"');
 });
 
-it('preserves explicitly configured markdown component paths after Capell components', function (): void {
-    config(['mail.markdown.paths' => ['/app/mail/components']]);
-
+it('shows the logo over a published host header and keeps the other host mail components', function (): void {
+    $views = sys_get_temp_dir() . '/capell-host-mail-' . Str::random(8);
+    File::ensureDirectoryExists($views . '/html');
+    File::put($views . '/html/header.blade.php', '<tr><td>Our own header</td></tr>');
+    File::put($views . '/html/footer.blade.php', '<tr><td>Our own footer</td></tr>');
+    config(['mail.markdown.paths' => [$views], 'mail.markdown.logo' => 'https://cdn.example.test/logo.png']);
     ConfigureMailMarkdownComponentsAction::run();
+    app()->forgetInstance(Markdown::class);
 
-    expect(config('mail.markdown.paths'))->toBe([
-        dirname(__DIR__, 2) . '/resources/views/mail',
-        '/app/mail/components',
-    ]);
+    try {
+        expect((string) new MailMessage()->line('Hello')->render())
+            ->toContain('src="https://cdn.example.test/logo.png"')
+            ->toContain('Our own footer')
+            ->not->toContain('Our own header');
+    } finally {
+        File::deleteDirectory($views);
+        app()->forgetInstance(Markdown::class);
+    }
 });
 
 it('keeps the mail layout an application made its own', function (): void {

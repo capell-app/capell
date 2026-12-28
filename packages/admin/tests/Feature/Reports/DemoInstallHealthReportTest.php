@@ -141,7 +141,6 @@ it('reports invalid queue and cache configuration as critical operational findin
         }
     });
     CapellCore::shouldReceive('getPackages')
-        ->once()
         ->with(false)
         ->andReturn(collect());
 

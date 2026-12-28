@@ -229,7 +229,11 @@ it('does not check the worker outside production or on the sync driver', functio
 });
 
 it('runs as part of the doctor report', function (): void {
-    expect(BuildDoctorReportAction::CORE_CHECKS)->toContain(QueueWorkerCheck::class);
+    app()->detectEnvironment(fn (): string => $this->originalEnvironment);
+
+    $report = BuildDoctorReportAction::run(includePackageDoctors: false);
+
+    expect($report->checks->firstWhere('id', 'core.queue.worker'))->not->toBeNull();
 });
 
 it('schedules a heartbeat job onto every monitored queue except sync ones, and the job records the beat', function (): void {

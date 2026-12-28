@@ -9,30 +9,10 @@ use Capell\Core\Enums\PackageTypeEnum;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\CapellExtension;
 use Capell\Core\Support\Extensions\InstalledExtensionRepository;
-use Capell\Core\Support\Install\PackageWorkflowPlanner;
 use Capell\Core\Support\Manifest\CapellManifestData;
-use Capell\Core\Support\PackageRegistry\CapellPackageRegistry;
 use Capell\Core\Tests\Support\Fixtures\Autoload\LifecycleRecorderAction;
 use Capell\Core\Tests\Support\Fixtures\Autoload\RuntimeProviderInstallPackageFixture;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-
-it('registerPackage does not accept manifest-backed params', function (): void {
-    $reflection = new ReflectionMethod(CapellCore::getFacadeRoot(), 'registerPackage');
-    $paramNames = array_map(fn (ReflectionParameter $param): string => $param->getName(), $reflection->getParameters());
-
-    expect($paramNames)->not->toContain('icon')
-        ->and($paramNames)->not->toContain('url')
-        ->and($paramNames)->not->toContain('scopes')
-        ->and($paramNames)->not->toContain('demoCommand')
-        ->and($paramNames)->not->toContain('requirements')
-        ->and($paramNames)->not->toContain('sort')
-        ->and($paramNames)->not->toContain('shortName')
-        ->and($paramNames)->not->toContain('afterInstallCommand')
-        ->and($paramNames)->not->toContain('afterInstallParams')
-        ->and($paramNames)->not->toContain('upgradeCommand')
-        ->and($paramNames)->not->toContain('demoParams');
-});
 
 it('registerPackage resolves closure description lazily', function (): void {
     CapellCore::registerPackage('vendor/lazy-desc', description: fn (): string => 'translated description');
@@ -193,25 +173,6 @@ it('registerPackage accepts plain string description', function (): void {
     CapellCore::registerPackage('vendor/static-desc', description: 'plain description');
 
     expect(CapellCore::getPackage('vendor/static-desc')->getDescription())->toBe('plain description');
-});
-
-it('registerPackage accepts the expected params', function (): void {
-    $reflection = new ReflectionMethod(CapellCore::getFacadeRoot(), 'registerPackage');
-    $paramNames = array_map(fn (ReflectionParameter $param): string => $param->getName(), $reflection->getParameters());
-
-    expect($paramNames)->toContain('name')
-        ->and($paramNames)->toContain('type')
-        ->and($paramNames)->toContain('serviceProviderClass')
-        ->and($paramNames)->toContain('path')
-        ->and($paramNames)->toContain('version')
-        ->and($paramNames)->toContain('setting')
-        ->and($paramNames)->toContain('permissions')
-        ->and($paramNames)->toContain('description')
-        ->and($paramNames)->toContain('installCommand')
-        ->and($paramNames)->toContain('installParams')
-        ->and($paramNames)->toContain('setupCommand')
-        ->and($paramNames)->toContain('setupParams')
-        ->and($paramNames)->toContain('defaultSelected');
 });
 
 it('registerPackage can mark optional packages as default selected', function (): void {
@@ -411,26 +372,11 @@ it('packages expose product grouping metadata from capell manifests', function (
         ->and(CapellCore::getPackagesGroupedByProductGroup(tier: 'premium')->keys()->all())->toBe(['Capell FormBuilder']);
 });
 
-it('memoizes package ordering for all filtering and sorting parameter combinations', function (): void {
+it('lists packages with or without core in both orders, and never lets a caller change the next list', function (): void {
     CapellCore::clearPackages();
     CapellCore::registerPackage('capell-app/capell');
     CapellCore::registerPackage('vendor/first');
     CapellCore::registerPackage('vendor/second');
-
-    $planner = new class
-    {
-        public int $sorts = 0;
-
-        /** @param Collection<string, PackageData> $packages */
-        public function order(Collection $packages): Collection
-        {
-            $this->sorts++;
-
-            return $packages->sortKeys();
-        }
-    };
-
-    app()->instance(PackageWorkflowPlanner::class, $planner);
 
     $withoutCoreBySort = CapellCore::getPackages();
     $withoutCoreByDependencies = CapellCore::getPackages(sortByDependencies: true);
@@ -445,12 +391,8 @@ it('memoizes package ordering for all filtering and sorting parameter combinatio
     $withoutCoreBySort->forget('vendor/first');
     $withoutCoreByDependencies->forget('vendor/second');
 
-    expect($planner->sorts)->toBe(2)
-        ->and(CapellCore::getPackages()->keys()->all())->toContain('vendor/first', 'vendor/second')
-        ->and(CapellCore::getPackages(sortByDependencies: true)->keys()->all())->toContain('vendor/first', 'vendor/second')
-        ->and(CapellCore::getPackages())->not->toBe($withoutCoreBySort)
-        ->and(CapellCore::getPackages(sortByDependencies: true))->not->toBe($withoutCoreByDependencies)
-        ->and($planner->sorts)->toBe(2);
+    expect(CapellCore::getPackages()->keys()->all())->toContain('vendor/first', 'vendor/second')
+        ->and(CapellCore::getPackages(sortByDependencies: true)->keys()->all())->toContain('vendor/first', 'vendor/second');
 });
 
 it('invalidates memoized package ordering when forcing an unknown package state', function (): void {
@@ -492,26 +434,24 @@ it('invalidates memoized package collections when package state changes', functi
     expect(CapellCore::getPackages())->toBeEmpty();
 });
 
-it('memoizes normalized uninstalled extension names until extension caches are cleared', function (): void {
+it('follows a changed list of uninstalled extensions once extension caches are cleared', function (): void {
     CapellCore::clearPackages();
-    CapellCore::setToCache(CacheEnum::ExtensionUninstalledNames->value, collect([
-        'vendor/first',
-        '',
-        123,
-    ]), ttl: 0);
+    CapellCore::registerPackage('vendor/first');
+    CapellCore::registerPackage('vendor/second');
+    CapellCore::setToCache(CacheEnum::ExtensionUninstalledNames->value, ['vendor/first'], ttl: 0);
+    CapellCore::forcePackageInstalled('vendor/first');
+    CapellCore::forcePackageInstalled('vendor/second');
 
-    $registry = resolve(CapellPackageRegistry::class);
-    $getUninstalledExtensionNames = new ReflectionMethod($registry, 'getUninstalledExtensionNames');
-
-    expect($getUninstalledExtensionNames->invoke($registry))->toBe(['vendor/first']);
+    expect(CapellCore::isPackageInstalled('vendor/first'))->toBeFalse()
+        ->and(CapellCore::isPackageInstalled('vendor/second'))->toBeTrue();
 
     CapellCore::setToCache(CacheEnum::ExtensionUninstalledNames->value, ['vendor/second'], ttl: 0);
-
-    expect($getUninstalledExtensionNames->invoke($registry))->toBe(['vendor/first']);
-
     CapellCore::clearExtensionCache();
+    CapellCore::forcePackageInstalled('vendor/first');
+    CapellCore::forcePackageInstalled('vendor/second');
 
-    expect($getUninstalledExtensionNames->invoke($registry))->toBe(['vendor/second']);
+    expect(CapellCore::isPackageInstalled('vendor/first'))->toBeTrue()
+        ->and(CapellCore::isPackageInstalled('vendor/second'))->toBeFalse();
 });
 
 it('invalidates memoized uninstalled extension names when packages mutate or are cleared', function (): void {

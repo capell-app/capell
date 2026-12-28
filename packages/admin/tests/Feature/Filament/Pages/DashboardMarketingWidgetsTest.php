@@ -58,9 +58,9 @@ it('renders marketing dashboard actions in the specialist dashboard tools view',
 
     Livewire::test(CapellDashboard::class)
         ->assertSuccessful()
-        ->assertDontSee('capell.admin.filament.widgets.marketing-studio.marketing-studio-quick-actions-filament-widget', stripInitialData: false)
-        ->assertDontSee('capell.admin.filament.widgets.marketing-studio.marketing-studio-work-queue-filament-widget', stripInitialData: false)
-        ->assertDontSee('capell.admin.filament.widgets.marketing-studio.marketing-studio-advanced-filament-widget', stripInitialData: false);
+        ->assertDontSeeLivewire(MarketingStudioQuickActionsFilamentWidget::class)
+        ->assertDontSeeLivewire(MarketingStudioWorkQueueFilamentWidget::class)
+        ->assertDontSeeLivewire(MarketingStudioAdvancedFilamentWidget::class);
 
     Livewire::test(DashboardToolsPage::class)
         ->assertSuccessful()

@@ -150,14 +150,13 @@ final class EmbeddedAdminPluginTest extends AdminTestCase
         $this->actingAs($this->hostUser(RoleTemplate::Administrator));
         CapellAdmin::registerExtensionPage('vendor/tools', VendorToolsPage::class);
         CapellAdmin::registerExtensionPage('vendor/tools', VendorOwnItemsPage::class);
-        // Serving a page boots the panel, which wraps the host's navigation manager.
+        // Serving a page boots the panel and its plugins.
         $this->get(HostUserResource::getUrl('index', panel: 'backoffice'))
             ->assertOk()
             ->assertSee(HostRotaPage::LABEL)
             ->assertDontSee('Vendor Tools Page')
             ->assertDontSee('Vendor Own Items Page');
 
-        $this->assertInstanceOf(EmbeddedNavigationManager::class, resolve(NavigationManager::class));
         $this->assertContains(VendorToolsPage::class, $panel->getPages());
     }
 

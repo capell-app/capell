@@ -81,7 +81,7 @@ it('runs install command and does not publish files for capell:publish-migration
     artisanCommand('capell:admin-install')
         ->assertExitCode(0);
 
-    expect($fakeFileManager->calls)->not()->toContain(fn (array $call): bool => $call[0] === 'copy');
+    expect(array_filter($fakeFileManager->calls, static fn (array $call): bool => $call[0] === 'copy'))->toBe([]);
 });
 
 it('syncs Capell permissions and default roles during admin install', function (): void {

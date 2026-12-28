@@ -64,7 +64,8 @@ it('throws for a future resource with no policy', function (): void {
 it('has an enforcing policy for every registered admin resource', function (): void {
     $panel = FilamentPanels::get('admin');
     Filament::setCurrentPanel($panel);
-    expect($panel->isAuthorizationStrict())->toBeTrue();
+    expect($panel->isAuthorizationStrict())->toBeTrue()
+        ->and($panel->getResources())->not->toBeEmpty();
     foreach ($panel->getResources() as $resource) {
         expect(Gate::getPolicyFor($resource::getModel()))->not->toBeNull();
     }

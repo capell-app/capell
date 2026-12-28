@@ -11,8 +11,7 @@ use Capell\Frontend\Actions\BuildFrontendResourceDebugOverlayPayloadAction;
 use Capell\Frontend\Actions\BuildPageFrontendResourceDiagnosticsAction;
 use Capell\Frontend\Data\Assets\ExternalResourceSourceData;
 use Capell\Frontend\Data\Assets\PublicResourceSourceData;
-use Capell\Frontend\Data\PublicRenderPerformanceBudgetResultData;
-use Capell\Frontend\Data\PublicRenderPerformanceReportData;
+use Illuminate\Support\Facades\File;
 
 it('builds resource-plan ownership graph diagnostics and budget data for a page', function (): void {
     app()->bind('test.frontend-resource-diagnostics-contributor', fn (): FrontendResourceContributor => new class implements FrontendResourceContributor
@@ -37,7 +36,7 @@ it('builds resource-plan ownership graph diagnostics and budget data for a page'
         ->and($galleryAssets)->toHaveCount(1)
         ->and($galleryAssets[0]['package'])->toBe('capell-app/gallery')
         ->and($diagnostics['conflicts'])->toBe([])
-        ->and($diagnostics['budgetResult']->passes)->toBeBool();
+        ->and($diagnostics['budgetResult']->passes)->toBe($diagnostics['budgetResult']->failures === []);
 
     $pageHealth = view('capell-admin::pages.frontend-resource-diagnostics', $diagnostics)->render();
 
@@ -45,73 +44,48 @@ it('builds resource-plan ownership graph diagnostics and budget data for a page'
         ->and($pageHealth)->toContain('capell-app/gallery');
 });
 
-it('builds a filtered debug overlay payload from resource diagnostics', function (): void {
+it('tells the debug overlay what a page loads, how heavy it is and what is wrong with it', function (): void {
     $page = Page::factory()->createOne();
+    $before = BuildFrontendResourceDebugOverlayPayloadAction::run($page);
+    $style = 'capell-overlay-' . bin2hex(random_bytes(4)) . '.css';
+    File::put(public_path($style), $css = str_repeat('.overlay{color:red}', 200));
 
-    BuildPageFrontendResourceDiagnosticsAction::mock()
-        ->shouldReceive('handle')
-        ->once()
-        ->with($page)
-        ->andReturn([
-            'report' => new PublicRenderPerformanceReportData(
-                renderingStrategy: 'blade',
-                runtimeModules: [],
-                assetCounts: ['css' => 2, 'js' => 1],
-                byteCounts: ['cssRaw' => 1200, 'cssGzip' => 300, 'jsRaw' => 900, 'jsGzip' => 240],
-                surrogateKeys: [],
-                assetReasons: [],
-            ),
-            'budgetResult' => new PublicRenderPerformanceBudgetResultData(
-                passes: false,
-                failures: ['js budget exceeded'],
-            ),
-            'conflicts' => [
-                ['code' => 'frontend-resource-plan-invalid', 'severity' => 'error', 'message' => 'Two resources share a name.'],
-                'ignore non-array conflicts',
-            ],
-            'graph' => [
-                'assets' => [
-                    [
-                        'source' => 'vendor/a.css',
-                        'kind' => 'style',
-                        'placement' => 'head',
-                        'reasons' => ['theme'],
-                    ],
-                    'ignore non-array assets',
-                ],
-            ],
-        ]);
+    app()->bind('test.frontend-resource-overlay-contributor', fn (): FrontendResourceContributor => new readonly class($style) implements FrontendResourceContributor
+    {
+        public function __construct(private string $style) {}
+
+        public function resources(FrontendResourceContextData $context): array
+        {
+            return [
+                new FrontendResourceContributionData(FrontendResourceData::style('capell-app/gallery:styles', 'capell-app/gallery', new PublicResourceSourceData($this->style))),
+                // A script from elsewhere, with nothing to check that it is still the same script.
+                new FrontendResourceContributionData(FrontendResourceData::classicScript('capell-app/gallery:script', 'capell-app/gallery', new ExternalResourceSourceData('https://cdn.example.test/gallery.js'))),
+            ];
+        }
+    });
+    app()->tag('test.frontend-resource-overlay-contributor', FrontendResourceContributor::TAG);
 
     try {
-        expect(BuildFrontendResourceDebugOverlayPayloadAction::run($page))->toBe([
-            'summary' => [
-                'cssAssets' => 2,
-                'jsAssets' => 1,
-                'cssRawBytes' => 1200,
-                'cssGzipBytes' => 300,
-                'jsRawBytes' => 900,
-                'jsGzipBytes' => 240,
-                'budgetPasses' => false,
-            ],
-            'budgetFailures' => ['js budget exceeded'],
-            'conflicts' => [[
-                'code' => 'frontend-resource-plan-invalid',
-                'severity' => 'error',
-                'handle' => null,
-                'package' => null,
-                'url' => null,
-                'message' => 'Two resources share a name.',
-            ]],
-            'assets' => [[
-                'source' => 'vendor/a.css',
-                'kind' => 'style',
-                'placement' => 'head',
-                'reasons' => ['theme'],
-            ]],
-        ]);
+        $payload = BuildFrontendResourceDebugOverlayPayloadAction::run($page);
     } finally {
-        BuildPageFrontendResourceDiagnosticsAction::clearFake();
+        File::delete(public_path($style));
     }
+
+    $assets = collect($payload['assets']);
+    $script = $assets->firstWhere('source', 'https://cdn.example.test/gallery.js');
+
+    expect($payload['summary']['cssAssets'])->toBe($before['summary']['cssAssets'] + 1)
+        ->and($payload['summary']['jsAssets'])->toBe($before['summary']['jsAssets'] + 1)
+        ->and($payload['summary']['cssRawBytes'])->toBe($before['summary']['cssRawBytes'] + strlen($css))
+        ->and($payload['summary']['cssGzipBytes'])->toBeGreaterThan($before['summary']['cssGzipBytes'])
+        ->and($payload['summary']['cssGzipBytes'])->toBeLessThan($payload['summary']['cssRawBytes'])
+        // The page may load no script and no more than a little CSS.
+        ->and($payload['summary']['budgetPasses'])->toBeFalse()
+        ->and(count($payload['budgetFailures']))->toBeGreaterThan(1)
+        ->and($payload['conflicts'])->toHaveCount(count($before['conflicts']) + 1)
+        ->and($assets->contains(static fn (array $asset): bool => str_ends_with((string) $asset['source'], '/' . $style)))->toBeTrue()
+        ->and($script['placement'] ?? null)->toBe('head')
+        ->and($script['kind'] ?? null)->toBeString();
 });
 
 it('says in the debug overlay which file a conflict is about', function (): void {

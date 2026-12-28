@@ -2,16 +2,19 @@
 
 declare(strict_types=1);
 
+use Capell\Core\Data\Rendering\FrontendRuntimeManifestData;
+use Capell\Core\Enums\Rendering\RenderingStrategyEnum;
 use Capell\Core\Events\FrontendSurrogateKeysInvalidated;
 use Capell\Core\Events\PageUrlChanged;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
+use Capell\Frontend\Data\FrontendRenderContextData;
 use Capell\Frontend\Listeners\PurgeCdnCacheOnPageChangeListener;
 use Capell\Frontend\Support\Cache\PublicPageRenderDataCache;
 use Illuminate\Support\Facades\Event;
 
-it('invalidates page render data generation when a page url changes', function (): void {
+it('stops serving stored page render data when a page url changes', function (): void {
     config()->set('cache.default', 'array');
 
     $page = Page::factory()
@@ -26,7 +29,15 @@ it('invalidates page render data generation when a page url changes', function (
         ->state(['url' => '/before'])
         ->createOne();
     $cache = resolve(PublicPageRenderDataCache::class);
-    $before = publicPageRenderGeneration($cache, Page::class, $page->id, $page->site_id, $language->id);
+    $context = new FrontendRenderContextData(
+        page: $page,
+        site: $page->site,
+        language: $page->languages->firstOrFail(),
+        layout: null,
+        theme: null,
+        runtimeManifest: FrontendRuntimeManifestData::forRenderingStrategy(RenderingStrategyEnum::BladeOnly),
+    );
+    $before = $cache->keyForContext($context);
 
     resolve(PurgeCdnCacheOnPageChangeListener::class)->handlePageUrlChanged(new PageUrlChanged(
         page_url_id: $pageUrl->id,
@@ -37,7 +48,8 @@ it('invalidates page render data generation when a page url changes', function (
         new_url: '/after',
     ));
 
-    expect(publicPageRenderGeneration($cache, Page::class, $page->id, $page->site_id, $language->id))->toBe($before + 1);
+    expect($before)->toBeString()
+        ->and($cache->keyForContext($context))->toBeString()->not->toBe($before);
 });
 
 it('adds site and language keys when a page surrogate key is invalidated', function (): void {
@@ -61,11 +73,3 @@ it('adds site and language keys when a page surrogate key is invalidated', funct
         ->toContain('site-' . $page->site_id)
         ->toContain('lang-' . $language->code);
 });
-
-function publicPageRenderGeneration(PublicPageRenderDataCache $cache, string $pageType, int $pageId, int $siteId, int $languageId): int
-{
-    $reflection = new ReflectionClass($cache);
-    $method = $reflection->getMethod('currentGeneration');
-
-    return $method->invoke($cache, $pageType, $pageId, $siteId, $languageId);
-}

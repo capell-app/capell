@@ -12,5 +12,6 @@ it('replicates a layout', function (): void {
 
     expect($clone)->toBeInstanceOf(Layout::class)
         ->and($clone->id)->not()->toBe($layout->id)
-        ->and($clone->name)->toContain('OrigLayout');
+        ->and($clone->name)->toBe('OrigLayout (2)')
+        ->and($clone->key)->not()->toBe($layout->key);
 });

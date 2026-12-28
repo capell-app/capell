@@ -7,12 +7,14 @@ use Capell\Core\Models\Layout;
 use Capell\Core\Models\Theme;
 use Illuminate\Support\Facades\Validator;
 
-it('generates a unique key for a model', function (): void {
-    $theme = Theme::factory()->make(['name' => 'T']);
+it('makes the key of a model from its name, and another one when that is taken', function (): void {
+    $theme = Theme::factory()->make(['name' => 'Oak Stoves']);
 
-    $key = GenerateUniqueKeyAction::run($theme);
+    expect(GenerateUniqueKeyAction::run($theme))->toBe('oak-stoves');
 
-    expect($key)->toBeString()->not()->toBe('');
+    Theme::factory()->createOne(['key' => 'oak-stoves']);
+
+    expect(GenerateUniqueKeyAction::run($theme))->toBe('oak-stoves-2');
 });
 
 it('gives a copy a key that a form accepts, and counts on from the last one', function (): void {

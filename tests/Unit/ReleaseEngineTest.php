@@ -393,11 +393,8 @@ it('aborts a mismatched remote tag before pushing', function (): void {
         }
     };
     $plan = releaseEnginePlan($sha, $tree);
-    try {
-        new ReleaseEngine(releaseEngineRootForPlan($plan), $runner)->publish($plan, tempnam(sys_get_temp_dir(), 'plan-'));
-    } catch (ReleaseException $releaseException) {
-        expect($releaseException->getMessage())->toContain('immutable tag');
-    }
+    expect(fn () => new ReleaseEngine(releaseEngineRootForPlan($plan), $runner)->publish($plan, tempnam(sys_get_temp_dir(), 'plan-')))
+        ->toThrow(ReleaseException::class, 'immutable tag');
 
     expect(array_filter($runner->commands, fn (array $command): bool => in_array('push', $command, true)))->toBeEmpty();
 });
@@ -550,14 +547,14 @@ it('publish refuses exact source subtree drift before splitting', function (): v
             $text = implode(' ', $command);
 
             return ['output' => match (true) {
-                str_contains($text, 'status') => '',str_contains($text, 'rev-parse HEAD') => $this->sha,default => str_repeat('f', 40)
+                str_contains($text, 'status') => '',str_contains($text, 'rev-parse HEAD') => $this->sha,str_contains($text, '--format=%ct') => '1790000000',default => str_repeat('f', 40)
             }, 'exitCode' => 0];
         }
     };
     $plan = releaseEnginePlan($sha, $tree);
     expect(fn () => new ReleaseEngine(releaseEngineRootForPlan($plan), $runner)->publish($plan, tempnam(sys_get_temp_dir(), 'plan-')))
         ->toThrow(ReleaseException::class, 'Source tree drift');
-    expect(array_filter($runner->commands, fn (array $command): bool => in_array('subtree', $command, true)))->toBeEmpty();
+    expect(array_filter($runner->commands, fn (array $command): bool => array_intersect(['commit-tree', 'push'], $command) !== []))->toBeEmpty();
 });
 
 /** @return array<string,mixed> */

@@ -6,19 +6,16 @@ use Capell\Marketplace\Actions\CheckForUpdatesAction;
 use Capell\Marketplace\Actions\DismissUpdateNoticeAction;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Carbon\CarbonImmutable;
-use Illuminate\Support\Facades\Log;
 
 uses(CreatesAdminUser::class);
 
 it('reports heartbeat failures when checking for marketplace updates', function (): void {
-    Log::spy();
-
     config(['capell-marketplace.marketplace.base_url' => null]);
 
     $action = resolve(CheckForUpdatesAction::class);
 
     expect($action->handle())->toBeFalse()
-        ->and($action->failureMessage())->toBe('The marketplace URL is not configured. Set CAPELL_MARKETPLACE_URL to the Capell marketplace API URL.');
+        ->and($action->failureMessage())->toContain('CAPELL_MARKETPLACE_URL');
 });
 
 it('dismisses update notices by notice id for the requested user', function (): void {
@@ -46,14 +43,14 @@ it('dismisses update notices by notice id for the requested user', function (): 
         ->and($updatedDismissal::query()->count())->toBe(1);
 });
 
-it('rejects persistent security notices and notices without identifiers', function (): void {
+it('rejects persistent security notices and notices without identifiers', function (string $severity): void {
     expect(fn (): mixed => DismissUpdateNoticeAction::run(42, [
         'notice_id' => 'critical-security',
         'type' => 'security',
-        'severity' => 'critical',
+        'severity' => $severity,
     ]))->toThrow(RuntimeException::class, 'High and critical security notices cannot be dismissed');
 
     expect(fn (): mixed => DismissUpdateNoticeAction::run(42, [
         'type' => 'update',
     ]))->toThrow(RuntimeException::class, 'does not have a notice ID');
-});
+})->with(['critical', 'high']);

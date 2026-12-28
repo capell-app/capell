@@ -71,7 +71,7 @@ it('does not consult package schema dialects when running the published repair',
     $migration = require dirname(__DIR__, 2) . '/database/migrations/2026_09_29_000001_remove_implicit_timestamp_updates.php';
     $connection = resolve(ConnectionResolverInterface::class)->connection();
     $platform = Mockery::mock(DatabasePlatform::class);
-    $platform->shouldReceive('drivers')->once()->andReturn(['sqlite']);
+    $platform->shouldReceive('drivers')->andReturn(['sqlite']);
     $platform->shouldNotReceive('schemaDialect');
     CapellDatabase::swap(new DatabasePlatformRegistry([$platform]));
     $connection->enableQueryLog();

@@ -9,8 +9,8 @@ use Capell\Marketplace\Jobs\SendMarketplaceInstallTelemetryJob;
 use Capell\Marketplace\Models\MarketplaceInstallAttempt;
 use Capell\Marketplace\Models\MarketplaceInstance;
 use Capell\Marketplace\Services\MarketplaceClient;
-use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 
 beforeEach(function (): void {
     // The marketplace only accepts install intents signed by a registered instance.
@@ -22,12 +22,14 @@ beforeEach(function (): void {
 });
 
 it('coalesces telemetry dispatches for the same install attempt', function (): void {
-    $job = new SendMarketplaceInstallTelemetryJob(42);
+    $queue = Queue::fake();
 
-    expect($job)->toBeInstanceOf(ShouldBeUnique::class)
-        ->and($job->uniqueId())->toBe('42')
-        ->and($job->tries)->toBe(5)
-        ->and($job->backoff())->toBe([60, 300, 900, 1800]);
+    dispatch(new SendMarketplaceInstallTelemetryJob(42));
+    dispatch(new SendMarketplaceInstallTelemetryJob(42));
+    dispatch(new SendMarketplaceInstallTelemetryJob(43));
+
+    expect($queue->pushed(SendMarketplaceInstallTelemetryJob::class)->map(static fn (SendMarketplaceInstallTelemetryJob $job): string => $job->uniqueId())->all())
+        ->toBe(['42', '43']);
 });
 
 it('lands marketplace jobs on the marketplace queue rather than the application default', function (): void {

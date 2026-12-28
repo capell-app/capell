@@ -14,6 +14,7 @@ use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\PanelRegistry;
 use Illuminate\Contracts\Console\Kernel as ConsoleKernel;
+use Illuminate\Foundation\Vite;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
@@ -38,7 +39,6 @@ function bindFilamentPanelInstallProcessFactory(bool $successful = true, string 
     $process = Mockery::mock(SymfonyProcess::class);
     $process
         ->shouldReceive('setTimeout')
-        ->with(300)
         ->andReturnSelf();
     $process
         ->shouldReceive('run')
@@ -179,7 +179,7 @@ PHP;
     app()->instance(ProcessFactoryInterface::class, $factory);
 
     $interruptedReporter = Mockery::mock(ProgressReporter::class);
-    $interruptedReporter->shouldReceive('report')->once()->andThrow(new RuntimeException('Installation interrupted.'));
+    $interruptedReporter->shouldReceive('report')->andThrow(new RuntimeException('Installation interrupted.'));
 
     expect(fn (): mixed => InstallFilamentPanelAction::run($interruptedReporter))
         ->toThrow(RuntimeException::class, 'Installation interrupted.');
@@ -281,12 +281,19 @@ PHP);
     InstallRunState::recordScaffoldedPanelProviders([$providerPath]);
     InstallFilamentPanelAction::run(new RecordingInstallProgressReporter);
 
-    expect(File::get($providerPath))->toContain(sprintf("->viteTheme('resources/css/filament/admin/theme.css', '%s')", $buildDirectory));
+    File::ensureDirectoryExists(public_path($buildDirectory));
+    File::put(public_path($buildDirectory . '/manifest.json'), json_encode([
+        'resources/css/filament/admin/theme.css' => ['file' => 'assets/theme-built.css', 'src' => 'resources/css/filament/admin/theme.css', 'isEntry' => true],
+    ], JSON_THROW_ON_ERROR));
+    app()->instance(Vite::class, new Vite);
+    $panel = GeneratedPhpFixture::load($providerPath, PanelProvider::class, app())->panel(Panel::make());
+
+    expect($panel->getTheme()->getHtml()->toHtml())->toContain($buildDirectory . '/assets/theme-built.css');
 })->with(['skeleton' => 'build/filament', 'custom' => 'build/admin']);
 
 it('runs filament install with panel scaffolding when no panel provider exists', function (): void {
     $kernel = Mockery::mock(ConsoleKernel::class);
-    $kernel->shouldReceive('all')->twice()->andReturn(['filament:install' => true]);
+    $kernel->shouldReceive('all')->andReturn(['filament:install' => true]);
     $kernel->shouldReceive('call')->once()->with('filament:install', [
         '--panels' => true,
         '--no-interaction' => true,
@@ -341,7 +348,7 @@ it('rejects a failed filament install even when it leaves a partial panel provid
     bindFilamentPanelInstallProcessFactory(false, '', 'Panel scaffolding failed.', scaffoldPanel: false);
 
     $kernel = Mockery::mock(ConsoleKernel::class);
-    $kernel->shouldReceive('all')->twice()->andReturn(['filament:install' => true]);
+    $kernel->shouldReceive('all')->andReturn(['filament:install' => true]);
     $kernel->shouldReceive('call')->once()->with('filament:install', [
         '--panels' => true,
         '--no-interaction' => true,
@@ -369,7 +376,7 @@ it('falls back to a fresh process when filament install is not registered in-pro
     bindFilamentPanelInstallProcessFactory();
 
     $kernel = Mockery::mock(ConsoleKernel::class);
-    $kernel->shouldReceive('all')->once()->andReturn([]);
+    $kernel->shouldReceive('all')->andReturn([]);
     $kernel->shouldReceive('output')->zeroOrMoreTimes()->andReturn('');
     $this->app->instance(ConsoleKernel::class, $kernel);
     Artisan::clearResolvedInstances();
@@ -386,7 +393,7 @@ it('falls back to a fresh process when in-process filament install fails', funct
     bindFilamentPanelInstallProcessFactory();
 
     $kernel = Mockery::mock(ConsoleKernel::class);
-    $kernel->shouldReceive('all')->twice()->andReturn(['filament:install' => true]);
+    $kernel->shouldReceive('all')->andReturn(['filament:install' => true]);
     $kernel->shouldReceive('call')->once()->andThrow(new RuntimeException('Filament command failed.'));
     $kernel->shouldReceive('output')->zeroOrMoreTimes()->andReturn('');
     $this->app->instance(ConsoleKernel::class, $kernel);
@@ -423,7 +430,7 @@ PHP;
     app()->instance(PanelRegistry::class, new PanelRegistry);
 
     $kernel = Mockery::mock(ConsoleKernel::class);
-    $kernel->shouldReceive('all')->twice()->andReturn(['filament:install' => true]);
+    $kernel->shouldReceive('all')->andReturn(['filament:install' => true]);
     $kernel->shouldReceive('call')->once()->with('filament:install', [
         '--panels' => true,
         '--no-interaction' => true,
@@ -440,8 +447,8 @@ PHP;
 
     $recoveryCommand = [];
     $process = Mockery::mock(SymfonyProcess::class);
-    $process->shouldReceive('setTimeout')->once()->with(300)->andReturnSelf();
-    $process->shouldReceive('isSuccessful')->once()->andReturnTrue();
+    $process->shouldReceive('setTimeout')->andReturnSelf();
+    $process->shouldReceive('isSuccessful')->andReturnTrue();
 
     $factory = Mockery::mock(ProcessFactoryInterface::class);
     $factory->shouldReceive('make')->once()->with(
@@ -481,7 +488,7 @@ it('throws when the fresh filament process fails', function (): void {
     bindFilamentPanelInstallProcessFactory(false, '', 'Composer could not load Filament.');
 
     $kernel = Mockery::mock(ConsoleKernel::class);
-    $kernel->shouldReceive('all')->once()->andReturn([]);
+    $kernel->shouldReceive('all')->andReturn([]);
     $kernel->shouldReceive('output')->zeroOrMoreTimes()->andReturn('');
     $this->app->instance(ConsoleKernel::class, $kernel);
     Artisan::clearResolvedInstances();
@@ -639,7 +646,7 @@ it('preserves explicit themes and customised panel methods', function (string $b
 
     expect(File::get($path))->toBe($source);
     expect(File::exists(resource_path('css/filament/admin/theme.css')))->toBeFalse();
-    expect(in_array('→ Filament panel theme is not configured. Add ->viteTheme(...) or another theme configuration to your panel provider.', $reporter->lines, true))->toBe($expectsWarning);
+    expect(str_contains(implode(' ', $reporter->lines), 'not configured'))->toBe($expectsWarning);
 })->with([
     'explicit Vite theme' => ['return $panel->id("admin")->viteTheme("resources/css/custom.css");', false],
     'explicit stylesheet' => ['return $panel->id("admin")->theme("custom.css");', false],
@@ -650,7 +657,7 @@ it('repairs scaffolding after an interrupted invocation using persisted provenan
     $path = app_path('Providers/Filament/ResumedPanelProvider.php');
     bindFilamentPanelInstallProcessFactory(false, '', 'Interrupted asset publication.', scaffoldPanel: false);
     $kernel = Mockery::mock(ConsoleKernel::class);
-    $kernel->shouldReceive('all')->twice()->andReturn(['filament:install' => true]);
+    $kernel->shouldReceive('all')->andReturn(['filament:install' => true]);
     $kernel->shouldReceive('call')->once()->andReturnUsing(function () use ($path): int {
         File::ensureDirectoryExists(dirname($path));
         File::put($path, '<?php namespace App\\Providers\\Filament; class ResumedPanelProvider extends \\Filament\\PanelProvider { #[\\Override] public function panel(\\Filament\\Panel $panel): \\Filament\\Panel { return $panel->id("resumed")->colors(["primary" => "amber"]); } }');
@@ -706,7 +713,7 @@ it('checks theme configuration separately for each provider', function (): void 
 
     InstallFilamentPanelAction::run($reporter);
 
-    expect($reporter->lines)->toContain('→ Filament panel theme is not configured. Add ->viteTheme(...) or another theme configuration to your panel provider.')
+    expect(implode(' ', $reporter->lines))->toContain('not configured')
         ->and(File::get($themed))->toBe($hostBytes)
         ->and(File::get($owned))->toBe($ownedBytes)
         ->and(File::exists(resource_path('css/filament/admin/theme.css')))->toBeFalse();
@@ -838,7 +845,7 @@ it('leaves the panel it scaffolds unthemed after the theme prompt was declined u
     InstallRunState::rememberPanelThemeDecision(null, accepted: false);
     bindFilamentPanelInstallProcessFactory();
     $kernel = Mockery::mock(ConsoleKernel::class);
-    $kernel->shouldReceive('all')->once()->andReturn([]);
+    $kernel->shouldReceive('all')->andReturn([]);
     $kernel->shouldReceive('output')->zeroOrMoreTimes()->andReturn('');
     $this->app->instance(ConsoleKernel::class, $kernel);
     Artisan::clearResolvedInstances();

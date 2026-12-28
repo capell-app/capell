@@ -24,7 +24,7 @@ it('resolves page resource URL by enum', function (): void {
         AdminSurfaceContributionData::resource(PageResource::class, group: PageResource::class),
     );
     $url = GetAssetResourceUrlAction::run(PageResource::class, 1);
-    expect($url)->toBeString()->toContain('page');
+    expect($url)->toBeString()->toContain('/pages/1/edit');
 });
 
 it('throws ResourceNotFoundException for unknown type', function (): void {

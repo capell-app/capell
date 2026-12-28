@@ -17,9 +17,10 @@ afterEach(function (): void {
 
 it('prints one deprecation notice for each legacy command', function (string $legacy, string $canonical, array $arguments): void {
     Artisan::call($legacy, $arguments);
-    $output = Artisan::output();
-    $notice = sprintf('%s is deprecated; use %s instead.', $legacy, $canonical);
-    expect(substr_count($output, $notice))->toBe(1);
+    $notices = array_values(preg_grep('/deprecated/i', explode("\n", Artisan::output())) ?: []);
+
+    expect($notices)->toHaveCount(1)
+        ->and($notices[0])->toContain($legacy, $canonical);
 })->with([
     ['capell:make-action', 'capell:make:action', ['name' => 'Example']],
     ['capell:make-data', 'capell:make:data', ['name' => 'Example']],

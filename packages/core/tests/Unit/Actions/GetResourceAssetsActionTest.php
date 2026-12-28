@@ -5,12 +5,6 @@ declare(strict_types=1);
 use Capell\Core\Actions\GetResourceAssetsAction;
 use Illuminate\Support\Facades\File;
 
-it('resolves assets for a resource type', function (): void {
-    $assets = GetResourceAssetsAction::run();
-
-    expect($assets)->toBeArray();
-});
-
 it('discovers visible css and javascript resources while ignoring hidden and mismatched files', function (): void {
     $cssDirectory = resource_path('css/capell-test-assets');
     $jsDirectory = resource_path('js/capell-test-assets');

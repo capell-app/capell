@@ -3,32 +3,31 @@
 declare(strict_types=1);
 
 use Capell\Admin\Actions\CheckForUpdatesAction;
-use Capell\Admin\Actions\Dashboard\BuildDefaultSiteStatsAction;
 use Capell\Admin\Actions\Extensions\BuildExtensionOperationsSummaryAction;
 use Capell\Admin\Actions\ListExtensionManagementEntriesAction;
 use Capell\Admin\Actions\Upgrade\SendUpgradeNotificationEmailAction;
 use Capell\Admin\Console\Commands\SendUpgradeSummaryNotificationCommand;
-use Capell\Admin\Data\Dashboard\SiteStatsData;
 use Capell\Admin\Data\Extensions\ExtensionOperationsSummaryData;
 use Capell\Admin\Data\Themes\ThemeInstallIntentCardData;
 use Capell\Admin\Data\Upgrade\UpgradeSummaryData;
 use Capell\Admin\Events\ServingAdmin;
-use Capell\Admin\Filament\Components\Forms\NameInput;
-use Capell\Admin\Filament\Components\Forms\ThemeSelect;
 use Capell\Admin\Filament\Resources\Sites\Schemas\DefaultSiteForm;
 use Capell\Admin\Filament\Widgets\Extensions\ExtensionStatsOverviewFilamentWidget;
 use Capell\Admin\Models\FailedJob;
 use Capell\Admin\Notifications\UpgradeSummaryNotification;
 use Capell\Admin\Support\Dashboard\DefaultSiteStatsDataProvider;
+use Capell\Core\Models\Page;
+use Carbon\CarbonImmutable;
 use Filament\Events\ServingFilament;
-use Filament\Forms\Components\Select;
-use Filament\Forms\Components\TextInput;
-use Filament\Forms\Components\Toggle;
+use Filament\Forms\Components\Field;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Event;
 use Livewire\Features\SupportAutoInjectedAssets\SupportAutoInjectedAssets;
+use Livewire\Livewire;
+
+require_once dirname(__DIR__, 5) . '/tests/Support/DomQuery.php';
 
 afterEach(function (): void {
     SupportAutoInjectedAssets::$forceAssetInjection = false;
@@ -46,16 +45,15 @@ it('runs update checks before sending upgrade summary notification emails', func
         ->and($sendEmail->called)->toBeTrue();
 });
 
-it('delegates default site stats data building to the action layer', function (): void {
-    $expected = new SiteStatsData(
-        workQueueCount: 1,
-        publishedCount: 8,
-        sparklinePublished: [1, 2, 3],
-    );
-    $spy = bindFakeAction(BuildDefaultSiteStatsAction::class, $expected);
+it('counts the published pages of the period asked for in the default site stats', function (): void {
+    test()->actingAsAdmin();
+    Page::factory()->published(CarbonImmutable::now()->subDays(20))->createOne();
+    Page::factory()->published(CarbonImmutable::now()->subDay())->createOne();
 
-    expect((new DefaultSiteStatsDataProvider)->build('this_month'))->toBe($expected)
-        ->and($spy->args)->toBe(['this_month']);
+    $provider = new DefaultSiteStatsDataProvider;
+
+    expect($provider->build('this_week')->publishedCount)->toBe(1)
+        ->and($provider->build('last_30_days')->publishedCount)->toBe(2);
 });
 
 it('uses the configured queue failed job table name', function (): void {
@@ -74,26 +72,15 @@ it('forces livewire asset injection while serving admin pages', function (): voi
     Event::assertDispatched(ServingAdmin::class);
 });
 
-it('builds the default site form schema from upstream form components', function (): void {
-    $components = DefaultSiteForm::configure(Schema::make()->operation('create'))->getComponents();
+it('asks for the name, address, languages, theme and AI choices of a new default site', function (): void {
+    $components = collect(DefaultSiteForm::configure(Schema::make()->operation('create'))->getComponents());
+    $fields = $components->filter(static fn (mixed $component): bool => $component instanceof Field);
+    $sections = $components->filter(static fn (mixed $component): bool => $component instanceof Section);
 
-    expect($components)->toHaveCount(6)
-        ->and($components[0])->toBeInstanceOf(NameInput::class)
-        ->and(filamentObjectName($components[0]))->toBe('name')
-        ->and($components[1])->toBeInstanceOf(TextInput::class)
-        ->and(filamentObjectName($components[1]))->toBe('url')
-        ->and($components[2])->toBeInstanceOf(Section::class);
-
-    /** @var Section $languagesSection */
-    $languagesSection = $components[2];
-
-    expect($languagesSection->getHeading())->toBe(__('capell-admin::form.languages'))
-        ->and($components[3])->toBeInstanceOf(ThemeSelect::class)
-        ->and(filamentObjectName($components[3]))->toBe('theme_id')
-        ->and($components[4])->toBeInstanceOf(Select::class)
-        ->and(filamentObjectName($components[4]))->toBe('meta.ai_disclosure')
-        ->and($components[5])->toBeInstanceOf(Toggle::class)
-        ->and(filamentObjectName($components[5]))->toBe('meta.ai_notice');
+    expect($fields->map(filamentObjectName(...))->all())
+        ->toContain('name', 'url', 'theme_id', 'meta.ai_disclosure', 'meta.ai_notice')
+        ->and($sections->map(static fn (Section $section): mixed => $section->getHeading())->all())
+        ->toContain(__('capell-admin::form.languages'));
 });
 
 it('normalises marketplace theme install intent cards for the admin catalogue', function (): void {
@@ -166,17 +153,21 @@ it('renders extension operation stats from the summary action', function (): voi
         alerts: [],
     );
 
-    $spy = bindFakeAction(BuildExtensionOperationsSummaryAction::class, $summary);
+    test()->actingAsAdmin();
+    bindFakeAction(BuildExtensionOperationsSummaryAction::class, $summary);
     bindFakeAction(ListExtensionManagementEntriesAction::class, []);
-    $method = new ReflectionMethod(ExtensionStatsOverviewFilamentWidget::class, 'getStats');
-    $stats = $method->invoke(new ExtensionStatsOverviewFilamentWidget);
 
-    expect($spy->called)->toBeTrue()
-        // Only what needs acting on gets a count: no installed or available tiles, and no updates tile at zero.
-        ->and($stats)->toHaveCount(1)
-        ->and($stats[0]->getLabel())->toBe(__('capell-admin::generic.extension_operations_tab_needs_attention'))
-        ->and($stats[0]->getValue())->toBe('2')
-        ->and($stats[0]->getColor())->toBe('warning');
+    $tiles = static fn (): array => array_map(
+        static fn (DOMElement $tile): string => trim((string) preg_replace('/\s+/', ' ', domText($tile))),
+        domElements(
+            domXPath(Livewire::test(ExtensionStatsOverviewFilamentWidget::class)->html()),
+            '//*[contains(concat(" ", @class, " "), " capell-extension-stat ")]',
+        ),
+    );
+
+    // Only what needs acting on gets a count: no installed or available tiles, and no updates tile at zero.
+    expect($tiles())->toHaveCount(1)
+        ->and($tiles()[0])->toStartWith(__('capell-admin::generic.extension_operations_tab_needs_attention') . ' 2 ');
 
     bindFakeAction(BuildExtensionOperationsSummaryAction::class, new ExtensionOperationsSummaryData(
         needsAttentionCount: 0,
@@ -190,5 +181,5 @@ it('renders extension operation stats from the summary action', function (): voi
         alerts: [],
     ));
 
-    expect($method->invoke(new ExtensionStatsOverviewFilamentWidget))->toHaveCount(0);
+    expect($tiles())->toBe([]);
 });

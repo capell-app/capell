@@ -136,7 +136,7 @@ it('rejects cancelling the schedule of a deleted record', function (): void {
         ->and($result->reasonKey)->toBe(EvaluatePublicationTransitionAction::REASON_DELETED);
 });
 
-it('persists exactly one cancel schedule write clearing both future dates', function (): void {
+it('returns a scheduled page to draft and clears its end date when the schedule is cancelled', function (): void {
     $page = Page::factory()->createOne([
         'visible_from' => $this->now->addDay(),
         'visible_until' => $this->now->addDays(2),
@@ -158,7 +158,7 @@ it('keeps cancel schedule free of a requested time requirement', function (): vo
     expect(PublicationTransition::CancelSchedule->requiresRequestedTime())->toBeFalse();
 });
 
-it('persists exactly one evaluated change', function (): void {
+it('publishes a draft page now and clears an end date that has passed', function (): void {
     $page = Page::factory()->createOne([
         'visible_from' => PublishSentinel::draftValue($this->now),
         'visible_until' => $this->now->subDay(),

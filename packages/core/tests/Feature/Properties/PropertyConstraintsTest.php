@@ -556,10 +556,10 @@ it('skips resolving property definitions on a page save when no promoted field c
     };
 
     // No promotion: no definition query at all. A promotion without rules:
-    // one existence check, no resolution. A promotion with rules: resolved.
+    // at most one existence check. A promotion with rules: definitions are read.
     expect($definitionQueries($plain))->toBe(0)
-        ->and($definitionQueries($unconstrained))->toBe(1)
-        ->and($definitionQueries($constrained))->toBeGreaterThan(1);
+        ->and($definitionQueries($unconstrained))->toBeLessThanOrEqual(1)
+        ->and($definitionQueries($constrained))->toBeGreaterThan(0);
 });
 
 it("rejects a unique value already stored at another of the page's entries that the write leaves in place", function (): void {

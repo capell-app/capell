@@ -42,8 +42,7 @@ it('builds page options scoped by site type and search text', function (): void 
 
     expect($options)->toHaveKey($article->getKey())
         ->and($options[$article->getKey()])->toContain('Knowledge Base')
-        ->and($options)->not->toContain('Knowledge Other')
-        ->and($options)->not->toContain('Knowledge System');
+        ->and(implode(' ', $options))->not->toContain('Knowledge Other')->not->toContain('Knowledge System');
 });
 
 it('does not preload page options into initial admin form payloads', function (): void {
@@ -167,7 +166,7 @@ it('configures create and edit option actions for nested page management', funct
     $component = mountedPageSelect($pageSelect, ['page_id' => $page->getKey()]);
 
     $createAction = $component->getCreateOptionAction();
-    $editAction = $component->getEditOptionAction();
+    $editAction = expectPresent($component->getEditOptionAction());
 
     expect($createAction)->toBeInstanceOf(Action::class)
         ->and($editAction)->toBeInstanceOf(Action::class)
@@ -189,23 +188,9 @@ it('configures create and edit option actions for nested page management', funct
 
     expect(Page::query()->find($createdKey)?->name)->toBe('Nested child');
 
-    $configuredEditAction = configuredSelectAction($component, 'modifyEditOptionActionUsing', 'editOption');
+    expect(filamentText($editAction->getModalHeading()))->toBe('Edit page');
 
-    $editHeading = evaluateActionProperty(
-        $configuredEditAction,
-        'modalHeading',
-        [
-            'context' => 'editOption',
-            'state' => $page->getKey(),
-        ],
-        [
-            PageSelect::class => $component,
-        ],
-    );
-
-    expect((string) $editHeading)->toBe('Edit page');
-
-    $configuredEditAction->callAfter();
+    $editAction->callAfter();
 
     $component->state(null);
 
@@ -217,32 +202,17 @@ it('only exposes the hint edit link for persisted selected pages', function (): 
     $type = Blueprint::factory()->page()->create(['key' => 'article']);
     $page = Page::factory()->site($site)->type($type)->create(['name' => 'Editable page']);
 
-    $component = mountedPageSelect(
-        PageSelect::make('page_id')->withHintEditAction(),
-        ['page_id' => $page->getKey()],
-    );
+    $hintAction = function (?int $state, string $operation = 'edit'): Action {
+        $component = mountedPageSelect(PageSelect::make('page_id')->withHintEditAction(), ['page_id' => $state], $operation);
 
-    $hintAction = collect($component->getHintActions())->first();
+        return expectPresent(collect($component->getHintActions())->first())->schemaComponent($component);
+    };
 
-    throw_unless($hintAction instanceof Action, RuntimeException::class, 'Expected PageSelect hint edit action.');
-
-    expect(evaluateActionProperty($hintAction, 'isVisible', [
-        'operation' => 'edit',
-        'state' => $page->getKey(),
-    ]))->toBeTrue()
-        ->and(evaluateActionProperty($hintAction, 'isVisible', [
-            'operation' => 'create',
-            'state' => $page->getKey(),
-        ]))->toBeFalse()
-        ->and(evaluateActionProperty($hintAction, 'url', [
-            'state' => $page->getKey(),
-        ]))->toContain((string) $page->getKey())
-        ->and(evaluateActionProperty($hintAction, 'url', [
-            'state' => null,
-        ]))->toBeNull()
-        ->and(evaluateActionProperty($hintAction, 'url', [
-            'state' => 999999,
-        ]))->toBeNull();
+    expect($hintAction($page->getKey())->isVisible())->toBeTrue()
+        ->and($hintAction($page->getKey(), 'create')->isVisible())->toBeFalse()
+        ->and($hintAction($page->getKey())->getUrl())->toContain((string) $page->getKey())
+        ->and($hintAction(null)->getUrl())->toBeNull()
+        ->and($hintAction(999999)->getUrl())->toBeNull();
 });
 
 /**
@@ -262,11 +232,11 @@ function pageSelectOptions(PageSelect $component, ?int $siteId = null, ?string $
 /**
  * @param  array<string, mixed>  $state
  */
-function mountedPageSelect(PageSelect $component, array $state = []): PageSelect
+function mountedPageSelect(PageSelect $component, array $state = [], string $operation = 'edit'): PageSelect
 {
     $schema = Schema::make(Livewire::make()->data($state))
         ->statePath('data')
-        ->operation('edit')
+        ->operation($operation)
         ->components([$component]);
 
     $mounted = $schema->getComponents()[0];
@@ -276,33 +246,6 @@ function mountedPageSelect(PageSelect $component, array $state = []): PageSelect
     $mounted->state(data_get($state, $mounted->getName()));
 
     return $mounted;
-}
-
-/**
- * @param  array<string, mixed>  $namedInjections
- * @param  array<class-string, mixed>  $typedInjections
- */
-function evaluateActionProperty(Action $action, string $property, array $namedInjections = [], array $typedInjections = []): mixed
-{
-    $reflectionProperty = new ReflectionProperty($action, $property);
-
-    return $action->evaluate($reflectionProperty->getValue($action), $namedInjections, $typedInjections);
-}
-
-function configuredSelectAction(PageSelect $component, string $callbackProperty, string $actionName): Action
-{
-    $reflectionProperty = new ReflectionProperty($component, $callbackProperty);
-    $callback = $reflectionProperty->getValue($component);
-
-    throw_unless($callback instanceof Closure, RuntimeException::class, 'Expected select action configuration callback.');
-
-    $action = Action::make($actionName)->schemaComponent($component);
-
-    $configuredAction = $component->evaluate($callback, ['action' => $action]);
-
-    throw_unless($configuredAction instanceof Action, RuntimeException::class, 'Expected configured select action.');
-
-    return $configuredAction;
 }
 
 it('escapes the created page name in its rendered notification', function (): void {

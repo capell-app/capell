@@ -27,15 +27,16 @@ use Capell\Core\Tests\Feature\Console\Fixtures\MissingDependencyStep;
 use Capell\Core\Tests\Feature\Console\Fixtures\ReportOnlyMutatingStep;
 use Capell\Core\Tests\Support\HostMigrationIsolation;
 use Composer\InstalledVersions;
+use Illuminate\Cache\ArrayStore;
+use Illuminate\Cache\Repository;
 use Illuminate\Console\Command;
-use Illuminate\Contracts\Cache\Repository;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Schema;
-use Mockery;
+use Override;
 use RuntimeException;
 
 beforeEach(function (): void {
@@ -91,8 +92,14 @@ it('restarts queue workers before anything changes and again when the upgrade en
 });
 
 it('finishes the upgrade when the restart signal cannot be written', function (): void {
-    $cache = Mockery::mock(Repository::class);
-    $cache->shouldReceive('forever')->twice()->andThrow(new RuntimeException('The cache cannot be written.'));
+    $cache = new Repository(new class extends ArrayStore
+    {
+        #[Override]
+        public function put($key, $value, $seconds): bool
+        {
+            throw new RuntimeException('The cache cannot be written.');
+        }
+    });
     app()->instance(RestartQueueWorkersAction::class, new RestartQueueWorkersAction($cache));
 
     artisanCommand('capell:upgrade', ['--force' => true, '--no-clear-cache' => true])
@@ -665,26 +672,25 @@ it('does not record versions when a package upgrade command fails', function ():
         ->expectsOutputToContain('per-package upgrade commands failed')
         ->assertFailed();
 
-    $lock = Cache::lock('capell:upgrade', 1);
-
-    try {
-        expect(UpgradeLogEntry::query()->versionSnapshots()->count())->toBe(0)
-            ->and($lock->get())->toBeTrue();
-    } finally {
-        $lock->release();
-    }
+    // The lock is free again, so the upgrade can be run once the package is mended.
+    expect(UpgradeLogEntry::query()->versionSnapshots()->count())->toBe(0)
+        ->and(new DatabaseUpgradeLock()->isHeld('capell:upgrade'))->toBeFalse();
 });
 
 it('skips cache clearing by default instead of waiting for a late selection', function (): void {
-    artisanCommand('capell:upgrade', ['--skip-steps' => true])
-        ->expectsOutputToContain('No cache selection provided; skipping cache clearing.')
-        ->assertSuccessful();
-});
+    config(['capell.install.skip_optimize_clear' => false]);
+    $cleared = false;
+    Artisan::command('optimize:clear', function () use (&$cleared): int {
+        $cleared = true;
 
-it('clears all caches when forced without an explicit cache selection', function (): void {
-    artisanCommand('capell:upgrade', ['--force' => true])
-        ->doesntExpectOutputToContain('No cache selection provided; skipping cache clearing.')
+        return Command::SUCCESS;
+    })->describe('stub');
+
+    artisanCommand('capell:upgrade', ['--skip-steps' => true])
+        ->expectsOutputToContain('No cache selection provided')
         ->assertSuccessful();
+
+    expect($cleared)->toBeFalse();
 });
 
 it('rejects strict mode without a dry run before starting an upgrade', function (): void {

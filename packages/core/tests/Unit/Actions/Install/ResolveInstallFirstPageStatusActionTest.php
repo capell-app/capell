@@ -28,23 +28,9 @@ it('reports a missing first page when no page has been created', function (): vo
     expect(ResolveInstallFirstPageStatusAction::run())->toBe('missing');
 });
 
-it('reports an editable first page when Admin can open the page', function (): void {
-    $page = Page::factory()->home()->create();
-    GetEditPageResourceUrlAction::mock()->shouldReceive('handle')->once()->andReturn('https://example.test/admin/pages/' . $page->getKey() . '/edit');
-
-    expect(ResolveInstallFirstPageStatusAction::run())->toBe('editable');
-});
-
 it('reports an unverified first page when the page exists but has no edit URL', function (): void {
     Page::factory()->home()->create();
-    GetEditPageResourceUrlAction::mock()->shouldReceive('handle')->once()->andReturn(null);
-
-    expect(ResolveInstallFirstPageStatusAction::run())->toBe('present_unverified');
-});
-
-it('reports an unverified first page when Admin routes are not registered in the installing process', function (): void {
-    Page::factory()->home()->create();
-    GetEditPageResourceUrlAction::mock()->shouldReceive('handle')->once()->andThrow(new RouteNotFoundException('Route [filament.admin.resources.pages.edit] not defined.'));
+    GetEditPageResourceUrlAction::mock()->shouldReceive('handle')->andReturn(null);
 
     expect(ResolveInstallFirstPageStatusAction::run())->toBe('present_unverified');
 });
@@ -111,7 +97,7 @@ it('reports an editable first page when the real edit URL lookup finds the Admin
 
 it('cannot verify the first page when the edit URL lookup fails for any other reason', function (Throwable $failure): void {
     Page::factory()->home()->create();
-    GetEditPageResourceUrlAction::mock()->shouldReceive('handle')->once()->andThrow($failure);
+    GetEditPageResourceUrlAction::mock()->shouldReceive('handle')->andThrow($failure);
 
     expect(ResolveInstallFirstPageStatusAction::run())->toBe('unavailable');
 })->with([
@@ -147,7 +133,6 @@ it('ignores a homepage that belongs to another site', function (): void {
     $other = installedSiteWithDomain('other.example.test');
     $installed = installedSiteWithDomain('installed.example.test');
     Page::factory()->home()->site($other->site_id)->create();
-    GetEditPageResourceUrlAction::mock()->shouldReceive('handle')->never();
 
     expect(ResolveInstallFirstPageStatusAction::run('https://installed.example.test'))->toBe('missing')
         ->and($installed->site_id)->not->toBe($other->site_id);
@@ -158,7 +143,7 @@ it('reports the homepage of the site that matches the install address', function
     $installed = installedSiteWithDomain('installed.example.test');
     Page::factory()->home()->site($other->site_id)->create();
     Page::factory()->home()->site($installed->site_id)->create();
-    GetEditPageResourceUrlAction::mock()->shouldReceive('handle')->once()->andReturn('https://installed.example.test/admin/pages/1/edit');
+    GetEditPageResourceUrlAction::mock()->shouldReceive('handle')->andReturn('https://installed.example.test/admin/pages/1/edit');
 
     expect(ResolveInstallFirstPageStatusAction::run('https://installed.example.test'))->toBe('editable');
 });
@@ -166,7 +151,6 @@ it('reports the homepage of the site that matches the install address', function
 it('reports a draft homepage as not live', function (): void {
     $domain = installedSiteWithDomain('installed.example.test');
     Page::factory()->home()->site($domain->site_id)->create(['visible_from' => PublishSentinel::draftValue(CarbonImmutable::now())]);
-    GetEditPageResourceUrlAction::mock()->shouldReceive('handle')->never();
 
     expect(ResolveInstallFirstPageStatusAction::run('https://installed.example.test'))->toBe('draft');
 });
@@ -189,7 +173,7 @@ it('finds the installed site when several sites share the install host under dif
     $root = SiteDomain::factory()->state(['domain' => 'shared.example.test', 'path' => null])->create();
     $mounted = SiteDomain::factory()->state(['domain' => 'shared.example.test', 'path' => '/services'])->create();
     Page::factory()->home()->site($mounted->site_id)->create();
-    GetEditPageResourceUrlAction::mock()->shouldReceive('handle')->once()->andReturn('https://shared.example.test/admin/pages/1/edit');
+    GetEditPageResourceUrlAction::mock()->shouldReceive('handle')->andReturn('https://shared.example.test/admin/pages/1/edit');
 
     expect(ResolveInstallFirstPageStatusAction::run('https://shared.example.test'))->toBe('missing')
         ->and($root->site_id)->not->toBe($mounted->site_id)

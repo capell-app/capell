@@ -19,4 +19,8 @@ it('export sites bulk action requires the site export permission', function (): 
     test()->actingAsUser();
 
     expect(ExportSitesBulkAction::make()->model(Site::class)->isAuthorized())->toBeFalse();
+
+    test()->actingAs(test()->createUserWithPermission('site.export'));
+
+    expect(ExportSitesBulkAction::make()->model(Site::class)->isAuthorized())->toBeTrue();
 });

@@ -11,6 +11,8 @@ use Capell\Admin\Support\AdminZoneRegistry;
 use Capell\Core\Support\Extensions\ExtensionPosition;
 use Filament\Tables\Columns\Column;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Table;
 use Illuminate\Support\Arr;
 
 beforeEach(function (): void {
@@ -18,7 +20,7 @@ beforeEach(function (): void {
     app()->forgetInstance(AdminRuntimeActivator::class);
 });
 
-it('dogfoods the stable Page list table columns zone and keeps the legacy extender seam after it', function (): void {
+it('puts a package column of the Page list table columns zone after the built-in columns', function (): void {
     $registry = resolve(AdminZoneRegistry::class);
     resolve(AdminRuntimeActivator::class)->prepare();
 
@@ -37,11 +39,7 @@ it('dogfoods the stable Page list table columns zone and keeps the legacy extend
         owner: 'vendor/reference-extension',
     ));
 
-    $method = new ReflectionMethod(PagesTable::class, 'getTableColumns');
-    /** @var list<Column> $columns */
-    $columns = $method->invoke(null);
-
-    $names = array_map(static fn (Column $column): string => $column->getName(), $columns);
+    $names = array_keys(PagesTable::configure(Table::make(Mockery::mock(HasTable::class)))->getColumns());
 
     expect($names)
         ->toContain('reference_extension_column')
@@ -62,10 +60,6 @@ it('preserves late-static dispatch for Page table extender columns', function ()
         }
     };
 
-    $method = new ReflectionMethod($table, 'getTableColumns');
-    /** @var list<Column> $columns */
-    $columns = $method->invoke(null);
-
-    expect(array_map(static fn (Column $column): string => $column->getName(), $columns))
-        ->toContain('late_static_column');
+    expect($table::configure(Table::make(Mockery::mock(HasTable::class)))->getColumns())
+        ->toHaveKey('late_static_column');
 });

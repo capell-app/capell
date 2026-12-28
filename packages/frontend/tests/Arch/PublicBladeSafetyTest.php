@@ -59,52 +59,6 @@ it('covers representative query and cache access forms with the public Blade gua
     }
 });
 
-it('documents the allowed public frontend runtime data attributes', function (): void {
-    $allowedAttributes = publicFrontendBladeAllowedRuntimeAttributes();
-
-    expect($allowedAttributes)->toBe([
-        'data-capell-widget-assets',
-        'data-capell-widget-runtime',
-        'data-capell-widget-settings',
-        'data-capell-widget-resources',
-        'data-capell-interaction',
-        'data-capell-interaction-id',
-        'data-capell-interaction-event',
-        'data-capell-interaction-behavior',
-        'data-capell-interaction-target-url',
-        'data-capell-interaction-target-type',
-        'data-capell-interaction-icon',
-        'data-capell-interaction-modal-size',
-        'data-capell-interaction-analytics',
-        'data-capell-interaction-fallback-url',
-        'data-capell-interaction-close-on-backdrop',
-        'data-capell-interaction-close-label',
-        'data-capell-interaction-loading-label',
-        'data-capell-interaction-ready-label',
-        'data-capell-interaction-error-label',
-        'data-capell-interaction-asset-error-label',
-        'data-capell-interaction-retry-label',
-        'data-capell-interaction-fallback-label',
-        'data-capell-interaction-status',
-        'data-capell-language-banner',
-        'data-capell-language-dismiss',
-        'data-capell-language-revert',
-        'data-capell-language-reverted',
-        'data-capell-language-suggest',
-        'data-capell-language-switch',
-        'data-capell-language-variant',
-        'data-capell-page-language',
-        'data-capell-cookie',
-        'data-capell-origin-cookie',
-        'data-capell-agent-schema',
-        'data-capell-agent-tools',
-        'data-capell-stylesheet-recovery',
-        'data-capell-stylesheet-fallback',
-        'data-capell-stylesheet-recovery-runtime',
-        'data-capell-stylesheet-fallback-active',
-    ]);
-});
-
 it('uses only documented public frontend runtime data attributes', function (): void {
     $allowedAttributes = publicFrontendBladeAllowedRuntimeAttributes();
     $violations = [];

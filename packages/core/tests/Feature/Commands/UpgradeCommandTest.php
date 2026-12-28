@@ -75,6 +75,7 @@ it('skips packages without upgrade command', function (): void {
         '--no-clear-cache' => true,
     ])
         ->assertExitCode(0)
+        ->doesntExpectOutputToContain('Package test-no-upgrade')
         ->expectsOutput('Upgrade complete!');
 });
 
@@ -82,27 +83,27 @@ it('handles empty upgrade command strings', function (): void {
     CapellCore::registerPackage(
         name: 'test-empty',
     );
+    CapellCore::getPackage('test-empty')->upgradeCommand = '';
 
     artisanCommand('capell:upgrade', [
         '--no-clear-cache' => true,
-    ])->assertExitCode(0);
+    ])
+        ->doesntExpectOutputToContain('Package test-empty')
+        ->assertExitCode(0);
 });
 
-it('processes multiple packages in sequence', function (): void {
-    CapellCore::registerPackage(
-        name: 'package-one',
-        path: realpath(__DIR__ . '/../../../../../tests/fixtures/upgrade-package'),
-    );
-
-    CapellCore::registerPackage(
-        name: 'package-two',
-        path: realpath(__DIR__ . '/../../../../../tests/fixtures/upgrade-package'),
-    );
+it('runs the upgrade command of every package that has one', function (): void {
+    foreach (['package-one', 'package-two'] as $name) {
+        CapellCore::registerPackage(name: $name);
+        CapellCore::getPackage($name)->upgradeCommand = 'test:upgrade';
+    }
 
     artisanCommand('capell:upgrade', [
         '--no-clear-cache' => true,
     ])
         ->assertExitCode(0)
+        ->expectsOutputToContain('Running package-one (test:upgrade)')
+        ->expectsOutputToContain('Running package-two (test:upgrade)')
         ->expectsOutput('Upgrade complete!');
 });
 
@@ -125,16 +126,30 @@ it('outputs package upgrade progress', function (): void {
 });
 
 it('bypasses cache clearing with no-clear-cache option', function (): void {
-    CapellCore::registerPackage(
-        name: 'test',
-        path: realpath(__DIR__ . '/../../../../../tests/fixtures/upgrade-package'),
-    );
+    $clearConfig = new class extends Command
+    {
+        public bool $ran = false;
+
+        protected $signature = 'config:clear';
+
+        public function handle(): int
+        {
+            $this->ran = true;
+
+            return 0;
+        }
+    };
+    Artisan::registerCommand($clearConfig);
 
     artisanCommand('capell:upgrade', [
+        '--skip-migrations' => true,
+        '--skip-steps' => true,
+        '--force' => true,
+        '--caches' => 'config',
         '--no-clear-cache' => true,
-    ])
-        ->doesntExpectOutput('Clearing caches...')
-        ->assertExitCode(0);
+    ])->assertExitCode(0)->run();
+
+    expect($clearConfig->ran)->toBeFalse();
 });
 
 it('fails the upgrade when a selected cache clear command fails', function (): void {

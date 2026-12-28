@@ -10,10 +10,9 @@ use Capell\Core\Models\Site;
 use Capell\Frontend\Contracts\FrontendSettingsReaderInterface;
 use Capell\Frontend\Enums\VisitorLanguageDetection;
 use Capell\Frontend\Http\Middleware\DetectVisitorLanguage;
-use Capell\Frontend\Http\Middleware\RejectReservedFrontendPaths;
 use Capell\Frontend\Settings\FrontendSettings;
 use Capell\Frontend\Support\Locale\VisitorLanguageCookie;
-use Capell\Frontend\Support\Routing\FrontendRouteMiddlewareRegistry;
+use Capell\Frontend\Support\Routing\ReservedFrontendPathRegistry;
 use Capell\Tests\Support\Concerns\TestingFrontend;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Cookie;
@@ -125,20 +124,19 @@ function visitorLanguageRun(Request $request): Response
     );
 }
 
-it('registers the detector after the reserved-request rejections and before web', function (): void {
-    $stack = resolve(FrontendRouteMiddlewareRegistry::class)->all();
+it('sends a visitor to their language without starting a session, and leaves reserved addresses alone', function (): void {
+    [, , , $primaryUrl, $frenchUrl] = visitorLanguageFixture();
+    visitorLanguageMode(VisitorLanguageDetection::Redirect);
+    $french = ['Accept-Language' => 'fr-FR,fr;q=0.9'];
 
-    $detector = array_search('frontend.language_detect', $stack, true);
-    $web = array_search('web', $stack, true);
+    $redirect = $this->withHeaders($french)->get('http://primary.example.com' . $primaryUrl->url);
 
-    expect($detector)->toBeInt();
-    expect($web)->toBeInt();
-    expect($detector)->toBeLessThan($web);
-    expect($detector)->toBeGreaterThan(array_search(
-        RejectReservedFrontendPaths::class,
-        $stack,
-        true,
-    ));
+    $redirect->assertRedirect('http://fr.example.com' . $frenchUrl->url)
+        ->assertCookieMissing((string) config('session.cookie'));
+
+    resolve(ReservedFrontendPathRegistry::class)->reserveExact(ltrim((string) $primaryUrl->url, '/'));
+
+    $this->withHeaders($french)->get('http://primary.example.com' . $primaryUrl->url)->assertNotFound();
 });
 
 it('is a complete no-op when detection is off', function (): void {

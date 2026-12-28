@@ -137,7 +137,7 @@ it('keeps raw catalogue projection separate from translated Filament presentatio
         'price_cents' => 1200,
         'is_installed' => false,
         'is_compatible' => true,
-    ])->and($presented['price_label'])->toBeString()
+    ])->and($presented['price_label'])->toBe('$12.00')
         ->and($presented['category_labels'])->toBe(['SEO'])
         ->and($presented['capability_labels'])->toBe(['Settings']);
 });

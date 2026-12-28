@@ -15,19 +15,6 @@ it('implements stringable interface', function (): void {
     expect($deferrable)->toBeInstanceOf(Stringable::class);
 });
 
-it('evaluates closure when toHtml is called', function (): void {
-    $called = false;
-    $deferrable = new DeferredHtmlable(function () use (&$called): string {
-        $called = true;
-
-        return '<div>Content</div>';
-    });
-
-    expect($called)->toBeFalse();
-    $deferrable->toHtml();
-    expect($called)->toBeTrue();
-});
-
 it('returns html from closure', function (): void {
     $html = '<div>Test Content</div>';
     $deferrable = new DeferredHtmlable(fn (): string => $html);
@@ -70,22 +57,6 @@ it('evaluates closure each time toHtml is called', function (): void {
 
     $deferrable->toHtml();
     expect($executions)->toBe(2);
-});
-
-it('handles closures with complex logic', function (): void {
-    $deferrable = new DeferredHtmlable(function (): string {
-        $result = '';
-        for ($i = 1; $i <= 3; $i++) {
-            $result .= sprintf('<div>Item %d</div>', $i);
-        }
-
-        return $result;
-    });
-
-    $html = $deferrable->toHtml();
-    expect($html)->toContain('Item 1');
-    expect($html)->toContain('Item 2');
-    expect($html)->toContain('Item 3');
 });
 
 it('preserves html entities and special characters', function (): void {

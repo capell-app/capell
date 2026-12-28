@@ -12,9 +12,7 @@ it('accepts a configured asynchronous queue connection', function (): void {
     ]);
 
     AssertQueueConnectionReadyAction::run();
-
-    expect(true)->toBeTrue();
-});
+})->throwsNoExceptions();
 
 it('rejects a sync queue connection', function (): void {
     config([

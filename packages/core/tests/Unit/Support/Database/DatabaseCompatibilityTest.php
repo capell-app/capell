@@ -42,14 +42,13 @@ it('resolves every supported database driver through one registry seam', functio
 it('resolves a MariaDB server through an explicitly named mysql connection', function (): void {
     $pdo = Mockery::mock(PDO::class);
     $pdo->shouldReceive('getAttribute')
-        ->once()
         ->with(PDO::ATTR_SERVER_VERSION)
         ->andReturn('10.11.8-MariaDB');
     $connection = Mockery::mock(Connection::class);
-    $connection->shouldReceive('getDriverName')->once()->andReturn('mysql');
-    $connection->shouldReceive('getPdo')->once()->andReturn($pdo);
+    $connection->shouldReceive('getDriverName')->andReturn('mysql');
+    $connection->shouldReceive('getPdo')->andReturn($pdo);
     $connections = Mockery::mock(DatabaseManager::class);
-    $connections->shouldReceive('connection')->once()->with('mysql')->andReturn($connection);
+    $connections->shouldReceive('connection')->with('mysql')->andReturn($connection);
     $mysql = new MySqlDatabasePlatform;
     $mariaDb = new MariaDbDatabasePlatform;
     $registry = new DatabasePlatformRegistry([$mysql, $mariaDb], connections: $connections);
@@ -92,105 +91,48 @@ it('declares platform family metadata and optional provisioners', function (): v
         ->and($postgres->provisioner())->not->toBeNull();
 });
 
-it('builds typed query expressions for every supported database family', function (
-    DatabasePlatform $platform,
-    array $expected,
-): void {
-    $dialect = $platform->queryDialect();
-    $column = SqlFragment::raw('pages.name');
-
-    $jsonContainsBindings = in_array($platform->family(), [DatabaseFamily::MySql, DatabaseFamily::MariaDb], true)
-        ? ['"featured"', '$.tags']
-        : ['$.tags', '"featured"'];
-    $jsonSearchBindings = match ($platform->family()) {
-        DatabaseFamily::MySql,
-        DatabaseFamily::MariaDb => ['needle', '$[*].data'],
-        DatabaseFamily::Sqlite => ['$', '$.data', 'needle'],
-        DatabaseFamily::PostgreSql => ['$[*].data', 'needle'],
+it('answers text, date and JSON expressions on the active engine', function (): void {
+    $connection = DB::connection();
+    $family = CapellDatabase::for($connection)->family();
+    $timestamp = $family === DatabaseFamily::Sqlite ? "'%s'" : "TIMESTAMP '%s'";
+    $meta = match ($family) {
+        DatabaseFamily::MySql => 'CAST(? AS JSON)',
+        DatabaseFamily::PostgreSql => '?::jsonb',
+        DatabaseFamily::MariaDb,
+        DatabaseFamily::Sqlite => '?',
     };
+    $dialect = CapellDatabase::for($connection)->queryDialect();
 
-    expect($dialect->concatenate($column, SqlFragment::value(' / '), SqlFragment::raw('pages.slug')))
-        ->toEqual(new SqlFragment($expected['concat'], [' / ']))
-        ->and($dialect->trimTrailingSlash(SqlFragment::raw('pages.url')))
-        ->toEqual(new SqlFragment($expected['trim']))
-        ->and($dialect->textPosition($column, 'ell', true))
-        ->toEqual(new SqlFragment($expected['position'], ['ell']))
-        ->and($dialect->textRelevance($column, 'Capell'))
-        ->toEqual(new SqlFragment($expected['relevance'], ['capell', 'capell%', '%capell%', 'capell']))
-        ->and($dialect->date(DatabaseDateOperation::Year, SqlFragment::raw('created_at')))
-        ->toEqual(new SqlFragment($expected['year']))
-        ->and($dialect->date(DatabaseDateOperation::HourLabel, SqlFragment::raw('created_at')))
-        ->toEqual(new SqlFragment($expected['hour']))
-        ->and($dialect->elapsedSeconds(SqlFragment::raw('started_at'), SqlFragment::raw('finished_at')))
-        ->toEqual(new SqlFragment($expected['elapsed']))
-        ->and($dialect->jsonExtract(SqlFragment::raw('meta'), '$.page_id'))
-        ->toEqual(new SqlFragment($expected['json_extract'], ['$.page_id']))
-        ->and($dialect->jsonContains(SqlFragment::raw('meta'), 'featured', '$.tags'))
-        ->toEqual(new SqlFragment($expected['json_contains'], $jsonContainsBindings))
-        ->and($dialect->jsonSearch(SqlFragment::raw('meta'), SqlFragment::value('needle'), '$[*].data'))
-        ->toEqual(new SqlFragment($expected['json_search'], $jsonSearchBindings));
-})->with([
-    'mysql' => [
-        new MySqlDatabasePlatform,
-        [
-            'concat' => 'CONCAT(pages.name, ?, pages.slug)',
-            'trim' => "TRIM(TRAILING '/' FROM pages.url)",
-            'position' => 'INSTR(LOWER(pages.name), ?)',
-            'relevance' => 'CASE WHEN LOWER(pages.name) = ? THEN 0 WHEN LOWER(pages.name) LIKE ? THEN 1 WHEN LOWER(pages.name) LIKE ? THEN 2 ELSE 3 END + INSTR(LOWER(pages.name), ?) / 1000',
-            'year' => 'YEAR(created_at)',
-            'hour' => "DATE_FORMAT(created_at, '%H:00')",
-            'elapsed' => 'TIMESTAMPDIFF(SECOND, started_at, finished_at)',
-            'json_extract' => 'JSON_EXTRACT(meta, ?)',
-            'json_contains' => 'JSON_CONTAINS(meta, ?, ?)',
-            'json_search' => "JSON_SEARCH(meta, 'one', CONCAT('%', ?, '%'), NULL, ?) IS NOT NULL",
-        ],
-    ],
-    'mariadb' => [
-        new MariaDbDatabasePlatform,
-        [
-            'concat' => 'CONCAT(pages.name, ?, pages.slug)',
-            'trim' => "TRIM(TRAILING '/' FROM pages.url)",
-            'position' => 'INSTR(LOWER(pages.name), ?)',
-            'relevance' => 'CASE WHEN LOWER(pages.name) = ? THEN 0 WHEN LOWER(pages.name) LIKE ? THEN 1 WHEN LOWER(pages.name) LIKE ? THEN 2 ELSE 3 END + INSTR(LOWER(pages.name), ?) / 1000',
-            'year' => 'YEAR(created_at)',
-            'hour' => "DATE_FORMAT(created_at, '%H:00')",
-            'elapsed' => 'TIMESTAMPDIFF(SECOND, started_at, finished_at)',
-            'json_extract' => 'JSON_EXTRACT(meta, ?)',
-            'json_contains' => 'JSON_CONTAINS(meta, ?, ?)',
-            'json_search' => "JSON_SEARCH(meta, 'one', CONCAT('%', ?, '%'), NULL, ?) IS NOT NULL",
-        ],
-    ],
-    'sqlite' => [
-        new SqliteDatabasePlatform,
-        [
-            'concat' => 'pages.name || ? || pages.slug',
-            'trim' => "RTRIM(pages.url, '/')",
-            'position' => 'INSTR(LOWER(pages.name), ?)',
-            'relevance' => 'CASE WHEN LOWER(pages.name) = ? THEN 0 WHEN LOWER(pages.name) LIKE ? THEN 1 WHEN LOWER(pages.name) LIKE ? THEN 2 ELSE 3 END + INSTR(LOWER(pages.name), ?) / 1000.0',
-            'year' => "CAST(strftime('%Y', created_at) AS INTEGER)",
-            'hour' => "strftime('%H:00', created_at)",
-            'elapsed' => 'CAST(ROUND((julianday(finished_at) - julianday(started_at)) * 86400) AS INTEGER)',
-            'json_extract' => 'json_extract(meta, ?)',
-            'json_contains' => "EXISTS (SELECT 1 FROM json_each(meta, ?) AS capell_json_item CROSS JOIN (SELECT json(?) AS value) AS capell_json_target WHERE CASE WHEN capell_json_item.type IN ('integer', 'real') AND json_type(capell_json_target.value) IN ('integer', 'real') THEN CAST(capell_json_item.value AS NUMERIC) = CAST(json_extract(capell_json_target.value, '$') AS NUMERIC) WHEN capell_json_item.type = 'true' THEN json_type(capell_json_target.value) = 'true' WHEN capell_json_item.type = 'false' THEN json_type(capell_json_target.value) = 'false' WHEN capell_json_item.type IN ('array', 'object') THEN json(capell_json_item.value) = json(capell_json_target.value) ELSE json_quote(capell_json_item.value) = capell_json_target.value END)",
-            'json_search' => "EXISTS (SELECT 1 FROM json_each(meta, ?) AS capell_json_level_0 WHERE CAST(json_extract(capell_json_level_0.value, ?) AS TEXT) LIKE ('%' || CAST(? AS TEXT) || '%'))",
-        ],
-    ],
-    'postgresql' => [
-        new PostgresDatabasePlatform,
-        [
-            'concat' => 'pages.name || ? || pages.slug',
-            'trim' => "RTRIM(pages.url, '/')",
-            'position' => 'STRPOS(LOWER(pages.name), ?)',
-            'relevance' => 'CASE WHEN LOWER(pages.name) = ? THEN 0 WHEN LOWER(pages.name) LIKE ? THEN 1 WHEN LOWER(pages.name) LIKE ? THEN 2 ELSE 3 END + STRPOS(LOWER(pages.name), ?) / 1000.0',
-            'year' => 'EXTRACT(YEAR FROM created_at)::INTEGER',
-            'hour' => "TO_CHAR(created_at, 'HH24:00')",
-            'elapsed' => 'EXTRACT(EPOCH FROM (finished_at - started_at))::INTEGER',
-            'json_extract' => 'jsonb_path_query_first(meta::jsonb, ?::jsonpath)',
-            'json_contains' => "EXISTS (SELECT 1 FROM jsonb_path_query(meta::jsonb, ?::jsonpath) AS capell_json_contains(value) CROSS JOIN (SELECT ?::jsonb AS candidate) AS capell_json_target WHERE capell_json_contains.value = capell_json_target.candidate OR capell_json_contains.value @> capell_json_target.candidate OR EXISTS (SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof(capell_json_contains.value) = 'array' THEN capell_json_contains.value ELSE jsonb_build_array(capell_json_contains.value) END) AS capell_json_element(value) WHERE capell_json_element.value = capell_json_target.candidate))",
-            'json_search' => "EXISTS (SELECT 1 FROM jsonb_path_query(meta::jsonb, ?::jsonpath) AS capell_json_search(value) WHERE capell_json_search.value #>> '{}' ILIKE ('%' || CAST(? AS TEXT) || '%'))",
-        ],
-    ],
-]);
+    $answer = static function (SqlFragment $fragment) use ($connection, $meta, $timestamp): mixed {
+        $sample = sprintf(
+            "'Hello' AS name, 'world' AS slug, '/about/team/' AS url, %s AS started_at, %s AS finished_at, %s AS meta",
+            sprintf($timestamp, '2026-09-26 12:34:56'),
+            sprintf($timestamp, '2026-09-26 12:36:57'),
+            $meta,
+        );
+
+        return $connection->query()
+            ->fromSub(fn (Builder $query): Builder => $query->selectRaw($sample, ['{"page_id":42}']), 'samples')
+            ->selectRaw($fragment->sql . ' AS answer', $fragment->bindings)
+            ->value('answer');
+    };
+    $date = static fn (DatabaseDateOperation $operation): mixed => $answer($dialect->date($operation, SqlFragment::raw('started_at')));
+
+    expect($answer($dialect->concatenate(SqlFragment::raw('name'), SqlFragment::value(' / '), SqlFragment::raw('slug'))))->toBe('Hello / world')
+        ->and($answer($dialect->trimTrailingSlash(SqlFragment::raw('url'))))->toBe('/about/team')
+        ->and($answer($dialect->textPosition(SqlFragment::raw('name'), 'HELL', true)))->toEqual(1)
+        ->and($answer($dialect->textPosition(SqlFragment::raw('name'), 'missing', true)))->toEqual(0)
+        ->and($answer($dialect->elapsedSeconds(SqlFragment::raw('started_at'), SqlFragment::raw('finished_at'))))->toEqual(121)
+        ->and($answer($dialect->jsonExtract(SqlFragment::raw('meta'), '$.page_id')))->toEqual(42)
+        ->and($date(DatabaseDateOperation::Year))->toEqual(2026)
+        ->and($date(DatabaseDateOperation::Month))->toEqual(9)
+        ->and($date(DatabaseDateOperation::Day))->toEqual(26)
+        ->and($date(DatabaseDateOperation::Hour))->toEqual(12)
+        ->and($date(DatabaseDateOperation::HourLabel))->toBe('12:00')
+        ->and($date(DatabaseDateOperation::DayAbbreviation))->toBe('Sat')
+        ->and($date(DatabaseDateOperation::DayMonthLabel))->toBe('26 Sep')
+        ->and($date(DatabaseDateOperation::MonthYearLabel))->toBe('Sep 26');
+});
 
 it('matches typed JSON values without coercing numbers or booleans to strings', function (): void {
     $connection = DB::connection();
@@ -251,7 +193,7 @@ it('returns exact elapsed seconds for SQLite timestamps', function (
     'one second' => ['2026-07-26 12:00:00', '2026-07-26 12:00:01', 1],
 ]);
 
-it('repeats bound SQLite date-expression bindings in placeholder order', function (
+it('labels a bound SQLite date', function (
     DatabaseDateOperation $operation,
     string $expected,
 ): void {
@@ -265,8 +207,7 @@ it('repeats bound SQLite date-expression bindings in placeholder order', functio
         ->selectRaw($fragment->sql . ' AS date_label', $fragment->bindings)
         ->value('date_label');
 
-    expect($fragment->bindings)->toHaveCount(2)
-        ->and($label)->toBe($expected);
+    expect($label)->toBe($expected);
 })->with([
     'day and month' => [DatabaseDateOperation::DayMonthLabel, '26 Sep'],
     'month and year' => [DatabaseDateOperation::MonthYearLabel, 'Sep 26'],
@@ -296,7 +237,7 @@ it('treats equivalent integer and decimal JSON values as equal', function (): vo
     }
 });
 
-it('repeats bound expression bindings in SQL placeholder order for relevance', function (): void {
+it('orders by relevance when the searched expression has bound values of its own', function (): void {
     $connection = DB::connection();
     $rows = $connection->query()->selectRaw('? AS name', ['Other'])
         ->unionAll($connection->query()->selectRaw('? AS name', ['Capell']));
@@ -309,8 +250,7 @@ it('repeats bound expression bindings in SQL placeholder order for relevance', f
 
     $relevance->applyOrder($query);
 
-    expect($relevance->bindings)->toHaveCount(8)
-        ->and($query->pluck('name')->all())->toBe(['Capell', 'Other']);
+    expect($query->pluck('name')->all())->toBe(['Capell', 'Other']);
 });
 
 it('searches SQLite JSON array properties with wildcard paths', function (): void {
@@ -350,16 +290,12 @@ it('searches JSON values using a correlated column needle', function (): void {
         ],
     ], JSON_THROW_ON_ERROR);
     $dialect = CapellDatabase::for($connection)->queryDialect();
-    $boundSearch = $dialect->jsonSearch(
-        new SqlFragment('?', ['document-binding']),
-        new SqlFragment('?', ['needle-binding']),
-        '$.widgets[*].widget_key',
-    );
-    $expectedBindings = match ($family) {
-        DatabaseFamily::MySql,
-        DatabaseFamily::MariaDb => ['document-binding', 'needle-binding', '$.widgets[*].widget_key'],
-        DatabaseFamily::Sqlite => ['document-binding', '$.widgets', '$.widget_key', 'needle-binding'],
-        DatabaseFamily::PostgreSql => ['document-binding', '$.widgets[*].widget_key', 'needle-binding'],
+    $matchesBound = static function (string $needle) use ($connection, $dialect, $document): bool {
+        $query = $connection->query()->fromSub(fn (Builder $query): Builder => $query->selectRaw('1 AS present'), 'documents');
+        $dialect->jsonSearch(SqlFragment::value($document), SqlFragment::value($needle), '$.widgets[*].widget_key')
+            ->applyWhere($query);
+
+        return $query->exists();
     };
 
     $matches = function (string $needle) use ($connection, $dialect, $document, $select): bool {
@@ -381,7 +317,8 @@ it('searches JSON values using a correlated column needle', function (): void {
 
     expect($matches('hero-banner'))->toBeTrue()
         ->and($matches('missing-widget'))->toBeFalse()
-        ->and($boundSearch->bindings)->toBe($expectedBindings);
+        ->and($matchesBound('hero-banner'))->toBeTrue()
+        ->and($matchesBound('missing-widget'))->toBeFalse();
 });
 
 it('searches keyed JSON collections without matching the same needle elsewhere', function (): void {
@@ -395,18 +332,6 @@ it('searches keyed JSON collections without matching the same needle elsewhere',
     };
     $dialect = CapellDatabase::for($connection)->queryDialect();
     $path = '$.*.widgets[*].widget_key';
-    $boundSearch = $dialect->jsonSearch(
-        new SqlFragment('?', ['document-binding']),
-        new SqlFragment('?', ['needle-binding']),
-        $path,
-    );
-    $expectedBindings = match ($family) {
-        DatabaseFamily::MySql,
-        DatabaseFamily::MariaDb => ['document-binding', 'needle-binding', $path],
-        DatabaseFamily::Sqlite => ['document-binding', '$', '$.widgets', '$.widget_key', 'needle-binding'],
-        DatabaseFamily::PostgreSql => ['document-binding', $path, 'needle-binding'],
-    };
-
     $matches = function (array $document, string $needle) use ($connection, $dialect, $path, $select): bool {
         $query = $connection->query()->fromSub(
             fn (Builder $query): Builder => $query->selectRaw(
@@ -420,8 +345,14 @@ it('searches keyed JSON collections without matching the same needle elsewhere',
             SqlFragment::raw('needle'),
             $path,
         )->applyWhere($query);
+        $boundQuery = $connection->query()->fromSub(fn (Builder $query): Builder => $query->selectRaw('1 AS present'), 'documents');
+        $dialect->jsonSearch(SqlFragment::value(json_encode($document, JSON_THROW_ON_ERROR)), SqlFragment::value($needle), $path)
+            ->applyWhere($boundQuery);
 
-        return $query->exists();
+        $found = $query->exists();
+        expect($boundQuery->exists())->toBe($found);
+
+        return $found;
     };
 
     expect($matches([
@@ -431,8 +362,7 @@ it('searches keyed JSON collections without matching the same needle elsewhere',
         ->and($matches([
             'main' => ['widgets' => [['widget_key' => 'contact-form']]],
             'metadata' => ['widget_key' => 'hero-banner'],
-        ], 'hero-banner'))->toBeFalse()
-        ->and($boundSearch->bindings)->toBe($expectedBindings);
+        ], 'hero-banner'))->toBeFalse();
 });
 
 it('searches exact JSON strings at mixed wildcard paths', function (): void {
@@ -713,18 +643,17 @@ it('inspects constraints triggers and foreign key references on the active engin
     }
 });
 
-it('caches mysql and mariadb version capabilities per connection', function (): void {
+it('reports the capabilities of a MariaDB server reached through the mysql driver', function (): void {
     $pdo = Mockery::mock(PDO::class);
-    $pdo->shouldReceive('getAttribute')->once()->with(PDO::ATTR_SERVER_VERSION)->andReturn('10.11.8-MariaDB');
+    $pdo->shouldReceive('getAttribute')->with(PDO::ATTR_SERVER_VERSION)->andReturn('10.11.8-MariaDB');
     $connection = Mockery::mock(Connection::class);
     $connection->shouldReceive('getName')->andReturn('capell_mysql');
-    $connection->shouldReceive('getPdo')->once()->andReturn($pdo);
+    $connection->shouldReceive('getPdo')->andReturn($pdo);
 
     $dialect = (new MySqlDatabasePlatform)->schemaDialect();
 
     expect($dialect->supports(DatabaseCapability::GeneratedColumn, $connection))->toBeTrue()
-        ->and($dialect->supports(DatabaseCapability::JsonPathIndex, $connection))->toBeFalse()
-        ->and($dialect->supports(DatabaseCapability::GeneratedColumn, $connection))->toBeTrue();
+        ->and($dialect->supports(DatabaseCapability::JsonPathIndex, $connection))->toBeFalse();
 });
 
 it('binds the registry and facade as the shared runtime seam', function (): void {

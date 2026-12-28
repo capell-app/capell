@@ -110,7 +110,7 @@ push names-optional packages/demo/src/Demo.php $'<?php\n\nfinal class Demo { pub
 [ "$status" != 0 ] || { cat "$scratch/out" >&2; fail 'a push that breaks the demo package Arch rule was not refused'; }
 grep -q 'Refused push' "$scratch/out" || fail "the refusal does not say why: $(cat "$scratch/out")"
 grep -qE 'never[ _]names[ _]the[ _]optional[ _]package' "$scratch/out" || fail "the failing rule is not named: $(cat "$scratch/out")"
-grep -qx 'run -w 1 core-pre-push-arch -- php -d max_execution_time=0 -d pcov.enabled=0 vendor/bin/pest --compact --configuration=phpunit.xml packages/demo/tests/Arch tests/Unit/PlainContractTest.php' "$scratch/heavy" \
+grep -qE '^run -w 1 .*vendor/bin/pest .*packages/demo/tests/Arch .*tests/Unit/PlainContractTest\.php' "$scratch/heavy" \
     || fail "heavy received '$(cat "$scratch/heavy" 2> /dev/null)', not weight 1 with the demo Arch tests and the contract tests"
 
 # A repository-wide contract is checked whichever package a push changes.

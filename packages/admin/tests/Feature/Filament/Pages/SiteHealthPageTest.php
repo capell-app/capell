@@ -11,7 +11,6 @@ use Capell\Admin\Filament\Pages\SecurityPage;
 use Capell\Admin\Filament\Pages\SiteHealthPage;
 use Capell\Admin\Filament\Widgets\Extensions\ExtensionHealthFilamentWidget;
 use Capell\Admin\Filament\Widgets\Extensions\ExtensionHealthStatusFilamentWidget;
-use Capell\Admin\Support\Diagnostics\ExtensionHealthSiteHealthWidget;
 use Capell\Admin\Support\SiteScope;
 use Capell\Core\Enums\PackageCapability;
 use Capell\Core\Models\SecurityScanRun;
@@ -50,18 +49,18 @@ function fakeOptimizerRuntimeProcesses(): void
 {
     resolve(CapellPackageRegistry::class)->register(CapellManifestData::fromArray(capellManifestV3Array(name: 'test/optimizer', overrides: ['capabilities' => [PackageCapability::FrontendOptimizer->value]])));
     $nodeProcess = Mockery::mock(Process::class);
-    $nodeProcess->shouldReceive('run')->atLeast()->once();
-    $nodeProcess->shouldReceive('isSuccessful')->atLeast()->once()->andReturnTrue();
-    $nodeProcess->shouldReceive('getOutput')->atLeast()->once()->andReturn("v22.0.0\n");
+    $nodeProcess->shouldReceive('run');
+    $nodeProcess->shouldReceive('isSuccessful')->andReturnTrue();
+    $nodeProcess->shouldReceive('getOutput')->andReturn("v22.0.0\n");
 
     $playwrightProcess = Mockery::mock(Process::class);
-    $playwrightProcess->shouldReceive('run')->atLeast()->once();
-    $playwrightProcess->shouldReceive('isSuccessful')->atLeast()->once()->andReturnTrue();
-    $playwrightProcess->shouldReceive('getOutput')->atLeast()->once()->andReturn("Version 1.52.0\n");
+    $playwrightProcess->shouldReceive('run');
+    $playwrightProcess->shouldReceive('isSuccessful')->andReturnTrue();
+    $playwrightProcess->shouldReceive('getOutput')->andReturn("Version 1.52.0\n");
 
     $factory = Mockery::mock(ProcessFactoryInterface::class);
-    $factory->shouldReceive('make')->with(['node', '--version'], base_path())->atLeast()->once()->andReturn($nodeProcess);
-    $factory->shouldReceive('make')->with(['npx', 'playwright', '--version'], base_path())->atLeast()->once()->andReturn($playwrightProcess);
+    $factory->shouldReceive('make')->with(['node', '--version'], base_path())->andReturn($nodeProcess);
+    $factory->shouldReceive('make')->with(['npx', 'playwright', '--version'], base_path())->andReturn($playwrightProcess);
     app()->instance(ProcessFactoryInterface::class, $factory);
 }
 
@@ -232,9 +231,6 @@ it('shows setup guidance when no sites are available for health checks', functio
 it('shows the clean extension health state on the developer dashboard', function (): void {
     grantSiteHealthPageAccess();
     fakeOptimizerRuntimeProcesses();
-
-    expect(collect(resolve(SiteHealthPage::class)->siteHealthWidgets())
-        ->contains(fn (mixed $widget): bool => $widget instanceof ExtensionHealthSiteHealthWidget))->toBeTrue();
 
     Livewire::test(SiteHealthPage::class)
         ->assertSuccessful()

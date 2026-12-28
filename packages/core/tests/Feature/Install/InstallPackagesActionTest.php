@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 use Capell\Core\Actions\DemoPackageAction;
 use Capell\Core\Actions\Install\InstallPackagesAction;
-use Capell\Core\Actions\InstallPackageAction;
 use Capell\Core\Contracts\ProgressReporter;
 use Capell\Core\Data\InstallInputData;
-use Capell\Core\Data\PackageData;
 use Capell\Core\Enums\PackageTypeEnum;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\CapellExtension;
@@ -25,6 +23,7 @@ use Capell\Core\Tests\Feature\Commands\Fixtures\TestInstallCommand;
 use Capell\Core\Tests\Feature\Commands\Fixtures\TrackingSetupCommand;
 use Capell\Core\Tests\Support\Fixtures\Autoload\LifecycleRecorderAction;
 use Capell\Tests\Fixtures\Models\User;
+use Capell\Tests\Support\Fakes\FakeProcessFactory;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Storage;
@@ -156,7 +155,7 @@ function bootstrapInstallPackagesTest(array $packageNames = ['test']): FakeMigra
     foreach ($packageNames as $packageName) {
         CapellCore::registerPackage(
             name: $packageName,
-            path: realpath(__DIR__ . '/../../../../tests/fixtures/install-package'),
+            path: realpath(__DIR__ . '/../../../../../tests/fixtures/install-package'),
         );
     }
 
@@ -208,66 +207,40 @@ it('installs a registered package and marks it installed', function (): void {
 
     InstallPackagesAction::run($inputData, $user, new NullProgressReporter);
 
-    expect(CapellCore::isPackageInstalled('test'))->toBeTrue();
+    expect(CapellCore::isPackageInstalled('test'))->toBeTrue()
+        ->and(TestInstallCommand::$executionOrder)->toBe(['test:install']);
 });
 
 it('boots the admin install lifecycle in a fresh process without requiring the fresh database option', function (): void {
+    TestInstallCommand::reset();
+    Artisan::registerCommand(new TestInstallCommand('capell:admin-install'));
     CapellCore::registerPackage(name: 'capell-app/admin', installCommand: 'capell:admin-install');
-
-    $installPackage = Mockery::mock(InstallPackageAction::class);
-    $installPackage->shouldReceive('handle')
-        ->once()
-        ->withArgs(fn (
-            PackageData $package,
-            array $arguments,
-            ProgressReporter $reporter,
-            bool $allowLegacyCommand,
-            bool $freshLifecycleProcess,
-        ): bool => $package->name === 'capell-app/admin'
-            && $arguments === []
-            && $allowLegacyCommand
-            && $freshLifecycleProcess);
-    app()->instance(InstallPackageAction::class, $installPackage);
+    $processes = FakeProcessFactory::bind()->push(output: '{"commands":[{"name":"capell:admin-install"}]}');
 
     InstallPackagesAction::run(
         makeInstallInputData(packages: ['capell-app/admin'], seedDefaultData: false),
         null,
         new NullProgressReporter,
     );
+
+    $installs = array_values(array_filter(
+        $processes->commands(),
+        static fn (array $command): bool => in_array('capell:admin-install', $command, true),
+    ));
+
+    expect($installs)->toHaveCount(1)
+        ->and(implode(' ', $installs[0]))->not->toContain('--fresh')
+        ->and(TestInstallCommand::$executionOrder)->toBe([]);
 });
 
-it('skips packages that are not registered', function (): void {
+it('skips a package that is not registered and installs the rest', function (): void {
     bootstrapInstallPackagesTest(['test']);
-    $inputData = makeInstallInputData(packages: ['not-registered']);
+    $inputData = makeInstallInputData(packages: ['not-registered', 'test']);
 
     InstallPackagesAction::run($inputData, null, new NullProgressReporter);
 
-    expect(CapellCore::isPackageInstalled('test'))->toBeFalse();
-});
-
-it('installs multiple packages', function (): void {
-    Storage::fake();
-    TestInstallCommand::reset();
-    $fakeFilesystem = new FakeMigrationFilesystem;
-    app()->instance(MigrationFilesystemInterface::class, $fakeFilesystem);
-
-    Artisan::registerCommand(new TestInstallCommand('packageA:install'));
-    Artisan::registerCommand(new TestInstallCommand('packageB:install'));
-    Artisan::registerCommand(new TestInstallCommand('packageC:install'));
-    Artisan::registerCommand(new TrackingSetupCommand('packageA:setup'));
-    Artisan::registerCommand(new TrackingSetupCommand('packageB:setup'));
-    Artisan::registerCommand(new TrackingSetupCommand('packageC:setup'));
-
-    CapellCore::registerPackage(name: 'packageA', path: realpath(__DIR__ . '/../../../../../tests/fixtures/package-a'));
-    CapellCore::registerPackage(name: 'packageB', path: realpath(__DIR__ . '/../../../../../tests/fixtures/package-b'));
-    CapellCore::registerPackage(name: 'packageC', path: realpath(__DIR__ . '/../../../../../tests/fixtures/package-c'));
-
-    $inputData = makeInstallInputData(packages: ['packageA', 'packageB', 'packageC']);
-
-    InstallPackagesAction::run($inputData, null, new NullProgressReporter);
-
-    expect(TestInstallCommand::$executionOrder)
-        ->toContain('packageA:install', 'packageB:install', 'packageC:install');
+    expect(CapellCore::isPackageInstalled('test'))->toBeTrue()
+        ->and(CapellExtension::query()->where('composer_name', 'not-registered')->exists())->toBeFalse();
 });
 
 it('installs packages in dependency order', function (): void {
@@ -403,7 +376,7 @@ it('runs the setup command when seedDefaultData is true', function (): void {
 
     InstallPackagesAction::run($inputData, null, new NullProgressReporter);
 
-    expect(TrackingSetupCommand::$executionOrder)->toContain('test:setup');
+    expect(TrackingSetupCommand::$executionOrder)->toBe(['test:setup']);
 });
 
 it('sets packages up for the site that is there when an install is run again with another name', function (?string $existing, string $expected): void {
@@ -852,23 +825,6 @@ it('does not run the theme demo when a re-run installs onto an existing site, bu
     Artisan::call('capell:foundation-theme-demo');
 
     expect(SharedTrackingCommand::$executionOrder)->toContain('capell:foundation-theme-demo');
-});
-
-it('calls setup command registered via registerPackage setupCommand param', function (): void {
-    Storage::fake();
-    app()->instance(MigrationFilesystemInterface::class, new FakeMigrationFilesystem);
-
-    Artisan::registerCommand(new TrackingSetupCommand('test:setup'));
-    TrackingSetupCommand::reset();
-
-    CapellCore::registerPackage(name: 'test', setupCommand: 'test:setup');
-
-    $user = User::factory()->createOne();
-    $inputData = makeInstallInputData(packages: ['test'], seedDefaultData: true);
-
-    InstallPackagesAction::run($inputData, $user, new NullProgressReporter);
-
-    expect(TrackingSetupCommand::$executionOrder)->toBe(['test:setup']);
 });
 
 function makeInstallComposerPackageFixture(string $composerName): string

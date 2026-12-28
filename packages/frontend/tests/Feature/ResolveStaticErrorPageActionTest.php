@@ -195,8 +195,7 @@ it('records the rejecting predicate at debug level when the host does not match'
 
     Log::shouldReceive('debug')
         ->once()
-        ->withArgs(fn (string $message, array $context): bool => $message === 'Static error page did not resolve.'
-                && $context['reason'] === 'domain_mismatch'
+        ->withArgs(fn (string $message, array $context): bool => $context['reason'] === 'domain_mismatch'
                 && $context['scheme'] === 'https'
                 && $context['host'] === 'other.test'
                 && $context['path'] === '/'

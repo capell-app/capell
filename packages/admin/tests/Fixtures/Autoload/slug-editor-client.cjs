@@ -13,6 +13,7 @@ const set = (path, value) => {
     if (path === relativeStatePath)
         watchers.forEach((watcher) => watcher(value))
 }
+let focused = null
 const wire = { watch: (path, watcher) => watchers.push(watcher), $hook() {} }
 const editor = new Function(
     '$get',
@@ -25,7 +26,12 @@ Object.assign(editor, {
     $set: set,
     $wire: wire,
     $nextTick: (callback) => callback(),
-    $refs: {},
+    $refs: Object.fromEntries(
+        Object.entries(input.refs).map(([name, label]) => [
+            name,
+            { focus: () => (focused = label) },
+        ]),
+    ),
 })
 state[relativeStatePath] = editor.initialState ?? ''
 editor.init()
@@ -69,6 +75,7 @@ process.stdout.write(
         manual: state.slug_auto_update_disabled,
         editing: editor.editing,
         modified: editor.modified,
+        focused,
         visitUrl: input.visitUrl,
         visitText:
             input.visitUrl === null

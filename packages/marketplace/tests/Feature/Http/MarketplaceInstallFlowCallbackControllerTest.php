@@ -10,9 +10,10 @@ use Capell\Marketplace\Models\MarketplaceInstallFlowSession;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Capell\Tests\Support\FilamentNotificationSnapshots;
 use Filament\Notifications\Notification;
+use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Log;
 use Livewire\Component;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
@@ -229,21 +230,17 @@ it('keeps echoed exchange credentials out of failure records and logs', function
         'expires_at' => now()->addMinutes(10), 'redirected_at' => now(),
     ]);
     Http::fake(['*' => Http::response(['message' => 'private_state private_verifier'], 422)]);
-    $log = Log::spy();
+    $logged = [];
+    Event::listen(MessageLogged::class, function (MessageLogged $entry) use (&$logged): void {
+        $logged[] = $entry->level . $entry->message . json_encode($entry->context, JSON_THROW_ON_ERROR);
+    });
     $this->get('/admin/marketplace/install-flow/callback?flow_id=mif_secret&code=code&state=private_state')->assertRedirect();
     $session->refresh();
     expect($session->last_error)->toBe('remote_failure:422')
         ->and(json_encode($session->transition_log))->not->toContain('private_state')->not->toContain('private_verifier');
-    $log->shouldHaveReceived('warning')->withArgs(function (string $message, array $context): bool {
-        $encoded = json_encode($context, JSON_THROW_ON_ERROR);
-
-        return ! str_contains($encoded, 'private_state') && ! str_contains($encoded, 'private_verifier');
-    })->once();
-    $log->shouldHaveReceived('info')->withArgs(function (string $message, array $context): bool {
-        $encoded = json_encode($context, JSON_THROW_ON_ERROR);
-
-        return ! str_contains($encoded, 'private_state') && ! str_contains($encoded, 'private_verifier');
-    })->atLeast()->once();
+    expect(implode("\n", $logged))->toContain('warning')
+        ->not->toContain('private_state')
+        ->not->toContain('private_verifier');
 });
 
 it('blocks marketplace callbacks for users excluded from lockdown', function (): void {

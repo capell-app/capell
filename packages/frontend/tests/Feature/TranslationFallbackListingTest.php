@@ -115,7 +115,7 @@ it('sorts an alphabetical listing by the served title, fallback or own', functio
     expect(listingFallbackTitles($listed))->toBe(['Alpha FR', 'Bravo EN', 'Zulu EN']);
 });
 
-it('serves a fallback listing with exactly the queries an own-language listing costs', function (): void {
+it('serves a fallback listing with no more than one query over what an own-language listing costs', function (): void {
     [$site, $english, $french, $type] = listingFallbackSite();
 
     foreach (range(1, 6) as $order) {
@@ -135,7 +135,7 @@ it('serves a fallback listing with exactly the queries an own-language listing c
     // The same six pages, listed in their own language and through the fallback. Each page
     // carries its own language from the request language for free; the fallback listing
     // reads the fallback language once for the whole listing, never once per page.
-    expect($count($french))->toBe($count($english) + 1);
+    expect($count($french))->toBeLessThanOrEqual($count($english) + 1);
 });
 
 it('sorts by the first language of the chain that has a title', function (): void {

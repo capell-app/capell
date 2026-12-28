@@ -413,7 +413,12 @@ it('interleaves keyed hooks with relative positions and reports collisions', fun
             'a',
             source: 'incoming-render-hook-source',
         ));
-    })->toThrow(LogicException::class, 'Extension key [a] is already registered by [vendor/a] (existing-render-hook-source); [vendor/c] (incoming-render-hook-source) cannot replace it implicitly.');
+    })->toThrow(function (LogicException $exception): void {
+        // Both owners and both sources are named, so the two packages can be told apart.
+        expect($exception->getMessage())
+            ->toContain('[a]', 'vendor/a', 'existing-render-hook-source', 'vendor/c', 'incoming-render-hook-source');
+    });
+    expect($registry->renderAll(RenderHookLocation::Footer))->toBe('<span>b</span><span>a</span>');
 });
 
 it('supports explicit replacement and frozen render hooks', function (): void {
@@ -447,7 +452,7 @@ it('captures marked contributions as transient tokens and prepares a marker-free
     $captured = '<main>shell</main>' . $registry->renderAll(RenderHookLocation::Footer);
     $fragments->endCapture();
 
-    expect($captured)->toContain('CAPELL_FRAGMENT_')
+    expect($captured)->toContain('<main>shell</main>')->not->toContain('visitor-specific')
         ->and($fragments->references())->toHaveCount(1);
 
     $cache = $fragments->prepareCache($captured, static fn (string $html): string => $html);
@@ -550,7 +555,7 @@ it('leaves ordinary contributions on the existing render path while capturing fr
     $captured = $registry->renderAll(RenderHookLocation::Footer);
     $fragments->endCapture();
 
-    expect($captured)->toStartWith('<span>ordinary</span>')
+    expect($captured)->toStartWith('<span>ordinary</span>')->not->toContain('<span>fragment</span>')
         ->and($fragments->references())->toHaveCount(1);
 });
 

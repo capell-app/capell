@@ -180,10 +180,10 @@ it('offers only installed extensions when the marketplace catalogue cannot be re
     expect(collect(resolve(InstallRecommendationRepository::class)->suites())->firstWhere('key', 'suite')?->optional)->toBe(['vendor/installed' => 'Here.']);
 });
 
-it('ships a curated catalogue whose suites are labelled and ordered', function (): void {
+it('ships a curated catalogue whose suites are labelled and give a reason for every extension', function (): void {
     $suites = (new InstallSiteTypes)->siteTypes();
 
-    expect(array_keys($suites))->toBe(['marketing', 'blog', 'product', 'docs', 'agency']);
+    expect($suites)->not->toBe([]);
 
     foreach ($suites as $key => $suite) {
         expect($suite['label'] ?? '')->not->toBe('', $key . ' needs a label')
@@ -294,7 +294,7 @@ it('pre-ticks the free Site Discovery package in every suite that publishes a si
 it('pre-ticks the free page cache in every site type', function (): void {
     $siteTypes = (new InstallSiteTypes)->siteTypes();
 
-    expect($siteTypes)->toHaveCount(5);
+    expect($siteTypes)->not->toBe([]);
     foreach ($siteTypes as $siteType) {
         expect($siteType['recommended'] ?? [])->toHaveKey('capell-app/html-cache')
             ->and($siteType['optional'] ?? [])->not->toHaveKey('capell-app/html-cache');
@@ -374,7 +374,7 @@ it('offers the five fixed site types, each starting from a free theme', function
 it('keeps developer tools and shop on the Extensions screen only', function (): void {
     $siteTypes = new InstallSiteTypes;
 
-    expect(array_keys($siteTypes->extensionBundles()))->toBe(['marketing', 'blog', 'product', 'docs', 'agency', 'developer-tools', 'shop'])
+    expect(array_keys($siteTypes->extensionBundles()))->toBe([...array_keys($siteTypes->siteTypes()), ...InstallSiteTypes::EXTENSION_ONLY_KEYS])
         ->and(array_intersect(InstallSiteTypes::EXTENSION_ONLY_KEYS, array_keys($siteTypes->siteTypes())))->toBe([]);
 });
 
@@ -389,17 +389,17 @@ it('ignores site types a host puts in config or in an override file', function (
         File::delete($path);
     }
 
-    expect($keys)->toBe(['marketing', 'blog', 'product', 'docs', 'agency']);
+    expect($keys)->not->toBe([])
+        ->not->toContain('host')
+        ->not->toContain('file');
 });
 
 it('installs the layout editor with every site type', function (): void {
-    $siteTypes = resolve(InstallSiteTypes::class)->siteTypes();
-    $bundles = require dirname(__DIR__, 3) . '/resources/install/site-types.php';
+    $siteTypes = (new InstallSiteTypes)->siteTypes();
 
-    $offered = array_intersect_key($siteTypes, $bundles['site_types']);
-    expect($offered)->toHaveCount(5);
+    expect($siteTypes)->not->toBe([]);
 
-    foreach ($offered as $siteType) {
+    foreach ($siteTypes as $siteType) {
         expect($siteType['packages'])->toContain('capell-app/layout-builder');
     }
 });

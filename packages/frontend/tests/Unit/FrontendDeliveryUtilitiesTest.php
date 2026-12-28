@@ -19,70 +19,110 @@ use Capell\Frontend\Data\FrontendRenderPayload;
 use Capell\Frontend\Enums\CacheEnum;
 use Capell\Frontend\Http\Middleware\PreventAuthenticatedFrontendRenderingWhenHtmlCacheable;
 use Capell\Frontend\Jobs\FlushCdnPurgeBatchJob;
+use Capell\Frontend\Support\Cache\CacheInvalidationDependencyRegistry;
 use Capell\Frontend\Support\Cache\FragmentCache;
 use Capell\Frontend\Support\Routing\FrontendRouteMiddlewareRegistry;
 use Capell\Frontend\Tests\Support\FencesTestArtefactStore;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
 
-it('builds stable frontend cache keys for page, site, navigation, and render data workflows', function (): void {
-    $listingKey = CacheEnum::pages(2, 10, 12, [
-        'pageable_type' => 'article',
-        'pageable_id' => 55,
-        'type' => 'news',
-        'with_image' => true,
-        'with_parent' => true,
-        'with_date' => true,
-        'with_child_count' => true,
-        'with_children' => true,
-        'only_listable_types' => '1',
-        'page_type' => 'post',
-        'page_group' => 'marketing',
-        'type_key' => 'case-study',
-        'ordering' => 'latest',
-        'with_pagination' => true,
-        'pagination_key' => 'p',
-        'pagination_page' => 3,
-        'cache_key_prepend' => 'homepage',
-    ]);
+it('keeps cached things of another record, site or language under another key', function (): void {
+    $keysFor = static fn (string $type, int $id, int $site, int $language): array => [
+        'site' => CacheEnum::site($site, $language),
+        'siteMedia' => CacheEnum::siteMedia($site, $language),
+        'sitePage' => CacheEnum::sitePage($type, $site, $language),
+        'pageLanguages' => CacheEnum::pageLanguages($type, $id, $language),
+        'siteRelated' => CacheEnum::siteRelated($site, $language),
+        'pageCanonicals' => CacheEnum::pageCanonicals($type, $id, $language),
+        'systemPage' => CacheEnum::systemPage($type, $site, $language),
+        'homePage' => CacheEnum::homePage($site, $language),
+        'pageNext' => CacheEnum::pageNext($type, $id, $site, $language),
+        'pagePrevious' => CacheEnum::pagePrevious($type, $id, $site, $language),
+        'pageAncestors' => CacheEnum::pageAncestors($id, $site, $language),
+        'pageByUrl' => CacheEnum::pageByUrl('about', $site, $language, $type, $id),
+        'publicRenderData' => CacheEnum::publicRenderData($type, $id, $site, $language, 'blade', 'v1'),
+        'publicRenderDataGeneration' => CacheEnum::publicRenderDataGeneration($type, $id, $site, $language),
+        'urlById' => CacheEnum::urlById($type, $id, $site, $language),
+        'loadPage' => CacheEnum::loadPage($type, $id, $site, $language),
+        'navigation' => CacheEnum::navigation($type, $site, $language),
+        'pageModel' => CacheEnum::pageModel($type, $id, $site, $language),
+        'listingGeneration' => CacheEnum::listingGeneration($site, $language),
+        'pages' => CacheEnum::pages($language, $site, 12, ['pageable_type' => $type, 'pageable_id' => $id]),
+    ];
 
-    expect(CacheEnum::custom('hero'))->toBe('frontend.hero')
-        ->and(CacheEnum::custom('hero', 'site'))->toBe('site.hero')
-        ->and(CacheEnum::site(10, 2))->toBe('site-10-2')
-        ->and(CacheEnum::siteMedia(10, 2))->toBe('site-media-10-language-2')
-        ->and(CacheEnum::sitePage('children', 10, 2))->toBe('site-children-page-10-language-2')
-        ->and(CacheEnum::pageLanguages('page', 99, 2))->toBe('page-languages-page-99-language-2')
-        ->and(CacheEnum::siteRelated(10, 2))->toBe('site-related-10-language-2')
-        ->and(CacheEnum::pageCanonicals('page', 99, 2))->toBe('page-canonicals-page-99-2')
-        ->and(CacheEnum::pageError(10, 2))->toBe('system-page-error-10-2')
-        ->and(CacheEnum::systemPage('maintenance', 10, 2))->toBe('system-page-maintenance-10-2')
-        ->and(CacheEnum::homePage(10, 2))->toBe('homepage-10-2')
-        ->and(CacheEnum::pageNext('post', 99, 10, 2))->toBe('page-next-id-post-99-site-10-lang-2')
-        ->and(CacheEnum::pagePrevious('post', 99, 10, 2))->toBe('page-previous-id-post-99-site-10-lang-2')
-        ->and(CacheEnum::pageAncestors(99, 10, 2))->toBe('page-ancestors-99-site-10-language-2')
-        ->and(CacheEnum::pageByUrl('about', 10, 2, 'page', 99))->toBe('page-url-about-site-10-lang-2-page-page-99')
-        ->and(CacheEnum::publicRenderData('page', 99, 10, 2, 'blade', 'v1'))->toBe('public-render-data-page-99-site-10-lang-2-strategy-blade-version-v1')
-        ->and(CacheEnum::publicRenderDataGeneration('page', 99, 10, 2))->toBe('public-render-data-generation-page-99-site-10-lang-2')
-        ->and($listingKey)->toContain('pages-2-10-limit-12')
-        ->and($listingKey)->toContain('-page-article-55')
-        ->and($listingKey)->toContain('-type-news')
-        ->and($listingKey)->toContain('-image-parent-published-child-count-children-listable')
-        ->and($listingKey)->toContain('-page-type-post-page-group-marketing-page-type-key-case-study')
-        ->and($listingKey)->toContain('-ordering-latest-p-3-homepage')
-        ->and(CacheEnum::urlById('page', 'uuid-1', 10, 2))->toBe('page-url-page-uuid-1-site-10-lang-2')
-        ->and(CacheEnum::loadPage('parent', 99, 10, 2))->toBe('page-relations-parent-page-99-site-10-lang-2')
-        ->and(CacheEnum::loadPage('parent', 99, 10, 2, 'custom'))->toBe('custom-parent-page-99-site-10-lang-2')
-        ->and(CacheEnum::siteNavigations(10))->toBe('site-navigations-10')
-        ->and(CacheEnum::navigation('main', 10))->toBe('navigation-main-site-10')
-        ->and(CacheEnum::navigation('main', 10, 2))->toBe('navigation-main-site-10-language-2')
-        ->and(CacheEnum::navigationById(5))->toBe('navigation-5')
-        ->and(CacheEnum::media(7))->toBe('media-7')
-        ->and(CacheEnum::pageIds('listing-key', 4))->toBe('listing-key-gen-4')
-        ->and(CacheEnum::pageModel(Page::class, 99, 10, 2))->toBe('page-model-Capell.Core.Models.Page-99-site-10-lang-2')
-        ->and(CacheEnum::listingGeneration(10, 2))->toBe('listing-gen-10-2');
+    $first = $keysFor('post', 99, 10, 2);
+    $ofOnePage = ['pageLanguages', 'pageCanonicals', 'pageNext', 'pagePrevious', 'pageByUrl', 'publicRenderData', 'publicRenderDataGeneration', 'urlById', 'loadPage', 'pageModel', 'pages'];
+    $shared = static fn (array $other): array => array_keys(array_intersect_assoc($first, $other));
+
+    expect(array_unique($first))->toHaveCount(count($first))
+        ->and($keysFor('post', 99, 10, 2))->toBe($first)
+        ->and($shared($keysFor('post', 99, 10, 3)))->toBe([])
+        // A page belongs to one site, so its languages and canonicals need no site.
+        ->and(array_diff($shared($keysFor('post', 99, 11, 2)), ['pageLanguages', 'pageCanonicals']))->toBe([])
+        // Ids are only unique within one type of page.
+        ->and(array_intersect($shared($keysFor('event', 99, 10, 2)), $ofOnePage))->toBe([])
+        ->and(array_intersect($shared($keysFor('post', 98, 10, 2)), [...$ofOnePage, 'pageAncestors']))->toBe([])
+        ->and(CacheEnum::pageError(10, 2))->toBe(CacheEnum::systemPage('error', 10, 2))
+        ->and(CacheEnum::custom('hero', 'site'))->not->toBe(CacheEnum::custom('hero'))
+        ->and(CacheEnum::navigation('main', 10))->not->toBe(CacheEnum::navigation('main', 10, 2))
+        ->and(CacheEnum::siteNavigations(10))->not->toBe(CacheEnum::siteNavigations(11))
+        ->and(CacheEnum::navigationById(5))->not->toBe(CacheEnum::navigationById(6))
+        ->and(CacheEnum::media(7))->not->toBe(CacheEnum::media(8))
+        ->and(CacheEnum::pageIds('listing-key', 4))->not->toBe(CacheEnum::pageIds('listing-key', 5));
 });
+
+it('gives a page listing its own key for every option that changes what it lists', function (): void {
+    $options = [
+        ['pageable_type' => 'article', 'pageable_id' => 55],
+        ['pageable_type' => 'article', 'pageable_id' => 56],
+        ['type' => 'news'],
+        ['with_image' => true],
+        ['with_parent' => true],
+        ['with_date' => true],
+        ['with_child_count' => true],
+        ['with_children' => true],
+        ['only_listable_types' => '1'],
+        ['page_type' => 'post'],
+        ['page_group' => 'marketing'],
+        ['type_key' => 'case-study'],
+        ['ordering' => 'latest'],
+        ['with_pagination' => true, 'pagination_key' => 'p', 'pagination_page' => 3],
+        ['with_pagination' => true, 'pagination_key' => 'p', 'pagination_page' => 4],
+        ['cache_key_prepend' => 'homepage'],
+        [],
+    ];
+    $keys = array_map(static fn (array $listing): string => CacheEnum::pages(2, 10, 12, $listing), $options);
+
+    expect(array_unique($keys))->toHaveCount(count($options))
+        ->and($keys)->not->toContain(CacheEnum::pages(3, 10, 12))
+        ->and($keys)->not->toContain(CacheEnum::pages(2, 11, 12))
+        ->and($keys)->not->toContain(CacheEnum::pages(2, 10, 13));
+});
+
+it('reaches every cached page, site and home entry when a language changes', function (string $key): void {
+    $patterns = resolve(CacheInvalidationDependencyRegistry::class)->patternsFor(Language::class);
+
+    expect(Str::is($patterns, $key))->toBeTrue();
+})->with([
+    'site' => fn (): string => CacheEnum::site(10, 2),
+    'site media' => fn (): string => CacheEnum::siteMedia(10, 2),
+    'site page' => fn (): string => CacheEnum::sitePage('children', 10, 2),
+    'related sites' => fn (): string => CacheEnum::siteRelated(10, 2),
+    'page languages' => fn (): string => CacheEnum::pageLanguages('page', 99, 2),
+    'canonicals' => fn (): string => CacheEnum::pageCanonicals('page', 99, 2),
+    'error page' => fn (): string => CacheEnum::pageError(10, 2),
+    'home page' => fn (): string => CacheEnum::homePage(10, 2),
+    'next page' => fn (): string => CacheEnum::pageNext('page', 99, 10, 2),
+    'previous page' => fn (): string => CacheEnum::pagePrevious('page', 99, 10, 2),
+    'ancestors' => fn (): string => CacheEnum::pageAncestors(99, 10, 2),
+    'page by address' => fn (): string => CacheEnum::pageByUrl('about', 10, 2, 'page', 99),
+    'address by page' => fn (): string => CacheEnum::urlById('page', 99, 10, 2),
+    'page relations' => fn (): string => CacheEnum::loadPage('parent', 99, 10, 2),
+    'page record' => fn (): string => CacheEnum::pageModel(Page::class, 99, 10, 2),
+]);
 
 it('lets packages compose frontend route middleware without duplicates', function (): void {
     $registry = new FrontendRouteMiddlewareRegistry;

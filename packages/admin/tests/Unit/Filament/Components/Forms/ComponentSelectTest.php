@@ -275,8 +275,8 @@ it('runs the component create action through the maker and mocked filesystem', f
 
     $targetPath = resource_path('views/components/widget/hero-card.blade.php');
     $filesystem = Mockery::mock(Filesystem::class);
-    $filesystem->shouldReceive('exists')->twice()->with($targetPath)->andReturnFalse();
-    $filesystem->shouldReceive('ensureDirectoryExists')->once()->with(dirname($targetPath))->andReturnNull();
+    $filesystem->shouldReceive('exists')->with($targetPath)->andReturnFalse();
+    $filesystem->shouldReceive('ensureDirectoryExists')->with(dirname($targetPath))->andReturnNull();
     $filesystem->shouldReceive('put')
         ->once()
         ->with($targetPath, Mockery::on(fn (string $contents): bool => str_contains($contents, '<section>')))

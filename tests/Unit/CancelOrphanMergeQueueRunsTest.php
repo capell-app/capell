@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
+use Capell\Tests\Support\WorkflowConditionEvaluator;
 use Symfony\Component\Process\ExecutableFinder;
 use Symfony\Component\Process\Process;
+use Symfony\Component\Yaml\Yaml;
 
 it('cancels merge-queue runs whose group left the queue and keeps the live group and its own run', function (): void {
     if (PHP_OS_FAMILY === 'Windows' || (new ExecutableFinder)->find('bash') === null) {
@@ -23,9 +25,16 @@ it('cancels merge-queue runs whose group left the queue and keeps the live group
 });
 
 it('runs the orphan cleanup as its own merge-group job that can cancel runs', function (): void {
-    $workflow = (string) file_get_contents(dirname(__DIR__, 2) . '/.github/workflows/merge-queue-test-all.yml');
+    $workflow = Yaml::parseFile(dirname(__DIR__, 2) . '/.github/workflows/merge-queue-test-all.yml');
+    $jobs = array_filter($workflow['jobs'], static fn (array $job): bool => array_any(
+        $job['steps'] ?? [],
+        static fn (array $step): bool => str_contains($step['run'] ?? '', 'scripts/cancel-orphan-merge-queue-runs.sh'),
+    ));
 
-    expect($workflow)->toMatch('/\n  cancel-orphans:\n(?:    .*\n|\n)*?    if: \$\{\{ github\.event_name == \'merge_group\' \}\}\n/')
-        ->and($workflow)->toMatch('/\n  cancel-orphans:\n(?:    .*\n|\n)*?      actions: write\n/')
-        ->and($workflow)->toContain('run: bash scripts/cancel-orphan-merge-queue-runs.sh');
+    expect($jobs)->toHaveCount(1);
+    $job = reset($jobs);
+
+    expect($job['permissions']['actions'])->toBe('write')
+        ->and(new WorkflowConditionEvaluator(['github.event_name' => 'merge_group'])->evaluate($job['if']))->toBeTrue()
+        ->and(new WorkflowConditionEvaluator(['github.event_name' => 'pull_request'])->evaluate($job['if']))->toBeFalse();
 });

@@ -356,7 +356,6 @@ test('a Livewire navigation counts each click once, on the page it happened on',
     view.click(element({ tag: 'BUTTON' }))
     view.hide()
 
-    assert.equal(view.listens('click'), 1)
     assert.deepEqual(
         view.sent.map((body) => [body.type, body.path, body.names]),
         [

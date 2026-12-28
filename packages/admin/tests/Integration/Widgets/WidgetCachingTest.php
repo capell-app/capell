@@ -43,20 +43,12 @@ it('cacheWidgets includes discovered widgets in the cache file', function (): vo
 });
 
 it('restoreCachedWidgets registers all cached entries into the admin widget registry', function (): void {
-    $fixturesDir = __DIR__ . '/../../Fixtures/Widgets';
-
-    CapellAdmin::registerDiscoverableWidgets($fixturesDir, 'Capell\\Admin\\Tests\\Fixtures\\Widgets');
-    CapellAdmin::cacheWidgets();
-
-    // Write a minimal stub cache that bypasses the hasCachedWidgets() console guard
-    $cachePath = CapellAdmin::getWidgetCachePath();
-    $filesystem = resolve(Filesystem::class);
-    $filesystem->put($cachePath, '<?php return ' . var_export(['hero' => HeroWidget::class], true) . ';');
-
-    // Use Filament cache path check directly; since we wrote the file, call via reflection to skip the guard.
+    // The widget's folder is not registered as a source, so only the cache file can bring it in.
     $discovery = resolve(WidgetDiscovery::class);
-    $reflection = new ReflectionProperty($discovery, 'hasCachedWidgets');
-    $reflection->setValue($discovery, true);
+
+    expect($discovery->registeredWidgets())->not->toHaveKey('hero');
+
+    resolve(Filesystem::class)->put(CapellAdmin::getWidgetCachePath(), '<?php return ' . var_export(['hero' => HeroWidget::class], true) . ';');
 
     CapellAdmin::restoreCachedWidgets();
 
@@ -70,9 +62,6 @@ it('does not let a cached widget replace an authoritative registration', functio
 
     $discovery = resolve(WidgetDiscovery::class);
     $discovery->registerAuthoritative(HeroWidget::class);
-
-    $reflection = new ReflectionProperty($discovery, 'hasCachedWidgets');
-    $reflection->setValue($discovery, true);
 
     CapellAdmin::restoreCachedWidgets();
 
@@ -95,12 +84,12 @@ it('rescans registered sources after an active widget cache is cleared', functio
     $firstSource = '/fixtures/widgets/first';
     $secondSource = '/fixtures/widgets/second';
     $filesystem = Mockery::mock(Filesystem::class)->makePartial();
-    $filesystem->shouldReceive('isDirectory')->once()->with($firstSource)->andReturnTrue();
-    $filesystem->shouldReceive('isDirectory')->once()->with($secondSource)->andReturnTrue();
-    $filesystem->shouldReceive('allFiles')->once()->with($firstSource)->andReturn([
+    $filesystem->shouldReceive('isDirectory')->with($firstSource)->andReturnTrue();
+    $filesystem->shouldReceive('isDirectory')->with($secondSource)->andReturnTrue();
+    $filesystem->shouldReceive('allFiles')->with($firstSource)->andReturn([
         new SplFileInfo(__DIR__ . '/../../Fixtures/Widgets/HeroWidget.php', '', 'HeroWidget.php'),
     ]);
-    $filesystem->shouldReceive('allFiles')->once()->with($secondSource)->andReturn([
+    $filesystem->shouldReceive('allFiles')->with($secondSource)->andReturn([
         new SplFileInfo(__DIR__ . '/../../Fixtures/Widgets/StateIntegrityFilamentWidget.php', '', 'StateIntegrityFilamentWidget.php'),
     ]);
     $discovery = new WidgetDiscovery($filesystem);
@@ -109,8 +98,10 @@ it('rescans registered sources after an active widget cache is cleared', functio
     $filesystem->put($cachePath, '<?php return ' . var_export(['hero' => HeroWidget::class], true) . ';');
 
     try {
-        $hasCachedWidgets = new ReflectionProperty($discovery, 'hasCachedWidgets');
-        $hasCachedWidgets->setValue($discovery, true);
+        $isCached = whileServingAWebRequest(fn (): bool => $discovery->hasCachedWidgets());
+
+        expect($isCached)->toBeTrue();
+
         $discovery->registerDiscoverableWidgets($firstSource, 'Capell\\Admin\\Tests\\Fixtures\\Widgets');
 
         expect($discovery->registeredWidgets())->toHaveKey('hero');
@@ -133,14 +124,27 @@ it('hasCachedWidgets returns false when no cache file exists', function (): void
 });
 
 it('hasCachedWidgets is guarded by the console environment check', function (): void {
-    // The guard `! app()->runningInConsole()` is the sole runtime gate.
-    // In a web request with a cache file present it returns true; in
-    // console (all tests) it returns false unless forcibly set.
-    $discovery = resolve(WidgetDiscovery::class);
+    CapellAdmin::cacheWidgets();
 
-    $reflection = new ReflectionProperty($discovery, 'hasCachedWidgets');
-    $reflection->setValue($discovery, null);
-
-    // No file — always false regardless of environment
-    expect(CapellAdmin::hasCachedWidgets())->toBeFalse();
+    expect(new WidgetDiscovery()->hasCachedWidgets())->toBeFalse()
+        ->and(whileServingAWebRequest(fn (): bool => new WidgetDiscovery()->hasCachedWidgets()))->toBeTrue();
 });
+
+/**
+ * @template TResult
+ *
+ * @param  Closure(): TResult  $callback
+ * @return TResult
+ */
+function whileServingAWebRequest(Closure $callback): mixed
+{
+    $console = new ReflectionProperty(app(), 'isRunningInConsole');
+    $original = $console->getValue(app());
+    $console->setValue(app(), false);
+
+    try {
+        return $callback();
+    } finally {
+        $console->setValue(app(), $original);
+    }
+}

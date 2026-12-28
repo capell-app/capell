@@ -13,7 +13,8 @@ use Livewire\Mechanisms\HandleRequests\HandleRequests;
 /**
  * A page rendered before a Livewire upgrade keeps snapshots without the memo fields the new
  * release requires (Livewire 4.4.10 added origin and route). The stale snapshot reload script
- * turns the endpoint's answer to such a snapshot into a reload prompt, so the two must agree.
+ * turns a 404 into a reload prompt, and no other answer, as its own JavaScript test holds
+ * (tests/JavaScript/livewire-stale-snapshot-reload.test.mjs). So the endpoint has to answer 404.
  */
 /** @return array<string, mixed> */
 function staleSnapshotProbeSnapshot(string $html): array
@@ -24,7 +25,7 @@ function staleSnapshotProbeSnapshot(string $html): array
     return is_array($snapshot) ? $snapshot : throw new RuntimeException('Unreadable probe snapshot.');
 }
 
-it('answers a snapshot written before origin and route were required with the status the reload script prompts on', function (): void {
+it('answers a snapshot written before origin and route were required with the 404 the reload script prompts on', function (): void {
     $probe = new class extends Component
     {
         public int $count = 0;
@@ -57,8 +58,5 @@ it('answers a snapshot written before origin and route were required with the st
     unset($stale['checksum'], $stale['memo']['origin'], $stale['memo']['route']);
     $stale['checksum'] = Checksum::generate($stale);
 
-    $promptedStatus = preg_match('/status !== (\d+)/', (string) file_get_contents(dirname(__DIR__, 2) . '/resources/js/livewire-stale-snapshot-reload.js'), $prompted) === 1 ? (int) $prompted[1] : null;
-
-    expect($promptedStatus)->not->toBeNull();
-    $post($stale)->assertStatus((int) $promptedStatus);
+    $post($stale)->assertNotFound();
 });

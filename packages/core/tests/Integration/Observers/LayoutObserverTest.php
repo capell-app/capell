@@ -10,18 +10,24 @@ use Capell\Core\Models\Layout;
 use Capell\Core\Models\LayoutContentSnapshot;
 use Capell\Core\Models\Theme;
 use Capell\Core\Support\Cache\CapellCacheManager;
-use Illuminate\Support\Facades\Cache;
+use Capell\Core\Support\Lookup\ArrayCache;
 
-it('flushes layout-related caches on save/delete/restore', function (): void {
+it('forgets what was remembered about the relations of a layout once it is saved, deleted or restored', function (): void {
     $layout = Layout::factory()->createOne();
+    $remembered = static fn (string $answer): mixed => resolve(ArrayCache::class)
+        ->remember(CacheEnum::relationExistsKey($layout, 'pages'), static fn (): string => $answer);
 
-    Cache::driver('array')->forever(CacheEnum::RelationExists->value . '-' . Layout::class . '-' . $layout->id . '-pages', true);
+    expect($remembered('created'))->toBe('created')
+        ->and($remembered('unused'))->toBe('created');
 
-    $layout->name = 'Updated';
-    $layout->save();
+    $layout->update(['name' => 'Updated']);
+    expect($remembered('saved'))->toBe('saved');
 
-    $registry = Cache::driver('array')->get('capell-core-cache-keys', []);
-    expect($registry)->not()->toContain(CacheEnum::RelationExists->value . '-' . Layout::class . '-' . $layout->id . '-pages');
+    $layout->delete();
+    expect($remembered('deleted'))->toBe('deleted');
+
+    $layout->restore();
+    expect($remembered('restored'))->toBe('restored');
 });
 
 it('invalidates the normalized default-model cache when a default changes', function (): void {

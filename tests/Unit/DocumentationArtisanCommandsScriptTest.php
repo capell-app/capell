@@ -56,11 +56,11 @@ it('dispatches the documented command gate from full preflight and CI after depe
         $installed = false;
         $checked = false;
         foreach ($steps as $step) {
-            if (($step['name'] ?? '') === 'Install Composer dependencies') {
+            if (str_starts_with($step['run'] ?? '', 'composer install')) {
                 $installed = true;
             }
 
-            if (($step['name'] ?? '') === 'Check documented Artisan commands') {
+            if (str_contains($step['run'] ?? '', 'check:docs-commands')) {
                 expect($installed)->toBeTrue('The registered commands need their installed dependencies.');
                 file_put_contents($fixture->files->root . '/commands.jsonl', '');
                 $check = $fixture->run(['bash', '-c', $step['run'] ?? '']);

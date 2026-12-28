@@ -8,7 +8,6 @@ use Capell\Core\Actions\Install\MakeInstallProgressReporterAction;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\CapellExtension;
 use Capell\Core\Support\Install\ConciseConsoleProgressReporter;
-use Capell\Core\Support\Install\ConsoleProgressReporter;
 use Capell\Core\Support\Install\InstallPlan;
 use Capell\Core\Support\Install\InstallRunState;
 use Capell\Core\Support\Install\InstallStepExecutor;
@@ -125,12 +124,15 @@ it('ends with a short summary of what was installed, the addresses and the next 
 it('shows one plain line per step and no escape codes when the terminal cannot draw a progress bar', function (): void {
     [$exit, $output] = runProgressScenario(progressScenarioOptions());
 
-    $firstStep = (string) __('capell-core::install.progress.step', ['position' => 1, 'total' => 'TOTAL', 'label' => 'LABEL']);
-    $pattern = '/' . str_replace(['TOTAL', 'LABEL'], ['\\d+', '.+'], preg_quote($firstStep, '/')) . '/';
+    $line = (string) __('capell-core::install.progress.step', ['position' => 'POSITION', 'total' => 'TOTAL', 'label' => 'LABEL']);
+    $pattern = '/^' . str_replace(['POSITION', 'TOTAL', 'LABEL'], ['(\d+)', '(\d+)', '\S.*'], preg_quote($line, '/')) . '$/m';
+    preg_match_all($pattern, (string) $output, $matches);
+    $positions = array_map(intval(...), $matches[1]);
 
     expect($exit)->toBe(0)
         ->and($output)->not->toContain("\e")
-        ->and($output)->toMatch($pattern);
+        ->and($positions)->not->toBeEmpty()
+        ->and($positions)->toBe(range(1, (int) end($matches[2])));
 });
 
 it('keeps the detailed install log and the full handoff with -v', function (): void {
@@ -240,12 +242,15 @@ it('chooses plain step lines for decorated output when the run is not interactiv
     $reporter = MakeInstallProgressReporterAction::run($command, interactive: false);
     $reporter->advance(1, 2, 'First step');
 
-    expect($reporter)->toBeInstanceOf(ConciseConsoleProgressReporter::class)
-        ->and($buffer->fetch())->not->toContain("\e[?25l");
+    expect($buffer->fetch())
+        ->toContain((string) __('capell-core::install.progress.step', ['position' => 1, 'total' => 2, 'label' => 'First step']))
+        ->not->toContain("\e[?25l");
 });
 
-it('keeps the detailed reporter for verbose output', function (): void {
-    $command = progressCommand(new BufferedOutput(OutputInterface::VERBOSITY_VERBOSE));
+it('prints every detail as it happens for verbose output', function (): void {
+    $buffer = new BufferedOutput(OutputInterface::VERBOSITY_VERBOSE);
 
-    expect(MakeInstallProgressReporterAction::run($command, interactive: true))->toBeInstanceOf(ConsoleProgressReporter::class);
+    MakeInstallProgressReporterAction::run(progressCommand($buffer), interactive: true)->report(PROGRESS_DETAIL_LINE);
+
+    expect($buffer->fetch())->toContain(PROGRESS_DETAIL_LINE);
 });

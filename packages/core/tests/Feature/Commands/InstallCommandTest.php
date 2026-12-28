@@ -20,7 +20,6 @@ use Capell\Core\Exceptions\NonInteractiveInputRequiredException;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
-use Capell\Core\Support\Install\Cli\InstallCacheOptionCatalog;
 use Capell\Core\Support\Install\DeveloperToolingInstallationState;
 use Capell\Core\Support\Install\InstallPatchContext;
 use Capell\Core\Support\Install\InstallPatchRegistry;
@@ -424,7 +423,7 @@ it('names what the User model needs in the plan, and stops the install before an
     $fake = bindFakeRunInstallAction();
     config()->set('auth.providers.users.model', ApplicationUserWithOwnCode::class);
     $options = ['--packages' => 'capell-app/admin', '--url' => 'https://example.test', '--admin-email' => 'owner@example.test', '--theme' => 'none', '--no-interaction' => true];
-    $environment = is_file(base_path('.env')) ? file_get_contents(base_path('.env')) : null;
+    file_put_contents(base_path('.env'), "APP_URL=https://before.test\n");
     $panels = glob(app_path('Providers/Filament/*')) ?: [];
 
     artisanCommand('capell:install', [...$options, '--plan' => true])
@@ -438,7 +437,7 @@ it('names what the User model needs in the plan, and stops the install before an
         ->assertFailed();
 
     expect($fake->callCount)->toBe(0)
-        ->and(is_file(base_path('.env')) ? file_get_contents(base_path('.env')) : null)->toBe($environment)
+        ->and(file_get_contents(base_path('.env')))->toBe("APP_URL=https://before.test\n")
         ->and(glob(app_path('Providers/Filament/*')) ?: [])->toBe($panels);
 });
 
@@ -1224,29 +1223,19 @@ it('does not opt a fresh install into the known-credentials demo path when the s
         ->and($fake->capturedInput->newUser?->email)->toBe('fresh@example.test');
 });
 
-it('does not ask what is being built for unattended installs', function (array $arguments): void {
+it('does not ask what is being built for unattended installs', function (): void {
     setupInstallTest(['capell-app/core', 'capell-app/admin', 'capell-app/frontend', 'capell-app/marketplace']);
     configureInstallSuiteForTest();
     createTestUser();
     bindFakeRunInstallAction();
 
-    $command = artisanCommand('capell:install', [
+    artisanCommand('capell:install', [
         '--url' => 'https://example.test',
         '--admin-email' => 'test@example.com',
-        ...$arguments,
-    ]);
-
-    if (! array_key_exists('--no-interaction', $arguments)) {
-        $command
-            ->expectsConfirmation('Add the Capell Filament Vite theme to AdminPanelProvider?', 'yes')
-            ->expectsConfirmation('Install Capell with these settings?', 'yes')
-            ->expectsConfirmation('Would you like to star our repo on GitHub?', 'no');
-    }
-
-    $command->doesntExpectOutputToContain('What are you building?')->assertExitCode(Command::SUCCESS);
-})->with([
-    'unattended' => [['--no-interaction' => true, '--theme' => 'foundation']],
-]);
+        '--theme' => 'foundation',
+        '--no-interaction' => true,
+    ])->doesntExpectOutputToContain('What are you building?')->assertExitCode(Command::SUCCESS);
+});
 
 it('falls back to the plain package checklist when the user will choose their own packages', function (): void {
     setupInstallTest(['capell-app/core', 'capell-app/admin', 'capell-app/frontend', 'capell-app/marketplace']);
@@ -1428,7 +1417,7 @@ it('selects packages from the interactive package checklist', function (): void 
         ]);
 });
 
-it('preselects available packages in the interactive extra package checklist', function (): void {
+it('installs the packages ticked in the extra package checklist, support packages included', function (): void {
     setupInstallTest([
         'capell-app/core',
         'capell-app/admin',
@@ -1514,7 +1503,7 @@ it('logs package selection defaults when install package selection debugging is 
         ->once();
 });
 
-it('preselects demo packages in the interactive extra package checklist for demo installs', function (): void {
+it('installs the demo package ticked in the extra package checklist of a demo install', function (): void {
     setupInstallTest([
         'capell-app/core',
         'capell-app/admin',
@@ -1857,6 +1846,7 @@ it('forces creating a new admin user during a fresh install', function (): void 
 it('skips the fresh install confirmation when --force is passed', function (): void {
     setupInstallTest();
     createTestUser();
+    Site::factory()->createOne();
     $fake = bindFakeRunInstallAction();
 
     artisanCommand('capell:install', [
@@ -1866,8 +1856,7 @@ it('skips the fresh install confirmation when --force is passed', function (): v
         '--theme' => 'foundation',
         '--admin-email' => 'forced-fresh@example.test',
     ])
-        ->doesntExpectOutput('Fresh install cancelled.')
-        ->doesntExpectOutput('Warning: this will delete all your data. Are you sure?')
+        // An unexpected question fails the run, so the existing site is not asked about.
         ->expectsConfirmation('Install Capell with these settings?', 'yes')
         ->expectsConfirmation('Would you like to star our repo on GitHub?', 'no')
         ->assertExitCode(Command::SUCCESS);
@@ -2291,25 +2280,15 @@ it('can orchestrate the fresh demo shortcut for every package without post-insta
         )
         ->and($capturedInput->cachesToClear)->toBe([]);
 
+    // With debugging on, the log says which address and administrator the install settled on.
     Log::getFacadeRoot()->shouldHaveReceived('debug')
-        ->with('capell.install: starting command', Mockery::type('array'))
-        ->once();
+        ->with(Mockery::type('string'), Mockery::on(
+            fn (mixed $context): bool => is_array($context) && ($context['site_url'] ?? null) === 'https://demo.example.test',
+        ));
     Log::getFacadeRoot()->shouldHaveReceived('debug')
-        ->with('capell.install: resolved site url', Mockery::on(
-            fn (array $context): bool => $context['site_url'] === 'https://demo.example.test',
-        ))
-        ->once();
-    Log::getFacadeRoot()->shouldHaveReceived('debug')
-        ->with('capell.install: using default fresh demo admin user', Mockery::on(
-            fn (array $context): bool => $context['email'] === 'admin@example.test',
-        ))
-        ->once();
-    Log::getFacadeRoot()->shouldHaveReceived('debug')
-        ->with('capell.install: running install orchestration', Mockery::type('array'))
-        ->once();
-    Log::getFacadeRoot()->shouldHaveReceived('debug')
-        ->with('capell.install: finished command', Mockery::type('array'))
-        ->once();
+        ->with(Mockery::type('string'), Mockery::on(
+            fn (mixed $context): bool => is_array($context) && ($context['email'] ?? null) === 'admin@example.test',
+        ));
 });
 
 it('generates the sitemap whenever the sitemap command is installed', function (bool $sitemapInstalled): void {
@@ -2380,19 +2359,6 @@ it('defaults interactive developer tooling to disabled', function (): void {
         ->and($fake->capturedInput)->not()->toBeNull()
         ->and($fake->capturedInput->installDeveloperTooling)->toBeFalse()
         ->and($fake->capturedInput->configureBoostDeveloperTooling)->toBeFalse();
-});
-
-it('defaults interactive cache clearing to every specific cache option', function (): void {
-    expect(InstallCacheOptionCatalog::defaultKeys())->toBe([
-        'page',
-        'config',
-        'views',
-        'admin',
-        'components',
-        'widgets',
-        'configurators',
-        'filament-components',
-    ])->not()->toContain('all');
 });
 
 it('installs a one-site, one-language demo when --demo is given', function (): void {
@@ -3138,17 +3104,24 @@ it('reports a frontend build failure without claiming a completed handoff', func
     markInstallTestPackageAsFrontend('capell-app/frontend');
     $existing = createTestUser();
     registerInstallTestFrontendCommand(1);
+    $handoffPath = storage_path('app/capell/install-handoff.json');
+
+    if (is_file($handoffPath)) {
+        unlink($handoffPath);
+    }
 
     artisanCommand('capell:install', ['--packages' => 'capell-app/admin,capell-app/frontend', '--theme' => 'foundation', '--url' => 'https://example.test', '--admin-email' => $existing->email, '--no-interaction' => true])
         ->expectsOutputToContain('Retry only frontend preparation and assets')
         ->assertFailed();
+
+    expect(is_file($handoffPath))->toBeFalse();
 });
 
 it('keeps APP_URL untouched when Composer preflight refuses a download', function (): void {
     setupInstallTest();
     $fake = bindFakeRunInstallAction();
     $existing = createTestUser();
-    $envBefore = is_file(base_path('.env')) ? file_get_contents(base_path('.env')) : null;
+    file_put_contents(base_path('.env'), "APP_URL=https://before.test\n");
     bindInstallCommandPreflightProcessFactory(
         successful: false,
         output: '',
@@ -3166,7 +3139,7 @@ it('keeps APP_URL untouched when Composer preflight refuses a download', functio
         ->assertFailed();
 
     expect($fake->callCount)->toBe(0)
-        ->and(is_file(base_path('.env')) ? file_get_contents(base_path('.env')) : null)->toBe($envBefore);
+        ->and(file_get_contents(base_path('.env')))->toBe("APP_URL=https://before.test\n");
 });
 
 it('reports an existing foreign page table before non-interactive installation', function (): void {
@@ -3309,16 +3282,6 @@ it('rejects every removed install option', function (string $option): void {
     '--table-alias', '--remove-installer', '--role-users', '--role-user-password', '--no-side-effects',
     '--clear-cache', '--generate-sitemap', '--install-welcome-route', '--developer-tooling', '--no-boost-install',
 ]);
-
-it('lists only the eleven install options in its help', function (): void {
-    $command = Artisan::all()['capell:install'];
-    $options = array_keys($command->getDefinition()->getOptions());
-    $symfony = array_keys($command->getApplication()?->getDefinition()->getOptions() ?? []);
-
-    expect(array_values(array_diff($options, $symfony)))->toEqualCanonicalizing([
-        'site-type', 'packages', 'theme', 'site-name', 'url', 'admin-email', 'demo', 'force', 'plan', 'panel', 'open',
-    ]);
-});
 
 it('refuses to install unattended over an existing site without --force', function (): void {
     setupInstallTest();

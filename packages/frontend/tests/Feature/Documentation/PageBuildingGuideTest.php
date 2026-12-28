@@ -24,9 +24,11 @@ it('documents every supported page-building path and the page view boundary', fu
         ->toContain('## Structured content blocks')
         ->toContain('## Layout Builder widgets')
         ->toContain('## Custom Blade rendering')
-        ->toContain('Blocks are a body-authoring choice, not a replacement for a page layout.')
         ->toContain('[Layout Builder blocks documentation](https://docs.capell.app/packages/layout-builder/custom-blocks)')
-        ->toContain('There is no page-level `view_file`. A page does not have a direct `view_file` override; assigning a dedicated layout with `master_file` and `layout_file` is the supported per-page route to full Blade control.');
+        // A page has no view of its own to name: a layout of its own is the way.
+        ->toMatch('/no page-level `view_file`/i')
+        ->toContain('`master_file`')
+        ->toContain('`layout_file`');
 });
 
 it('links into the guide from the canonical documentation paths', function (): void {
@@ -41,15 +43,6 @@ it('links into the guide from the canonical documentation paths', function (): v
         ->and($frontendIndex)->toContain('[Build a page](../getting-started/building-pages.md)');
 });
 
-it('features the page-building path from the documentation landing page', function (): void {
-    $documentationIndex = pageBuildingGuideContents('docs/README.md');
-
-    expect($documentationIndex)
-        ->toContain('| Build and edit a site')
-        ->toContain('[choose a page-building path](getting-started/building-pages.md)')
-        ->not->toContain('## Build pages with the right amount of structure');
-});
-
 it('keeps the guide illustration and documented screenshot capture available', function (): void {
     $guide = pageBuildingGuideContents('docs/getting-started/building-pages.md');
 
@@ -62,10 +55,6 @@ it('keeps the guide illustration and documented screenshot capture available', f
         expect(pageBuildingGuideRepositoryPath($path))->toBeFile();
         expect($guide)->toContain('../' . str_replace('docs/', '', $path));
     }
-
-    expect($guide)
-        ->toContain('page-building-blocks-editor.png')
-        ->toContain('The first screen proves block-level editing and ordering.');
 });
 
 it('declares deterministic screenshot provenance for guide-owned captures', function (): void {

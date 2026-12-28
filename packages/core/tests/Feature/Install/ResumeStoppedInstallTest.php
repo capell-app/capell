@@ -110,7 +110,7 @@ it('lets the doctor resume a stopped install with the options the first run used
 
     // 2. The doctor names that step and prints the resume command.
     $check = resolve(InstallLifecycleCheck::class)->check();
-    $command = str_replace('Resume the installation with: ', '', (string) $check->remediation);
+    $command = (string) strstr((string) $check->remediation, 'php artisan');
 
     expect($firstExit)->not->toBe(0)
         ->and(InstallRunState::stoppedStep()?->key)->toBe(InstallPlan::STEP_CLEAR_CACHES)

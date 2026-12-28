@@ -15,6 +15,8 @@ it('returns the pretty version for every capell-app/* composer package', functio
 it('filters to capell-app/ prefix by default', function (): void {
     $versions = ResolveInstalledComposerVersionsAction::run();
 
+    expect($versions)->not->toBeEmpty();
+
     foreach (array_keys($versions) as $package) {
         expect(str_starts_with((string) $package, 'capell-app/'))->toBeTrue('Unexpected: ' . $package);
     }
@@ -22,6 +24,8 @@ it('filters to capell-app/ prefix by default', function (): void {
 
 it('respects a custom prefix', function (): void {
     $versions = ResolveInstalledComposerVersionsAction::run(prefixes: ['spatie/']);
+
+    expect($versions)->toHaveKey('spatie/laravel-package-tools');
 
     foreach (array_keys($versions) as $package) {
         expect(str_starts_with((string) $package, 'spatie/'))->toBeTrue();

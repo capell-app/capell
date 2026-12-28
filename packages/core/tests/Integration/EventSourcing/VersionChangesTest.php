@@ -8,24 +8,27 @@ use Capell\Core\EventSourcing\Rollback\Actions\CompareWithPreviousVersionAction;
 use Capell\Core\EventSourcing\Rollback\RollbackService;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
-use Illuminate\Database\Events\QueryExecuted;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
+use Spatie\EventSourcing\StoredEvents\Models\EloquentStoredEvent;
 
-it('asks the database for a few versions at a time, however long the history is', function (): void {
+it('reads only a few versions from the database, however long the history is', function (): void {
     $page = Page::factory()->withTranslations()->createOne();
     $page->load(['translations', 'pageUrls'])->save();
-    $reads = [];
-    DB::listen(function (QueryExecuted $query) use (&$reads): void {
-        if (str_starts_with($query->sql, 'select *') && str_contains($query->sql, 'stored_events')) {
-            $reads[] = $query->sql;
-        }
-    });
+    foreach (range(1, 20) as $number) {
+        $page->forceFill(['name' => 'Name ' . $number])->save();
+    }
 
     $service = resolve(RollbackService::class);
+    $versions = $service->currentVersion($page->uuid);
+    $read = 0;
+    Event::listen('eloquent.retrieved: *', function (string $event, array $models) use (&$read): void {
+        $read += $models[0] instanceof EloquentStoredEvent ? 1 : 0;
+    });
 
-    expect($service->isRecorded($page))->toBeTrue()
-        ->and($service->targetStateAt($page->uuid, 1))->toHaveKey('translations')
-        ->and($reads)->toHaveCount(2)->each->toContain('limit 5');
+    expect($versions)->toBeGreaterThanOrEqual(20)
+        ->and($service->isRecorded($page))->toBeTrue()
+        ->and($service->targetStateAt($page->uuid, $versions)['attributes']['name'])->toBe('Name 20')
+        ->and($read)->toBeGreaterThan(0)->toBeLessThan($versions);
 });
 
 it('does not name a visit to an address as a change', function (): void {

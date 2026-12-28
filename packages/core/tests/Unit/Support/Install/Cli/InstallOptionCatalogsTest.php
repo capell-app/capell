@@ -79,34 +79,17 @@ it('treats any supplied credential, address or theme as explicit fresh demo inpu
         ->and(FreshInstallDefaults::hasExplicitDemoInput(['theme' => 'foundation']))->toBeTrue();
 });
 
-it('keeps extracted installer strings at their English translation keys', function (): void {
-    expect([
-        'cache.all' => __('capell-core::install.cache.all'),
-        'cache.page' => __('capell-core::install.cache.page'),
-        'cache.config' => __('capell-core::install.cache.config'),
-        'cache.views' => __('capell-core::install.cache.views'),
-        'cache.admin' => __('capell-core::install.cache.admin'),
-        'cache.components' => __('capell-core::install.cache.components'),
-        'cache.widgets' => __('capell-core::install.cache.widgets'),
-        'cache.configurators' => __('capell-core::install.cache.configurators'),
-        'cache.filament_components' => __('capell-core::install.cache.filament_components'),
-        'developer_tooling.installation_label' => __('capell-core::install.developer_tooling.installation_label'),
-        'developer_tooling.installation_hint' => __('capell-core::install.developer_tooling.installation_hint'),
-        'developer_tooling.boost_installation_label' => __('capell-core::install.developer_tooling.boost_installation_label'),
-        'developer_tooling.boost_installation_hint' => __('capell-core::install.developer_tooling.boost_installation_hint'),
-    ])->toBe([
-        'cache.all' => 'Laravel caches: includes application data, routes, config and views',
-        'cache.page' => 'Page HTML: refresh cached public pages',
-        'cache.config' => 'Configuration: reload settings from config files and .env',
-        'cache.views' => 'Blade views: recompile templates on the next request',
-        'cache.admin' => 'Capell admin: refresh cached admin and theme discovery',
-        'cache.components' => 'Capell components: rediscover registered components',
-        'cache.widgets' => 'Capell widgets: rediscover admin widgets',
-        'cache.configurators' => 'Capell configurators: rediscover admin configurators',
-        'cache.filament_components' => 'Filament components: rediscover resources, pages and widgets',
-        'developer_tooling.installation_label' => 'Install AI / Agent Bridge developer tooling?',
-        'developer_tooling.installation_hint' => 'Installs Laravel Boost and Capell Agent Bridge for local agent workflows.',
-        'developer_tooling.boost_installation_label' => 'Run Laravel Boost installer for Agent Bridge, guidelines, and skills?',
-        'developer_tooling.boost_installation_hint' => 'Runs boost:install --guidelines --skills --mcp without interaction.',
-    ]);
+it('has written text for every cache option and developer tooling prompt', function (): void {
+    $installation = InstallDeveloperToolingChoices::installationPrompt();
+    $boost = InstallDeveloperToolingChoices::boostInstallationPrompt();
+    $texts = [
+        ...array_values(InstallCacheOptionCatalog::baseOptions()),
+        ...array_column(InstallCacheOptionCatalog::optionalOptions(), 'label'),
+        $installation['label'],
+        $installation['hint'],
+        $boost['label'],
+        $boost['hint'],
+    ];
+
+    expect(array_filter($texts, fn (string $text): bool => trim($text) === '' || str_starts_with($text, 'capell-core::')))->toBe([]);
 });

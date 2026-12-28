@@ -34,7 +34,7 @@ it('returns all registered manifests', function (): void {
         'capell-app/maps' => makeManifest('capell-app/maps'),
     ]);
 
-    expect($registry->all())->toHaveCount(2);
+    expect(array_keys($registry->all()))->toEqualCanonicalizing(['capell-app/blog', 'capell-app/maps']);
 });
 
 it('builds namespace map from explicit namespace fields', function (): void {
@@ -98,8 +98,8 @@ it('filters manifests by surface', function (): void {
     $adminPackages = $registry->forContext('admin');
     $frontendPackages = $registry->forContext('frontend');
 
-    expect($adminPackages)->toHaveCount(2)
-        ->and($frontendPackages)->toHaveCount(2);
+    expect(array_column($adminPackages, 'name'))->toEqualCanonicalizing(['capell-app/blog', 'capell-app/insights'])
+        ->and(array_column($frontendPackages, 'name'))->toEqualCanonicalizing(['capell-app/blog', 'capell-app/maps']);
 });
 
 it('preserves product packaging metadata', function (): void {

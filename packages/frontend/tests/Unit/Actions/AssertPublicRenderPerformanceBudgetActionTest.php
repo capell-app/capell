@@ -34,7 +34,7 @@ it('fails when a static public render includes javascript or too much inline cod
     );
 
     expect($result->passes)->toBeFalse()
-        ->and($result->failures)->toHaveCount(6);
+        ->and(implode("\n", $result->failures))->toContain('JavaScript assets', 'Livewire', 'Inline', 'CSS asset', 'Media preload');
 });
 
 it('provides route type budget defaults', function (): void {

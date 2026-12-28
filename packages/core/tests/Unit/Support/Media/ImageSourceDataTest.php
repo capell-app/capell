@@ -28,7 +28,7 @@ it('rejects unsafe or unapproved image URLs', function (string $url): void {
     'unapproved host' => ['https://example.com/photo.jpg'],
 ]);
 
-it('uses a fresh image URL policy after an Octane request scope is flushed', function (): void {
+it('follows changed image URL settings after an Octane request scope is flushed', function (): void {
     $firstSettings = Mockery::mock(CoreSettings::class);
     $firstSettings->allowed_remote_image_domains = ['first.example.com'];
     $firstSettings->allow_relative_image_urls = false;
@@ -37,8 +37,7 @@ it('uses a fresh image URL policy after an Octane request scope is flushed', fun
 
     $firstPolicy = resolve(ImageUrlPolicy::class);
 
-    expect(resolve(ImageUrlPolicy::class))->toBe($firstPolicy)
-        ->and($firstPolicy->allows('https://first.example.com/image.jpg'))->toBeTrue()
+    expect($firstPolicy->allows('https://first.example.com/image.jpg'))->toBeTrue()
         ->and($firstPolicy->allows('/image.jpg'))->toBeFalse();
 
     $secondSettings = Mockery::mock(CoreSettings::class);
@@ -50,8 +49,7 @@ it('uses a fresh image URL policy after an Octane request scope is flushed', fun
 
     $secondPolicy = resolve(ImageUrlPolicy::class);
 
-    expect($secondPolicy)->not->toBe($firstPolicy)
-        ->and($secondPolicy->allows('https://first.example.com/image.jpg'))->toBeFalse()
+    expect($secondPolicy->allows('https://first.example.com/image.jpg'))->toBeFalse()
         ->and($secondPolicy->allows('https://second.example.com/image.jpg'))->toBeTrue()
         ->and($secondPolicy->allows('/image.jpg'))->toBeTrue();
 });

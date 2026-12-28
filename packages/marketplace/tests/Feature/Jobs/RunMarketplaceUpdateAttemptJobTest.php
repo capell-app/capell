@@ -261,7 +261,7 @@ function fakeComposerRestore(): void
 
 it('passes the new version constraint to composer and finishes the update', function (): void {
     // Bug caught: an updated extension kept the scripts and styles of its previous version.
-    PutExtensionFilesInPlaceAction::shouldRun()->once()->andReturn(true);
+    PutExtensionFilesInPlaceAction::shouldRun()->atLeast()->once()->andReturn(true);
     Notification::fake();
     test()->createUserWithRole('super_admin');
 

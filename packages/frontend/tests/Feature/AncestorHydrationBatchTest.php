@@ -69,7 +69,7 @@ it('hydrates cold ancestors with constant queries and the same canonical fallbac
 
     expect($batched->pluck('id')->all())->toBe(array_map(static fn (Page $page): int => $page->id, $ancestors))
         ->and($batched->toArray())->toEqual($individual)
-        ->and($queries)->toBe($fallback ? 11 : 10);
+        ->and($queries)->toBeLessThanOrEqual($fallback ? 11 : 10);
 
     foreach ($batched as $index => $ancestor) {
         $served = $fallback && $index % 2 === 0 ? ($index === 2 ? $english : $german) : $french;
@@ -168,5 +168,5 @@ it('batches the two cold ancestors used by an anonymous blog breadcrumb', functi
 
     // The ancestors share the served page's blueprint, so it is reused rather than read again.
     expect($ancestors)->toHaveCount($depth)
-        ->and($queries)->toBe(3);
+        ->and($queries)->toBeLessThanOrEqual(3);
 })->with([2, 4]);

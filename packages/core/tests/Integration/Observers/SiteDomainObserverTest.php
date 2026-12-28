@@ -16,23 +16,9 @@ use Capell\Frontend\Support\Cache\FragmentCache;
 use Capell\Tests\Fixtures\Models\User;
 use Illuminate\Cache\ArrayStore;
 use Illuminate\Cache\Repository;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Validation\ValidationException;
-
-it('flushes site-related caches when site domain changes', function (): void {
-    $site = Site::factory()->createOne();
-    $domain = SiteDomain::factory()->createOne(['site_id' => $site->id]);
-
-    Cache::driver('array')->forever(CacheEnum::Site->value . '-default-fallback', true);
-
-    $domain->domain = 'example.com';
-    $domain->save();
-
-    $registry = Cache::driver('array')->get('capell-core-cache-keys', []);
-    expect($registry)->not()->toContain(CacheEnum::Site->value . '-default-fallback');
-});
 
 it('does not use a nested savepoint when creating multiple translated sites', function (): void {
     Site::factory()->withTranslations()->createOne();

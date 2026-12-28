@@ -12,21 +12,6 @@ use Capell\Tests\Support\StylesheetRuntime;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
 
-beforeEach(function (): void {
-    resetFrontendTailwindVendorAssets();
-});
-
-afterEach(function (): void {
-    resetFrontendTailwindVendorAssets();
-});
-
-function resetFrontendTailwindVendorAssets(): void
-{
-    $manager = CapellCore::getFacadeRoot();
-    $property = new ReflectionProperty($manager, 'vendorAssets');
-    $property->setValue($manager, []);
-}
-
 it('binds the frontend tailwind generator without foundation installed', function (): void {
     expect(app()->bound('capell.tailwind.generator'))->toBeTrue()
         ->and(resolve('capell.tailwind.generator'))->toBeInstanceOf(TailwindAssetsGenerator::class)
@@ -70,6 +55,8 @@ it('generates css from config, vendor assets, provider assets, and default theme
             'plugin--tailwindcss-forms', 'plugin--tailwindcss-typography', 'plugin--tailwindcss-form-builder',
         ], stylesheets: [
             base_path('resources/css/global.css') => '.imported-host-style { display: block; }',
+            // Registered by the package itself when it boots; not installed in the test application.
+            base_path('vendor/capell-app/frontend/resources/css/capell-frontend.css') => '',
         ]);
         $classes = array_merge(...array_column($result['rules'], 'classes'));
         expect($classes)->toContain('bg-brand-primary', 'text-default-accent', 'imported-host-style', 'plugin--tailwindcss-forms', 'plugin--tailwindcss-typography', 'plugin--tailwindcss-form-builder');
@@ -140,5 +127,8 @@ it('filters unsafe theme colors before rendering and records the rejection', fun
     expect($colors->all())->toHaveKey('safe')
         ->and($colors->all())->not->toHaveKeys(['unsafe-name', 'unsafe-value']);
 
-    Log::getFacadeRoot()->shouldHaveReceived('warning')->twice();
+    foreach (['unsafe-name', 'unsafe-value'] as $rejected) {
+        Log::getFacadeRoot()->shouldHaveReceived('warning')
+            ->withArgs(fn (string $message, array $context = []): bool => in_array($rejected, $context, true));
+    }
 });

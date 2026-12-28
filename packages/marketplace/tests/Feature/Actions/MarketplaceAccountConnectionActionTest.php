@@ -44,9 +44,16 @@ it('starts an account connection without sending a claimed domain', function ():
     Http::assertSent(fn ($request): bool => $request->url() === 'https://capell.test/api/v1/marketplace/connections'
         && ! array_key_exists('claimed_domain', $request->data())
         && $request->data()['app_url'] === 'http://customer-site.test'
-        && $request->data()['callback_url'] === 'http://customer-site.test/admin/marketplace/connection/callback'
-        && is_string($request->data()['state'])
-        && is_string($request->data()['code_challenge']));
+        && $request->data()['callback_url'] === 'http://customer-site.test/admin/marketplace/connection/callback');
+
+    $request = Http::recorded(fn ($request): bool => $request->url() === 'https://capell.test/api/v1/marketplace/connections')->sole()[0];
+    $payload = $request->data();
+
+    // The marketplace later gets the verifier and the state back, and holds them against these two.
+    expect($payload['code_challenge'])->toBe(hash('sha256', (string) $session->code_verifier_encrypted))
+        ->and(hash('sha256', $payload['state']))->toBe($session->state_hash)
+        ->and($session->getRawOriginal('code_verifier_encrypted'))->not->toBe($session->code_verifier_encrypted)
+        ->and($request->body())->not->toContain($session->code_verifier_encrypted);
 });
 
 it('completes an account connection and stores account identity', function (): void {
@@ -240,7 +247,7 @@ it('rejects account connections without a verified email', function (): void {
     ]);
 
     expect(fn (): MarketplaceInstance => CompleteMarketplaceAccountConnectionAction::run('mcs_123', 'code_123', 'state_123'))
-        ->toThrow(RuntimeException::class, 'Your Capell account email must be verified before connecting Marketplace.');
+        ->toThrow(RuntimeException::class, 'email must be verified');
 
     expect(MarketplaceAccountConnectionSession::query()->firstWhere('connection_session_id', 'mcs_123')?->status)
         ->toBe(MarketplaceAccountConnectionSessionStatus::Failed);

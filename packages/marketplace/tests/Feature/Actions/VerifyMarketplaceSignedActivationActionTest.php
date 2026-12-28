@@ -8,7 +8,7 @@ use Capell\Marketplace\Actions\VerifyMarketplaceSignedActivationAction;
 use Capell\Marketplace\Models\MarketplaceInstance;
 use Capell\Marketplace\Support\MarketplacePayloadSigner;
 
-it('verifies signed marketplace activations for the matching extension and instance', function (): void {
+it('accepts a signed marketplace activation only as the marketplace signed it', function (): void {
     MarketplaceInstance::query()->create([
         'instance_id' => 'instance-123',
         'signing_secret_encrypted' => 'secret-value',
@@ -30,7 +30,9 @@ it('verifies signed marketplace activations for the matching extension and insta
         'signature_issued_at' => now()->subMinute()->toIso8601String(),
     ]);
 
-    expect(VerifyMarketplaceSignedActivationAction::run($extension, $activation))->toBeTrue();
+    expect(VerifyMarketplaceSignedActivationAction::run($extension, $activation))->toBeTrue()
+        ->and(VerifyMarketplaceSignedActivationAction::run($extension, [...$activation, 'expires_at' => now()->addYear()->toIso8601String()]))->toBeFalse()
+        ->and(VerifyMarketplaceSignedActivationAction::run($extension, signedMarketplaceActivation($activation, 'another-secret')))->toBeFalse();
 });
 
 it('rejects copied marketplace activations for another extension', function (): void {

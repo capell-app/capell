@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\Theme;
 use Capell\Core\Support\Manifest\CapellManifestData;
 use Capell\Core\Support\PackageRegistry\CapellPackageRegistry;
@@ -19,6 +20,11 @@ function makeThemeManifest(string $name, ?string $extends = null, ?string $theme
             'themeKey' => $themeKey,
         ],
     ));
+}
+
+function registerThemePackagePath(string $name, string $path): void
+{
+    CapellCore::registerPackage($name, path: $path);
 }
 
 it('returns no package paths for the built in default theme', function (): void {
@@ -40,9 +46,9 @@ it('resolves single-level package theme with no extends', function (): void {
     $resolver = new ThemeChainResolver($registry, cachePath: '/nonexistent/path.php');
 
     $theme = Theme::factory()->make(['key' => 'corporate']);
-    $paths = $resolver->resolve($theme);
+    registerThemePackagePath('capell-app/theme-corporate', '/themes/corporate');
 
-    expect($paths)->toHaveCount(1);
+    expect($resolver->resolve($theme))->toBe(['/themes/corporate/resources/views']);
 });
 
 it('resolves two-level extends chain, most-specific first', function (): void {
@@ -54,14 +60,15 @@ it('resolves two-level extends chain, most-specific first', function (): void {
         'vendor/base-theme' => makeThemeManifest('vendor/base-theme', themeKey: 'base'),
         'vendor/my-theme' => makeThemeManifest('vendor/my-theme', extends: 'base'),
     ]);
+    registerThemePackagePath('vendor/base-theme', '/themes/base');
+    registerThemePackagePath('vendor/my-theme', '/themes/my');
 
     $resolver = new ThemeChainResolver($registry, cachePath: '/nonexistent/path.php');
 
     $theme = Theme::factory()->make(['key' => 'my']);
     $paths = $resolver->resolve($theme);
 
-    expect($paths)->toHaveCount(2);
-    // Don't assert path contents since packages aren't actually installed
+    expect($paths)->toBe(['/themes/my/resources/views', '/themes/base/resources/views']);
 });
 
 it('resolves a child theme extending the foundation theme by its "default" key', function (): void {
@@ -74,25 +81,27 @@ it('resolves a child theme extending the foundation theme by its "default" key',
         'capell-app/foundation-theme' => makeThemeManifest('capell-app/foundation-theme', themeKey: 'default'),
         'capell-app/theme-api-platform' => makeThemeManifest('capell-app/theme-api-platform', extends: 'default', themeKey: 'api-platform'),
     ]);
+    registerThemePackagePath('capell-app/foundation-theme', '/themes/foundation');
+    registerThemePackagePath('capell-app/theme-api-platform', '/themes/api-platform');
 
     $resolver = new ThemeChainResolver($registry, cachePath: '/nonexistent/path.php');
 
     $theme = Theme::factory()->make(['key' => 'api-platform']);
 
-    expect($resolver->resolve($theme))->toHaveCount(2);
+    expect($resolver->resolve($theme))->toBe(['/themes/api-platform/resources/views', '/themes/foundation/resources/views']);
 });
 
 it('resolves explicit child theme key over derived package key', function (): void {
     $registry = new CapellPackageRegistry;
     $registry->fill([
-        'capell-app/theme-corporate' => makeThemeManifest('capell-app/theme-corporate', themeKey: 'corporate'),
+        'vendor/harbour-theme' => makeThemeManifest('vendor/harbour-theme', themeKey: 'corporate'),
     ]);
+    registerThemePackagePath('vendor/harbour-theme', '/themes/harbour');
 
     $resolver = new ThemeChainResolver($registry, cachePath: '/nonexistent/path.php');
 
-    $theme = Theme::factory()->make(['key' => 'corporate']);
-
-    expect($resolver->resolve($theme))->toHaveCount(1);
+    expect($resolver->resolve(Theme::factory()->make(['key' => 'corporate'])))->toBe(['/themes/harbour/resources/views'])
+        ->and($resolver->resolve(Theme::factory()->make(['key' => 'harbour'])))->toBe([]);
 });
 
 it('throws ThemeChainException when a theme chain contains a cycle', function (): void {

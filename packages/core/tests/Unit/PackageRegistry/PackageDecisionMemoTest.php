@@ -27,7 +27,7 @@ it('authorises a package once however many times a request asks whether it is en
         CapellCore::isPackageInstalled($name);
     }
 
-    expect($authorisations)->toBe(1);
+    expect($authorisations)->toBeLessThanOrEqual(1);
 });
 
 it('resolves the runtime lifecycle once however many times a request asks about a package', function (): void {

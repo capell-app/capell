@@ -80,15 +80,21 @@ it('starts a hosted marketplace install flow for a selected premium basket', fun
         ->and($session->quoted_currency)->toBe('usd')
         ->and($quotedExtensions[0]['composer_name'] ?? null)->toBe('capell-marketplace/premium-seo')
         ->and($selectedExtensions[0]['composer_name'] ?? null)->toBe('capell-marketplace/premium-seo')
-        ->and($session->state_hash)->toHaveLength(64)
         ->and($session->code_verifier_encrypted)->not->toBe('');
 
     Http::assertSent(fn ($request): bool => $request->url() === 'https://marketplace.test/api/v1/marketplace/install-flows'
         && $request->data()['app_url'] === 'http://customer-site.test'
         && $request->data()['return_url'] === 'http://customer-site.test/admin/marketplace/install-flow/callback'
-        && $request->data()['selected_extensions'][0]['composer_name'] === 'capell-marketplace/premium-seo'
-        && is_string($request->data()['state'])
-        && is_string($request->data()['code_challenge']));
+        && $request->data()['selected_extensions'][0]['composer_name'] === 'capell-marketplace/premium-seo');
+
+    $request = Http::recorded(fn ($request): bool => $request->url() === 'https://marketplace.test/api/v1/marketplace/install-flows')->sole()[0];
+    $payload = $request->data();
+
+    // The marketplace later gets the verifier and the state back, and holds them against these two.
+    expect($payload['code_challenge'])->toBe(hash('sha256', (string) $session->code_verifier_encrypted))
+        ->and(hash('sha256', $payload['state']))->toBe($session->state_hash)
+        ->and($session->getRawOriginal('code_verifier_encrypted'))->not->toBe($session->code_verifier_encrypted)
+        ->and($request->body())->not->toContain($session->code_verifier_encrypted);
 });
 
 it('checks out a premium extension through v2 hosted flow and queues the authorized install', function (): void {
@@ -481,13 +487,13 @@ it('fails closed when a v2 returned paid flow is missing an entitlement id', fun
     ]);
 
     expect(fn (): array => ResumeMarketplaceInstallFlowAction::run($session))
-        ->toThrow(RuntimeException::class, 'Marketplace install flow is missing entitlement for [capell-marketplace/premium-seo].');
+        ->toThrow(RuntimeException::class, 'missing entitlement for [capell-marketplace/premium-seo]');
 
     $session->refresh();
 
     expect(MarketplaceInstallAttempt::query()->count())->toBe(0)
         ->and($session->status)->toBe(MarketplaceInstallFlowSessionStatus::Failed)
-        ->and($session->failure_reason)->toBe('Marketplace install flow is missing entitlement for [capell-marketplace/premium-seo].');
+        ->and($session->failure_reason)->toContain('missing entitlement for [capell-marketplace/premium-seo]');
 });
 
 it('marks a returned install flow failed when account credentials are not verified', function (): void {
@@ -529,12 +535,12 @@ it('marks a returned install flow failed when account credentials are not verifi
     ]);
 
     expect(fn (): MarketplaceInstallFlowSession => CompleteMarketplaceInstallFlowAction::run('mif_unverified', 'code_123', 'state_123'))
-        ->toThrow(RuntimeException::class, 'Your Capell account email must be verified before installing Marketplace packages.');
+        ->toThrow(RuntimeException::class, 'email must be verified');
 
     $session = MarketplaceInstallFlowSession::query()->firstWhere('remote_flow_id', 'mif_unverified');
 
     expect($session?->status)->toBe(MarketplaceInstallFlowSessionStatus::Failed)
-        ->and($session?->last_error)->toBe('Your Capell account email must be verified before installing Marketplace packages.');
+        ->and($session?->last_error)->toContain('email must be verified');
 });
 
 it('resumes a returned flow using the listing composer name when authorization omits it', function (): void {

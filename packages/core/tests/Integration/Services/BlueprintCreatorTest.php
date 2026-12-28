@@ -9,6 +9,7 @@ use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Page;
 use Capell\Core\Support\BlueprintSubjectRegistry;
 use Capell\Core\Support\Creator\BlueprintCreator;
+use Pest\Expectation;
 
 // The registry is a container singleton frozen at boot, so tests that need an
 // unfrozen one swap a fresh instance in. Restoration must happen even when the
@@ -31,12 +32,12 @@ it('creates core page types with editor-facing descriptions', function (): void 
         ->all();
 
     expect($descriptions)->toMatchArray([
-        PageTypeEnum::Default->value => 'A flexible page for ordinary content, landing pages, and simple publishing.',
-        PageTypeEnum::Home->value => 'The main entry page for a site, usually excluded from listings.',
-        PageTypeEnum::Maintenance->value => 'A fixed system page shown while a site or route is unavailable.',
-        PageTypeEnum::NotFound->value => 'A fixed system page for missing URLs and not-found responses.',
-        PageTypeEnum::System->value => 'A protected page blueprint for internal, generated, or non-editorial output.',
-    ]);
+        PageTypeEnum::Default->value => __('capell::type.default_page_description'),
+        PageTypeEnum::Home->value => __('capell::type.home_page_description'),
+        PageTypeEnum::Maintenance->value => __('capell::type.maintenance_page_description'),
+        PageTypeEnum::NotFound->value => __('capell::type.error_page_description'),
+        PageTypeEnum::System->value => __('capell::type.system_page_description'),
+    ])->each(static fn (Expectation $description): mixed => $description->toBeString()->not->toContain('::'));
 });
 
 it('creates core site theme and navigation types with editor-facing descriptions', function (): void {
@@ -49,10 +50,10 @@ it('creates core site theme and navigation types with editor-facing descriptions
     $themeAdmin = $themeType->admin ?? [];
     $navigationAdmin = $navigationType->admin ?? [];
 
-    expect($siteAdmin['notes'] ?? null)->toBe('The baseline site blueprint for domains, languages, pages, settings, and theme choice.')
-        ->and($themeAdmin['notes'] ?? null)->toBe('The baseline visual theme record used when a site has no specialist theme.')
+    expect($siteAdmin['notes'] ?? null)->toBe(__('capell::type.default_site_description'))->not->toContain('::')
+        ->and($themeAdmin['notes'] ?? null)->toBe(__('capell::type.default_theme_description'))->not->toContain('::')
         ->and($navigationType->name)->toBe('Navigation')
-        ->and($navigationAdmin['notes'] ?? null)->toBe('A reusable navigation structure for menus, links, and site wayfinding.');
+        ->and($navigationAdmin['notes'] ?? null)->toBe(__('capell::type.navigation_description'))->not->toContain('::');
 });
 
 it('creates a generic default blueprint for a subject without a schema seeder', function (): void {

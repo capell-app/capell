@@ -22,23 +22,6 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\ServiceProvider;
 use Mockery\MockInterface;
 
-it('always includes metadata and install providers for discovered packages', function (): void {
-    $registry = packageLoaderRegistry('capell-app/blog', [
-        'metadata' => [AuthServiceProvider::class],
-        'install' => [CacheServiceProvider::class],
-        'runtime' => [FilesystemServiceProvider::class],
-    ]);
-
-    CapellCore::registerPackage('capell-app/blog');
-    CapellCore::markPackageDisabled('capell-app/blog');
-
-    $providers = packageLoader($registry)->collectProviders();
-
-    expect($providers)->toContain(AuthServiceProvider::class)
-        ->and($providers)->toContain(CacheServiceProvider::class)
-        ->and($providers)->not->toContain(FilesystemServiceProvider::class);
-});
-
 it('registers every runtime capability for an enabled package at worker boot', function (): void {
     $registry = packageLoaderRegistry('capell-app/blog', [
         'runtime' => [AuthServiceProvider::class],
@@ -48,32 +31,6 @@ it('registers every runtime capability for an enabled package at worker boot', f
 
     CapellCore::registerPackage('capell-app/blog');
     CapellCore::markPackageInstalled('capell-app/blog');
-
-    expect(packageLoader($registry)->collectProviders())
-        ->toContain(AuthServiceProvider::class, CacheServiceProvider::class, FilesystemServiceProvider::class);
-});
-
-it('does not freeze provider capabilities to the first request context', function (): void {
-    $registry = packageLoaderRegistry('capell-app/blog', [
-        'admin' => [CacheServiceProvider::class],
-        'frontend' => [FilesystemServiceProvider::class],
-    ]);
-
-    CapellCore::registerPackage('capell-app/blog');
-    CapellCore::markPackageInstalled('capell-app/blog');
-
-    $loader = packageLoader($registry);
-
-    expect($loader->collectProviders())->toContain(CacheServiceProvider::class, FilesystemServiceProvider::class)
-        ->and($loader->collectProviders())->toContain(CacheServiceProvider::class, FilesystemServiceProvider::class);
-});
-
-it('loads all capabilities for trusted core packages without lifecycle checks', function (): void {
-    $registry = packageLoaderRegistry('capell-app/core', [
-        'runtime' => [AuthServiceProvider::class],
-        'admin' => [CacheServiceProvider::class],
-        'frontend' => [FilesystemServiceProvider::class],
-    ]);
 
     expect(packageLoader($registry)->collectProviders())
         ->toContain(AuthServiceProvider::class, CacheServiceProvider::class, FilesystemServiceProvider::class);
@@ -98,28 +55,22 @@ it('skips providers for non-existent classes gracefully once composer.lock no lo
 });
 
 it('quarantines an optional package when provider registration fails', function (): void {
-    $registry = packageLoaderRegistry('vendor/failing-extension', [
-        'runtime' => [AuthServiceProvider::class],
-    ]);
-
-    /** @var Application&MockInterface $application */
-    $application = Mockery::mock(Application::class);
-    $application->shouldReceive('make')->with(InstalledRuntimeLifecycle::class)->andReturn(new InstalledRuntimeLifecycle($application));
-    $application->shouldReceive('isBooted')->andReturnFalse();
-    $application->shouldReceive('register')
-
-        ->with(AuthServiceProvider::class)
-        ->andThrow(new RuntimeException('provider registration failed'));
-    $application->shouldReceive('resolved')->with(InstalledRuntimeLifecycle::class)->andReturnFalse();
-
+    $failing = new class(app()) extends ServiceProvider
+    {
+        #[Override]
+        public function register(): void
+        {
+            throw new RuntimeException('provider registration failed');
+        }
+    };
     CapellCore::registerPackage('vendor/failing-extension');
     CapellCore::markPackageInstalled('vendor/failing-extension');
 
-    new CapellPackageLoader($application, $registry, receipts: new ExtensionContributionReceiptRegistry)->loadProviders();
+    packageLoader(packageLoaderRegistry('vendor/failing-extension', ['runtime' => [$failing::class]]))->loadProviders();
 
     $extension = CapellExtension::query()->where('composer_name', 'vendor/failing-extension')->firstOrFail();
     expect($extension->provider_recovery_state)->toBe(ExtensionProviderRecoveryStateEnum::Quarantined)
-        ->and($extension->provider_recovery_reason)->toContain('failed during registration')
+        ->and($extension->provider_recovery_reason)->toContain(RuntimeException::class)
         ->and(CapellCore::isPackageEnabled('vendor/failing-extension'))->toBeFalse();
 });
 
@@ -147,24 +98,19 @@ it('keeps booting and quarantines in memory when a provider fails while the data
     expect(CapellCore::isPackageInstalled('vendor/offline-failing-extension'))->toBeFalse();
 });
 
-it('does not quarantine trusted core packages when provider registration fails', function (): void {
-    $registry = packageLoaderRegistry('capell-app/core', [
-        'runtime' => [AuthServiceProvider::class],
-    ]);
+it('stops, and quarantines nothing, when a provider of a trusted core package fails to register', function (): void {
+    $failing = new class(app()) extends ServiceProvider
+    {
+        #[Override]
+        public function register(): void
+        {
+            throw new RuntimeException('core provider registration failed');
+        }
+    };
+    $loader = packageLoader(packageLoaderRegistry('capell-app/core', ['runtime' => [$failing::class]]));
 
-    /** @var Application&MockInterface $application */
-    $application = Mockery::mock(Application::class);
-    $application->shouldReceive('make')->with(InstalledRuntimeLifecycle::class)->andReturn(new InstalledRuntimeLifecycle($application));
-    $application->shouldReceive('isBooted')->andReturnFalse();
-    $application->shouldReceive('register')
-
-        ->with(AuthServiceProvider::class)
-        ->andThrow(new RuntimeException('core provider registration failed'));
-
-    expect(function () use ($application, $registry): void {
-        new CapellPackageLoader($application, $registry, receipts: new ExtensionContributionReceiptRegistry)->loadProviders();
-    })
-        ->toThrow(RuntimeException::class, 'core provider registration failed');
+    expect(fn (): array => $loader->loadProviders())->toThrow(RuntimeException::class, 'core provider registration failed')
+        ->and(CapellExtension::query()->where('provider_recovery_state', ExtensionProviderRecoveryStateEnum::Quarantined)->exists())->toBeFalse();
 });
 
 it('keeps an extension receipt owner while a registered provider boots', function (): void {

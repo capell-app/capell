@@ -2,14 +2,13 @@
 
 declare(strict_types=1);
 
-use Capell\Core\Enums\CacheEnum;
 use Capell\Core\Enums\UrlTypeEnum;
 use Capell\Core\Exceptions\PageUrlCollisionException;
 use Capell\Core\Exceptions\PageUrlSiteMismatchException;
+use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
-use Illuminate\Support\Facades\Cache;
 
 it('validates site ID match on creating', function (): void {
     $site1 = Site::factory()->createOne();
@@ -27,25 +26,17 @@ it('validates site ID match on creating', function (): void {
     expect(fn () => $pageUrl->save())->toThrow(Exception::class);
 });
 
-it('flushes caches on saved/deleted and deletes its cache on delete', function (): void {
+it('no longer finds the first page of a type once the address of the page is deleted', function (): void {
     $site = Site::factory()->createOne();
-    $page = Page::factory()->createOne(['site_id' => $site->id]);
+    $blueprint = Blueprint::factory()->page()->createOne(['key' => 'contact']);
+    $page = Page::factory()->site($site)->type($blueprint)->withTranslations($site->language)->createOne();
+    $found = static fn (): ?int => Page::getFirstPageByTypeForSite('contact', $site, $site->language)?->id;
 
-    $pageUrl = PageUrl::factory()->createOne([
-        'pageable_id' => $page->getKey(),
-        'pageable_type' => $page->getMorphClass(),
-        'site_id' => $site->id,
-        'language_id' => $site->language_id,
-        'url' => '/home',
-    ]);
+    expect($found())->toBe($page->id);
 
-    Cache::driver('array')->forever(CacheEnum::FirstPageByTypeForSite->value, true);
+    $page->pageUrls()->sole()->delete();
 
-    $pageUrl->delete();
-
-    $registryAfter = Cache::driver('array')->get('capell-core-cache-keys', []);
-
-    expect($registryAfter)->not()->toContain(CacheEnum::FirstPageByTypeForSite->value);
+    expect($found())->toBeNull();
 });
 
 it('still rejects a typed URL colliding with its own canonical URL', function (UrlTypeEnum $type): void {

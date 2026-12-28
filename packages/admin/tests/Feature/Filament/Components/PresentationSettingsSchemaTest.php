@@ -9,6 +9,7 @@ use Capell\Admin\Filament\Components\Forms\Presentation\ResourceSettingsSchema;
 use Capell\Core\Enums\PresentationDeliveryMode;
 use Capell\Core\Enums\PresentationLoadingStrategy;
 use Filament\Forms\Components\Field;
+use Filament\Schemas\Components\Section;
 use Illuminate\Support\Facades\Auth;
 use Spatie\Permission\Models\Permission;
 
@@ -16,23 +17,19 @@ it('hides advanced presentation controls from normal editors', function (): void
     Auth::login(test()->createUser());
 
     $schema = PresentationSettingsSchema::make();
-    $basicFields = sectionFieldNames($schema[0]);
-    $advancedFields = sectionFieldNames($schema[1]);
+    $visibleFields = visibleSectionFieldNames($schema);
 
-    expect($schema)->toHaveCount(2)
-        ->and($basicFields)->toContain('delivery_mode', 'loading_strategy', 'lazy_policy')
-        ->and($advancedFields)->not->toContain('delivery_mode')->not->toContain('loading_strategy')
-        ->and(PresentationSettingsSchema::canViewAdvanced())->toBeFalse();
+    expect($visibleFields)->toContain('delivery_mode', 'loading_strategy', 'lazy_policy')
+        ->and(PresentationSettingsSchema::advancedFieldNames())->toContain('device_visibility', 'connection_requirement')
+        ->and(array_intersect($visibleFields, PresentationSettingsSchema::advancedFieldNames()))->toBe([]);
 });
 
 it('shows advanced presentation controls to permitted editors', function (): void {
     Permission::findOrCreate(CapellPermission::ManageAdvancedPresentationSettings->name());
     Auth::login(test()->createUserWithPermission(CapellPermission::ManageAdvancedPresentationSettings->name()));
 
-    $schema = PresentationSettingsSchema::make();
-
-    expect($schema)->toHaveCount(2)
-        ->and(PresentationSettingsSchema::canViewAdvanced())->toBeTrue();
+    expect(visibleSectionFieldNames(PresentationSettingsSchema::make()))
+        ->toContain('delivery_mode', 'device_visibility', 'connection_requirement');
 });
 
 it('maps lazy policy choices onto existing presentation fields', function (): void {
@@ -64,10 +61,7 @@ it('shows resource controls with package resource group options for advanced edi
         'package.gallery' => 'Gallery resources',
     ]);
 
-    $schema = ResourceSettingsSchema::make();
-    $fields = sectionFieldNames($schema[0]);
-
-    expect($fields)->toContain('groups', 'loading_overrides')
+    expect(visibleSectionFieldNames(ResourceSettingsSchema::make()))->toContain('groups', 'loading_overrides')
         ->and(ResourceSettingsSchema::resourceGroupOptions())->toHaveKey('package.gallery', 'Gallery resources');
 });
 
@@ -110,25 +104,22 @@ it('keeps selected resource metadata under the capell resources state', function
     ]);
 });
 
-function fieldName(Field $field): string
-{
-    $property = new ReflectionProperty($field, 'name');
-
-    return (string) $property->getValue($field);
-}
-
 /**
- * @return list<string>
+ * @param  array<int, mixed>  $sections
+ * @return list<string> the fields in the sections the signed-in person is shown
  */
-function sectionFieldNames(object $section): array
+function visibleSectionFieldNames(array $sections): array
 {
-    $property = new ReflectionProperty($section, 'childComponents');
-    $components = $property->getValue($section)['default'] ?? [];
-
     /** @var list<string> $fieldNames */
-    $fieldNames = collect($components)
-        ->filter(fn (object $component): bool => $component instanceof Field)
-        ->map(fn (Field $component): string => fieldName($component))
+    $fieldNames = collect($sections)
+        ->filter(fn (mixed $section): bool => $section instanceof Section && $section->isVisible())
+        ->flatMap(function (Section $section): array {
+            $components = $section->getDefaultChildComponents();
+
+            return is_array($components) ? $components : [];
+        })
+        ->filter(fn (mixed $component): bool => $component instanceof Field)
+        ->map(fn (Field $component): string => $component->getName())
         ->values()
         ->all();
 
