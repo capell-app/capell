@@ -977,6 +977,13 @@ it('does not forward an approval to an issuer or uninstall whose persisted appro
     tagUninstallAuthorizer($authorizer);
     $this->actingAsAdmin();
 
+    // Installed before anybody asks: what is installed afterwards is refused, and the clock may tick in between.
+    $another = 'capell-app/another-marketplace-package';
+    if ($mismatch === 'names') {
+        CapellCore::registerPackage($another, PackageTypeEnum::Plugin, version: '1.0.0');
+        CapellCore::markPackageInstalled($another);
+    }
+
     [$attempt, $job] = queueRealUninstall();
     $replacement = new class extends UninstallRecordingAuthorizer {};
     if ($mismatch === 'issuer') {
@@ -984,9 +991,6 @@ it('does not forward an approval to an issuer or uninstall whose persisted appro
     } elseif ($mismatch === 'actor') {
         $attempt->update(['user_id' => $this->createUser()->getKey()]);
     } elseif ($mismatch === 'names') {
-        $another = 'capell-app/another-marketplace-package';
-        CapellCore::registerPackage($another, PackageTypeEnum::Plugin, version: '1.0.0');
-        CapellCore::markPackageInstalled($another);
         $attempt->update(['uninstall_options' => new MarketplaceUninstallOptionsData(
             deletePackage: true,
             packageNames: [$another, UNINSTALL_PACKAGE_NAME],
