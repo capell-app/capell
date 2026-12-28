@@ -21,8 +21,16 @@ final class ResolvePublicMediaAltTextAction
      */
     public function handle(MediaContract $media, ?string $fallback = null): string
     {
-        $ownText = $media instanceof Media ? $media->getAltText(Frontend::language()) : null;
+        $ownText = $media instanceof Media ? $media->getAltText(Frontend::language()) : $this->textOnRow($media);
 
         return $ownText ?? $fallback ?? $media->getName();
+    }
+
+    /** A media backend without texts per language keeps one alternative text beside the file. */
+    private function textOnRow(MediaContract $media): ?string
+    {
+        $text = $media->getCustomProperty('alt');
+
+        return is_string($text) && trim($text) !== '' ? $text : null;
     }
 }
