@@ -11,6 +11,6 @@ return [
     'reload_page' => 'Seite neu laden',
     'remove' => 'Entfernen',
     'use_heading' => 'Diese Überschrift verwenden',
-    'use_new_title' => 'Neuen Titel verwenden',
+    'use_new_title' => 'Neuen Titel ohne Formatierung verwenden',
     'view_page' => 'Seite ansehen',
 ];

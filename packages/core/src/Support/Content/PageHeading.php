@@ -9,6 +9,9 @@ use Capell\Core\Support\Security\PublicHtmlSanitizer;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Override;
+use Stringable;
 
 /**
  * The big heading (h1) of a page: its plain words and, where the page has one, the same heading with a little
@@ -19,7 +22,7 @@ use Illuminate\Support\Str;
  * the title, `hero_title_html` beside `hero_title`. It is cleaned when a translation is saved, whoever saves it, and
  * again each time it is shown, so a value that reached the database another way is no less safe.
  */
-final readonly class PageHeading
+final readonly class PageHeading implements Stringable
 {
     /** The formatted form of the page's title. */
     public const string TITLE_KEY = 'title_html';
@@ -34,6 +37,16 @@ final readonly class PageHeading
     public const array TAGS = ['em', 'strong', 'b', 'i', 'br', 'sub', 'sup', 'small', 'mark'];
 
     private function __construct(public ?string $words, private ?string $html) {}
+
+    /**
+     * The plain words. A theme with a content view of its own that has no `heading` prints whatever it is handed as an
+     * attribute, and must go on showing the page.
+     */
+    #[Override]
+    public function __toString(): string
+    {
+        return (string) $this->words;
+    }
 
     /** The heading of the page: a hero heading of its own where it has one, otherwise its title. */
     public static function of(mixed $translation): self
@@ -108,6 +121,35 @@ final readonly class PageHeading
         return $meta;
     }
 
+    /** Whether it is longer than a heading may be, once only what is allowed is left in it. */
+    public static function isTooLong(mixed $html): bool
+    {
+        return mb_strlen((string) self::clean($html)) > self::MAX_LENGTH;
+    }
+
+    /** What to say about a heading that is too long, in the page form and to whoever else saves one. */
+    public static function tooLongMessage(): string
+    {
+        return (string) __('capell-core::message.formatted_heading_too_long', ['max' => self::MAX_LENGTH]);
+    }
+
+    /**
+     * The same limit as in the page form for an import, the API and an assistant. A heading that was stored before stays.
+     *
+     * @param  array<array-key, mixed>  $meta
+     * @param  array<array-key, mixed>  $stored
+     *
+     * @throws ValidationException
+     */
+    public static function refuseTooLong(array $meta, array $stored = []): void
+    {
+        foreach ([self::TITLE_KEY, self::HERO_TITLE_KEY] as $key) {
+            if (($meta[$key] ?? null) !== ($stored[$key] ?? null) && self::isTooLong($meta[$key] ?? null)) {
+                throw ValidationException::withMessages(['meta.' . $key => self::tooLongMessage()]);
+            }
+        }
+    }
+
     /** What the heading would look like, for somebody who is still typing it. */
     public static function preview(mixed $html): HtmlString
     {
@@ -126,6 +168,12 @@ final readonly class PageHeading
         $clean = self::clean($html);
 
         return $clean !== null && self::plain($clean) !== Str::squish((string) $words);
+    }
+
+    /** This heading where it has a formatted form, otherwise null, so that a view is handed nothing it did not get before. */
+    public function ifFormatted(): ?self
+    {
+        return $this->html === null ? null : $this;
     }
 
     /**

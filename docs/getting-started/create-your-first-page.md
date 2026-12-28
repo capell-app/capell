@@ -97,7 +97,7 @@ Check the selected site, then click **New page**. Enter a title and keep the **D
 
 Check the **Title** and **Slug**; keep the slug short, because changing it later changes the public URL. Then write a short paragraph in **Content** and choose **Save draft**. The other fields depend on the page type; [Build a page](building-pages.md) covers blocks, Layout Builder and Blade layouts.
 
-To put one word of the big heading in italics or in the accent colour, or to break its line, click **Edit as HTML** beside **Title**. Write the heading with the tags the window names, for example `Kitchens <em>for life</em>` or `Kitchens <span class="accent">for life</span>`, look at the preview and click **Use this heading**. **Title** then says **Formatted**. Only the big heading on the page changes: menus, lists, the browser tab and search engines keep the plain title. If you change the title later, Capell says that the words differ and offers **Use the new title**.
+To put one word of the big heading in italics or in the accent colour, or to break its line, click **Edit as HTML** beside **Title**. Write the heading with the tags the window names, for example `Kitchens <em>for life</em>` or `Kitchens <span class="accent">for life</span>`, look at the preview and click **Use this heading**. **Title** then says **Formatted**. Only the big heading on the page changes: menus, lists, the browser tab and search engines keep the plain title. If you change the title later, Capell says that the words differ and offers **Use the new title without formatting**.
 
 ## Add an image (optional)
 

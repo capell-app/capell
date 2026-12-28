@@ -11,6 +11,7 @@ use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
 use Capell\Core\Models\Translation;
+use Capell\Core\Support\Content\PageHeading;
 use Capell\Core\Support\Creator\PageCreator;
 use Capell\Core\Support\PublicRead\PublicArtefactPermit;
 use Capell\Core\Support\PublicRead\PublicReadEligibilityState;
@@ -254,6 +255,13 @@ final class GenerateErrorPageCacheAction
         if ($copyForStatus !== null) {
             $statusTranslation->title = $copyForStatus['headline'] ?? $pageTranslation->title;
             $statusTranslation->content = '<p>' . ($copyForStatus['description'] ?? '') . '</p>';
+            $meta = $statusTranslation->meta;
+
+            // The formatted heading belongs to the title of the page, not to the headline of another status.
+            if (is_array($meta) && PageHeading::differs($meta[PageHeading::TITLE_KEY] ?? null, $statusTranslation->title)) {
+                unset($meta[PageHeading::TITLE_KEY]);
+                $statusTranslation->meta = $meta;
+            }
         }
 
         return $statusTranslation;

@@ -109,6 +109,11 @@ final readonly class FormattedHeading
                         if (filled($value) && PageHeading::clean($value) === null) {
                             $fail(__('capell-admin::form.heading_html_empty'));
                         }
+
+                        // Signs such as "&" take more room once they are written as HTML.
+                        if (PageHeading::isTooLong($value)) {
+                            $fail(PageHeading::tooLongMessage());
+                        }
                     }),
                 View::make('capell-admin::components.forms.formatted-heading-preview')
                     ->viewData(static fn (Get $get): array => ['heading' => PageHeading::preview($get('html'))]),

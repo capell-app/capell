@@ -239,6 +239,9 @@ class Translation extends Model implements HasMedia, HasMediaContract, Userstamp
                 if ($clean !== $translation->meta) {
                     $translation->meta = $clean;
                 }
+
+                $stored = $translation->getOriginal('meta');
+                PageHeading::refuseTooLong($clean, is_array($stored) ? $stored : []);
             }
         });
 

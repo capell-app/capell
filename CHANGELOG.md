@@ -7,7 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
-- The big heading of a page can have a little formatting: a word in italics or in the accent colour, or a line break. Click **Edit as HTML** beside **Title** in the page form. The plain title stays as it is and is used everywhere else, such as menus, lists, the browser tab and search engines. For themes: print a page's title in the `h1` with `Capell\Core\Support\Content\PageHeading`. A theme that does not goes on showing the plain title.
+- The big heading of a page can have a little formatting: a word in italics or in the accent colour, or a line break. Click **Edit as HTML** beside **Title** in the page form. The plain title stays as it is and is used everywhere else, such as menus, lists, the browser tab and search engines. For themes: print a page's title in the `h1` with `Capell\Core\Support\Content\PageHeading`. A theme that does not goes on showing the plain title. A formatted heading has at most 1,000 characters, in the page form and for every other way to save one.
 - The title of a new page starts as a copy of its name. Clicking into it selects the copy in Safari too, so what you type replaces it, as in Chrome and Firefox. A title you typed yourself is left as it is.
 - A pause while you write the name of a new page no longer leaves half of it as the title.
 - Capell needs `aimeos/laravel-nestedset` 7.3.2 or later. Before 7.3, deleting a page with pages below it did not work. Before 7.3.2, the admin could list the pages above a page in the wrong order.

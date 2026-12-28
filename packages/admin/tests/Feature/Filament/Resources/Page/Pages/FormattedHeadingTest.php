@@ -77,6 +77,14 @@ it('refuses a heading of tags without words', function (): void {
         ->assertHasFormErrors(['html']);
 });
 
+it('refuses a heading that is too long once it is written as HTML', function (): void {
+    $translation = titledPage('Fish');
+
+    pageForm($translation)
+        ->callAction(headingAction('editHeadingAsHtml', $translation), ['html' => str_repeat('&', 400)])
+        ->assertHasFormErrors(['html']);
+});
+
 it('keeps nothing beside the title when no formatting was added', function (): void {
     $translation = titledPage('Fish & Chips');
 

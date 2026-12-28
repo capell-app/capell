@@ -6,6 +6,8 @@ use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Translation;
+use Capell\Core\Support\Content\PageHeading;
+use Illuminate\Validation\ValidationException;
 
 function pageWithHeading(array $meta): Translation
 {
@@ -41,4 +43,31 @@ it('leaves the words of a page without a formatted heading as they are', functio
     $translation->save();
 
     expect($translation->fresh()?->meta)->not->toHaveKeys(['title_html', 'hero_title_html'])->toHaveKey('summary', 'Kept');
+});
+
+it('refuses a formatted heading longer than the page form takes, whoever saves it, and keeps what was stored', function (string $key): void {
+    $translation = pageWithHeading([$key => '<em>Plain</em> title']);
+    $tooLong = '<em>' . str_repeat('a', PageHeading::MAX_LENGTH) . '</em>';
+
+    expect(fn (): bool => $translation->update(['meta' => [...(array) $translation->meta, $key => $tooLong]]))
+        ->toThrow(ValidationException::class)
+        ->and(Translation::query()->whereKey($translation->getKey())->sole()->getMeta($key))->toBe('<em>Plain</em> title')
+        ->and(fn (): Translation => pageWithHeading([$key => $tooLong]))->toThrow(ValidationException::class);
+})->with(['title_html', 'hero_title_html']);
+
+it('takes a formatted heading that is exactly as long as allowed', function (): void {
+    $longest = '<em>' . str_repeat('ä', PageHeading::MAX_LENGTH - strlen('<em></em>')) . '</em>';
+
+    expect(pageWithHeading(['title_html' => $longest])->getMeta('title_html'))->toBe($longest);
+});
+
+it('still saves the other words of a page whose heading was stored longer before there was a limit', function (): void {
+    $translation = pageWithHeading(['summary' => 'Old']);
+    $long = '<em>' . str_repeat('a', PageHeading::MAX_LENGTH) . '</em>';
+    Translation::query()->whereKey($translation->getKey())->toBase()->update(['meta' => json_encode(['title_html' => $long, 'summary' => 'Old'])]);
+
+    $stored = Translation::query()->whereKey($translation->getKey())->sole();
+    $stored->update(['meta' => [...(array) $stored->meta, 'summary' => 'New']]);
+
+    expect($stored->fresh()?->meta)->toHaveKey('summary', 'New')->toHaveKey('title_html', $long);
 });

@@ -66,7 +66,7 @@ final class BuildPublicMainLayoutDataAction
                     'content' => $textHidden ? '' : ($translation->content ?? ''),
                     'type' => $blueprint->content_structure ?? ContentStructure::Html,
                     'title' => $translation->title ?? '',
-                    'heading' => PageHeading::ofTitle($translation),
+                    'heading' => PageHeading::ofTitle($translation)->ifFormatted(),
                 ],
             );
         }

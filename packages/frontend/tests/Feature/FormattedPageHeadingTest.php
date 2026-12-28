@@ -8,6 +8,7 @@ use Capell\Core\Models\Translation;
 use Capell\Frontend\Actions\BuildPublicLayoutShellDataAction;
 use Capell\Frontend\Actions\BuildPublicMainLayoutDataAction;
 use Capell\Frontend\Support\State\FrontendState;
+use Capell\Tests\Support\ScriptFixture;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Cache;
 
@@ -47,6 +48,34 @@ it('cleans a stored heading that never went through a save', function (): void {
 
     expect(onlyHeading($html))->toBe('<em>Public</em> title')->and($html)->not->toContain('alert(1)');
 });
+
+it('goes on showing the plain title in a theme whose own content view knows no formatted heading', function (string $title, array $meta): void {
+    $files = new ScriptFixture;
+
+    try {
+        $files->write('views/components/content.blade.php', <<<'BLADE'
+            @props(['content' => '', 'contentType' => null, 'headingTag' => 'h3', 'title' => ''])
+            <div {{ $attributes->class(['their-content']) }}><{{ $headingTag }}>{{ $title }}</{{ $headingTag }}></div>
+            BLADE);
+        view()->prependNamespace('capell', $files->root . '/views');
+        view()->getFinder()->flush();
+        ['page' => $page] = frontendViewFixture();
+        $page->setRelation('translation', new Translation(['title' => $title, 'content' => '', 'meta' => $meta]));
+
+        $html = BuildPublicMainLayoutDataAction::run(null, $page, null, [], null, null, null)->contentHtml;
+
+        expect($html)->toContain('their-content')
+            ->and(onlyHeading($html))->toBe(e($title))
+            ->and($html)->not->toContain('<em>')
+            ->and($html)->not->toContain('<script');
+    } finally {
+        $files->close();
+    }
+})->with([
+    'no formatted heading' => ['Public title', []],
+    'a formatted heading' => ['Public title', ['title_html' => 'Public <em>title</em>']],
+    'a title that looks like markup' => ['"><script>alert(1)</script>', ['title_html' => '<em>Public</em> title']],
+]);
 
 it('escapes a title that looks like markup', function (): void {
     ['page' => $page] = frontendViewFixture();

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 return [
+    'formatted_heading_too_long' => 'Die formatierte Überschrift ist mit ihren Tags länger als :max Zeichen. Kürzen Sie sie.',
     'media_change_needs_review' => 'Diese Datei ist auf einer Seite oder an einer anderen Stelle der Website, die Besucher sehen. Deshalb muss die Änderung geprüft werden. Fragen Sie jemanden, der dort veröffentlichen darf.',
     'stored_people_label' => 'Gespeichertes zu Personen unter dem Namen finden, den Ihre Anwendung verwendet',
     'stored_people_renamed' => 'Capell hat Personen in einigen eigenen Tabellen als „User“ gespeichert, während ein früheres Release installiert war. Sie sind jetzt als „:name“ gespeichert: :columns.',

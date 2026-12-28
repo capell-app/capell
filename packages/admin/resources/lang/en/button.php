@@ -57,7 +57,7 @@ return [
     'edit' => 'Edit',
     'edit_as_html' => 'Edit as HTML',
     'use_heading' => 'Use this heading',
-    'use_new_title' => 'Use the new title',
+    'use_new_title' => 'Use the new title without formatting',
     'edit_layout' => 'Edit layout',
     'edit_blueprint' => 'Edit blueprint',
     'edit_theme' => 'Edit theme',

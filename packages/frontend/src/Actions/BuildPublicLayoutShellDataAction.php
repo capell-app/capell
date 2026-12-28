@@ -59,7 +59,7 @@ final class BuildPublicLayoutShellDataAction
             footerFile: $footerFile,
             footerFileIsView: $footerFile !== null && $this->view->exists($footerFile),
             aiNotice: $isSystemPageLayout ? null : $this->aiNotice($site, $page),
-            pageHeading: PageHeading::ofTitle($pageTranslation),
+            pageHeading: PageHeading::ofTitle($pageTranslation)->ifFormatted(),
         );
     }
 
