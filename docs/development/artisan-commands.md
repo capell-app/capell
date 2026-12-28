@@ -751,6 +751,8 @@ On multi-server hosting the artifacts land on whichever node ran the command. Se
 
 Generates the static error page cache for every enabled site, so error responses can be served without booting a full render.
 
+The installation and `capell:frontend-after-install --apply` do this as they end. Run it yourself after a first build with your own command, such as `npm run build`: until the styles exist, a new site has no stored error pages.
+
 ```bash
 php artisan capell:generate-error-pages
 ```

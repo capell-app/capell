@@ -4,10 +4,18 @@ declare(strict_types=1);
 
 use BezhanSalleh\FilamentShield\FilamentShieldServiceProvider;
 use Capell\Core\Actions\AfterInstallPackageAction;
+use Capell\Core\Contracts\Themes\ThemePreviewRendererInterface;
 use Capell\Core\Data\InstallInputData;
 use Capell\Core\Data\PackageData;
+use Capell\Core\Data\Rendering\Assets\FrontendResourceContributionData;
+use Capell\Core\Data\Rendering\Assets\FrontendResourceData;
 use Capell\Core\Enums\PackageTypeEnum;
 use Capell\Core\Facades\CapellCore;
+use Capell\Core\Models\Language;
+use Capell\Core\Models\Page;
+use Capell\Core\Models\Site;
+use Capell\Core\Models\SiteDomain;
+use Capell\Core\Models\Theme;
 use Capell\Core\Support\Install\InstallPlan;
 use Capell\Core\Support\Install\InstallRunState;
 use Capell\Core\Support\Install\InstallStepExecutor;
@@ -16,20 +24,32 @@ use Capell\Core\Support\Manifest\CapellManifestData;
 use Capell\Frontend\Actions\IntegrateViteInputsAction;
 use Capell\Frontend\Actions\PrepareFrontendInstallationAction;
 use Capell\Frontend\Actions\PrepareFrontendPackageAction;
+use Capell\Frontend\Actions\ResolveFrontendResourcePlanAction;
 use Capell\Frontend\Contracts\FrontendOutputCacheInvalidator;
+use Capell\Frontend\Contracts\StaticErrorPageStore;
 use Capell\Frontend\Data\Assets\FrontendPackageDependencyData;
+use Capell\Frontend\Data\Assets\ResolvedFrontendResourceData;
+use Capell\Frontend\Data\Assets\ViteResourceSourceData;
 use Capell\Frontend\Enums\FrontendPackageDependencyType;
 use Capell\Frontend\Exceptions\FrontendResourcePlanException;
 use Capell\Frontend\Providers\FrontendServiceProvider;
 use Capell\Frontend\Support\Assets\FrontendPackageDependencyRegistry;
 use Capell\Frontend\Support\Assets\FrontendViteInputRegistry;
+use Capell\Frontend\Support\Error\ErrorPageFallbackManifestStore;
+use Capell\Frontend\Support\Error\ErrorPageManifestStore;
+use Capell\Frontend\Tests\Support\RecordingStaticErrorPageStore;
 use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\ScriptFixture;
 use Illuminate\Filesystem\Filesystem;
+use Illuminate\Log\Events\MessageLogged;
+use Illuminate\Process\FakeProcessResult;
+use Illuminate\Process\PendingProcess;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Process\Process as NativeProcess;
 
 beforeEach(function (): void {
@@ -236,6 +256,84 @@ it('uses the finished styles when the package manager is not installed, and says
     'a site with its own build' => [true, null, 1, 'this site builds its own styles, so nothing was replaced'],
     'an extension that needs a build' => [false, 'resources/js/stand-in.js', 1, 'an extension brings files that need a build: resources/js/stand-in.js'],
 ]);
+
+it('gives a new site its error pages once its styles are there, with nothing alarming in the log before', function (string $environment, bool $hasAnotherBuild): void {
+    File::put($this->viteConfigPath, viteConfigWithCapellInputs());
+    $store = new RecordingStaticErrorPageStore;
+    app()->instance(StaticErrorPageStore::class, $store);
+    // The theme of a new site links the site's own stylesheet, which only a build makes.
+    app()->instance(ThemePreviewRendererInterface::class, new class implements ThemePreviewRendererInterface
+    {
+        public function render(Theme $theme, Site $site, Page $page, ?Language $language = null, ?SiteDomain $siteDomain = null): Response
+        {
+            $plan = ResolveFrontendResourcePlanAction::run([new FrontendResourceContributionData(FrontendResourceData::style(
+                'capell-app/theme:site',
+                'capell-app/theme',
+                new ViteResourceSourceData('resources/css/capell/frontend.css'),
+            ))]);
+            $links = array_map(static fn (ResolvedFrontendResourceData $style): string => '<link rel="stylesheet" href="' . $style->url . '">', $plan->headResources);
+
+            return new Response(implode('', $links) . '<h1>' . $page->translation?->title . '</h1>');
+        }
+    });
+    File::delete([resolve(ErrorPageManifestStore::class)->path(), resolve(ErrorPageFallbackManifestStore::class)->path()]);
+
+    $kept = File::exists(public_path('build')) ? public_path('build') . '-kept-by-test' : null;
+    $kept === null || File::moveDirectory(public_path('build'), $kept);
+
+    if ($hasAnotherBuild) {
+        File::ensureDirectoryExists(public_path('build'));
+        File::put(public_path('build/manifest.json'), '{"resources/css/app.css": {"file": "assets/app.css"}}');
+    }
+
+    // A site with a build of its own builds again; one without npm takes the finished styles.
+    Process::fake(function (PendingProcess $process) use ($hasAnotherBuild): FakeProcessResult {
+        if (! $hasAnotherBuild) {
+            return Process::result(errorOutput: 'npm: not found', exitCode: 127);
+        }
+
+        if ($process->command === ['npm', 'run', 'build']) {
+            File::put(public_path('build/manifest.json'), '{"resources/css/capell/frontend.css": {"file": "assets/frontend.css"}}');
+        }
+
+        return Process::result();
+    });
+    $path = getenv('PATH');
+    $hasAnotherBuild || putenv('PATH=' . storage_path('framework'));
+    $previousEnvironment = app()->environment();
+    app()->detectEnvironment(static fn (): string => $environment);
+
+    $alarms = [];
+    Event::listen(MessageLogged::class, function (MessageLogged $entry) use (&$alarms): void {
+        if (! in_array($entry->level, ['debug', 'info'], true)) {
+            $alarms[] = $entry->message;
+        }
+    });
+
+    try {
+        $language = Language::factory()->english()->create();
+        SiteDomain::factory()->state(['scheme' => 'https', 'domain' => 'example.test', 'path' => null, 'language_id' => $language->id])->create();
+        $storedBeforeTheStyles = $store->files;
+
+        $exit = Artisan::call('capell:frontend-after-install', ['--no-interaction' => true, '--apply' => true]);
+    } finally {
+        app()->detectEnvironment(static fn (): string => $previousEnvironment);
+        putenv('PATH=' . $path);
+        File::deleteDirectory(public_path('build'));
+        $kept === null || File::moveDirectory($kept, public_path('build'));
+        File::delete([resolve(ErrorPageManifestStore::class)->path(), resolve(ErrorPageFallbackManifestStore::class)->path()]);
+    }
+
+    expect($exit)->toBe(0)
+        ->and($alarms)->toBe([])
+        ->and($storedBeforeTheStyles)->toBe([]);
+
+    foreach (['404', '500', '503'] as $status) {
+        $page = collect($store->files)->first(static fn (string $html, string $file): bool => str_ends_with($file, '/' . $status . '/index.html'));
+
+        expect($page)->toBeString()->toContain('rel="stylesheet"');
+    }
+})->with(['local', 'production'])->with(['no build yet' => false, 'a build from before Capell' => true]);
 
 it('returns package-manager failure output unchanged and adds separate remediation', function (): void {
     File::put($this->viteConfigPath, viteConfigWithCapellInputs());

@@ -22,12 +22,16 @@ enum HtmlSanitizerProfile: string
     /** Rich text plus sandboxed, consent-gated iframes from allowlisted HTTPS player paths. */
     case Embed = 'embed';
 
+    /** A page's big heading: inline emphasis, line breaks and a span with one of a few fixed classes. No other attribute. */
+    case Heading = 'heading';
+
     /** Uploaded SVG documents: an SVG element and attribute allowlist parsed as XML, never as HTML. */
     case SvgUpload = 'svg_upload';
 
     /**
      * Strict and Comment carry content from many packages and from visitors, so no
-     * single package may widen them; SVG has its own XML allowlist.
+     * single package may widen them; Heading is what every theme styles; SVG has
+     * its own XML allowlist.
      */
     public function isExtensible(): bool
     {

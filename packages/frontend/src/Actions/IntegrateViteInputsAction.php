@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Capell\Frontend\Actions;
 
+use Capell\Core\Support\Install\ViteInputsHelper;
 use Capell\Core\Support\Packages\PackageInstallRoot;
+use Capell\Core\Support\Patching\JavascriptComments;
 use Capell\Frontend\Support\Assets\FrontendVitePluginRegistry;
 use Capell\Frontend\Support\Assets\ViteConfigurationLocator;
 use Capell\Frontend\Support\Assets\ViteConfigurationScanner;
@@ -83,39 +85,39 @@ final class IntegrateViteInputsAction
 
     private function integrateInputs(string $contents): string
     {
-        if (str_contains($contents, 'capellViteInputs') && str_contains($contents, 'capell-vite-inputs.js')) {
+        if (ViteInputsHelper::isIntegrated($contents)) {
             return $contents;
         }
 
-        throw_unless(
-            preg_match('/\binput\s*:\s*\[[^\]]*[\'"]resources\/(?:css|js)\//s', $contents) === 1,
+        $updated = ViteInputsHelper::isUsed($contents) ? $contents : $this->addInputs($contents);
+
+        // A second import of the same name would stop the build.
+        return ViteInputsHelper::isImported($contents) ? $updated : $this->import() . PHP_EOL . $updated;
+    }
+
+    private function addInputs(string $contents): string
+    {
+        $arrayStart = $this->inputArrayStart($contents);
+
+        throw_if(
+            $arrayStart === null,
             RuntimeException::class,
             'The Vite input array is customised and could not be updated automatically.',
         );
 
-        $updated = $this->import() . PHP_EOL . $contents;
-        $updated = preg_replace(
-            '/(\binput\s*:\s*\[\s*\n)([ \t]*)/',
-            '$1$2...capellViteInputs(),' . PHP_EOL . '$2',
-            $updated,
-            1,
-            $multilineCount,
-        );
-        throw_unless(is_string($updated), RuntimeException::class, 'The Vite configuration could not be updated automatically.');
+        return substr_replace($contents, $this->helperInsertion($contents, $arrayStart, '...capellViteInputs()'), $arrayStart, 0);
+    }
 
-        if ($multilineCount === 0) {
-            $updated = preg_replace(
-                '/(\binput\s*:\s*\[)/',
-                '$1...capellViteInputs(), ',
-                $updated,
-                1,
-                $inlineCount,
-            );
+    /** The offset just after the `[` of Laravel's input array, or null when there is no such array. */
+    private function inputArrayStart(string $contents): ?int
+    {
+        $code = JavascriptComments::blank($contents);
 
-            throw_unless(is_string($updated) && $inlineCount === 1, RuntimeException::class, 'The Vite input array could not be updated automatically.');
+        if (preg_match('/\binput\s*:\s*\[(?=[^\]]*[\'"]resources\/(?:css|js)\/)/', $code, $match, PREG_OFFSET_CAPTURE) !== 1) {
+            return null;
         }
 
-        return $updated;
+        return $match[0][1] + strlen($match[0][0]);
     }
 
     /**
@@ -132,28 +134,28 @@ final class IntegrateViteInputsAction
         $arrayEnd = ViteConfigurationScanner::topLevelPluginsArrayEnd($contents);
 
         throw_if(
-            $arrayEnd === null || ! str_contains($contents, $this->import()),
+            $arrayEnd === null || ! str_contains(JavascriptComments::blank($contents), $this->import()),
             RuntimeException::class,
             'The Vite plugins Capell packages need could not be added automatically. Import capellVitePlugins from capell-vite-inputs.js and add capellVitePlugins() to the plugins array of your Vite configuration.',
         );
 
-        $updated = substr_replace($contents, $this->pluginHelperInsertion($contents, $arrayEnd), $arrayEnd, 0);
+        $updated = substr_replace($contents, $this->helperInsertion($contents, $arrayEnd, 'capellVitePlugins()'), $arrayEnd, 0);
 
         return str_replace($this->import(), $this->importWithPlugins(), $updated);
     }
 
     /**
-     * A plugins array written one entry per line gets the helper on its own line at the
+     * An array written one entry per line gets the helper on its own line at the
      * entries' indentation; an inline array gets it inline. Neither leaves trailing spaces.
      */
-    private function pluginHelperInsertion(string $contents, int $arrayEnd): string
+    private function helperInsertion(string $contents, int $arrayStart, string $call): string
     {
-        if (preg_match('/\G[ \t]*\r?\n([ \t]*)\S/', $contents, $nextLine, 0, $arrayEnd) !== 1) {
-            return 'capellVitePlugins(), ';
+        if (preg_match('/\G[ \t]*\r?\n([ \t]*)\S/', $contents, $nextLine, 0, $arrayStart) !== 1) {
+            return $call . ', ';
         }
 
-        $lineBreak = str_contains(substr($contents, $arrayEnd, strlen($nextLine[0])), "\r\n") ? "\r\n" : "\n";
+        $lineBreak = str_contains(substr($contents, $arrayStart, strlen($nextLine[0])), "\r\n") ? "\r\n" : "\n";
 
-        return $lineBreak . $nextLine[1] . 'capellVitePlugins(),';
+        return $lineBreak . $nextLine[1] . $call . ',';
     }
 }

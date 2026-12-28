@@ -6,6 +6,7 @@ namespace Capell\Core\Actions;
 
 use Capell\Core\Data\SiteSpec\CapellSiteSpecData;
 use Capell\Core\Support\CapellSiteSpecConstraints;
+use Capell\Core\Support\Content\PageHeading;
 use Capell\Core\Support\SiteSpec\SiteSpecPageContent;
 use Closure;
 use Illuminate\Support\Facades\Validator;
@@ -291,6 +292,12 @@ final class ValidateSiteSpecAction
                         sprintf('pages.%s.meta.%s', $index, $key),
                         sprintf('The page meta key [%s] has its own field; use %s instead.', $key, $this->fieldFor($key, $index)),
                     );
+                }
+            }
+
+            foreach ([PageHeading::TITLE_KEY, PageHeading::HERO_TITLE_KEY] as $key) {
+                if (PageHeading::isTooLong($meta[$key] ?? null)) {
+                    $validator->errors()->add(sprintf('pages.%s.meta.%s', $index, $key), PageHeading::tooLongMessage());
                 }
             }
         }

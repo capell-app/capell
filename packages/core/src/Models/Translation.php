@@ -22,6 +22,7 @@ use Capell\Core\Observers\MediaReviewObserver;
 use Capell\Core\Support\Activity\ActivityLogCompat;
 use Capell\Core\Support\Activity\LogOptions;
 use Capell\Core\Support\Activity\LogsActivity;
+use Capell\Core\Support\Content\PageHeading;
 use Capell\Core\Support\Json\JsonEquivalence;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -230,6 +231,20 @@ class Translation extends Model implements HasMedia, HasMediaContract, Userstamp
     #[Override]
     protected static function booted(): void
     {
+        static::saving(static function (Translation $translation): void {
+            // First, so that what is compared, recorded and stored after this is the clean heading.
+            if ($translation->isDirty('meta') && is_array($translation->meta)) {
+                $clean = PageHeading::cleanMeta($translation->meta);
+
+                if ($clean !== $translation->meta) {
+                    $translation->meta = $clean;
+                }
+
+                $stored = $translation->getOriginal('meta');
+                PageHeading::refuseTooLong($clean, is_array($stored) ? $stored : []);
+            }
+        });
+
         static::saving(static function (Translation $translation): void {
             RecordTranslationSourceFingerprintsAction::run($translation);
         });

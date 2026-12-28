@@ -9,9 +9,11 @@ use Capell\Core\Facades\CapellCore;
 use Capell\Core\Support\Install\InstallPatchConfirmation;
 use Capell\Core\Support\Install\InstallPatchContext;
 use Capell\Core\Support\Install\InstallPatchRegistry;
+use Capell\Core\Support\Install\Patches\ViteThemeInputPatch;
 use Capell\Core\Support\Install\RemembersInstallPatchDecision;
 use Capell\Core\Support\Patching\Patch;
 use Capell\Core\Support\Patching\PatchStatus;
+use Illuminate\Support\Facades\File;
 
 beforeEach(function (): void {
     PrepareInstallApplicationAction::clearFake();
@@ -92,6 +94,38 @@ it('reports skipped confirmation without applying the patch', function (): void 
         ->and($reporter->steps)->toBe([])
         ->and($reporter->reports)->toBe(['→ Test patch skipped.'])
         ->and($reporter->errors)->toBe([]);
+});
+
+it('says what is left to do when the admin theme is only named in a comment and cannot be added', function (): void {
+    $originalBasePath = app()->basePath();
+    $site = sys_get_temp_dir() . '/capell-prepare-install-' . bin2hex(random_bytes(6));
+    File::ensureDirectoryExists($site);
+    File::put($site . '/vite.config.js', "// resources/css/filament/admin/theme.css\nexport default { input: entries() };");
+    app()->setBasePath($site);
+    $registry = new InstallPatchRegistry;
+    $registry->register(static fn (InstallPatchContext $context): Patch => new ViteThemeInputPatch);
+
+    app()->instance(InstallPatchRegistry::class, $registry);
+    $manualChanges = [];
+
+    try {
+        PrepareInstallApplicationAction::run(
+            inputData: prepareInstallApplicationTestInput(),
+            hasFilamentAdminPanelProvider: true,
+            interactive: false,
+            useFreshDemoDefaults: false,
+            reporter: prepareInstallApplicationTestReporter(),
+            confirmPatch: static fn (InstallPatchConfirmation $confirmation): bool => true,
+            recordManualInstallChange: function (string $message) use (&$manualChanges): void {
+                $manualChanges[] = $message;
+            },
+        );
+    } finally {
+        app()->setBasePath($originalBasePath);
+        File::deleteDirectory($site);
+    }
+
+    expect(implode(' ', $manualChanges))->toContain((new ViteThemeInputPatch)->label());
 });
 
 it('records and reports failed patch application', function (): void {

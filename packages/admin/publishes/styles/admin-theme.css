@@ -5898,6 +5898,7 @@ html.fi{min-height:100dvh}
 .tracking-wide{--tw-tracking:var(--tracking-wide);letter-spacing:var(--tracking-wide)}
 .tracking-wider{--tw-tracking:var(--tracking-wider);letter-spacing:var(--tracking-wider)}
 .text-balance{text-wrap:balance}
+.text-wrap{text-wrap:wrap}
 .break-words{overflow-wrap:break-word}
 .break-all{word-break:break-all}
 .whitespace-normal{white-space:normal}

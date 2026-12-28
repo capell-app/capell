@@ -13,6 +13,7 @@ use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
 use Capell\Core\Models\Theme;
 use Capell\Core\Models\Translation;
+use Capell\Core\Support\Content\PageHeading;
 use Capell\Core\Support\Creator\PageCreator;
 use Capell\Core\Support\PublicRead\PublicArtefactPermit;
 use Capell\Core\Support\PublicRead\PublicPageReadEligibilityRegistry;
@@ -211,6 +212,35 @@ it('builds static error pages and branding for the site domain, not the administ
     expect($branding['logo_url'])->toStartWith('https://www.example.test/')
         ->and(request())->toBe($adminRequest)
         ->and(url('/'))->toStartWith('https://admin.internal.test');
+});
+
+it('shows the formatted heading of the error page only where it says the headline of that status', function (): void {
+    $store = new RecordingStaticErrorPageStore;
+    app()->instance(StaticErrorPageStore::class, $store);
+    app()->instance(ThemePreviewRendererInterface::class, new class implements ThemePreviewRendererInterface
+    {
+        public function render(Theme $theme, Site $site, Page $page, ?Language $language = null, ?SiteDomain $siteDomain = null): Response
+        {
+            return new Response('<h1>' . e(PageHeading::show(PageHeading::ofTitle($page->translation), $page->translation?->title)) . '</h1>');
+        }
+    });
+    RegenerateSiteErrorPagesAction::allowToRun();
+
+    $language = Language::factory()->english()->create();
+    $siteDomain = SiteDomain::factory()->state(['scheme' => 'https', 'domain' => 'example.test', 'path' => '/', 'language_id' => $language->id])->create();
+    $words = resolve(PageCreator::class)->createErrorPage($siteDomain->site, $siteDomain->site->getAllLanguages())->translations()->where('language_id', $language->id)->sole();
+    $words->update(['title' => 'Page not found', 'meta' => [
+        ...(array) $words->meta,
+        'title_html' => 'Page <em>not found</em>',
+        'error_status_copy' => [404 => ['headline' => 'Page not found', 'description' => 'Gone'], 500 => ['headline' => 'Something broke', 'description' => 'Sorry']],
+    ]]);
+
+    GenerateErrorPageCacheAction::run($siteDomain->site);
+
+    $pageOf = static fn (int $status): string => (string) collect($store->files)->first(static fn (string $html, string $file): bool => str_ends_with($file, '/' . $status . '/index.html'));
+
+    expect($pageOf(404))->toBe('<h1>Page <em>not found</em></h1>')
+        ->and($pageOf(500))->toBe('<h1>Something broke</h1>');
 });
 
 it('rejects and does not store error page html that fails the public render contract', function (): void {

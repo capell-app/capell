@@ -228,6 +228,18 @@ it('rejects page meta keys that have their own validated field, naming the field
     'image_id' => ['image_id', 'media.images'],
 ]);
 
+it('refuses a formatted heading that is longer than the page form takes, before anything is imported', function (string $key): void {
+    $payload = validSiteSpecPayload();
+    $payload['pages'][0]['meta'] = [$key => '<em>' . str_repeat('a', 1001) . '</em>'];
+    $payload['pages'][] = ['name' => 'About', 'slug' => 'about', 'meta' => [$key => '<em>About</em> us']] + $payload['pages'][0];
+
+    $result = ValidateSiteSpecAction::run($payload, [], [], []);
+
+    expect($result['valid'])->toBeFalse()
+        ->and($result['errors'])->toHaveKey('pages.0.meta.' . $key)
+        ->and($result['errors'])->not->toHaveKey('pages.1.meta.' . $key);
+})->with(['title_html', 'hero_title_html']);
+
 it('validates a page meta slug with the same rule as the page slug', function (): void {
     $invalid = validSiteSpecPayload();
     $invalid['pages'][0]['meta'] = ['slug' => '../admin'];

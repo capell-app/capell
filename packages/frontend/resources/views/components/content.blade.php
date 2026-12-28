@@ -10,6 +10,7 @@
     'compact' => false,
     'content' => '',
     'divider' => null,
+    'heading' => null,
     'headingSize' => null,
     'headingTag' => null,
     'headingStyle' => null,
@@ -40,6 +41,7 @@
         layout: $layout,
         theme: $theme,
         urlParams: $urlParams,
+        heading: $heading,
     );
     $imageWidth = BuildPublicContentDataAction::IMAGE_WIDTH;
     $imageHeight = $renderData->imageHeight;
@@ -113,7 +115,7 @@
                 'text-balance' => $headingBalance,
             ])
         >
-            {{ $title }}
+            {{ $renderData->heading }}
         </{{ $headingTag }}>
         {{-- format-ignore-end --}}
     @endif

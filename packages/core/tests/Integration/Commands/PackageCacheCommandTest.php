@@ -8,14 +8,18 @@ use Capell\Core\Models\Theme;
 use Capell\Core\Support\Bootstrap\PackageRegistryBootstrapper;
 use Capell\Core\Support\Manifest\CapellManifestData;
 use Capell\Core\Support\Manifest\Exceptions\InvalidManifestException;
+use Capell\Core\Support\Manifest\ManifestLoader;
 use Capell\Core\Support\PackageRegistry\CapellPackageRegistry;
 use Capell\Core\Support\Runtime\RuntimeRoleCachePaths;
 use Capell\Core\Support\Runtime\RuntimeRoleProviderPolicy;
 use Capell\Frontend\Support\View\ThemeChainResolver;
 use Composer\Autoload\ClassLoader;
 use Composer\InstalledVersions;
+use Illuminate\Contracts\Config\Repository;
+use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
+use Symfony\Component\Finder\SplFileInfo;
 
 $packageCacheBootstrapPaths = new WeakMap;
 
@@ -337,6 +341,54 @@ function packageCacheThemeManifest(string $name, string $installPath, ?string $e
         $installPath,
     );
 }
+
+it('keeps the lists the site runs on when a new one cannot be built', function (Closure $break): void {
+    expect(Artisan::call('capell:package-cache'))->toBe(0);
+    $files = fn (): array => collect(File::allFiles($this->app->bootstrapPath('cache')))
+        ->filter(fn (SplFileInfo $file): bool => str_starts_with($file->getRelativePathname(), 'capell-'))
+        ->mapWithKeys(fn (SplFileInfo $file): array => [$file->getRelativePathname() => File::get($file->getPathname())])
+        ->all();
+    $before = $files();
+    $new = [
+        ...resolve(ManifestLoader::class)->discover(),
+        'vendor/new-theme' => packageCacheThemeManifest('vendor/new-theme', storage_path(), extends: $break($this->app)),
+    ];
+
+    expect(fn () => resolve(BuildPackageCacheAction::class)->handle($new))->toThrow(Exception::class)
+        ->and($files())->toBe($before);
+
+    $registry = resolve(CapellPackageRegistry::class);
+    $registry->clear();
+
+    resolve(PackageRegistryBootstrapper::class)->bootstrap();
+
+    expect($registry->has('capell-app/core'))->toBeTrue()
+        ->and($registry->has('vendor/new-theme'))->toBeFalse();
+})->with([
+    'a theme needs one that is not installed' => [fn (Application $app): string => 'vendor/missing-theme'],
+    'a theme needs itself' => [fn (Application $app): string => 'vendor/new-theme'],
+    'the application lists a provider that is none' => [function (Application $app): null {
+        $app->make(Repository::class)->push('app.providers', stdClass::class);
+
+        return null;
+    }],
+]);
+
+it('lets a reader finish the list it has open while a new one is written', function (string $list): void {
+    $path = $this->app->bootstrapPath('cache/' . $list);
+    expect(Artisan::call('capell:package-cache'))->toBe(0);
+    $whole = File::get($path);
+    $reader = fopen($path, 'rb');
+    $start = fread($reader, 10);
+
+    resolve(BuildPackageCacheAction::class)->handle([
+        'vendor/only-theme' => packageCacheThemeManifest('vendor/only-theme', storage_path()),
+    ]);
+
+    expect($start . stream_get_contents($reader))->toBe($whole)
+        ->and(File::get($path))->not->toBe($whole);
+    fclose($reader);
+})->with(['capell-package-manifests.php', 'capell-theme-chain.php']);
 
 it('keeps the list that works when a new package names a provider it does not have', function (): void {
     // A listed package that cannot be loaded stops every request, so such a package must never get on the list.

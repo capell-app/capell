@@ -86,6 +86,16 @@
         },
         {
             "repo": "current",
+            "file": "packages/admin/src/Filament/Components/Forms/FormattedHeading.php",
+            "actions": [
+                "Action"
+            ],
+            "reasons": [
+                "custom action maker"
+            ]
+        },
+        {
+            "repo": "current",
             "file": "packages/admin/src/Filament/Components/Forms/Layout/DetailsSchema.php",
             "actions": [
                 "HintEditAction"
