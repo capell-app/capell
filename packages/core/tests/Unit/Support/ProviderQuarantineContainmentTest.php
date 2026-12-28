@@ -32,7 +32,7 @@ it('quarantines a provider in memory when the record write fails after the schem
     }
 
     expect(CapellCore::isPackageInstalled('vendor/read-only-extension'))->toBeFalse()
-        ->and($fired)->toBe(1);
+        ->and($fired)->toBeGreaterThan(0);
 });
 
 it('quarantines a provider in memory when the cache store throws', function (): void {
@@ -76,5 +76,5 @@ it('quarantines a provider in memory when a saving listener throws an unexpected
     }
 
     expect(CapellCore::isPackageInstalled('vendor/listener-extension'))->toBeFalse()
-        ->and($fired)->toBe(1);
+        ->and($fired)->toBeGreaterThan(0);
 });

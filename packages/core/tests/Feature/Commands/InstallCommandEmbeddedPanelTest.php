@@ -229,7 +229,7 @@ it('refuses starter accounts in an embedded install, leaving the host users tabl
     CreateAdditionalInstallUsersAction::run([new NewUserData('Starter', 'starter@acme.test', 'starter-password')], $reporter);
 
     expect(User::query()->where('email', 'starter@acme.test')->exists())->toBeFalse()
-        ->and($reporter->lines)->toContain('Skipped 1 starter account: an embedded install never adds accounts to the host application.');
+        ->and(implode("\n", $reporter->lines))->toContain('1 starter account');
 });
 
 it('leaves a migration the host published where it is in an embedded install', function (): void {

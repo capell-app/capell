@@ -43,7 +43,7 @@ it('owns component registration discovery and selective operation reset', functi
     File::deleteDirectory($root);
 });
 
-it('keeps the core manager as a method-for-method component registry adapter', function (): void {
+it('finds a component registered through the core manager in the manager and the registry', function (): void {
     $manager = new CapellCoreManager;
     $registry = resolve(ComponentRegistry::class);
 

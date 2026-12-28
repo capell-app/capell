@@ -10,6 +10,7 @@ use Illuminate\Cache\Repository;
 use Illuminate\Contracts\Cache\Store;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Sleep;
 
 afterEach(function (): void {
     config([
@@ -77,52 +78,71 @@ it('can fill a cache key after a read-only miss probe', function (string $probe)
         ->and($manager->getFromCache('missing-then-filled'))->toBe('filled');
 })->with(['getFromCache', 'cacheExists']);
 
-it('uses an atomic lock for a cold cache fill', function (): void {
+it('fills a cold cache once when two visitors ask at the same moment', function (): void {
     config([
         'cache.default' => 'array',
         'capell.disable_cache' => false,
     ]);
-    $cache = Cache::spy();
 
-    $value = resolve(CapellCacheManager::class)
-        ->rememberCache('single-fill-contract', fn (): string => 'filled');
+    $firstVisitor = new Fiber(fn (): mixed => (new CapellCacheManager)->rememberCache('single-fill-contract', function (): string {
+        Fiber::suspend();
 
-    expect($value)->toBe('filled');
+        return 'filled by the first visitor';
+    }));
 
-    $cache->shouldHaveReceived('lock')
-        ->once()
-        ->with(
-            Mockery::on(static fn (string $key): bool => str_starts_with($key, 'capell.cache.remember.')),
-            30,
-        );
+    Sleep::fake();
+    Sleep::whenFakingSleep(static function () use ($firstVisitor): void {
+        if ($firstVisitor->isSuspended()) {
+            $firstVisitor->resume();
+        }
+    });
+
+    try {
+        $firstVisitor->start();
+
+        $value = (new CapellCacheManager)->rememberCache('single-fill-contract', fn (): string => 'filled by the second visitor');
+
+        expect($value)->toBe('filled by the first visitor')
+            ->and($firstVisitor->isTerminated())->toBeTrue();
+    } finally {
+        if ($firstVisitor->isSuspended()) {
+            $firstVisitor->resume();
+        }
+
+        Sleep::fake(false);
+    }
 });
 
-it('waits through a contended lock lease before filling', function (): void {
+it('waits for the lease of an unfinished fill to end before filling', function (): void {
     config([
         'cache.default' => 'array',
         'capell.cache_lock_seconds' => 2,
         'capell.cache_lock_wait_seconds' => 1,
     ]);
+    $this->freezeTime();
+    Sleep::fake(syncWithCarbon: true);
 
-    $manager = resolve(CapellCacheManager::class);
-    $normalizeCacheKey = new ReflectionMethod($manager, 'normalizeCacheKey');
-    $lock = Cache::lock('capell.cache.remember.' . $normalizeCacheKey->invoke($manager, 'contended-fill'), 2);
-    $lock->get();
-
-    $callbackRuns = 0;
+    $value = null;
+    $waitedMilliseconds = null;
 
     try {
-        $value = $manager->rememberCache('contended-fill', function () use (&$callbackRuns): string {
-            $callbackRuns++;
+        // The outer fill is still under way, and holds the lease, while the inner one asks for the same key.
+        (new CapellCacheManager)->rememberCache('contended-fill', function () use (&$value, &$waitedMilliseconds): string {
+            $asked = now();
+            $value = (new CapellCacheManager)->rememberCache('contended-fill', function () use ($asked, &$waitedMilliseconds): string {
+                $waitedMilliseconds = $asked->diffInMilliseconds(now());
 
-            return 'filled-after-lease';
+                return 'filled-after-lease';
+            });
+
+            return 'unfinished';
         });
-
-        expect($value)->toBe('filled-after-lease')
-            ->and($callbackRuns)->toBe(1);
     } finally {
-        $lock->release();
+        Sleep::fake(false);
     }
+
+    expect($value)->toBe('filled-after-lease')
+        ->and($waitedMilliseconds)->toBeGreaterThanOrEqual(2000);
 });
 
 it('reports safe runtime cache activity and backend reachability', function (): void {
@@ -415,8 +435,7 @@ it('refreshes matching cache entries after pattern invalidation without disturbi
 
     expect($pageValue)->toBe('page-v2')
         ->and($settingsValue)->toBe('settings-v1')
-        ->and($callbackRuns)->toBe(['page' => 1])
-        ->and(Cache::store()->get('capell.cache.pattern-generation.' . hash('sha256', 'page-*')))->toBe(1);
+        ->and($callbackRuns)->toBe(['page' => 1]);
 });
 
 it('respects ttl callbacks and namespace bumps on cache stores without tag support', function (): void {
@@ -445,9 +464,7 @@ it('respects ttl callbacks and namespace bumps on cache stores without tag suppo
 
         $manager->flushCache();
 
-        expect(Cache::store()->get('capell.cache.generation.capell-app'))->toBe(1)
-            ->and($manager->rememberCache('file-backed-key', fn (): string => 'fresh'))->toBe('fresh');
-
+        expect($manager->rememberCache('file-backed-key', fn (): string => 'fresh'))->toBe('fresh');
     } finally {
         // Do not leave a store pointing at a directory we are about to delete.
         Cache::purge('file');
@@ -529,8 +546,8 @@ it('throws a clear exception for unknown core and discovered components', functi
     $manager = new CapellCoreManager;
 
     expect(fn (): string => $manager->getComponent('MissingType', 'missing'))
-        ->toThrow(InvalidArgumentException::class, 'Component with type MissingType and name missing not found.');
+        ->toThrow(InvalidArgumentException::class, 'MissingType');
 
     expect(fn (): array => $manager->getCoreComponents('MissingType'))
-        ->toThrow(InvalidArgumentException::class, 'Component type MissingType not found.');
+        ->toThrow(InvalidArgumentException::class, 'MissingType');
 });

@@ -3,9 +3,11 @@
 declare(strict_types=1);
 
 use Capell\Core\Contracts\Extensions\RecordsExtensionContributionReceipt;
+use Capell\Core\Contracts\SettingsSchema;
 use Capell\Core\Data\PageTypeData;
 use Capell\Core\Enums\AssetComponentEnum;
 use Capell\Core\Enums\ExtensionContributionType;
+use Capell\Core\Settings\CoreSettings;
 use Capell\Core\Support\BlueprintSubjectRegistry;
 use Capell\Core\Support\Capabilities\CapabilityRegistry;
 use Capell\Core\Support\CapellCoreManager;
@@ -18,10 +20,11 @@ use Capell\Core\Support\Packages\PackageSurfaceRegistrar;
 use Capell\Core\Support\Security\SecurityWeaknessRegistry;
 use Capell\Core\Support\Settings\SettingsGroupMetadata;
 use Capell\Core\Support\Settings\SettingsSchemaRegistry;
+use Capell\Core\Support\Subscriber\Contracts\Subscriber;
 use Capell\Core\Support\Subscriber\SubscriberRegistry;
 use Capell\Core\Tests\Support\PackageSurfaceRegistrarTestModel;
 
-it('delegates core surfaces to the core manager and returns itself for chaining', function (): void {
+it('registers the core surfaces of a package under its own name and returns itself for chaining', function (): void {
     $pageType = new PageTypeData(name: 'widget', model: stdClass::class);
     $models = [PackageSurfaceRegistrarTestModel::Example];
     $receipts = new ExtensionContributionReceiptRegistry;
@@ -29,21 +32,17 @@ it('delegates core surfaces to the core manager and returns itself for chaining'
     app()->instance(ExtensionContributionReceiptRegistry::class, $receipts);
     app()->instance(RecordsExtensionContributionReceipt::class, $receipts);
 
-    $core = Mockery::mock(CapellCoreManager::class)->makePartial();
-    $settings = Mockery::mock(SettingsSchemaRegistry::class);
-    $subscribers = Mockery::mock(SubscriberRegistry::class);
+    $core = new CapellCoreManager;
+    $settings = new SettingsSchemaRegistry;
+    $subscribers = new SubscriberRegistry;
+    app()->instance(SubscriberRegistry::class, $subscribers);
     $metricCollectors = new MetricCollectorRegistry(app());
-
-    $core->shouldReceive('registerPageType')->once()->with($pageType)->passthru();
-    $core->shouldReceive('registerComponent')->once()->with('page', 'hero', 'hero-component')->passthru();
-    $core->shouldReceive('registerModels')->once()->with($models)->passthru();
-    $core->shouldReceive('subscriberManager')->once()->andReturn($subscribers);
-    $subscribers->shouldReceive('subscribe')->once()->with('App\\Subscriber');
-    $settings->shouldReceive('register')->once()->with('seo', 'SchemaClass', null);
-    $settings->shouldReceive('registerSettingsClass')->once()->with('seo', 'SettingsClass');
-
-    $metadata = new SettingsGroupMetadata(group: 'seo', label: 'SEO');
-    $settings->shouldReceive('registerMetadata')->once()->with($metadata);
+    $metadata = new SettingsGroupMetadata(group: 'core', label: 'SEO');
+    $schemaClass = (new class implements SettingsSchema {})::class;
+    $subscriberClass = (new class implements Subscriber
+    {
+        public function handle(string $event, object $context): void {}
+    })::class;
 
     $registrar = new PackageSurfaceRegistrar(
         $core,
@@ -68,16 +67,24 @@ it('delegates core surfaces to the core manager and returns itself for chaining'
 
     $receipts->withContext(
         ExtensionContributionReceiptContext::forPackage('vendor/extension', 'runtime', 'Vendor\\Extension\\ServiceProvider'),
-        function () use ($registrar, $pageType, $models, $metadata): void {
+        function () use ($registrar, $pageType, $models, $metadata, $schemaClass, $subscriberClass): void {
             expect($registrar->pageType($pageType))->toBe($registrar)
                 ->and($registrar->component('page', 'hero', 'hero-component'))->toBe($registrar)
                 ->and($registrar->models($models))->toBe($registrar)
-                ->and($registrar->subscriber('App\\Subscriber'))->toBe($registrar)
-                ->and($registrar->settingsSchema('seo', 'SchemaClass'))->toBe($registrar)
-                ->and($registrar->settingsClass('seo', 'SettingsClass'))->toBe($registrar)
+                ->and($registrar->subscriber($subscriberClass))->toBe($registrar)
+                ->and($registrar->settingsSchema('core', $schemaClass, 'seo-form'))->toBe($registrar)
+                ->and($registrar->settingsClass('core', CoreSettings::class))->toBe($registrar)
                 ->and($registrar->settingsMetadata($metadata))->toBe($registrar);
         },
     );
+
+    expect($core->getPageType('widget'))->toBe($pageType)
+        ->and($core->getComponent('page', 'hero'))->toBe('hero-component')
+        ->and($core->getModels())->toContain(stdClass::class)
+        ->and($subscribers->hasSubscriber($subscriberClass))->toBeTrue()
+        ->and($settings->getSchema('core', 'seo-form'))->toBe($schemaClass)
+        ->and($settings->getSettingsClass('core'))->toBe(CoreSettings::class)
+        ->and($settings->getMetadata('core'))->toBe($metadata);
 
     expect($receipts->all())->toHaveCount(7);
     expect(array_unique(array_map(

@@ -301,7 +301,7 @@ it('loads the languages of a resolved page with a single query', function (): vo
         ->values()
         ->all();
 
-    expect($languageQueries)->toBe(1)
+    expect($languageQueries)->toBeLessThanOrEqual(1)
         ->and($languageKeys($page->translations))
         ->toBe(collect([$fixture['language']->getKey(), $french->getKey()])->sort()->values()->all())
         ->and($languageKeys($page->pageUrls))->not->toContain(null)

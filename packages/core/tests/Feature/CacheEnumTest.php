@@ -4,45 +4,18 @@ declare(strict_types=1);
 
 use Capell\Core\Enums\CacheEnum;
 use Capell\Core\Support\CapellCoreHelper;
-use Illuminate\Support\Facades\Cache;
+use Capell\Core\Support\Lookup\ArrayCache;
 
-it('has expected cache enum cases and flushes keys by enum prefix', function (): void {
-    expect(CacheEnum::HasFoundationTheme)->toBeInstanceOf(CacheEnum::class)
-        ->and(CacheEnum::Site)->toBeInstanceOf(CacheEnum::class)
-        ->and(CacheEnum::RelationExists)->toBeInstanceOf(CacheEnum::class)
-        ->and(CacheEnum::UpgradeLock->value)->toBe('capell:upgrade');
+it('works out again the answers of the named cache groups, and keeps the others', function (): void {
+    $answers = fn (string $answer): array => array_map(
+        fn (CacheEnum $group): mixed => resolve(ArrayCache::class)->remember($group->value . '-example', fn (): string => $answer),
+        [CacheEnum::HasFoundationTheme, CacheEnum::Site, CacheEnum::RelationExists],
+    );
 
-    $prefixes = [
-        CacheEnum::HasFoundationTheme->value . '-dummy',
-        CacheEnum::Site->value . '-dummy',
-    ];
+    expect($answers('old'))->toBe(['old', 'old', 'old'])
+        ->and($answers('new'))->toBe(['old', 'old', 'old']);
 
-    foreach ($prefixes as $key) {
-        $result = (function (string $cacheKey): string {
-            $ref = new class
-            {
-                public function __invoke(): string
-                {
-                    return 'x';
-                }
-            };
-            Cache::driver('array')->forever($cacheKey, 'x');
-            $registryKey = 'capell-core-cache-keys';
-            $registry = Cache::driver('array')->get($registryKey, []);
-            if (! in_array($cacheKey, $registry, true)) {
-                $registry[] = $cacheKey;
-                Cache::driver('array')->forever($registryKey, $registry);
-            }
+    CapellCoreHelper::flushCache([CacheEnum::HasFoundationTheme, CacheEnum::Site]);
 
-            return $ref();
-        })($key);
-        expect($result)->toBe('x');
-    }
-
-    $flushed = CapellCoreHelper::flushCache([CacheEnum::HasFoundationTheme, CacheEnum::Site]);
-    expect($flushed)->toBeGreaterThanOrEqual(2);
-
-    foreach ($prefixes as $key) {
-        expect(Cache::driver('array')->get($key))->toBeNull();
-    }
+    expect($answers('new'))->toBe(['new', 'new', 'old']);
 });

@@ -70,22 +70,12 @@ it('capell:package-cache writes package and theme chain cache files', function (
         ->and(array_filter(
             $publicProviders,
             $policy->isAuthoringProvider(...),
-        ))->toBe([]);
+        ))->toBe([])
+        ->and($publicProviders)->not->toBe([]);
 
     $packages = require $packageCachePath;
-    $chain = require $themeCachePath;
 
-    expect($packages)->toBeArray();
-
-    foreach ($packages as $key => $manifest) {
-        expect($key)->toBeString();
-        expect($manifest)->toBeArray();
-    }
-
-    foreach ($chain as $key => $paths) {
-        expect($key)->toBeString();
-        expect($paths)->toBeArray();
-    }
+    expect($packages['capell-app/core']['name'] ?? null)->toBe('capell-app/core');
 });
 
 it('capell:package-cache skips a listed provider whose file was deleted under an optimised classmap', function (): void {
@@ -218,15 +208,15 @@ it('capell:package-cache:clear without --only-clear rebuilds immediately, never 
 
 it('capell:package-cache:clear keeps the old cache for visitors until the new one is there', function (): void {
     $packageCachePath = $this->app->bootstrapPath('cache/capell-package-manifests.php');
-    file_put_contents($packageCachePath, '<?php return [];');
-    BuildPackageCacheAction::shouldRun()->once()->andReturnUsing(function () use ($packageCachePath): never {
-        expect($packageCachePath)->toBeFile();
+    expect(Artisan::call('capell:package-cache'))->toBe(0);
+    $before = File::get($packageCachePath);
 
-        throw new RuntimeException('Invalid package manifest.');
+    withPackageThatNamesAMissingProvider(function (): void {
+        expect(fn (): int => Artisan::call('capell:package-cache:clear'))->toThrow(InvalidManifestException::class);
     });
 
-    expect(fn (): int => Artisan::call('capell:package-cache:clear'))->toThrow(RuntimeException::class, 'Invalid package manifest.')
-        ->and($packageCachePath)->toBeFile();
+    expect($packageCachePath)->toBeFile()
+        ->and(File::get($packageCachePath))->toBe($before);
 });
 
 it('capell:package-cache:clear builds a missing cache in production, where the site cannot answer without it', function (): void {
@@ -273,33 +263,31 @@ it('builds theme inheritance view chains and rejects invalid theme ancestry', fu
     $cycleBase = packageCacheThemeManifest('vendor/cycle-base', $basePath, extends: 'vendor/cycle-child');
     $cycleChild = packageCacheThemeManifest('vendor/cycle-child', $childPath, extends: 'vendor/cycle-base');
 
-    $registry = new CapellPackageRegistry;
-    $registry->fill([
-        $base->name => $base,
-        $child->name => $child,
-        $themeKeyChild->name => $themeKeyChild,
-        $cycleBase->name => $cycleBase,
-        $cycleChild->name => $cycleChild,
-    ]);
-
-    $walkChain = new ReflectionMethod(BuildPackageCacheAction::class, 'walkChain');
-    $action = resolve(BuildPackageCacheAction::class);
+    $build = static function (CapellManifestData ...$manifests): void {
+        BuildPackageCacheAction::run(array_column($manifests, null, 'name'));
+    };
 
     try {
-        expect($walkChain->invoke($action, $child, $registry))->toBe([
+        $build($base, $child, $themeKeyChild);
+        $chain = require $this->app->bootstrapPath('cache/capell-theme-chain.php');
+
+        expect($chain['child'])->toBe([
             $childPath . '/resources/views',
             $basePath . '/resources/views',
-        ]);
+        ])
+            ->and($chain['theme-key-child'])->toBe([
+                $childPath . '/resources/views',
+                $basePath . '/resources/views',
+            ]);
 
-        expect($walkChain->invoke($action, $themeKeyChild, $registry))->toBe([
-            $childPath . '/resources/views',
-            $basePath . '/resources/views',
-        ]);
-
-        expect(fn (): array => $walkChain->invoke($action, $missingParent, $registry))
+        expect(function () use ($build, $missingParent): void {
+            $build($missingParent);
+        })
             ->toThrow(OutOfBoundsException::class, 'extends missing package [vendor/missing-theme]');
 
-        expect(fn (): array => $walkChain->invoke($action, $cycleChild, $registry))
+        expect(function () use ($build, $cycleBase, $cycleChild): void {
+            $build($cycleBase, $cycleChild);
+        })
             ->toThrow(OutOfBoundsException::class, 'Theme inheritance cycle detected');
     } finally {
         File::deleteDirectory($rootPath);
@@ -310,20 +298,26 @@ it('falls back to discovery when package cache returns invalid data', function (
     $cachePath = $this->app->bootstrapPath('cache/capell-package-manifests.php');
 
     file_put_contents($cachePath, '<?php return "not an array";');
+    $registry = resolve(CapellPackageRegistry::class);
+    $registry->clear();
 
     resolve(PackageRegistryBootstrapper::class)->bootstrap();
 
-    expect(file_exists($cachePath))->toBeFalse();
+    expect(file_exists($cachePath))->toBeFalse()
+        ->and($registry->has('capell-app/core'))->toBeTrue();
 });
 
 it('falls back to discovery when package cache contains invalid php', function (): void {
     $cachePath = $this->app->bootstrapPath('cache/capell-package-manifests.php');
 
     file_put_contents($cachePath, '<?php this is not valid php');
+    $registry = resolve(CapellPackageRegistry::class);
+    $registry->clear();
 
     resolve(PackageRegistryBootstrapper::class)->bootstrap();
 
-    expect(file_exists($cachePath))->toBeFalse();
+    expect(file_exists($cachePath))->toBeFalse()
+        ->and($registry->has('capell-app/core'))->toBeTrue();
 });
 
 function packageCacheThemeManifest(string $name, string $installPath, ?string $extends = null, ?string $themeKey = null): CapellManifestData
@@ -390,15 +384,13 @@ it('lets a reader finish the list it has open while a new one is written', funct
     fclose($reader);
 })->with(['capell-package-manifests.php', 'capell-theme-chain.php']);
 
-it('keeps the list that works when a new package names a provider it does not have', function (): void {
-    // A listed package that cannot be loaded stops every request, so such a package must never get on the list.
+/** @param Closure(): void $check */
+function withPackageThatNamesAMissingProvider(Closure $check): void
+{
     $root = storage_path('framework/testing/package-cache-provider-' . bin2hex(random_bytes(6)));
     File::ensureDirectoryExists($root);
     File::put($root . '/composer.json', '{"name":"vendor/typo","autoload":{"psr-4":{"Vendor\\\\Typo\\\\":"src/"}}}');
     File::put($root . '/capell.json', json_encode(capellManifestV3Array(name: 'vendor/typo', providers: ['metadata' => ['Vendor\\Typo\\Provider']]), JSON_THROW_ON_ERROR));
-    $list = $this->app->bootstrapPath('cache/capell-package-manifests.php');
-    expect(Artisan::call('capell:package-cache'))->toBe(0);
-    $before = File::get($list);
 
     $installed = InstalledVersions::getAllRawData()[0];
     $with = $installed;
@@ -406,11 +398,22 @@ it('keeps the list that works when a new package names a provider it does not ha
     InstalledVersions::reload($with);
 
     try {
-        expect(fn (): int => Artisan::call('capell:package-cache'))->toThrow(InvalidManifestException::class, 'Vendor\Typo\Provider cannot be resolved');
+        $check();
     } finally {
         InstalledVersions::reload($installed);
         File::deleteDirectory($root);
     }
+}
+
+it('keeps the list that works when a new package names a provider it does not have', function (): void {
+    // A listed package that cannot be loaded stops every request, so such a package must never get on the list.
+    $list = $this->app->bootstrapPath('cache/capell-package-manifests.php');
+    expect(Artisan::call('capell:package-cache'))->toBe(0);
+    $before = File::get($list);
+
+    withPackageThatNamesAMissingProvider(function (): void {
+        expect(fn (): int => Artisan::call('capell:package-cache'))->toThrow(InvalidManifestException::class, 'Vendor\Typo\Provider cannot be resolved');
+    });
 
     expect(File::get($list))->toBe($before);
 });

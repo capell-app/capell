@@ -17,8 +17,7 @@ it('validates a complete manifest and produces stable canonical bytes', function
     $reorderedCanonical = CanonicalizeProjectBuildManifestAction::run($reorderedManifest);
 
     expect($canonical)->toBe($reorderedCanonical)
-        ->and(json_decode($canonical, true, 512, JSON_THROW_ON_ERROR))->toBeArray()
-        ->and(hash('sha256', $canonical))->toHaveLength(64);
+        ->and(json_decode($canonical, true, 512, JSON_THROW_ON_ERROR))->toEqual(ProjectBuildManifestFixture::payload());
 });
 
 it('accepts schema-compatible RFC 3339 timestamp forms', function (string $createdAt): void {

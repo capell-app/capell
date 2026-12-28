@@ -120,7 +120,7 @@ it('reports malformed JSON before validating fields without creating a site', fu
         $command = $this->artisan('capell:site-spec-import', ['spec' => $path]);
         assert($command instanceof PendingCommand);
         $command->expectsOutputToContain('invalid JSON')
-            ->doesntExpectOutput('do-not-print')
+            ->doesntExpectOutputToContain('do-not-print')
             ->assertExitCode(Command::FAILURE)
             ->run();
         expect(Site::query()->count())->toBe($siteCount);

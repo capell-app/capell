@@ -28,6 +28,6 @@ it('returns plugin list with none installed', function (): void {
         ->values();
 
     expect($plugins)
-        ->toBeInstanceOf(Collection::class)
+        ->toBeInstanceOf(Collection::class)->not->toBeEmpty()
         ->and($nonTrustedPlugins->all())->toBe([]);
 });

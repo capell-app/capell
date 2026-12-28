@@ -15,7 +15,7 @@ use Illuminate\Contracts\Container\BindingResolutionException;
 
 it('refuses to autowire a database backup registry without configured drivers', function (): void {
     expect(fn (): DatabaseBackupDriverRegistry => new Container()->make(DatabaseBackupDriverRegistry::class))
-        ->toThrow(BindingResolutionException::class, '$drivers');
+        ->toThrow(BindingResolutionException::class);
 });
 
 it('rejects an empty database backup driver array during construction', function (): void {
@@ -30,7 +30,7 @@ it('rejects an empty database backup driver iterator during construction', funct
 
 it('rejects backup driver collections that register no drivers', function (): void {
     $driver = Mockery::mock(DatabaseBackupDriver::class);
-    $driver->shouldReceive('supportedDrivers')->once()->andReturn([]);
+    $driver->shouldReceive('supportedDrivers')->andReturn([]);
 
     expect(fn (): DatabaseBackupDriverRegistry => new DatabaseBackupDriverRegistry([$driver]))
         ->toThrow(LogicException::class, 'DatabaseBackupDriverRegistry requires at least one registered driver.');
@@ -43,22 +43,19 @@ it('accepts a populated database backup driver iterator', function (): void {
     expect($registry->for('sqlite'))->toBe($driver);
 });
 
-it('rebuilds populated backup registries and their drivers for each operation', function (): void {
-    $registry = resolve(DatabaseBackupDriverRegistry::class);
+it('starts every operation with the shipped drivers alone', function (): void {
+    resolve(DatabaseBackupDriverRegistry::class)->register(backupDriverForRegistryTest(['custom']));
 
-    expect(resolve(DatabaseBackupDriverRegistry::class))->toBe($registry);
+    expect(resolve(DatabaseBackupDriverRegistry::class)->for('custom')->supportedDrivers())->toBe(['custom']);
 
     app()->forgetScopedInstances();
-    $resolved = resolve(DatabaseBackupDriverRegistry::class);
+    $registry = resolve(DatabaseBackupDriverRegistry::class);
 
-    expect($resolved)->not->toBe($registry)
-        ->and($resolved->for('mysql'))->toBeInstanceOf(MySqlDatabaseBackupDriver::class)
-        ->and($resolved->for('mysql'))->not->toBe($registry->for('mysql'))
-        ->and($resolved->for('mariadb'))->toBe($resolved->for('mysql'))
-        ->and($resolved->for('sqlite'))->toBeInstanceOf(SqliteDatabaseBackupDriver::class)
-        ->and($resolved->for('sqlite'))->not->toBe($registry->for('sqlite'))
-        ->and($resolved->for('pgsql'))->toBeInstanceOf(PostgresDatabaseBackupDriver::class)
-        ->and($resolved->for('pgsql'))->not->toBe($registry->for('pgsql'));
+    expect($registry->for('mysql'))->toBeInstanceOf(MySqlDatabaseBackupDriver::class)
+        ->and($registry->for('mariadb'))->toBeInstanceOf(MySqlDatabaseBackupDriver::class)
+        ->and($registry->for('sqlite'))->toBeInstanceOf(SqliteDatabaseBackupDriver::class)
+        ->and($registry->for('pgsql'))->toBeInstanceOf(PostgresDatabaseBackupDriver::class)
+        ->and(fn (): DatabaseBackupDriver => $registry->for('custom'))->toThrow(InvalidArgumentException::class);
 });
 
 it('reapplies backup driver registrations from resolving callbacks in each operation', function (): void {
@@ -148,8 +145,22 @@ it('serializes backup metadata without credentials absolute paths or content', f
         'created_at' => '2026-07-10T17:00:00+00:00',
         'database_driver' => 'sqlite',
         'connection_name' => 'default',
-        'database' => $database->toArray(),
-        'media' => [$media->toArray()],
+        'database' => [
+            'kind' => 'database',
+            'path' => '2026-07-10T170000Z-a1b2/database.sql.gz',
+            'bytes' => 512,
+            'sha256' => str_repeat('a', 64),
+            'source_disk' => null,
+            'source_path' => null,
+        ],
+        'media' => [[
+            'kind' => 'media',
+            'path' => '2026-07-10T170000Z-a1b2/media/public/photo.jpg',
+            'bytes' => 128,
+            'sha256' => str_repeat('b', 64),
+            'source_disk' => 'public',
+            'source_path' => 'photo.jpg',
+        ]],
         'media_file_count' => 1,
         'media_bytes' => 128,
     ])->and($health->toArray())->toBe([

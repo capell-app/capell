@@ -123,16 +123,19 @@ it('registers commands declared by an installed runtime activation hook', functi
 });
 
 it('leaves late provider declarations for normal startup when the console application is not built', function (): void {
-    $kernel = Artisan::getFacadeRoot();
-    $application = new ReflectionProperty(ConsoleKernel::class, 'artisan');
-    expect($application->getValue($kernel))->toBeNull();
+    resolve(ConsoleKernelContract::class);
+    $consoleStarts = 0;
+    ConsoleApplication::starting(function () use (&$consoleStarts): void {
+        $consoleStarts++;
+    });
 
     RegisterProviderCommandsInCurrentProcessAction::run(function (): void {
         app()->register(LateInstallTestProvider::class);
     });
 
-    expect($application->getValue($kernel))->toBeNull()
-        ->and(Artisan::call('test:late-package-install'))->toBe(0);
+    expect($consoleStarts)->toBe(0)
+        ->and(Artisan::call('test:late-package-install'))->toBe(0)
+        ->and($consoleStarts)->toBe(1);
 });
 
 it('does not resolve the console kernel when loading providers that declare no commands', function (): void {

@@ -234,12 +234,11 @@ it('announces a fully passing doctor run and stays silent when a check fails', f
 });
 
 it('fails when required table is missing', function (): void {
-    Schema::shouldReceive('hasTable')
-        ->andReturnUsing(static fn (string $table): bool => $table !== 'sites')
-        ->byDefault();
-    Schema::shouldReceive('hasColumn')->andReturnTrue()->byDefault();
+    seedHealthyDoctorInstall();
+    config()->set('capell.database.external_tables.snapshots', 'snapshots_never_created');
 
     artisanCommand('capell:doctor')
+        ->expectsOutputToContain('snapshots_never_created')
         ->assertExitCode(Command::FAILURE);
 });
 
@@ -340,7 +339,7 @@ it('reports configured storage disks that cannot be opened', function (): void {
     expect($report->passed())->toBeFalse()
         ->and($check?->passed)->toBeFalse()
         ->and($check?->message)->toContain('broken-doctor-disk')
-        ->and($check?->remediation)->toBe('Check storage configuration and filesystem permissions.');
+        ->and($check?->remediation)->toContain('filesystem permissions');
 });
 
 it('reports manifest v3 contract checks', function (): void {
@@ -363,8 +362,8 @@ it('surfaces manifest contract errors from the extension audit action', function
 
     expect($report->passed())->toBeFalse()
         ->and($check?->passed)->toBeFalse()
-        ->and($check?->message)->toBe('1 manifest contract error(s).')
-        ->and($check?->remediation)->toBe('Run php artisan capell:extension-audit.');
+        ->and($check?->message)->toContain('1 manifest contract error')
+        ->and($check?->remediation)->toContain('php artisan capell:extension-audit');
 });
 
 it('reports when no Capell packages are marked installed', function (): void {
@@ -400,7 +399,7 @@ it('requires generated frontend tailwind css when a generator is registered', fu
     $check = $report->checks->firstWhere('label', 'Generated frontend Tailwind CSS');
 
     expect($check?->remediation)
-        ->toBe('Run php artisan capell:frontend-after-install --apply to generate the stylesheet and run the Vite build. Generated CSS is not kept in Git, so run this on every deploy.');
+        ->toContain('php artisan capell:frontend-after-install --apply');
 
     artisanCommand('capell:doctor')
         ->expectsOutputToContain('No generated Capell frontend CSS file was found.')
@@ -722,7 +721,7 @@ it('reports invalid package doctor output without hiding the rest of the install
 
     expect($report->passed())->toBeFalse()
         ->and($checks->get('Package doctor: capell:test-invalid-json-doctor')?->passed)->toBeFalse()
-        ->and($checks->get('Package doctor: capell:test-invalid-json-doctor')?->message)->not->toBe('')
+        ->and($checks->get('Package doctor: capell:test-invalid-json-doctor')?->message)->not->toBeEmpty()
         ->and($checks->get('Package doctor: capell:test-invalid-shape-doctor')?->message)->toBe('Package doctor did not return a valid JSON check report.')
         ->and($checks->get('Package doctor: capell:test-throwing-doctor')?->message)->toBe('Package doctor exploded.');
 });

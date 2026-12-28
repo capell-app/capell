@@ -111,11 +111,11 @@ it('keeps every remediation outcome within the declared outcome column length', 
 });
 
 it('keeps single-node remediation unchanged and writes nothing to the node registry', function (): void {
+    useSharedNodeCache();
     config(['capell.multi_node' => false]);
     $this->directories[] = nodeEnvironment("APP_DEBUG=true\n");
     $finding = SecurityWeaknessFinding::factory()->create();
     SecurityRemediationApproval::factory()->create();
-    $cache = Cache::spy();
 
     $batch = new ApplyApprovedSecurityRemediationsAction(debugRemediationRegistry())->handle('tester', multiNodeScanId());
 
@@ -124,10 +124,8 @@ it('keeps single-node remediation unchanged and writes nothing to the node regis
         ->and($run->outcome)->toBe(SecurityRemediationOutcome::Applied)
         ->and($run->expected_nodes)->toBeNull()
         ->and($run->acknowledged_nodes)->toBeNull()
-        ->and($finding->refresh()->status)->toBe(SecurityFindingStatus::Remediated);
-    $cache->shouldNotHaveReceived('store');
-    $cache->shouldNotHaveReceived('put');
-    $cache->shouldNotHaveReceived('forever');
+        ->and($finding->refresh()->status)->toBe(SecurityFindingStatus::Remediated)
+        ->and(Cache::has('capell:security:nodes'))->toBeFalse();
 });
 
 it('refuses a node-local cache store before changing any setting', function (string $driver): void {

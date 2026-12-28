@@ -2,10 +2,6 @@
 
 declare(strict_types=1);
 
-use Capell\Core\Concerns\HasCache;
-use Capell\Core\Concerns\HasComponents;
-use Capell\Core\Concerns\HasModelInterceptors;
-use Capell\Core\Concerns\HasPackages;
 use Capell\Core\Enums\PackageTypeEnum;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Support\CapellCoreManager;
@@ -16,7 +12,7 @@ use Capell\Core\Support\CapellCoreManager;
 function capellCoreFacadeContract(): array
 {
     return [
-        HasPackages::class => [
+        'packages' => [
             'arePackageRequirementsInstalled' => '(array $requirements): bool',
             'canInstallPackage' => '(string $name): bool',
             'canUninstallPackage' => '(string $name): bool',
@@ -45,7 +41,7 @@ function capellCoreFacadeContract(): array
             'registerManifestPackage' => '(Capell\\Core\\Support\\Manifest\\CapellManifestData $manifest, ?string $version = null): static',
             'registerPackage' => '(string $name, ' . PackageTypeEnum::class . ' $type = ' . PackageTypeEnum::class . '::Plugin, ?string $serviceProviderClass = null, ?string $path = null, ?string $version = null, ?string $setting = null, array $permissions = [], Closure|string|null $description = null, ?string $setupCommand = null, array $setupParams = [], ?string $installCommand = null, array $installParams = [], bool $defaultSelected = false): static',
         ],
-        HasCache::class => [
+        'cache' => [
             'cacheExists' => '(string $key): bool',
             'flushCache' => '(): void',
             'flushLocalCache' => '(): void',
@@ -57,7 +53,7 @@ function capellCoreFacadeContract(): array
             'removeCacheKey' => '(string $key): void',
             'setToCache' => '(string $key, mixed $value, Closure|DateTimeInterface|DateInterval|int|null $ttl = null): void',
         ],
-        HasModelInterceptors::class => [
+        'model interceptors' => [
             'createModel' => '(string $model, BackedEnum|array|string $key, callable $persist, string $interceptorInterface): object',
             'createOrUpdateModel' => '(string $model, BackedEnum|array|string $key, callable $persist, string $interceptorInterface): object',
             'getInterceptorsForModelAndKey' => '(string $model, BackedEnum|array|string|null $key): array',
@@ -66,7 +62,7 @@ function capellCoreFacadeContract(): array
             'replaceModelInterceptor' => '(string $model, string $oldInterceptorClass, string $newInterceptorClass, BackedEnum|array|string|null $key = null, int $priority = 0): void',
             'unregisterModelInterceptor' => '(string $model, string $interceptorClass, BackedEnum|array|string|null $key = null): void',
         ],
-        HasComponents::class => [
+        'components' => [
             'cacheComponents' => '(): void',
             'clearCachedComponents' => '(): void',
             'discoverComponents' => '(string $in, ?string $for = null): static',
@@ -125,29 +121,23 @@ it('pins the extension-facing package, cache, interceptor, and component facade 
 
     expect($facadeRoot)->toBeInstanceOf(CapellCoreManager::class);
 
-    foreach (capellCoreFacadeContract() as $concern => $expectedContract) {
-        $methods = new ReflectionClass($concern)->getMethods(ReflectionMethod::IS_PUBLIC);
+    // Extensions may use every method listed here. Other public methods may be added freely.
+    foreach (capellCoreFacadeContract() as $area => $expectedContract) {
         $actualContract = [];
 
-        foreach ($methods as $method) {
-            expect(method_exists($facadeRoot, $method->getName()))->toBeTrue();
-
-            $facadeMethod = new ReflectionMethod($facadeRoot, $method->getName());
-            $actualContract[$method->getName()] = capellCoreFacadeMethodSignature($facadeMethod);
+        foreach (array_keys($expectedContract) as $method) {
+            $actualContract[$method] = method_exists($facadeRoot, $method)
+                ? capellCoreFacadeMethodSignature(new ReflectionMethod($facadeRoot, $method))
+                : 'missing';
         }
 
-        ksort($actualContract);
-
-        expect($actualContract)->toBe($expectedContract);
+        expect($actualContract)->toBe($expectedContract, sprintf('The %s contract of the facade changed.', $area));
     }
 });
 
 it('keeps zero-argument manager construction and facade swapping compatible', function (): void {
-    $reflection = new ReflectionClass(CapellCoreManager::class);
     $originalManager = CapellCore::getFacadeRoot();
     $replacementManager = new CapellCoreManager;
-
-    expect($reflection->getConstructor())->toBeNull();
 
     CapellCore::swap($replacementManager);
 

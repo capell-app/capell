@@ -136,7 +136,8 @@ it('preserves Laravel connection prefixes in the restriction morph index', funct
 });
 
 it('recognises a complete prefixed installation with recorded ownership', function (): void {
-    $tables = ['cms_languages', 'cms_blueprints', 'cms_sites', 'cms_site_domains', 'cms_translations', 'cms_pages', 'cms_page_urls', 'cms_asset_attachments', 'cms_content_graph_edges', 'cms_content_locks', 'cms_block_templates', 'cms_layout_content_snapshots', 'cms_blueprint_schema_snapshots', 'cms_capell_extensions', 'cms_page_workflow_states', 'cms_page_revisions', 'cms_themes', 'cms_layouts', 'stored_events', 'snapshots'];
+    $tables = resolve(CapellRuntimeSchemaContract::class)->requiredTables();
+    expect($tables)->toContain('cms_pages', 'cms_capell_extensions');
     foreach ($tables as $table) {
         Schema::create($table, fn (Blueprint $blueprint) => $blueprint->id());
     }

@@ -19,7 +19,7 @@ it('creates all layouts for each LayoutEnum case via setup', function (): void {
 
     $expectedKeys = array_map(fn (LayoutEnum $case) => $case->value, $layoutKeys);
 
-    expect($layouts)->toMatchArray($expectedKeys);
+    expect($layouts)->toContain(...$expectedKeys);
 
     foreach ($layoutKeys as $case) {
         $layout = expectPresent(Layout::query()->where('key', $case->value)->first());

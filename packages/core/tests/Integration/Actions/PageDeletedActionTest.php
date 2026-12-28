@@ -5,23 +5,20 @@ declare(strict_types=1);
 use Capell\Core\Actions\PageDeletedAction;
 use Capell\Core\Enums\CacheEnum;
 use Capell\Core\Events\PageDeleted;
-use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
-use Illuminate\Support\Facades\Cache;
+use Capell\Core\Support\Lookup\ArrayCache;
 use Illuminate\Support\Facades\Event;
 
-it('perform-builder side effects on page deletion', function (): void {
-    $site = Site::factory()->createOne();
-    Language::factory()->createOne();
-    $page = Page::factory()->createOne(['site_id' => $site->id]);
-
-    Cache::driver('array')->forever(CacheEnum::RelationExists->value . '-' . Page::class . '-' . $page->id . '-translations', true);
+it('forgets what was remembered about the relations of a page once it is deleted', function (): void {
+    $page = Page::factory()->createOne();
+    $key = CacheEnum::relationExistsKey($page, 'translations');
+    $cache = resolve(ArrayCache::class);
+    $cache->remember($key, static fn (): bool => true, asBool: true);
 
     PageDeletedAction::run($page);
 
-    $registry = Cache::driver('array')->get('capell-core-cache-keys', []);
-    expect($registry)->not()->toContain(CacheEnum::RelationExists->value . '-' . Page::class . '-' . $page->id . '-translations');
+    expect($cache->remember($key, static fn (): bool => false, asBool: true))->toBeFalse();
 });
 
 it('dispatches PageDeleted with form data', function (): void {

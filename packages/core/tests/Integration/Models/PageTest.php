@@ -35,11 +35,10 @@ it('returns false if blueprint key is not error', function (): void {
 });
 
 it('keeps type as a compatibility alias for the blueprint relationship', function (): void {
-    $page = new Page;
-    $relation = $page->type();
+    $page = Page::factory()->createOne();
 
-    expect($relation->getRelated())->toBeInstanceOf(Blueprint::class)
-        ->and($relation->getForeignKeyName())->toBe('blueprint_id');
+    expect($page->type()->first()?->getKey())->toBe($page->blueprint_id)
+        ->and(Page::query()->with('type')->whereKey($page->id)->sole()->getRelation('type')?->is($page->blueprint))->toBeTrue();
 });
 
 it('creates AssetAttachment via factory and resolves HasAssets relations', function (): void {
@@ -86,16 +85,17 @@ it('scopeWithAssets returns pages that have assets and eager-loads asset morph',
     // Act: query using the HasAssets scope
     $pages = Page::query()->withAssets()->get();
 
-    // Assert: the page with assets is included; the one without is not required to be included
-    expect($pages->pluck('id'))->toContain($withAssets->id);
+    // Assert: only the page with assets is included
+    expect($pages->modelKeys())->toBe([$withAssets->id]);
 
     // And the asset relation is eager-loaded with morph-to asset resolved
     /** @var Page $loaded */
-    $loaded = expectPresent($pages->firstWhere('id', $withAssets->id));
-    $loaded->load('assets.asset');
+    $loaded = expectPresent($pages->first());
+    expect($loaded->relationLoaded('assets'))->toBeTrue();
 
     $firstRelation = expectPresent($loaded->assets->first());
     expect($firstRelation)->toBeInstanceOf(AssetAttachment::class)
+        ->and($firstRelation->relationLoaded('asset'))->toBeTrue()
         ->and($firstRelation->asset)->toBeInstanceOf(Page::class);
 });
 
