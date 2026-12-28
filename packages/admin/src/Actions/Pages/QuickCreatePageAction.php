@@ -13,7 +13,7 @@ use Capell\Core\Actions\PageSavedAction;
 use Capell\Core\Contracts\Actionable;
 use Capell\Core\Exceptions\PageUrlCollisionException;
 use Capell\Core\Models\Page;
-use Illuminate\Support\Facades\DB;
+use Capell\Core\Support\PageTree\PageTreeLock;
 use Illuminate\Validation\ValidationException;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
@@ -64,7 +64,7 @@ final class QuickCreatePageAction implements Actionable
         $payload = [...$attributes, 'translations' => $translations];
 
         try {
-            return DB::transaction(function () use ($payload): Page {
+            return PageTreeLock::run((new Page)->getConnection(), static function () use ($payload): Page {
                 $page = CreatePageAction::run($payload);
 
                 PageSavedAction::run($page, $payload);

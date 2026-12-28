@@ -249,6 +249,20 @@ it('does not create a second page at an address that is already taken', function
     expect(Page::query()->where('site_id', $site->id)->where('name', 'About')->count())->toBe(1);
 });
 
+it('starts a new page in the main language of its site, whichever language the site got first', function (): void {
+    $english = Language::factory()->english()->createOne(['default' => true]);
+    $french = Language::factory()->french()->createOne(['default' => false]);
+    Blueprint::factory()->page()->default()->createOne();
+    Site::factory()->language($french)->withTranslations([$english, $french])->createOne(['default' => true]);
+    Layout::factory()->default()->createOne();
+
+    Livewire::test(ListPages::class)
+        ->callAction('create', ['name' => 'About'])
+        ->assertHasNoFormErrors();
+
+    expect(Page::query()->where('name', 'About')->sole()->translations->pluck('language_id')->all())->toBe([$french->id]);
+});
+
 it('adds a sub-page from the row of its parent, on the parent’s site and in one of its languages', function (): void {
     $english = Language::factory()->english()->createOne(['default' => true]);
     $french = Language::factory()->french()->createOne(['default' => false]);

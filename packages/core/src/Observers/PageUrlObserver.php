@@ -27,6 +27,8 @@ class PageUrlObserver
             return;
         }
 
+        // A locking read: inside a transaction MySQL otherwise answers from the moment the transaction first read
+        // anything, and misses an address somebody else took since. The table itself refuses no second address.
         $duplicateExists = PageUrl::query()
             ->where('site_id', $pageUrl->site_id)
             ->where('language_id', $pageUrl->language_id)
@@ -45,7 +47,9 @@ class PageUrlObserver
                     });
                 },
             )
-            ->exists();
+            ->lockForUpdate()
+            ->toBase()
+            ->value('id') !== null;
 
         if ($duplicateExists) {
             throw new PageUrlCollisionException(
