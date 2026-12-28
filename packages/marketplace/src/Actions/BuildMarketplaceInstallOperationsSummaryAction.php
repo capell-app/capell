@@ -45,15 +45,29 @@ final class BuildMarketplaceInstallOperationsSummaryAction
 
     private function build(?int $limit): MarketplaceInstallOperationsSummaryData
     {
+        $operations = $this->operations($limit);
+
+        // Seen in what is loaded anyway, so a dashboard asks nothing extra while nothing is wrong.
+        if ($operations->contains(RecoverInterruptedMarketplaceUninstallsAction::wasInterrupted(...))) {
+            RecoverInterruptedMarketplaceUninstallsAction::run();
+            $operations = $this->operations($limit);
+        }
+
         return new MarketplaceInstallOperationsSummaryData(
-            operations: $this->baseQuery()
-                ->latest()
-                ->when($limit !== null, fn (Builder $query): Builder => $query->limit($limit))
-                ->get(),
+            operations: $operations,
             operationsCount: $this->baseQuery()->count(),
             activeCount: $this->activeQuery()->count(),
             attentionCount: $this->attentionQuery()->count(),
         );
+    }
+
+    /** @return Collection<int, MarketplaceInstallAttempt> */
+    private function operations(?int $limit): Collection
+    {
+        return $this->baseQuery()
+            ->latest()
+            ->when($limit !== null, fn (Builder $query): Builder => $query->limit($limit))
+            ->get();
     }
 
     /** @return Builder<MarketplaceInstallAttempt> */

@@ -7,6 +7,7 @@ namespace Capell\Marketplace\Actions;
 use Capell\Marketplace\Data\MarketplaceUninstallOptionsData;
 use Capell\Marketplace\Models\MarketplaceInstallAttempt;
 use Capell\Marketplace\Support\MarketplaceInstallNotifications;
+use Capell\Marketplace\Support\MarketplaceUninstallProgress;
 use Filament\Notifications\Notification as FilamentNotification;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
@@ -52,7 +53,9 @@ final class NotifyMarketplaceUninstallCompletedAction
             ]);
 
         if ($options->deleteData) {
-            $body .= ' ' . __('capell-marketplace::marketplace.uninstalls.completed_body_data_deleted');
+            $body .= ' ' . (MarketplaceUninstallProgress::of($attempt)->deletedAllData()
+                ? __('capell-marketplace::marketplace.uninstalls.completed_body_data_deleted')
+                : __('capell-marketplace::marketplace.uninstalls.completed_body_data_left'));
         }
 
         if (is_string($runtimeNotice) && $runtimeNotice !== '') {

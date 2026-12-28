@@ -13,6 +13,7 @@ use Capell\Frontend\Contracts\SettingsMigrationProviderInterface;
 use Capell\Frontend\Support\Static\StaticPageArtifactStore;
 use Illuminate\Console\Command;
 use RuntimeException;
+use Throwable;
 
 class UpgradeCommand extends Command
 {
@@ -69,7 +70,17 @@ class UpgradeCommand extends Command
         // A bare migrate would run every registered migrator path, including sources of
         // packages that are not installed; run only the resolved pending host migrations.
         foreach ([RunDatabaseMigrationsAction::class, RunPublishedDatabaseMigrationsAction::class] as $migrationAction) {
-            $schemaMigration = $migrationAction::run();
+            try {
+                $schemaMigration = $migrationAction::run();
+            } catch (Throwable $throwable) {
+                // A migration that fails throws. Say which step stopped, not only what the database answered.
+                report($throwable);
+                $this->error(__('capell-frontend::messages.frontend_schema_migrations_failed'));
+                $this->line($throwable->getMessage());
+
+                return self::FAILURE;
+            }
+
             $this->line($schemaMigration->output);
 
             if ($schemaMigration->exitCode !== self::SUCCESS) {

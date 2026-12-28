@@ -269,9 +269,9 @@ php artisan capell:extension-uninstall vendor/example --dry-run
 php artisan capell:extension-uninstall vendor/example
 ```
 
-If the admin intentionally wants to remove extension-owned data, pass `--delete-data`. If the Composer package should also be removed, pass `--delete-package`; this deletes extension-owned data before running Composer removal.
+If the admin intentionally wants to remove extension-owned data, pass `--delete-data`. If the Composer package should also be removed, pass `--delete-package`; this deletes extension-owned data before running Composer removal. In the admin the two are separate choices: removing the package keeps the data unless the person also ticks the box to delete it.
 
-Packages that own tables or other persistent state can implement `Capell\Core\Contracts\Extensions\DeletesExtensionData` on their service provider or a manifest provider class. Capell calls `deleteExtensionData(PackageData $package)` only when the admin chooses data deletion or deletes the package.
+Packages that own tables or other persistent state can implement `Capell\Core\Contracts\Extensions\DeletesExtensionData` on their service provider or a manifest provider class. Capell calls `deleteExtensionData(PackageData $package)` only when the admin chooses data deletion, chooses **Delete** for an uninstalled extension, or runs the command with `--delete-package`. It is called while the package's code is still there, and not a second time until the extension is installed again. When a package has no such step, Capell says that its data was not deleted.
 
 Uninstalling and disabling also clear the routes saved by `route:cache`, for every runtime role. The site works its routes out on each request until the next deployment saves them again. With several servers, run `php artisan route:clear` on each.
 

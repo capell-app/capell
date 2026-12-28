@@ -7,6 +7,9 @@ namespace Capell\Marketplace\Jobs;
 use Capell\Core\Actions\DeleteExtensionDataAction;
 use Capell\Core\Actions\RemovePackageAction;
 use Capell\Core\Actions\UninstallPackageAction;
+use Capell\Core\Data\PackageData;
+use Capell\Core\Enums\ExtensionDataDeletionEnum;
+use Capell\Core\Exceptions\PackageUninstallRefusedException;
 use Capell\Core\Facades\CapellCore;
 use Capell\Marketplace\Actions\NotifyMarketplaceUninstallCompletedAction;
 use Capell\Marketplace\Actions\RemoveMarketplaceComposerRequirementAction;
@@ -17,6 +20,8 @@ use Capell\Marketplace\Enums\MarketplaceInstallAttemptEventLevel;
 use Capell\Marketplace\Enums\MarketplaceInstallFailureStage;
 use Capell\Marketplace\Enums\MarketplaceInstallFailureType;
 use Capell\Marketplace\Models\MarketplaceInstallAttempt;
+use Capell\Marketplace\Support\MarketplaceOperationVocabulary;
+use Capell\Marketplace\Support\MarketplaceUninstallProgress;
 use Override;
 use RuntimeException;
 use Throwable;
@@ -45,19 +50,36 @@ use Throwable;
  */
 final class RunMarketplaceUninstallAttemptJob extends AbstractMarketplaceOperationJob
 {
-    /**
-     * The extensions that have already torn themselves down.
-     *
-     * The single fact every honesty claim below is measured against, so it is
-     * set at the moment the lifecycle returns rather than inferred afterwards
-     * from a registry that the rollback is about to change under it.
-     *
-     * @var list<string>
-     */
-    private array $tornDownPackages = [];
+    /** The single fact every claim below is measured against. It is written down as it happens. */
+    private ?MarketplaceUninstallProgress $progress = null;
 
     // A job already queued before approval support deserialises with this default.
     private ?string $sealedRemovalApproval = null;
+
+    private function tearDown(MarketplaceUninstallProgress $progress, PackageData $package, bool $deleteData): void
+    {
+        // Written down first: a worker that is killed in the middle cannot do it afterwards.
+        $progress->start($package->name);
+
+        try {
+            UninstallPackageAction::run(
+                $package,
+                delete: false,
+                deleteData: $deleteData,
+                onDataDeletion: static fn (ExtensionDataDeletionEnum $outcome) => $progress->recordData($package->name, $outcome),
+            );
+        } catch (PackageUninstallRefusedException $exception) {
+            $progress->forget($package->name);
+
+            throw $exception;
+        } catch (Throwable $throwable) {
+            $progress->settle($package->name);
+
+            throw $throwable;
+        }
+
+        $progress->settle($package->name);
+    }
 
     /** @internal */
     public static function withRemovalApproval(int $installAttemptId, ?string $sealedRemovalApproval): self
@@ -116,8 +138,19 @@ final class RunMarketplaceUninstallAttemptJob extends AbstractMarketplaceOperati
     protected function prepareOperation(MarketplaceInstallAttempt $attempt): void
     {
         $options = $this->options($attempt);
+        $this->progress = MarketplaceUninstallProgress::of($attempt);
+        $installedSince = $this->progress->installedSince();
+
+        // Its data is new, and nobody asked for that to go.
+        if ($installedSince !== null) {
+            throw new RuntimeException((string) __('capell-marketplace::marketplace.operations.uninstall_installed_since', ['package' => $installedSince]));
+        }
 
         if (! $options->runLifecycle) {
+            if ($options->deleteData) {
+                $this->deleteRetainedData($attempt, $this->progress);
+            }
+
             return;
         }
 
@@ -132,13 +165,7 @@ final class RunMarketplaceUninstallAttemptJob extends AbstractMarketplaceOperati
                 throw new RuntimeException(sprintf('Package [%s] is not known to Capell, so it cannot be uninstalled.', $packageName));
             }
 
-            UninstallPackageAction::run(
-                CapellCore::getPackage($packageName),
-                delete: false,
-                deleteData: $options->deleteData,
-            );
-
-            $this->tornDownPackages[] = $packageName;
+            $this->tearDown($this->progress, CapellCore::getPackage($packageName), $options->deleteData);
         }
 
         $this->recordEvent($attempt, MarketplaceInstallAttemptEventLevel::Success, 'timeline_lifecycle_completed', MarketplaceInstallFailureStage::Lifecycle);
@@ -147,7 +174,7 @@ final class RunMarketplaceUninstallAttemptJob extends AbstractMarketplaceOperati
     #[Override]
     protected function preparationOutlivesRollback(): bool
     {
-        return $this->tornDownPackages !== [];
+        return $this->progress?->outlivesRollback() === true;
     }
 
     /**
@@ -217,16 +244,6 @@ final class RunMarketplaceUninstallAttemptJob extends AbstractMarketplaceOperati
     {
         $options = $this->options($attempt);
 
-        if (! $options->runLifecycle && $options->deleteData) {
-            foreach ($this->packageNames($attempt) as $packageName) {
-                if (! CapellCore::hasPackage($packageName)) {
-                    throw new RuntimeException(sprintf('Package [%s] is not known to Capell, so its data cannot be deleted.', $packageName));
-                }
-
-                DeleteExtensionDataAction::run(CapellCore::getPackage($packageName));
-            }
-        }
-
         $this->reloadPackageRegistry();
         $this->recordEvent($attempt, MarketplaceInstallAttemptEventLevel::Success, 'timeline_registry_reloaded', MarketplaceInstallFailureStage::PackageDiscovery);
 
@@ -287,7 +304,9 @@ final class RunMarketplaceUninstallAttemptJob extends AbstractMarketplaceOperati
         array $rollback,
         MarketplaceInstallFailureStage $stage,
     ): array {
-        if (! $this->preparationOutlivesRollback()) {
+        $progress = $this->progress;
+
+        if (! $progress instanceof MarketplaceUninstallProgress || ! $progress->outlivesRollback()) {
             return $rollback;
         }
 
@@ -295,28 +314,22 @@ final class RunMarketplaceUninstallAttemptJob extends AbstractMarketplaceOperati
             ? $rollback['timeline_context']['error']
             : $rollback['failure_reason'];
 
-        $options = $this->options($attempt);
-        $packages = implode(', ', $this->tornDownPackages);
         // What is gone comes first: the lists that show this sentence cut it short.
         $reason = implode(' ', [
-            $options->deleteData
-                ? (string) __('capell-marketplace::marketplace.operations.uninstall_data_gone', ['packages' => $packages])
-                : (string) __('capell-marketplace::marketplace.operations.uninstall_torn_down', ['packages' => $packages]),
-            $rollback['rolled_back']
-                ? (string) __('capell-marketplace::marketplace.operations.uninstall_next_step', ['error' => $originalReason])
-                : $rollback['failure_reason'],
+            $progress->whatHappened(),
+            $rollback['rolled_back'] ? $progress->nextStep($originalReason) : trim($rollback['failure_reason'] . ' ' . $progress->keptDataWarning()),
         ]);
 
         $context = [
             ...$rollback['timeline_context'],
             'reason' => $reason,
             'error' => $originalReason,
-            'lifecycle_retained' => true,
-            'deleted_data' => $options->deleteData,
+            'lifecycle_retained' => $progress->changedAnExtension(),
+            'deleted_data' => $progress->deletedSomeData(),
         ];
 
-        // It says that the files were put back, which has to be true.
-        if ($rollback['rolled_back']) {
+        // It says that the files were put back and the extension was not, which both have to be true.
+        if ($rollback['rolled_back'] && $progress->changedAnExtension()) {
             $this->recordEvent(
                 $attempt,
                 MarketplaceInstallAttemptEventLevel::Error,
@@ -331,6 +344,46 @@ final class RunMarketplaceUninstallAttemptJob extends AbstractMarketplaceOperati
             'failure_reason' => $reason,
             'timeline_context' => $context,
         ];
+    }
+
+    #[Override]
+    protected function wasInterrupted(MarketplaceInstallAttempt $attempt): bool
+    {
+        // Passed over, it would stay on "running" for ever, or say "cancelled" and no more.
+        return true;
+    }
+
+    #[Override]
+    protected function interruptedReason(MarketplaceInstallAttempt $attempt, string $reason): string
+    {
+        if ($attempt->started_at === null) {
+            return $reason;
+        }
+
+        $progress = MarketplaceUninstallProgress::of($attempt);
+
+        return $this->sentences($progress->whatHappened(), (string) __('capell-marketplace::marketplace.operations.uninstall_interrupted', ['error' => $reason]), $progress->keptDataWarning());
+    }
+
+    #[Override]
+    protected function cancelledBeforeComposerReason(MarketplaceInstallAttempt $attempt): string
+    {
+        $progress = MarketplaceUninstallProgress::of($attempt);
+
+        return $this->sentences($progress->whatHappened(), (string) __('capell-marketplace::marketplace.operations.uninstall_cancelled'), $progress->keptDataWarning());
+    }
+
+    #[Override]
+    protected function cancelledAfterComposerReason(MarketplaceInstallAttempt $attempt, ?string $rollbackError): string
+    {
+        $progress = MarketplaceUninstallProgress::of($attempt);
+
+        return $this->sentences($progress->whatHappened(), $rollbackError === null
+            ? MarketplaceOperationVocabulary::translate($attempt->operation, 'cancelled_after_composer')
+            : (string) __('capell-marketplace::marketplace.operations.rollback_failed', [
+                'error' => (string) __('capell-marketplace::marketplace.operations.timeline_cancelled_after_composer'),
+                'rollback_error' => $rollbackError,
+            ]), $progress->keptDataWarning());
     }
 
     /**
@@ -410,6 +463,31 @@ final class RunMarketplaceUninstallAttemptJob extends AbstractMarketplaceOperati
         }
 
         return $notice;
+    }
+
+    private function sentences(string ...$sentences): string
+    {
+        return implode(' ', array_filter($sentences, static fn (string $sentence): bool => $sentence !== ''));
+    }
+
+    /**
+     * Delete the data of extensions that were uninstalled earlier.
+     *
+     * Before Composer, like every other uninstall: afterwards the class that
+     * knows the data is gone, and nothing would be deleted without a word.
+     */
+    private function deleteRetainedData(MarketplaceInstallAttempt $attempt, MarketplaceUninstallProgress $progress): void
+    {
+        foreach ($this->packageNames($attempt) as $packageName) {
+            if (! CapellCore::hasPackage($packageName)) {
+                throw new RuntimeException(sprintf('Package [%s] is not known to Capell, so its data cannot be deleted.', $packageName));
+            }
+
+            DeleteExtensionDataAction::run(
+                CapellCore::getPackage($packageName),
+                static fn (ExtensionDataDeletionEnum $outcome) => $progress->recordData($packageName, $outcome),
+            );
+        }
     }
 
     private function options(MarketplaceInstallAttempt $attempt): MarketplaceUninstallOptionsData

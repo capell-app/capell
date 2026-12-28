@@ -8,6 +8,7 @@ use Capell\Core\Actions\ResolveRenderableComponentAction;
 use Capell\Core\Enums\RenderableTypeEnum;
 use Capell\Frontend\Data\PublicPageResultsContentData;
 use Capell\Frontend\Enums\RenderHookLocation;
+use Capell\Frontend\Support\Render\PastLastPageResponse;
 use Capell\Frontend\Support\Render\RenderHookRegistry;
 use Capell\Frontend\Support\View\PublicModelMeta;
 use Capell\Frontend\Support\View\PublicPageRelations;
@@ -49,7 +50,13 @@ final class BuildPublicPageResultsContentDataAction
             BLADE, ['results' => $results, 'renderItem' => $renderItem]);
         $renderedNoResults = $empty ? Blade::render('<x-capell::no-results>{{ $content }}</x-capell::no-results>', ['content' => RenderHtmlContentAction::run((string) $noResultsText)]) : '';
         if ($empty && $results instanceof LengthAwarePaginator && $results->total() > 0) {
+            PastLastPageResponse::notePastLastPage(request());
+
             return new PublicPageResultsContentData((int) $count, true, '', $this->renderPastLastPage($results), '', pastLastPage: true);
+        }
+
+        if ($results instanceof LengthAwarePaginator && ! $empty && $results->currentPage() > 1) {
+            PastLastPageResponse::noteEntries(request());
         }
 
         $renderedPagination = $results instanceof LengthAwarePaginator ? Blade::render(<<<'BLADE'

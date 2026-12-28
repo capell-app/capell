@@ -27,6 +27,9 @@ final class ExtensionLifecycleRepository
     /** On Core's own record: the extensions that were in use here and have been removed. */
     private const string REMOVED_KEY = 'removed_extensions';
 
+    /** On Core's own record: the extensions that are off and whose data was deleted. */
+    private const string DATA_DELETED_KEY = 'extensions_without_data';
+
     private const string CORE = 'capell-app/core';
 
     /** @var array<string, ExtensionStatusEnum|null> */
@@ -109,6 +112,9 @@ final class ExtensionLifecycleRepository
             return;
         }
 
+        // From here on the extension can have data again.
+        $this->rememberDataDeleted($name, false);
+
         $existing = CapellExtension::query()->where('composer_name', $name)->first();
         $existingEnabledAt = $existing instanceof CapellExtension ? $existing->enabled_at : null;
         $existingInstalledAt = $existing instanceof CapellExtension ? $existing->installed_at : null;
@@ -139,7 +145,7 @@ final class ExtensionLifecycleRepository
                 'failed_at' => null,
                 'installed_at' => $existingInstalledAt ?? now(),
                 'metadata' => [
-                    ...array_intersect_key(is_array($existing?->metadata) ? $existing->metadata : [], [self::REMOVED_KEY => true]),
+                    ...array_intersect_key(is_array($existing?->metadata) ? $existing->metadata : [], [self::REMOVED_KEY => true, self::DATA_DELETED_KEY => true]),
                     ...$this->packageMetadata($package),
                 ],
                 'provider_recovery_state' => ExtensionProviderRecoveryStateEnum::Healthy,
@@ -209,6 +215,10 @@ final class ExtensionLifecycleRepository
     ): void {
         if (! $this->writableTableExists()) {
             return;
+        }
+
+        if ($status === ExtensionStatusEnum::Installing) {
+            $this->rememberDataDeleted($name, false);
         }
 
         $existing = CapellExtension::query()->where('composer_name', $name)->first();
@@ -314,7 +324,29 @@ final class ExtensionLifecycleRepository
     /** Whether the extension was in use on this site and has been removed. Its content can still be there. */
     public function wasRemoved(string $name): bool
     {
-        return $this->tableExists() && in_array($name, $this->removedNames($this->coreRecord()), true);
+        return $this->tableExists() && in_array($name, $this->namesOnCoreRecord($this->coreRecord(), self::REMOVED_KEY), true);
+    }
+
+    /** Whether the extension's data was deleted and it has not been installed since, however that was done. */
+    public function isDataDeleted(string $name): bool
+    {
+        return $this->tableExists() && in_array($name, $this->namesOnCoreRecord($this->coreRecord(), self::DATA_DELETED_KEY), true);
+    }
+
+    public function rememberDataDeleted(string $name, bool $deleted = true): void
+    {
+        if (! $this->writableTableExists()) {
+            return;
+        }
+
+        $core = $this->coreRecord();
+        $names = $this->namesOnCoreRecord($core, self::DATA_DELETED_KEY);
+
+        if (! $core instanceof CapellExtension || $name === self::CORE || in_array($name, $names, true) === $deleted) {
+            return;
+        }
+
+        $this->writeNamesOnCoreRecord($core, self::DATA_DELETED_KEY, $deleted ? [...$names, $name] : array_diff($names, [$name]));
     }
 
     /**
@@ -519,9 +551,15 @@ final class ExtensionLifecycleRepository
             return;
         }
 
+        $this->writeNamesOnCoreRecord($core, self::REMOVED_KEY, [...$this->namesOnCoreRecord($core, self::REMOVED_KEY), $name]);
+    }
+
+    /** @param array<array-key, string> $names */
+    private function writeNamesOnCoreRecord(CapellExtension $core, string $key, array $names): void
+    {
         $core->forceFill(['metadata' => [
             ...(is_array($core->metadata) ? $core->metadata : []),
-            self::REMOVED_KEY => array_values(array_unique([...$this->removedNames($core), $name])),
+            $key => array_values(array_unique($names)),
         ]])->save();
         unset($this->recordCache[self::CORE]);
     }
@@ -532,9 +570,9 @@ final class ExtensionLifecycleRepository
     }
 
     /** @return list<string> */
-    private function removedNames(?CapellExtension $core): array
+    private function namesOnCoreRecord(?CapellExtension $core, string $key): array
     {
-        $names = is_array($core?->metadata) ? ($core->metadata[self::REMOVED_KEY] ?? []) : [];
+        $names = is_array($core?->metadata) ? ($core->metadata[$key] ?? []) : [];
 
         return is_array($names) ? array_values(array_filter($names, is_string(...))) : [];
     }

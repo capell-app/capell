@@ -8,6 +8,10 @@ the `Update Changelog` workflow.
 ## Unreleased
 
 - `capell:frontend-upgrade` runs to its end on its own, new migrations included. It stopped with "File does not exist" as soon as a package had a migration to publish.
+- The uninstall dialog says that the data stays when **Also remove the Composer package** is ticked, unless **Also delete the data for this extension** is ticked too.
+- **Delete** says beforehand that the extension's data goes as well. The data is deleted first, then the package files, and a second try deletes nothing twice. When an extension has no step for deleting its data, the message says that the data is still there.
+- An uninstall that failed, was cancelled or lost its worker says for each extension what is gone, what is still there and what to do next. A page opened meanwhile says the same, with "not finished yet".
+- A page number after the last page of a list answers "not found" (404), with the sentence and the link that lead back to the first page. No page cache keeps that answer. The first page of an empty list is still a page.
 - An uninstall that fails after the extension's data was deleted says so first: the data is gone, only a backup brings it back, and how to finish the uninstall or install the extension again. This holds also where the package files could not be put back.
 - **Connect account** in the Marketplace leads somewhere wherever it is shown, also on an extension's own page. Somebody whose address is not verified gets **Verify email address** instead. Whoever may not manage the connection no longer sees a button that does nothing.
 - A picture's own alternative text is read out in cards, tiles, page content and the links to the next and previous page. The title beside it was read instead. A picture marked as decoration stays silent there.

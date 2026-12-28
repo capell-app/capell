@@ -143,6 +143,19 @@ it('stops with the reason when the new migrations cannot be copied', function ()
         ->and(Artisan::output())->toContain('CAPELL_RELEASE_ROOT_MODE');
 });
 
+it('says which step stopped when a migration breaks', function (): void {
+    $calls = [];
+    app()->instance(MigrationFilesystemInterface::class, new FakeMigrationFilesystem);
+    // The migrate command does not answer with an exit code here: it throws what the database said. The first answer set
+    // on a mock wins, so this one comes before the helper's.
+    RunPublishedDatabaseMigrationsAction::mock()
+        ->shouldReceive('handle')
+        ->andThrow(new RuntimeException('Table "orders" is locked.'));
+
+    expect(makeFrontendUpgradeCommand($calls)->handle())->toBe(Command::FAILURE)
+        ->and($calls)->toBe([]);
+});
+
 it('stops before settings and assets when a schema migration fails', function (): void {
     $calls = [];
     app()->instance(MigrationFilesystemInterface::class, new FakeMigrationFilesystem);
