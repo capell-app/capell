@@ -59,14 +59,14 @@ it('renders asset index component with headingSize prop', function (): void {
 it('renders asset index component with count badge', function (): void {
     $view = view('capell-frontend::components.asset.index', [
         'title' => 'Test Asset',
-        'count' => '5',
+        'count' => '4738',
         'url' => '/test',
     ]);
 
     $html = $view->render();
 
-    expect($html)
-        ->toContain('5');
+    expect(strip_tags($html))
+        ->toContain('4738');
 });
 
 it('renders asset index component with linkText', function (): void {
@@ -127,7 +127,8 @@ it('does not render heading tag when headingSize is null', function (): void {
     $html = $view->render();
 
     expect($html)
-        ->toContain('No Heading Tag');
+        ->toContain('No Heading Tag')
+        ->not->toMatch('/<h[1-6]\b/');
 });
 
 it('lets image-less blog-card content use the full card width', function (): void {

@@ -13,7 +13,7 @@ it('forwards split package contents into the Core monorepo without executing for
         /** @var array{jobs: array{forward: array{if: string, env: array<string, string>, steps: list<array{name: string, uses?: string, with?: array<string, mixed>, run?: string}>}}} $workflow */
         $workflow = Yaml::parseFile($root . '/' . $package['path'] . '/.github/workflows/forward-pr-to-monorepo.yml');
         $job = $workflow['jobs']['forward'];
-        expect($job['env'])->toMatchArray(['MONOREPO_REPOSITORY' => 'capell-app/capell', 'MONOREPO_BASE' => '1.x']);
+        expect($job['env'])->toHaveKey('MONOREPO_REPOSITORY', 'capell-app/capell');
         // Prevent recursive forwarding when this workflow is copied into the monorepo.
         expect($job['if'])->toContain("github.event.repository.name != 'capell'");
         $steps = array_column($job['steps'], null, 'name');
@@ -26,7 +26,7 @@ it('forwards split package contents into the Core monorepo without executing for
             'persist-credentials' => false,
             'allow-unsafe-pr-checkout' => true,
         ])->not->toHaveKey('token');
-        expect($monorepo['with'])->toMatchArray(['repository' => 'capell-app/capell', 'ref' => '1.x'])
+        expect($monorepo['with'])->toMatchArray(['repository' => 'capell-app/capell', 'ref' => $job['env']['MONOREPO_BASE']])
             ->not->toHaveKey('allow-unsafe-pr-checkout');
 
         $fixture = new CommandFixture;

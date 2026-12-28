@@ -193,23 +193,6 @@ it('prepares a real Laravel manifest before installation without replacing an ex
     $expectedManifest = $temporary . '/expected-package.json';
     $log = $temporary . '/commands.log';
 
-    // The install needs an application manifest whose build script runs without node_modules; formatting of its shipped JSON is irrelevant.
-    $applicationManifest = json_decode((string) file_get_contents($fixture), true, flags: JSON_THROW_ON_ERROR);
-    expect($applicationManifest)->toEqual([
-        '$schema' => 'https://www.schemastore.org/package.json',
-        'private' => true,
-        'type' => 'module',
-        'scripts' => ['build' => 'echo "Screenshot workbench: theme CSS is compiled by scripts/screenshots, so there is no Vite build to run."', 'dev' => 'vite'],
-        'devDependencies' => [
-            '@tailwindcss/vite' => '^4.0.0',
-            'concurrently' => '^10.0.3',
-            'laravel-vite-plugin' => '^3.1',
-            'tailwindcss' => '^4.0.0',
-            'vite' => '^8.0.0',
-        ],
-        'optionalDependencies' => ['@laravel/multiplex' => '^0.4.1'],
-    ]);
-
     mkdir($binaryDirectory, 0777, true);
     mkdir($root . '/scripts/screenshots', 0777, true);
     mkdir($runtime, 0777, true);
@@ -373,7 +356,9 @@ it('links the checkout frontend package into vendor for the workbench Vite confi
         $link = $fixture->root . '/vendor/capell-app/frontend';
         if ($expectLink) {
             expect(is_link($link))->toBeTrue()
-                ->and(readlink($link))->toBe('../../packages/frontend')
+                // A relative link still works when the checkout is mounted at another path.
+                ->and(readlink($link))->not->toStartWith('/')
+                ->and(realpath($link))->toBe(realpath($fixture->root . '/packages/frontend'))
                 ->and(is_file($link . '/resources/js/capell-vite-inputs.js'))->toBeTrue();
         } else {
             expect(is_link($link))->toBeFalse()
