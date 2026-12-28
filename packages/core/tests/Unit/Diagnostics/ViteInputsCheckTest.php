@@ -24,5 +24,7 @@ it('only calls the Capell styles part of the build when the Vite configuration r
     expect((new ViteInputsCheck)->check()->passed)->toBe($passes);
 })->with([
     'added' => ["export default { input: [...capellViteInputs(), 'resources/css/app.css'] };", true],
+    'imported, with the line that adds them switched off' => ["import { capellViteInputs } from './capell-vite-inputs.js';\nexport default { input: [/* ...capellViteInputs(), */ 'resources/css/app.css'] };", false],
+    'added below a pattern that looks like a comment' => ["const trim = (path) => path.replace(/\\/*\$/, '');\nexport default { input: [...capellViteInputs(), 'resources/css/app.css'] };", true],
     'only in a comment' => ["// input: [...capellViteInputs()]\nexport default { input: ['resources/css/app.css'] };", false],
 ]);

@@ -160,6 +160,17 @@ it('leaves a vite.config.js alone that builds the theme, also when a comment nam
     'behind patterns and an address that look like comments' => ["export default { refresh: ['app/**', 'lang/**/*.php'], base: 'https://example.test', input: ['resources/css/app.css', 'resources/css/filament/admin/theme.css'] };"],
 ]);
 
+it('leaves a list of inputs alone when a file name in it has brackets', function (): void {
+    $config = "export default { input: ['resources/css/app.css', 'resources/js/pages/[id].js'] };";
+    file_put_contents(base_path('vite.config.js'), $config);
+
+    $patch = new ViteThemeInputPatch;
+
+    expect($patch->probe())->toBe(PatchStatus::Customised)
+        ->and(fn () => $patch->apply())->toThrow(RuntimeException::class)
+        ->and(file_get_contents(base_path('vite.config.js')))->toBe($config);
+});
+
 it('does not rewrite a customised Vite configuration without a Laravel input array', function (): void {
     file_put_contents(base_path('vite.config.js'), 'export default defineConfig({ plugins: [] });');
 

@@ -122,6 +122,11 @@ final class ViteThemeInputPatch implements ReviewableFilePatch
 
         [$entries, $start] = $matches[1];
 
+        // The first closing bracket is not the end of the list when an entry has brackets, such as 'pages/[id].js'.
+        if (str_contains($entries, '[')) {
+            return null;
+        }
+
         return preg_match('/[\'"]resources\/(?:css|js)\//', $entries) === 1
             ? $start + strlen(rtrim($entries))
             : null;

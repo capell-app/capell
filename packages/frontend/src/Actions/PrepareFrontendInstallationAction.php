@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Frontend\Actions;
 
 use Capell\Core\Contracts\ProgressReporter;
+use Capell\Core\Support\Install\ViteInputsHelper;
 use Capell\Frontend\Data\Assets\FrontendDependencyPlanData;
 use Capell\Frontend\Exceptions\FrontendResourcePlanException;
 use Capell\Frontend\Support\Assets\FrontendVitePluginRegistry;
@@ -73,13 +74,8 @@ final class PrepareFrontendInstallationAction
     public function viteInputHelperIsIntegrated(): bool
     {
         $path = new ViteConfigurationLocator($this->files)->find();
-        if ($path === null) {
-            return false;
-        }
 
-        $config = $this->files->get($path);
-
-        return str_contains($config, 'capellViteInputs') && str_contains($config, 'capell-vite-inputs.js');
+        return $path !== null && ViteInputsHelper::isIntegrated($this->files->get($path));
     }
 
     /** True when no package needs a Vite plugin, or the configuration already loads them. */

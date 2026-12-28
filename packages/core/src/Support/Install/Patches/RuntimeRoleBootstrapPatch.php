@@ -6,6 +6,7 @@ namespace Capell\Core\Support\Install\Patches;
 
 use Capell\Core\Support\Patching\FilePatchPlan;
 use Capell\Core\Support\Patching\PatchStatus;
+use Capell\Core\Support\Patching\PhpComments;
 use Capell\Core\Support\Patching\PhpFileEditor;
 use Capell\Core\Support\Patching\ReviewableFilePatch;
 use Capell\Core\Support\Runtime\RuntimeRoleBootstrap;
@@ -80,7 +81,7 @@ final class RuntimeRoleBootstrapPatch implements ReviewableFilePatch
             $editor = new PhpFileEditor($path);
 
             // Without the comments: a call that is only named in one configures nothing.
-            if (str_contains(php_strip_whitespace($path), 'RuntimeRoleBootstrap::configure(')) {
+            if (str_contains(PhpComments::strip($editor->originalContent()), 'RuntimeRoleBootstrap::configure(')) {
                 return PatchStatus::AlreadyApplied;
             }
 
@@ -113,7 +114,8 @@ final class RuntimeRoleBootstrapPatch implements ReviewableFilePatch
 
         $application = new Variable('app');
         array_splice($ast, $returnIndex, 1, [
-            new Expression(new Assign($application, $return->expr)),
+            // The comments above the return belong to the application, and would go with the statement.
+            new Expression(new Assign($application, $return->expr), ['comments' => $return->getComments()]),
             new Expression(new StaticCall(
                 new Name('RuntimeRoleBootstrap'),
                 new Identifier('configure'),
