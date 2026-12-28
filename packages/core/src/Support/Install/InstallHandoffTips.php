@@ -32,6 +32,8 @@ final class InstallHandoffTips
 
     public const string KEY_THEME = 'theme';
 
+    public const string KEY_QUEUE_WORKER = 'queue_worker';
+
     /** The guide every handoff points at for creating or editing the first page. */
     public const string FIRST_PAGE_GUIDE_URL = 'https://docs.capell.app/getting-started/create-your-first-page/';
 
@@ -119,7 +121,21 @@ final class InstallHandoffTips
             $tips[] = $theme;
         }
 
-        return [...$tips, ...$this->contentPackageTips($facts->selectedPackages)];
+        $tips = [...$tips, ...$this->contentPackageTips($facts->selectedPackages)];
+
+        if ($this->jobsWaitForAWorker()) {
+            $tips[] = $this->tip(self::KEY_QUEUE_WORKER, 'queue_worker');
+        }
+
+        return $tips;
+    }
+
+    /** A new Laravel application keeps its jobs in the database, and nothing in it works on them. */
+    private function jobsWaitForAWorker(): bool
+    {
+        $driver = config(sprintf('queue.connections.%s.driver', config()->string('queue.default', 'sync')));
+
+        return is_string($driver) && ! in_array($driver, ['sync', 'deferred', 'background', 'null'], true);
     }
 
     /**
@@ -241,6 +257,7 @@ final class InstallHandoffTips
             'first_page_missing' => [__('capell-core::install.handoff.tips.first_page_missing.label'), __('capell-core::install.handoff.tips.first_page_missing.detail', $replace)],
             'first_page_demo' => [__('capell-core::install.handoff.tips.first_page_demo.label'), __('capell-core::install.handoff.tips.first_page_demo.detail', $replace)],
             'theme' => [__('capell-core::install.handoff.tips.theme.label'), __('capell-core::install.handoff.tips.theme.detail', $replace)],
+            'queue_worker' => [__('capell-core::install.handoff.tips.queue_worker.label'), __('capell-core::install.handoff.tips.queue_worker.detail')],
             'package_blog' => [__('capell-core::install.handoff.tips.package_blog.label'), __('capell-core::install.handoff.tips.package_blog.detail', $replace)],
             'package_form_builder' => [__('capell-core::install.handoff.tips.package_form_builder.label'), __('capell-core::install.handoff.tips.package_form_builder.detail', $replace)],
             'package_events' => [__('capell-core::install.handoff.tips.package_events.label'), __('capell-core::install.handoff.tips.package_events.detail', $replace)],

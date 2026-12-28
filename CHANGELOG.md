@@ -7,6 +7,9 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- Site Health and `capell:doctor` say when jobs have waited more than 15 minutes in the database and nothing works on them, on every installation. They name the command, `php artisan queue:work`. Before, they looked in production only.
+- `capell:install` ends with the command for a queue worker where the application needs one. The installation guide says what waits for it.
+- Somebody who leaves guided setup before **Publish** is told at the next sign-in that the site waits to be published, with a button back to setup. Before, only the dashboard said so, and a sign-in often leads elsewhere.
 - The title of a new page starts as a copy of its name. Clicking into it selects the copy in Safari too, so what you type replaces it, as in Chrome and Firefox. A title you typed yourself is left as it is.
 - A pause while you write the name of a new page no longer leaves half of it as the title.
 - Capell needs `aimeos/laravel-nestedset` 7.3.2 or later. Before 7.3, deleting a page with pages below it did not work. Before 7.3.2, the admin could list the pages above a page in the wrong order.

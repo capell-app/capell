@@ -198,6 +198,16 @@ class GuidedSetup extends FilamentPage
             && resolve(AuthorizesPublicationTransition::class)->allows(new PublicationTransitionRequestData($home, PublicationTransition::PublishNow, $actor, CarbonImmutable::now()));
     }
 
+    /** Says that the site waits to be published, with a button back to setup. The same notice twice shows once. */
+    public static function awaitingPublicationNotice(): Notification
+    {
+        return Notification::make('guided-setup-awaiting-publication')
+            ->info()
+            ->title((string) __('capell-admin::setup.awaiting_publication'))
+            ->body((string) __('capell-admin::setup.awaiting_publication_body'))
+            ->actions([Action::make('publish')->label((string) __('capell-admin::setup.awaiting_publication_action'))->url(self::getUrl())]);
+    }
+
     #[Override]
     public static function getNavigationLabel(): string
     {

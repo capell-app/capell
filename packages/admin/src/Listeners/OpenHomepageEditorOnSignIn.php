@@ -21,6 +21,9 @@ use Throwable;
  * homepage editor: until someone has edited the new site's home page, signing in to the admin
  * opens that page's editor instead of the dashboard. A link the person
  * was already following (the session's intended URL) still wins.
+ *
+ * Somebody who left setup before its Publish is told so wherever the sign-in leads: visitors
+ * still see the page the install made.
  */
 final class OpenHomepageEditorOnSignIn
 {
@@ -41,16 +44,24 @@ final class OpenHomepageEditorOnSignIn
             return;
         }
 
+        // The Login event fires before the guard holds the user, and the checklist asks the
+        // panel's policies what this person may edit, so hand the guard its user first.
+        $guard->setUser($event->user);
+
+        try {
+            if (GuidedSetup::mayPublishAwaitingSite()) {
+                GuidedSetup::awaitingPublicationNotice()->persistent()->send();
+            }
+        } catch (Throwable) {
+            // A sign-in must never fail because this could not be read. The dashboard says it as well.
+        }
+
         // A signed-out visit to the admin stores the admin home as the intended URL, which only
         // means "the admin", so it does not count as a page the person was heading to.
         $intended = session()->get('url.intended');
         if (is_string($intended) && rtrim($intended, '/') !== rtrim((string) $panel->getUrl(), '/')) {
             return;
         }
-
-        // The Login event fires before the guard holds the user, and the checklist asks the
-        // panel's policies what this person may edit, so hand the guard its user first.
-        $guard->setUser($event->user);
 
         try {
             if (config('capell-admin.dashboard.guided_setup.redirect', true) && GuidedSetup::isOwed()) {

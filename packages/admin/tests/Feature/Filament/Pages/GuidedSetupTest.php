@@ -9,6 +9,7 @@ use Capell\Admin\Enums\CapellPermission;
 use Capell\Admin\Filament\Pages\CapellDashboard;
 use Capell\Admin\Filament\Pages\GuidedSetup;
 use Capell\Admin\Filament\Resources\Sites\SiteResource;
+use Capell\Admin\Support\Filament\FilamentPanels;
 use Capell\Admin\Support\Workspace\AdminWorkspacePreferenceStore;
 use Capell\Core\Actions\CreateDefaultLanguagesAction;
 use Capell\Core\Actions\FirstRun\MarkFreshInstallSitesAction;
@@ -39,6 +40,8 @@ use Capell\Tests\Support\ClipboardScriptRunner;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
+use Filament\Auth\Pages\Login;
+use Filament\Facades\Filament;
 use Filament\Notifications\Livewire\Notifications;
 use Filament\Notifications\Notification;
 use Filament\Notifications\NotificationMailbox;
@@ -48,8 +51,10 @@ use Illuminate\Foundation\Console\ClosureCommand;
 use Illuminate\Foundation\Console\Kernel as ConsoleKernel;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\Exceptions;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
@@ -633,6 +638,38 @@ function createGuidedSetupPages(): void
     // Save times are whole seconds, and nobody edits a page within the second of the install.
     CarbonImmutable::setTestNow(CarbonImmutable::now()->addMinute());
 }
+
+it('tells somebody who left setup before its Publish, at their next sign-in, that the site waits, until it is published', function (?string $headingTo): void {
+    $signIn = function () use ($headingTo): void {
+        Auth::guard('web')->logout();
+        app()->forgetScopedInstances();
+        session()->flush();
+
+        if ($headingTo !== null) {
+            session()->put('url.intended', $headingTo);
+        }
+
+        Livewire::test(Login::class)->fillForm(['email' => 'owner@example.test', 'password' => 'a-long-password'])->call('authenticate')->assertHasNoFormErrors();
+        expect(Auth::guard('web')->check())->toBeTrue();
+    };
+    Filament::setCurrentPanel(FilamentPanels::get('admin'));
+    $this->actingAsAdmin();
+    $this->authenticatedUser()->forceFill(['email' => 'owner@example.test', 'password' => Hash::make('a-long-password')])->save();
+    guidedSetupSite();
+    createGuidedSetupPages();
+
+    $signIn();
+
+    Notification::assertNotified(__('capell-admin::setup.awaiting_publication'));
+    Livewire::test(GuidedSetup::class)->call('publishSite')->assertSet('sitePublished', true);
+
+    $signIn();
+
+    Notification::assertNotNotified(__('capell-admin::setup.awaiting_publication'));
+})->with([
+    'the sign-in leads to the home page editor' => [null],
+    'the sign-in leads to a page they asked for' => ['http://localhost/admin/media'],
+]);
 
 it('does not trap anyone on setup when the chosen page set is removed after the pages are created', function (): void {
     $this->actingAsAdmin();
