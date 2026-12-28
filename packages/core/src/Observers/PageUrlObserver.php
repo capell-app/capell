@@ -12,6 +12,7 @@ use Capell\Core\Exceptions\PageUrlSiteMismatchException;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Support\CapellCoreHelper;
+use Capell\Core\Support\Url\PageUrlClaim;
 use Exception;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -27,6 +28,10 @@ class PageUrlObserver
             return;
         }
 
+        PageUrlClaim::hold($pageUrl->site_id, $pageUrl->language_id, $pageUrl->url);
+
+        // A locking read: inside a transaction MySQL otherwise answers from the moment the transaction first read
+        // anything, and misses an address somebody else took since. The table itself refuses no second address.
         $duplicateExists = PageUrl::query()
             ->where('site_id', $pageUrl->site_id)
             ->where('language_id', $pageUrl->language_id)
@@ -45,7 +50,9 @@ class PageUrlObserver
                     });
                 },
             )
-            ->exists();
+            ->lockForUpdate()
+            ->toBase()
+            ->value('id') !== null;
 
         if ($duplicateExists) {
             throw new PageUrlCollisionException(

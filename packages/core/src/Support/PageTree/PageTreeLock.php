@@ -92,14 +92,15 @@ final class PageTreeLock
     }
 
     /**
-     * After a deadlock the database has undone the caller's transaction too, and Laravel can only run that
-     * again if it still sees a deadlock, so inside a transaction only a wait that ran out is reworded.
+     * After a deadlock, or when a newer MariaDB finds a row changed since it was read, the database has undone
+     * the caller's transaction too, and Laravel can only run that again if it still sees that error, so inside
+     * a transaction only a wait that ran out is reworded.
      */
     private static function shouldTryAgain(Throwable $exception, bool $nested): bool
     {
         $waited = Str::contains($exception->getMessage(), ['Lock wait timeout exceeded', 'canceling statement due to lock timeout', 'database is locked', 'database table is locked']);
 
-        return $waited || (! $nested && Str::contains($exception->getMessage(), ['Deadlock found', 'deadlock detected']));
+        return $waited || (! $nested && Str::contains($exception->getMessage(), ['Deadlock found', 'deadlock detected', 'Record has changed since last read']));
     }
 
     /** The wait the session had before, or null when it was already short enough. */

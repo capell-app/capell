@@ -140,6 +140,7 @@ final class StandardSuiteDiscoveryTest extends TestCase
             '~^packages/core/tests/MariaDB/PageTreeConcurrencyTest\.php$~' => 'Opt-in MariaDB page tree lock proofs in phpunit.mariadb.xml',
             '~^packages/core/tests/MariaDB/CacheCounterConcurrencyTest\.php$~' => 'Opt-in MariaDB cache counter lock proofs in phpunit.mariadb.xml',
             '~^packages/admin/tests/MariaDB/SaveSamePageConcurrencyTest\.php$~' => 'Opt-in MariaDB proof of one page saved in two windows at once in phpunit.mariadb.xml',
+            '~^packages/admin/tests/MariaDB/NewPageSameAddressConcurrencyTest\.php$~' => 'Opt-in MariaDB proof of two people making one page at the same moment in phpunit.mariadb.xml',
             '~^packages/admin/tests/MariaDB/PageDraftFormConcurrencyTest\.php$~' => 'Opt-in MariaDB proof of a page draft saved by a colleague at the same moment in phpunit.mariadb.xml',
             '~^packages/core/tests/MariaDB/SaveTogetherConcurrencyTest\.php$~' => 'Opt-in MariaDB proofs of two saves at the same moment in phpunit.mariadb.xml',
             '~^packages/core/tests/MariaDB/AssetAttachmentKeysTest\.php$~' => 'Opt-in mariadb driver asset attachment key proof in phpunit.mariadb.xml',

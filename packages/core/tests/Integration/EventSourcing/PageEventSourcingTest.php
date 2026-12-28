@@ -24,8 +24,11 @@ use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\PageWorkflowState;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Translation;
+use Capell\Core\Support\TableName;
 use Capell\Core\Support\Url\PageUrlRewriteContext;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Database\Events\TransactionBeginning;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 
@@ -403,6 +406,78 @@ it('blocks a rollback whose url would collide with another page', function (): v
 
     expect($preview->isBlocked())->toBeTrue();
     expect($preview->blockingIssues()[0]->code)->toBe('page_url_conflict');
+});
+
+it('does not go back to an address that another page takes after the preview was read', function (): void {
+    $language = Language::factory()->create();
+    $page = Page::factory()->create();
+    Model::withoutEvents(
+        fn (): Translation => Translation::factory()
+            ->translatable($page)
+            ->language($language)
+            ->slug('shared-slug')
+            ->createOne(),
+    );
+    $address = PageUrl::factory()->create([
+        'pageable_type' => $page->getMorphClass(),
+        'pageable_id' => $page->getKey(),
+        'site_id' => $page->site_id,
+        'language_id' => $language->id,
+        'url' => 'shared-slug',
+    ]);
+    recordRevisionFor($page);
+    $targetVersion = resolve(RollbackService::class)->currentVersion($page->uuid);
+    $address->forceFill(['url' => 'moved-slug'])->save();
+    recordRevisionFor($page);
+    $other = Page::factory()->site($page->site_id)->create();
+    $isTaken = false;
+
+    // The preview is read before the transaction, so this is the moment in between.
+    Event::listen(TransactionBeginning::class, static function () use (&$isTaken, $other, $language): void {
+        if ($isTaken) {
+            return;
+        }
+
+        $isTaken = true;
+        PageUrl::factory()->create([
+            'pageable_type' => $other->getMorphClass(),
+            'pageable_id' => $other->getKey(),
+            'site_id' => $other->site_id,
+            'language_id' => $language->id,
+            'url' => 'shared-slug',
+        ]);
+    });
+
+    expect(fn (): mixed => ApplyRollbackAction::run($page->fresh(), $targetVersion))->toThrow(RollbackBlocked::class)
+        ->and($isTaken)->toBeTrue()
+        ->and($address->fresh()->url)->toBe('moved-slug');
+});
+
+it('waits for its turn in the page tree before it holds an address, when a version is of another place', function (): void {
+    $parent = Page::factory()->createOne();
+    $page = Page::factory()->parent($parent)->createOne();
+    Translation::factory()->translatable($page)->language($page->site->language)->slug('about')->createOne();
+    recordRevisionFor($page);
+    $targetVersion = resolve(RollbackService::class)->currentVersion($page->uuid);
+    $page->forceFill(['parent_id' => null])->save();
+    recordRevisionFor($page);
+    $outside = DB::transactionLevel();
+    $queries = [];
+
+    DB::listen(static function (QueryExecuted $query) use (&$queries, $outside): void {
+        if ($query->connection->transactionLevel() > $outside) {
+            $queries[] = $query->sql;
+        }
+    });
+
+    ApplyRollbackAction::run($page->fresh(), $targetVersion, acceptPartial: true);
+
+    $turn = array_find_key($queries, static fn (string $sql): bool => str_contains($sql, TableName::resolve('site_domain_claim_locks')));
+    $address = array_find_key($queries, static fn (string $sql): bool => str_contains($sql, TableName::resolve('page_urls')));
+
+    expect($page->fresh()->parent_id)->toBe($parent->getKey())
+        ->and($turn)->not->toBeNull()
+        ->and($address)->toBeGreaterThan($turn);
 });
 
 it('projects a publish onto the workflow read model and visible_from', function (): void {
