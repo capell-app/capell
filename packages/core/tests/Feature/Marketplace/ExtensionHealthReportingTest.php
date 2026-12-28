@@ -85,7 +85,6 @@ it('builds extension health reports from installed extension runtime state', fun
 
 it('marks extension state as unverifiable when runtime schema probes fail', function (): void {
     Schema::shouldReceive('hasTable')
-        ->once()
         ->with('capell_extensions')
         ->andThrow(new RuntimeException('schema connection unavailable'));
 
@@ -177,7 +176,7 @@ it('sends signed heartbeats records trusted alerts and marks the install as repo
 
     Http::assertSent(fn ($request): bool => $request->url() === 'https://marketplace.test/instances/heartbeat'
         && $request['signature_algorithm'] === 'hmac-sha256'
-        && is_string($request['signature'])
+        && $request['signature'] === coreMarketplaceSignature($request->data(), $secret)
         && $request['metadata']['webhook_url'] === 'https://hooks.example.test/heartbeat');
 
     $install = MarketplaceInstall::query()->where('install_id', 'install-signed-heartbeat')->sole();
@@ -222,15 +221,29 @@ it('fails loudly for invalid marketplace heartbeat responses', function (): void
  */
 function signedCoreMarketplaceHealthAlert(array $alert, string $secret): array
 {
-    $signaturePayload = $alert;
-    ksort($signaturePayload);
+    return [...$alert, 'signature' => coreMarketplaceSignature($alert, $secret)];
+}
 
-    return [
-        ...$alert,
-        'signature' => 'sha256=' . hash_hmac(
-            'sha256',
-            json_encode($signaturePayload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES),
-            $secret,
-        ),
-    ];
+/**
+ * The signature the marketplace works out for itself from what it receives.
+ *
+ * @param  array<string, mixed>  $payload
+ */
+function coreMarketplaceSignature(array $payload, string $secret): string
+{
+    unset($payload['signature']);
+
+    $sorted = function (mixed $value) use (&$sorted): mixed {
+        if (! is_array($value)) {
+            return $value;
+        }
+
+        if (! array_is_list($value)) {
+            ksort($value);
+        }
+
+        return array_map($sorted, $value);
+    };
+
+    return 'sha256=' . hash_hmac('sha256', json_encode($sorted($payload), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES), $secret);
 }

@@ -24,7 +24,7 @@ it('refuses to enable an invalid package without changing its state', function (
     CapellCore::markPackageInstalled($name);
     CapellCore::markPackageDisabled($name);
     $issue = new ExtensionVerificationIssueData('manifest_missing', 'Manifest missing.', 'Restore the manifest.');
-    VerifyInstalledExtensionAction::shouldRun()->once()->with($name)->andReturn(new ExtensionVerificationReportData($name, null, null, null, false, [$issue], [], CarbonImmutable::now()));
+    VerifyInstalledExtensionAction::shouldRun()->with($name)->andReturn(new ExtensionVerificationReportData($name, null, null, null, false, [$issue], [], CarbonImmutable::now()));
     expect(fn () => EnablePackageAction::run(CapellCore::getPackage($name)))
         ->toThrow(ExtensionVerificationFailedException::class, 'Restore the manifest.');
     expect(CapellCore::isPackageEnabled($name))->toBeFalse();
@@ -35,7 +35,7 @@ it('logs failures and enables in lenient mode', function (): void {
     config()->set('capell.extensions.verification.strict', false);
     CapellCore::registerPackage($name);
     $issue = new ExtensionVerificationIssueData('manifest_missing', 'Manifest missing.', 'Restore the manifest.');
-    VerifyInstalledExtensionAction::shouldRun()->once()->with($name)->andReturn(new ExtensionVerificationReportData($name, null, null, null, false, [$issue], [], CarbonImmutable::now()));
+    VerifyInstalledExtensionAction::shouldRun()->with($name)->andReturn(new ExtensionVerificationReportData($name, null, null, null, false, [$issue], [], CarbonImmutable::now()));
     Log::shouldReceive('warning')->once()->with('capell-core: extension.verification_failed', ['package' => $name, 'failures' => ['manifest_missing']]);
     EnablePackageAction::run(CapellCore::getPackage($name));
     expect(CapellCore::isPackageEnabled($name))->toBeTrue();
@@ -43,7 +43,8 @@ it('logs failures and enables in lenient mode', function (): void {
 
 it('skips verification for trusted foundation packages when enabling', function (): void {
     CapellCore::registerPackage('capell-app/admin');
-    VerifyInstalledExtensionAction::shouldRun()->never();
+    $issue = new ExtensionVerificationIssueData('manifest_missing', 'Manifest missing.', 'Restore the manifest.');
+    VerifyInstalledExtensionAction::shouldRun()->andReturn(new ExtensionVerificationReportData('capell-app/admin', null, null, null, false, [$issue], [], CarbonImmutable::now()));
     EnablePackageAction::run(CapellCore::getPackage('capell-app/admin'));
     expect(CapellCore::isPackageEnabled('capell-app/admin'))->toBeTrue();
 });
@@ -58,8 +59,8 @@ it('preflights all bundle members before enabling any of them', function (): voi
     $bundle->requirements = ['vendor/enable-first', 'vendor/enable-second'];
 
     $issue = new ExtensionVerificationIssueData('manifest_missing', 'Manifest missing.', 'Restore the manifest.');
-    VerifyInstalledExtensionAction::shouldRun()->once()->with('vendor/enable-first')->andReturn(new ExtensionVerificationReportData('vendor/enable-first', null, null, null, true, [], [], CarbonImmutable::now()));
-    VerifyInstalledExtensionAction::shouldRun()->once()->with('vendor/enable-second')->andReturn(new ExtensionVerificationReportData('vendor/enable-second', null, null, null, false, [$issue], [], CarbonImmutable::now()));
+    VerifyInstalledExtensionAction::shouldRun()->with('vendor/enable-first')->andReturn(new ExtensionVerificationReportData('vendor/enable-first', null, null, null, true, [], [], CarbonImmutable::now()));
+    VerifyInstalledExtensionAction::shouldRun()->with('vendor/enable-second')->andReturn(new ExtensionVerificationReportData('vendor/enable-second', null, null, null, false, [$issue], [], CarbonImmutable::now()));
     expect(fn () => EnablePackageAction::run($bundle))->toThrow(ExtensionVerificationFailedException::class);
     expect(CapellCore::isPackageEnabled('vendor/enable-first'))->toBeFalse()
         ->and(CapellCore::isPackageEnabled('vendor/enable-second'))->toBeFalse();

@@ -89,7 +89,7 @@ it('leaves vite.config.js alone when vite.config.filament.js builds the theme as
 });
 
 it('still registers the theme when vite.config.filament.js only mentions it in a comment', function (): void {
-    file_put_contents(base_path('vite.config.js'), "export default defineConfig({ plugins: [laravel({ input: ['resources/css/app.css'] })] });");
+    file_put_contents(base_path('vite.config.js'), "import { defineConfig } from 'vite';\nimport laravel from 'laravel-vite-plugin';\nexport default defineConfig({ plugins: [laravel({ input: ['resources/css/app.css'] })] });");
     file_put_contents(base_path('vite.config.filament.js'), <<<'JS'
 // TODO restore resources/css/filament/admin/theme.css
 export default defineConfig({
@@ -102,7 +102,10 @@ JS);
 
     $patch->apply();
 
-    expect(file_get_contents(base_path('vite.config.js')))->toContain("input: ['resources/css/app.css', 'resources/css/filament/admin/theme.css']");
+    expect(JavascriptFixture::viteInputs(base_path('vite.config.js')))->toBe([
+        'resources/css/app.css',
+        'resources/css/filament/admin/theme.css',
+    ]);
 });
 
 it('preserves an existing Filament theme input', function (): void {
