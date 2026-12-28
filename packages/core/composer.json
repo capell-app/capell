@@ -53,7 +53,7 @@
         "symfony/routing": "^7.2|^8.0"
     },
     "conflict": {
-        "capell-app/admin": "<1.0.100",
+        "capell-app/admin": "<1.0.101",
         "capell-app/installer": "*",
         "capell-app/marketplace": "<1.0.100",
         "capell-app/navigation": "<=1.0.64",

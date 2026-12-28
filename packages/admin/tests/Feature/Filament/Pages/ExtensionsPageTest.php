@@ -1646,6 +1646,30 @@ it('says on Delete what became of the data, and deletes it only once', function 
     }
 });
 
+it('says on Uninstall what became of the data somebody wanted deleted', function (?string $provider, string $told): void {
+    grantExtensionsPageManagementAccess();
+    fakeExtensionsPageComposerAvailability();
+    CapellCore::registerPackage(
+        name: 'vendor/local-extension',
+        serviceProviderClass: $provider,
+        path: extensionPackagePath(),
+        version: '1.2.3',
+    );
+    CapellCore::markPackageInstalled('vendor/local-extension');
+    CapellAdmin::registerExtensionPage('vendor/local-extension', UpgradePage::class);
+
+    Livewire::test(InstalledExtensionsFilamentWidget::class)
+        ->assertSuccessful()
+        ->callTableAction('uninstallExtension', record: 'vendor/local-extension', data: ['delete_extension_data' => true]);
+
+    $notice = expectPresent(FilamentNotificationSnapshots::pull()->first(fn (Notification $notification): bool => $notification->getId() === 'extension-uninstalled'));
+
+    expect((string) $notice->getBody())->toContain($told);
+})->with([
+    'the extension deletes it' => [UninstallPackageActionDataDeleter::class, 'has been deleted'],
+    'the extension has no step for it' => [null, 'was not deleted'],
+]);
+
 it('refuses a web triggered package deletion when server side tooling is disabled', function (): void {
     grantExtensionsPageManagementAccess();
     fakeExtensionsPageComposerAvailability();
