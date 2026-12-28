@@ -207,7 +207,6 @@ parameters:
         - message: '#Call to an undefined static method Illuminate\\Support\\Facades\\(File|Log)::should(Not)?HaveReceived\(\)\.#'
           paths:
               - ../packages/admin/tests/Unit/Actions/VisitUrlActionTest.php
-              - ../packages/core/tests/Integration/Actions/UpdateTailwindClassesFileTest.php
 
         # Local query scopes called via BuilderContract (interface) in eager-load closures.
         # PHPStan can't detect scopes on the interface type — only on concrete Builder<Model>.
