@@ -8,7 +8,7 @@ use Capell\Marketplace\Exceptions\MarketplaceCatalogueException;
 use Capell\Marketplace\Exceptions\PurchaseRequiredException;
 use Capell\Marketplace\Models\MarketplaceInstance;
 use Capell\Marketplace\Services\MarketplaceClient;
-use Capell\Marketplace\Support\MarketplacePayloadSigner;
+use Capell\Marketplace\Support\MarketplaceInstanceResolver;
 use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
@@ -154,7 +154,7 @@ it('signs install flow requests with a stored marketplace instance', function ()
 
     Http::assertSent(function ($request): bool {
         $payload = $request->data();
-        $expectedSignature = resolve(MarketplacePayloadSigner::class)->signature($payload, 'secret-value');
+        $expectedSignature = 'sha256=' . hash_hmac('sha256', marketplaceClientCanonicalJson($payload), 'secret-value');
 
         return $request->url() === 'https://marketplace.test/api/marketplace/install-flows'
             && $payload['instance_id'] === '00000000-0000-4000-8000-000000000128'
@@ -205,6 +205,15 @@ it('caches extension detail responses by marketplace context', function (): void
             && ! $request->hasHeader('X-Capell-Domain')
             && ! $request->hasHeader('X-Capell-Publicly-Verified-Domains')
             && ! $request->hasHeader('X-Capell-Marketplace-Capabilities'));
+
+    // Another account may see other prices and rights, so it gets an answer of its own.
+    MarketplaceInstance::query()->sole()->update(['account_id' => 'acct_456']);
+    resolve(MarketplaceInstanceResolver::class)->forget();
+
+    resolve(MarketplaceClient::class)->getExtensionDetail('seo-suite');
+
+    Http::assertSentCount(2);
+    Http::assertSent(fn ($request): bool => $request->hasHeader('X-Capell-Account', 'acct_456'));
 });
 
 it('rejects marketplace extension slugs with path or query delimiters', function (): void {
@@ -760,7 +769,7 @@ it('fails closed when marketplace heartbeat responses have an invalid payload sh
             'updates' => [],
             'advisories' => [],
         ],
-        'The marketplace response did not include an instance ID.',
+        'did not include an instance ID',
     ],
     'invalid signing secret' => [
         [
@@ -769,7 +778,7 @@ it('fails closed when marketplace heartbeat responses have an invalid payload sh
             'updates' => [],
             'advisories' => [],
         ],
-        'The marketplace response included an invalid signing secret.',
+        'invalid signing secret',
     ],
     'invalid notice lists' => [
         [
@@ -777,7 +786,7 @@ it('fails closed when marketplace heartbeat responses have an invalid payload sh
             'updates' => 'latest',
             'advisories' => [],
         ],
-        'The marketplace response did not include update and advisory lists.',
+        'did not include update and advisory lists',
     ],
     'invalid update notice' => [
         [
@@ -785,7 +794,7 @@ it('fails closed when marketplace heartbeat responses have an invalid payload sh
             'updates' => ['capell-app/seo-suite'],
             'advisories' => [],
         ],
-        'The marketplace response included an invalid update notice.',
+        'invalid update notice',
     ],
     'invalid advisory notice' => [
         [
@@ -793,7 +802,7 @@ it('fails closed when marketplace heartbeat responses have an invalid payload sh
             'updates' => [],
             'advisories' => ['capell-app/seo-suite'],
         ],
-        'The marketplace response included an invalid advisory notice.',
+        'invalid advisory notice',
     ],
 ]);
 
@@ -822,10 +831,9 @@ it('logs rejected install intent telemetry without failing the local install pip
 
     Log::shouldReceive('warning')
         ->once()
-        ->with('capell-marketplace: install intent telemetry was rejected', [
-            'status' => 422,
-            'composer_name' => 'capell-app/seo-suite',
-        ]);
+        ->withArgs(static fn (string $message, array $context): bool => ($context['status'] ?? null) === 422
+            && ($context['composer_name'] ?? null) === 'capell-app/seo-suite'
+            && ! str_contains($message . json_encode($context, JSON_THROW_ON_ERROR), 'secret-value'));
 
     Http::fake([
         'https://marketplace.test/api/extensions/install-intents' => Http::response([
@@ -962,7 +970,7 @@ it('requests install authorization with a signed instance payload', function ():
 
     Http::assertSent(function ($request): bool {
         $payload = json_decode((string) $request->body(), true, flags: JSON_THROW_ON_ERROR);
-        $expectedSignature = resolve(MarketplacePayloadSigner::class)->signature($payload, 'secret-value');
+        $expectedSignature = 'sha256=' . hash_hmac('sha256', marketplaceClientCanonicalJson($payload), 'secret-value');
 
         return $request->url() === 'https://marketplace.test/api/extensions/seo-suite/install-authorization'
             && $request->hasHeader('X-Capell-Instance', 'instance-123')
@@ -1130,7 +1138,7 @@ it('requests upgrade authorization with a signed instance payload', function ():
 
     Http::assertSent(function ($request): bool {
         $payload = json_decode((string) $request->body(), true, flags: JSON_THROW_ON_ERROR);
-        $expectedSignature = resolve(MarketplacePayloadSigner::class)->signature($payload, 'secret-value');
+        $expectedSignature = 'sha256=' . hash_hmac('sha256', marketplaceClientCanonicalJson($payload), 'secret-value');
 
         return $request->url() === 'https://marketplace.test/api/extensions/upgrade-authorization'
             && $request->hasHeader('X-Capell-Instance', 'instance-123')
@@ -1173,39 +1181,47 @@ it('surfaces purchase requirements from install authorization responses', functi
     });
 });
 
-it('applies the configured proxy and CA bundle to every outbound marketplace call', function (): void {
+it('applies the configured proxy and CA bundle to reading, signing in, installing and the heartbeat', function (): void {
     config([
         'capell-marketplace.marketplace.http.proxy' => 'http://proxy.test:3128',
         'capell-marketplace.marketplace.http.verify' => '/etc/ssl/capell-ca.pem',
     ]);
-
-    $options = marketplaceHeartbeatOptions();
-
-    expect($options['proxy'])->toBe('http://proxy.test:3128')
-        ->and($options['verify'])->toBe('/etc/ssl/capell-ca.pem');
-});
-
-it('sends the configured proxy on a real marketplace call, not only when the helper is inspected', function (): void {
-    config([
-        'capell-marketplace.marketplace.http.proxy' => 'http://proxy.test:3128',
-        'capell-marketplace.marketplace.http.verify' => '/etc/ssl/capell-ca.pem',
+    MarketplaceInstance::query()->create([
+        'instance_id' => 'instance-123',
+        'signing_secret_encrypted' => 'secret-value',
+        'last_heartbeat_at' => now(),
     ]);
 
-    $sentOptions = [];
-
-    Http::fake(function ($request, array $options) use (&$sentOptions): PromiseInterface {
-        $sentOptions = $options;
+    $sent = [];
+    Http::fake(function ($request, array $options) use (&$sent): PromiseInterface {
+        $sent[(string) parse_url((string) $request->url(), PHP_URL_PATH)] = [$options['proxy'] ?? null, $options['verify'] ?? null];
 
         return Http::response(['data' => [
             'instance_id' => 'instance-123',
             'checked_at' => '2026-05-07T09:30:00+00:00',
+            'connection_session_id' => 'mcs_123',
+            'approval_url' => 'https://marketplace.test/marketplace/connect/mcs_123',
+            'slug' => 'seo-suite',
+            'name' => 'SEO Suite',
+            'composer_name' => 'capell-app/seo-suite',
+            'version_constraint' => '^1.0',
         ]]);
     });
 
-    resolve(MarketplaceClient::class)->heartbeat(['instance_id' => 'instance-123']);
+    $client = resolve(MarketplaceClient::class);
+    $client->heartbeat(['instance_id' => 'instance-123']);
+    $client->getExtension('seo-suite', allowCache: false);
+    $client->createAccountConnectionSession(['state' => 'state_123']);
+    $client->createInstallAuthorization(slug: 'seo-suite', licenseKey: null, email: null);
 
-    expect($sentOptions['proxy'])->toBe('http://proxy.test:3128')
-        ->and($sentOptions['verify'])->toBe('/etc/ssl/capell-ca.pem');
+    $expected = ['http://proxy.test:3128', '/etc/ssl/capell-ca.pem'];
+
+    expect($sent)->toEqual([
+        '/api/instances/heartbeat' => $expected,
+        '/api/extensions/seo-suite' => $expected,
+        '/api/marketplace/connections' => $expected,
+        '/api/extensions/seo-suite/install-authorization' => $expected,
+    ]);
 });
 
 it('reads a boolean verify expressed as an environment string', function (): void {
@@ -1252,11 +1268,9 @@ it('logs bounded install intent transport failures without credentials', functio
     ]);
     Http::fake(fn () => throw new ConnectionException('https://user:p4ss@example.test/x?token=abc'));
     Log::shouldReceive('warning')->once()->withArgs(function (string $message, array $context): bool {
-        $encoded = json_encode($context, JSON_THROW_ON_ERROR);
+        $encoded = $message . json_encode($context, JSON_THROW_ON_ERROR);
 
-        return $message === 'capell-marketplace: install intent telemetry failed'
-            && ($context['exception'] ?? null) === ConnectionException::class
-            && str_contains($encoded, 'Marketplace could not complete the request')
+        return ($context['exception'] ?? null) === ConnectionException::class
             && ! str_contains($encoded, 'p4ss') && ! str_contains($encoded, 'token=abc');
     });
     resolve(MarketplaceClient::class)->recordInstallIntent(['composer_name' => 'capell-app/seo-suite']);

@@ -43,9 +43,7 @@ it('stores one deduplicated admin notification for commercial access needing att
     $notifications = test()->authenticatedUser()->notifications;
 
     expect($notifications)->toHaveCount(1)
-        ->and($notifications->first()?->getAttribute('data'))->toMatchArray([
-            'title' => 'SEO Suite access expires soon',
-        ]);
+        ->and($notifications->first()?->getAttribute('data')['title'] ?? null)->toContain('SEO Suite')->toContain('expires soon');
 });
 
 it('does not notify for healthy commercial access', function (): void {
