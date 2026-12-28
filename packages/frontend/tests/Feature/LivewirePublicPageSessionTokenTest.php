@@ -22,19 +22,27 @@ use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Vite;
 
 /**
- * Swaps in a copy of Frontend's layout that prints Livewire the way a host theme still does, with the
- * stock `@livewireScripts` directive instead of `PublicLivewireScripts::render()`.
+ * Swaps in a layout that prints Livewire the way a host theme still does, with the stock
+ * `@livewireScripts` directive instead of `PublicLivewireScripts::render()`.
  */
 function useStockLivewireLayout(): void
 {
-    $source = (string) file_get_contents(dirname(__DIR__, 2) . '/resources/views/app.blade.php');
-    $stock = str_replace('{!! PublicLivewireScripts::render() !!}', '@livewireScripts', $source, $count);
-
-    throw_unless($count === 1, RuntimeException::class, 'Expected the layout to print Livewire through PublicLivewireScripts::render().');
-
     $directory = sys_get_temp_dir() . '/capell-stock-livewire-layout-' . bin2hex(random_bytes(4));
     mkdir($directory);
-    file_put_contents($directory . '/app.blade.php', $stock);
+    file_put_contents($directory . '/app.blade.php', <<<'BLADE'
+        <!DOCTYPE html>
+        <html lang="en">
+            <x-capell::app.head
+                :livewire-enabled="true"
+                :runtime-manifest="$runtimeManifest ?? null"
+                :resource-plan="$resourcePlan ?? null"
+            />
+            <body>
+                {{ $slot }}
+                @livewireScripts
+            </body>
+        </html>
+        BLADE);
 
     view()->getFinder()->prependNamespace('capell', [$directory]);
     view()->flushFinderCache();

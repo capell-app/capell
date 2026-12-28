@@ -7,7 +7,6 @@ use Capell\Core\Support\Security\LockdownStore;
 use Capell\Frontend\Contracts\StaticMaintenancePageStore;
 use Capell\Frontend\Http\Middleware\ServeStaticMaintenancePage;
 use Capell\Frontend\Support\Maintenance\MaintenanceManifestStore;
-use Capell\Frontend\Support\Routing\FrontendRouteMiddlewareRegistry;
 use Capell\Frontend\Tests\Support\FencesTestArtefactStore;
 use Capell\Frontend\Tests\Support\PublishesStaticArtefacts;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -97,12 +96,13 @@ it('serves host specific static maintenance html without querying content tables
         ->and($queries)->toBeLessThanOrEqual(1);
 });
 
-it('is registered before frontend resolution in the frontend route middleware stack', function (): void {
-    $middleware = resolve(FrontendRouteMiddlewareRegistry::class)->all();
+it('answers a public page address with maintenance before it looks for the site', function (): void {
+    // No site has this address: looked for first, it would be answered as not found.
+    $this->get('https://unknown.example.test/products')->assertNotFound();
 
-    expect(array_search('frontend.maintenance', $middleware, true))
-        ->toBeGreaterThan(array_search('web', $middleware, true))
-        ->toBeLessThan(array_search('frontend.resolve', $middleware, true));
+    resolve(MaintenanceManifestStore::class)->write(['version' => 2, 'global_active' => true, 'sites' => []]);
+
+    $this->get('https://unknown.example.test/products')->assertServiceUnavailable();
 });
 
 it('serves path mounted site maintenance html for the exact mounted path', function (): void {

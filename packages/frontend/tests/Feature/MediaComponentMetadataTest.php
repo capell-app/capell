@@ -4,14 +4,13 @@ declare(strict_types=1);
 
 namespace Capell\Frontend\Tests\Feature;
 
-use Capell\Core\Contracts\Media\MediaContract;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Media;
+use Capell\Core\Models\Site;
 use Capell\Core\Models\Theme;
 use Capell\Core\Models\Translation;
 use Capell\Frontend\Support\State\FrontendState;
 use Illuminate\Support\Facades\Blade;
-use Mockery;
 
 it('uses localized media alt text for rendered frontend images', function (): void {
     $language = Language::factory()->english()->create();
@@ -53,31 +52,31 @@ it('uses localized media alt text for rendered frontend images', function (): vo
 
 it('eagerly loads only media identified as the lcp candidate by its canonical url', function (): void {
     $language = Language::factory()->english()->create();
-    $media = Mockery::mock(MediaContract::class);
-    $media->shouldReceive('getAvailableFullUrl')
-        ->once()
-        ->andReturn('https://example.test/storage/conversions/hero-medium.webp');
-    $media->shouldReceive('hasResponsiveImages')->once()->andReturnFalse();
-    $media->shouldReceive('hasConversion')->times(4)->andReturnFalse();
-    $media->shouldReceive('getFullUrl')
-        ->once()
-        ->withNoArgs()
-        ->andReturn('https://example.test/storage/hero.jpg');
-    $media->shouldReceive('getName')->once()->andReturn('Hero image');
+    $images = Media::factory()->model(Site::factory()->createOne());
+    $media = $images->createOne(['name' => 'Hero image', 'generated_conversions' => ['medium' => true]]);
+    $other = $images->createOne(['name' => 'Another image']);
 
     resolve(FrontendState::class)
         ->withLanguage($language)
         ->withTheme(Theme::factory()->defaultMeta()->create())
-        ->setFrontendData('lcpMediaUrl', 'https://example.test/storage/hero.jpg');
+        ->setFrontendData('lcpMediaUrl', $media->getFullUrl());
 
     $html = Blade::render(
         '<x-capell::media :media="$media" width="640" height="360" />',
         ['media' => $media],
     );
+    $otherHtml = Blade::render(
+        '<x-capell::media :media="$media" width="640" height="360" />',
+        ['media' => $other],
+    );
 
+    // The page shows a smaller copy of the image, and is still told that this is the one.
     expect($html)
+        ->not->toContain('src="' . $media->getFullUrl() . '"')
         ->toContain('loading="eager"')
-        ->toContain('fetchpriority="high"');
+        ->toContain('fetchpriority="high"')
+        ->and($otherHtml)->toContain('loading="lazy"')
+        ->not->toContain('fetchpriority="high"');
 });
 
 it('preserves an explicit eager loading choice for non lcp media', function (): void {

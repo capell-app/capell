@@ -9,28 +9,30 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 it('warms every enabled default site homepage through the application kernel', function (): void {
-    $siteDomain = SiteDomain::factory()
+    $domain = static fn (string $host): SiteDomain => SiteDomain::factory()
         ->enabled()
         ->default()
-        ->create([
-            'scheme' => 'https',
-            'domain' => 'runtime-refresh.test',
-            'path' => '/',
-        ]);
+        ->create(['scheme' => 'https', 'domain' => $host, 'path' => '/']);
+    $domain('runtime-refresh.test');
+    $domain('second-refresh.test');
+    // None of these has a homepage that visitors reach first.
+    $domain('disabled-domain.test')->update(['status' => false]);
+    $domain('second-domain.test')->update(['default' => false]);
+    $domain('disabled-site.test')->site->update(['status' => false]);
+
     $kernel = Mockery::mock(Kernel::class);
-    $requestedUrl = null;
+    $requestedHosts = [];
     $kernel->shouldReceive('handle')
-        ->once()
-        ->andReturnUsing(function (Request $request) use (&$requestedUrl): Response {
-            $requestedUrl = $request->fullUrl();
+        ->andReturnUsing(function (Request $request) use (&$requestedHosts): Response {
+            $requestedHosts[] = $request->getSchemeAndHttpHost() . $request->getPathInfo();
 
             return new Response('warm');
         });
-    $kernel->shouldReceive('terminate')->once();
+    $kernel->shouldReceive('terminate');
 
     new WarmCriticalFrontendPagesAction($kernel)->warm();
 
-    expect(rtrim((string) $requestedUrl, '/'))->toBe(rtrim($siteDomain->full_url, '/'));
+    expect($requestedHosts)->toEqualCanonicalizing(['https://runtime-refresh.test/', 'https://second-refresh.test/']);
 });
 
 it('accepts an intentional authentication challenge from a locked site', function (): void {

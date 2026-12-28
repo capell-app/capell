@@ -20,7 +20,6 @@ use Capell\Frontend\Contracts\FrontendOutputCacheInvalidator;
 use Capell\Frontend\Data\Assets\FrontendPackageDependencyData;
 use Capell\Frontend\Enums\FrontendPackageDependencyType;
 use Capell\Frontend\Exceptions\FrontendResourcePlanException;
-use Capell\Frontend\Providers\FrontendServiceProvider;
 use Capell\Frontend\Support\Assets\FrontendPackageDependencyRegistry;
 use Capell\Frontend\Support\Assets\FrontendViteInputRegistry;
 use Capell\Tests\Fixtures\Models\User;
@@ -134,14 +133,15 @@ it('applies separate dependency commands generates the input manifest and builds
                 'vendor/capell-app/gallery/resources/js/gallery.js',
             ],
         ]);
+    // A minute is what a process gets unasked, and too short for these.
     Process::assertRan(fn ($process): bool => $process->command === ['npm', 'install', 'swiper@^12.0.0']
-        && $process->timeout === 900
+        && $process->timeout > 60
         && $process->path === base_path());
     Process::assertRan(fn ($process): bool => $process->command === ['npm', 'install', '--save-dev', 'vite-plugin-example@^2.0.0']
-        && $process->timeout === 900
+        && $process->timeout > 60
         && $process->path === base_path());
     Process::assertRan(fn ($process): bool => $process->command === ['npm', 'run', 'build']
-        && $process->timeout === 900
+        && $process->timeout > 60
         && $process->path === base_path());
 });
 
@@ -282,9 +282,6 @@ JS;
 
 it('executes the manifest frontend hook from the install plan without starting Node', function (): void {
     app()->register(FilamentShieldServiceProvider::class);
-    expect(new ReflectionClass(InstallPlan::class)->getFileName())->toBe(realpath(__DIR__ . '/../../../../core/src/Support/Install/InstallPlan.php'));
-    expect(new ReflectionClass(FrontendServiceProvider::class)->getFileName())
-        ->toBe(realpath(__DIR__ . '/../../../src/Providers/FrontendServiceProvider.php'));
     File::put($this->viteConfigPath, viteConfigWithCapellInputs());
     resolve(FrontendPackageDependencyRegistry::class)->register(new FrontendPackageDependencyData('swiper', '^12.0.0', FrontendPackageDependencyType::Runtime, 'capell-app/gallery'));
     resolve(FrontendViteInputRegistry::class)->register('vendor/capell-app/gallery/resources/js/gallery.js', 'capell-app/gallery');

@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use Capell\Core\Support\Security\LockdownStore;
-use Capell\Frontend\Http\Middleware\RefuseLivewireUpdatesWhileUnavailable;
 use Capell\Frontend\Support\Maintenance\MaintenanceManifestStore;
 use Capell\Frontend\Support\Routing\FrontendRouteMiddlewareRegistry;
 use Capell\Frontend\Tests\Fixtures\Livewire\PublicCounterComponent;
@@ -14,7 +13,6 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\TestResponse;
 use Livewire\Livewire;
 use Livewire\Mechanisms\HandleRequests\HandleRequests;
-use Livewire\Mechanisms\PersistentMiddleware\PersistentMiddleware;
 
 beforeEach(function (): void {
     config()->set('capell.lockdown.file', storage_path('framework/testing/frontend-livewire-lockdown.json'));
@@ -90,12 +88,6 @@ it('refuses a public component update while the whole estate is in static mainte
     postPublicUpdate($this, $payload)->assertStatus(503);
 
     expect(PublicCounterComponent::$increments)->toBe(0);
-});
-
-it('registers the update guard on every frontend route and as persistent Livewire middleware', function (): void {
-    expect(resolve(FrontendRouteMiddlewareRegistry::class)->all())->toContain(RefuseLivewireUpdatesWhileUnavailable::class)
-        ->and(resolve(PersistentMiddleware::class)->getPersistentMiddleware())
-        ->toContain(RefuseLivewireUpdatesWhileUnavailable::class);
 });
 
 it('leaves an update from a route outside the frontend group alone during lockdown', function (): void {

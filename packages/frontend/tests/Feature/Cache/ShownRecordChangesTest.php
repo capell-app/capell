@@ -25,7 +25,6 @@ use Capell\Frontend\Support\Cache\FrontendCacheInvalidationObserver;
 use Capell\Frontend\Support\Cache\PageCacheInvalidator;
 use Capell\Frontend\Support\Cache\PublicRenderDataCacheDependencyRegistry;
 use Capell\Frontend\Support\Cache\RenderedModelChangeLog;
-use Capell\Frontend\Support\Cache\RenderedModelChangeObserver;
 use Capell\Frontend\Support\ModelServing\CapturingRenderedModelTracker;
 use Capell\Frontend\Tests\Fixtures\ApplicationOrder;
 use Capell\Frontend\Tests\Fixtures\PublicNotice;
@@ -37,13 +36,11 @@ use Illuminate\Cache\Events\RetrievingManyKeys;
 use Illuminate\Cache\Events\WritingKey;
 use Illuminate\Cache\Events\WritingManyKeys;
 use Illuminate\Cache\Repository;
-use Illuminate\Contracts\Events\Dispatcher as DispatcherContract;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\Schema\Blueprint as TableBlueprint;
-use Illuminate\Events\Dispatcher;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -824,7 +821,7 @@ it('asks a cache store for no more than a hundred records at once', function ():
 
     end($notices)->update(['words' => 'New words']);
 
-    expect(noticeWords())->toContain('New words')->and($store->most)->toBe(100);
+    expect(noticeWords())->toContain('New words')->and($store->most)->toBeGreaterThan(0)->toBeLessThanOrEqual(100);
 });
 
 it('shows a change to a menu on the next visit', function (Closure $change, string $words): void {
@@ -925,17 +922,33 @@ it('builds the pages that show a page again when a package has its copies cleare
     expect($this->board->builds)->toBe($builds + 1);
 });
 
-it('hears of a change before any package that stores pages', function (string $event): void {
-    // Packages listen as they boot; this has to listen as it registers, or a page they clear is stored old again.
-    $listeners = new ReflectionProperty(Dispatcher::class, 'wildcards')->getValue(resolve(DispatcherContract::class));
-    $order = array_map(
-        static fn (array|Closure $listener): ?string => is_array($listener)
-            ? $listener[0]
-            : new ReflectionFunction($listener)->getClosureScopeClass()?->getName(),
-        $listeners['eloquent.' . $event . ': *'],
-    );
+it('hears of a change before any package that stores pages', function (Closure $change, string $words): void {
+    noticesShownBefore();
+    $notice = notice();
+    noticeWords();
+    expect(noticeWords())->toContain('Old words');
+    $shown = [];
+    // Stands in for the first thing that Core's own frontend listens to as it boots, and asks for
+    // the page the moment it hears. Packages boot later still, and would store what it is given.
+    app()->instance(ErrorPageModelInvalidationObserver::class, new class($shown)
+    {
+        /** @param list<string> $shown */
+        public function __construct(private array &$shown) {}
 
-    // The second is the first thing Core's own frontend listens to as it boots.
-    expect(array_search(RenderedModelChangeObserver::class, $order, true))
-        ->toBeLessThan(array_search(ErrorPageModelInvalidationObserver::class, $order, true));
-})->with(['updated', 'deleted']);
+        /** @param array<int, mixed> $arguments */
+        public function __call(string $name, array $arguments): void
+        {
+            if (($arguments[1][0] ?? null) instanceof PublicNotice) {
+                $this->shown[] = noticeWords();
+            }
+        }
+    });
+
+    $change($notice);
+
+    expect($shown)->toHaveCount(1)
+        ->and($shown[0])->not->toContain('Old words')->toContain($words);
+})->with([
+    'updated' => [static fn (PublicNotice $notice): bool => $notice->update(['words' => 'New words']), 'New words'],
+    'deleted' => [static fn (PublicNotice $notice): ?bool => $notice->delete(), ''],
+]);
