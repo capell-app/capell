@@ -10,8 +10,10 @@ it('allows ordinary public html responses', function (): void {
         'Content-Type' => 'text/html; charset=UTF-8',
     ]);
 
-    expect(fn () => AssertPublicHtmlContainsNoAuthoringSurfaceAction::run($response))->not->toThrow(Throwable::class)
-        ->and($response->getContent())->toBe('<article><h1>News</h1></article>');
+    // Called directly: a refusal of this page fails the test.
+    AssertPublicHtmlContainsNoAuthoringSurfaceAction::run($response);
+
+    expect($response->getContent())->toBe('<article><h1>News</h1></article>');
 });
 
 it('rejects public html responses containing authoring markers', function (): void {

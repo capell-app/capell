@@ -33,11 +33,11 @@ use Capell\Admin\Tests\Unit\Filament\Fixtures\AdminResourceConfigurationPageTabl
 use Capell\Admin\Tests\Unit\Filament\Fixtures\AdminResourceConfigurationTableLivewire;
 use Capell\Admin\Tests\Unit\Filament\Fixtures\PageSpeedBulkActionPageTableExtenderForTest;
 use Capell\Core\Actions\DeleteSiteAction;
-use Capell\Core\Actions\RestoreSiteAction;
 use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Page as PageModel;
 use Capell\Core\Models\Site;
+use Capell\Core\Models\SiteDomain;
 use Filament\Actions\Testing\TestAction;
 use Filament\Schemas\Components\Component as SchemaComponent;
 use Filament\Schemas\Schema;
@@ -268,19 +268,14 @@ it('filters the site table by language', function (): void {
 it('deletes and restores the other selected sites when one fails, and says how many it managed', function (): void {
     $failingSite = Site::factory()->withTranslations()->createOne();
     $otherSite = Site::factory()->withTranslations()->createOne();
-    $failFor = static fn (DeleteSiteAction|RestoreSiteAction $action): object => new readonly class($action, $failingSite->getKey())
-    {
-        public function __construct(private DeleteSiteAction|RestoreSiteAction $action, private int $failingKey) {}
-
-        public function handle(Site $site): bool
-        {
-            throw_if($site->getKey() === $this->failingKey, RuntimeException::class, 'This site cannot be handled.');
-
-            return $this->action->handle($site);
-        }
+    SiteDomain::factory()->for($failingSite)->create();
+    $refusedSites = collect([$failingSite->getKey()]);
+    $refuse = static function (SiteDomain $domain) use ($refusedSites): void {
+        throw_if($refusedSites->contains($domain->site_id), RuntimeException::class, 'This site cannot be handled.');
     };
-    app()->bind(DeleteSiteAction::class, fn (): object => $failFor(new DeleteSiteAction));
-    app()->bind(RestoreSiteAction::class, fn (): object => $failFor(new RestoreSiteAction));
+    // Both ways go through the domains of the site, so a refusal there stops the whole site.
+    SiteDomain::deleting($refuse);
+    SiteDomain::restoring($refuse);
 
     LivewireFacade::test(ListSites::class)
         ->selectTableRecords([$failingSite->getKey(), $otherSite->getKey()])
@@ -290,7 +285,9 @@ it('deletes and restores the other selected sites when one fails, and says how m
     expect(Site::query()->find($failingSite->getKey()))->not->toBeNull()
         ->and(Site::query()->find($otherSite->getKey()))->toBeNull();
 
-    (new DeleteSiteAction)->handle($failingSite);
+    $refusedSites->pop();
+    DeleteSiteAction::run($failingSite);
+    $refusedSites->push($failingSite->getKey());
 
     LivewireFacade::test(ListSites::class)
         ->filterTable('trashed', false)

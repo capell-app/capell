@@ -54,8 +54,14 @@ afterEach(function (): void {
     $run = $this->site->store()->read();
 
     // Whatever a run ends with, the person reads words and not a key.
-    foreach ([...($run?->reason === null ? [] : ['failures.' . $run->reason]), ...array_map(static fn (string $note): string => 'notes.' . $note, $run?->notes ?? [])] as $key) {
-        expect(__('capell-marketplace::update_everything.' . $key))->not->toContain('update_everything.');
+    $keys = array_map(static fn (string $note): string => 'capell-marketplace::update_everything.notes.' . $note, $run?->notes ?? []);
+
+    if ($run?->reason !== null) {
+        $keys[] = 'capell-marketplace::update_everything.failures.' . $run->reason;
+    }
+
+    foreach ($keys as $key) {
+        expect(__($key))->not->toContain('update_everything.');
     }
 
     $this->site->remove();

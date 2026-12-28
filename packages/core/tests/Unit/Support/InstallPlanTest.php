@@ -48,7 +48,10 @@ it('builds a minimal plan when no optional toggles are enabled', function (): vo
         InstallPlan::STEP_CLEAR_CACHES,
         InstallPlan::STEP_RUN_DOCTOR_SUMMARY,
         InstallPlan::STEP_MARK_CORE_INSTALLED,
-    )->and($stepKeys)->not->toContain(InstallPlan::STEP_GENERATE_SITEMAP)->not->toContain(InstallPlan::STEP_INSTALL_DEVELOPER_TOOLING);
+    )->and($stepKeys)->not->toContain(InstallPlan::STEP_GENERATE_SITEMAP)
+        ->not->toContain(InstallPlan::STEP_INSTALL_DEVELOPER_TOOLING)
+        // This step empties the database: only a fresh install may have it.
+        ->not->toContain(InstallPlan::STEP_PREPARE_FRESH_INSTALL);
 });
 
 it('includes sitemap and extra package steps when toggled', function (): void {
@@ -282,7 +285,8 @@ it('runs developer tooling after extra package require and before extra vendor m
         InstallPlan::STEP_MARK_CORE_INSTALLED,
     ];
 
-    expect(array_values(array_intersect(array_column($plan, 'key'), $expected)))->toBe($expected);
+    expect(array_values(array_intersect(array_column($plan, 'key'), $expected)))->toBe($expected)
+        ->and(array_column($plan, 'key'))->not->toContain(InstallPlan::STEP_PREPARE_FRESH_INSTALL);
 });
 
 it('locks the release install order through package setup, demo, resources, and doctor summary', function (): void {
@@ -422,7 +426,8 @@ it('publishes vendor migrations again after requiring extra packages', function 
         InstallPlan::STEP_MARK_CORE_INSTALLED,
     ];
 
-    expect(array_values(array_intersect(array_column($plan, 'key'), $expected)))->toBe($expected);
+    expect(array_values(array_intersect(array_column($plan, 'key'), $expected)))->toBe($expected)
+        ->and(array_column($plan, 'key'))->not->toContain(InstallPlan::STEP_PREPARE_FRESH_INSTALL);
 });
 
 it('clears existing capell data after preflight when fresh install is enabled', function (): void {

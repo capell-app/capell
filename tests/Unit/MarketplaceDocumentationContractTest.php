@@ -10,7 +10,7 @@ it('keeps every marketplace readiness remediation anchor documented', function (
     $hosting = (string) file_get_contents($root . '/docs/operations/marketplace-hosting.md');
 
     Cache::flush();
-    $checks = resolve(EvaluateMarketplaceEnvironmentReadinessAction::class)->handle(
+    $checks = EvaluateMarketplaceEnvironmentReadinessAction::run(
         processExecutionAvailable: false,
         phpBinaryResolvable: false,
         composerBinaryResolvable: false,
