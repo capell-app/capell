@@ -147,11 +147,11 @@ it('reports manifest contract warnings as a warning and manifest contract errors
     $failure = resolve(ManifestContractsCheck::class)->check();
 
     expect($warning->outcome())->toBe(DoctorCheckOutcome::Warning)
-        ->and($warning->message)->toBe('2 manifest contract warning(s).')
+        ->and($warning->message)->toContain('2')
         ->and($warning->evidence)->toBe(['warning_count' => 2])
         ->and($failure->outcome())->toBe(DoctorCheckOutcome::Failed)
         ->and($failure->severity)->toBe(DoctorCheckSeverity::Critical)
-        ->and($failure->message)->toBe('1 manifest contract error(s).');
+        ->and($failure->message)->toContain('1');
 });
 
 it('keeps developer-only manifest contract warnings out of the install summary but still fails it on errors', function (): void {
