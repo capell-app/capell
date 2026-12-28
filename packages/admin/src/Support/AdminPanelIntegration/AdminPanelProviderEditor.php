@@ -13,8 +13,10 @@ use Capell\Admin\Filament\Pages\CapellDashboard;
 use Capell\Admin\Filament\Plugin\CapellAdminPlugin;
 use Capell\Admin\Http\Middleware\SetSitePermissionScope;
 use Capell\Core\Support\Install\PanelProviderWriter;
+use Capell\Core\Support\Patching\PhpComments;
 use Capell\Core\Support\Patching\PhpFileEditor;
 use Filament\Http\Middleware\Authenticate;
+use PhpParser\Comment;
 use PhpParser\Node\Arg;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\Array_;
@@ -29,18 +31,26 @@ use PhpParser\Node\Name;
 use PhpParser\Node\Scalar\String_;
 use PhpParser\Node\Stmt\Class_;
 use PhpParser\Node\Stmt\Return_;
+use PhpParser\NodeFinder;
 
 final class AdminPanelProviderEditor
 {
     private const string DOCS_URL = 'https://capellcms.com/docs/admin-setup';
 
+    /** The entries that Filament writes into the lists of a new panel. */
+    private const array FILAMENT_ENTRIES = ['AccountWidget', 'Authenticate', 'Dashboard', 'FilamentInfoWidget'];
+
     private readonly PhpFileEditor $editor;
+
+    /** The panel's settings without the comments. */
+    private readonly string $code;
 
     private ?Return_ $panelReturn = null;
 
     public function __construct(private readonly string $panelPath)
     {
         $this->editor = new PhpFileEditor($panelPath);
+        $this->code = PhpComments::strip($this->editor->originalContent());
     }
 
     /**
@@ -98,12 +108,12 @@ final class AdminPanelProviderEditor
 
     public function addWidgets(): AdminPanelChangeResultData
     {
-        if (str_contains($this->editor->originalContent(), 'CapellAdmin::getWidgets()')) {
+        if (str_contains($this->code, 'CapellAdmin::getWidgets()')) {
             return $this->alreadyApplied('widgets', 'Capell widgets are already registered.');
         }
 
         $return = $this->editablePanelReturn();
-        if (! $return instanceof Return_) {
+        if (! $return instanceof Return_ || $this->isSwitchedOffAboveOwnEntry($return, 'CapellAdmin::getWidgets()')) {
             return $this->manual('widgets', 'Add ->widgets([...CapellAdmin::getWidgets()]) manually.');
         }
 
@@ -134,12 +144,12 @@ final class AdminPanelProviderEditor
 
     public function addDashboardPage(): AdminPanelChangeResultData
     {
-        if (str_contains($this->editor->originalContent(), 'CapellDashboard::class')) {
+        if (str_contains($this->code, 'CapellDashboard::class')) {
             return $this->alreadyApplied('dashboard', 'Capell dashboard is already registered.');
         }
 
         $return = $this->editablePanelReturn();
-        if (! $return instanceof Return_) {
+        if (! $return instanceof Return_ || $this->isSwitchedOffAboveOwnEntry($return, 'CapellDashboard::class')) {
             return $this->manual('dashboard', 'Add CapellDashboard::class to the panel pages manually.');
         }
 
@@ -174,8 +184,8 @@ final class AdminPanelProviderEditor
 
     public function addNavigation(): AdminPanelChangeResultData
     {
-        $hasItems = str_contains($this->editor->originalContent(), 'CapellAdmin::getNavigationItems()');
-        $hasGroups = str_contains($this->editor->originalContent(), 'CapellAdmin::getNavigationGroups()');
+        $hasItems = str_contains($this->code, 'CapellAdmin::getNavigationItems()');
+        $hasGroups = str_contains($this->code, 'CapellAdmin::getNavigationGroups()');
 
         if ($hasItems && $hasGroups) {
             return $this->alreadyApplied('navigation', 'Capell navigation is already registered.');
@@ -212,12 +222,12 @@ final class AdminPanelProviderEditor
 
     public function addSitePermissionScopeMiddleware(): AdminPanelChangeResultData
     {
-        if (str_contains($this->editor->originalContent(), 'SetSitePermissionScope::class')) {
+        if (str_contains($this->code, 'SetSitePermissionScope::class')) {
             return $this->alreadyApplied('site-permission-scope', 'Site permission scope middleware is already registered.');
         }
 
         $return = $this->editablePanelReturn();
-        if (! $return instanceof Return_) {
+        if (! $return instanceof Return_ || $this->isSwitchedOffAboveOwnEntry($return, 'SetSitePermissionScope::class')) {
             return $this->manual('site-permission-scope', 'Add SetSitePermissionScope::class to the panel authMiddleware array manually with isPersistent: true.');
         }
 
@@ -275,7 +285,19 @@ final class AdminPanelProviderEditor
         }
 
         return $class->toString() === 'Dashboard'
-            && str_contains($this->editor->originalContent(), 'use Filament\\Pages\\Dashboard;');
+            && str_contains($this->code, 'use Filament\\Pages\\Dashboard;');
+    }
+
+    /** Whether a comment names the setting right above an entry of the panel's own. */
+    private function isSwitchedOffAboveOwnEntry(Return_ $return, string $setting): bool
+    {
+        return array_any(
+            (new NodeFinder)->findInstanceOf([$return], ArrayItem::class),
+            static fn (ArrayItem $item): bool => array_any($item->getComments(), static fn (Comment $comment): bool => str_contains($comment->getText(), $setting))
+                && ! ($item->value instanceof ClassConstFetch
+                    && $item->value->class instanceof Name
+                    && in_array($item->value->class->getLast(), self::FILAMENT_ENTRIES, true)),
+        );
     }
 
     /**
@@ -396,7 +418,12 @@ final class AdminPanelProviderEditor
         return (string) preg_replace_callback(
             '/return\s+\$panel(?P<chain>.*?);/s',
             function (array $matches): string {
-                $chain = preg_replace('/\)->/', ")\n            ->", $matches['chain']);
+                // Comments and strings keep their own line breaks.
+                $chain = preg_replace(
+                    '~(?:(?://|\#(?!\[))[^\n]*+|/\*.*?\*/|\'(?:\\\\.|[^\'\\\\])*+\'|"(?:\\\\.|[^"\\\\])*+")(*SKIP)(*FAIL)|\)->~s',
+                    ")\n            ->",
+                    $matches['chain'],
+                );
                 $chain = preg_replace(
                     '/CapellAdminPlugin::make\(\)\n {12}->discoverConfigurators/',
                     "CapellAdminPlugin::make()\n                ->discoverConfigurators",

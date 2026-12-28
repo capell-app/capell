@@ -6,6 +6,7 @@ namespace Capell\Core\Support\Diagnostics\Checks;
 
 use Capell\Core\Data\Diagnostics\DoctorCheckResultData;
 use Capell\Core\Enums\Diagnostics\DoctorCheckSeverity;
+use Capell\Core\Support\Install\ViteInputsHelper;
 use Capell\Core\Support\Json\JsonCodec;
 use Capell\Core\Support\Packages\PackageInstallRoot;
 use Throwable;
@@ -48,7 +49,7 @@ final class ViteInputsCheck extends AbstractDoctorCheck
             ->map(static fn (string $file): string => base_path($file))
             ->first(static fn (string $file): bool => is_file($file));
 
-        if (! is_string($viteConfigPath) || ! str_contains((string) file_get_contents($viteConfigPath), 'capellViteInputs')) {
+        if (! is_string($viteConfigPath) || ! ViteInputsHelper::isUsed((string) file_get_contents($viteConfigPath))) {
             return new DoctorCheckResultData(
                 'Capell Vite inputs are integrated',
                 false,

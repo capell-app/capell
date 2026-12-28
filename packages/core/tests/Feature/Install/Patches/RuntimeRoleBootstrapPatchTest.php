@@ -34,17 +34,26 @@ it('configures the immutable runtime role before the stock Laravel application i
 
     $patch->apply();
 
-    $process = new Process([
-        PHP_BINARY, '-r',
-        'require $argv[1]; $app = require $argv[2];
-        $app->bootstrapWith([' . LoadEnvironmentVariables::class . '::class]);
-        echo json_encode($app->make(' . RuntimeRoleResolver::class . '::class)->role()->value, JSON_THROW_ON_ERROR);',
-        dirname(__DIR__, 6) . '/vendor/autoload.php',
-        base_path('bootstrap/app.php'),
-    ], env: ['CAPELL_RUNTIME_ROLE' => 'public']);
-    $process->mustRun();
-    expect(json_decode($process->getOutput(), flags: JSON_THROW_ON_ERROR))->toBe(RuntimeRole::Public->value)
+    expect(runtimeRoleTheApplicationStartsWith('public'))->toBe(RuntimeRole::Public->value)
         ->and($patch->probe())->toBe(PatchStatus::AlreadyApplied);
+});
+
+it('configures the runtime role when bootstrap/app.php names it only in a comment, and keeps the comments', function (): void {
+    File::put(base_path('bootstrap/app.php'), str_replace(
+        'return Application::configure',
+        "// Ours: ask the hosting team before a change here.\n// RuntimeRoleBootstrap::configure(\$app);\nreturn Application::configure",
+        stockRuntimeRoleBootstrapApplication(),
+    ));
+
+    $patch = new RuntimeRoleBootstrapPatch;
+
+    expect($patch->probe())->toBe(PatchStatus::Applicable);
+
+    $patch->apply();
+
+    expect(runtimeRoleTheApplicationStartsWith('public'))->toBe(RuntimeRole::Public->value)
+        ->and($patch->probe())->toBe(PatchStatus::AlreadyApplied)
+        ->and(File::get(base_path('bootstrap/app.php')))->toContain('// Ours: ask the hosting team before a change here.');
 });
 
 it('does not rewrite a customised application bootstrap', function (): void {
@@ -98,6 +107,21 @@ it('is registered for command-line installs regardless of selected packages', fu
     expect(collect($patches)->pluck('patch')->map->id()->all())
         ->toContain('runtime-role-bootstrap-patch');
 });
+
+function runtimeRoleTheApplicationStartsWith(string $role): mixed
+{
+    $process = new Process([
+        PHP_BINARY, '-r',
+        'require $argv[1]; $app = require $argv[2];
+        $app->bootstrapWith([' . LoadEnvironmentVariables::class . '::class]);
+        echo json_encode($app->make(' . RuntimeRoleResolver::class . '::class)->role()->value, JSON_THROW_ON_ERROR);',
+        dirname(__DIR__, 6) . '/vendor/autoload.php',
+        base_path('bootstrap/app.php'),
+    ], env: ['CAPELL_RUNTIME_ROLE' => $role]);
+    $process->mustRun();
+
+    return json_decode($process->getOutput(), flags: JSON_THROW_ON_ERROR);
+}
 
 function stockRuntimeRoleBootstrapApplication(): string
 {
