@@ -7,6 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- A new site has its stored error and maintenance pages as soon as the installation ends. They were missing until somebody changed the site, and an error or a maintenance notice came in Capell's standard words instead of the site's own. A later build of the styles makes them again too. An installation no longer fills the log with warnings about missing styles or a missing table.
 - The title of a new page starts as a copy of its name. Clicking into it selects the copy in Safari too, so what you type replaces it, as in Chrome and Firefox. A title you typed yourself is left as it is.
 - A pause while you write the name of a new page no longer leaves half of it as the title.
 - Capell needs `aimeos/laravel-nestedset` 7.3.2 or later. Before 7.3, deleting a page with pages below it did not work. Before 7.3.2, the admin could list the pages above a page in the wrong order.

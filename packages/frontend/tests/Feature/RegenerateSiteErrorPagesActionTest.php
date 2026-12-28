@@ -12,11 +12,14 @@ use Capell\Core\Models\SiteDomain;
 use Capell\Core\Models\Theme;
 use Capell\Frontend\Actions\RegenerateSiteErrorPagesAction;
 use Capell\Frontend\Contracts\StaticErrorPageStore;
+use Capell\Frontend\Exceptions\FrontendStylesNotBuiltException;
 use Capell\Frontend\Support\Error\ErrorPageFallbackManifestStore;
 use Capell\Frontend\Support\Error\ErrorPageManifestStore;
 use Capell\Frontend\Support\Error\ErrorPageRegenerationFingerprint;
 use Capell\Frontend\Tests\Support\RecordingStaticErrorPageStore;
+use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpFoundation\Response;
@@ -48,10 +51,12 @@ function bindRecordingRenderer(): void
     app()->instance(ThemePreviewRendererInterface::class, $renderer);
 }
 
-function bindThrowingRenderer(): void
+function bindThrowingRenderer(Throwable $failure = new RuntimeException('boom')): void
 {
-    $renderer = new class implements ThemePreviewRendererInterface
+    $renderer = new readonly class($failure) implements ThemePreviewRendererInterface
     {
+        public function __construct(private Throwable $failure) {}
+
         public function render(
             Theme $theme,
             Site $site,
@@ -59,7 +64,7 @@ function bindThrowingRenderer(): void
             ?Language $language = null,
             ?SiteDomain $siteDomain = null,
         ): Response {
-            throw new RuntimeException('boom');
+            throw $this->failure;
         }
     };
 
@@ -174,6 +179,25 @@ it('swallows a renderer throwable and logs a warning once', function (): void {
     RegenerateSiteErrorPagesAction::run($siteDomain->site_id);
 
     expect($store->files)->toBeEmpty();
+});
+
+it('says so when the styles are still missing once they should be there, and is quiet before that', function (): void {
+    recordingStaticErrorPageStore();
+    bindThrowingRenderer(new FrontendStylesNotBuiltException('No build yet.'));
+    $language = Language::factory()->english()->create();
+    $siteDomain = SiteDomain::factory()->state(['language_id' => $language->id])->create();
+    $warnings = [];
+    Event::listen(MessageLogged::class, function (MessageLogged $entry) use (&$warnings): void {
+        if ($entry->level === 'warning') {
+            $warnings[] = $entry->context['exception'] ?? $entry->message;
+        }
+    });
+
+    RegenerateSiteErrorPagesAction::run($siteDomain->site_id, false);
+    expect($warnings)->toBe([]);
+
+    RegenerateSiteErrorPagesAction::run($siteDomain->site_id);
+    expect($warnings)->toBe(['No build yet.']);
 });
 
 it('renders once for repeated change-driven triggers while the inputs are unchanged', function (): void {

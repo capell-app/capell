@@ -162,6 +162,7 @@ build_steps() {
         "Site data survived|step_data_survived"
         "Rebuild assets and runtime caches|step_refresh_runtime"
         "Public pages render as before|step_public_pages_render"
+        "Stored pages are stored again|step_stored_again"
         "Admin pages render as before|step_admin_pages_render"
         "Nothing was logged as an error|step_no_errors_logged"
         "The administrator signs in as before|step_sign_in_as_before"
@@ -346,8 +347,8 @@ database_tool() {
 }
 
 # Records the database and which pages have a stored copy, as evidence named after the moment.
-snapshot_site() { # before, after or after-fault
-    php "$HELPERS/stored-pages.php" "$APP_DIR" "$EVIDENCE_DIR/stored-pages-$1.json"
+snapshot_site() { # before, after, finished or after-fault
+    php "$HELPERS/stored-pages.php" "$APP_DIR" "$EVIDENCE_DIR/stored-pages-$1.json" "$EVIDENCE_DIR/stored-files.json"
     database_tool snapshot "$(database_dsn)" "$EVIDENCE_DIR/database-$1.json" "$HELPERS/allowed-changes.json" "$EVIDENCE_DIR/stored-pages-$1.json"
 }
 
@@ -687,6 +688,13 @@ step_public_pages_render() {
     start_server
     pages_tool recheck "http://127.0.0.1:$PORT" "$EVIDENCE_DIR/pages-before.json" "$HELPERS/allowed-changes.json" public | tee "$LOG_DIR/pages-after.log"
     stop_server
+}
+
+# An upgrade may clear the stored pages, so once the upgrade guide is followed to its end and the
+# pages were visited, every page that was stored before is stored again.
+step_stored_again() {
+    snapshot_site finished
+    database_tool stored-again "$EVIDENCE_DIR/database-before.json" "$EVIDENCE_DIR/database-finished.json" "$HELPERS/allowed-changes.json"
 }
 
 step_admin_pages_render() {

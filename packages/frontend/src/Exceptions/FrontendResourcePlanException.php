@@ -6,4 +6,4 @@ namespace Capell\Frontend\Exceptions;
 
 use RuntimeException;
 
-final class FrontendResourcePlanException extends RuntimeException {}
+class FrontendResourcePlanException extends RuntimeException {}
