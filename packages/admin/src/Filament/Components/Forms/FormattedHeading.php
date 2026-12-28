@@ -7,7 +7,6 @@ namespace Capell\Admin\Filament\Components\Forms;
 use Capell\Core\Support\Content\PageHeading;
 use Closure;
 use Filament\Actions\Action;
-use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Textarea;
 use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\Utilities\Get;
@@ -35,12 +34,9 @@ final readonly class FormattedHeading
         private ?Closure $offered = null,
     ) {}
 
-    public function field(): Hidden
+    public function field(): FormattedHeadingField
     {
-        return Hidden::make($this->htmlPath)
-            ->rules(['nullable', 'string', 'max:' . PageHeading::MAX_LENGTH])
-            // An empty value is sent too: it is how Remove reaches the record.
-            ->dehydrateStateUsing(static fn (mixed $state): ?string => PageHeading::clean($state));
+        return FormattedHeadingField::make($this->htmlPath);
     }
 
     /** @return list<Text|Action> */

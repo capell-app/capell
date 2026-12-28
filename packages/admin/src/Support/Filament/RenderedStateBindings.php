@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Support\Filament;
 
+use Capell\Admin\Filament\Components\Forms\FormattedHeadingField;
 use Filament\Forms\Components\Field;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Schema;
@@ -20,6 +21,11 @@ final class RenderedStateBindings
     {
         foreach ($schema->getComponents(withActions: false) as $component) {
             if (! $component instanceof Component) {
+                continue;
+            }
+
+            // Nobody types in the field that holds the formatted heading, and an empty value there means Remove.
+            if ($component instanceof FormattedHeadingField) {
                 continue;
             }
 
