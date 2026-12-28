@@ -55,6 +55,7 @@ final readonly class FormattedHeading
             Action::make('removeFormattedHeading')
                 ->label(__('capell-admin::button.remove'))
                 ->link()
+                ->extraAttributes(['class' => 'ms-3'])
                 ->color('danger')
                 ->size('sm')
                 ->visible(fn (Get $schemaGet): bool => $this->isOffered() && $this->html($schemaGet) !== null)
@@ -72,6 +73,7 @@ final readonly class FormattedHeading
             Action::make('useNewTitle')
                 ->label(__('capell-admin::button.use_new_title'))
                 ->link()
+                ->extraAttributes(['class' => 'ms-3'])
                 ->size('sm')
                 ->visible(fn (Get $schemaGet): bool => $this->isOffered() && $this->wordsDiffer($schemaGet))
                 ->action(fn (Set $schemaSet): mixed => $schemaSet($this->htmlPath, null)),
