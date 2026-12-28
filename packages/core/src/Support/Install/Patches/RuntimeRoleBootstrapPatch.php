@@ -79,7 +79,8 @@ final class RuntimeRoleBootstrapPatch implements ReviewableFilePatch
         try {
             $editor = new PhpFileEditor($path);
 
-            if (str_contains($editor->originalContent(), 'RuntimeRoleBootstrap::configure(')) {
+            // Without the comments: a call that is only named in one configures nothing.
+            if (str_contains(php_strip_whitespace($path), 'RuntimeRoleBootstrap::configure(')) {
                 return PatchStatus::AlreadyApplied;
             }
 

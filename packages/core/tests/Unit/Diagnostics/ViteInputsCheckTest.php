@@ -1,0 +1,28 @@
+<?php
+
+declare(strict_types=1);
+
+use Capell\Core\Support\Diagnostics\Checks\ViteInputsCheck;
+use Illuminate\Support\Facades\File;
+
+beforeEach(function (): void {
+    $this->originalBasePath = $this->app->basePath();
+    $this->site = sys_get_temp_dir() . '/capell-vite-inputs-check-' . bin2hex(random_bytes(6));
+    File::ensureDirectoryExists($this->site . '/bootstrap/cache');
+    File::put($this->site . '/bootstrap/cache/capell-vite-inputs.json', '{"inputs":["resources/css/capell/theme.css"]}');
+    $this->app->setBasePath($this->site);
+});
+
+afterEach(function (): void {
+    $this->app->setBasePath($this->originalBasePath);
+    File::deleteDirectory($this->site);
+});
+
+it('only calls the Capell styles part of the build when the Vite configuration really adds them', function (string $config, bool $passes): void {
+    File::put(base_path('vite.config.js'), $config);
+
+    expect((new ViteInputsCheck)->check()->passed)->toBe($passes);
+})->with([
+    'added' => ["export default { input: [...capellViteInputs(), 'resources/css/app.css'] };", true],
+    'only in a comment' => ["// input: [...capellViteInputs()]\nexport default { input: ['resources/css/app.css'] };", false],
+]);

@@ -52,19 +52,24 @@ final class BuildRuntimeRoleProviderManifestsAction
         $bootstrapProviders = new ApplicationProviderList($this->application)->providers();
         $configuredProviders = $this->configuredProviders($bootstrapProviders);
 
+        $manifests = [];
+
+        // Compiling starts every provider, which can fail. Nothing is replaced until it has worked for every role.
+        foreach (RuntimeRole::deploymentRoles() as $role) {
+            $packages = $this->filterPackages($sourcePackages, $role);
+            $manifests[] = [$role, $packages, $this->compileServices($this->laravelProviderList($configuredProviders, $packages, $role))];
+        }
+
         $this->files->ensureDirectoryExists($this->paths->directory());
 
-        foreach (RuntimeRole::deploymentRoles() as $role) {
+        foreach ($manifests as [$role, $packages, $services]) {
             $this->files->ensureDirectoryExists(dirname($this->paths->packages($role)));
 
             // Earlier versions boot from this copy of the provider list, so a rollback must not find an old one.
             $this->files->delete(dirname($this->paths->packages($role)) . '/providers.php');
 
-            $packages = $this->filterPackages($sourcePackages, $role);
-            $allProviders = $this->laravelProviderList($configuredProviders, $packages, $role);
-
             $this->writePhpArray($this->paths->packages($role), $packages);
-            $this->writePhpArray($this->paths->services($role), $this->compileServices($allProviders));
+            $this->writePhpArray($this->paths->services($role), $services);
             if ($sourcePackages !== []) {
                 $identity->record($this->paths->installIdentity($role), $snapshot);
             }

@@ -47,6 +47,16 @@ it('configures the immutable runtime role before the stock Laravel application i
         ->and($patch->probe())->toBe(PatchStatus::AlreadyApplied);
 });
 
+it('still configures the runtime role when bootstrap/app.php names it only in a comment', function (): void {
+    File::put(base_path('bootstrap/app.php'), str_replace(
+        'return Application::configure',
+        "// RuntimeRoleBootstrap::configure(\$app);\nreturn Application::configure",
+        stockRuntimeRoleBootstrapApplication(),
+    ));
+
+    expect((new RuntimeRoleBootstrapPatch)->probe())->toBe(PatchStatus::Applicable);
+});
+
 it('does not rewrite a customised application bootstrap', function (): void {
     File::put(base_path('bootstrap/app.php'), <<<'PHP'
 <?php
