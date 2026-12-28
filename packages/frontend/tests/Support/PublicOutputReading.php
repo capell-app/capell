@@ -42,7 +42,7 @@ function publicOutputReading(string $html): array
         'links' => $attributes('//a[@href != ""]', 'href'),
         // The address of the file store differs from machine to machine; which file a visitor sees does not.
         'images' => array_map(
-            static fn (string $source): string => str_replace($fileStore, 'http://localhost/storage', $source),
+            static fn (string $source): string => str_starts_with($source, $fileStore) ? 'http://localhost/storage' . substr($source, strlen($fileStore)) : $source,
             $attributes('//img', 'src'),
         ),
         'alts' => $attributes('//img[@alt != ""]', 'alt'),
