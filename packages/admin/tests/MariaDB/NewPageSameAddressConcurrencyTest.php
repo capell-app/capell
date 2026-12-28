@@ -222,7 +222,8 @@ it('gives a free address to one page when two pages are moved to it at the same 
             try {
                 DB::transaction(static fn () => movePageTo(Page::query()->whereKey($second->getKey())->sole(), 'shared'));
                 file_put_contents($told, 'moved');
-            } catch (PageUrlCollisionException|QueryException) {
+            } catch (PageUrlCollisionException|PDOException) {
+                // A newer MariaDB stops the change itself, which Laravel reports as a deadlock inside a transaction.
                 file_put_contents($told, 'refused');
             } finally {
                 // Ending normally would close the first process's connection.
