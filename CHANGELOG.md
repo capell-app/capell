@@ -7,7 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
-- A page that names another page as its main version now does so in its canonical link, and gives search engines the language links of that page. A main page that names yet another page or address, or that belongs to another site, is not used, and the copy stands for itself.
+- A page that names another page as its main version now does so in its canonical link, and gives search engines the language links of that page. A main page that names yet another page or address, or that belongs to another site, is not used, and the copy stands for itself. The same goes for a main page that is kept out of search engines or has no words in the language of the copy.
 - A new site has its stored error and maintenance pages as soon as the installation ends. They were missing until somebody changed the site, and an error or a maintenance notice came in Capell's standard words instead of the site's own. A later build of the styles makes them again too. An installation no longer fills the log with warnings about missing styles or a missing table.
 - When `capell:package-cache` cannot build a new package list, the site keeps running on the one it had. Before, a theme whose parent was not installed left the new package list beside the old list of themes.
 - The installer adds the admin theme to `vite.config.js` also where the file names it only in a comment. It took the theme as added, and the admin could open without its styles. The runtime role line in `bootstrap/app.php` and the check of `capell:doctor` on Capell's build files no longer take a comment for the real thing either, nor does the step that adds Capell's own build files. Comments of yours above the last line of `bootstrap/app.php` stay.

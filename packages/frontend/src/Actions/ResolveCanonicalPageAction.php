@@ -18,8 +18,8 @@ use Lorisleiva\Actions\Concerns\AsObject;
 
 /**
  * The page that an editor chose as the main version of this one, while search engines can be sent there. It is null
- * when nothing is chosen, and when the chosen page is closed, belongs to another site, has no address in this language
- * or names another page as its own main version. The page then stands for itself.
+ * when nothing is chosen, and when the chosen page is closed, is kept from search engines, belongs to another site, has
+ * no address or words in this language or names another page as its own main version. The page then stands for itself.
  *
  * It reads the relations that were loaded with the page, so a page without them has no chosen page.
  *
@@ -56,6 +56,7 @@ final class ResolveCanonicalPageAction
             && $address->relationLoaded('siteDomain')
             && $address->getRelation('siteDomain') instanceof SiteDomain
             && ! $this->pointsElsewhere($chosen, $address)
+            && $this->isForSearchEngines($chosen, $language)
             && $this->isOpen($chosen, $address)
                 ? $chosen
                 : null;
@@ -75,6 +76,17 @@ final class ResolveCanonicalPageAction
         return $chosenId !== null
             && ((string) $chosenId !== (string) $page->getKey()
                 || data_get($page->meta, 'canonical_pageable_type') !== $page->getMorphClass());
+    }
+
+    /** A page named as the main version takes the copy out of the results too when it is itself kept out of them. */
+    private function isForSearchEngines(Page $page, Language $language): bool
+    {
+        // Without words of its own in this language the page is shown in another one, and is kept out for that.
+        if ($page->relationLoaded('translations') && $page->translations->doesntContain('language_id', $language->id)) {
+            return false;
+        }
+
+        return array_intersect(['noindex', 'none'], ResolvePageRobotsDirectivesAction::run($page, $language)) === [];
     }
 
     /** Whether visitors can open the page, so that search engines are sent to an address that answers. */
