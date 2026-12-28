@@ -419,7 +419,7 @@ it('passes for every package with the recorded baseline applied', function (): v
 
     expect($exitCode)->toBe(0)
         ->and($output)->toContain('Package dependency contract satisfied');
-});
+})->skip(getenv('CAPELL_OLDEST_DEPENDENCIES') === '1', 'The baseline names the classes of the locked releases; older ones lack some that Capell asks for before it uses them.');
 
 it('fails when the baseline is not applied, proving the analyser is wired', function (): void {
     [$exitCode, $output] = packageDependencyRun('--package=marketplace', '--no-baseline');

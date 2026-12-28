@@ -6,6 +6,7 @@ use Capell\Admin\Actions\SetupSiteLanguageAction;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
+use Capell\Core\Models\Translation;
 use Capell\Tests\Fixtures\Models\User;
 use Illuminate\Validation\ValidationException;
 
@@ -123,3 +124,16 @@ it('names the owning site and its address to an editor who can access it', funct
     'assigned to both sites' => [false],
     'global administrator' => [true],
 ]);
+
+it('adds a language to a site when an extension keeps a column of its own on the texts', function (): void {
+    // Bug caught: with such a column and Laravel's strict mode, adding a language ended in a MassAssignmentException.
+    $english = Language::factory()->createOne(['code' => 'en']);
+    $french = Language::factory()->createOne(['code' => 'fr']);
+    $site = Site::factory()->language($english)->withTranslations($english)->create();
+    $words = $site->translations()->where('language_id', $english->getKey())->firstOrFail();
+    Translation::retrieved(static fn (Translation $translation): Translation => $translation->setRawAttributes([...$translation->getAttributes(), 'kept_by_an_extension' => 1], sync: true));
+
+    SetupSiteLanguageAction::run($site, $french);
+
+    expect($site->translations()->where('language_id', $french->getKey())->firstOrFail()->title)->toBe($words->title);
+});
