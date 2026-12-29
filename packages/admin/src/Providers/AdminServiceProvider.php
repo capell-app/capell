@@ -1410,8 +1410,8 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
                 namesThePerson: true,
             );
 
-            // Both are asked: the permission shows an administrator which roles it is for, and the check keeps it to
-            // people who look after every site, because the message names pages of all of them.
+            // The check asks for Site health and for every site, because the message names pages of all of them. With the
+            // permission named here as well, the settings would offer it for roles whose people never get it.
             $registry->register(
                 key: AdminNotificationGroupEnum::SlowPages,
                 label: AdminNotificationGroupEnum::SlowPages->label(),
@@ -1421,7 +1421,6 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
                 channels: [NotificationChannelEnum::Mail],
                 defaultChannels: [NotificationChannelEnum::Mail],
                 frequency: NotificationFrequencyEnum::Weekly,
-                permission: 'View:SiteHealthPage',
             );
         });
 

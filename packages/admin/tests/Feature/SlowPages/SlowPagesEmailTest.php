@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Capell\Admin\Actions\Notifications\SaveAdminNotificationSubscriptionsAction;
 use Capell\Admin\Actions\SlowPages\SendSlowPagesEmailAction;
 use Capell\Admin\Enums\AdminNotificationGroupEnum;
+use Capell\Admin\Filament\Pages\NotificationSettingsPage;
 use Capell\Admin\Notifications\SlowPagesNotification;
 use Capell\Core\Actions\SlowPages\MendSlowPageAction;
 use Capell\Core\Data\Diagnostics\SlowPageData;
@@ -18,7 +19,9 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
+use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
 
 uses(CreatesAdminUser::class);
 
@@ -61,6 +64,17 @@ it('writes to administrators who may open Site health, and to nobody else', func
 
     $mail = Notification::sent($this->admin, SlowPagesNotification::class)->first()->toMail($this->admin);
     expect((string) $mail->render())->toContain('Prices')->toContain('3.0 s')->toContain('site-health');
+});
+
+it('is offered only for a role whose people get it', function (): void {
+    $manager = Role::findOrCreate('site_manager', 'web')->givePermissionTo('View:SiteHealthPage');
+    $this->actingAs($this->admin);
+
+    Livewire::test(NotificationSettingsPage::class)
+        ->set('role', (string) $manager->getKey())
+        ->assertDontSee(AdminNotificationGroupEnum::SlowPages->description())
+        ->set('role', (string) Role::findByName('super_admin', 'web')->getKey())
+        ->assertSee(AdminNotificationGroupEnum::SlowPages->description());
 });
 
 it('writes to each person in the language they chose for the admin', function (): void {
