@@ -246,6 +246,8 @@ return $configuration
         // scripts/release.php even ships its own throw_if() polyfill, which ThrowIfRector
         // rewrites into an unbounded self-call.
         ServerVariableToRequestFacadeRector::class => [
+            // Asks when the process started. A worker that draws a page has that page's request behind the facade.
+            __DIR__ . '/packages/core/src/Support/Console/StoredCommandList.php',
             __DIR__ . '/packages/core/tests/Integration/Actions/RemovePackageActionComposerConsumerTest.php',
             __DIR__ . '/packages/core/tests/fixtures/cold-cloud-install-provider.php',
             __DIR__ . '/scripts',

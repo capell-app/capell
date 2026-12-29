@@ -210,6 +210,7 @@ use Capell\Core\Support\Capabilities\CapabilityRegistry;
 use Capell\Core\Support\CapellCoreManager;
 use Capell\Core\Support\Components\ComponentRegistry;
 use Capell\Core\Support\Config\LegacyConfigFallback;
+use Capell\Core\Support\Console\StoredCommandList;
 use Capell\Core\Support\ContentGraph\ContentGraphRegistry;
 use Capell\Core\Support\ContentGraph\Extractors\LayoutContentGraphExtractor;
 use Capell\Core\Support\ContentGraph\Extractors\MediaContentGraphExtractor;
@@ -381,6 +382,7 @@ use Capell\Core\ThemeStudio\Theme\ThemeRegistry;
 use Capell\Core\ThemeStudio\Theme\WidgetPresentationRegistry;
 use Composer\InstalledVersions;
 use Illuminate\Auth\Events\Login;
+use Illuminate\Console\Events\ArtisanStarting;
 use Illuminate\Console\Events\CommandFinished;
 use Illuminate\Console\Events\CommandStarting;
 use Illuminate\Console\Events\ScheduledTaskFailed;
@@ -985,6 +987,10 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
         );
         $this->app->singleton(ModelInterceptorRegistry::class);
         $this->app->singletonIf(CapellPackageRegistry::class);
+        $this->app->singletonIf(StoredCommandList::class);
+        Event::listen(ArtisanStarting::class, function (): void {
+            $this->app->make(StoredCommandList::class)->apply();
+        });
         $this->app->singletonIf(InstalledRuntimeLifecycle::class);
 
         $runtime = $this->app->make(InstalledRuntimeLifecycle::class);

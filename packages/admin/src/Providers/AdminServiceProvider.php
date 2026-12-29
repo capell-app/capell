@@ -397,6 +397,8 @@ use Filament\Schemas\Schema;
 use Filament\Support\Assets\AlpineComponent;
 use Filament\Support\Assets\Css;
 use Filament\Support\Assets\Js;
+use Filament\Support\Components\Component as SupportComponent;
+use Filament\Support\Components\ComponentManager;
 use Filament\Support\Facades\FilamentAsset;
 use Filament\Support\Icons\Heroicon;
 use Filament\Support\Livewire\Partials\DataStoreOverride;
@@ -968,13 +970,15 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         // Every Capell table, including those of installed packages and those inside a host's
         // own panel, gets the one-sentence, one-button empty state. Registered here rather than
         // in the panel plugin so it holds wherever the table is built.
-        Table::configureUsing(static function (Table $table): void {
+        // By name, because Table::configureUsing() loads the class in every command and on every public page.
+        ComponentManager::resolve()->configureUsing(Table::class, static function (Table $table): void {
             if (CapellScreen::isCapellObject($table->getLivewire())) {
                 OneActionEmptyState::configure($table);
             }
         });
 
-        BaseFileUpload::configureUsing(
+        ComponentManager::resolve()->configureUsing(
+            BaseFileUpload::class,
             static function (BaseFileUpload $upload): void {
                 // Until Capell is installed, every upload field is the application's own.
                 if (! resolve(ApplicationInstallation::class)->isInstalled()) {
@@ -1127,6 +1131,22 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         }
 
         return str_starts_with($class, 'Filament\\') || str_starts_with($class, 'Capell\\Admin\\');
+    }
+
+    /** They come after the application's own providers, whose macro of the same name stays. */
+    private static function addComponentMacros(): void
+    {
+        Action::mixin(new ActionMacros, replace: false);
+        Column::mixin(new ColumnMacros, replace: false);
+        Component::mixin(new ComponentMacro, replace: false);
+        ColorPicker::mixin(new ColorPickerMacro, replace: false);
+        Field::mixin(new FieldMacro, replace: false);
+        Repeater::mixin(new RepeaterMacro, replace: false);
+        Schema::mixin(new SchemaMacro, replace: false);
+        Select::mixin(new SelectMacro, replace: false);
+        Textarea::mixin(new HelperCountTextMacro, replace: false);
+        TextInput::mixin(new TextInputMacro, replace: false);
+        TextInput::mixin(new HelperCountTextMacro, replace: false);
     }
 
     /**
@@ -1394,6 +1414,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
     {
         $reports = [
             AccessibilityReadinessReport::class => [
+                'key' => 'core.accessibility_readiness',
                 'label' => 'capell-admin::reports.accessibility_readiness_label',
                 'description' => 'capell-admin::reports.accessibility_readiness_description',
                 'category' => 'capell-admin::reports.category_content',
@@ -1402,6 +1423,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
                 'home' => ReportHomeEnum::Pages,
             ],
             PublishingReadinessReport::class => [
+                'key' => 'core.publishing_readiness',
                 'label' => 'capell-admin::reports.publishing_readiness_label',
                 'description' => 'capell-admin::reports.publishing_readiness_description',
                 'category' => 'capell-admin::reports.category_workflow',
@@ -1410,6 +1432,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
                 'home' => ReportHomeEnum::Pages,
             ],
             DemoInstallHealthReport::class => [
+                'key' => 'core.demo_install_health',
                 'label' => 'capell-admin::reports.demo_install_health_label',
                 'description' => 'capell-admin::reports.demo_install_health_description',
                 'category' => 'capell-admin::reports.category_operations',
@@ -1417,6 +1440,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
                 'capabilityTags' => ['demo', 'install'],
             ],
             PackageReadinessReport::class => [
+                'key' => 'core.package_readiness',
                 'label' => 'capell-admin::reports.package_readiness_label',
                 'description' => 'capell-admin::reports.package_readiness_description',
                 'category' => 'capell-admin::reports.category_operations',
@@ -1424,6 +1448,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
                 'capabilityTags' => ['packages', 'readiness'],
             ],
             PublicRenderSafetyReport::class => [
+                'key' => 'core.public_render_safety',
                 'label' => 'capell-admin::reports.public_render_safety_label',
                 'description' => 'capell-admin::reports.public_render_safety_description',
                 'category' => 'capell-admin::reports.category_security',
@@ -1434,7 +1459,8 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
 
         return array_map(
             fn (string $pageClass, array $definition): ReportDefinitionData => new ReportDefinitionData(
-                key: $pageClass::REPORT_KEY,
+                // Written out above, because reading it from the page loads the page in every command.
+                key: $definition['key'],
                 label: $definition['label'],
                 description: $definition['description'],
                 package: static::$packageName,
@@ -1926,19 +1952,21 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
 
     private function registerMacros(): self
     {
-        Action::mixin(new ActionMacros);
-        Column::mixin(new ColumnMacros);
-        Component::mixin(new ComponentMacro);
-        ColorPicker::mixin(new ColorPickerMacro);
-        Field::mixin(new FieldMacro);
-        Repeater::mixin(new RepeaterMacro);
-        Schema::mixin(new SchemaMacro);
-        Select::mixin(new SelectMacro);
         Testable::mixin(new TestableMacro);
-        Textarea::mixin(new HelperCountTextMacro);
-        TextInput::mixin(new TextInputMacro);
-        TextInput::mixin(new HelperCountTextMacro);
+        // A query needs no form or table, so this one cannot wait for them.
         Builder::mixin(new BuilderMacros);
+
+        // Hanging these on their classes loads the classes, and most commands and public pages never make a form or table.
+        // The container makes every one of them, so the first is early enough.
+        $registered = false;
+        $this->app->resolving(SupportComponent::class, static function () use (&$registered): void {
+            if ($registered) {
+                return;
+            }
+
+            $registered = true;
+            self::addComponentMacros();
+        });
 
         return $this;
     }
