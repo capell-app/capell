@@ -14,6 +14,7 @@ final class MediaDisplay
     {
         return match ($media->externalVideoProvider()) {
             ExternalVideoProvider::YouTube => (string) __('capell-admin::media.external_video_provider_labels.youtube'),
+            ExternalVideoProvider::Vimeo => (string) __('capell-admin::media.external_video_provider_labels.vimeo'),
             ExternalVideoProvider::File => (string) __('capell-admin::media.external_video_provider_labels.file'),
             null => (string) $media->mime_type,
         };
@@ -24,6 +25,7 @@ final class MediaDisplay
     {
         return match ($provider) {
             ExternalVideoProvider::YouTube => (string) __('capell-admin::media.external_video_validation.youtube'),
+            ExternalVideoProvider::Vimeo => (string) __('capell-admin::media.external_video_validation.vimeo'),
             ExternalVideoProvider::File => (string) __('capell-admin::media.external_video_validation.file'),
         };
     }
@@ -36,10 +38,10 @@ final class MediaDisplay
         return $name !== '' ? $name : self::fileName($media);
     }
 
-    /** YouTube items store a bookkeeping file name; show the video id instead. */
+    /** YouTube and Vimeo items store a bookkeeping file name; show the video id instead. */
     public static function fileName(Media $media): string
     {
-        if ($media->externalVideoProvider() === ExternalVideoProvider::YouTube) {
+        if ($media->externalVideoProvider()?->isStreamingService() === true) {
             return (string) $media->externalVideo()?->videoId;
         }
 

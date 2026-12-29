@@ -6,18 +6,27 @@ namespace Capell\Admin\Actions\Media;
 
 use Capell\Admin\Exceptions\MediaDerivativesFailedException;
 use Capell\Admin\Support\Media\MediaDisplay;
+use Capell\Core\Actions\Media\FetchProvidedVideoDetailsAction;
+use Capell\Core\Actions\Media\StoreVideoPosterAction;
 use Capell\Core\Data\Media\ExternalVideoData;
+use Capell\Core\Data\Media\VideoPosterData;
 use Capell\Core\Enums\Media\ExternalVideoProvider;
+use Capell\Core\Exceptions\CaptionsFileRefusedException;
 use Capell\Core\Models\Media;
 use Capell\Core\Models\Translation;
 use Capell\Core\Support\Media\BackendResolver;
+use Capell\Core\Support\Media\CaptionsFile;
 use Capell\Core\Support\Media\ExternalVideoUrl;
 use Capell\Core\Support\Media\MediaCropPresetRepository;
 use Capell\Core\Support\Media\ResolveLinkedVideoFileSize;
+use Capell\Core\Support\Media\VideoChapters;
 use Capell\Core\Support\Publishing\MediaReviewGuard;
+use Carbon\CarbonImmutable;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\ValidationException;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
+use RuntimeException;
 use Spatie\MediaLibrary\Conversions\FileManipulator;
 use Throwable;
 
@@ -71,7 +80,12 @@ final class UpdateMediaAction
         $media->name = (string) $data['name'];
         $externalVideoUrl = trim((string) ($data['external_video_url'] ?? ''));
 
+        $linkBefore = $media->externalVideo()?->url;
         $this->applyExternalVideo($media, $externalVideoUrl);
+
+        if ($media->isVideo()) {
+            $this->applyVideoDetails($media, $data, linkChanged: $linkBefore !== $media->externalVideo()?->url);
+        }
 
         if ($usesSpatieImageEditing) {
             $media
@@ -140,6 +154,98 @@ final class UpdateMediaAction
         if ($currentProvider === ExternalVideoProvider::File) {
             $media->size = resolve(ResolveLinkedVideoFileSize::class)->forMedia($media) ?? 0;
         }
+    }
+
+    /**
+     * The day it was filmed and its picture. A chosen picture wins; a linked video without one gets
+     * the picture its service shows, copied to our own storage.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function applyVideoDetails(Media $media, array $data, bool $linkChanged): void
+    {
+        if (array_key_exists('filmed_on', $data)) {
+            $day = $data['filmed_on'];
+            $media->setFilmedOn(is_string($day) && $day !== '' ? CarbonImmutable::parse($day) : null);
+        }
+
+        $picture = $data['poster_upload'] ?? null;
+
+        if ($picture instanceof UploadedFile) {
+            try {
+                StoreVideoPosterAction::run($media, (string) $picture->get());
+            } catch (RuntimeException $runtimeException) {
+                throw ValidationException::withMessages(['poster_upload' => $runtimeException->getMessage()]);
+            }
+
+            return;
+        }
+
+        if ((bool) ($data['poster_remove'] ?? false)) {
+            $media->setVideoPoster(null);
+
+            return;
+        }
+
+        $video = $media->externalVideo();
+
+        if ($video instanceof ExternalVideoData && ($linkChanged || ! $media->videoPoster() instanceof VideoPosterData)) {
+            // The picture of the video that was linked before says nothing about this one.
+            if ($linkChanged) {
+                $media->setVideoPoster(null);
+            }
+
+            KeepVideoPictureAction::run($media, FetchProvidedVideoDetailsAction::run($video));
+        }
+    }
+
+    /**
+     * What a video shows and says. Words that were not sent stay as they are, so a form or tool that knows only
+     * some of them never empties the rest. Captions are read and written again before they are kept.
+     *
+     * @param  array<array-key, mixed>  $sent
+     * @param  array<array-key, mixed>  $existing
+     * @return array<array-key, mixed>
+     */
+    private function videoWords(array $sent, array $existing, string $field): array
+    {
+        $words = $existing;
+
+        foreach (['caption', 'credit', 'description', 'transcript', 'chapters'] as $key) {
+            if (! array_key_exists($key, $sent)) {
+                continue;
+            }
+
+            $value = is_string($sent[$key]) ? trim($sent[$key]) : '';
+
+            if ($value === '') {
+                unset($words[$key]);
+            } else {
+                $words[$key] = $value;
+            }
+        }
+
+        $wrongChapter = VideoChapters::firstWrongLine($words['chapters'] ?? null);
+
+        if ($wrongChapter !== null) {
+            throw ValidationException::withMessages([$field . '.chapters' => __('capell-admin::media.video_chapters_invalid', ['line' => $wrongChapter])]);
+        }
+
+        if ((bool) ($sent['captions_remove'] ?? false)) {
+            unset($words['captions']);
+        }
+
+        $captions = $sent['captions_upload'] ?? null;
+
+        if ($captions instanceof UploadedFile) {
+            try {
+                $words['captions'] = CaptionsFile::read($captions->getClientOriginalName(), (string) $captions->get())->toArray();
+            } catch (CaptionsFileRefusedException $captionsFileRefusedException) {
+                throw ValidationException::withMessages([$field . '.captions_upload' => $captionsFileRefusedException->getMessage()]);
+            }
+        }
+
+        return $words;
     }
 
     /** @param list<string> $cropPresetNames */
@@ -217,6 +323,11 @@ final class UpdateMediaAction
                         $meta[$key] = $existingMeta[$key];
                     }
                 }
+            }
+
+            if ($media->isVideo()) {
+                $sent = is_array($translationData['meta'] ?? null) ? $translationData['meta'] : [];
+                $meta = $this->videoWords($sent, $existingMeta ?? [], 'words.' . $languageId);
             }
 
             Translation::query()->updateOrCreate(

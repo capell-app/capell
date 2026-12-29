@@ -40,7 +40,6 @@ use Filament\Schemas\Schema;
 use Filament\Support\Exceptions\Halt;
 use Filament\View\PanelsRenderHook;
 use Filament\Widgets\WidgetConfiguration;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
@@ -207,7 +206,7 @@ class ListMedia extends ListRecords implements HasTableLayoutPreference
                             FileUpload::make('files')
                                 ->preventFilePathTampering()
                                 ->label(__('capell-admin::media.upload_files_field'))
-                                ->helperText(__('capell-admin::media.upload_files_helper', ['limit' => LibraryUploadRule::maximumSize()]))
+                                ->helperText(__('capell-admin::media.upload_files_helper', ['limit' => LibraryUploadRule::maximumSize()]) . ' ' . __('capell-admin::media.upload_video_address'))
                                 // Tells the browser too, so it says so before it sends a file that is too large.
                                 ->maxSize(LibraryUploadRule::maximumKilobytes())
                                 ->rule(new LibraryUploadRule)
@@ -386,7 +385,7 @@ class ListMedia extends ListRecords implements HasTableLayoutPreference
 
         $site = $this->uploadSite($data);
         $title = trim(is_string($data['title'] ?? null) ? $data['title'] : '');
-        $media = CreateExternalVideoMediaAction::run($site, $title !== '' ? mb_substr($title, 0, 255) : Str::headline($video->videoId), $video);
+        $media = CreateExternalVideoMediaAction::run($site, mb_substr($title, 0, 255), $video);
 
         Notification::make()
             ->title(__('capell-admin::media.external_video_created'))

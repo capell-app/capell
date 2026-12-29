@@ -801,14 +801,15 @@ class MediaTable implements TableConfigurator
         $video = $media->externalVideo();
 
         if ($video instanceof ExternalVideoData) {
-            // Only a provider thumbnail rebuilt from the canonical link is shown;
+            // Our own copy of the picture, else only a provider thumbnail rebuilt from the canonical link;
             // a file link has none, so it never manufactures a storage URL.
-            $thumbnail = ExternalVideoUrl::canonical($video)?->thumbnailUrl;
+            $thumbnail = $media->videoPoster()?->url() ?? ExternalVideoUrl::canonical($video)?->thumbnailUrl;
 
             return $thumbnail === null || $thumbnail === '' ? null : $thumbnail;
         }
 
-        return $media->original_url;
+        // The file of a film is no picture, so a film without one shows none.
+        return self::isVideo($media) ? $media->videoPoster()?->url() : $media->original_url;
     }
 
     /** Linked videos record no size of their own unless a file link's size was resolved. */

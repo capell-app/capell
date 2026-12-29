@@ -49,8 +49,8 @@ final class ResolvePublicMediaLinkAction
                 return null;
             }
 
-            return ExternalVideoProvider::fromStored($parsed->provider) === ExternalVideoProvider::YouTube
-                ? 'https://www.youtube.com/watch?v=' . $parsed->videoId
+            return ExternalVideoProvider::fromStored($parsed->provider)?->isStreamingService() === true
+                ? $media->getUrl()
                 : $this->videoFileLink($media, $parsed->url, $access);
         }
 
