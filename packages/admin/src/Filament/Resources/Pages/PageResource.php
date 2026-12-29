@@ -207,7 +207,8 @@ class PageResource extends SiteScopedResource implements DeclaresListKit, Valida
         // translations; an unconstrained `translation` returned an arbitrary language.
         return parent::getGlobalSearchEloquentQuery()
             ->with([
-                'site:id,name,default,language_id',
+                // The time zone of the dates comes from `uuid` and `admin`.
+                'site:id,uuid,name,default,language_id,admin',
                 'translations',
                 'blueprint',
                 'layout',
