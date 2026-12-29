@@ -2151,7 +2151,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         if (! $isLive) {
             $wasSaved = $this->saveWithoutPublishing(notify: false);
         } elseif ($dates[0] instanceof CarbonImmutable) {
-            $wasSaved = $this->keepFormInPageDraft();
+            $wasSaved = $this->keepFormInPageDraft() && ! $this->hasUnseenParts();
         }
 
         return $wasSaved && $this->changeDates(
@@ -2202,7 +2202,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         $record->refresh();
 
         if ($this->usesPageDraft()) {
-            $this->showPageDraft(PageDraft::of($record));
+            $this->showPageDraftAfterDates();
         }
 
         Notification::make()->success()->title($message)->send();
