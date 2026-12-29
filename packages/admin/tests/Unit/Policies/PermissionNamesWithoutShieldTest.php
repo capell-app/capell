@@ -6,6 +6,7 @@ use BezhanSalleh\FilamentShield\Facades\FilamentShield;
 use Capell\Admin\Enums\CapellPermission;
 use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Policies\Concerns\ResolvesShieldPermission;
+use Capell\Admin\Support\Permissions\ShieldPermissionName;
 
 /** @return array{trait: string, enum: string, resource: string} */
 function permissionNamesForEveryRole(): array
@@ -60,4 +61,28 @@ it('fills in Shield defaults where the settings of the site leave out the name f
     stopShield(['super_admin' => ['name' => 'owner']]);
 
     expect(permissionNamesForEveryRole())->toBe($withShield);
+});
+
+it('writes the name Shield itself writes, with Shield and without it', function (string $case, string $separator): void {
+    $settings = ['separator' => $separator, 'case' => $case];
+    config()->set('filament-shield.permissions', $settings);
+    $subjects = [['view_any', 'PageUrl'], ['forceDelete', 'page_url'], ['publish', 'Page'], ['view', 'RecentlyDeletedPage'], ['restore', '']];
+    $byShield = array_map(static fn (array $name): string => FilamentShield::defaultPermissionKeyBuilder($name[0], $separator, $name[1], $case), $subjects);
+    $byCapell = static fn (): array => array_map(static fn (array $name): string => ShieldPermissionName::for(...$name), $subjects);
+
+    expect($byCapell())->toBe($byShield);
+
+    stopShield(['permissions' => $settings]);
+
+    expect($byCapell())->toBe($byShield);
+})->with(['pascal', 'camel', 'snake', 'lower_snake', 'upper_snake', 'kebab'])->with([':', '_', '.', '::', '']);
+
+it('leaves a key builder of the application out in every role, as Capell always did', function (): void {
+    FilamentShield::buildPermissionKeyUsing(static fn (): string => 'own-name');
+
+    expect(ShieldPermissionName::for('update', 'Page'))->toBe('Update:Page');
+
+    stopShield(null);
+
+    expect(ShieldPermissionName::for('update', 'Page'))->toBe('Update:Page');
 });
