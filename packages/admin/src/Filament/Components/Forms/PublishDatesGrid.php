@@ -28,8 +28,9 @@ class PublishDatesGrid extends Grid
     public static function getVisibleFromField(): DateTimePicker
     {
         return DateTimePicker::make('visible_from')
-            ->label(__('capell-admin::form.publish_from'))
-            ->validationAttribute(__('capell-admin::form.publish_from'))
+            // A new record goes live with its button. This only says since when, so it has the words the record has afterwards.
+            ->label(fn (string $operation): string => (string) (in_array($operation, ['create', 'createOption'], true) ? __('capell-admin::publish_panel.published_label') : __('capell-admin::form.publish_from')))
+            ->validationAttribute(fn (string $operation): string => (string) (in_array($operation, ['create', 'createOption'], true) ? __('capell-admin::publish_panel.published_label') : __('capell-admin::form.publish_from')))
             ->helperText(function (?string $state, string $operation): ?string {
                 if ($operation === 'create') {
                     return __('capell-admin::generic.visible_from_create_info');

@@ -15,6 +15,13 @@ final class ComposerAutoloaderReloader
         $vendorPath ??= base_path('vendor');
         $composerPath = rtrim($vendorPath, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . 'composer';
 
+        // Composer has just written these files, and OPcache keeps what a running command read before.
+        if (function_exists('opcache_invalidate')) {
+            foreach (glob($composerPath . DIRECTORY_SEPARATOR . '*.php') ?: [] as $file) {
+                @opcache_invalidate($file, true);
+            }
+        }
+
         self::reloadInstalledVersions($composerPath);
         self::registerFreshClassLoader($vendorPath, $composerPath);
     }

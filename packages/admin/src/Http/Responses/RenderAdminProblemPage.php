@@ -11,6 +11,9 @@ use Filament\Facades\Filament;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
 use Illuminate\Http\Request;
+use Livewire\Features\SupportAutoInjectedAssets\SupportAutoInjectedAssets;
+use Livewire\Features\SupportScriptsAndAssets\SupportScriptsAndAssets;
+use Livewire\Mechanisms\FrontendAssets\FrontendAssets;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Throwable;
@@ -42,11 +45,27 @@ final class RenderAdminProblemPage
         try {
             $request->attributes->set(AdminProblemPage::STATUS_ATTRIBUTE, $status);
             $response = app()->call([new AdminProblemPage, '__invoke']);
+
+            if ($response instanceof Response) {
+                $this->addScripts($response);
+            }
         } catch (Throwable) {
             return null;
         }
 
         return $response instanceof Response ? $response->setStatusCode($status) : null;
+    }
+
+    /** Livewire adds its scripts only to a page that answers 200, and without them the admin's layout stays invisible. */
+    private function addScripts(Response $response): void
+    {
+        SupportScriptsAndAssets::processNonLivewireAssets();
+
+        $response->setContent(SupportAutoInjectedAssets::injectAssets(
+            (string) $response->getContent(),
+            implode("\n", [...array_values(SupportScriptsAndAssets::getAssets()), FrontendAssets::styles()]),
+            FrontendAssets::scripts(),
+        ));
     }
 
     private function isAdminScreenRequest(Request $request): bool

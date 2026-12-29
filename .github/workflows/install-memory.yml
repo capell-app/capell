@@ -1,0 +1,91 @@
+name: Install memory
+
+# Installs every site type with PHP's own default of memory_limit=128M and no OPcache, and fails when one
+# process of the installer needs more than 120 MB. Each run builds whole applications, so pull requests run
+# it only when they change the installer, what it installs, or this check. The nightly run covers
+# Packagist releases of the other packages, which grow without a Core merge.
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/install-memory.yml'
+      - 'packages/core/resources/install/**'
+      - 'packages/core/src/Actions/Install/**'
+      - 'packages/core/src/Actions/SetupPackageAction.php'
+      - 'packages/core/src/Console/Commands/Install*.php'
+      - 'packages/core/src/Support/Install/**'
+      - 'packages/frontend/src/Actions/ApplyFrontendInstallationAction.php'
+      - 'packages/frontend/src/Console/Commands/AfterInstallCommand.php'
+      - 'packages/frontend/src/Console/Commands/GenerateErrorPagesCommand.php'
+      - 'scripts/first-page-timing.sh'
+      - 'scripts/record-php-peak.php'
+  schedule:
+    - cron: '53 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: install-memory-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  site-types:
+    name: List the site types
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      types: ${{ steps.list.outputs.types }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Read them from the installer's own list
+        id: list
+        run: |
+          types="$(php -r 'echo json_encode(array_keys((require "packages/core/resources/install/site-types.php")["site_types"]), JSON_THROW_ON_ERROR);')"
+          [[ "$types" == '["'* ]]
+          echo "types=$types" >>"$GITHUB_OUTPUT"
+
+  install:
+    name: Install ${{ matrix.type }} at 128 MB
+    needs: [site-types]
+    runs-on: ubuntu-latest
+    # A hang ceiling only.
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        type: ${{ fromJSON(needs.site-types.outputs.types) }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup PHP
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
+        with:
+          php-version: '8.4'
+          extensions: dom, mbstring, intl, pdo_sqlite, sqlite3, zip, gd, bcmath, exif
+          tools: composer:v2
+          coverage: none
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
+        with:
+          node-version: '22.x'
+      - name: Check the measuring script
+        run: bash tests/Shell/first-page-timing.sh
+      - name: Install and compare the largest process with 120 MB
+        env:
+          SITE_TYPE: ${{ matrix.type }}
+        run: bash scripts/first-page-timing.sh --preset "$SITE_TYPE" --memory-peak 120 --budget 900 --workdir "$RUNNER_TEMP/install-memory"
+      - name: Upload logs
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: install-memory-${{ matrix.type }}
+          path: ${{ runner.temp }}/install-memory/logs
+          if-no-files-found: ignore

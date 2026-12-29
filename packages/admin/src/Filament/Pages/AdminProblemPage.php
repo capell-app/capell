@@ -13,6 +13,7 @@ use Filament\Pages\Page as FilamentPage;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Livewire\Attributes\Locked;
 use Override;
 
 /**
@@ -24,7 +25,13 @@ final class AdminProblemPage extends FilamentPage
 {
     public const string STATUS_ATTRIBUTE = 'capell.admin.problem_status';
 
+    /** Set on the request by the guided setup page, when it is closed because it is done and not because of anybody's role. */
+    public const string SETUP_DONE_ATTRIBUTE = 'capell.admin.setup_done';
+
     public int $status = 404;
+
+    #[Locked]
+    public bool $isSetupDone = false;
 
     protected string $view = 'capell-admin::filament.pages.admin-problem';
 
@@ -39,11 +46,16 @@ final class AdminProblemPage extends FilamentPage
     public function mount(): void
     {
         $this->status = request()->attributes->get(self::STATUS_ATTRIBUTE) === 403 ? 403 : 404;
+        $this->isSetupDone = $this->status === 403 && request()->attributes->get(self::SETUP_DONE_ATTRIBUTE) === true;
     }
 
     #[Override]
     public function getTitle(): string
     {
+        if ($this->isSetupDone) {
+            return __('capell-admin::problem.setup_done_title');
+        }
+
         return $this->status === 403
             ? __('capell-admin::problem.denied_title')
             : __('capell-admin::problem.missing_title');
@@ -55,6 +67,10 @@ final class AdminProblemPage extends FilamentPage
             return __('capell-admin::problem.missing_message');
         }
 
+        if ($this->isSetupDone) {
+            return __('capell-admin::problem.setup_done_message');
+        }
+
         $role = $this->roleLabel();
 
         return $role === null
@@ -64,7 +80,7 @@ final class AdminProblemPage extends FilamentPage
 
     public function getWhoToAsk(): ?string
     {
-        if ($this->status !== 403) {
+        if ($this->status !== 403 || $this->isSetupDone) {
             return null;
         }
 

@@ -172,6 +172,36 @@ echo '{"require": {"capell-app/core": "^1.0"}}' >"$scratch/retired-app/composer.
 ) >/dev/null 2>&1
 check 'a skeleton without retired packages passes the check' 0 $?
 
+bash "$script" --memory-peak lots >"$scratch/peak.out" 2>&1
+check 'a memory peak that is no number exits 2' 2 $?
+
+peaks() { # lines of the recording
+    printf '%b' "$1" >"$scratch/peaks.tsv"
+    (
+        # shellcheck source=/dev/null
+        source "$script"
+        check_memory_peaks "$scratch/peaks.tsv" 110
+    ) >"$scratch/peaks.out" 2>&1
+}
+peaks '93\t128M\tcapell:install --no-interaction\n107\t128M\tcapell:install-step close:caches\n77\t1536M\tpackage:discover --ansi\n'
+check 'an installation that stays below the peak passes' 0 $?
+peaks '93\t128M\tcapell:install --no-interaction\n121\t128M\tcapell:install-step close:assets\n'
+check 'an installation with one process above the peak fails' 1 $?
+contains 'the process above the peak is named' "$scratch/peaks.out" 'capell:install-step close:assets needed 121 MB'
+peaks '93\t4G\tcapell:install --no-interaction\n'
+check 'an installation that had more memory than the default proves nothing' 1 $?
+peaks ''
+check 'an installation that recorded nothing proves nothing' 1 $?
+
+recorder="$root/scripts/record-php-peak.php"
+printf '<?php $held = str_repeat("x", 20 * 1048576);' >"$scratch/artisan"
+CAPELL_MEMORY_PEAKS="$scratch/recorded.tsv" php -d memory_limit=128M -d "auto_prepend_file=$recorder" "$scratch/artisan" capell:install
+check 'the recorder notes a command, its limit and a peak that covers what it held' 1 \
+    "$(awk -F '\t' '$1 >= 20 && $2 == "128M" && $3 == "capell:install"' "$scratch/recorded.tsv" | wc -l | tr -d ' ')"
+
+COMPOSER_DEV_MODE=1 CAPELL_MEMORY_PEAKS="$scratch/by-composer.tsv" php -d memory_limit=1536M -d "auto_prepend_file=$recorder" "$scratch/artisan" capell:package-cache
+check 'the recorder leaves out what Composer starts with a limit of its own' 0 "$([[ -e "$scratch/by-composer.tsv" ]] && echo 1 || echo 0)"
+
 bash "$script" --preset >"$scratch/nopreset.out" 2>&1
 check '--preset without a value exits 2' 2 $?
 

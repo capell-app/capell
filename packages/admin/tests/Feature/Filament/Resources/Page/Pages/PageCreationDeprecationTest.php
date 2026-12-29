@@ -151,11 +151,11 @@ it('explains future dates truthfully on create and scheduling on edit', function
     if ($canSchedule) {
         expect(strip_tags($html))->toContain('Publishing');
     } elseif ($operation === 'createOption') {
-        expect(strip_tags($html))->toContain('To schedule a future date, open the page after saving.')
-            ->not->toContain('Save as draft')->not->toContain('Save and Publish')->not->toContain('Publishing');
+        expect(strip_tags($html))->toContain('Schedule')
+            ->not->toContain('Save as draft')->not->toContain('Save and Publish')->not->toContain('Publish on')->not->toContain('Publishing');
     } else {
-        expect(strip_tags($html))->toContain('Save as draft', 'Save and Publish', 'To schedule a future date, save as a draft first, then set Publish on.')
-            ->not->toContain('Publishing');
+        expect(strip_tags($html))->toContain('Save draft', 'Schedule')
+            ->not->toContain('Save and Publish')->not->toContain('Publish on')->not->toContain('Publishing');
     }
 })->with([
     'create' => ['create', false],

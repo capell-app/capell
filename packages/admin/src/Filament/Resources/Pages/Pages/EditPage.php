@@ -398,6 +398,9 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     /** How this person saves the page, kept only while the editor is drawn, as {@see $answersWhileDrawing}. */
     private ?PageSavingData $savingWhileDrawing = null;
 
+    /** @var array{0: array{id: int, name: string}|null}|null The open workspace, kept only while the editor is drawn. */
+    private ?array $openWorkspaceWhileDrawing = null;
+
     /** What the header was arranged for. A save can change it, and then the buttons change with it. */
     private ?PageSavingData $arrangedFor = null;
 
@@ -1190,6 +1193,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     {
         $this->answersWhileDrawing = null;
         $this->savingWhileDrawing = null;
+        $this->openWorkspaceWhileDrawing = null;
     }
 
     /**
@@ -1637,6 +1641,8 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             $actions[] = $this->place($action, self::SLOT_PRIMARY);
         }
 
+        // First behind the arrow: whoever works in an open workspace saves there more often than anywhere else.
+        $actions[] = $this->place($this->saveToOpenWorkspaceAction(), self::SLOT_PUBLISH_MENU);
         $actions[] = $this->place($this->saveDraftAction(), $this->savesDraftFromMenu() ? self::SLOT_PUBLISH_MENU : self::SLOT_PRIMARY);
 
         // Once there is a date, Change on the line above the form opens it, and it is in no menu.
@@ -1731,7 +1737,18 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             ->keyBindings(fn (): ?array => $this->saving()->shortcut() === SaveButtonEnum::Save ? ['mod+s'] : null)
             ->visible(fn (): bool => in_array($this->saving()->main, [SaveButtonEnum::Save, SaveButtonEnum::Publish], true)
                 && (! $this->isDraftRecord() || ! $this->isHeaderActionVisible('publish')))
-            ->action(function (): void {
+            ->extraModalFooterActions(fn (Action $action): array => $this->asksForOpenWorkspace()
+                ? [$action->makeModalSubmitAction('saveToOpenWorkspaceInstead', ['toOpenWorkspace' => true])
+                    ->label($this->saveToOpenWorkspaceLabel())
+                    ->color('gray')]
+                : [])
+            ->action(function (array $arguments): void {
+                if (($arguments['toOpenWorkspace'] ?? false) === true) {
+                    $this->saveToOpenWorkspace();
+
+                    return;
+                }
+
                 if ($this->standing() !== PageStandingEnum::Live) {
                     $this->saveAndPublish();
 
@@ -1740,6 +1757,16 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
 
                 $this->save();
             });
+    }
+
+    /** "Save to Spring campaign", while this person has that workspace open and the page can wait in it. */
+    protected function saveToOpenWorkspaceAction(): Action
+    {
+        return Action::make('saveToOpenWorkspace')
+            ->label(fn (): string => $this->saveToOpenWorkspaceLabel())
+            ->icon('heroicon-m-briefcase')
+            ->visible(fn (): bool => $this->openWorkspace() !== null)
+            ->action(fn () => $this->saveToOpenWorkspace());
     }
 
     /**
@@ -2124,7 +2151,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         if (! $isLive) {
             $wasSaved = $this->saveWithoutPublishing(notify: false);
         } elseif ($dates[0] instanceof CarbonImmutable) {
-            $wasSaved = $this->keepFormInPageDraft();
+            $wasSaved = $this->keepFormInPageDraft() && ! $this->hasUnseenParts();
         }
 
         return $wasSaved && $this->changeDates(
@@ -2175,7 +2202,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         $record->refresh();
 
         if ($this->usesPageDraft()) {
-            $this->showPageDraft(PageDraft::of($record));
+            $this->showPageDraftAfterDates();
         }
 
         Notification::make()->success()->title($message)->send();
@@ -2219,6 +2246,62 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     private function stagesEdits(): bool
     {
         return $this->editsNeedReview() && PageReviewGuard::canStage($this->record);
+    }
+
+    /**
+     * The workspace this person has open and can keep this page in, as the installed extension says. Null without one,
+     * and nobody reads a word about workspaces then.
+     *
+     * @return array{id: int, name: string}|null
+     */
+    private function openWorkspace(): ?array
+    {
+        if ($this->answersWhileDrawing !== null && $this->openWorkspaceWhileDrawing !== null) {
+            return $this->openWorkspaceWhileDrawing[0];
+        }
+
+        $handler = $this->draftHandler();
+        $open = $handler !== null && ! $this->isWorkspaceRow() && ! $this->isTrashedRecord() && is_callable([$handler, 'openWorkspaceFor'])
+            ? $handler->openWorkspaceFor($this->record)
+            : null;
+        $open = is_array($open) && is_int($open['id'] ?? null) && is_string($open['name'] ?? null)
+            ? ['id' => $open['id'], 'name' => $open['name']]
+            : null;
+
+        if ($this->answersWhileDrawing !== null) {
+            $this->openWorkspaceWhileDrawing = [$open];
+        }
+
+        return $open;
+    }
+
+    /** Whether Save asks first: visitors would see the change at once, while this person has a workspace open for it. */
+    private function asksForOpenWorkspace(): bool
+    {
+        return $this->saving()->main === SaveButtonEnum::Save && $this->openWorkspace() !== null;
+    }
+
+    private function saveToOpenWorkspaceLabel(): string
+    {
+        return (string) __('capell-admin::page_saving.save_to', ['name' => $this->openWorkspace()['name'] ?? '']);
+    }
+
+    /** It can have been closed or published since the button was drawn. Then nothing is saved, least of all for visitors. */
+    private function saveToOpenWorkspace(): void
+    {
+        $open = $this->openWorkspace();
+
+        if ($open === null) {
+            Notification::make('workspace-not-open')
+                ->warning()
+                ->title(__('capell-admin::page_saving.workspace_not_open'))
+                ->persistent()
+                ->send();
+
+            return;
+        }
+
+        $this->saveAsDraftWithLocation(['location' => 'other', 'workspace_id' => $open['id']]);
     }
 
     /** Saves the form where the page is, leaving its publish dates as they are, and says whether it saved. */
@@ -2394,6 +2477,10 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             'pageDraftRevision' => $this->pageDraftRevision,
             'pageDraftFormHash' => $this->pageDraftFormHash,
             'replacesColleaguesWords' => $this->replacesColleaguesWords,
+            // They belong to the draft named above.
+            'otherPartsSeen' => $this->otherPartsSeen,
+            'unseenParts' => $this->unseenParts,
+            'unseenPartsBy' => $this->unseenPartsBy,
             'keptFormHash' => $this->hashOfContent(),
         ];
 
@@ -3253,10 +3340,23 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     private function withImpactConfirmation(Action $action, bool $confirmsPublish = false, ?Closure $unless = null): Action
     {
         $action
-            ->modalHidden(fn (): bool => ($unless instanceof Closure && $unless()) || (! $this->saveAffectsOtherContent() && $this->pagesPublishedWithDraft() === [] && (! $confirmsPublish || ! $this->needsPublishing())))
-            ->modalHeading(fn (): string => $this->saveAffectsOtherContent() || $this->pagesPublishedWithDraft() !== [] ? __('capell-admin::impact.heading') : __('capell-admin::impact.publish_heading'))
+            ->modalHidden(fn (): bool => ($unless instanceof Closure && $unless()) || ((! $confirmsPublish || ! $this->asksForOpenWorkspace()) && ! $this->saveAffectsOtherContent() && $this->pagesPublishedWithDraft() === [] && (! $confirmsPublish || ! $this->needsPublishing())))
+            ->modalHeading(fn (): string => match (true) {
+                $this->saveAffectsOtherContent() || $this->pagesPublishedWithDraft() !== [] => (string) __('capell-admin::impact.heading'),
+                $confirmsPublish && $this->asksForOpenWorkspace() => (string) __('capell-admin::page_saving.save_live_title'),
+                default => (string) __('capell-admin::impact.publish_heading'),
+            })
             ->modalDescription(function () use ($confirmsPublish): string {
                 $pages = $this->pagesPublishedWithDraft();
+
+                if ($confirmsPublish && $this->asksForOpenWorkspace()) {
+                    // One window for all there is to know, so nobody is asked twice.
+                    return implode(' ', array_filter([
+                        $this->saveAffectsOtherContent() ? (string) __('capell-admin::impact.description') : null,
+                        (string) __('capell-admin::page_saving.save_to_instead', ['name' => $this->openWorkspace()['name'] ?? '']),
+                    ]));
+                }
+
                 $advice = $confirmsPublish && $this->needsPublishing() ? $this->setupAdviceWarning() : null;
 
                 return SetupAdviceWarning::before($advice, (string) match (true) {

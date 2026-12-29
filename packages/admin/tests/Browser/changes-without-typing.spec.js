@@ -87,9 +87,13 @@ async function newPage(page) {
     await page.locator('input[id="form.name"]').first().fill(name)
     await page.getByLabel('Page title', { exact: true }).first().click()
     await page.keyboard.insertText(name)
+    // Publish is the one button; Save draft stands behind its arrow.
     await page
-        .getByRole('button', { name: 'Save draft', exact: true })
-        .last()
+        .locator('.fi-header-actions-ctn')
+        .getByRole('button', { name: 'More', exact: true })
+        .click()
+    await page
+        .getByRole('menuitem', { name: 'Save draft', exact: true })
         .click()
     await page.waitForURL(/\/admin\/pages\/\d+\/edit/)
     await ready(page)

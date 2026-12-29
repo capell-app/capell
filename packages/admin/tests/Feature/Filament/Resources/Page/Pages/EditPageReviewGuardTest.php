@@ -888,7 +888,7 @@ function createPageFromCreateForm(Site $site, Blueprint $blueprint, string $name
         ->assertHasNoFormErrors();
 }
 
-it('saves a new page as a draft, and hides Save and publish, for a creator who cannot publish', function (bool $handler): void {
+it('saves a new page as a draft, and does not offer Publish, for a creator who cannot publish', function (bool $handler): void {
     if ($handler) {
         bindReviewStagingHandler();
     }
@@ -898,8 +898,8 @@ it('saves a new page as a draft, and hides Save and publish, for a creator who c
     signInPageCreator($site);
 
     Livewire::test(CreatePage::class)
-        ->assertDontSee(__('capell-admin::button.save_and_publish'))
-        ->assertSee(__('capell-admin::button.save_as_draft'));
+        ->assertActionDoesNotExist('create')
+        ->assertActionVisible('createAsDraft');
     createPageFromCreateForm($site, $blueprint, 'Contributor page');
 
     expect(Page::query()->where('name', 'Contributor page')->firstOrFail()->publishVisibilityState())

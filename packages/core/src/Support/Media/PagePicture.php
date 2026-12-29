@@ -116,7 +116,7 @@ final class PagePicture extends MorphOne
     }
 
     #[Override]
-    public function getResults()
+    public function getResults(): mixed
     {
         /** @var TRelatedModel|null $picture */
         $picture = $this->chosenFromLibrary([$this->parent])[0] ?? parent::getResults();
@@ -131,7 +131,7 @@ final class PagePicture extends MorphOne
      * @return array<int, TDeclaringModel>
      */
     #[Override]
-    public function match(array $models, EloquentCollection $results, $relation)
+    public function match(array $models, EloquentCollection $results, $relation): array
     {
         $models = parent::match($models, $results, $relation);
 

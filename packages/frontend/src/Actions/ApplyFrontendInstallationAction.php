@@ -33,13 +33,13 @@ final class ApplyFrontendInstallationAction
         private readonly FrontendViteInputRegistry $viteInputs,
     ) {}
 
-    public function handle(FrontendDependencyPlanData $plan, bool $development = false, ?ProgressReporter $reporter = null): void
+    public function handle(FrontendDependencyPlanData $plan, bool $development = false, ?ProgressReporter $reporter = null, bool $errorPages = true): void
     {
         $canBuild = $development || ProcessExecutionSupport::hasExecutable($plan->manager->value);
         // Its closing line asks for an npm build, which a machine without npm cannot run.
         PrepareFrontendInstallationAction::run($plan, $canBuild ? $reporter : null);
 
-        if (! $canBuild && $this->useFinishedStyles($plan->manager, $reporter)) {
+        if (! $canBuild && $this->useFinishedStyles($plan->manager, $reporter, $errorPages)) {
             return;
         }
 
@@ -70,11 +70,11 @@ final class ApplyFrontendInstallationAction
             $previousBuild->restoreMissing();
         }
 
-        $this->refreshStoredPages($reporter);
+        $this->refreshStoredPages($reporter, $errorPages);
     }
 
     /** False when the packages bring no finished styles or need a build, or when the site builds its own styles. */
-    private function useFinishedStyles(FrontendPackageManager $manager, ?ProgressReporter $reporter): bool
+    private function useFinishedStyles(FrontendPackageManager $manager, ?ProgressReporter $reporter, bool $errorPages): bool
     {
         $needBuild = $this->viteInputs->all();
 
@@ -95,7 +95,7 @@ final class ApplyFrontendInstallationAction
         }
 
         $reporter?->report((string) __('capell-core::install.finished_styles.used', ['manager' => $manager->value]));
-        $this->refreshStoredPages($reporter);
+        $this->refreshStoredPages($reporter, $errorPages);
 
         return true;
     }
@@ -104,7 +104,7 @@ final class ApplyFrontendInstallationAction
      * Stored pages name the previous build's files, so they are rendered again with the new ones. Error pages are
      * files that no visit renders again, and a new site has none until its first build, so they are made here.
      */
-    private function refreshStoredPages(?ProgressReporter $reporter): void
+    private function refreshStoredPages(?ProgressReporter $reporter, bool $errorPages): void
     {
         try {
             // A running worker remembers the old manifest and would store the old file names again.
@@ -114,7 +114,7 @@ final class ApplyFrontendInstallationAction
             // This process may have read the manifest of the build before.
             app()->forgetInstance(ViteManifestReader::class);
 
-            foreach (Site::query()->toBase()->pluck('id') as $siteId) {
+            foreach ($errorPages ? Site::query()->toBase()->pluck('id') : [] as $siteId) {
                 RegenerateSiteErrorPagesAction::run((int) $siteId);
             }
         } catch (Throwable $throwable) {

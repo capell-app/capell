@@ -45,6 +45,7 @@ use Capell\Core\Console\Commands\ImportSiteSpecCommand;
 use Capell\Core\Console\Commands\InitializeScreenshotRecordStateFixtureCommand;
 use Capell\Core\Console\Commands\InstallCommand;
 use Capell\Core\Console\Commands\InstallExtensionCommand;
+use Capell\Core\Console\Commands\InstallStepCommand;
 use Capell\Core\Console\Commands\MakeActionCommand;
 use Capell\Core\Console\Commands\MakeBlueprintCommand;
 use Capell\Core\Console\Commands\MakeCommand;
@@ -96,6 +97,7 @@ use Capell\Core\Contracts\Extensions\RecordsExtensionContributionReceipt;
 use Capell\Core\Contracts\Health\HostBusyGate;
 use Capell\Core\Contracts\Health\HostMetricsSource;
 use Capell\Core\Contracts\Health\ServerSettingsReader;
+use Capell\Core\Contracts\InstallStepRunner;
 use Capell\Core\Contracts\Makers\MakerRegistryInterface;
 use Capell\Core\Contracts\Marketplace\ExtensionEntitlements;
 use Capell\Core\Contracts\Media\MediaUploadConfigurationFactory;
@@ -244,7 +246,10 @@ use Capell\Core\Support\HostMonitor\LocalServerSettingsReader;
 use Capell\Core\Support\HostMonitor\SchedulerRunRecorder;
 use Capell\Core\Support\Http\ProcessHostAddressResolver;
 use Capell\Core\Support\Install\ApplicationInstallation;
+use Capell\Core\Support\Install\FreshProcessInstallStepRunner;
+use Capell\Core\Support\Install\InProcessInstallStepRunner;
 use Capell\Core\Support\Install\InstallPatchRegistry;
+use Capell\Core\Support\Install\InstallRunState;
 use Capell\Core\Support\Install\Patches\CoreInstallPatches;
 use Capell\Core\Support\Install\UnavailableAdminPanelUrlResolver;
 use Capell\Core\Support\Links\LinkableContentRegistry;
@@ -539,6 +544,7 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
 
     public function bootingPackage(): void
     {
+        InstallRunState::listenForOwnWrites();
         $this
             ->registerPublishCommands()
             ->registerAboutInfo('capell-app/core')
@@ -606,6 +612,7 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
             ImportMarketplaceReceiptsCommand::class,
             UninstallExtensionCommand::class,
             InstallCommand::class,
+            InstallStepCommand::class,
             MakeCommand::class,
             MakeActionCommand::class,
             MakeDataCommand::class,
@@ -1104,6 +1111,9 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
         $this->app->singleton(PluginPackagesFetcher::class);
         $this->app->singleton(MigrationFilesystemInterface::class, MigrationFilesystem::class);
         $this->app->singleton(ProcessFactoryInterface::class, SymfonyProcessFactory::class);
+        $this->app->bind(InstallStepRunner::class, static fn (Application $app): InstallStepRunner => $app->make(
+            FreshProcessInstallStepRunner::isPossible() ? FreshProcessInstallStepRunner::class : InProcessInstallStepRunner::class,
+        ));
         $this->app->singleton(MetricEventRegistry::class);
         $this->app->singleton(MetricCollectorRegistry::class);
         $this->app->singleton(MetricsManager::class);

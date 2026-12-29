@@ -253,7 +253,7 @@ it('enforces the limit when concurrent checks observe the same stale count', fun
     $limiter = new class(cache()->store('array')) extends RateLimiter
     {
         #[Override]
-        public function tooManyAttempts($key, $maxAttempts)
+        public function tooManyAttempts($key, $maxAttempts): bool
         {
             // Simulate requests that all read the count before any increments.
             return false;

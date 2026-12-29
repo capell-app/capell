@@ -10,6 +10,7 @@ use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
 use Capell\Core\Models\Translation;
+use Capell\Core\Support\Install\InstallRunState;
 use Capell\Frontend\Actions\RegenerateSiteErrorPagesAction;
 use Capell\Frontend\Support\Error\ErrorPageRegenerationQueue;
 use Capell\Frontend\Support\Error\ErrorPageRegenerationScope;
@@ -165,6 +166,11 @@ final class ErrorPageModelInvalidationObserver
      */
     private function dispatch(int $siteId): void
     {
+        // Without styles nothing could be stored, and loading all that draws a page takes the memory an install needs.
+        if (InstallRunState::runsStepsOfInitialInstallation()) {
+            return;
+        }
+
         if (app()->runningUnitTests() || app()->runningInConsole()) {
             RegenerateSiteErrorPagesAction::dispatchSync($siteId, false);
 
