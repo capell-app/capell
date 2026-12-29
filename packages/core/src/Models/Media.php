@@ -355,6 +355,37 @@ class Media extends \Spatie\MediaLibrary\MediaCollections\Models\Media implement
     }
 
     /**
+     * A linked film has no file on our storage: its address is the link itself,
+     * read again with its provider's rules so a tampered record gets none.
+     */
+    #[Override]
+    public function getUrl(string $conversionName = ''): string
+    {
+        $stored = $conversionName === '' ? $this->externalVideo() : null;
+
+        if (! $stored instanceof ExternalVideoData) {
+            return parent::getUrl($conversionName);
+        }
+
+        $video = ExternalVideoUrl::canonical($stored);
+
+        return match (ExternalVideoProvider::fromStored($video?->provider)) {
+            ExternalVideoProvider::YouTube => 'https://www.youtube.com/watch?v=' . $video?->videoId,
+            ExternalVideoProvider::File => (string) $video?->url,
+            null => '',
+        };
+    }
+
+    #[Override]
+    public function getFullUrl(string $conversionName = ''): string
+    {
+        $url = $this->getUrl($conversionName);
+
+        // url('') is the home page, which is not this item's address.
+        return $url === '' ? '' : url($url);
+    }
+
+    /**
      * External videos intentionally have no file on the configured storage
      * disk. Spatie's default accessor would manufacture a `/storage/*.youtube`
      * URL from their bookkeeping filename, which an image column then requests
