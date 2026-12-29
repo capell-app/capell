@@ -104,7 +104,7 @@ trait HasCapellMedia
         $model = config('media-library.media_model', Media::class);
 
         /** @var class-string<Media> $model */
-        if ($this instanceof Pageable && $collection === MediaCollectionEnum::Image->value) {
+        if ($collection === MediaCollectionEnum::Image->value && is_subclass_of(static::class, Pageable::class)) {
             return PagePicture::of($this, $model)->latestOfMany('order_column');
         }
 
