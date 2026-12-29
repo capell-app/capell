@@ -33,6 +33,7 @@ use Capell\Core\Console\Commands\Concerns\InstallsIntoEmbeddedPanel;
 use Capell\Core\Console\Commands\Concerns\PromptsWithOptionFallback;
 use Capell\Core\Contracts\AdminPanelUrlResolver;
 use Capell\Core\Contracts\InstallOrchestrationHost;
+use Capell\Core\Contracts\InstallStepRunner;
 use Capell\Core\Contracts\ProgressReporter;
 use Capell\Core\Contracts\StepProgressReporter;
 use Capell\Core\Data\Install\DeveloperToolingChoiceData;
@@ -46,6 +47,8 @@ use Capell\Core\Data\NewUserData;
 use Capell\Core\Data\PackageData;
 use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Enums\InstallSkipReason;
+use Capell\Core\Exceptions\InstallAlreadyRunningException;
+use Capell\Core\Exceptions\InstallOutOfMemoryException;
 use Capell\Core\Exceptions\UnknownInstallPreset;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\Page;
@@ -60,6 +63,7 @@ use Capell\Core\Support\Install\Cli\InstallPostInstallOptionResolver;
 use Capell\Core\Support\Install\Cli\InstallSuitePrompter;
 use Capell\Core\Support\Install\Cli\InstallUserPrompter;
 use Capell\Core\Support\Install\DeveloperToolingInstallationState;
+use Capell\Core\Support\Install\InstallClosingWork;
 use Capell\Core\Support\Install\InstallInputFactory;
 use Capell\Core\Support\Install\InstallPatchConfirmation;
 use Capell\Core\Support\Install\InstallPatchContext;
@@ -69,6 +73,7 @@ use Capell\Core\Support\Install\InstallRecommendationRepository;
 use Capell\Core\Support\Install\InstallRunState;
 use Capell\Core\Support\Install\InstallSiteName;
 use Capell\Core\Support\Install\InstallSiteUrl;
+use Capell\Core\Support\Install\OutOfMemoryAdvice;
 use Capell\Core\Support\Install\RemembersInstallPatchDecision;
 use Capell\Core\Support\Install\ThemePackageCandidates;
 use Capell\Core\Support\Install\WelcomeRouteInstaller;
@@ -193,6 +198,15 @@ class InstallCommand extends Command implements InstallOrchestrationHost
     /** Whether APP_URL is rewritten to the site address: --url names a different one, or the served local address. */
     private bool $writeAppUrl = false;
 
+    /** Whether the application has been prepared for the steps, so that preparing it again belongs to the closing work. */
+    private bool $stepsFinished = false;
+
+    /** @var array<string, bool> The answers of the review by their question, for the process that does the closing work. */
+    private array $patchAnswers = [];
+
+    /** Set once the closing work runs in processes of its own. */
+    private ?InstallInputData $closedElsewhere = null;
+
     public function handle(): int
     {
         $this->failureExplained = false;
@@ -201,6 +215,7 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         $this->homepageChoice = null;
         $this->cacheChoices = null;
         $this->reviewedPatchChoices = [];
+        $this->patchAnswers = [];
         $this->promptedPatchDecisions = [];
         $this->wizardBooted = false;
         $this->freshConfirmed = false;
@@ -214,8 +229,22 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         $this->signInLinkEmail = null;
         $this->openAfterInstall = null;
         $this->writeAppUrl = false;
+        $this->stepsFinished = false;
+        $this->closedElsewhere = null;
 
-        $result = $this->option('panel') !== null ? $this->runEmbeddedInstall() : $this->runWizard();
+        // A run without memory ends inside PHP, where nothing below can explain it any more.
+        OutOfMemoryAdvice::arm(resolve(BuildInstallResumeCommandAction::class)->fromOptions($this->options()));
+        try {
+            $install = fn (): int => $this->option('panel') !== null ? $this->runEmbeddedInstall() : $this->runWizard();
+            // Already the questions leave notes for the steps, so a second installation stays out from the start.
+            $result = $this->option('plan') ? $install() : InstallRunState::alone($install);
+        } catch (InstallAlreadyRunningException $installAlreadyRunningException) {
+            $this->error($installAlreadyRunningException->getMessage());
+
+            return CommandAlias::FAILURE;
+        } finally {
+            OutOfMemoryAdvice::disarm();
+        }
 
         if ($result !== CommandAlias::SUCCESS && ! $this->failureExplained) {
             $this->newLine();
@@ -264,7 +293,15 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         $this->line(__('capell-core::install.review.build_assets'));
 
         try {
-            BuildInstallFrontendAssetsAction::run($this->installReporter(), frontendExpected: $this->orchestratedFrontendExpected);
+            $built = $this->closedElsewhere instanceof InstallInputData
+                ? resolve(InstallStepRunner::class)->close(InstallClosingWork::ASSETS, $this->closedElsewhere, $this->installReporter(), ['frontendExpected' => $this->orchestratedFrontendExpected])
+                : null;
+            if ($built === null) {
+                BuildInstallFrontendAssetsAction::run($this->installReporter(), frontendExpected: $this->orchestratedFrontendExpected);
+            } else {
+                $this->storeErrorPages();
+            }
+
             $this->info((string) __('capell-core::install.finished_styles.ready'));
         } catch (RuntimeException $runtimeException) {
             $this->error(__('capell-core::install.recovery.build_failed'));
@@ -277,6 +314,23 @@ class InstallCommand extends Command implements InstallOrchestrationHost
     #[Override]
     public function prepareApplication(InstallInputData $inputData, ProgressReporter $reporter): void
     {
+        if ($this->stepsFinished) {
+            $changes = resolve(InstallStepRunner::class)->close(InstallClosingWork::APPLICATION, $inputData, $reporter, [
+                'interactive' => $this->input->isInteractive(),
+                'useFreshDemoDefaults' => $this->shouldUseFreshDemoDefaults(),
+                'patchAnswers' => $this->patchAnswers,
+            ]);
+            if ($changes !== null) {
+                $this->closedElsewhere = $inputData;
+                array_push($this->manualInstallChanges, ...$changes);
+                CapellCore::clearExtensionCache();
+
+                return;
+            }
+        }
+
+        $this->stepsFinished = true;
+
         // An application configured only by real environment variables has no .env to update.
         if ($this->writeAppUrl && is_file(base_path('.env'))) {
             UpdateInstallAppUrlAction::run($inputData->siteUrl);
@@ -320,7 +374,7 @@ class InstallCommand extends Command implements InstallOrchestrationHost
     public function upgradeFilament(): void
     {
         // filament:upgrade republishes Filament's assets into the host's public folder; an embedded install leaves them to the host.
-        if (InstallMode::isEmbedded() || ! $this->getApplication()?->has('filament:upgrade')) {
+        if ($this->closedElsewhere instanceof InstallInputData || InstallMode::isEmbedded() || ! $this->getApplication()?->has('filament:upgrade')) {
             return;
         }
 
@@ -702,6 +756,12 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         }
 
         $this->signInLinkEmail = $userPrompter->generatedPasswordEmailFor($resolvedNewUser);
+        if ($this->signInLinkEmail !== null) {
+            InstallRunState::rememberNewAdministrator($this->signInLinkEmail);
+        } elseif ($userEmailOption !== null && InstallRunState::newAdministratorAwaitsLink($userEmailOption)) {
+            $this->signInLinkEmail = $userEmailOption;
+        }
+
         $this->logInstallDebug('resolved admin user', [
             'user_id' => $userId,
             'new_user_email' => $resolvedNewUser?->email,
@@ -818,6 +878,24 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         );
     }
 
+    /** A site works without its stored error pages, so a failure here is logged and does not fail the installation. */
+    private function storeErrorPages(): void
+    {
+        if (! $this->closedElsewhere instanceof InstallInputData) {
+            return;
+        }
+
+        try {
+            foreach ([InstallClosingWork::ERROR_PAGE_RECORDS, InstallClosingWork::ERROR_PAGES] as $work) {
+                array_push($this->manualInstallChanges, ...resolve(InstallStepRunner::class)->close($work, $this->closedElsewhere, $this->installReporter()) ?? []);
+            }
+        } catch (InstallOutOfMemoryException $exception) {
+            throw $exception;
+        } catch (RuntimeException $exception) {
+            report($exception);
+        }
+    }
+
     private function outputUserModelInstructions(UserModelInstructionsData $instructions): void
     {
         $this->error($instructions->message);
@@ -923,6 +1001,7 @@ class InstallCommand extends Command implements InstallOrchestrationHost
                     ? confirm(label: $confirmation->label, default: $confirmation->default, hint: $confirmation->hint ?? '')
                     : $confirmation->default);
                 $this->reviewedPatchChoices[spl_object_id($confirmation)] = $accepted;
+                $this->patchAnswers[$confirmation->label] = $accepted;
 
                 // Answers given before a panel is scaffolded must reach the scaffolding step,
                 // but only once the user confirms the install.
@@ -1167,6 +1246,7 @@ class InstallCommand extends Command implements InstallOrchestrationHost
                 $reporter,
                 $this,
             );
+            InstallRunState::completeClosingWork();
             $this->logInstallDebug('install orchestration finished');
         } catch (Throwable $throwable) {
             report($throwable);
@@ -1175,7 +1255,7 @@ class InstallCommand extends Command implements InstallOrchestrationHost
                 $reporter->abandon();
             }
 
-            resolve(InstallCommandPresenter::class)->renderFailure($throwable, $this->getOutput());
+            resolve(InstallCommandPresenter::class)->renderFailure($throwable, $this->getOutput(), BuildInstallResumeCommandAction::run($inputData, $this->options()));
             $this->logInstallDebug('install action failed', [
                 'exception' => $throwable::class,
                 'message' => $throwable->getMessage(),
@@ -1401,7 +1481,9 @@ class InstallCommand extends Command implements InstallOrchestrationHost
      */
     private function holdsExistingSite(): bool
     {
-        return $this->siteAlreadyInstalled() && ! InstallRunState::hasPendingInitialInstallation();
+        return $this->siteAlreadyInstalled()
+            && ! InstallRunState::hasPendingInitialInstallation()
+            && ! InstallRunState::awaitsClosingWork();
     }
 
     /** The account named with --admin-email, when it already exists: it is used as it is. */

@@ -8,9 +8,9 @@ use Capell\Core\Actions\Install\CallArtisanCommandAction;
 use Capell\Core\Contracts\ProgressReporter;
 use Capell\Core\Data\PackageData;
 use Capell\Core\Support\Process\ArtisanProcessEnvironment;
+use Capell\Core\Support\Process\KnownArtisanCommands;
 use Capell\Core\Support\Process\RuntimeBinaryResolver;
 use Exception;
-use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
@@ -63,7 +63,7 @@ class DemoPackageAction
             self::reportBufferedOutput($buffer, $lineBuffer, $reporter);
         };
 
-        if (array_key_exists($demoCommand, Artisan::all())) {
+        if (KnownArtisanCommands::has($demoCommand)) {
             $process = self::makeProcess($command);
             self::callProcessVoidMethod($process, 'setTimeout', null);
 
