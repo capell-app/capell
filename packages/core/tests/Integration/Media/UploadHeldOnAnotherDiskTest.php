@@ -29,7 +29,7 @@ function uploadHeldOnAnotherDisk(string $name, string $contents): UploadedFile
     };
 }
 
-it('reads a drawing as a drawing under any name, also when the upload waits on another disk', function (string $name, string $contents, bool $taken): void {
+it('reads a drawing as a drawing under any name', function (string $name, string $contents, bool $taken): void {
     $refusal = resolve(UploadContentPolicy::class)->refusalForUpload(uploadHeldOnAnotherDisk($name, $contents));
 
     expect($refusal === null)->toBe($taken);

@@ -21,8 +21,8 @@ the `Update Changelog` workflow.
 - Every site type brings the free preview, Filament Peek, so **Preview** is there on a new site. An existing site adds it from **Extensions**.
 - `capell:user` says that a panel your application already had uses its own sign-in, and creates nothing there. It stopped with an error about a missing route.
 - `capell:user` gives a link where the admin has several web addresses, at the address in `APP_URL` where that is one of them. It added the person and then stopped with an error.
-- **Edit with blocks** on a finished page leaves the page as it is for visitors until somebody saves it. Its text disappeared at once. The way back to HTML no longer shows visitors the stored blocks as code. The message says how to go back, and no longer asks for a reload that is not needed.
-- The figures above the list of pages count the chosen site only. They counted every site.
+- **Edit with blocks** on a finished page leaves the page as it is for visitors until somebody saves it. Its text disappeared at once. The message says how to go back, and no longer asks for a reload that is not needed.
+- The figures above the list of pages count the chosen site only.
 - `capell:make:extension --profile=full` says where its example block appears, and why **Add a widget** in the visual editor does not list it.
 - After the first publish, the dashboard asks once "Tell us how it went". Whoever may manage the site picks an answer, reads the message Capell has written, and sends it on GitHub or by email. Nothing is sent by itself. **Not now** closes the question for everybody, and `CAPELL_ASK_HOW_IT_WENT=false` turns it off.
 - A new site with demo content is called Capell until you name it, as a site without it already was. It took Laravel's own name, so its home page said "Welcome to Laravel" and looked as if Capell was not there.
