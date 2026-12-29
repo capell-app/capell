@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use Capell\Admin\Actions\Pages\PublishPageDraftAction;
+use Capell\Admin\Contracts\Pages\PageEditorProvider;
+use Capell\Admin\Contracts\Pages\PageWordsEditor;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Support\PageDrafts\KeptPageForm;
 use Capell\Admin\Support\PageDrafts\PageFormDraftPart;
@@ -22,9 +24,15 @@ use Capell\Core\Models\PageDraft;
 use Capell\Core\Models\Translation;
 use Capell\Core\Support\EditorScratchDrafts\EditorDraftUploads;
 use Filament\Facades\Filament;
+use Filament\Notifications\Livewire\Notifications;
+use Filament\Notifications\Notification;
+use Filament\Notifications\NotificationMailbox;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Sleep;
 use Illuminate\Validation\ValidationException;
 use Livewire\Features\SupportFileUploads\FileUploadConfiguration;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
@@ -113,6 +121,110 @@ it('publishes nothing and keeps the draft when a field is wrong or another part 
     $form->callMountedAction();
     expect($this->page->refresh()->name)->toBe('Winter hours')->and($this->page->meta['note'])->toBe('draft');
 });
+
+/* Publishing checks that the page is still the one you opened. Schedule and Discard check the same. */
+it('checks that the page is still the one you opened', function (Closure $press, bool $isScheduled = false): void {
+    ($this->open)()->set('data.name', 'Autumn hours')->callAction('saveDraft');
+    $form = ($this->open)();
+    SavePageDraftAction::run($this->page, $this->colleague, ['meta' => $this->layoutPart], PageDraft::of($this->page)?->revision);
+    $before = $this->desk->liveRows($this->page);
+
+    // Saving goes on, and leaves what the colleague did as it is.
+    if (! $isScheduled) {
+        $form->set('data.name', 'Winter hours')->callAction('saveDraft')->assertHasNoErrors()->assertNotNotified('Cleo Colleague changed this draft after you opened it');
+    }
+
+    $press($form);
+    $form->assertNotified('Cleo Colleague changed this draft after you opened it');
+
+    $draft = expectPresent(PageDraft::of($this->page));
+    expect($this->desk->liveRows($this->page))->toBe($before)
+        ->and($draft->goes_live_at)->toBeNull()
+        ->and($draft->part('meta'))->toBe($this->layoutPart)
+        ->and($draft->part(PageFormDraftPart::KEY)['name'] ?? null)->toBe('Winter hours');
+
+    // Opened again, it is what they saw.
+    ($this->open)()->assertSet('data.name', 'Winter hours')->call('save')->assertHasNoErrors();
+    expect($this->page->refresh()->only(['name', 'meta']))->toEqual(['name' => 'Winter hours', 'meta' => ['note' => 'draft']]);
+})->with([
+    'publish' => [fn (Testable $form): Testable => $form->call('save')],
+    'publish, pressed again' => [fn (Testable $form): Testable => $form->call('save')->callAction('saveDraft')->call('save')],
+    'discard' => [fn (Testable $form): Testable => $form->callAction('discardPageDraft')],
+    'schedule in one press' => [fn (Testable $form): Testable => $form->set('data.name', 'Winter hours')->callAction('schedulePage', ['goes_live' => now()->addDay()->toDateTimeString()]), true],
+]);
+
+it('keeps what was typed when the page is no longer the one you opened', function (): void {
+    $form = ($this->open)();
+    SavePageDraftAction::run($this->page, $this->colleague, ['meta' => $this->layoutPart], null);
+
+    $form->set('data.name', 'Winter hours')->callAction('saveDraft')->set('data.name', 'Typed later')->call('save')->assertSet('data.name', 'Typed later');
+
+    expect(EditorScratchDraft::query()->sole()->payload['name'])->toBe('Typed later')
+        ->and($this->page->refresh()->name)->toBe('Opening hours');
+});
+
+it('still checks it after the page was taken off the site', function (): void {
+    $form = ($this->open)();
+    SavePageDraftAction::run($this->page, $this->colleague, ['meta' => $this->layoutPart], null);
+
+    $form->callAction('unpublishPage')->call('saveAndPublish')->assertNotified('Cleo Colleague changed this draft after you opened it');
+
+    expect($this->page->refresh()->meta['note'])->toBe('live')
+        ->and($this->page->publishVisibilityState())->toBe(PublishVisibilityStateEnum::draft)
+        ->and(PageDraft::query()->count())->toBe(1);
+});
+
+it('checks that the page is still the one you opened after a busy database, too', function (): void {
+    Exceptions::fake();
+    Sleep::fake();
+    $form = ($this->open)();
+    SavePageDraftAction::run($this->page, $this->colleague, ['meta' => $this->layoutPart], null);
+    $form->set('data.name', 'Winter hours')->call('autosave');
+    $table = (new EditorScratchDraft)->getTable();
+    $refusals = 0;
+    DB::connection()->beforeExecuting(static function (string $sql, array $bindings) use ($table, &$refusals): void {
+        if ($refusals === 0 && preg_match('/^delete from ["`]' . $table . '["`]/', $sql) === 1) {
+            $refusals++;
+
+            throw new QueryException('testing', $sql, $bindings, new PDOException('SQLSTATE[40001]: Serialization failure: 1213 Deadlock found when trying to get lock; try restarting transaction'));
+        }
+    });
+
+    $form->callAction('saveDraft');
+    expect($refusals)->toBe(1)->and(PageDraft::of($this->page)?->part(PageFormDraftPart::KEY)['name'] ?? null)->toBe('Winter hours');
+
+    $form->call('save');
+    expect($this->page->refresh()->only(['name', 'meta']))->toEqual(['name' => 'Opening hours', 'meta' => ['note' => 'live']]);
+    $form->assertNotified('Cleo Colleague changed this draft after you opened it');
+});
+
+it('opens the page again where the changes show', function (bool $mayOpenLayout, bool $savesFirst, bool $changesWords, bool $showsLayout): void {
+    app()->instance('test.layout.editor', Mockery::mock(PageWordsEditor::class, ['urlFor' => $mayOpenLayout ? 'https://example.test/layout' : null, 'holdsWordsOf' => false]));
+    app()->tag('test.layout.editor', PageEditorProvider::TAG);
+
+    $form = ($this->open)();
+    SavePageDraftAction::run($this->page, $this->colleague, ['meta' => $this->layoutPart, ...($changesWords ? [PageFormDraftPart::KEY => ['name' => 'Words of Cleo']] : [])], null);
+
+    if ($savesFirst) {
+        $form->set('data.name', 'Winter hours')->callAction('saveDraft');
+    }
+
+    $form->call('save');
+
+    resolve(NotificationMailbox::class)->flush();
+    $shown = new Notifications;
+    $shown->mount();
+    $shown->pullNotifications();
+
+    $message = $shown->notifications->first(fn (Notification $message): bool => $message->getTitle() === 'Cleo Colleague changed this draft after you opened it');
+    expect(expectPresent($message)->getActions()[0]->getUrl())->toBe($showsLayout ? 'https://example.test/layout' : EditPage::getUrl(['record' => $this->page]))
+        ->and($this->page->refresh()->meta['note'])->toBe('live');
+})->with([
+    'only the layout' => [true, false, false, true],
+    'only the layout, after saving the form' => [true, true, false, true],
+    'only the layout, for somebody who may not open it' => [false, true, false, false],
+    'the words of the form, too' => [true, false, true, false],
+]);
 
 it('names the other pages that change with the draft before it goes live', function (): void {
     $this->layout->otherPages = ['Home', 'About us'];

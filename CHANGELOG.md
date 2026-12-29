@@ -8,6 +8,7 @@ the `Update Changelog` workflow.
 ## Unreleased
 
 - A page picture chosen from the library shows on the page, in lists and cards, and when the page is shared, with its own alternative text. The page kept the choice, but visitors saw no picture. A picture that visitors may not see, or that is no longer in the library, is left out. An uploaded picture works as before. A page that has both shows the one chosen from the library, also where it was chosen before this update. When that one is removed from the library, the uploaded picture shows again. The list of pages and the history name the chosen picture too.
+- Publishing checks that the page is still the one you opened.
 - With a workspace open in preview, a page's form offers **Save to** that workspace first behind the arrow, where the installed extension can keep the page in it. **Save** asks once before visitors see the change, with both ways as buttons. Without an open workspace nothing changes.
 - A page can be saved again while an extension keeps a copy of it beside it. The copy was taken for another page with the same address. Publishing Studio has to be newer than 1.0.69 for it, so Composer updates both together.
 - A new page has one button at the top right, **Publish**, or **Save draft** for somebody whose pages are reviewed first. The rest is behind the arrow beside it, as on the edit page. It had three buttons at the bottom. Cmd or Ctrl+S saves a draft.
