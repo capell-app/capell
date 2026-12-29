@@ -28,6 +28,6 @@ final class RequestSubjectData extends Data
 
     public function key(): string
     {
-        return sha1(implode("\0", [$this->kind->value, $this->name, (string) $this->siteId, (string) $this->link, $this->isUpdate ? 'update' : 'open']));
+        return substr(hash('sha256', implode("\0", [$this->kind->value, $this->name, (string) $this->siteId, (string) $this->link, $this->isUpdate ? 'update' : 'open'])), 0, 40);
     }
 }

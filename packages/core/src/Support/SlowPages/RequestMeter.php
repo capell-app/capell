@@ -8,6 +8,7 @@ use Capell\Core\Actions\SlowPages\RecordSlowPageAction;
 use Capell\Core\Data\Diagnostics\RequestMeasurementData;
 use Capell\Core\Octane\Resettable;
 use Illuminate\Contracts\Events\Dispatcher;
+use Illuminate\Database\Connection;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Events\Terminating;
 use Illuminate\Foundation\Http\Events\RequestHandled;
@@ -33,7 +34,8 @@ final class RequestMeter implements Resettable
     /** @var array<string, int> */
     private array $statements = [];
 
-    private bool $doubleQuotesAreText = false;
+    /** @var array<string, Connection> */
+    private array $connections = [];
 
     private ?Request $request = null;
 
@@ -68,7 +70,7 @@ final class RequestMeter implements Resettable
         $this->queries = 0;
         $this->databaseMilliseconds = 0.0;
         $this->statements = [];
-        $this->doubleQuotesAreText = false;
+        $this->connections = [];
         $this->request = null;
         $this->response = null;
         $this->measurement = null;
@@ -78,6 +80,7 @@ final class RequestMeter implements Resettable
     {
         $this->queries++;
         $this->databaseMilliseconds += (float) $event->time;
+        $this->connections[$event->connectionName] = $event->connection;
 
         $statement = strlen($event->sql) > self::LONGEST_STATEMENT ? substr($event->sql, 0, self::LONGEST_STATEMENT) : $event->sql;
 
@@ -85,7 +88,6 @@ final class RequestMeter implements Resettable
             $this->statements[$statement]++;
         } elseif (count($this->statements) < self::STATEMENTS) {
             $this->statements[$statement] = 1;
-            $this->doubleQuotesAreText = $this->doubleQuotesAreText || in_array($event->connection->getDriverName(), ['mysql', 'mariadb'], true);
         }
     }
 
@@ -118,15 +120,25 @@ final class RequestMeter implements Resettable
 
     private function finish(): void
     {
-        [$request, $response, $measurement, $doubleQuotesAreText] = [$this->request, $this->response, $this->measurement, $this->doubleQuotesAreText];
+        [$request, $response, $measurement, $connections] = [$this->request, $this->response, $this->measurement, $this->connections];
 
         $this->reset();
 
         if ($request instanceof Request && $response instanceof Response && $measurement instanceof RequestMeasurementData) {
-            resolve(RecordSlowPageAction::class)->handle($request, $response, $measurement, $doubleQuotesAreText);
+            resolve(RecordSlowPageAction::class)->handle($request, $response, $measurement, $this->doubleQuotesAreText($connections));
         }
 
         // What finding the name and writing the line took belongs to no page.
         $this->reset();
+    }
+
+    /**
+     * A database that writes its names in another way uses double quotes for text, which may hold what a visitor typed.
+     *
+     * @param  array<string, Connection>  $connections
+     */
+    private function doubleQuotesAreText(array $connections): bool
+    {
+        return array_any($connections, static fn (Connection $connection): bool => ! str_starts_with($connection->getQueryGrammar()->wrap('name'), '"'));
     }
 }

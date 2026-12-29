@@ -27,7 +27,7 @@ final class ResolveSlowPageRecipientsAction
     /** @return Collection<int, Model> */
     public function handle(): Collection
     {
-        return $this->administrators->handle()->filter($this->mayOpenSiteHealth(...))->values();
+        return ResolveDefaultPackageOperationRecipientsAction::run()->filter($this->mayOpenSiteHealth(...))->values();
     }
 
     public function canReceive(Model $user): bool

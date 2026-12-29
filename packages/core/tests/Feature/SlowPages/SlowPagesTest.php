@@ -13,6 +13,7 @@ use Capell\Core\Support\Diagnostics\Checks\SlowPagesCheck;
 use Capell\Core\Support\SlowPages\RequestMeter;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Database\MySqlConnection;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -105,6 +106,21 @@ it('keeps nothing about the visitor', function (): void {
         ->not->toContain('203.0.113.9')
         ->not->toContain('example.test')
         ->not->toContain('4711');
+});
+
+it('keeps no text between double quotes where the database takes it for text', function (): void {
+    $connection = new MySqlConnection(static fn (): never => throw new LogicException('Nothing is asked of this database.'), config: ['name' => 'shop']);
+    Route::get('/shop', function () use ($connection): string {
+        for ($time = 1; $time <= 3; $time++) {
+            event(new QueryExecuted('select * from `orders` where `customer` = "Jane Visitor"', [], 1.0, $connection));
+        }
+
+        return 'shop';
+    });
+
+    openAfter(3, '/shop')->assertOk();
+
+    expect(slowPagesFound()[0]->repeatedQuery)->toContain('orders')->not->toContain('Jane');
 });
 
 it('counts addresses that do not exist together, without the addresses', function (): void {
