@@ -13,7 +13,6 @@ use Capell\Admin\Filament\Concerns\HasConfiguredTable;
 use Capell\Admin\Filament\Concerns\HasNavigationBadge;
 use Capell\Admin\Filament\Concerns\Validate\LayoutValidation;
 use Capell\Admin\Filament\Contracts\ValidatesDelete;
-use Capell\Admin\Filament\RelationManagers\ActivityHistoryRelationManager;
 use Capell\Admin\Filament\Resources\Layouts\Pages\CreateLayout;
 use Capell\Admin\Filament\Resources\Layouts\Pages\EditLayout;
 use Capell\Admin\Filament\Resources\Layouts\Pages\ListLayouts;
@@ -175,7 +174,6 @@ class LayoutResource extends SiteScopedResource implements ValidatesDelete
     public static function getRelations(): array
     {
         return [
-            ActivityHistoryRelationManager::class,
             PagesRelationManager::class,
         ];
     }

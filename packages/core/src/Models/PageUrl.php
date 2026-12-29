@@ -314,6 +314,30 @@ class PageUrl extends Model implements Statusable, Userstampable
         ];
     }
 
+    /**
+     * The table refuses one address deleted twice in the same second, so each takes the first second still free.
+     */
+    protected function runSoftDelete(): void
+    {
+        $now = $this->freshTimestamp();
+        $deletedAt = $now->copy();
+
+        while ($this->newModelQuery()
+            ->where('site_id', $this->site_id)
+            ->where('language_id', $this->language_id)
+            ->where('url', $this->url)
+            ->where($this->getDeletedAtColumn(), $this->fromDateTime($deletedAt))
+            ->exists()) {
+            $deletedAt = $deletedAt->addSecond();
+        }
+
+        $columns = [$this->getDeletedAtColumn() => $deletedAt, $this->getUpdatedAtColumn() => $now];
+        $this->setKeysForSaveQuery($this->newModelQuery())->update(array_map($this->fromDateTime(...), $columns));
+        $this->forceFill($columns)->syncOriginalAttributes(array_keys($columns));
+
+        $this->fireModelEvent('trashed', false);
+    }
+
     private function fullUrlFor(SiteDomain $siteDomain, string $urlPath): string
     {
         $url = $siteDomain->full_url . $urlPath;

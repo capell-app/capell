@@ -14,6 +14,7 @@ use Capell\Core\Models\Layout;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Filament\Facades\Filament;
 use Livewire\Livewire;
 use Spatie\Activitylog\Models\Activity;
 use Spatie\Permission\Models\Permission;
@@ -58,12 +59,29 @@ it('shows activity history for the owning page only', function (): void {
         ->assertSee(__('capell-admin::activity.resource_history_description'));
 });
 
-it('registers the activity history relation on logged resources', function (): void {
-    // Pages show their history in the History drawer, not a relation tab.
-    expect(PageResource::getRelations())->not->toContain(ActivityHistoryRelationManager::class)
-        ->and(LayoutResource::getRelations())->toContain(ActivityHistoryRelationManager::class)
-        ->and(SiteResource::getRelations())->toContain(ActivityHistoryRelationManager::class);
+it('never gives activity a tab of its own', function (): void {
+    $resources = Filament::getPanel('admin')?->getResources() ?? [];
+
+    expect($resources)->toContain(SiteResource::class, LayoutResource::class, PageResource::class);
+
+    foreach ($resources as $resource) {
+        expect($resource::getRelations())->not->toContain(ActivityHistoryRelationManager::class);
+    }
 });
+
+it('opens the activity of a site or layout from its More menu', function (string $modelClass, string $pageClass): void {
+    $record = $modelClass::factory()->createOne();
+    $record->update(['name' => 'Renamed for its activity']);
+
+    Livewire::test($pageClass, ['record' => $record->getKey()])
+        ->assertActionVisible('activity')
+        ->mountAction('activity')
+        ->assertActionMounted('activity')
+        ->assertSeeLivewire(ActivityHistoryRelationManager::class);
+})->with([
+    'site' => [Site::class, EditSite::class],
+    'layout' => [Layout::class, EditLayout::class],
+]);
 
 it('records layout and site activity for the history relation', function (string $modelClass, string $pageClass): void {
     $record = $modelClass::factory()->createOne();
