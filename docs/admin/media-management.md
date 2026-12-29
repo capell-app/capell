@@ -12,7 +12,7 @@ Manage images and files for your sites from **Media** in the admin sidebar.
 ## Upload a file
 
 1. Open **Media**.
-2. Choose **Upload files**, select a file, and choose its site in **Attach to site**.
+2. Choose **Add media**, select a file, and choose its site in **Attach to site**.
 3. Submit the action and wait for the upload success notification. The file is now available to attach to pages and components; uploading alone does not place it on a public page.
 
 Uploaded files are served from your site's own address, so Capell refuses types a browser would run as a page: HTML, XML and script files, and any file type not on the allowed list. An SVG is stored only when it is a plain drawing. If an SVG is refused, export it again from your design tool without scripts, embedded HTML or interactivity. To allow another file type, a developer adds its extension to [`capell.media.uploads.allowed_extensions`](../development/configuration.md#core-config).
@@ -90,7 +90,7 @@ original exception from a failed replacement.
 ## Limits
 
 - Allowed file types and size limits come from your media configuration and host upload limits (`upload_max_filesize`, `post_max_size`). Ask your developer if an upload is rejected.
-- Most films need 50 MB or more. While a setting holds uploads below that, the upload window names it: `upload_max_filesize`, `post_max_size`, `media-library.max_file_size`, `livewire.temporary_file_upload.rules` or `files.max_upload_mb`. A pasted link needs none of them.
+- Most films need 50 MB or more. While the site takes less, **Add media** says so. In **Settings → Site health**, open **Nothing to do** at the end: **Upload size** names each setting to raise, with its value now: `upload_max_filesize` and `post_max_size` in `php.ini`, or `media-library.max_file_size`, `livewire.temporary_file_upload.rules` and `files.max_upload_mb` in the configuration. A pasted link needs none of them.
 - The picture field on a page and **Replace file** say how large a file can be. Every upload box refuses a JPG, PNG, GIF or WebP file that does not open as a picture, and says so.
 - A photo added to a page's text, with **Add image** or by pasting or dropping it, is checked before it is sent. One that is too big is refused with its size and the site's limit. The limit is the smallest of the host upload limits, Livewire's temporary upload rule (12 MB unless changed) and `files.max_upload_mb`.
 

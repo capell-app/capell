@@ -9,7 +9,6 @@ use Capell\Core\Support\Media\UploadContentPolicy;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Arr;
 use Illuminate\Support\Number;
 use Override;
 
@@ -35,8 +34,12 @@ final readonly class LibraryUploadRule implements ValidationRule
         return GetTextImageLimitAction::run(self::libraryKilobytes());
     }
 
-    /** What to do about a limit that most films are over: the settings that hold it down, or a link instead. */
-    public static function filmAdvice(?string $serverFileLimit = null, ?string $serverRequestLimit = null): ?string
+    /**
+     * The settings that hold uploads below the size of most films, with what each lets through in kilobytes.
+     *
+     * @return array<string, int>
+     */
+    public static function settingsBelowFilms(?string $serverFileLimit = null, ?string $serverRequestLimit = null): array
     {
         $limits = GetTextImageLimitAction::make()->settings($serverFileLimit, $serverRequestLimit);
         $library = self::libraryKilobytes();
@@ -45,9 +48,7 @@ final readonly class LibraryUploadRule implements ValidationRule
             $limits['media-library.max_file_size'] = $library;
         }
 
-        $tooLow = array_keys(array_filter($limits, static fn (int $limit): bool => $limit < self::FILM_KILOBYTES));
-
-        return $tooLow === [] ? null : (string) __('capell-admin::media.upload_film_advice', ['settings' => Arr::join($tooLow, ', ', ' ' . __('capell-admin::media.upload_film_advice_and') . ' ')]);
+        return array_filter($limits, static fn (int $limit): bool => $limit < self::FILM_KILOBYTES);
     }
 
     public static function maximumSize(): string

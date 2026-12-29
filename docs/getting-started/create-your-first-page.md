@@ -101,7 +101,7 @@ To put one word of the big heading in italics or in the accent colour, or to bre
 
 ## Add an image (optional)
 
-Upload under **Media** with **Upload files**, then add **Alt text** for each language under **Manage media**, and select the item in your page's image field. A file in Media alone does not appear on the page: the page type and theme must render it. See [Media management](../admin/media-management.md#upload-a-file).
+Upload under **Media** with **Add media**, then add **Alt text** for each language under **Manage media**, and select the item in your page's image field. A file in Media alone does not appear on the page: the page type and theme must render it. See [Media management](../admin/media-management.md#upload-a-file).
 
 ## Preview and publish
 

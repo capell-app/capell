@@ -92,8 +92,6 @@ use Throwable;
 
 class MediaTable implements TableConfigurator
 {
-    private const string UnknownSize = '—';
-
     #[Override]
     public static function configure(Table $table): Table
     {
@@ -421,7 +419,7 @@ class MediaTable implements TableConfigurator
                     ->color('gray'),
                 TextColumn::make('card_size')
                     ->label(__('capell-admin::table.size'))
-                    ->state(fn (Media $record): string => ($size = self::knownSize($record)) === null ? self::UnknownSize : Number::fileSize($size))
+                    ->state(fn (Media $record): ?string => ($size = self::knownSize($record)) === null ? null : Number::fileSize($size))
                     ->color('gray'),
             ])->space(2),
         ];
@@ -466,9 +464,7 @@ class MediaTable implements TableConfigurator
                 ->numeric()
                 ->sortable()
                 ->getStateUsing(fn (Media $record): ?int => self::knownSize($record))
-                ->formatStateUsing(fn (?int $state): string => $state === null ? self::UnknownSize : Number::fileSize($state))
-                ->placeholder(self::UnknownSize)
-                ->tooltip(fn (Media $record): ?string => self::knownSize($record) === null ? (string) __('capell-admin::media.size_unknown_linked') : null)
+                ->formatStateUsing(fn (?int $state): ?string => $state === null ? null : Number::fileSize($state))
                 ->toggleable(),
             TextColumn::make('model_type')
                 ->label(__('capell-admin::table.type'))

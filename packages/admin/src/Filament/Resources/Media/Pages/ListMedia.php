@@ -24,6 +24,7 @@ use Capell\Core\Data\Media\ExternalVideoData;
 use Capell\Core\Models\Media;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Media\ExternalVideoUrl;
+use Capell\Core\Support\Media\VideoFileUrl;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Closure;
 use Filament\Actions\Action;
@@ -40,6 +41,7 @@ use Filament\Schemas\Schema;
 use Filament\Support\Exceptions\Halt;
 use Filament\View\PanelsRenderHook;
 use Filament\Widgets\WidgetConfiguration;
+use Illuminate\Support\Arr;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
@@ -206,10 +208,10 @@ class ListMedia extends ListRecords implements HasTableLayoutPreference
                             FileUpload::make('files')
                                 ->preventFilePathTampering()
                                 ->label(__('capell-admin::media.upload_files_field'))
-                                ->helperText(fn (): string => implode(' ', array_filter([
+                                ->helperText(fn (FileUpload $component): string => implode(' ', array_filter([
                                     (string) __('capell-admin::media.upload_files_helper', ['limit' => LibraryUploadRule::maximumSize()]),
-                                    LibraryUploadRule::filmAdvice(),
-                                    (string) __('capell-admin::media.upload_video_address'),
+                                    LibraryUploadRule::settingsBelowFilms() === [] ? null : (string) __('capell-admin::media.upload_film_advice'),
+                                    $this->hasFilm($component->getRawState()) ? (string) __('capell-admin::media.upload_video_address') : null,
                                 ])))
                                 // Tells the browser too, so it says so before it sends a file that is too large.
                                 ->maxSize(LibraryUploadRule::maximumKilobytes())
@@ -328,6 +330,13 @@ class ListMedia extends ListRecords implements HasTableLayoutPreference
         return collect(is_array($data['files'] ?? null) ? $data['files'] : [])
             ->flatten()
             ->contains(fn (mixed $file): bool => $file instanceof TemporaryUploadedFile || (is_string($file) && $file !== ''));
+    }
+
+    private function hasFilm(mixed $files): bool
+    {
+        return collect(Arr::wrap($files))
+            ->flatten()
+            ->contains(fn (mixed $file): bool => $file instanceof TemporaryUploadedFile && in_array(strtolower($file->getClientOriginalExtension()), VideoFileUrl::Extensions, true));
     }
 
     /**

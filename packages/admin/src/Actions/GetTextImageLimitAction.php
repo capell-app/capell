@@ -75,6 +75,7 @@ class GetTextImageLimitAction
 
     private function kilobytes(string $setting): int
     {
-        return intdiv(ini_parse_quantity($setting), 1024);
+        // PHP reads 1.5G as 1G with a warning, which must not stop the screen.
+        return intdiv(@ini_parse_quantity($setting), 1024);
     }
 }

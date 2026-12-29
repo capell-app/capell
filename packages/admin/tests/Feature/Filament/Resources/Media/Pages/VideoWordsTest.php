@@ -64,14 +64,6 @@ it('adds a Vimeo video with its title and picture kept on this site', function (
         ->assertSee('https://vimeo.com/76979871');
 });
 
-it('says before the upload that the direct address of a video is open to everyone', function (): void {
-    Site::factory()->createOne();
-
-    Livewire::test(ListMedia::class)
-        ->mountAction('upload-files')
-        ->assertMountedActionModalSee(__('capell-admin::media.upload_video_address'));
-});
-
 it('saves what a video shows and says in each language', function (): void {
     $english = Language::factory()->english()->createOne();
     $german = Language::factory()->german()->createOne();

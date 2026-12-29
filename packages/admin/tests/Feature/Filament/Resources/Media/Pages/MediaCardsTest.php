@@ -142,23 +142,23 @@ it('asks for files or a link: neither is marked as required, and sending neither
     expect(CapellMedia::query()->count())->toBe(0);
 });
 
-it('says what to do when films are larger than the limit', function (array $settings, string $file, string $request, array $named, array $notNamed): void {
+it('names the settings that keep films out', function (array $settings, string $file, string $request, array $named, array $notNamed): void {
     config()->set($settings);
-    $advice = LibraryUploadRule::filmAdvice($file, $request);
+    $settings = array_keys(LibraryUploadRule::settingsBelowFilms($file, $request));
 
     foreach ($named as $setting) {
-        expect($advice)->toContain($setting);
+        expect($settings)->toContain($setting);
     }
 
     foreach ($notNamed as $setting) {
-        expect((string) $advice)->not->toContain($setting);
+        expect($settings)->not->toContain($setting);
     }
 
-    expect($advice === null)->toBe($named === []);
+    expect($settings === [])->toBe($named === []);
 })->with([
     'a server as it comes' => [
         ['media-library.max_file_size' => 104857600, 'livewire.temporary_file_upload.rules' => ['file', 'max:102400'], 'files.max_upload_mb' => null],
-        '2M', '8M', ['upload_max_filesize', 'post_max_size'], ['media-library'],
+        '2M', '8M', ['upload_max_filesize', 'post_max_size'], ['media-library.max_file_size'],
     ],
     'only the library is small' => [
         ['media-library.max_file_size' => 10485760, 'livewire.temporary_file_upload.rules' => ['file', 'max:102400'], 'files.max_upload_mb' => null],
@@ -170,8 +170,40 @@ it('says what to do when films are larger than the limit', function (array $sett
     ],
 ]);
 
-it('opens the window that takes files and links under a name for both', function (): void {
+it('tells an editor how large a file can be and what to do with a film, without names of settings', function (): void {
+    Site::factory()->createOne();
+    config()->set('media-library.max_file_size', 1024 * 1024);
+
+    Livewire::test(ListMedia::class)
+        ->mountAction('upload-files')
+        ->assertMountedActionModalSee(['1 MB', 'link', 'developer'])
+        ->assertMountedActionModalDontSee(['max_file_size', 'upload_max_filesize', 'post_max_size']);
+});
+
+it('says that a film can be opened by its address once one is chosen, and not for a picture', function (): void {
+    Site::factory()->createOne();
+    $notice = __('capell-admin::media.upload_video_address');
+
+    Livewire::test(ListMedia::class)
+        ->mountAction('upload-files')
+        ->assertMountedActionModalDontSee($notice)
+        ->fillForm(['files' => [UploadedFile::fake()->image('shop.jpg')]])
+        ->assertMountedActionModalDontSee($notice)
+        ->fillForm(['files' => [UploadedFile::fake()->image('shop.jpg'), shortFilm('SHOP.MP4')]])
+        ->assertMountedActionModalSee($notice);
+});
+
+it('names the button and its window for files and links alike', function (): void {
     Site::factory()->createOne();
 
-    Livewire::test(ListMedia::class)->mountAction('upload-files')->assertMountedActionModalSee('Add media');
+    Livewire::test(ListMedia::class)
+        ->assertActionHasLabel('upload-files', 'Add media')
+        ->mountAction('upload-files')
+        ->assertMountedActionModalSee('Add media');
+});
+
+it('leaves the size out where a link has none', function (): void {
+    $film = CreateExternalVideoMediaAction::run(Site::factory()->createOne(), 'Product tour', expectPresent(ExternalVideoUrl::parse('https://youtu.be/FgalLC99jzY')));
+
+    Livewire::test(ListMedia::class)->assertCanSeeTableRecords([$film])->assertSee('Product tour')->assertDontSee(['—', '0 B']);
 });
