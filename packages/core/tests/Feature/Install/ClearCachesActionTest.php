@@ -101,6 +101,15 @@ it('skips optimize:clear when the harness opts out through configuration', funct
     expectFreshPackageCacheProcess($this->processes);
 });
 
+it('leaves the package list to another process when asked to', function (): void {
+    config(['capell.install.skip_optimize_clear' => true]);
+    FakeConsoleKernel::bind();
+
+    ClearCachesAction::run(['all'], $this->reporter, false);
+
+    $this->processes->assertNothingRan();
+});
+
 it('runs the command behind each selected cache key', function (array $cacheKeys, array $available, array $expectedCalls): void {
     htmlCachePackageInstalled(true);
     $kernel = FakeConsoleKernel::bind($available);

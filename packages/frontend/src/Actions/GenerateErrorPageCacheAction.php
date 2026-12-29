@@ -34,7 +34,7 @@ use RuntimeException;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * @method static array<int, array<string, mixed>> run(Site $site)
+ * @method static array<int, array<string, mixed>> run(Site $site, bool $recordIsReady = false)
  */
 final class GenerateErrorPageCacheAction
 {
@@ -48,21 +48,24 @@ final class GenerateErrorPageCacheAction
         private readonly ErrorPageFallbackManifestStore $fallbackManifestStore,
     ) {}
 
-    /** @return array<int, array<string, mixed>> */
-    public function handle(Site $site): array
+    /**
+     * @param  bool  $recordIsReady  Whether the site's error page was just made, and is only to be drawn.
+     * @return array<int, array<string, mixed>>
+     */
+    public function handle(Site $site, bool $recordIsReady = false): array
     {
-        return resolve(FrontendState::class)->preserving(fn (): array => $this->generate($site));
+        return resolve(FrontendState::class)->preserving(fn (): array => $this->generate($site, $recordIsReady));
     }
 
     /** @return array<int, array<string, mixed>> */
-    private function generate(Site $site): array
+    private function generate(Site $site, bool $recordIsReady): array
     {
         throw_unless(app()->bound(StaticErrorPageStore::class), RuntimeException::class, 'No static error page store is registered.');
 
         $store = resolve(StaticErrorPageStore::class);
         $site->loadMissing(['language', 'siteDomains.language', 'theme', 'translations', 'logo']);
 
-        $page = resolve(ErrorPageRegenerationScope::class)->whileGenerating(
+        $page = ($recordIsReady ? resolve(PageCreator::class)->findErrorPage($site) : null) ?? resolve(ErrorPageRegenerationScope::class)->whileGenerating(
             (int) $site->getKey(),
             fn (): Page => resolve(PageCreator::class)->createErrorPage($site, $site->getAllLanguages()),
         );

@@ -146,6 +146,36 @@ it('uses a cli php executable when the configured binary points at php fpm', fun
     }
 });
 
+it('edits the panel provider in a process apart from the one that makes the content', function (): void {
+    $directory = storage_path('framework/testing/setup-package-action-' . uniqid());
+    File::ensureDirectoryExists($directory . '/app/Providers/Filament');
+    File::put($directory . '/app/Providers/Filament/AdminPanelProvider.php', '<?php');
+    File::put($directory . '/php', "#!/bin/sh\necho \"$@\" >> " . escapeshellarg($directory . '/commands') . "\nexit 0\n");
+    chmod($directory . '/php', 0755);
+    $appPath = app_path();
+    app()->useAppPath($directory . '/app');
+    config(['capell.process.php_binary' => $directory . '/php']);
+
+    try {
+        $package = new PackageData(name: 'capell-app/admin', type: PackageTypeEnum::Plugin, setupCommand: 'capell:admin-setup');
+        SetupPackageAction::run($package, ['skip-panel-integration' => false]);
+        $commands = File::lines($directory . '/commands')->filter()->values()->all();
+
+        expect($commands)->toHaveCount(2)
+            ->and($commands[0])->toContain('--skip-panel-integration')->not->toContain('--integration-only')
+            ->and($commands[1])->toContain('--integration-only')->not->toContain('--skip-panel-integration');
+
+        // Somebody who edits the panel themselves gets no second process.
+        SetupPackageAction::run($package, ['skip-panel-integration' => true]);
+
+        expect(File::lines($directory . '/commands')->filter()->count())->toBe(3);
+    } finally {
+        app()->useAppPath($appPath);
+        config(['capell.process.php_binary' => null]);
+        File::deleteDirectory($directory);
+    }
+});
+
 it('prefers setup lifecycle actions over the admin setup fresh process adapter', function (): void {
     $package = new PackageData(
         name: 'capell-app/admin',

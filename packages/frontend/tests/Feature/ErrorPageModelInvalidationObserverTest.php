@@ -12,6 +12,7 @@ use Capell\Core\Models\SiteDomain;
 use Capell\Core\Models\Theme;
 use Capell\Core\Models\Translation;
 use Capell\Core\Support\Creator\PageCreator;
+use Capell\Core\Support\Install\InstallRunState;
 use Capell\Frontend\Contracts\StaticErrorPageStore;
 use Capell\Frontend\Observers\ErrorPageModelInvalidationObserver;
 use Capell\Frontend\Support\Error\ErrorPageFallbackManifestStore;
@@ -83,6 +84,26 @@ it('stores the error pages again for a site update', function (): void {
     ['site' => $site] = makeErrorPageSite();
 
     expect(errorPagesStoredAgainBy(fn (): bool => $site->update(['name' => 'Renamed site'])))->toBe(storedErrorPagesOf($site));
+});
+
+it('leaves the pages to the installer while a first installation runs its steps, and only then', function (): void {
+    InstallRunState::rememberInitialInstallation(true);
+    ['site' => $site] = makeErrorPageSite();
+
+    try {
+        InstallRunState::followOwnWrites();
+        $duringAStep = errorPagesStoredAgainBy(fn (): bool => $site->update(['name' => 'Named by a step']));
+
+        // An installation that was given up must not keep a site in use from getting new pages.
+        InstallRunState::stopFollowingOwnWrites();
+        $afterwards = errorPagesStoredAgainBy(fn (): bool => $site->update(['name' => 'Named by a person']));
+    } finally {
+        InstallRunState::stopFollowingOwnWrites();
+        InstallRunState::completeClosingWork();
+    }
+
+    expect($duringAStep)->toBe([])
+        ->and($afterwards)->toBe(storedErrorPagesOf($site));
 });
 
 it('deduplicates queued regeneration per request without suppressing the next request', function (): void {

@@ -9,6 +9,7 @@ use Capell\Core\Contracts\ProgressReporter;
 use Capell\Core\Data\PackageData;
 use Capell\Core\Support\Process\ArtisanCommandList;
 use Capell\Core\Support\Process\ArtisanProcessEnvironment;
+use Capell\Core\Support\Process\KnownArtisanCommands;
 use Capell\Core\Support\Process\ProcessFactoryInterface;
 use Capell\Core\Support\Process\RuntimeBinaryResolver;
 use Illuminate\Support\Facades\Artisan;
@@ -54,7 +55,7 @@ final class PackageLifecycleRunner
             ));
         }
 
-        if ($freshProcess || ! array_key_exists($command, Artisan::all())) {
+        if ($freshProcess || ! KnownArtisanCommands::has($command)) {
             $this->runCommandInFreshProcess($phase, $command, $arguments, $reporter);
 
             return;

@@ -10,7 +10,7 @@ use Capell\Core\Data\InstallInputData;
 use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Support\Install\InstallPlan;
 use Capell\Core\Support\Install\InstallSiteUrl;
-use Illuminate\Support\Facades\Artisan;
+use Capell\Core\Support\Process\KnownArtisanCommands;
 use Illuminate\Support\Str;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
@@ -30,7 +30,7 @@ final class ReportInstallFailureAction
         $reporter->error(__('capell-core::install.recovery.failed', ['step' => $failedStep]));
         $reporter->report(__('capell-core::install.recovery.completed', ['count' => count($completedSteps), 'steps' => implode(', ', $completedSteps)]));
         if ($failedStep === InstallPlan::STEP_REBUILD_RESOURCES) {
-            $command = $frontendExpected || array_key_exists('capell:frontend-after-install', Artisan::all())
+            $command = $frontendExpected || KnownArtisanCommands::has('capell:frontend-after-install')
                 ? 'php artisan capell:frontend-after-install --apply --no-interaction'
                 : 'npm install && npm run build';
             $reporter->report(__('capell-core::install.recovery.assets', ['command' => $command]));

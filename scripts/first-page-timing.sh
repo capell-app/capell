@@ -20,6 +20,8 @@
 #   --preset NAME       Run capell:install --preset=NAME (a site type such as marketing), as a new user's first install.
 #   --publish           Publish the new site's draft pages straight after capell:install, so they are live
 #                       when the install step ends (what Publish in the admin does).
+#   --memory-peak MB    Install with PHP's own default of memory_limit=128M and without OPcache, stop after
+#                       capell:install, and fail when any of its processes needed more than this many megabytes.
 #   --released-skeleton Create the app from the newest tagged skeleton release, as `composer create-project` resolves it
 #                       for a new user today, instead of the skeleton's development branch. Catches a broken release.
 #   --keep              Keep the generated app after the run.
@@ -52,6 +54,7 @@ MINIMAL=0
 PRESET=""
 PUBLISH=0
 RELEASED_SKELETON=0
+MEMORY_PEAK=""
 # Higher than any released 1.x, so every ^1.0.x constraint in the Packagist packages accepts it.
 PATH_VERSION="1.999.0"
 
@@ -105,7 +108,7 @@ parse_args() {
                 RELEASED_SKELETON=1
                 shift
                 ;;
-            --core-path | --skeleton | --budget | --port | --workdir | --summary | --preset)
+            --core-path | --skeleton | --budget | --port | --workdir | --summary | --preset | --memory-peak)
                 (($# >= 2)) || usage_error "$1 needs a value"
                 case "$1" in
                     --core-path) CORE_PATH="$2" ;;
@@ -115,6 +118,7 @@ parse_args() {
                     --workdir) WORKDIR="$2" ;;
                     --summary) SUMMARY="$2" ;;
                     --preset) PRESET="$2" ;;
+                    --memory-peak) MEMORY_PEAK="$2" ;;
                 esac
                 shift 2
                 ;;
@@ -126,6 +130,15 @@ parse_args() {
 
     [[ "$BUDGET" =~ ^[0-9]+$ && "$BUDGET" -gt 0 ]] || usage_error "--budget must be a positive whole number of seconds"
     [[ "$PORT" =~ ^[0-9]+$ && "$PORT" -ge 1 && "$PORT" -le 65535 ]] || usage_error "--port must be between 1 and 65535"
+    if [[ -n "$MEMORY_PEAK" ]]; then
+        [[ "$MEMORY_PEAK" =~ ^[0-9]+$ && "$MEMORY_PEAK" -gt 0 ]] || usage_error "--memory-peak must be a positive whole number of megabytes"
+        STEPS=(
+            "composer create-project|step_create_project"
+            "Install dependencies (Core from path)|step_install_dependencies"
+            "Run capell:install at 128 MB|step_install_at_default_memory"
+            "No process needed more than $MEMORY_PEAK MB|step_memory_peaks"
+        )
+    fi
     [[ -d "$CORE_PATH/packages/core" ]] || usage_error "--core-path $CORE_PATH has no packages/core directory"
 }
 
@@ -252,6 +265,34 @@ step_install() {
             ADMIN_EMAIL="$email" php artisan tinker --execute='$model = config("auth.providers.users.model"); $actor = $model::query()->where("email", getenv("ADMIN_EMAIL"))->firstOrFail(); foreach (Capell\Core\Models\Page::query()->draft()->orderBy("id")->get() as $page) { $result = Capell\Core\Actions\Publishing\TransitionPublicationAction::run(new Capell\Core\Data\Publishing\PublicationTransitionRequestData(record: $page, transition: Capell\Core\Enums\Publishing\PublicationTransition::PublishNow, actor: $actor, now: Carbon\CarbonImmutable::now())); if (! in_array($result->outcome, [Capell\Core\Enums\Publishing\PublicationTransitionOutcome::Changed, Capell\Core\Enums\Publishing\PublicationTransitionOutcome::AlreadyCorrect], true)) { throw new RuntimeException("Could not publish ".$page->name); } }' >>"$LOG_DIR/install.log" 2>&1
         fi
     )
+}
+
+# A scan directory of its own reaches the processes the installer starts as well; -d would not.
+step_install_at_default_memory() {
+    mkdir -p "$WORKDIR/php"
+    printf 'memory_limit=128M\nopcache.enable=0\nopcache.enable_cli=0\nauto_prepend_file="%s"\n' \
+        "$SCRIPT_DIR/record-php-peak.php" >"$WORKDIR/php/zz-memory.ini"
+    export PHP_INI_SCAN_DIR="${PHP_INI_SCAN_DIR:-}:$WORKDIR/php" CAPELL_MEMORY_PEAKS="$WORKDIR/memory-peaks.tsv"
+    step_install
+}
+
+step_memory_peaks() {
+    check_memory_peaks "$WORKDIR/memory-peaks.tsv" "$MEMORY_PEAK" >"$LOG_DIR/memory-peaks.log"
+}
+
+# The heaviest processes first. A run that recorded nothing, or not at 128 MB, proves nothing and fails.
+check_memory_peaks() { # file, most megabytes allowed
+    local over
+    [[ -s "$1" ]] || { echo "no memory peaks were recorded"; return 1; }
+    sort -rn "$1" | head -n 15
+    # Composer gives the commands it starts itself, such as package:discover, a limit of its own.
+    if [[ -n "$(awk -F '\t' '$3 ~ /^capell:/ && $2 != "128M"' "$1")" ]]; then
+        echo "a process of the installer did not run with memory_limit=128M"
+        return 1
+    fi
+    grep -q 'capell:install' "$1" || { echo "capell:install is not among the recorded processes"; return 1; }
+    over="$(awk -F '\t' -v most="$2" '$1 + 0 > most + 0 { print $3 " needed " $1 " MB" }' "$1")"
+    [[ -z "$over" ]] || { printf 'more than %s MB:\n%s\n' "$2" "$over"; return 1; }
 }
 
 install_profile_args() {
@@ -424,6 +465,7 @@ run_pipeline() {
 
     if [[ -z "$result" ]]; then
         result="PASSED: first page served in $(format_seconds "$TOTAL_MS"), within the ${BUDGET} s budget."
+        [[ -z "$MEMORY_PEAK" ]] || result="PASSED: installed at 128 MB; the largest process needed $(sort -rn "$WORKDIR/memory-peaks.tsv" 2>/dev/null | head -n 1 | cut -f 1) MB."
     fi
     write_summary "$result"
 
