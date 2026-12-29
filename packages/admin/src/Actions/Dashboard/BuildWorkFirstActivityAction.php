@@ -73,13 +73,15 @@ final class BuildWorkFirstActivityAction
             })
             ->with(['causer', 'subject' => function (Relation $subject): void {
                 if ($subject instanceof MorphTo) {
-                    $subject->morphWith([Page::class => ['site'], Translation::class => ['translatable']]);
+                    $subject->morphWith([Page::class => ['site', 'blueprint'], Translation::class => ['translatable.site', 'translatable.blueprint']]);
                 }
             }])
             ->latest('created_at')->latest('id');
         $items = [];
         $pages = [];
-        foreach ($query->lazy() as $activity) {
+        $missingKeys = array_flip(array_filter($retainedKeys, static fn (string $key): bool => str_starts_with($key, 'activity-')));
+        $oldestPeriod = null;
+        foreach ($query->lazy(200) as $activity) {
             if (! $activity instanceof Activity) {
                 continue;
             }
@@ -108,8 +110,17 @@ final class BuildWorkFirstActivityAction
                 continue;
             }
 
+            $period = intdiv($activity->created_at->getTimestamp(), 1800);
+
+            // Newest first: once enough is found, only changes in the same half hour can still add to it.
+            if ($period !== $oldestPeriod && $missingKeys === [] && count($items) >= max(0, $limit)) {
+                break;
+            }
+
+            $oldestPeriod = $period;
             $page->loadMissing('site');
-            $key = $page->getKey() . ':' . $activity->causer_type . ':' . $activity->causer_id . ':' . $activity->event . ':' . intdiv($activity->created_at->getTimestamp(), 1800);
+            $key = $page->getKey() . ':' . $activity->causer_type . ':' . $activity->causer_id . ':' . $activity->event . ':' . $period;
+            unset($missingKeys['activity-' . hash('sha256', $key)]);
             if (isset($items[$key])) {
                 $items[$key]->changes++;
 
