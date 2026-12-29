@@ -11,6 +11,7 @@ use Capell\Tests\Fixtures\RuntimeRole\Filament\AuthoringRuntimeRoleProvider;
 use Capell\Tests\Fixtures\RuntimeRole\FrontendPreviewRuntimeRoleProvider;
 use Capell\Tests\Fixtures\RuntimeRole\RuntimeRoleOrderingProvider;
 use Capell\Tests\Fixtures\RuntimeRole\Unknown\UnknownAuthoringRuntimeRoleProvider;
+use Composer\Semver\Semver;
 use Illuminate\Filesystem\Filesystem;
 use Symfony\Component\Process\Process;
 
@@ -368,3 +369,13 @@ function bootRuntimeRoleTestbenchFixture(string $role): array
 
     return $result;
 }
+
+it('refuses a Password Policy that a public server would start without', function (string $manifest): void {
+    // Up to 1.1.19 its only provider is listed for the admin, so the public role would drop its password rule in silence.
+    $composer = json_decode((string) file_get_contents(dirname(__DIR__, 5) . '/' . $manifest), true, flags: JSON_THROW_ON_ERROR);
+    $refused = $composer['conflict']['capell-app/password-policy'] ?? '';
+
+    expect($refused)->not->toBe('')
+        ->and(Semver::satisfies('1.1.19', $refused))->toBeTrue()
+        ->and(Semver::satisfies('1.1.20', $refused))->toBeFalse();
+})->with(['composer.json', 'packages/core/composer.json']);

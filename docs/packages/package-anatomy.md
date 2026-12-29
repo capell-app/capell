@@ -60,7 +60,7 @@ Use a narrow package name and PSR-4 namespace:
 
 Composer autoloading makes package classes available. `capell.json` tells Capell how the package is discovered, installed, and activated.
 
-Keep `extra.laravel.providers` to the package bootstrap provider only, and never repeat that class in a `capell.json` bucket. Composer discovery boots a provider unconditionally while the manifest buckets are gated on the extension being enabled, so a class named in both loads even when the package is disabled. Additional, gated providers — the metadata, install, admin, and frontend providers in the example below — belong in the manifest map and nowhere else.
+Keep `extra.laravel.providers` to the package bootstrap provider only, and never repeat that class in a `capell.json` bucket. Composer discovery boots a provider unconditionally while the manifest buckets are gated on the extension being enabled, so a class named in both loads even when the package is disabled. The exception is the [public role](../operations/runtime-roles.md), which leaves out a provider that `capell.json` lists only under `admin` or `install`. Additional, gated providers — the metadata, install, admin, and frontend providers in the example below — belong in the manifest map and nowhere else.
 
 ## Capell Manifest
 
