@@ -132,6 +132,42 @@ it('counts addresses that do not exist together, without the addresses', functio
         ->and(json_encode(DB::table((new SlowPageDay)->getTable())->get(), JSON_THROW_ON_ERROR))->not->toContain('private-address');
 });
 
+it('counts no answer of a server that failed', function (): void {
+    Route::get('/down', fn (): Response => response('down', 503));
+
+    openAfter(3, '/down')->assertStatus(503);
+
+    expect(slowPagesFound())->toBe([]);
+});
+
+it('does not hold the process while somebody else is writing to an SQLite database', function (): void {
+    $file = (string) tempnam(sys_get_temp_dir(), 'slow-pages');
+    $usual = config('database.default');
+
+    try {
+        config(['database.connections.busy' => ['driver' => 'sqlite', 'database' => $file, 'prefix' => '', 'busy_timeout' => 8000], 'database.default' => 'busy']);
+        $migration = require dirname(__DIR__, 3) . '/database/migrations/2026_12_29_000010_create_capell_slow_page_days_table.php';
+        $migration->up();
+        Route::get('/page', fn (): string => 'page');
+        $writer = new PDO('sqlite:' . $file);
+        $writer->exec('BEGIN IMMEDIATE');
+        $started = microtime(true);
+
+        openAfter(3, '/page')->assertOk();
+
+        expect(microtime(true) - $started)->toBeLessThan(5)
+            ->and((int) DB::scalar('PRAGMA busy_timeout'))->toBe(8000);
+
+        $writer->exec('ROLLBACK');
+        openAfter(3, '/page')->assertOk();
+        expect(slowPagesFound())->toHaveCount(1);
+    } finally {
+        config(['database.default' => $usual]);
+        DB::purge('busy');
+        unlink($file);
+    }
+});
+
 it('uses the limit that is set', function (): void {
     Route::get('/page', fn (): string => 'page');
     config(['capell.health.slow_pages.visitor_limit_ms' => 5000]);
@@ -195,7 +231,7 @@ it('forgets a mended page until it is slow again', function (): void {
     Route::get('/page', fn (): string => 'page');
     openAfter(3, '/page');
 
-    expect(resolve(MendSlowPageAction::class)->handle(slowPagesFound()[0]->key, null))->toBeTrue()
+    expect(resolve(MendSlowPageAction::class)->handle(slowPagesFound()[0]->key, null, true))->toBeTrue()
         ->and(slowPagesFound())->toBe([]);
 
     openAfter(3, '/page');

@@ -34,7 +34,9 @@ final class SlowPagesNotification extends Notification
 
         foreach (array_slice($this->pages, 0, self::NAMED) as $page) {
             $row = DescribeSlowPageAction::run($page);
-            $message->line($row->title . ': ' . implode(' ', [$row->summary, ...$row->causes, $row->advice]));
+            // The email is written in Markdown, where square brackets have a meaning. A page name is plain text.
+            $title = str_replace(['[', ']'], ['(', ')'], $row->title);
+            $message->line($title . ': ' . $row->summary . '. ' . $row->reason);
         }
 
         if ($count > self::NAMED) {

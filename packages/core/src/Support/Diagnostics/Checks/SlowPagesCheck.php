@@ -13,13 +13,15 @@ use Capell\Core\Support\SlowPages\SlowPageSettings;
 /** Names the slowest pages of the last week. Advisory only: a slow page is still answered, so it never blocks a deploy. */
 final class SlowPagesCheck extends AbstractDoctorCheck
 {
+    public const string ID = 'core.pages.slow';
+
     private const int NAMED = 3;
 
     public function __construct(private readonly ListSlowPagesAction $slowPages) {}
 
     protected function id(): string
     {
-        return 'core.pages.slow';
+        return self::ID;
     }
 
     protected function severity(): DoctorCheckSeverity

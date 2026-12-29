@@ -20,7 +20,7 @@ use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 use Throwable;
 
-/** Puts what was measured of one slow page into plain words: what it is, how slow, the likely cause and what to do. */
+/** Puts what was measured of one slow page into plain words: what it is, how slow, and in one line why and what to do. */
 final class DescribeSlowPageAction
 {
     use AsFake;
@@ -40,10 +40,10 @@ final class DescribeSlowPageAction
                 'worst' => SlowPageData::seconds($page->worstMilliseconds),
                 'count' => $page->times,
             ]),
-            causes: $this->causes($page),
-            advice: $this->advice($page),
+            reason: $this->reason($page),
             url: $this->url($page),
             details: $this->details($page),
+            shared: $page->siteId === null,
         );
     }
 
@@ -100,44 +100,27 @@ final class DescribeSlowPageAction
         return Routes::getRoutes()->getByName($page->name);
     }
 
-    /** @return list<string> */
-    private function causes(SlowPageData $page): array
-    {
-        $measured = [
-            'queries' => $page->queries,
-            'repeats' => $page->repeats,
-            'database' => SlowPageData::seconds($page->databaseMilliseconds),
-            'usual' => SlowPageData::seconds($page->usualMilliseconds),
-        ];
-
-        return array_values(array_filter([
-            match ($page->cause()) {
-                SlowPageCause::RepeatedQuery => (string) __('capell-admin::slow_pages.causes.repeated_query', $measured),
-                SlowPageCause::Database => (string) __('capell-admin::slow_pages.causes.database', $measured),
-                SlowPageCause::ManyQueries => (string) __('capell-admin::slow_pages.causes.many_queries', $measured),
-                SlowPageCause::Building => (string) __('capell-admin::slow_pages.causes.building'),
-                SlowPageCause::NotStored => null,
-            },
-            match ($page->notStored) {
-                NotStoredReason::SetsCookie => (string) __('capell-admin::slow_pages.not_stored.sets_cookie'),
-                NotStoredReason::MarkedPrivate => (string) __('capell-admin::slow_pages.not_stored.marked_private'),
-                NotStoredReason::SignedIn => (string) __('capell-admin::slow_pages.not_stored.signed_in'),
-                NotStoredReason::Question => (string) __('capell-admin::slow_pages.not_stored.question'),
-                null => null,
-            },
-        ]));
-    }
-
-    private function advice(SlowPageData $page): string
+    private function reason(SlowPageData $page): string
     {
         return match ($page->cause()) {
-            SlowPageCause::RepeatedQuery => (string) __('capell-admin::slow_pages.advice.repeated_query'),
-            SlowPageCause::Database => (string) __('capell-admin::slow_pages.advice.database'),
-            SlowPageCause::ManyQueries => (string) __('capell-admin::slow_pages.advice.many_queries'),
-            SlowPageCause::Building => (string) __('capell-admin::slow_pages.advice.building'),
+            SlowPageCause::RepeatedQuery => (string) __('capell-admin::slow_pages.reasons.repeated_query', ['repeats' => $page->repeats]),
+            SlowPageCause::Database => (string) __('capell-admin::slow_pages.reasons.database'),
+            SlowPageCause::ManyQueries => (string) __('capell-admin::slow_pages.reasons.many_queries', ['queries' => $page->queries]),
+            SlowPageCause::Building => (string) __('capell-admin::slow_pages.reasons.building'),
             SlowPageCause::NotStored => $page->notStored === NotStoredReason::SetsCookie
-                ? (string) __('capell-admin::slow_pages.advice.sets_cookie')
-                : (string) __('capell-admin::slow_pages.advice.marked_private'),
+                ? (string) __('capell-admin::slow_pages.reasons.sets_cookie')
+                : (string) __('capell-admin::slow_pages.reasons.marked_private'),
+        };
+    }
+
+    private function notStored(SlowPageData $page): ?string
+    {
+        return match ($page->notStored) {
+            NotStoredReason::SetsCookie => (string) __('capell-admin::slow_pages.not_stored.sets_cookie'),
+            NotStoredReason::MarkedPrivate => (string) __('capell-admin::slow_pages.not_stored.marked_private'),
+            NotStoredReason::SignedIn => (string) __('capell-admin::slow_pages.not_stored.signed_in'),
+            NotStoredReason::Question => (string) __('capell-admin::slow_pages.not_stored.question'),
+            null => null,
         };
     }
 
@@ -181,6 +164,7 @@ final class DescribeSlowPageAction
             ]),
             (string) __('capell-admin::slow_pages.details.repeated') => $page->repeatedQuery === null ? null : $page->repeats . ' × ' . $page->repeatedQuery,
             (string) __('capell-admin::slow_pages.details.memory') => round($page->peakMemory / 1048576) . ' MB',
+            (string) __('capell-admin::slow_pages.details.not_stored') => $this->notStored($page),
         ], static fn (?string $value): bool => $value !== null && $value !== '');
     }
 }

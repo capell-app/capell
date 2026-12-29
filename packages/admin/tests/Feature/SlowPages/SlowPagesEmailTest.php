@@ -8,11 +8,14 @@ use Capell\Admin\Enums\AdminNotificationGroupEnum;
 use Capell\Admin\Notifications\SlowPagesNotification;
 use Capell\Core\Actions\SlowPages\MendSlowPageAction;
 use Capell\Core\Data\Diagnostics\SlowPageData;
+use Capell\Core\Models\Language;
 use Capell\Core\Models\SlowPageDay;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Str;
 use Spatie\Permission\Models\Permission;
 
 uses(CreatesAdminUser::class);
@@ -58,6 +61,52 @@ it('writes to administrators who may open Site health, and to nobody else', func
     expect((string) $mail->render())->toContain('Prices')->toContain('3.0 s')->toContain('site-health');
 });
 
+it('writes to each person in the language they chose for the admin', function (): void {
+    $german = Language::factory()->createOne(['code' => 'de', 'locale' => 'de_DE', 'status' => true]);
+    $reader = $this->createUserWithRole('super_admin');
+    $reader->forceFill(['preferred_admin_language_id' => $german->getKey()])->save();
+    slowThisWeek('Prices', 3000);
+
+    SendSlowPagesEmailAction::run();
+
+    expect(Notification::sent($reader, SlowPagesNotification::class)->first()->locale)->toBe('de')
+        ->and(Notification::sent($this->admin, SlowPagesNotification::class)->first()->locale)->toBe('en');
+});
+
+it('has German words for the whole list and message, and writes the seconds as German does', function (): void {
+    $placeholders = static fn (string $language): array => array_map(
+        static fn (string $words): array => Str::matchAll('/:[a-z]+/', $words)->unique()->sort()->values()->all(),
+        Arr::dot(require dirname(__DIR__, 3) . '/resources/lang/' . $language . '/slow_pages.php'),
+    );
+    expect($placeholders('de'))->toEqual($placeholders('en'));
+
+    slowThisWeek('Prices', 3000);
+    SendSlowPagesEmailAction::run();
+    app()->setLocale('de');
+
+    $mail = (string) Notification::sent($this->admin, SlowPagesNotification::class)->first()->toMail($this->admin)->render();
+    expect($mail)->toContain('3,0 s')->toContain('Entwickler')->not->toContain('Ask your developer');
+});
+
+it('writes a page name as plain text', function (): void {
+    slowThisWeek('[Opening hours](https://hours.example.test)', 3000);
+
+    SendSlowPagesEmailAction::run();
+
+    $mail = Notification::sent($this->admin, SlowPagesNotification::class)->first()->toMail($this->admin);
+    expect((string) $mail->render())->toContain('Opening hours')->not->toContain('href="https://hours.example.test');
+});
+
+it('names the slowest where a crawler made a whole large site slow', function (): void {
+    foreach (range(1, 520) as $number) {
+        slowThisWeek('Page ' . $number, 2000 + $number);
+    }
+
+    SendSlowPagesEmailAction::run();
+
+    expect(pagesInLastEmail($this->admin))->toContain('Page 520')->not->toContain('Page 1');
+});
+
 it('does not write to somebody who switched it off', function (): void {
     SaveAdminNotificationSubscriptionsAction::run($this->admin, [AdminNotificationGroupEnum::PackageOperations->value]);
     slowThisWeek('Prices', 3000);
@@ -89,7 +138,7 @@ it('writes at most once a week, whatever became slow since', function (Closure $
     Notification::assertSentToTimes($this->admin, SlowPagesNotification::class, 1);
 })->with([
     'the cache was cleared' => [fn (): Closure => Cache::flush(...)],
-    'the page was mended' => [fn (): Closure => fn () => resolve(MendSlowPageAction::class)->handle(sha1('Prices'), null)],
+    'the page was mended' => [fn (): Closure => fn () => resolve(MendSlowPageAction::class)->handle(sha1('Prices'), null, true)],
 ]);
 
 it('stays quiet about a page that is as slow as before, however many weeks it takes', function (): void {

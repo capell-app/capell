@@ -21,11 +21,12 @@ use Throwable;
 final class ListSlowPagesAction
 {
     /**
+     * @param  int  $leastTimes  Leave out pages that were slow less often than this.
      * @return list<SlowPageData>
      */
-    public function handle(?int $limit = null): array
+    public function handle(?int $limit = null, int $leastTimes = 1): array
     {
-        return $this->pages(null, false, $limit);
+        return $this->pages(null, false, $limit, $leastTimes);
     }
 
     /**
@@ -44,7 +45,7 @@ final class ListSlowPagesAction
     }
 
     /** @return list<SlowPageData> */
-    private function pages(?int $siteId, bool $ofOneSite, ?int $limit): array
+    private function pages(?int $siteId, bool $ofOneSite, ?int $limit, int $leastTimes = 1): array
     {
         if (! $this->readable()) {
             return [];
@@ -56,6 +57,7 @@ final class ListSlowPagesAction
             ->select('subject_key')
             ->selectRaw('max(id) as latest_id, sum(hits) as hits, sum(total_ms) as total_ms, max(worst_ms) as worst_ms, sum(database_ms) as database_ms, sum(queries) as queries, sum(repeats) as repeats, max(peak_memory) as peak_memory')
             ->groupBy('subject_key')
+            ->when($leastTimes > 1, static fn ($query) => $query->havingRaw('sum(hits) >= ?', [$leastTimes]))
             ->orderByRaw('case when sum(hits) > 1 then 0 else 1 end')
             ->orderByDesc(SqlFragment::raw($usual)->expression())
             ->orderBy('subject_key')

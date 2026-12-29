@@ -8,13 +8,18 @@ use Capell\Core\Contracts\Diagnostics\NamesRequestSubject;
 use Capell\Core\Data\Database\SqlFragment;
 use Capell\Core\Data\Diagnostics\RequestMeasurementData;
 use Capell\Core\Data\Diagnostics\RequestSubjectData;
+use Capell\Core\Enums\Database\DatabaseFamily;
 use Capell\Core\Enums\Diagnostics\NotStoredReason;
 use Capell\Core\Enums\Diagnostics\SlowPageKind;
 use Capell\Core\Models\SlowPageDay;
+use Capell\Core\Support\Database\DatabasePlatformRegistry;
+use Capell\Core\Support\Database\QueryDialects\LockWaitStatements;
 use Capell\Core\Support\SlowPages\QueryShape;
 use Capell\Core\Support\SlowPages\RouteRequestSubject;
 use Capell\Core\Support\SlowPages\SlowPageSettings;
 use Carbon\CarbonImmutable;
+use Closure;
+use Illuminate\Database\Connection;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
@@ -23,10 +28,19 @@ use Throwable;
 /** Adds one slow request to its page's line for today, in one statement. Whoever asked is not in it. */
 final readonly class RecordSlowPageAction
 {
-    public function __construct(private RouteRequestSubject $route) {}
+    /** Milliseconds a line may wait for a database somebody else is writing to. */
+    private const int LONGEST_WAIT = 1000;
+
+    public function __construct(private RouteRequestSubject $route, private DatabasePlatformRegistry $platforms) {}
 
     public function handle(Request $request, Response $response, RequestMeasurementData $measurement, bool $doubleQuotesAreText = false): void
     {
+        // The server failed, which the error log tells. Often its database is away, and asking for it again here
+        // would hold this process for a second wait while everybody else waits as well.
+        if ($response->isServerError()) {
+            return;
+        }
+
         try {
             $subject = $this->subject($request, $response);
 
@@ -127,7 +141,7 @@ final readonly class RecordSlowPageAction
             $changes[$column] = SqlFragment::raw(sprintf('case when %1$s < %2$d then %2$d else %1$s end', $stored, $amount))->expression();
         }
 
-        $query->upsert([[
+        $this->withShortWait($query->getModel()->getConnection(), static fn (): int => $query->upsert([[
             'day' => CarbonImmutable::now('UTC')->toDateString(),
             'subject_key' => $subject->key(),
             'kind' => $subject->kind->value,
@@ -138,6 +152,30 @@ final readonly class RecordSlowPageAction
             ...$latest,
             ...$counts,
             ...$highest,
-        ]], ['subject_key', 'day'], $changes);
+        ]], ['subject_key', 'day'], $changes));
+    }
+
+    /**
+     * SQLite locks the whole database, and by default waits a minute for it. During a long import that would hold the
+     * process of every slow request. The others lock one row, and only for this one statement.
+     *
+     * @param  Closure(): int  $write
+     */
+    private function withShortWait(Connection $connection, Closure $write): void
+    {
+        if ($this->platforms->for($connection)->family() !== DatabaseFamily::Sqlite) {
+            $write();
+
+            return;
+        }
+
+        $wait = (int) $connection->scalar(LockWaitStatements::SQLITE_READ, useReadPdo: false);
+        $connection->statement(sprintf(LockWaitStatements::SQLITE_SET, min($wait, self::LONGEST_WAIT)));
+
+        try {
+            $write();
+        } finally {
+            $connection->statement(sprintf(LockWaitStatements::SQLITE_SET, $wait));
+        }
     }
 }

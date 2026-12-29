@@ -24,6 +24,7 @@ use Capell\Admin\Filament\Concerns\HasCapellPageShield;
 use Capell\Admin\Support\Permissions\CapellAbility;
 use Capell\Core\Actions\SlowPages\ListSlowPagesAction;
 use Capell\Core\Actions\SlowPages\MendSlowPageAction;
+use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Enums\Security\SecurityFindingStatus;
 use Capell\Core\Models\SecurityWeaknessFinding;
 use Capell\Core\Models\Site;
@@ -185,10 +186,18 @@ final class SiteHealthPage extends Page
         return DeveloperTools::shownTo(Filament::auth()->user());
     }
 
+    /** What belongs to no single site is settled by an administrator of every site. */
+    public function maySettleSharedSlowPages(): bool
+    {
+        $user = Filament::auth()->user();
+
+        return $user !== null && resolve(UserAccess::class)->isGlobalAdministrator($user);
+    }
+
     public function mendSlowPage(string $key, string $title): void
     {
-        if (resolve(MendSlowPageAction::class)->handle($key, $this->normalisedSelectedSiteId())) {
-            Notification::make()->success()->title(__('capell-admin::slow_pages.mended_done', ['page' => Str::limit($title, 100)]))->send();
+        if (resolve(MendSlowPageAction::class)->handle($key, $this->normalisedSelectedSiteId(), $this->maySettleSharedSlowPages())) {
+            Notification::make()->success()->title(__('capell-admin::slow_pages.marked_fixed', ['page' => Str::limit($title, 100)]))->send();
         }
 
         $this->reportCache = null;

@@ -7,6 +7,7 @@ namespace Capell\Admin\Actions\SlowPages;
 use Capell\Admin\Actions\Notifications\ResolveAdminNotificationRecipientsAction;
 use Capell\Admin\Enums\AdminNotificationGroupEnum;
 use Capell\Admin\Notifications\SlowPagesNotification;
+use Capell\Admin\Support\Users\AccountEmail;
 use Capell\Core\Actions\SlowPages\ListSlowPagesAction;
 use Capell\Core\Data\Diagnostics\SlowPageData;
 use Capell\Core\Models\SlowPageDay;
@@ -32,6 +33,9 @@ final class SendSlowPagesEmailAction
     /** Fewer slow visits than this may be the first ones after an update, which are slow everywhere. */
     private const int LEAST_TIMES = 3;
 
+    /** The slowest ones are enough for a message; a crawler can make every page of a large site slow in one night. */
+    private const int MOST_PAGES = 500;
+
     /** Clearly slower: a quarter more than the last time it was named. */
     private const float WORSE = 1.25;
 
@@ -43,7 +47,7 @@ final class SendSlowPagesEmailAction
     /** @return int People written to. */
     public function handle(): int
     {
-        $pages = collect($this->slowPages->handle())->filter(static fn (SlowPageData $page): bool => $page->times >= self::LEAST_TIMES);
+        $pages = collect($this->slowPages->handle(self::MOST_PAGES, self::LEAST_TIMES));
 
         if ($pages->isEmpty() || $this->sentThisWeek()) {
             return 0;
@@ -83,7 +87,8 @@ final class SendSlowPagesEmailAction
                     ? $recipient
                     : Notification::route('mail', $recipient->getAttribute('email'));
 
-                Notification::send($address, new SlowPagesNotification($news));
+                // In the language of the one who reads it, not that of the scheduler.
+                Notification::send($address, new SlowPagesNotification($news)->locale(AccountEmail::locale($recipient)));
                 $sent++;
             } catch (Throwable $throwable) {
                 // One address that fails must not keep the message from the others.

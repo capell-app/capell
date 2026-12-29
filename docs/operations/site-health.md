@@ -127,14 +127,14 @@ _Healthy looks like deliberate global and per-site maintenance state, with gener
 
 ## Slow pages
 
-Capell times every request that PHP answers. A page for visitors counts as slow from 1 second, a screen of the admin from 2 seconds. **Site health → Slow pages** lists the pages of the last seven days, slowest first, with the likely cause and what to do. Pages that were slow only once come after the others, because the first visit after an update is slow everywhere. Without slow pages there is no such section.
+Capell times every request that PHP answers. A page for visitors counts as slow from 1 second, a screen of the admin from 2 seconds. **Site health → Slow pages** lists the pages of the last seven days, slowest first. Each has one line of times, such as "Usually 2.0 s, at worst 4.1 s, 38 times", and one line that says why and what to do. Pages that were slow only once come after the others, because the first visit after an update is slow everywhere, and Site health gives no warning about them. Without slow pages there is no such section.
 
-- **What is measured.** How often the page was slow, how long it usually took and at worst, how much of that was the database, the number of queries, the most repeated one, and memory. The usual time is the average of the slow requests only.
+- **What is measured.** How often the page was slow, how long it usually took and at worst, how much of that was the database, the number of database queries, the most repeated one, and memory. The usual time is the average of the slow requests only.
 - **What is not counted.** A copy that Cloudflare or a stored file answers never reaches PHP. Commands and queue workers are not timed either.
 - **What is kept.** The name of the page or route, never the address the visitor used. No IP address, account or search words are stored, and values are taken out of a query before it is stored. Addresses that do not exist are counted together.
-- **What it costs.** A quick request writes nothing. A slow one writes one line, after the answer has gone.
-- **Mended** removes a page from the list until it is slow again.
-- **Details for developers** shows the route and the repeated query to people whose account shows developer tools.
+- **What it costs.** A quick request writes nothing. A slow one writes one line, after the answer has gone. An answer that says the server failed is not counted, so a database that is down is not asked again.
+- **Mark as fixed** removes a page from the list until it is slow again.
+- **Details for developers** shows the route, the share of the database, the repeated query, memory and why no stored copy answered, to people whose account shows developer tools.
 
 `php artisan capell:doctor` names the three slowest as `core.pages.slow`, an advisory check that never blocks a deployment.
 

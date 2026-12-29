@@ -2,6 +2,7 @@
     $slowPages = $this->slowPages();
     $slowPageCount = $this->slowPageCount();
     $showsDetails = $this->showsSlowPageDetails();
+    $settlesShared = $this->maySettleSharedSlowPages();
     $seconds = static fn (\Capell\Core\Enums\Diagnostics\SlowPageKind $kind): string => \Capell\Core\Data\Diagnostics\SlowPageData::seconds(\Capell\Core\Support\SlowPages\SlowPageSettings::limit($kind));
 @endphp
 
@@ -24,15 +25,19 @@
                         <h3
                             class="font-semibold break-words text-gray-950 dark:text-white"
                         >
-                            {{ $page->title }}
+                            @if ($page->url !== null)
+                                <a
+                                    href="{{ $page->url }}"
+                                    class="underline"
+                                >
+                                    {{ $page->title }}
+                                </a>
+                            @else
+                                {{ $page->title }}
+                            @endif
                         </h3>
                         <p class="mt-1">{{ $page->summary }}</p>
-                        @foreach ($page->causes as $cause)
-                            <p class="mt-1">{{ $cause }}</p>
-                        @endforeach
-                        <p class="mt-1 font-medium text-gray-700 dark:text-gray-200">
-                            {{ $page->advice }}
-                        </p>
+                        <p class="mt-1">{{ $page->reason }}</p>
 
                         @if ($showsDetails)
                             <details
@@ -60,25 +65,18 @@
                         @endif
                     </div>
 
-                    <div class="flex shrink-0 items-center gap-4">
-                        @if ($page->url !== null)
-                            <x-filament::link :href="$page->url">
-                                {{ __('capell-admin::slow_pages.open') }}
-                                <span class="sr-only"
-                                    >: {{ $page->title }}</span
-                                >
-                            </x-filament::link>
-                        @endif
-
-                        <x-filament::button
-                            color="gray"
-                            size="sm"
-                            wire:click="mendSlowPage({{ \Illuminate\Support\Js::from($page->key) }}, {{ \Illuminate\Support\Js::from($page->title) }})"
-                            :aria-label="__('capell-admin::slow_pages.mended_label', ['page' => $page->title])"
-                        >
-                            {{ __('capell-admin::slow_pages.mended') }}
-                        </x-filament::button>
-                    </div>
+                    @if (! $page->shared || $settlesShared)
+                        <div class="shrink-0">
+                            <x-filament::button
+                                color="gray"
+                                size="sm"
+                                wire:click="mendSlowPage({{ \Illuminate\Support\Js::from($page->key) }}, {{ \Illuminate\Support\Js::from($page->title) }})"
+                                :aria-label="__('capell-admin::slow_pages.mark_fixed_label', ['page' => $page->title])"
+                            >
+                                {{ __('capell-admin::slow_pages.mark_fixed') }}
+                            </x-filament::button>
+                        </div>
+                    @endif
                 </li>
             @endforeach
         </ol>

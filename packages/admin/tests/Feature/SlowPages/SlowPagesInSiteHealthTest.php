@@ -52,7 +52,7 @@ it('says nothing about slow pages while there are none', function (): void {
     Livewire::test(SiteHealthPage::class)->assertDontSee(__('capell-admin::slow_pages.heading'));
 });
 
-it('lists a slow page in plain words, and hides it once it is mended', function (): void {
+it('lists a slow page in plain words, and hides it once it is marked as fixed', function (): void {
     test()->actingAsAdmin();
     slowPageLine(['not_stored' => 'sets_cookie']);
 
@@ -61,25 +61,34 @@ it('lists a slow page in plain words, and hides it once it is mended', function 
         ->assertSee('Opening hours')
         ->assertSee('2.0 s')
         ->assertSee('5.8 s')
-        ->assertSee('105 questions')
-        ->assertSee('12 of them the same')
-        ->assertSee('cookie')
+        ->assertSee('4 times')
+        ->assertSee('runs 12 times')
         ->assertSee('Cloudflare')
         ->assertSeeHtml('href="https://example.test/opening-hours"');
 
     $screen->call('mendSlowPage', sha1('page'), 'Opening hours')
-        ->assertDontSee('105 questions')
+        ->assertDontSee('Opening hours,')
+        ->assertDontSee('runs 12 times')
         ->assertDontSee(__('capell-admin::slow_pages.show'));
 });
 
-it('shows the query and the route to developers only', function (): void {
-    slowPageLine();
+it('shows the query, the route and why no copy answered to developers only', function (): void {
+    slowPageLine(['not_stored' => 'signed_in']);
 
     test()->actingAs(test()->createUser()->givePermissionTo('View:SiteHealthPage'));
-    Livewire::test(SiteHealthPage::class)->assertSee('Opening hours')->assertDontSee('composer_name');
+    Livewire::test(SiteHealthPage::class)->assertSee('Opening hours')->assertDontSee('composer_name')->assertDontSee('signed in at');
 
     $this->actingAsDeveloper();
-    Livewire::test(SiteHealthPage::class)->assertSee('composer_name');
+    Livewire::test(SiteHealthPage::class)->assertSee('composer_name')->assertSee('signed in at');
+});
+
+it('lists a page that was slow once, without a warning', function (): void {
+    test()->actingAsAdmin();
+    slowPageLine(['hits' => 1, 'total_ms' => 5800]);
+
+    Livewire::test(SiteHealthPage::class)
+        ->assertSee('Opening hours')
+        ->assertDontSee(__('capell-admin::slow_pages.show'));
 });
 
 it('shows and mends the pages of the chosen site only', function (): void {
@@ -95,6 +104,36 @@ it('shows and mends the pages of the chosen site only', function (): void {
         ->call('mendSlowPage', sha1('other'), 'x');
 
     expect(SlowPageDay::query()->where('subject_key', sha1('other'))->exists())->toBeTrue();
+});
+
+it('follows the same access as Site health', function (): void {
+    $site = Site::factory()->createOne();
+    slowPageLine(['name' => 'mine', 'label' => 'Page of my site', 'site_id' => $site->getKey()]);
+    slowPageLine(['name' => 'shared', 'label' => 'Screen of every site']);
+    $button = static fn (string $page): string => __('capell-admin::slow_pages.mark_fixed_label', ['page' => $page]);
+    $left = static fn (): array => SlowPageDay::query()->orderBy('name')->pluck('name')->all();
+
+    $editor = test()->createUser()->givePermissionTo('View:SiteHealthPage');
+    $editor->assignedSiteIds = collect([(int) $site->getKey()]);
+
+    test()->actingAs($editor);
+
+    Livewire::test(SiteHealthPage::class)
+        ->assertSee('Screen of every site')
+        ->assertSeeHtml($button('Page of my site'))
+        ->assertDontSeeHtml($button('Screen of every site'))
+        ->call('mendSlowPage', sha1('shared'), 'x')
+        ->assertNotNotified();
+    expect($left())->toBe(['mine', 'shared']);
+
+    Livewire::test(SiteHealthPage::class)->call('mendSlowPage', sha1('mine'), 'x');
+    expect($left())->toBe(['shared']);
+
+    test()->actingAsAdmin();
+    Livewire::test(SiteHealthPage::class)
+        ->assertSeeHtml($button('Screen of every site'))
+        ->call('mendSlowPage', sha1('shared'), 'x');
+    expect($left())->toBe([]);
 });
 
 it('lets nobody mend a page after losing Site health', function (): void {
@@ -114,7 +153,9 @@ it('counts a slow screen of the admin under its own name, with the limit of the 
     resolve(RequestMeter::class)->listen(resolve(Dispatcher::class));
     test()->actingAsAdmin();
 
-    $this->call('GET', SiteHealthPage::getUrl(), server: ['REQUEST_TIME_FLOAT' => microtime(true) - 4])->assertOk();
+    for ($visit = 1; $visit <= 2; $visit++) {
+        $this->call('GET', SiteHealthPage::getUrl(), server: ['REQUEST_TIME_FLOAT' => microtime(true) - 4])->assertOk();
+    }
 
     $pages = resolve(ListSlowPagesAction::class)->handle();
 

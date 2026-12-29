@@ -25,6 +25,7 @@ use Capell\Core\Models\Site;
 use Capell\Core\Support\Database\RuntimeSchemaState;
 use Capell\Core\Support\Diagnostics\Checks\InstallLifecycleCheck;
 use Capell\Core\Support\Diagnostics\Checks\MigrationsCheck;
+use Capell\Core\Support\Diagnostics\Checks\SlowPagesCheck;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Capell\Core\Support\TableName;
 use Illuminate\Database\ConnectionResolverInterface;
@@ -77,7 +78,9 @@ final class BuildDemoInstallHealthReportAction implements BuildsReportSnapshot
         }
 
         $doctorFindings = [];
-        $doctorChecks = BuildDoctorReportAction::run(includePackageDoctors: false)->checks;
+        // Slow pages have their own list in Site health, which follows the access of that screen.
+        $doctorChecks = BuildDoctorReportAction::run(includePackageDoctors: false)->checks
+            ->reject(static fn (DoctorCheckResultData $check): bool => $check->id === SlowPagesCheck::ID);
 
         foreach ($doctorChecks as $doctorCheck) {
             $finding = $this->findingForFailedCheck($doctorCheck);

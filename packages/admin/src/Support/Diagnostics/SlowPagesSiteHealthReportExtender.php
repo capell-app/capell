@@ -30,7 +30,8 @@ final readonly class SlowPagesSiteHealthReportExtender implements SiteAwareSiteH
     {
         $slowest = $this->slowPages->forSite($siteId, 1)[0] ?? null;
 
-        if (! $slowest instanceof SlowPageData) {
+        // Pages slow only once come last. Every page is slow once after an update, which is no reason for a warning.
+        if (! $slowest instanceof SlowPageData || $slowest->times < 2) {
             return [];
         }
 

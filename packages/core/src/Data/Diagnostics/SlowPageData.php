@@ -7,12 +7,13 @@ namespace Capell\Core\Data\Diagnostics;
 use Capell\Core\Enums\Diagnostics\NotStoredReason;
 use Capell\Core\Enums\Diagnostics\SlowPageCause;
 use Capell\Core\Enums\Diagnostics\SlowPageKind;
+use Illuminate\Support\Number;
 use Spatie\LaravelData\Data;
 
 /** One slow page or screen over the last week. Times are of its slow requests only, on average unless they say worst. */
 final class SlowPageData extends Data
 {
-    /** As often as this the same question, and asking it once is the first thing to do. */
+    /** As often as this the same database query, and running it once is the first thing to do. */
     private const int MANY_REPEATS = 10;
 
     private const int MANY_QUERIES = 100;
@@ -36,10 +37,10 @@ final class SlowPageData extends Data
         public readonly ?NotStoredReason $notStored,
     ) {}
 
-    /** "1.4": one decimal, so a list of them can be compared at a glance. */
+    /** "1.4", or "1,4" where the language writes it so: one decimal, so a list can be compared at a glance. */
     public static function seconds(int $milliseconds): string
     {
-        return number_format($milliseconds / 1000, 1);
+        return (string) Number::format($milliseconds / 1000, precision: 1, locale: app()->getLocale());
     }
 
     public function cause(): SlowPageCause
