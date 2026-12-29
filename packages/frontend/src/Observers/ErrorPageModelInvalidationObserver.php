@@ -10,10 +10,14 @@ use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
 use Capell\Core\Models\Translation;
+use Capell\Core\Support\Install\InstallRunState;
+use Capell\Core\Support\Media\MediaModel;
 use Capell\Frontend\Actions\RegenerateSiteErrorPagesAction;
+use Capell\Frontend\Support\Error\ErrorPageRegenerationFingerprint;
 use Capell\Frontend\Support\Error\ErrorPageRegenerationQueue;
 use Capell\Frontend\Support\Error\ErrorPageRegenerationScope;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
@@ -70,7 +74,7 @@ final class ErrorPageModelInvalidationObserver
 
             // Capture ownership before Eloquent syncs originals. Deferring the
             // entire observer loses the former owner at transaction commit.
-            $siteIds = [$this->resolveSiteId($model)];
+            $siteIds = $this->isLibraryPicture($model) ? $this->sitesShowing($model) : [$this->resolveSiteId($model)];
             if ($isUpdate && $model instanceof SiteDomain && $model->wasChanged('site_id')) {
                 $siteIds[] = $this->integerKey($model->getRawOriginal('site_id'));
             }
@@ -87,14 +91,22 @@ final class ErrorPageModelInvalidationObserver
                 $model->getConnection()->afterCommit(function () use ($siteId): void {
                     try {
                         $this->dispatch($siteId);
-                    } catch (Throwable) {
+                    } catch (Throwable $throwable) {
                         // One failed owner must not suppress the other owner.
+                        $this->logFailure($throwable);
                     }
                 });
             }
-        } catch (Throwable) {
+        } catch (Throwable $throwable) {
             // Never block a model save because of error-page regeneration.
+            $this->logFailure($throwable);
         }
+    }
+
+    /** The stored pages may be out of date now, and nothing else would say so. */
+    private function logFailure(Throwable $throwable): void
+    {
+        Log::warning('capell: error pages were not checked after a change', ['exception' => $throwable]);
     }
 
     /**
@@ -124,6 +136,29 @@ final class ErrorPageModelInvalidationObserver
         }
 
         return null;
+    }
+
+    /** A picture from the library of a package belongs to no site, so the sites are asked which pictures they chose. */
+    private function isLibraryPicture(Model $model): bool
+    {
+        return $model::class === MediaModel::class() && ! $model instanceof Media;
+    }
+
+    /** @return list<int> */
+    private function sitesShowing(Model $picture): array
+    {
+        $pictureId = $this->integerKey($picture->getKey());
+        $siteIds = [];
+
+        foreach (Site::query()->get(['id', 'meta']) as $site) {
+            foreach (ErrorPageRegenerationFingerprint::CHOSEN_PICTURES as $place) {
+                if ($pictureId !== null && $this->integerKey(data_get($site->meta, $place->value . '_id')) === $pictureId) {
+                    $siteIds[] = (int) $site->getKey();
+                }
+            }
+        }
+
+        return array_values(array_unique($siteIds));
     }
 
     private function resolveSiteIdFromLogoMedia(Media $media): ?int
@@ -165,6 +200,11 @@ final class ErrorPageModelInvalidationObserver
      */
     private function dispatch(int $siteId): void
     {
+        // Without styles nothing could be stored, and loading all that draws a page takes the memory an install needs.
+        if (InstallRunState::runsStepsOfInitialInstallation()) {
+            return;
+        }
+
         if (app()->runningUnitTests() || app()->runningInConsole()) {
             RegenerateSiteErrorPagesAction::dispatchSync($siteId, false);
 

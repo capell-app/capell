@@ -83,6 +83,15 @@ return [
         'entry' => ':surface is deprecated and is removed in :removal. Use :replacement instead.',
         'remediation' => 'Move each listed use to its replacement before upgrading past the removal.',
     ],
+    'slow_pages' => [
+        'label' => 'Slow pages',
+        'disabled' => 'Slow pages are not being counted.',
+        'none' => 'No page was slow in the last 7 days.',
+        'slowest' => 'Slowest in the last 7 days: :pages. Copies that Cloudflare or stored files answer are not counted.',
+        'page' => ':page :seconds s, once|:page :seconds s, :count times',
+        'update' => 'an action on :page :seconds s, once|an action on :page :seconds s, :count times',
+        'remediation' => 'Open Site health in the admin. It lists every slow page with the likely cause and what to do.',
+    ],
     'host_monitor' => [
         'label' => 'Server load',
         'disabled' => 'Server load monitoring is turned off.',

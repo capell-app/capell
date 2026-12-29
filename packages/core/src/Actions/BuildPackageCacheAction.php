@@ -6,15 +6,19 @@ namespace Capell\Core\Actions;
 
 use Capell\Core\Actions\Runtime\BuildRuntimeRoleProviderManifestsAction;
 use Capell\Core\Exceptions\PackagesLeftOutException;
+use Capell\Core\Support\Console\StoredCommandList;
 use Capell\Core\Support\Manifest\CapellManifestData;
 use Capell\Core\Support\Manifest\ManifestLoader;
 use Capell\Core\Support\Manifest\ThemeManifestKey;
 use Capell\Core\Support\PackageRegistry\CapellPackageRegistry;
 use Capell\Core\Support\PackageRegistry\PackageCacheFreshness;
+use Capell\Core\Support\Process\ArtisanSubprocessRunner;
+use Capell\Core\Support\Process\ProcessFactoryInterface;
 use Capell\Core\ThemeStudio\Discovery\LocalAppThemeDefinitionRepository;
 use Composer\InstalledVersions;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Filesystem\Filesystem;
+use Illuminate\Support\Env;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 use OutOfBoundsException;
@@ -28,6 +32,14 @@ class BuildPackageCacheAction
     use AsFake;
     use AsObject;
 
+    /** Tells the second process that it is one, so that it never starts a third. */
+    public const string SECOND_PROCESS = 'CAPELL_PACKAGE_CACHE_SECOND_PROCESS';
+
+    /** What working out the packages takes on a site with all of them, and some room. */
+    private const int MEMORY_FOR_THE_PACKAGES = 24 * 1024 * 1024;
+
+    private const int SECOND_PROCESS_TIMEOUT_SECONDS = 300;
+
     public function __construct(
         private readonly Application $application,
         private readonly Filesystem $files,
@@ -35,6 +47,8 @@ class BuildPackageCacheAction
         private readonly LocalAppThemeDefinitionRepository $localAppThemes,
         private readonly BuildRuntimeRoleProviderManifestsAction $buildRuntimeRoleProviderManifests,
         private readonly PackageCacheFreshness $freshness,
+        private readonly StoredCommandList $commands,
+        private readonly ProcessFactoryInterface $processes,
     ) {}
 
     /** @param array<string, CapellManifestData>|null $manifests */
@@ -43,6 +57,13 @@ class BuildPackageCacheAction
         // A cache built now would be without a package that composer.lock asks for, and nothing would miss it any more.
         $leftOut = $this->freshness->leftOut();
         throw_if($leftOut !== [], RuntimeException::class, PackagesLeftOutException::describe($leftOut));
+
+        if ($manifests === null && $this->needsSecondProcess()) {
+            $this->commands->store();
+            $this->buildInSecondProcess();
+
+            return;
+        }
 
         // Taken before discovery, so a Composer change made while the cache is built is reported as stale.
         $installed = $this->freshness->snapshot();
@@ -54,10 +75,42 @@ class BuildPackageCacheAction
         $themeChains = $this->themeChains($manifests);
         $this->localAppThemes->writeCache();
         $this->buildRuntimeRoleProviderManifests->run();
+        $this->commands->store();
 
         $this->replace('cache/capell-theme-chain.php', $themeChains);
         $this->replace('cache/capell-package-manifests.php', $packages);
         $this->freshness->recordBuilt($installed);
+    }
+
+    /**
+     * Until the names of the commands are stored, this process holds the class of every command. On a site with many
+     * packages that leaves too little of PHP's usual 128 MB for the packages. A process that starts after the names
+     * are stored has room for them.
+     */
+    private function needsSecondProcess(): bool
+    {
+        $limit = ini_parse_quantity(ini_get('memory_limit'));
+
+        return $limit > 0
+            && $limit - memory_get_usage(true) < self::MEMORY_FOR_THE_PACKAGES
+            && $this->application->runningInConsole()
+            && ! is_file($this->commands->path())
+            && Env::get(self::SECOND_PROCESS) === null;
+    }
+
+    private function buildInSecondProcess(): void
+    {
+        $lastLine = '';
+        $exitCode = new ArtisanSubprocessRunner($this->processes)->run(
+            ['capell:package-cache', '--no-interaction'],
+            static function (string $line) use (&$lastLine): void {
+                $lastLine = $line;
+            },
+            self::SECOND_PROCESS_TIMEOUT_SECONDS,
+            [self::SECOND_PROCESS => '1'],
+        );
+
+        throw_if($exitCode !== 0, RuntimeException::class, sprintf('capell:package-cache ended with exit code %d. %s', $exitCode, $lastLine));
     }
 
     /** @param array<string, mixed> $list */

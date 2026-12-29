@@ -57,7 +57,8 @@
         "capell-app/installer": "*",
         "capell-app/marketplace": "<1.0.100",
         "capell-app/navigation": "<=1.0.64",
-        "capell-app/theme-foundation": "<1.0.66"
+        "capell-app/theme-foundation": "<=1.0.66",
+        "livewire/livewire": ">=4.3.2 <4.4.14"
     },
     "suggest": {
         "phpstan/phpstan": "Enables the opt-in extension-phpstan.neon rules that report use of @internal Capell classes and members."

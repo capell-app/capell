@@ -202,7 +202,8 @@ final class ExtensionContributionReceiptRegistry implements BootsExtensionContri
 
     private function record(ExtensionContributionReceiptData $receipt): void
     {
-        $identity = serialize($receipt->toArray());
+        // Only its hash is kept: a site with many packages has over a thousand receipts.
+        $identity = hash('xxh128', serialize($receipt->toArray()));
 
         if (isset($this->receiptIdentities[$identity])) {
             return;

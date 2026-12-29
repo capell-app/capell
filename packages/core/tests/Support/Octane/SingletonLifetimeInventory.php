@@ -31,6 +31,7 @@ use Capell\Admin\Support\Livewire\StoppedSave;
 use Capell\Admin\Support\LivewireRouteComponentClass;
 use Capell\Admin\Support\MarketingStudio\MarketingStudioActionRegistry;
 use Capell\Admin\Support\Notifications\AdminNotificationGroupRegistry;
+use Capell\Admin\Support\Notifications\NotificationChannelRegistry;
 use Capell\Admin\Support\Pages\ResourcePageViewRegistry;
 use Capell\Admin\Support\Panels\LatePanelRegistry;
 use Capell\Admin\Support\Panels\LatePanels;
@@ -61,6 +62,7 @@ use Capell\Core\Support\Cache\UnfinishedClearings;
 use Capell\Core\Support\Capabilities\CapabilityRegistry;
 use Capell\Core\Support\CapellCoreManager;
 use Capell\Core\Support\Components\ComponentRegistry;
+use Capell\Core\Support\Console\StoredCommandList;
 use Capell\Core\Support\ContentGraph\ContentGraphRegistry;
 use Capell\Core\Support\Database\ConcurrencyErrors;
 use Capell\Core\Support\Extensions\Deprecations;
@@ -70,6 +72,7 @@ use Capell\Core\Support\Health\HealthCheckRegistry;
 use Capell\Core\Support\HostMonitor\SchedulerRunRecorder;
 use Capell\Core\Support\Install\ApplicationInstallation;
 use Capell\Core\Support\Install\InstallPatchRegistry;
+use Capell\Core\Support\Install\OutOfMemoryAdvice;
 use Capell\Core\Support\Links\LinkableContentRegistry;
 use Capell\Core\Support\Makers\MakerRegistry;
 use Capell\Core\Support\Manifest\ManifestLoader;
@@ -109,6 +112,7 @@ use Capell\Core\Support\Security\SecurityWeaknessRegistry;
 use Capell\Core\Support\Security\SiteOwnedHosts;
 use Capell\Core\Support\Settings\SettingsSchemaRegistry;
 use Capell\Core\Support\SiteAccess\SiteAccessPolicyRegistry;
+use Capell\Core\Support\SlowPages\RequestMeter;
 use Capell\Core\Support\Subscriber\SubscriberRegistry;
 use Capell\Core\Support\TableName;
 use Capell\Core\Support\Themes\LayoutViewRegistry;
@@ -182,6 +186,7 @@ final class SingletonLifetimeInventory
             // Core boot registration state.
             FinishedStylesheetRegistry::class => self::boot('Packages register their finished stylesheets at boot; placing them only reads the registry.'),
             MigrationRootRegistry::class => self::boot('Companion packages register migration roots at boot; the registry is read-only afterwards.'),
+            StoredCommandList::class => self::boot('The names of the package commands, read once from the package cache.'),
             CapellPackageRegistry::class => self::boot('Package manifests are discovered once and invalidated only by explicit package mutation.'),
             InstalledRuntimeLifecycle::class => self::boot('Provider activation belongs to application wiring and must survive request and job resets; failures are referenced weakly.'),
             UnloadablePackages::class => self::boot('Which packages this process runs without is settled while it starts, and stays so until it is reloaded.'),
@@ -210,6 +215,7 @@ final class SingletonLifetimeInventory
             PagePresentationRegistry::class => self::boot('Page presentation definitions are package boot registrations.'),
             WidgetPresentationRegistry::class => self::boot('Widget presentation definitions are package boot registrations.'),
             ThemeTokenStore::class => self::boot('Theme tokens are package boot registrations.'),
+            RequestMeter::class => self::tagged('Holds the counts of the request being answered; it forgets them as the request ends, and the Octane flush clears what is left.'),
             SchedulerRunRecorder::class => self::tagged('Holds the tallies for the current scheduler minute only inside the scheduler process; the Octane flush clears them so a worker never carries a run into a request.'),
             CapellCoreManager::class => self::tagged('Boot registrations persist while the manager selectively flushes only operation-derived default-page state.'),
             ComponentRegistry::class => self::tagged('Boot component registrations and namespaces persist while discovered components and the cache-presence memo are selectively flushed.'),
@@ -248,6 +254,7 @@ final class SingletonLifetimeInventory
             AgentAdminToolInvocationService::class => self::stateless('The invocation service retains only readonly registries and cache-backed confirmation collaborators.'),
             ExtensionPageRegistry::class => self::boot('Extension pages are package boot registrations.'),
             AdminNotificationGroupRegistry::class => self::boot('Notification groups are package boot registrations.'),
+            NotificationChannelRegistry::class => self::boot('Notification channels are package boot registrations; whether one is connected is asked each time.'),
             ActivityResourceLinkRegistry::class => self::boot('Activity resource links are package boot registrations.'),
             AdminSurfaceContributionRegistry::class => self::boot('Admin surfaces are package boot registrations.'),
             AdminSurfaceContributionCache::class => self::boot('Admin surface contributions are derived once from boot registrations and invalidated only by explicit registration changes.'),
@@ -336,6 +343,7 @@ final class SingletonLifetimeInventory
             ManifestLoader::class => 'Registered manifest autoload paths are process boot metadata and prevent duplicate Composer loaders.',
             DemoPackageAction::class => 'The static process factory is a test-only override with an explicit reset API; production operations never populate it.',
             InstallDeveloperToolingAction::class => 'Static collaborators and paths are test-only overrides with explicit reset APIs; production operations never populate them.',
+            OutOfMemoryAdvice::class => 'The closing words of the install command, set when it starts and cleared in finally when it ends. They name the command to run again, and nothing outside capell:install sets them.',
             RequirePackageAction::class => 'The static process factory is a test-only override with an explicit reset API; production operations never populate it.',
             RootZoneTopLevelDomains::class => 'Keyed by the path of the bundled, read-only root zone file: the parsed list, or the time to retry a file that failed to load. Neither depends on a request, tenant or user, so one request never answers for another. The once-an-hour report throttle lives in the cache, not in a static.',
         ];

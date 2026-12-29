@@ -30,6 +30,8 @@ return [
             'filament/support',
             'filament/tables',
             'filament/widgets',
+            // Optional: a site adds it when it wants notifications in Slack.
+            'laravel/slack-notification-channel',
             'livewire/livewire',
             'nesbot/carbon',
             'nikic/php-parser',
@@ -44,7 +46,6 @@ return [
         ],
         'unused' => [
             'capell-app/core',
-            'guzzlehttp/guzzle',
             'saade/filament-adjacency-list',
         ],
         'unknownClasses' => [
@@ -112,6 +113,8 @@ return [
             'filament/support',
             'filament/tables',
             'filament/widgets',
+            // Optional: a site adds it when it wants notifications in Slack.
+            'laravel/slack-notification-channel',
             'livewire/livewire',
             'nesbot/carbon',
             'symfony/console',

@@ -10,6 +10,7 @@ use Capell\Admin\Tests\Unit\Filament\Components\Tables\Columns\Fixtures\MediaLib
 use Capell\Admin\Tests\Unit\Filament\Components\Tables\Columns\Fixtures\MediaLibraryImageColumnParent;
 use Capell\Admin\Tests\Unit\Filament\Components\Tables\Columns\Fixtures\TestableMediaLibraryImageColumn;
 use Capell\Core\Models\Page;
+use Capell\Core\Tests\Support\Media\LibraryPicture;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
@@ -90,4 +91,13 @@ it('loads the media of all rows at once', function (): void {
 
 it('never takes a record itself for a picture', function (): void {
     expect(TestableMediaLibraryImageColumn::make('image')->exposeNormaliseState(new User))->toBeNull();
+});
+
+it('shows the picture a page has chosen from the library in a list', function (): void {
+    LibraryPicture::install();
+    $picture = LibraryPicture::query()->create(['path' => 'chosen.jpg']);
+    $page = Page::factory()->createOne(['meta' => ['image_id' => $picture->getKey()]]);
+
+    expect(MediaLibraryImageColumn::make('image')->record(Page::query()->with('image')->whereKey($page->id)->firstOrFail())->getState())
+        ->toContain('chosen.jpg');
 });

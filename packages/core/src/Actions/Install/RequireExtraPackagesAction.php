@@ -27,8 +27,9 @@ class RequireExtraPackagesAction
 
     /**
      * @param  array<string>  $packages  Composer package names (e.g. "vendor/name").
+     * @param  bool  $loadHere  Whether this process goes on with the new packages, or ends and leaves them to the next one.
      */
-    public function handle(array $packages, ProgressReporter $reporter): void
+    public function handle(array $packages, ProgressReporter $reporter, bool $loadHere = true): void
     {
         if ($packages === []) {
             return;
@@ -70,7 +71,9 @@ class RequireExtraPackagesAction
             );
         }
 
-        ComposerAutoloaderReloader::reload();
+        if ($loadHere) {
+            ComposerAutoloaderReloader::reload();
+        }
 
         CapellCore::clearExtensionCache();
 

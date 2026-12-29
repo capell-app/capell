@@ -6,10 +6,12 @@ use Capell\Core\Actions\BuildPackageCacheAction;
 use Capell\Core\Enums\RuntimeRole;
 use Capell\Core\Models\Theme;
 use Capell\Core\Support\Bootstrap\PackageRegistryBootstrapper;
+use Capell\Core\Support\Console\StoredCommandList;
 use Capell\Core\Support\Manifest\CapellManifestData;
 use Capell\Core\Support\Manifest\Exceptions\InvalidManifestException;
 use Capell\Core\Support\Manifest\ManifestLoader;
 use Capell\Core\Support\PackageRegistry\CapellPackageRegistry;
+use Capell\Core\Support\Process\ProcessFactoryInterface;
 use Capell\Core\Support\Runtime\RuntimeRoleCachePaths;
 use Capell\Core\Support\Runtime\RuntimeRoleProviderPolicy;
 use Capell\Frontend\Support\View\ThemeChainResolver;
@@ -20,6 +22,7 @@ use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
 use Symfony\Component\Finder\SplFileInfo;
+use Symfony\Component\Process\Process;
 
 $packageCacheBootstrapPaths = new WeakMap;
 
@@ -77,6 +80,43 @@ it('capell:package-cache writes package and theme chain cache files', function (
 
     expect($packages['capell-app/core']['name'] ?? null)->toBe('capell-app/core');
 });
+
+// Bug caught: a site with every package could not build its first cache within PHP's usual 128 MB.
+it('leaves the packages to a new process when this one has little memory left', function (bool $succeeds): void {
+    $started = new ArrayObject;
+    app()->instance(ProcessFactoryInterface::class, new readonly class($started, $succeeds) implements ProcessFactoryInterface
+    {
+        /** @param ArrayObject<int, array{command: string, names: bool}> $started */
+        public function __construct(private ArrayObject $started, private bool $succeeds) {}
+
+        public function make(array|string $command, ?string $cwd = null, ?array $environment = null): Process
+        {
+            $this->started->append([
+                'command' => implode(' ', (array) $command),
+                'names' => is_file(app()->bootstrapPath('cache/' . StoredCommandList::FILE)),
+            ]);
+
+            return new Process(['sh', '-c', $this->succeeds ? 'true' : 'echo no room left; false']);
+        }
+    });
+    app()->forgetInstance(StoredCommandList::class);
+
+    $limit = ini_get('memory_limit');
+    ini_set('memory_limit', (string) (memory_get_usage(true) + 20 * 1024 * 1024));
+
+    try {
+        if (! $succeeds) {
+            expect(static fn () => resolve(BuildPackageCacheAction::class)->handle())->toThrow(RuntimeException::class, 'no room left');
+        } else {
+            resolve(BuildPackageCacheAction::class)->handle();
+        }
+    } finally {
+        ini_set('memory_limit', $limit);
+    }
+
+    expect(array_column($started->getArrayCopy(), 'names'))->toBe([true])
+        ->and(implode(' ', array_column($started->getArrayCopy(), 'command')))->toContain('capell:package-cache');
+})->with(['it works' => [true], 'it does not' => [false]]);
 
 it('capell:package-cache skips a listed provider whose file was deleted under an optimised classmap', function (): void {
     $missingProvider = 'App\\Providers\\DeletedPackageCacheProvider';

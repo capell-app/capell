@@ -16,8 +16,10 @@ use Capell\Admin\Tests\Fixtures\LatePanels\WriteAdminLinkJob;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
+use Capell\Core\Support\Console\StoredCommandList;
 use Capell\Core\Support\Migration\MigrationRootRegistry;
 use Filament\Facades\Filament;
+use Filament\Forms\Components\TextInput;
 use Illuminate\Console\Command;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Filesystem\Filesystem;
@@ -25,6 +27,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\PackageManifest;
 use Illuminate\Mail\Message;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Schema;
 
@@ -60,6 +63,36 @@ return static function (string $site): Application {
             $this->line(json_encode([
                 'waiting' => resolve(LatePanels::class)->isWaiting(),
                 'megabytes' => round(memory_get_peak_usage() / 1024 / 1024, 1),
+                'files' => count(get_included_files()),
+            ], JSON_THROW_ON_ERROR));
+        });
+        Artisan::command('site:store-commands', function (): void {
+            resolve(StoredCommandList::class)->store();
+        });
+        Artisan::command('site:form', function (): void {
+            /** @var Command $this */
+            $this->line(json_encode([
+                'waiting' => resolve(LatePanels::class)->isWaiting(),
+                'macros' => TextInput::make('title')->helperCountText() instanceof TextInput,
+            ], JSON_THROW_ON_ERROR));
+        });
+        // What the application adds itself, after the packages: the same name as a macro of Capell.
+        TextInput::macro('uppercase', fn (): string => 'own');
+        Artisan::command('site:query', function (): void {
+            /** @var Command $this */
+            $this->line(json_encode([
+                'sql' => DB::table('pages')->whereNullOr('name', '=', 'x')->toSql(),
+                'own' => TextInput::make('title')->uppercase(),
+            ], JSON_THROW_ON_ERROR));
+        });
+        Artisan::command('site:link', function (): void {
+            /** @var Command $this */
+            $home = route('home');
+            $waiting = resolve(LatePanels::class)->isWaiting();
+            $this->line(json_encode([
+                'home' => $home,
+                'waiting' => $waiting,
+                'staff' => route('filament.staff.pages.dashboard'),
             ], JSON_THROW_ON_ERROR));
         });
         Artisan::command('site:mail', function (): void {

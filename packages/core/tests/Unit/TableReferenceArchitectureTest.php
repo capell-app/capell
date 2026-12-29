@@ -81,7 +81,7 @@ it('routes first-party table references through the resolver', function (): void
     $tables = [
         'activity_buckets', 'activity_visitors', 'admin_upload_grants', 'asset_attachments', 'asset_relations',
         'block_templates', 'blueprint_property_sets', 'blueprint_schema_snapshots', 'blueprints',
-        'capell_admin_notification_subscriptions', 'capell_extension_health_alerts', 'capell_extensions',
+        'capell_admin_notification_channels', 'capell_admin_notification_role_defaults', 'capell_admin_notification_subscriptions', 'capell_extension_health_alerts', 'capell_extensions',
         'capell_marketplace_installs', 'capell_public_render_contract_events', 'capell_reporting_incidents',
         'capell_upgrade_locks', 'capell_upgrade_log', 'capell_upgrade_run_events', 'capell_upgrade_runs',
         'content_graph_edges', 'content_locks', 'deletion_batch_records', 'deletion_batches', 'editor_scratch_drafts',

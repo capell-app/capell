@@ -6,6 +6,7 @@ namespace Capell\Admin\Filament\Concerns;
 
 use Capell\Admin\Actions\Pages\PublishPageDraftAction;
 use Capell\Admin\Actions\Pages\ResolveContentLockHolderNameAction;
+use Capell\Admin\Actions\Pages\ResolvePageEditorProviderAction;
 use Capell\Admin\Actions\Users\ResolveAdminLocaleForUserAction;
 use Capell\Admin\Support\Locale\SiteOwnLocale;
 use Capell\Admin\Support\PageDrafts\KeptPageForm;
@@ -16,9 +17,11 @@ use Capell\Core\Actions\PageDrafts\SavePageDraftAction;
 use Capell\Core\Enums\PublishVisibilityStateEnum;
 use Capell\Core\Exceptions\PageDraftNotPublishedException;
 use Capell\Core\Exceptions\PageDraftSavedMeanwhileException;
+use Capell\Core\Models\Page;
 use Capell\Core\Models\PageDraft;
 use Capell\Core\Support\PageDrafts\PageDraftParts;
 use Capell\Core\Support\Publishing\PageReviewGuard;
+use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Support\Components\Attributes\Unexposed;
 use Filament\Support\Exceptions\Halt;
@@ -43,6 +46,18 @@ trait SharesPageDraft
     /** The page form's part of that draft. Another editor that saves its own part does not get in this form's way. */
     #[Locked]
     public ?string $pageDraftFormHash = null;
+
+    /** @var array<string, string> What other editors of the page kept in the draft when it was opened here, by part. */
+    #[Locked]
+    public array $otherPartsSeen = [];
+
+    /** @var list<string> The names of those parts that a colleague changed since, and this person has not opened yet. */
+    #[Locked]
+    public array $unseenParts = [];
+
+    /** The colleague who did. */
+    #[Locked]
+    public string $unseenPartsBy = '';
 
     /** Whether this form was restored over a draft with a colleague's words in it, which they have not had back yet. */
     #[Locked]
@@ -129,7 +144,7 @@ trait SharesPageDraft
 
         $draft = PageDraft::of($this->record);
         $form = KeptPageForm::shared($draft);
-        $this->showPageDraft($draft);
+        $this->showPageDraft($draft, isOpening: true);
 
         if (! $draft instanceof PageDraft || ! $form instanceof KeptPageForm) {
             return;
@@ -195,17 +210,61 @@ trait SharesPageDraft
         });
     }
 
-    protected function showPageDraft(?PageDraft $draft): void
+    protected function showPageDraft(?PageDraft $draft, bool $isOpening = false): void
     {
         $this->shownPageDraft = $draft;
         $this->hasLookedForPageDraft = true;
         $this->pageDraftRevision = $draft?->revision;
         $this->pageDraftFormHash = $this->hashOfForm($draft);
 
+        if ($isOpening || ! $draft instanceof PageDraft) {
+            $this->sawOtherParts($draft);
+        }
+
         if (! $draft instanceof PageDraft) {
             $this->liveChangesSinceDraft = [];
             $this->cannotShowDraft = false;
         }
+    }
+
+    /**
+     * Shows the draft after a change to the page's dates. That is no look at what a colleague saved in it meanwhile, so
+     * the form then still goes on from the draft it was opened on.
+     */
+    protected function showPageDraftAfterDates(): void
+    {
+        $draft = PageDraft::of($this->record);
+
+        if ($draft?->revision === $this->pageDraftRevision) {
+            $this->showPageDraft($draft);
+
+            return;
+        }
+
+        $this->hasLookedForPageDraft = false;
+    }
+
+    /**
+     * Whether the draft has something of a colleague that was not in it when it was opened here. Saving the form leaves
+     * that as it is, so it goes on. Whoever puts the draft live, dates it or throws it away does that to all of it.
+     */
+    protected function hasUnseenParts(): bool
+    {
+        if ($this->unseenParts === []) {
+            return false;
+        }
+
+        $this->keepWords(onlyUnsaved: true);
+
+        Notification::make('page-draft-unseen')
+            ->warning()
+            ->title(__('capell-admin::page_drafts.saved_meanwhile', ['name' => $this->unseenPartsBy]))
+            ->body(__('capell-admin::page_drafts.unseen_body', ['changes' => implode(', ', $this->unseenParts)]))
+            ->actions([$this->lookAtChangesAction(PageDraft::of($this->record))])
+            ->persistent()
+            ->send();
+
+        return true;
     }
 
     /**
@@ -215,6 +274,10 @@ trait SharesPageDraft
      */
     protected function publishPageDraft(string $save, bool $makesVisible = false): bool
     {
+        if ($this->hasUnseenParts()) {
+            return false;
+        }
+
         /** @var User $actor */
         $actor = auth()->user();
         $accepted = $this->acceptedLiveChanges;
@@ -306,6 +369,10 @@ trait SharesPageDraft
     /** Throws the whole draft away, with what other editors of the page keep in it. */
     protected function discardPageDraft(): bool
     {
+        if ($this->hasUnseenParts()) {
+            return false;
+        }
+
         try {
             /** @var User $actor */
             $actor = auth()->user();
@@ -332,7 +399,7 @@ trait SharesPageDraft
                 ? __('capell-admin::page_drafts.saved_meanwhile', ['name' => $this->nameOf($draft->savedBy)])
                 : __('capell-admin::page_drafts.gone_meanwhile'))
             ->body(__('capell-admin::page_drafts.saved_meanwhile_body'))
-            ->actions([$this->reloadAction()])
+            ->actions([$draft instanceof PageDraft ? $this->lookAtChangesAction($draft) : $this->reloadAction()])
             ->persistent()
             ->send();
     }
@@ -385,6 +452,7 @@ trait SharesPageDraft
             // were typed on, so whoever opens them is asked about the newer one. A draft that was dropped stays dropped.
             $wasPublished = $newer === null && $this->savesSinceOpen() !== [];
             throw_if($newer !== $this->pageDraftFormHash && ! $wasPublished, $pageDraftSavedMeanwhileException);
+            $this->rememberUnseenParts($pageDraftSavedMeanwhileException->draft, $actor);
 
             $draft = $this->storeInPageDraft($actor, $form, $pageDraftSavedMeanwhileException->draft?->revision);
         }
@@ -392,6 +460,68 @@ trait SharesPageDraft
         $this->replacesColleaguesWords = false;
         $this->showPageDraft($draft);
         $this->rememberWhereWordsAre();
+    }
+
+    /** The form goes on from a draft somebody saved another part in. Asked now: once the form is saved, this person saved it last. */
+    private function rememberUnseenParts(?PageDraft $draft, User $actor): void
+    {
+        $changed = array_diff_assoc($this->printsOfOtherParts($draft), $this->otherPartsSeen);
+
+        if (! $draft instanceof PageDraft || $changed === []) {
+            return;
+        }
+
+        // Their own change in another tab. More than one part can hold a colleague's change that was saved before it.
+        if (count($changed) === 1 && (string) $draft->saved_by === (string) $actor->getAuthIdentifier()) {
+            $this->sawOtherParts($draft);
+
+            return;
+        }
+
+        $kinds = resolve(PageDraftParts::class)->all();
+        $this->unseenParts = array_map(
+            static fn (string $key): string => isset($kinds[$key]) ? $kinds[$key]->name() : $key,
+            array_keys($changed),
+        );
+        $this->unseenPartsBy = $this->nameOf($draft->savedBy);
+    }
+
+    private function sawOtherParts(?PageDraft $draft): void
+    {
+        $this->otherPartsSeen = $this->printsOfOtherParts($draft);
+        $this->unseenParts = [];
+        $this->unseenPartsBy = '';
+    }
+
+    /** @return array<string, string> */
+    private function printsOfOtherParts(?PageDraft $draft): array
+    {
+        return array_map(
+            static fn (array $part): string => hash('xxh128', (string) json_encode($part)),
+            Arr::except($draft->parts ?? [], PageFormDraftPart::KEY),
+        );
+    }
+
+    /**
+     * Opens the page again on the draft as it is now, where the changes show: in the editor for the layout when only that
+     * was changed and this person may open it, otherwise in the form. What was typed and not saved is offered in the form.
+     */
+    private function lookAtChangesAction(?PageDraft $draft): Action
+    {
+        $action = $this->reloadAction()->label(__('capell-admin::page_drafts.look_at_changes'));
+        $url = $this->onlyOtherPartsChanged($draft) && $this->record instanceof Page
+            ? resolve(ResolvePageEditorProviderAction::class)->offeredWordsEditor($this->record)?->url
+            : null;
+
+        return $url === null ? $action : $action->url($url);
+    }
+
+    /** Whether the draft has the words this form knows, and something else in it was changed. */
+    private function onlyOtherPartsChanged(?PageDraft $draft): bool
+    {
+        return $draft instanceof PageDraft
+            && $this->hashOfForm($draft) === $this->pageDraftFormHash
+            && ($this->unseenParts !== [] || array_diff_assoc($this->printsOfOtherParts($draft), $this->otherPartsSeen) !== []);
     }
 
     /**

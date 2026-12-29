@@ -425,3 +425,17 @@ it('finds a package page that has no parent or children, beside the ordinary pag
     expect($details)->toContain('Farm shop')
         ->and($details)->not->toContain('Child');
 });
+
+it('finds a page that is scheduled or has ended', function (array $dates): void {
+    $site = Site::factory()->createOne(['name' => 'Farm shop']);
+    Page::factory()->site($site)->withTranslations()->createOne(['name' => 'Harvest supper', ...$dates]);
+
+    $results = expectPresent(Filament::getGlobalSearchProvider())->getResults('Harvest supper');
+
+    expect(expectPresent($results)->getCategories()->flatten()->map(
+        static fn (GlobalSearchResult $result): string => $result->title instanceof Htmlable ? $result->title->toHtml() : $result->title,
+    )->all())->toContain('Harvest supper');
+})->with([
+    'scheduled' => [fn (): array => ['visible_from' => now()->addMonth()]],
+    'ended' => [fn (): array => ['visible_from' => now()->subMonths(2), 'visible_until' => now()->subMonth()]],
+]);

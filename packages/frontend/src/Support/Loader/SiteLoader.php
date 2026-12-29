@@ -13,6 +13,7 @@ use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
 use Capell\Core\Models\Translation;
 use Capell\Core\Support\Database\RuntimeSchemaState;
+use Capell\Core\Support\Media\PagePicture;
 use Capell\Frontend\Contracts\RenderedModelTracker;
 use Capell\Frontend\Enums\CacheEnum;
 use Illuminate\Database\Eloquent\Builder;
@@ -291,12 +292,14 @@ class SiteLoader
             'logoInverted' => MediaCollectionEnum::LogoInverted,
         ];
 
+        $fromLibrary = PagePicture::fromLibrary([$site], array_values($mediaCollections))[0] ?? [];
+
         foreach ($mediaCollections as $relation => $collection) {
             if ($site->relationLoaded($relation)) {
                 continue;
             }
 
-            $site->setRelation($relation, $site->media->firstWhere('collection_name', $collection->value));
+            $site->setRelation($relation, $fromLibrary[$collection->value] ?? $site->media->firstWhere('collection_name', $collection->value));
 
             if ($site->{$relation} !== null) {
                 resolve(RenderedModelTracker::class)->track($site->{$relation});

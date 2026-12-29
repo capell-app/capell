@@ -28,6 +28,7 @@ use Capell\Core\Observers\SiteObserver;
 use Capell\Core\Support\Activity\ActivityLogCompat;
 use Capell\Core\Support\Activity\LogOptions;
 use Capell\Core\Support\Activity\LogsActivity;
+use Capell\Core\Support\Media\PagePicture;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Builder;
@@ -367,22 +368,19 @@ class Site extends Model implements Blueprintable, Defaultable, HasMedia, HasMed
     /** @return MorphOne<Media, $this> */
     public function image(): MorphOne
     {
-        return $this->morphOne(Media::class, 'model')
-            ->where('collection_name', MediaCollectionEnum::Image->value);
+        return PagePicture::of($this, Media::class, MediaCollectionEnum::Image);
     }
 
     /** @return MorphOne<Media, $this> */
     public function logo(): MorphOne
     {
-        return $this->morphOne(Media::class, 'model')
-            ->where('collection_name', MediaCollectionEnum::Logo->value);
+        return PagePicture::of($this, Media::class, MediaCollectionEnum::Logo);
     }
 
     /** @return MorphOne<Media, $this> */
     public function logoInverted(): MorphOne
     {
-        return $this->morphOne(Media::class, 'model')
-            ->where('collection_name', MediaCollectionEnum::LogoInverted->value);
+        return PagePicture::of($this, Media::class, MediaCollectionEnum::LogoInverted);
     }
 
     /**

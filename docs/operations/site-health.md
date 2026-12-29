@@ -125,6 +125,29 @@ _Healthy looks like deliberate global and per-site maintenance state, with gener
 
 **Page tree** says whether every page is under its own parent. Pages created at the same moment could once end up in the wrong place. Lists can then show a page under the wrong parent. The pages themselves and their addresses are not changed. In earlier releases, deleting a page while the tree was wrong could delete others with it: if a page is missing, open **Pages** and use the **Deleted records** filter. The section gives the command that puts it right, `php artisan capell:repair-page-tree`. See [Checking and repairing the page tree](../../packages/core/docs/page-management.md#checking-and-repairing-the-page-tree).
 
+## Slow pages
+
+Capell times every request that PHP answers. A page for visitors counts as slow from 1 second, a screen of the admin from 2 seconds. **Site health → Slow pages** lists the pages of the last seven days, slowest first. Each has one line of times, such as "Usually 2.0 s, at worst 4.1 s, 38 times", and one line that says why and what to do. Pages that were slow only once come after the others, because the first visit after an update is slow everywhere, and Site health gives no warning about them. Without slow pages there is no such section.
+
+- **What is measured.** How often the page was slow, how long it usually took and at worst, how much of that was the database, the number of database queries, the most repeated one, and memory. The usual time is the average of the slow requests only.
+- **What is not counted.** A copy that Cloudflare or a stored file answers never reaches PHP. Commands and queue workers are not timed either.
+- **What is kept.** The name of the page or route, never the address the visitor used. No IP address, account or search words are stored, and values are taken out of a query before it is stored. Addresses that do not exist are counted together.
+- **What it costs.** A quick request writes nothing. A slow one writes one line, after the answer has gone. An answer that says the server failed is not counted, so a database that is down is not asked again.
+- **Mark as fixed** removes a page from the list until it is slow again.
+- **Details for developers** shows the route, the share of the database, the repeated query, memory and why no stored copy answered, to people whose account shows developer tools.
+
+`php artisan capell:doctor` names the three slowest as `core.pages.slow`, an advisory check that never blocks a deployment.
+
+Every Monday morning the scheduler sends an email when pages became slow, or at least a quarter slower than when they were last named, and were slow three times or more. It goes to administrators who may open Site health. Each of them can switch it off under **Notifications → Slow pages**, in the menu under their name. It needs a working mailer, but no queue worker.
+
+| Variable                                    | Default | Meaning                                                               |
+| ------------------------------------------- | ------- | --------------------------------------------------------------------- |
+| `CAPELL_HEALTH_SLOW_PAGES_ENABLED`          | `true`  | `false` stops the timing, the list, the doctor's report and the email |
+| `CAPELL_HEALTH_SLOW_PAGES_VISITOR_LIMIT_MS` | `1000`  | Milliseconds from which a page for visitors counts as slow            |
+| `CAPELL_HEALTH_SLOW_PAGES_ADMIN_LIMIT_MS`   | `2000`  | Milliseconds from which a screen of the admin counts as slow          |
+
+Lines older than four weeks are removed every night.
+
 ## Server load monitor
 
 Capell records one reading of the server every minute from the scheduler: load against the number of CPU cores, available memory, swap, and what each scheduler run costs. When load stays high, the dashboard shows a warning above everything else and **Site Health → Server load** shows the readings for each server, the busiest processes and the slowest scheduled tasks. `php artisan capell:doctor` reports the same result as `core.host.load`, an advisory check that never blocks a deployment.
