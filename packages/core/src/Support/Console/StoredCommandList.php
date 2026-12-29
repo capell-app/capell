@@ -84,6 +84,9 @@ final class StoredCommandList
             }
         }
 
+        // Another process may have written it since this one started, as Composer's scripts do during an update.
+        $this->entries = null;
+
         $entries = [];
         foreach (array_keys($known + $this->entries()) as $command) {
             $entry = $this->entry($command) ?? (isset($known[$command]) ? $this->read($command) : null);
@@ -191,20 +194,27 @@ final class StoredCommandList
     private function read(string $command): ?array
     {
         $file = $this->fileOf($command);
+        $loaded = class_exists($command, false);
         if ($file === null || ! is_subclass_of($command, SymfonyCommand::class)) {
             return null;
         }
 
         $class = new ReflectionClass($command);
+        if ($loaded && $this->writtenSinceStart((string) $class->getFileName())) {
+            return null;
+        }
+
         $named = $class->getAttributes(AsCommand::class);
         if ($named !== []) {
-            return [
+            $names = explode('|', $named[0]->newInstance()->name);
+
+            return $this->writesDown($class, $names) ? [
                 'file' => $file,
-                'names' => explode('|', $named[0]->newInstance()->name),
+                'names' => $names,
                 'description' => '',
                 'hidden' => false,
                 'mapped' => true,
-            ];
+            ] : null;
         }
 
         if (new ReflectionMethod($command, 'isEnabled')->getDeclaringClass()->getName() !== SymfonyCommand::class) {
@@ -225,7 +235,8 @@ final class StoredCommandList
             || $found[1] !== $made->getName()
             || $made->getDescription() !== (string) ($written['description'] ?? '')
             || $made->isHidden() !== (bool) ($written['hidden'] ?? false)
-            || $made->getAliases() !== ($written['aliases'] ?? [])) {
+            || $made->getAliases() !== ($written['aliases'] ?? [])
+            || ! $this->writesDown($class, [$found[1], ...$made->getAliases()])) {
             return null;
         }
 
@@ -236,6 +247,30 @@ final class StoredCommandList
             'hidden' => $made->isHidden(),
             'mapped' => false,
         ];
+    }
+
+    /** A worker that updates a package may still hold the class of the version before, under the file of the new one. */
+    private function writtenSinceStart(string $file): bool
+    {
+        clearstatcache(true, $file);
+        $start = min((int) (defined('LARAVEL_START') ? LARAVEL_START : PHP_INT_MAX), (int) ($_SERVER['REQUEST_TIME'] ?? PHP_INT_MAX));
+
+        return ! is_file($file) || filectime($file) >= $start;
+    }
+
+    /**
+     * Whether the names stand in the file of the class. One that comes from a parent or a constant can change while that
+     * file stays the same.
+     *
+     * @param  ReflectionClass<object>  $class
+     * @param  array<array-key, string>  $names
+     */
+    private function writesDown(ReflectionClass $class, array $names): bool
+    {
+        $code = $this->files->get((string) $class->getFileName());
+
+        return array_all($names, static fn (string $name): bool => $name === ''
+            || preg_match('/(?<![\w:.-])' . preg_quote($name, '/') . '(?![\w:.-])/', $code) === 1);
     }
 
     /** Names one version of the file that holds the class, without loading it. */

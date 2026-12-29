@@ -215,6 +215,14 @@ it('has the form fields of Capell in a command that makes one', function (): voi
         ->toBe(['waiting' => true, 'macros' => true]);
 });
 
+// Bug caught: without a form, whereNullOr() asked for a column "null_or", and a field macro of the application was replaced.
+it('has the query addition of Capell without a form, and leaves a macro of the application alone', function (): void {
+    $answer = json_decode(latePanelsCommand($this->site, ['site:query']), true, flags: JSON_THROW_ON_ERROR);
+
+    expect($answer['sql'])->toContain('is null')->not->toContain('null_or')
+        ->and($answer['own'])->toBe('own');
+});
+
 // Bug caught: an installation that drew one public page made every admin screen for the address of a script.
 it('leaves the panels out of a command that links to a page outside them', function (): void {
     $link = json_decode(latePanelsCommand($this->site, ['site:link']), true, flags: JSON_THROW_ON_ERROR);

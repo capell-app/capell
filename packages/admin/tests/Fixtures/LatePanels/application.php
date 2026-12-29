@@ -27,6 +27,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\PackageManifest;
 use Illuminate\Mail\Message;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Schema;
 
@@ -73,6 +74,15 @@ return static function (string $site): Application {
             $this->line(json_encode([
                 'waiting' => resolve(LatePanels::class)->isWaiting(),
                 'macros' => TextInput::make('title')->helperCountText() instanceof TextInput,
+            ], JSON_THROW_ON_ERROR));
+        });
+        // What the application adds itself, after the packages: the same name as a macro of Capell.
+        TextInput::macro('uppercase', fn (): string => 'own');
+        Artisan::command('site:query', function (): void {
+            /** @var Command $this */
+            $this->line(json_encode([
+                'sql' => DB::table('pages')->whereNullOr('name', '=', 'x')->toSql(),
+                'own' => TextInput::make('title')->uppercase(),
             ], JSON_THROW_ON_ERROR));
         });
         Artisan::command('site:link', function (): void {

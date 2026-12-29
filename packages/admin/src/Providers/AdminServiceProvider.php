@@ -1133,20 +1133,20 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         return str_starts_with($class, 'Filament\\') || str_starts_with($class, 'Capell\\Admin\\');
     }
 
+    /** They come after the application's own providers, whose macro of the same name stays. */
     private static function addComponentMacros(): void
     {
-        Action::mixin(new ActionMacros);
-        Column::mixin(new ColumnMacros);
-        Component::mixin(new ComponentMacro);
-        ColorPicker::mixin(new ColorPickerMacro);
-        Field::mixin(new FieldMacro);
-        Repeater::mixin(new RepeaterMacro);
-        Schema::mixin(new SchemaMacro);
-        Select::mixin(new SelectMacro);
-        Textarea::mixin(new HelperCountTextMacro);
-        TextInput::mixin(new TextInputMacro);
-        TextInput::mixin(new HelperCountTextMacro);
-        Builder::mixin(new BuilderMacros);
+        Action::mixin(new ActionMacros, replace: false);
+        Column::mixin(new ColumnMacros, replace: false);
+        Component::mixin(new ComponentMacro, replace: false);
+        ColorPicker::mixin(new ColorPickerMacro, replace: false);
+        Field::mixin(new FieldMacro, replace: false);
+        Repeater::mixin(new RepeaterMacro, replace: false);
+        Schema::mixin(new SchemaMacro, replace: false);
+        Select::mixin(new SelectMacro, replace: false);
+        Textarea::mixin(new HelperCountTextMacro, replace: false);
+        TextInput::mixin(new TextInputMacro, replace: false);
+        TextInput::mixin(new HelperCountTextMacro, replace: false);
     }
 
     /**
@@ -1953,6 +1953,8 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
     private function registerMacros(): self
     {
         Testable::mixin(new TestableMacro);
+        // A query needs no form or table, so this one cannot wait for them.
+        Builder::mixin(new BuilderMacros);
 
         // Hanging these on their classes loads the classes, and most commands and public pages never make a form or table.
         // The container makes every one of them, so the first is early enough.

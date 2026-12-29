@@ -8,6 +8,7 @@ use Illuminate\Console\Application as Artisan;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Support\Sleep;
 use Symfony\Component\Console\Exception\CommandNotFoundException;
 
 /** Writes a command class of its own name that Composer can find, as in a package. */
@@ -93,6 +94,33 @@ it('follows a command whose file changed after the list was stored', function ()
 
     expect($console->has('stored:after-a-change'))->toBeTrue()
         ->and($console->has('stored:before'))->toBeFalse();
+});
+
+// Bug caught: a worker that had used a command stored its old name for the new class, and building the cache again kept it.
+it('does not store the old name of a command whose package this process has just updated', function (): void {
+    $class = storedCommand($this, "protected \$signature = 'stored:old-name';");
+    storeCommandList($this, $class);
+    startedConsole([$class])->call('stored:old-name');
+
+    Sleep::sleep(1);
+    File::replaceInFile('stored:old-name', 'stored:new-name-after-update', $this->folder . '/' . $class . '.php');
+    clearstatcache();
+    resolve(StoredCommandList::class)->store();
+
+    expect(File::getRequire($this->folder . '/cache/' . StoredCommandList::FILE))->not->toHaveKey($class);
+
+    storeCommandList($this, $class);
+    expect(File::get($this->folder . '/cache/' . StoredCommandList::FILE))->toContain('stored:new-name-after-update')->not->toContain('stored:old-name');
+});
+
+it('asks a command itself for a name that its own file does not hold', function (): void {
+    $parent = storedCommand($this, "protected \$signature = 'stored:from-parent';");
+    $file = $this->folder . '/' . $parent . 'Child.php';
+    File::put($file, sprintf('<?php class %1$sChild extends %1$s {}', $parent));
+    $this->loader->addClassMap([$parent . 'Child' => $file]);
+    storeCommandList($this, $parent, $parent . 'Child');
+
+    expect(File::getRequire($this->folder . '/cache/' . StoredCommandList::FILE))->toHaveKey($parent)->not->toHaveKey($parent . 'Child');
 });
 
 it('asks a command itself what it works out when it is made', function (): void {
