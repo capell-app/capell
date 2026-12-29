@@ -58,8 +58,8 @@ it('can get groups', function (): void {
         ]);
 });
 
-it('can scope admin page asset excluding system', function (): void {
-    Blueprint::factory(3)
+it('can scope admin page asset to the default and system groups', function (): void {
+    [$article, $system, $ungrouped] = Blueprint::factory(3)
         ->page()
         ->sequence(
             ['group' => 'article'],
@@ -68,45 +68,36 @@ it('can scope admin page asset excluding system', function (): void {
         )
         ->create();
 
-    $result = Blueprint::query()->adminResource('default')->get();
-
-    expect($result)->toHaveCount(2);
+    expect(Blueprint::query()->adminResource('default')->pluck('id')->all())->toEqualCanonicalizing([$system->id, $ungrouped->id])
+        ->and(Blueprint::query()->adminResource('article')->pluck('id')->all())->toBe([$article->id]);
 });
 
 it('can scope hidden system group', function (): void {
     Blueprint::factory()->createOne(['group' => BlueprintGroupEnum::System->value]);
-    Blueprint::factory()->createOne(['group' => 'custom']);
+    $custom = Blueprint::factory()->createOne(['group' => 'custom']);
 
-    $result = Blueprint::query()->hiddenSystemGroup()->get();
-
-    expect($result)->toHaveCount(1);
+    expect(Blueprint::query()->hiddenSystemGroup()->pluck('id')->all())->toBe([$custom->id]);
 });
 
 it('can scope page type', function (): void {
-    Blueprint::factory()->createOne(['type' => BlueprintSubjectEnum::Page]);
+    $page = Blueprint::factory()->createOne(['type' => BlueprintSubjectEnum::Page]);
     Blueprint::factory()->createOne(['type' => BlueprintSubjectEnum::Site]);
 
-    $result = Blueprint::query()->pageType()->get();
-
-    expect($result)->toHaveCount(1);
+    expect(Blueprint::query()->pageType()->pluck('id')->all())->toBe([$page->id]);
 });
 
 it('can scope site type', function (): void {
-    Blueprint::factory()->createOne(['type' => BlueprintSubjectEnum::Site]);
+    $site = Blueprint::factory()->createOne(['type' => BlueprintSubjectEnum::Site]);
     Blueprint::factory()->createOne(['type' => BlueprintSubjectEnum::Page]);
 
-    $result = Blueprint::query()->siteType()->get();
-
-    expect($result)->toHaveCount(1);
+    expect(Blueprint::query()->siteType()->pluck('id')->all())->toBe([$site->id]);
 });
 
 it('can scope theme type', function (): void {
-    Blueprint::factory()->createOne(['type' => BlueprintSubjectEnum::Theme]);
+    $theme = Blueprint::factory()->createOne(['type' => BlueprintSubjectEnum::Theme]);
     Blueprint::factory()->createOne(['type' => BlueprintSubjectEnum::Page]);
 
-    $result = Blueprint::query()->themeType()->get();
-
-    expect($result)->toHaveCount(1);
+    expect(Blueprint::query()->themeType()->pluck('id')->all())->toBe([$theme->id]);
 });
 
 it('rejects unregistered blueprint subject scopes', function (): void {
@@ -126,7 +117,7 @@ it('can scope sorted', function (): void {
 
 it('can scope listable', function (): void {
     Blueprint::factory()->createOne(['meta' => ['listable' => true]]);
-    Blueprint::factory()->createOne(['meta' => ['listable' => false]]);
+    $unlisted = Blueprint::factory()->createOne(['meta' => ['listable' => false]]);
     Blueprint::factory()->createOne(['meta' => null]);
     // meta present but without the listable key: must be treated as listable.
     // On MySQL this is the case the JSON_CONTAINS path-null bug excluded.
@@ -134,17 +125,19 @@ it('can scope listable', function (): void {
 
     $result = Blueprint::query()->listable()->get();
 
-    expect($result)->toHaveCount(3);
+    expect($result)->toHaveCount(3)
+        ->and($result->modelKeys())->not->toContain($unlisted->id);
 });
 
 it('can scope visible', function (): void {
-    Blueprint::factory()->createOne(['meta' => ['hidden' => true]]);
+    $hidden = Blueprint::factory()->createOne(['meta' => ['hidden' => true]]);
     Blueprint::factory()->createOne(['meta' => ['hidden' => false]]);
     Blueprint::factory()->createOne(['meta' => null]);
 
     $result = Blueprint::query()->visible()->get();
 
-    expect($result)->toHaveCount(2);
+    expect($result)->toHaveCount(2)
+        ->and($result->modelKeys())->not->toContain($hidden->id);
 });
 
 it('asks MySQL for the blueprints without the setting too, whichever setting a scope reads', function (string $scope, string $key): void {
@@ -156,7 +149,7 @@ it('asks MySQL for the blueprints without the setting too, whichever setting a s
 })->with([['visible', 'hidden'], ['accessible', 'accessible'], ['listable', 'listable']]);
 
 it('can scope accessible', function (): void {
-    Blueprint::factory()->createOne(['meta' => ['accessible' => false]]);
+    $closed = Blueprint::factory()->createOne(['meta' => ['accessible' => false]]);
     Blueprint::factory()->createOne(['meta' => ['accessible' => true]]);
     Blueprint::factory()->createOne(['meta' => null]);
     // meta present but without the accessible key: must be treated as accessible.
@@ -167,7 +160,8 @@ it('can scope accessible', function (): void {
 
     $result = Blueprint::query()->accessible()->get();
 
-    expect($result)->toHaveCount(3);
+    expect($result)->toHaveCount(3)
+        ->and($result->modelKeys())->not->toContain($closed->id);
 });
 
 // --- HasPagePermissions ---

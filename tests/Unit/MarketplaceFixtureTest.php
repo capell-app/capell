@@ -39,7 +39,8 @@ it('omits gallery images from the extension response when genuine evidence is ab
     $response = MarketplaceFixture::extensionResponse('https://marketplace.example.test');
 
     expect($response['data'])
-        ->not->toHaveKeys(['image_url', 'images']);
+        ->not->toHaveKey('image_url')
+        ->not->toHaveKey('images');
 });
 
 it('includes genuine gallery images in the extension response when the manifest is present', function (): void {

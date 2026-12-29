@@ -3,13 +3,13 @@
 declare(strict_types=1);
 
 use Capell\Core\Actions\DemoPackageAction;
-use Capell\Core\Actions\Install\CallArtisanCommandAction;
 use Capell\Core\Contracts\ProgressReporter;
-use Capell\Core\Data\Install\ArtisanCommandResultData;
 use Capell\Core\Data\PackageData;
 use Capell\Core\Enums\PackageTypeEnum;
 use Capell\Core\Tests\Support\Install\RecordingConsoleKernel;
+use Capell\Tests\Support\Fakes\FakeProcessFactory;
 use Illuminate\Console\Command;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Artisan;
 
 beforeEach(function (): void {
@@ -21,9 +21,9 @@ afterEach(function (): void {
     DemoPackageAction::resetProcessFactory();
 });
 
-it('routes newly installed demo commands through the shared helper without stale registration', function (): void {
+it('runs a newly installed demo command in a new process, without a time limit, when this one does not know it yet', function (): void {
     $kernel = RecordingConsoleKernel::bind();
-    $spy = bindFakeAction(CallArtisanCommandAction::class, new ArtisanCommandResultData(0, ''));
+    $processes = FakeProcessFactory::bind()->push(output: '{}')->push();
     DemoPackageAction::setProcessFactory(function (): never {
         throw new RuntimeException('The stale demo process path must not run.');
     });
@@ -34,15 +34,11 @@ it('routes newly installed demo commands through the shared helper without stale
         demoCommand: 'test:late-demo',
     ), ['--languages' => ['en', 'fr'], '--force' => true]);
 
-    expect($spy->args[0])->toBe('test:late-demo')
-        ->and($spy->args[1])->toBe([
-            '--languages' => 'en,fr', '--force' => true, '--no-interaction' => true,
-        ])
-        ->and($spy->args['freshProcess'])->toBeTrue()
-        ->and($spy->args['timeout'])->toBeNull()
-        ->and($spy->args['captureOutput'])->toBeFalse()
-        ->and(is_callable($spy->args['onOutput']))->toBeTrue()
-        ->and($kernel->allCalls)->toBe(1)
+    $demo = Arr::last($processes->processes);
+
+    expect(Arr::last($processes->commands()))->toContain('test:late-demo', '--languages=en,fr', '--force', '--no-interaction')
+        ->and($demo?->hasRun())->toBeTrue()
+        ->and($demo?->getTimeout())->toBeNull()
         ->and($kernel->calls)->toBe([]);
 });
 

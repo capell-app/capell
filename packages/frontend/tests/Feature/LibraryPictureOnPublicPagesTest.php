@@ -2,12 +2,14 @@
 
 declare(strict_types=1);
 
+use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Tests\Support\Media\LibraryPicture;
 use Capell\Frontend\Actions\ResolveHeadImageUrlAction;
 use Capell\Frontend\Actions\ResolvePublicMediaAltTextAction;
+use Capell\Frontend\Support\Bootstrap\FrontendEventBootstrapper;
 use Capell\Frontend\Support\Cache\PageModelCache;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Cache;
@@ -45,3 +47,19 @@ it('reads out the text of a library picture and not the title or the file name',
 
     expect(ResolvePublicMediaAltTextAction::run($this->page->refresh()->image, 'Title of the page'))->toBe('Title of the page');
 });
+
+it('shows a change of the picture in the library on a page that was stored before', function (Closure $change, ?string $words): void {
+    // A package sets its library before the application has started, and Core looks for it then.
+    resolve(FrontendEventBootstrapper::class)->refresh();
+    expect(($this->served)()->image?->getCustomProperty('alt'))->toBe('The lighthouse at dusk');
+
+    $change($this->picture);
+    // The next visitor is another request.
+    CapellCore::flushLocalCache();
+
+    expect(($this->served)()->image?->getCustomProperty('alt'))->toBe($words);
+})->with([
+    'other words' => [static fn (LibraryPicture $picture): bool => $picture->update(['alt' => 'The lighthouse at noon']), 'The lighthouse at noon'],
+    'made private' => [static fn (LibraryPicture $picture): bool => $picture->update(['visibility' => 'private']), null],
+    'removed' => [static fn (LibraryPicture $picture): ?bool => $picture->delete(), null],
+]);

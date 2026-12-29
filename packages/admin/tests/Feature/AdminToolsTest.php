@@ -55,7 +55,15 @@ it('mounts without throwing for unauthenticated users', function (): void {
 
 it('rebuilds site and notifies if tree is broken', function (): void {
     test()->actingAsAdmin();
-    Livewire::test(AdminTools::class)->call('rebuildSite')->assertOk();
+    Page::factory()->count(2)->create();
+    DB::table((new Page)->getTable())->update([(new Page)->getLftName() => 1, (new Page)->getRgtName() => 2]);
+    expect(Page::isBrokenWithoutPublish())->toBeTrue();
+
+    Livewire::test(AdminTools::class)->call('rebuildSite')
+        ->assertOk()
+        ->assertNotified(__('capell-admin::message.fixed_page_tree'));
+
+    expect(Page::isBrokenWithoutPublish())->toBeFalse();
 });
 
 it('renders one tools entry with labeled dropdown rows', function (): void {

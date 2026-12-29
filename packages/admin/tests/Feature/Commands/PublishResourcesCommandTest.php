@@ -5,42 +5,38 @@ declare(strict_types=1);
 use Capell\Admin\Data\AdminSurfaceContributionData;
 use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
+use Capell\Tests\Support\OwnedApplicationPaths;
 use Illuminate\Support\Facades\File;
 
 afterEach(fn () => Mockery::close());
 
-it('publishes resources interactively and by option', function (): void {
-    CapellAdmin::contributeToAdminSurface(
-        AdminSurfaceContributionData::resource(PageResource::class, group: 'Page', name: 'PageResource'),
-    );
+it('publishes resources into the application', function (array $options): void {
+    $workspace = new OwnedApplicationPaths(app());
 
-    File::shouldReceive('exists')
-        ->andReturn(false);
+    try {
+        CapellAdmin::contributeToAdminSurface(
+            AdminSurfaceContributionData::resource(PageResource::class, group: 'Page', name: 'PageResource'),
+        );
 
-    File::shouldReceive('ensureDirectoryExists')
-        ->andReturn(true);
+        artisanCommand('capell:admin-publish-resources', [
+            ...$options,
+            '--force' => true,
+            '--no-interaction' => true,
+        ])->assertExitCode(0)->run();
 
-    File::shouldReceive('put')
-        ->withArgs(fn (string $path, mixed $content): bool => is_string($content) && str_contains($content, 'namespace App\\Filament\\Resources'))
-        ->andReturn(true);
+        $published = app_path('Filament/Resources/Pages/PageResource.php');
 
-    artisanCommand('capell:admin-publish-resources', [
-        '--force' => true,
-        '--no-interaction' => true,
-    ])->assertExitCode(0);
-
-    artisanCommand('capell:admin-publish-resources', [
-        '--type' => 'Page',
-        '--force' => true,
-        '--no-interaction' => true,
-    ])->assertExitCode(0);
-
-    artisanCommand('capell:admin-publish-resources', [
-        '--resource' => 'PageResource',
-        '--force' => true,
-        '--no-interaction' => true,
-    ])->assertExitCode(0);
-});
+        expect(File::exists($published))->toBeTrue()
+            ->and(File::get($published))->toContain('namespace App\\Filament\\Resources\\Pages;')
+            ->toContain('class PageResource');
+    } finally {
+        $workspace->restore();
+    }
+})->with([
+    'every resource' => [[]],
+    'by type' => [['--type' => 'Page']],
+    'by name' => [['--resource' => 'PageResource']],
+]);
 
 it('returns failure for invalid resource', function (): void {
     File::shouldReceive('exists')->zeroOrMoreTimes()->andReturn(false);

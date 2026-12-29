@@ -508,9 +508,9 @@ it('can create theme', function (): void {
         'default' => 1,
     ]);
 
-    $theme = Theme::query()->where('key', $theme->key)->firstOrFail();
+    $createdTheme = Theme::query()->where('key', $theme->key)->firstOrFail();
 
-    expect($theme)
+    expect($createdTheme)
         ->toBeInstanceOf(Theme::class)
         ->name->toBe($theme->name)
         ->key->toBe($theme->key)

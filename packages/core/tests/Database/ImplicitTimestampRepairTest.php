@@ -9,8 +9,19 @@ use Illuminate\Support\Facades\DB;
 it('preserves every Core event and expiry timestamp on an independent SQLite connection', function (): void {
     $migration = require dirname(__DIR__, 2) . '/database/migrations/2026_09_29_000001_remove_implicit_timestamp_updates.php';
     expect($migration)->toBeInstanceOf(Migration::class);
-    $columns = new ReflectionClass($migration)->getConstant('COLUMNS');
-    throw_unless(is_array($columns), RuntimeException::class, 'Expected a Core timestamp repair map.');
+    $columns = [
+        'capell_upgrade_log' => 'ran_at',
+        'capell_upgrade_run_events' => 'occurred_at',
+        'content_locks' => 'expires_at',
+        'layout_content_snapshots' => 'taken_at',
+        'blueprint_schema_snapshots' => 'taken_at',
+        'stored_events' => 'created_at',
+        'page_revisions' => 'occurred_at',
+        'metric_collection_runs' => 'started_at',
+        'activity_buckets' => 'bucket_started_at',
+        'editor_scratch_drafts' => 'saved_at',
+        'activity_visitors' => 'first_seen_at',
+    ];
     config(['database.connections.timestamp_proof' => [
         'driver' => 'sqlite', 'database' => ':memory:', 'prefix' => 'proof_',
     ]]);
@@ -22,9 +33,10 @@ it('preserves every Core event and expiry timestamp on an independent SQLite con
         }
 
         $schemaBefore = $connection->getSchemaBuilder()->getTables();
-        new ReflectionProperty($migration, 'connection')->setValue($migration, 'timestamp_proof');
-        $migration->up();
-        $migration->up();
+        DB::usingConnection('timestamp_proof', function () use ($migration): void {
+            $migration->up();
+            $migration->up();
+        });
         expect($connection->getSchemaBuilder()->getTables())->toEqual($schemaBefore);
         foreach ($columns as $table => $column) {
             $connection->table($table)->where('id', 1)->update(['value' => 1]);

@@ -27,12 +27,16 @@ it('creates prefixed marketplace signatures and signed payload metadata', functi
         'event_type' => 'extension_health_report',
         'instance_id' => 'install-123',
     ], 'secret');
+    $signedText = sprintf(
+        '{"event_type":"extension_health_report","instance_id":"install-123","signature_algorithm":"hmac-sha256","signature_issued_at":"%s","signature_nonce":"%s"}',
+        $payload['signature_issued_at'],
+        $payload['signature_nonce'],
+    );
 
     expect($payload['signature_algorithm'])->toBe('hmac-sha256')
         ->and($payload['signature_nonce'])->toBeString()
         ->and($payload['signature_issued_at'])->toBeString()
-        ->and($payload['signature'])->toStartWith('sha256=')
-        ->and($payload['signature'])->toBe($signer->signature($payload, 'secret'))
+        ->and($payload['signature'])->toBe('sha256=' . hash_hmac('sha256', $signedText, 'secret'))
         ->and($signer->verify($payload, 'secret'))->toBeTrue();
 });
 
@@ -43,8 +47,10 @@ it('verifies legacy raw marketplace hashes as well as prefixed signatures', func
         'severity' => 'warning',
         'category' => 'compatibility',
     ];
+    $hash = hash_hmac('sha256', '{"alert_id":"trusted-runtime-alert","category":"compatibility","severity":"warning"}', 'secret');
 
-    expect($signer->verify($payload, 'secret', $signer->signature($payload, 'secret')))->toBeTrue()
-        ->and($signer->verify($payload, 'secret', $signer->rawSignature($payload, 'secret')))->toBeTrue()
-        ->and($signer->verify($payload, 'other-secret', $signer->rawSignature($payload, 'secret')))->toBeFalse();
+    expect($signer->verify($payload, 'secret', 'sha256=' . $hash))->toBeTrue()
+        ->and($signer->verify($payload, 'secret', $hash))->toBeTrue()
+        ->and($signer->verify($payload, 'other-secret', $hash))->toBeFalse()
+        ->and($signer->rawSignature($payload, 'secret'))->toBe($hash);
 });

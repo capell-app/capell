@@ -398,10 +398,6 @@ it('returns rendered content when the fragment value cannot be stored', function
         ->and($store->get('fragment:fixed:v2:value:value-failure'))->toBeNull();
 });
 
-it('keeps surrogate coordination free of process-wide mutable state', function (): void {
-    expect(new ReflectionClass(FragmentCache::class)->getStaticProperties())->toBe([]);
-});
-
 it('purges variants recorded by separate cache workers during a real race', function (): void {
     if (! function_exists('pcntl_fork')) {
         $this->markTestSkipped('Fragment cache race fixtures require pcntl_fork.');

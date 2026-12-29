@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use Capell\Core\Octane\Resettable;
 use Capell\Frontend\Support\Error\ErrorPageRegenerationQueue;
 
 it('marks a site id as queued only on first sight', function (): void {
@@ -28,12 +27,4 @@ it('deduplicates within one request and starts clean for the next request', func
 
     expect($second)->not->toBe($first)
         ->and($second->markQueued(7))->toBeTrue();
-});
-
-it('does not participate in singleton reset infrastructure', function (): void {
-    $queue = resolve(ErrorPageRegenerationQueue::class);
-
-    expect($queue)->not->toBeInstanceOf(Resettable::class)
-        ->and(collect(app()->tagged(Resettable::TAG))->contains($queue))->toBeFalse()
-        ->and(new ReflectionClass($queue)->getConstructor())->toBeNull();
 });

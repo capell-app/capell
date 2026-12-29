@@ -93,17 +93,16 @@ it('can list languages', function (): void {
 
 it('has documentation-aligned subheading', function (): void {
     Livewire::test(ManageLanguages::class)
-        ->assertSuccessful();
-
-    expect(resolve(ManageLanguages::class)->getSubheading())
-        ->toBe(__('capell-admin::generic.language_info'));
+        ->assertSuccessful()
+        ->assertSee(__('capell-admin::generic.language_info'));
 });
 
 it('create language form exposes ordering guidance', function (): void {
     Livewire::test(ManageLanguages::class)
         ->assertSuccessful()
         ->mountAction('create')
-        ->assertSchemaComponentVisible('order');
+        ->assertSchemaComponentVisible('order')
+        ->assertMountedActionModalSee(__('capell-admin::generic.language_order_info'));
 
     expect(__('capell-admin::generic.language_order_info'))
         ->not->toBe('capell-admin::generic.language_order_info');

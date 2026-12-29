@@ -400,15 +400,12 @@ it('leads the dashboard with the checklist until the site goes live', function (
     $html = $this->get(CapellDashboard::getUrl())->assertOk()->getContent();
     throw_unless(is_string($html), LogicException::class);
     $checklistAt = strpos($html, firstRunWidgetMarker(FirstRunChecklistFilamentWidget::class));
-    $workFirstAt = array_filter(array_map(
-        static fn (string $widget): int|false => strpos($html, firstRunWidgetMarker($widget)),
-        new ReflectionMethod(CapellDashboard::class, 'defaultWorkFirstWidgets')->invoke(new CapellDashboard),
-    ), is_int(...));
-
-    throw_if($workFirstAt === [], LogicException::class, 'The work-first widgets should render.');
+    $draftsAt = strpos($html, firstRunWidgetMarker(PersonalDraftsWidget::class));
+    $recentChangesAt = strpos($html, firstRunWidgetMarker(DashboardRecentChangesTable::class));
 
     expect($checklistAt)->toBeInt()
-        ->and($checklistAt)->toBeLessThan(min($workFirstAt))
+        ->and($draftsAt)->toBeInt()->toBeGreaterThan((int) $checklistAt)
+        ->and($recentChangesAt)->toBeInt()->toBeGreaterThan((int) $checklistAt)
         ->and($html)->toContain(e(__('capell-admin::dashboard.first_run_hide_help')));
 
     RecordSitePublishedAction::run($site->id);

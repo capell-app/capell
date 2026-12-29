@@ -29,6 +29,5 @@ it('boots kernel and returns context without redirect or error', function (): vo
     expect($result->isOk())->toBeTrue()
         ->and($result->redirect)->toBeNull()
         ->and($result->error)->toBeNull()
-        ->and(Frontend::site())->not()->toBeNull();
-
+        ->and(Frontend::site()?->is($siteDomain->site))->toBeTrue();
 });

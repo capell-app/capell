@@ -2,8 +2,6 @@
 
 declare(strict_types=1);
 
-use Capell\Core\Support\Migration\MigrationFilesystemInterface;
-use Capell\Core\Tests\Support\Stubs\FakeMigrationFilesystem;
 use Capell\Tests\Support\JavascriptFixture;
 use Capell\Tests\Support\OwnedApplicationPaths;
 use Illuminate\Support\Facades\File;
@@ -16,24 +14,16 @@ afterEach(function (): void {
     $this->workspace->restore();
 });
 
-it('runs install command and does not publish files for capell:publish-migrations', function (): void {
-    $viteConfigPath = base_path('vite.config.js');
-    $fakeFileManager = new FakeMigrationFilesystem([
-        'fileExists' => [],
-        'isDir' => [],
-    ]);
+it('publishes its settings migrations and none of the schema migrations of Capell', function (): void {
+    File::put(base_path('vite.config.js'), "export default { input: ['resources/js/app.js'] };\n");
 
-    app()->instance(MigrationFilesystemInterface::class, $fakeFileManager);
-    File::put($viteConfigPath, "export default { input: ['resources/js/app.js'] };\n");
+    artisanCommand('capell:frontend-install')
+        ->assertExitCode(0);
 
-    try {
-        artisanCommand('capell:frontend-install')
-            ->assertExitCode(0);
+    $published = static fn (string $folder): array => array_map(basename(...), File::glob(database_path($folder . '/*.php')));
 
-        expect($fakeFileManager->calls)->not()->toContain(fn (array $call): bool => $call[0] === 'copy');
-    } finally {
-        File::delete($viteConfigPath);
-    }
+    expect($published('settings'))->toContain('2026_05_10_190835_01_create_frontend_settings.php')
+        ->and(array_filter($published('migrations'), static fn (string $file): bool => ! str_ends_with($file, '_create_settings_table.php')))->toBe([]);
 });
 
 it('leaves the front end of an application alone when Capell goes into its own panel', function (): void {

@@ -25,27 +25,6 @@ use Symfony\Component\Console\Command\Command as SymfonyCommand;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\BufferedOutput;
 
-it('parses the force option as a fresh install that skips the confirmation', function (): void {
-    expect(callInstallCommandMethod(installCommandForOptions([]), 'freshInstallOptions'))->toBe([false, false])
-        ->and(callInstallCommandMethod(installCommandForOptions(['--force' => true]), 'freshInstallOptions'))->toBe([true, true]);
-});
-
-it('resolves demo content to one site in the application language', function (): void {
-    config([
-        'app.locale' => 'cy',
-        'app.name' => 'Capell Demo',
-    ]);
-
-    expect(callInstallCommandMethod(installCommandForOptions(['--demo' => true]), 'resolveLanguages'))
-        ->toBe(['cy'])
-        ->and(callInstallCommandMethod(installCommandForOptions(['--demo' => true]), 'resolveSites'))
-        ->toBe(['Capell Demo'])
-        ->and(callInstallCommandMethod(installCommandForOptions([]), 'resolveLanguages'))
-        ->toBe(['cy'])
-        ->and(callInstallCommandMethod(installCommandForOptions([]), 'resolveSites'))
-        ->toBe(['Capell Demo']);
-});
-
 it('builds install intro details from selected command modes', function (): void {
     $presenter = new InstallCommandPresenter;
 

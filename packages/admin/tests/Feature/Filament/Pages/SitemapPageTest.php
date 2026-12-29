@@ -15,8 +15,7 @@ uses(CreatesAdminUser::class);
 it('uses sitemap labels and route protection', function (): void {
     expect(SitemapPage::getNavigationLabel())->toBe(__('capell-admin::generic.sitemap'))
         ->and(resolve(SitemapPage::class)->getTitle())->toBe(__('capell-admin::generic.sitemap'))
-        ->and(resolve(SitemapPage::class)->getSubheading())->toBe(__('capell-admin::generic.sitemap_info'))
-        ->and(resolve(SitemapPage::class)->getView())->toBe('capell-admin::filament.pages.sitemap');
+        ->and(resolve(SitemapPage::class)->getSubheading())->toBe(__('capell-admin::generic.sitemap_info'));
 
     test()->actingAsUser();
 

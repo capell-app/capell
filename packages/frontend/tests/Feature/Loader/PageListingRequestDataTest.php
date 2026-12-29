@@ -16,6 +16,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\ConnectionResolverInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Pagination\LengthAwarePaginator;
 
 afterEach(function (): void {
     $database = resolve(ConnectionResolverInterface::class);
@@ -50,39 +51,39 @@ function makePageListingRequestFixture(): array
 it('keeps the 23-argument getPages adapter and maps every input to the typed request', function (): void {
     $fixture = makePageListingRequestFixture();
     $page = $fixture['pages']->firstOrFail();
-    $modifyQuery = static function (Builder $query): void {
-        $query->whereKey(123);
+    $modifyQuery = static function (Builder $query) use ($page): void {
+        $query->whereKey($page->id);
     };
-    $parameters = new ReflectionMethod(PageLoader::class, 'getPages')->getParameters();
 
-    expect(array_map(
-        static fn (ReflectionParameter $parameter): string => $parameter->getName(),
-        $parameters,
-    ))->toBe([
-        'language',
-        'site',
-        'page',
-        'type',
-        'limit',
-        'paginationPage',
-        'ordering',
-        'pageType',
-        'pageGroup',
-        'typeKey',
-        'optionalLanguage',
-        'withChildrenCount',
-        'withChildren',
-        'withImage',
-        'withPagination',
-        'withParent',
-        'withDate',
-        'onlyListableTypes',
-        'paginationKey',
-        'cacheKeyPrepend',
-        'morphModel',
-        'useCache',
-        'modifyQuery',
-    ]);
+    // Packages and sites call it with these names, so each has to stay and still do its work.
+    $listed = PageLoader::getPages(
+        language: $fixture['language'],
+        site: $fixture['site'],
+        limit: 12,
+        paginationPage: 1,
+        ordering: PageOrderEnum::Alphabetical,
+        pageType: 'page',
+        typeKey: $fixture['type']->key,
+        optionalLanguage: true,
+        withChildrenCount: true,
+        withChildren: true,
+        withImage: true,
+        withPagination: true,
+        withParent: true,
+        withDate: true,
+        onlyListableTypes: false,
+        paginationKey: 'articles',
+        cacheKeyPrepend: 'legacy-filter-v1',
+        morphModel: Page::class,
+        useCache: false,
+        modifyQuery: $modifyQuery,
+    );
+
+    throw_unless($listed instanceof LengthAwarePaginator, RuntimeException::class, 'The listing has no pages.');
+
+    expect($listed->getPageName())->toBe('articles')
+        ->and($listed->perPage())->toBe(12)
+        ->and(collect($listed->items())->pluck('id')->all())->toBe([$page->id]);
 
     $captured = PageListingRequestData::fromLegacy(
         language: $fixture['language'],
@@ -152,34 +153,33 @@ it('returns ordered pages with canonical relations through the typed boundary', 
         ->and($pages->firstOrFail()->getRelations())->toHaveKeys(['blueprint', 'translation', 'pageUrl']);
 });
 
-it('builds the listing spec directly from the typed request and its deterministic suffix', function (): void {
+it('keeps a stored list of its own for each request that can list other pages', function (): void {
     $fixture = makePageListingRequestFixture();
-    $page = $fixture['pages']->firstOrFail();
-    $request = new PageListingRequestData(
-        language: $fixture['language'],
-        site: $fixture['site'],
-        page: $page,
-        type: 'siblings',
-        limit: 4,
-        ordering: PageOrderEnum::Oldest,
-        pageType: 'page',
-        pageGroup: BlueprintGroupEnum::Results,
-        typeKey: $fixture['type']->key,
-        optionalLanguage: true,
-        onlyListableTypes: false,
-        cacheKeySuffix: 'request-filter-v2',
-        morphModel: Page::class,
-    );
+    [$page, $otherPage] = $fixture['pages']->all();
+    $otherSite = Site::factory()->recycle($fixture['language'])->withTranslations()->create();
+    $asked = ['language' => $fixture['language'], 'site' => $fixture['site'], 'page' => $page, 'type' => 'siblings', 'limit' => 4];
+    $keyOf = static fn (array $changed): string => PageListingSpec::fromRequest(new PageListingRequestData(...[...$asked, ...$changed]))->toCacheKey();
 
-    $spec = PageListingSpec::fromRequest($request);
+    $keys = array_map($keyOf, [
+        'as asked' => [],
+        'language' => ['language' => Language::factory()->createOne()],
+        'site' => ['site' => $otherSite],
+        'page' => ['page' => $otherPage],
+        'type' => ['type' => 'children'],
+        'limit' => ['limit' => 5],
+        'ordering' => ['ordering' => PageOrderEnum::Oldest],
+        'page type' => ['pageType' => 'page'],
+        'page group' => ['pageGroup' => BlueprintGroupEnum::Results],
+        'type key' => ['typeKey' => $fixture['type']->key],
+        'optional language' => ['optionalLanguage' => true],
+        'all types' => ['onlyListableTypes' => false],
+        'own filter' => ['cacheKeySuffix' => 'request-filter-v2'],
+        'model' => ['morphModel' => Page::class],
+    ]);
 
-    expect($spec->languageId)->toBe($fixture['language']->id)
-        ->and($spec->siteId)->toBe($fixture['site']->id)
-        ->and($spec->pageableId)->toBe($page->id)
-        ->and($spec->pageableType)->toBe($page->getMorphClass())
-        ->and($spec->pageGroup)->toBe(BlueprintGroupEnum::Results->value)
-        ->and($spec->cacheKeySuffix)->toBe('request-filter-v2')
-        ->and($spec->toCacheKey())->toEndWith('request-filter-v2');
+    expect(array_unique($keys))->toBe($keys)
+        // The same request finds its list again.
+        ->and($keyOf([]))->toBe($keys['as asked']);
 });
 
 it('caches a deterministically keyed query modifier across listing and model hydration', function (): void {

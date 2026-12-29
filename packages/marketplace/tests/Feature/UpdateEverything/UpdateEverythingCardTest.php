@@ -254,31 +254,6 @@ it('has every text in German too', function (): void {
     }
 });
 
-it('has words for every step, state, reason and note', function (): void {
-    $words = Arr::dot(require dirname(__DIR__, 3) . '/resources/lang/en/update_everything.php');
-    $source = file_get_contents(dirname(__DIR__, 3) . '/src/Actions/UpdateEverything/RunUpdateEverythingAction.php')
-        . file_get_contents(dirname(__DIR__, 3) . '/src/Actions/UpdateEverything/LookUpdateEverythingAction.php');
-    $card = (string) file_get_contents(dirname(__DIR__, 3) . '/resources/views/update-everything/card.blade.php');
-
-    preg_match_all("/(?:UpdateEverythingFailedException(?:::class, |\()|reason = |Status::\w+, )'([a-z_]+)'/", $source, $reasons);
-    preg_match_all("/notes\[\] = '([a-z_]+)'/", $source, $notes);
-    preg_match_all("/\\\$text\('([a-z_]*[a-z])'/", $card, $literal);
-
-    $needed = [
-        ...array_map(static fn (UpdateEverythingStage $stage): string => 'stages.' . $stage->value, UpdateEverythingStage::cases()),
-        ...array_map(static fn (string $state): string => $state . '_title', ['looking', 'ready', 'refused', 'working', 'unanswered', 'succeeded', 'went_back', 'closed']),
-        ...array_map(static fn (string $state): string => $state . '_body', ['looking', 'ready', 'refused', 'working', 'unanswered', 'succeeded', 'went_back', 'closed']),
-        ...array_map(static fn (string $reason): string => 'failures.' . $reason, ['unknown', ...$reasons[1]]),
-        ...array_map(static fn (string $note): string => 'notes.' . $note, $notes[1]),
-        ...array_map(static fn (UpdateEverythingCopy $copy): string => 'copy_' . $copy->value, UpdateEverythingCopy::cases()),
-        ...$literal[1],
-    ];
-
-    expect(count($reasons[1]))->toBeGreaterThan(8)
-        ->and($notes[1])->not->toBe([])
-        ->and(array_values(array_diff($needed, array_keys($words))))->toBe([]);
-});
-
 it('puts a button there that names the list the person read', function (): void {
     $this->site->stored(UpdateEverythingStatus::Ready);
 
@@ -296,7 +271,45 @@ it('says nothing about a quiet queue worker once the site is up to date', functi
         ->assertDontSee(updateText('obstacles.queue_worker'));
 });
 
-it('takes every word from its own file, which exists in German', function (): void {
-    expect((string) file_get_contents(dirname(__DIR__, 3) . '/resources/views/update-everything/card.blade.php'))
-        ->not->toContain('capell-admin::generic');
+it('has words for every state, step and copy of the database, in both languages', function (string $locale): void {
+    app()->setLocale($locale);
+    updateCard()->assertDontSee('update_everything.');
+
+    foreach (UpdateEverythingStatus::cases() as $status) {
+        foreach (UpdateEverythingCopy::cases() as $copy) {
+            $this->site->stored($status, ['copy' => $copy, 'stage' => UpdateEverythingStage::Close]);
+
+            updateCard()->assertSeeHtml('data-update-everything-state')->assertDontSee('update_everything.');
+        }
+    }
+
+    // While visitors still see the notice.
+    app()->maintenanceMode()->activate(['secret' => 'the-secret']);
+
+    foreach ([true, false] as $databaseChanged) {
+        $this->site->stored(UpdateEverythingStatus::Closed, ['databaseChanged' => $databaseChanged]);
+        updateCard()->assertSeeHtml('data-update-everything-state="closed"')->assertDontSee('update_everything.');
+    }
+
+    // While a worker is at it.
+    $this->site->stored(UpdateEverythingStatus::Looking);
+    $this->site->store()->whileWorking(static function (): void {
+        updateCard()->assertSeeHtml('data-update-everything-state="looking"')->assertDontSee('update_everything.');
+    });
+
+    foreach (UpdateEverythingStage::cases() as $stage) {
+        expect($stage->label())->not->toContain('update_everything.');
+    }
+})->with(['en', 'de']);
+
+it('uses no English words on the German card', function (): void {
+    $words = Arr::dot(require dirname(__DIR__, 3) . '/resources/lang/en/update_everything.php');
+    app()->setLocale('de');
+    $this->site->stored(UpdateEverythingStatus::Ready);
+
+    $page = strip_tags((string) updateCard()->html());
+
+    foreach (['ready_title', 'ready_body', 'start', 'not_now', 'copy_person', 'by_hand', 'by_hand_info'] as $key) {
+        expect($page)->not->toContain($words[$key]);
+    }
 });

@@ -33,6 +33,8 @@ it('keeps optional address package components out of admin blades', function ():
     $bladeFiles = collect(File::allFiles(__DIR__ . '/../../../../resources/views'))
         ->filter(fn (SplFileInfo $file): bool => str_ends_with($file->getFilename(), '.blade.php'));
 
+    expect($bladeFiles)->not->toBeEmpty();
+
     foreach ($bladeFiles as $bladeFile) {
         expect($bladeFile->getContents())
             ->not->toContain('capell-address::')

@@ -20,8 +20,7 @@ use Capell\Core\Support\Extensions\ExtensionContributionReceiptRegistry;
 use Illuminate\Container\Container;
 
 it('registers built in resources and pages as contributions', function (): void {
-    $registerConfigurators = new ReflectionMethod(CapellAdminPlugin::class, 'registerConfigurators');
-    $registerConfigurators->invoke(CapellAdminPlugin::make());
+    CapellAdminPlugin::make()->registerPackages();
 
     $registry = CapellAdmin::getAdminSurfaceRegistry();
 

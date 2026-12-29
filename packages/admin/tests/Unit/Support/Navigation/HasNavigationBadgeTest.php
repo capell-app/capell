@@ -32,7 +32,7 @@ it('shows the user navigation badge count when the resource setting is enabled',
     config()->set('capell-admin.navigation_badge_counts', true);
     config()->set('capell-admin.resources.user.navigation_badge', true);
 
-    expect(UserResource::getNavigationBadge())->not->toBeNull();
+    expect(UserResource::getNavigationBadge())->toBe((string) User::query()->count());
 });
 
 it('hides every resource navigation badge while counts are disabled', function (): void {

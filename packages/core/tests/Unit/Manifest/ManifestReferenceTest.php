@@ -4,16 +4,8 @@ declare(strict_types=1);
 
 use Capell\Core\Enums\ExtensionSurface;
 use Capell\Core\Support\Manifest\CapellManifestData;
+use Capell\Core\Support\Manifest\Exceptions\InvalidManifestException;
 use Capell\Core\Support\Manifest\ManifestValidator;
-use PhpParser\Node;
-use PhpParser\Node\Expr\ArrayDimFetch;
-use PhpParser\Node\Expr\Variable;
-use PhpParser\Node\Scalar\String_;
-use PhpParser\Node\Stmt\ClassMethod;
-use PhpParser\NodeFinder;
-use PhpParser\ParserFactory;
-
-use function PHPUnit\Framework\assertInstanceOf;
 
 /**
  * Authors learn which `capell.json` keys exist from the manifest reference and from editor
@@ -61,32 +53,72 @@ it('publishes exactly the top-level keys the manifest validator accepts in the J
         ->toEqualCanonicalizing(ManifestValidator::VALID_ROOT_FIELDS);
 });
 
-it('publishes exactly the top-level keys CapellManifestData reads', function (): void {
-    $file = new ReflectionClass(CapellManifestData::class)->getFileName();
-    expect($file)->toBeString();
+it('gives every published top-level key an effect on the hydrated manifest', function (): void {
+    $base = [
+        ...capellManifestV3Array('vendor/reference'),
+        'agent_tools' => 'none',
+    ];
+    $samples = [
+        'name' => 'vendor/another',
+        'slug' => 'another',
+        'displayName' => 'Another',
+        'kind' => 'theme',
+        'capellApiVersion' => '^2.0',
+        'version' => '2.0.0',
+        'description' => 'Another description.',
+        'documentationUrl' => 'https://example.com/docs',
+        'visibility' => 'internal',
+        'launchStatus' => 'preview',
+        'namespace' => 'Vendor\\Another',
+        'product' => ['group' => 'Others', 'tier' => 'premium', 'bundle' => 'others'],
+        'surfaces' => ['frontend'],
+        'dependencies' => ['requires' => ['vendor/needed']],
+        'providers' => ['runtime' => ['Vendor\\Another\\Provider']],
+        'contributes' => [['type' => 'route', 'class' => 'Vendor\\Another\\Routes']],
+        'database' => ['migrations' => true],
+        'commands' => ['install' => 'vendor:install'],
+        'actions' => ['install' => 'Vendor\\Another\\InstallAction'],
+        'contributionTraceability' => ['deferredContributions' => ['vendor.later']],
+        'settings' => ['Vendor\\Another\\Settings'],
+        'permissions' => ['another.view'],
+        'capabilities' => ['another-capability'],
+        'capabilityContracts' => ['provides' => ['form-catalogue' => 1]],
+        'privacy' => ['purposes' => ['newsletter' => 'marketing']],
+        'security' => ['riskTier' => 'low'],
+        'performance' => capellManifestV3Array('vendor/reference', overrides: ['performance' => ['adminQueryBudget' => 5]])['performance'],
+        'healthChecks' => [['key' => 'another.check', 'label' => 'Another check']],
+        'commercial' => ['proposedLicense' => 'premium'],
+        'marketplace' => ['summary' => 'Another summary.'],
+        'scopes' => ['site'],
+        'extends' => 'vendor/parent',
+        'themeKey' => 'another',
+        'runtime' => 'livewire',
+        'defaultSelected' => true,
+        'roles' => ['default-theme'],
+        'rolePriority' => 10,
+        'install' => ['tips' => [['variant' => 'another', 'priority' => 1]]],
+        'demo' => true,
+        'order' => 5,
+        'installPath' => '/srv/another',
+        'agent_tools' => [['name' => 'another.lookup']],
+        'agent_tools_reason' => 'Nothing to offer.',
+        'uninstall' => ['dataBehaviour' => 'keep'],
+    ];
 
-    $nodes = (new ParserFactory)->createForNewestSupportedVersion()->parse((string) file_get_contents($file));
-    $finder = new NodeFinder;
-    $factory = $finder->findFirst(
-        $nodes ?? [],
-        static fn (Node $node): bool => $node instanceof ClassMethod && $node->name->toString() === 'fromArray',
+    // $schema is an editor pointer hydration ignores, and only one manifest-version is accepted.
+    expect([...array_keys($samples), '$schema', 'manifest-version'])
+        ->toEqualCanonicalizing(array_keys(manifestReferenceSchema()['properties']))
+        ->and(fn (): CapellManifestData => CapellManifestData::fromArray([...$base, 'manifest-version' => 2]))
+        ->toThrow(InvalidManifestException::class);
+
+    $hydrated = serialize(CapellManifestData::fromArray($base));
+    $ignored = array_filter(
+        $samples,
+        static fn (mixed $sample, string $key): bool => serialize(CapellManifestData::fromArray([...$base, $key => $sample])) === $hydrated,
+        ARRAY_FILTER_USE_BOTH,
     );
-    assertInstanceOf(ClassMethod::class, $factory);
 
-    $readKeys = [];
-    foreach ($finder->findInstanceOf($factory, ArrayDimFetch::class) as $access) {
-        if ($access->var instanceof Variable && $access->var->name === 'data') {
-            // A dynamic index needs an explicit inventory of the keys it can read.
-            assertInstanceOf(String_::class, $access->dim);
-            $readKeys[] = $access->dim->value;
-        }
-    }
-
-    // $schema is an editor pointer the validator accepts and hydration deliberately ignores.
-    $editorOnlyKeys = ['$schema'];
-
-    expect(array_values(array_diff(array_keys(manifestReferenceSchema()['properties']), $editorOnlyKeys)))
-        ->toEqualCanonicalizing(array_values(array_unique($readKeys)));
+    expect(array_keys($ignored))->toBe([]);
 });
 
 it('publishes every surface the manifest validator accepts in the JSON schema', function (): void {

@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use Capell\Core\Actions\UpdatePageUrlAction;
 use Capell\Core\Enums\CacheEnum;
 use Capell\Core\Enums\ContentGraph\ContentGraphEdgeKind;
 use Capell\Core\Enums\ContentStructure;
@@ -15,20 +14,9 @@ use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Translation;
-use Capell\Core\Support\CapellCoreHelper;
+use Capell\Core\Support\Lookup\ArrayCache;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
-
-it('runs update page url action when a page translation is updated', function (): void {
-    UpdatePageUrlAction::shouldRun()->once();
-
-    $language = Language::factory()->createOne();
-    $page = Page::factory()->recycle($language)->create();
-    $translation = Translation::factory()->recycle($language)->translatable($page)->state(['title' => $page->name])->create();
-
-    expect($translation)->slug->toBe(str($page->name)->slug()->toString());
-});
 
 it('runs creating, created, and updated listeners for page translations', function (): void {
     Event::fake([PageUrlsRewritten::class]);
@@ -167,68 +155,28 @@ it('creates page translation metadata without lazy loading its pageable', functi
     }
 });
 
-it('runs saved and deleted listeners for pageable translations', function (): void {
+it('forgets what was remembered about a page and its languages once a translation is saved or deleted', function (): void {
     $site = Site::factory()->createOne();
-    $language = Language::factory()->createOne();
-    $page = Page::factory()->createOne([
-        'site_id' => $site->id,
-    ]);
-
-    $translation = Translation::factory()
-        ->translatable($page)
-        ->language($language)
-        ->create();
-
-    $cacheDriver = Cache::driver('array');
-    $registryKey = 'capell-core-cache-keys';
-
-    CapellCoreHelper::getSiteLanguagesForRecord($translation, $site->id);
-    CapellCoreHelper::relationExists($page, 'translations');
-
-    $firstPageCacheKey = CacheEnum::FirstPageByTypeForSite->value . '-translation-listener-test';
-    $cacheDriver->forever($firstPageCacheKey, true);
-
-    $registry = $cacheDriver->get($registryKey, []);
-    $cacheDriver->forever($registryKey, array_values(array_unique([
-        ...$registry,
-        $firstPageCacheKey,
-    ])));
-
-    $translation->title = 'Updated title';
-    $translation->save();
-
-    $registryAfterSave = $cacheDriver->get($registryKey, []);
-
-    $hasFlushedPrefixesAfterSave = collect($registryAfterSave)->contains(
-        fn (string $cacheKey): bool => str_starts_with($cacheKey, CacheEnum::SiteLanguages->value)
-                || str_starts_with($cacheKey, CacheEnum::RelationExists->value)
-                || str_starts_with($cacheKey, CacheEnum::FirstPageByTypeForSite->value),
+    $page = Page::factory()->createOne(['site_id' => $site->id]);
+    $translation = Translation::factory()->translatable($page)->language(Language::factory()->createOne())->create();
+    $keys = [
+        CacheEnum::siteLanguagesKey($site->id, $translation),
+        CacheEnum::relationExistsKey($page, 'translations'),
+        CacheEnum::FirstPageByTypeForSite->value . '-contact',
+    ];
+    $remembered = static fn (string $answer): array => array_map(
+        static fn (string $key): mixed => resolve(ArrayCache::class)->remember($key, static fn (): string => $answer),
+        $keys,
     );
 
-    expect($hasFlushedPrefixesAfterSave)->toBeFalse();
+    expect($remembered('created'))->toBe(['created', 'created', 'created'])
+        ->and($remembered('unused'))->toBe(['created', 'created', 'created']);
 
-    CapellCoreHelper::getSiteLanguagesForRecord($translation, $site->id);
-    CapellCoreHelper::relationExists($page, 'translations');
-
-    $registryBeforeDelete = $cacheDriver->get($registryKey, []);
-    $cacheDriver->forever($registryKey, array_values(array_unique([
-        ...$registryBeforeDelete,
-        $firstPageCacheKey,
-    ])));
-
-    $cacheDriver->forever($firstPageCacheKey, true);
+    $translation->update(['title' => 'Updated title']);
+    expect($remembered('saved'))->toBe(['saved', 'saved', 'saved']);
 
     $translation->delete();
-
-    $registryAfterDelete = $cacheDriver->get($registryKey, []);
-
-    $hasFlushedPrefixesAfterDelete = collect($registryAfterDelete)->contains(
-        fn (string $cacheKey): bool => str_starts_with($cacheKey, CacheEnum::SiteLanguages->value)
-                || str_starts_with($cacheKey, CacheEnum::RelationExists->value)
-                || str_starts_with($cacheKey, CacheEnum::FirstPageByTypeForSite->value),
-    );
-
-    expect($hasFlushedPrefixesAfterDelete)->toBeFalse();
+    expect($remembered('deleted'))->toBe(['deleted', 'deleted', 'deleted']);
 });
 
 it('rebuilds content graph edges after a page translation is saved', function (): void {

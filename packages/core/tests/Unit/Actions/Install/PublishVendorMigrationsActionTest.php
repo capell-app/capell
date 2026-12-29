@@ -3,9 +3,12 @@
 declare(strict_types=1);
 
 use Capell\Core\Actions\Install\PublishVendorMigrationsAction;
-use Capell\Core\Contracts\ProgressReporter;
 use Capell\Core\Support\Install\NullProgressReporter;
+use Illuminate\Contracts\Events\Dispatcher;
+use Illuminate\Database\ConnectionResolverInterface;
+use Illuminate\Database\Migrations\Migrator;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 
@@ -72,35 +75,48 @@ function withIsolatedVendorDependencyMigrationFiles(Closure $callback): mixed
     }
 }
 
+/** Runs the callback in an empty host application with its own vendor, migrations and database. */
+function withVendorMigrationHost(Closure $callback): void
+{
+    $originalBasePath = app()->basePath();
+    $originalDatabasePath = app()->databasePath();
+    $originalConnection = DB::getDefaultConnection();
+    $originalMigrator = resolve('migrator');
+    $sandbox = storage_path('framework/testing/vendor-migration-host-' . bin2hex(random_bytes(8)));
+    File::ensureDirectoryExists($sandbox . '/host');
+    File::ensureDirectoryExists($sandbox . '/migrations');
+    config()->set('database.connections.vendor_migration_host', ['driver' => 'sqlite', 'database' => ':memory:', 'prefix' => '']);
+    DB::setDefaultConnection('vendor_migration_host');
+    app()->setBasePath($sandbox . '/host');
+    app()->useDatabasePath($sandbox);
+    // The packages of this repository register their migration folders; an empty host has none.
+    app()->instance('migrator', new Migrator(resolve('migration.repository'), resolve(ConnectionResolverInterface::class), resolve(Filesystem::class), resolve(Dispatcher::class)));
+
+    try {
+        $callback($sandbox . '/host');
+    } finally {
+        app()->instance('migrator', $originalMigrator);
+        app()->setBasePath($originalBasePath);
+        app()->useDatabasePath($originalDatabasePath);
+        DB::setDefaultConnection($originalConnection);
+        DB::purge('vendor_migration_host');
+        File::deleteDirectory($sandbox);
+    }
+}
+
 it('does not publish authentication log vendor migrations from core', function (): void {
-    $reporter = new class implements ProgressReporter
-    {
-        /** @var list<string> */
-        public array $messages = [];
+    withVendorMigrationHost(function (string $hostPath): void {
+        $packageMigrations = $hostPath . '/vendor/rappasoft/laravel-authentication-log/database/migrations';
+        File::ensureDirectoryExists($packageMigrations);
+        File::put($packageMigrations . '/create_authentication_log_table.php.stub', '<?php');
 
-        public function step(string $message): void
-        {
-            $this->messages[] = $message;
-        }
+        PublishVendorMigrationsAction::run(new NullProgressReporter);
 
-        public function report(string $message): void
-        {
-            $this->messages[] = $message;
-        }
-
-        public function error(string $message): void
-        {
-            $this->messages[] = $message;
-        }
-    };
-
-    withIsolatedVendorDependencyMigrationFiles(function () use ($reporter): void {
-        PublishVendorMigrationsAction::run($reporter);
+        expect(implode("\n", array_map(basename(...), File::glob(database_path('migrations/*.php')))))
+            ->toContain('create_settings_table')
+            ->not->toContain('authentication_log')
+            ->not->toContain('login_audit');
     });
-
-    expect(collect($reporter->messages)->implode("\n"))
-        ->not->toContain('Auth log')
-        ->not->toContain('login_audit');
 });
 
 it('normalizes a pending Spatie media migration to Capell canonical order', function (): void {
@@ -270,38 +286,23 @@ it('keeps the Spatie settings migration when only a same-named Voyager settings 
 });
 
 it('publishes host activity log column migrations when the base activity log migration already exists', function (): void {
-    $originalBasePath = app()->basePath();
-    $originalDatabasePath = app()->databasePath();
-    $originalConnection = DB::getDefaultConnection();
-    $sandbox = storage_path('framework/testing/vendor-column-publish-' . bin2hex(random_bytes(8)));
-    $hostMigrations = $sandbox . '/host/vendor/spatie/laravel-activitylog/database/migrations';
-    File::ensureDirectoryExists($hostMigrations);
-    File::ensureDirectoryExists($sandbox . '/migrations');
-    $stubs = ['add_event_column_to_activity_log_table', 'add_batch_uuid_column_to_activity_log_table'];
-    foreach ($stubs as $name) {
-        File::put($hostMigrations . '/' . $name . '.php.stub', '<?php /* host ' . $name . ' */');
-    }
+    withVendorMigrationHost(function (string $hostPath): void {
+        $hostMigrations = $hostPath . '/vendor/spatie/laravel-activitylog/database/migrations';
+        File::ensureDirectoryExists($hostMigrations);
+        $stubs = ['add_event_column_to_activity_log_table', 'add_batch_uuid_column_to_activity_log_table'];
+        foreach ($stubs as $name) {
+            File::put($hostMigrations . '/' . $name . '.php.stub', '<?php /* host ' . $name . ' */');
+        }
 
-    File::put($sandbox . '/migrations/2026_01_01_000000_create_activity_log_table.php', '<?php /* existing activity log */');
-    config()->set('database.connections.vendor_columns_fixture', ['driver' => 'sqlite', 'database' => ':memory:', 'prefix' => '']);
-    DB::setDefaultConnection('vendor_columns_fixture');
-    app()->setBasePath($sandbox . '/host');
-    app()->useDatabasePath($sandbox);
+        File::put(database_path('migrations/2026_01_01_000000_create_activity_log_table.php'), '<?php /* existing activity log */');
 
-    try {
         PublishVendorMigrationsAction::run(new NullProgressReporter);
         foreach ($stubs as $name) {
             $paths = File::glob(database_path('migrations/*_' . $name . '.php')) ?: [];
             expect($paths)->toHaveCount(1)
                 ->and(File::get($paths[0]))->toBe('<?php /* host ' . $name . ' */');
         }
-    } finally {
-        app()->setBasePath($originalBasePath);
-        app()->useDatabasePath($originalDatabasePath);
-        DB::setDefaultConnection($originalConnection);
-        DB::purge('vendor_columns_fixture');
-        File::deleteDirectory($sandbox);
-    }
+    });
 });
 
 it('publishes the media library migration before Capell media indexes run', function (): void {
@@ -402,12 +403,15 @@ it('does not require spatie/laravel-tags from Core', function (): void {
 });
 
 it('does not borrow a missing stub from another installed version of a host vendor package', function (): void {
-    $relativePath = 'vendor/spatie/laravel-activitylog/database/migrations/add_event_column_to_activity_log_table.php.stub';
-    File::shouldReceive('exists')->once()->with(base_path($relativePath))->andReturn(false);
-    File::shouldReceive('isDirectory')->zeroOrMoreTimes()->with(base_path('vendor/spatie/laravel-activitylog'))->andReturn(true);
+    withVendorMigrationHost(function (string $hostPath): void {
+        File::ensureDirectoryExists($hostPath . '/vendor/spatie/laravel-medialibrary');
 
-    $method = new ReflectionMethod(PublishVendorMigrationsAction::class, 'resolveStubPath');
-    expect($method->invoke(new PublishVendorMigrationsAction, $relativePath))->toBeNull();
+        PublishVendorMigrationsAction::run(new NullProgressReporter, only: ['create_media_table', 'create_settings_table']);
+
+        // The settings package is not in this host at all, so its migration still comes from Core's own copy.
+        expect(File::glob(database_path('migrations/*_create_media_table.php')))->toBe([])
+            ->and(File::glob(database_path('migrations/*_create_settings_table.php')))->toHaveCount(1);
+    });
 });
 
 it('publishes a vendor migration while the database cannot be reached', function (): void {

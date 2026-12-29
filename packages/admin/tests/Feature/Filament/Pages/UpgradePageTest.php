@@ -14,7 +14,6 @@ use Capell\Core\Enums\Upgrade\UpgradeRunStatus;
 use Capell\Core\Models\UpgradeRun;
 use Capell\Core\Support\Upgrade\DatabaseUpgradeLock;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
-use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Schema;
@@ -23,13 +22,20 @@ use Spatie\Permission\Models\Permission;
 
 uses(CreatesAdminUser::class);
 
-it('guards queued upgrade runs by run id and uses bounded retry backoff', function (): void {
+it('queues each upgrade run once however often it is sent, and lets it wait for a busy upgrade a limited number of times', function (): void {
+    $queue = Queue::fake();
+
+    foreach ([42, 42, 43] as $runId) {
+        dispatch(new RunCapellUpgradeJob($runId));
+    }
+
+    expect($queue->pushed(RunCapellUpgradeJob::class)->map(fn (RunCapellUpgradeJob $job): int => $job->upgradeRunId())->all())->toBe([42, 43]);
+
     $job = new RunCapellUpgradeJob(42);
 
-    expect($job)->toBeInstanceOf(ShouldBeUnique::class)
-        ->and($job->uniqueId())->toBe('42')
-        ->and($job->tries)->toBe(10)
-        ->and($job->backoff())->toBe([60, 120, 300]);
+    // Without a limit a stuck lock would keep the job going round for ever; one try would give up at the first busy lock.
+    expect($job->tries)->toBeGreaterThan(1)
+        ->and($job->backoff())->not->toBeEmpty()->each->toBeGreaterThan(0);
 });
 
 it('is registered in the admin page enum', function (): void {

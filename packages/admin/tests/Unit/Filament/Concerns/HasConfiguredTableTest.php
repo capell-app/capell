@@ -14,6 +14,7 @@ use Filament\Tables\Table;
 beforeEach(function (): void {
     TestTableConfigurator::$configurationCount = 0;
     TableAwareConfigurator::$tableConfigurationCount = 0;
+    TableAwareConfigurator::$ranAfterBaseTable = false;
 
     $manager = resolve(CapellAdminManager::class);
     $manager->contributeToAdminSurface(
@@ -42,7 +43,9 @@ it('applies table-aware configurators after the base table configurator', functi
         ->and(TestTableConfigurator::$configurationCount)
         ->toBe(1)
         ->and(TableAwareConfigurator::$tableConfigurationCount)
-        ->toBe(1);
+        ->toBe(1)
+        ->and(TableAwareConfigurator::$ranAfterBaseTable)
+        ->toBeTrue();
 });
 
 it('only applies the base table configurator when no target is supplied', function (): void {

@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-use Capell\Frontend\Http\Controllers\PageController;
 use Illuminate\Contracts\Events\Dispatcher;
+use Illuminate\Http\Request;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Route;
 
@@ -35,11 +35,8 @@ it('registers the packaged frontend home route when enabled before routes boot',
         require __DIR__ . '/../../routes/web.php';
 
         $router->getRoutes()->refreshNameLookups();
-        $route = $router->getRoutes()->getByName('capell-frontend.home');
 
-        expect($route)->not->toBeNull()
-            ->and($route?->uri())->toBe('/')
-            ->and($route?->getActionName())->toBe(PageController::class);
+        expect($router->getRoutes()->match(Request::create('/'))->getName())->toBe('capell-frontend.home');
     } finally {
         config(['capell-frontend.register_home_route' => false]);
         Route::swap($originalRouter);

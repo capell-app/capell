@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Pint and Rector start as many parallel workers as the heavy run holds slots, not one per core. Catches the release
-# preflight (weight 3) starting about 12 Pint workers and a commit hook starting six Rector workers, load 80.
+# Pint starts as many parallel workers as the heavy run holds slots, not one per core. Catches the release
+# preflight (weight 3) starting about 12 Pint workers, load 80.
 # ROOT_UNDER_TEST overrides the checkout under test (to prove the test fails without the fix).
 set -euo pipefail
 root="${ROOT_UNDER_TEST:-$(cd "$(dirname "$0")/../.." && pwd -P)}"
@@ -26,6 +26,16 @@ for script in cs:fix cs:check; do
     output="$(cd "$scratch" && env -u HEAVY_SLOT_OWNER PHP_BINARY="$php" HEAVY_WEIGHT=3 sh -c "$command")"
     [[ "$output" == *'--max-processes=3'* ]] || fail "$script does not cap Pint at the heavy weight: $output"
 done
-grep -qF -- '--max-processes=' "$root/scripts/lint-changed.sh" || fail 'lint-changed.sh must cap Pint'
-grep -qF "getenv('HEAVY_SLOT_OWNER')" "$root/rector.php" || fail 'rector.php must follow the heavy slots'
-echo 'PASS: Pint and Rector workers follow the heavy slots'
+# The changed-files script, run on one new PHP file with the same Pint. The workers Rector starts are checked in
+# rector-all-heavy-guard.sh.
+cp "$root/scripts/lint-changed.sh" "$scratch/scripts/"
+printf '#!/bin/sh\n' > "$scratch/scripts/check-php-syntax.sh"
+{ printf '#!%s\n' "$(command -v "$php")"; cat "$scratch/vendor/bin/pint"; } > "$scratch/pint"
+mv "$scratch/pint" "$scratch/vendor/bin/pint"
+chmod +x "$scratch/vendor/bin/pint" "$scratch/scripts/check-php-syntax.sh"
+printf '<?php\n' > "$scratch/Changed.php"
+output="$(cd "$scratch" && while read -r variable; do unset "$variable"; done < <(git rev-parse --local-env-vars) \
+    && git init -q && git -c user.name=Test -c user.email=test@example.test -c core.hooksPath= commit -q --allow-empty -m base \
+    && env -u HEAVY_SLOT_OWNER PHP_BINARY="$php" HEAVY_WEIGHT=3 bash scripts/lint-changed.sh)"
+[[ "$output" == *'--max-processes=3'*'Changed.php'* ]] || fail "lint-changed.sh does not cap Pint at the heavy weight: $output"
+echo 'PASS: Pint workers follow the heavy slots'

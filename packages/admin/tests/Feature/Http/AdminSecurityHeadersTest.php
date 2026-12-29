@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use Capell\Core\Octane\Resettable;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Support\Livewire\Partials\DataStoreOverride;
 use Illuminate\Container\Container;
@@ -31,30 +30,22 @@ it('can disable admin hardening headers for applications that own headers at the
         ->assertHeaderMissing('X-Frame-Options');
 });
 
-it('keeps the filament livewire data store override within one operation', function (): void {
+it('keeps what Livewire stores for a component within one operation, so nothing reaches the next person', function (): void {
     $component = new class extends Component {};
     $operationSentinel = (object) [
         'user' => 'admin-1',
         'site' => 'site-1',
         'request' => 'request-1',
     ];
-    $firstDataStore = resolve(DataStore::class);
 
-    $firstDataStore->set($component, 'operation', $operationSentinel);
+    resolve(DataStore::class)->set($component, 'operation', $operationSentinel);
 
-    expect($firstDataStore)
-        ->toBeInstanceOf(DataStoreOverride::class)
-        ->and(resolve(DataStore::class))->toBe($firstDataStore)
+    // Filament's own store, which its partial rendering uses.
+    expect(resolve(DataStore::class))->toBeInstanceOf(DataStoreOverride::class)
         ->and(resolve(DataStore::class)->get($component, 'operation'))->toBe($operationSentinel);
 
     Container::getInstance()->forgetScopedInstances();
 
-    $secondDataStore = resolve(DataStore::class);
-
-    expect($secondDataStore)
-        ->toBeInstanceOf(DataStoreOverride::class)
-        ->not->toBe($firstDataStore)
-        ->and($secondDataStore->get($component, 'operation'))->toBeNull()
-        ->and(collect(app()->tagged(Resettable::TAG))->contains($firstDataStore))->toBeFalse()
-        ->and(collect(app()->tagged(Resettable::TAG))->contains($secondDataStore))->toBeFalse();
+    expect(resolve(DataStore::class))->toBeInstanceOf(DataStoreOverride::class)
+        ->and(resolve(DataStore::class)->get($component, 'operation'))->toBeNull();
 });

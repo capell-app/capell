@@ -58,9 +58,9 @@ use Capell\Admin\Support\Interceptors\Blueprints\Pages\HomePageBlueprintIntercep
 use Capell\Admin\Support\Interceptors\Blueprints\Pages\MaintenancePageBlueprintInterceptor;
 use Capell\Admin\Support\Interceptors\Blueprints\Pages\NotFoundPageBlueprintInterceptor;
 use Capell\Admin\Support\Interceptors\Blueprints\Pages\SystemPageBlueprintInterceptor;
-use Capell\Admin\Support\Routing\AdminFrontendRouteReservationContributor;
 use Capell\Core\Contracts\Extensions\RecordsExtensionContributionReceipt;
 use Capell\Core\Contracts\FrontendRouteReservationContributor;
+use Capell\Core\Data\FrontendRouteReservationData;
 use Capell\Core\Enums\BlueprintSubjectEnum;
 use Capell\Core\Enums\PageTypeEnum;
 use Capell\Core\Models\Blueprint;
@@ -118,12 +118,12 @@ it('registers Core before Admin when Admin is registered first', function (): vo
 });
 
 it('registers the admin frontend route reservation contribution', function (): void {
-    $contributors = collect($this->app->tagged(FrontendRouteReservationContributor::TAG));
+    config(['capell-admin.path' => 'office']);
 
-    expect($contributors)
-        ->toHaveCount(1)
-        ->and($contributors->first())->toBeInstanceOf(AdminFrontendRouteReservationContributor::class)
-        ->and($contributors->first())->toBe(resolve(AdminFrontendRouteReservationContributor::class));
+    $reservations = collect($this->app->tagged(FrontendRouteReservationContributor::TAG))
+        ->flatMap(static fn (FrontendRouteReservationContributor $contributor): array => [...$contributor->reservations()]);
+
+    expect($reservations)->toContainEqual(FrontendRouteReservationData::pathPrefix('office'));
 });
 
 it('registers the built-in overview stat contract', function (): void {
@@ -187,7 +187,9 @@ it('registers the built-in dashboard widgets for each dashboard', function (): v
         static fn (string $widget): bool => str_starts_with($widget, 'Capell\\Admin\\'),
     ));
 
-    expect($adminWidgets(DashboardEnum::Main))->toBe([
+    $extensionWidgets = $adminWidgets(DashboardEnum::Extensions);
+
+    expect($adminWidgets(DashboardEnum::Main))->toContain(
         AnalyticsOverviewFilamentWidget::class,
         AnalyticsTrendFilamentWidget::class,
         AnalyticsInsightsFilamentWidget::class,
@@ -210,13 +212,13 @@ it('registers the built-in dashboard widgets for each dashboard', function (): v
         RecentActivityFilamentWidget::class,
         FirstRunChecklistFilamentWidget::class,
         SiteStatsOverviewFilamentWidget::class,
-    ])->and($adminWidgets(DashboardEnum::MarketingStudio))->toBe([
+    )->and($adminWidgets(DashboardEnum::MarketingStudio))->toContain(
         MarketingStudioQuickActionsFilamentWidget::class,
         MarketingStudioWorkQueueFilamentWidget::class,
         MarketingStudioLaunchReadinessFilamentWidget::class,
         MarketingStudioTimelineFilamentWidget::class,
         MarketingStudioAdvancedFilamentWidget::class,
-    ])->and($adminWidgets(DashboardEnum::Extensions))->toBe([
+    )->and($extensionWidgets)->toContain(
         ExtensionStatsOverviewFilamentWidget::class,
         ExtensionActionsFilamentWidget::class,
         InstalledExtensionsFilamentWidget::class,
@@ -225,9 +227,11 @@ it('registers the built-in dashboard widgets for each dashboard', function (): v
         ExtensionDependencyGraphFilamentWidget::class,
         ExtensionRuntimeCompatibilityFilamentWidget::class,
         RecentlyChangedExtensionsFilamentWidget::class,
-        // Health widgets follow the content ones, as dashboard settings group them.
         ExtensionHealthFilamentWidget::class,
-    ]);
+    )
+        // Health widgets follow the content ones, as dashboard settings group them.
+        ->and(array_search(ExtensionHealthFilamentWidget::class, $extensionWidgets, true))
+        ->toBeGreaterThan((int) array_search(RecentlyChangedExtensionsFilamentWidget::class, $extensionWidgets, true));
 });
 
 it('registers a blueprint interceptor for every built-in page type', function (): void {

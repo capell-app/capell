@@ -7,9 +7,10 @@ use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
+use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Table;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
 
@@ -27,11 +28,11 @@ it('uses preloaded ancestors when formatting ancestor HTML', function (): void {
         }
     });
 
-    $method = new ReflectionMethod(PageNameColumn::class, 'getAncestorsHtml');
+    $html = PageNameColumn::make('name')->ancestorsDescription()->record($page)->getDescriptionBelow();
 
-    $html = $method->invoke(PageNameColumn::make('name'), $page);
+    assert($html instanceof Htmlable);
 
-    expect($html?->toHtml())->toBe('Parent &raquo; Section')
+    expect($html->toHtml())->toBe('Parent &raquo; Section')
         ->and($queries)->toBe(0);
 });
 
@@ -87,10 +88,11 @@ it('renders ancestor and URL descriptions from loaded page relationships', funct
         ->record($page)
         ->getDescriptionBelow();
 
-    $prefixColumn = PageNameColumn::make('name')
+    $prefixedState = PageNameColumn::make('name')
         ->ancestorsPrefix()
-        ->record($page);
-    $prefixedState = evaluatePageNameColumnProperty($prefixColumn, 'getStateUsing', $page);
+        ->table(Table::make(Mockery::mock(HasTable::class)->shouldIgnoreMissing()))
+        ->record($page)
+        ->getState();
 
     $parentDescription = PageNameColumn::make('name')
         ->withParents()
@@ -152,15 +154,3 @@ it('renders a missing-url placeholder without linking a page with no canonical u
     expect($description->toHtml())->toBe(e(__('capell-admin::table.page_health_missing_url')))
         ->not->toContain('<a');
 });
-
-function evaluatePageNameColumnProperty(PageNameColumn $column, string $property, Model $record): mixed
-{
-    $reflectionProperty = new ReflectionProperty($column, $property);
-
-    return $column->evaluate($reflectionProperty->getValue($column), [
-        'record' => $record,
-    ], [
-        Model::class => $record,
-        $record::class => $record,
-    ]);
-}

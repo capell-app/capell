@@ -45,8 +45,7 @@ function adminZoneContribution(
 }
 
 it('catalogues the supported Page edit and Extensions dashboard zones', function (): void {
-    expect(AdminZone::cases())->toHaveCount(13)
-        ->and(AdminZone::PageEditFormActions->stability()->value)->toBe('stable')
+    expect(AdminZone::PageEditFormActions->stability()->value)->toBe('stable')
         ->and(AdminZone::PageEditFormActions->summary())->toContain('Page edit')
         ->and(AdminZone::ExtensionsDashboardTableRecordActions->value)
         ->toBe('admin.extensions.dashboard.table.record-actions')

@@ -29,7 +29,7 @@ it('does not register runtime capabilities for disabled non-core manifest v3 pac
         'auth' => [HashServiceProvider::class],
     ]);
 
-    CapellCore::shouldReceive('isPackageEnabled')->once()->with('vendor/disabled-package')->andReturnFalse();
+    CapellCore::shouldReceive('isPackageEnabled')->with('vendor/disabled-package')->andReturnFalse();
 
     expect(packageV3Loader($registry)->collectProviders())
         ->toContain(AuthServiceProvider::class, CacheServiceProvider::class)
@@ -44,7 +44,7 @@ it('registers runtime admin frontend and auth capabilities for enabled manifest 
         'auth' => [HashServiceProvider::class],
     ]);
 
-    CapellCore::shouldReceive('isPackageEnabled')->once()->with('vendor/enabled-package')->andReturnTrue();
+    CapellCore::shouldReceive('isPackageEnabled')->with('vendor/enabled-package')->andReturnTrue();
 
     expect(packageV3Loader($registry)->collectProviders())
         ->toContain(
@@ -55,7 +55,7 @@ it('registers runtime admin frontend and auth capabilities for enabled manifest 
         );
 });
 
-it('registers every trusted core capability without runtime gate checks', function (): void {
+it('registers every trusted core capability even when its package counts as switched off', function (): void {
     $registry = packageLoaderV3Registry('capell-app/core', [
         'runtime' => [AuthServiceProvider::class],
         'admin' => [CacheServiceProvider::class],
@@ -63,7 +63,7 @@ it('registers every trusted core capability without runtime gate checks', functi
         'auth' => [HashServiceProvider::class],
     ]);
 
-    CapellCore::shouldReceive('isPackageEnabled')->never();
+    CapellCore::shouldReceive('isPackageEnabled')->andReturnFalse();
 
     expect(packageV3Loader($registry)->collectProviders())
         ->toContain(
@@ -82,7 +82,7 @@ it('registers all manifest-v3 capabilities selected by the cloud install process
         'admin' => [HashServiceProvider::class],
     ]);
 
-    CapellCore::shouldReceive('isPackageEnabled')->never();
+    CapellCore::shouldReceive('isPackageEnabled')->andReturnFalse();
 
     expect(packageV3Loader($registry, CloudInstallContext::forCloudPackages(['vendor/cloud-selected-package']))->collectProviders())
         ->toContain(
@@ -93,13 +93,13 @@ it('registers all manifest-v3 capabilities selected by the cloud install process
         );
 });
 
-it('does not ask the package lifecycle ledger about non-selected cloud install manifests', function (): void {
+it('leaves out the runtime capabilities of packages a cloud install did not select', function (): void {
     $registry = packageLoaderV3Registry('vendor/cloud-unselected-package', [
         'metadata' => [AuthServiceProvider::class],
         'runtime' => [FilesystemServiceProvider::class],
     ]);
 
-    CapellCore::shouldReceive('isPackageEnabled')->never();
+    CapellCore::shouldReceive('isPackageEnabled')->andReturnTrue();
 
     expect(packageV3Loader($registry, CloudInstallContext::forCloudPackages(['vendor/other-package']))->collectProviders())
         ->toBe([AuthServiceProvider::class]);
@@ -109,18 +109,12 @@ it('uses persisted lifecycle state for non-selected packages after a cloud insta
     $registry = packageLoaderV3Registry('vendor/cloud-enabled-package', [
         'runtime' => [FilesystemServiceProvider::class],
     ]);
-    $schemaState = resolve(RuntimeSchemaState::class);
-    $schemaState->forgetTable('capell_extensions');
+    resolve(RuntimeSchemaState::class)->forgetTable('capell_extensions');
 
-    /** @var Application&MockInterface $application */
-    $application = Mockery::mock(Application::class);
-    $application->shouldReceive('bound')->once()->with('db')->andReturnTrue();
-    $application->shouldReceive('make')->once()->with(RuntimeSchemaState::class)->andReturn($schemaState);
-
-    CapellCore::shouldReceive('isPackageEnabled')->once()->with('vendor/cloud-enabled-package')->andReturnTrue();
+    CapellCore::shouldReceive('isPackageEnabled')->with('vendor/cloud-enabled-package')->andReturnTrue();
 
     expect(new CapellPackageLoader(
-        $application,
+        app(),
         $registry,
         CloudInstallContext::forCloudPackages(['vendor/other-package']),
     )->collectProviders())->toBe([FilesystemServiceProvider::class]);
@@ -133,7 +127,7 @@ it('deduplicates capabilities declared for more than one request surface', funct
         'frontend' => [AuthServiceProvider::class],
     ]);
 
-    CapellCore::shouldReceive('isPackageEnabled')->once()->with('vendor/shared-package')->andReturnTrue();
+    CapellCore::shouldReceive('isPackageEnabled')->with('vendor/shared-package')->andReturnTrue();
 
     expect(packageV3Loader($registry)->collectProviders())
         ->toBe([AuthServiceProvider::class]);
@@ -151,7 +145,7 @@ it('records only the selected buckets for a shared provider in the public role',
     $application = Mockery::mock(Application::class);
     $application->shouldReceive('make')->with(InstalledRuntimeLifecycle::class)->andReturn(new InstalledRuntimeLifecycle($application));
     $application->shouldReceive('isBooted')->andReturnFalse();
-    $application->shouldReceive('register')->once()->with(AuthServiceProvider::class)->andReturnUsing(
+    $application->shouldReceive('register')->with(AuthServiceProvider::class)->andReturnUsing(
         function () use ($receipts): void {
             $receipts->recordFromContext(
                 ExtensionContributionType::Model,
@@ -162,7 +156,7 @@ it('records only the selected buckets for a shared provider in the public role',
         },
     );
 
-    CapellCore::shouldReceive('isPackageEnabled')->once()->with('vendor/shared-public-package')->andReturnTrue();
+    CapellCore::shouldReceive('isPackageEnabled')->with('vendor/shared-public-package')->andReturnTrue();
 
     new CapellPackageLoader(
         $application,
@@ -194,7 +188,7 @@ it('does not mark an admin bucket as booted for a disabled install-only context'
     $application = Mockery::mock(Application::class);
     $application->shouldReceive('make')->with(InstalledRuntimeLifecycle::class)->andReturn(new InstalledRuntimeLifecycle($application));
     $application->shouldReceive('isBooted')->andReturnFalse();
-    $application->shouldReceive('register')->once()->with(AuthServiceProvider::class)->andReturnUsing(
+    $application->shouldReceive('register')->with(AuthServiceProvider::class)->andReturnUsing(
         function () use ($receipts): void {
             $receipts->recordFromContext(
                 ExtensionContributionType::Model,
@@ -205,7 +199,7 @@ it('does not mark an admin bucket as booted for a disabled install-only context'
         },
     );
 
-    CapellCore::shouldReceive('isPackageEnabled')->once()->with('vendor/disabled-install-package')->andReturnFalse();
+    CapellCore::shouldReceive('isPackageEnabled')->with('vendor/disabled-install-package')->andReturnFalse();
 
     new CapellPackageLoader(
         $application,
@@ -230,7 +224,7 @@ it('loads only metadata runtime frontend and auth capabilities in the public rol
         'auth' => [HashServiceProvider::class],
     ]);
 
-    CapellCore::shouldReceive('isPackageEnabled')->once()->with('vendor/public-package')->andReturnTrue();
+    CapellCore::shouldReceive('isPackageEnabled')->with('vendor/public-package')->andReturnTrue();
 
     expect(packageV3Loader($registry, runtimeRole: RuntimeRole::Public)->collectProviders())
         ->toBe([
@@ -248,7 +242,7 @@ it('does not load install capabilities for disabled packages in the public role'
         'frontend' => [FilesystemServiceProvider::class],
     ]);
 
-    CapellCore::shouldReceive('isPackageEnabled')->once()->with('vendor/disabled-public-package')->andReturnFalse();
+    CapellCore::shouldReceive('isPackageEnabled')->with('vendor/disabled-public-package')->andReturnFalse();
 
     expect(packageV3Loader($registry, runtimeRole: RuntimeRole::Public)->collectProviders())
         ->toBe([AuthServiceProvider::class]);

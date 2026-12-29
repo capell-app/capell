@@ -13,5 +13,6 @@ it('builds default translations map', function (): void {
     $site = Site::factory()->withTranslations()->create();
     $result = BuildDefaultTranslationsAction::run($site->id);
 
-    expect($result)->toBeArray()->toHaveCount(1);
+    expect(collect($result)->pluck('language_id')->all())->toBe([$site->language_id])
+        ->and(collect($result)->pluck('title')->all())->toBe(['']);
 });

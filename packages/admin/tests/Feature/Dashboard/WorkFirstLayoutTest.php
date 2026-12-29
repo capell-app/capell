@@ -29,10 +29,42 @@ use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\Testing\TestAction;
+use Filament\Schemas\Components\Livewire as LivewireComponent;
 use Livewire\Livewire;
 use Sinnbeck\DomAssertions\Support\DomParser;
 
+require_once dirname(__DIR__, 5) . '/tests/Support/DomQuery.php';
+
 uses(CreatesAdminUser::class);
+
+/** @return array<string, string> the name Edit dashboard lists each widget under */
+function workFirstEditorWidgetNames(string $html): array
+{
+    $page = domXPath($html);
+    $names = [];
+
+    foreach (domElements($page, '//input[@type="checkbox"][@value]') as $box) {
+        $name = domElement($page, 'ancestor::label[1]//span[contains(@class, "fi-fo-checkbox-list-option-label")]', $box);
+        $names[domAttribute($box, 'value')] = trim(domText($name));
+    }
+
+    return $names;
+}
+
+/** The number of tick boxes Edit dashboard has for a widget in one of its groups. */
+function workFirstEditorBoxesInGroup(string $html, string $widget, string $group): int
+{
+    return domCount(domXPath($html), '//input[@type="checkbox"][@value="' . $widget . '"][@*[contains(., "selected_' . $group . '")]]');
+}
+
+/** Whether the publishing card is told that the Attention card is on the page too. */
+function workFirstPublishingSeesAttention(): bool
+{
+    $card = new CapellDashboard()->getWidgetsSchemaComponents([PublishingHealthWidget::class])[0];
+    assert($card instanceof LivewireComponent);
+
+    return $card->getData()['attentionVisible'];
+}
 
 it('saves an allowed personal order and rejects tampered widget keys', function (bool $allSites): void {
     test()->actingAsAdmin(['id' => 4007]);
@@ -121,18 +153,16 @@ it('keeps publishing blockers self-contained when attention is hidden', function
     Site::factory()->createOne();
     $user = test()->authenticatedUser();
     $store = resolve(AdminWorkspacePreferenceStore::class);
-    $dashboard = new CapellDashboard;
-    $visible = new ReflectionMethod($dashboard, 'isWorkFirstAttentionVisible');
     // Attention is not in any role's starting widgets.
-    expect($visible->invoke($dashboard))->toBeFalse();
+    expect(workFirstPublishingSeesAttention())->toBeFalse();
 
     $attention = AttentionWidget::class;
     $store->saveDashboardPreferences($user, true, [$attention], [$attention], []);
-    expect($visible->invoke($dashboard))->toBeFalse();
+    expect(workFirstPublishingSeesAttention())->toBeFalse();
     $store->saveDashboardPreferences($user, true, [$attention], [], []);
-    expect($visible->invoke($dashboard))->toBeTrue();
+    expect(workFirstPublishingSeesAttention())->toBeTrue();
     config()->set('capell-admin.dashboard.work_first.widgets', ['attention' => false]);
-    expect($visible->invoke($dashboard))->toBeFalse();
+    expect(workFirstPublishingSeesAttention())->toBeFalse();
 });
 
 it('resets the dashboard only when Reset to default is confirmed', function (): void {
@@ -173,19 +203,18 @@ it('offers configured extension metadata safely in its group without adding it b
     test()->actingAsAdmin();
     Site::factory()->createOne();
     CapellAdmin::registerDashboardFilamentWidget(WorkFirstMetadataFixtureWidget::class, DashboardEnum::Main);
-    $dashboard = new CapellDashboard;
-    $group = new ReflectionMethod($dashboard, 'dashboardWidgetGroup');
-    expect($group->invoke($dashboard, WorkFirstMetadataFixtureWidget::class))->toBe('extensions');
+    $html = Livewire::test(CapellDashboard::class)->mountAction('editWorkFirstLayout')->getMountedActionModalHtml();
+    expect(workFirstEditorBoxesInGroup($html, WorkFirstMetadataFixtureWidget::class, 'extensions'))->toBe(1);
 
     config()->set('capell-admin.dashboard.work_first.widget_metadata', [WorkFirstMetadataFixtureWidget::class => [
         'group' => 'performance', 'label' => '<img src=x>', 'description' => '<script>alert(1)</script>', 'requirements' => '<b>Provider</b>',
     ]]);
-    $dashboard = new CapellDashboard;
-    $html = Livewire::test(CapellDashboard::class)->mountAction('editWorkFirstLayout')->getMountedActionModalHtml();
+    $editor = Livewire::test(CapellDashboard::class)->mountAction('editWorkFirstLayout');
+    $html = $editor->getMountedActionModalHtml();
     expect($html)->toContain('&lt;img src=x&gt;')->toContain('&lt;script&gt;alert(1)&lt;/script&gt;')
-        ->not->toContain('<script>alert(1)');
-    $form = new ReflectionMethod($dashboard, 'layoutFormData')->invoke($dashboard);
-    expect($form['selected_performance'])->not->toContain(WorkFirstMetadataFixtureWidget::class)
+        ->not->toContain('<script>alert(1)')
+        ->and(workFirstEditorBoxesInGroup($html, WorkFirstMetadataFixtureWidget::class, 'performance'))->toBe(1);
+    expect($editor->get('mountedActions.0.data.selected_performance'))->not->toContain(WorkFirstMetadataFixtureWidget::class)
         ->not->toContain(PageViewsWidget::class)
         ->not->toContain(DashboardTrafficChart::class);
 });
@@ -207,26 +236,27 @@ it('applies class switches before visibility checks and preserves saved extensio
         ->and($store->dashboardLayout($user, true))->toBe([WorkFirstMetadataFixtureWidget::class])
         ->and($store->dashboardOptions($user, true)['sizes'][WorkFirstMetadataFixtureWidget::class])->toBe('wide');
 
-    $form = new ReflectionMethod($dashboard, 'layoutFormData')->invoke($dashboard);
-    Livewire::test(CapellDashboard::class)->callAction('editWorkFirstLayout', data: $form);
+    // Saving the editor as it opened keeps the choice for a widget that is switched off.
+    Livewire::test(CapellDashboard::class)->mountAction('editWorkFirstLayout')
+        ->callMountedAction()->assertHasNoActionErrors()->assertRedirect();
+    $user->refresh();
     expect($store->dashboardLayout($user, true))->toContain(WorkFirstMetadataFixtureWidget::class)
         ->and($store->dashboardOptions($user, true)['sizes'][WorkFirstMetadataFixtureWidget::class])->toBe('wide');
     config()->set('capell-admin.dashboard.work_first.widgets', []);
-    $restored = new CapellDashboard;
-    $state = collect(new ReflectionMethod($restored, 'layoutFormState')->invoke($restored))->keyBy('key');
-    expect($restored->getWidgets())->toContain(WorkFirstMetadataFixtureWidget::class)
-        ->and($state->get(WorkFirstMetadataFixtureWidget::class)['visible'])->toBeTrue();
+    $restored = Livewire::test(CapellDashboard::class)->mountAction('editWorkFirstLayout');
+    expect((new CapellDashboard)->getWidgets())->toContain(WorkFirstMetadataFixtureWidget::class)
+        ->and($restored->get('mountedActions.0.data.selected_extensions'))->toContain(WorkFirstMetadataFixtureWidget::class);
 });
 
 it('leaves publishing health out of a new dashboard but keeps it on offer in Edit dashboard', function (): void {
     test()->actingAsAdmin();
     Site::factory()->createOne();
-    $dashboard = new CapellDashboard;
-    $ordered = new ReflectionMethod($dashboard, 'workFirstOrderedWidgets')->invoke($dashboard, $dashboard->getWidgets());
-    $offered = new ReflectionMethod($dashboard, 'layoutWidgetKeys')->invoke($dashboard);
+    $editor = Livewire::test(CapellDashboard::class)->mountAction('editWorkFirstLayout');
+    $shown = array_column($editor->get('mountedActions.0.data.widgets'), 'key');
 
-    expect($ordered)->not->toContain(PublishingHealthWidget::class)
-        ->and($offered)->toContain(PublishingHealthWidget::class);
+    expect($shown)->toContain(PersonalDraftsWidget::class)
+        ->not->toContain(PublishingHealthWidget::class)
+        ->and(workFirstEditorWidgetNames($editor->getMountedActionModalHtml()))->toHaveKey(PublishingHealthWidget::class);
 });
 
 it('keeps Edit dashboard, the reports and package actions in one More actions menu instead of header buttons', function (): void {
@@ -262,16 +292,9 @@ it('keeps a personal dashboard order saved before the More actions menu moved Ed
     $saved = [PageViewsWidget::class, PersonalDraftsWidget::class];
     resolve(AdminWorkspacePreferenceStore::class)->saveDashboardPreferences($user, true, $saved, [], []);
 
-    $component = Livewire::test(CapellDashboard::class);
-    $dashboard = $component->instance();
-    $classes = array_map(
-        static fn (mixed $widget): string => is_string($widget) ? $widget : $widget->widget,
-        new ReflectionMethod(CapellDashboard::class, 'workFirstOrderedWidgets')->invoke($dashboard, $dashboard->getWidgets()),
-    );
-    $editor = array_column($component->mountAction('editWorkFirstLayout')->get('mountedActions.0.data')['widgets'], 'key');
+    $editor = array_column(Livewire::test(CapellDashboard::class)->mountAction('editWorkFirstLayout')->get('mountedActions.0.data')['widgets'], 'key');
 
-    expect(array_values(array_intersect($classes, $saved)))->toBe($saved)
-        ->and(array_values(array_intersect($editor, $saved)))->toBe($saved);
+    expect(array_values(array_intersect($editor, $saved)))->toBe($saved);
 });
 
 it('edits the dashboard in a Show tab and an Order tab that only lists what is ticked', function (): void {
@@ -303,14 +326,15 @@ it('edits the dashboard in a Show tab and an Order tab that only lists what is t
         ->and($kept['size'])->toBe('wide');
 
     // Only widgets that take a size get the Standard or Wide choice.
-    $dashboard = new CapellDashboard;
-    $supportsSize = new ReflectionMethod($dashboard, 'supportsDashboardSize');
-    expect($supportsSize->invoke($dashboard, PersonalDraftsWidget::class))->toBeTrue()
-        ->and($supportsSize->invoke($dashboard, DashboardRecentChangesTable::class))->toBeFalse();
+    $modal = $component->getMountedActionModalHtml();
+    $sizeable = collect($component->get('mountedActions.0.data.widgets'))
+        ->filter(fn (array $row, string $itemKey): bool => str_contains((string) $modal, 'widgets.' . $itemKey . '.size'))
+        ->pluck('key')->values()->all();
+    expect($sizeable)->toBe([RecentlyUpdatedWidget::class, PersonalDraftsWidget::class]);
 
     // Every offered widget has its own name.
-    $labels = array_values(new ReflectionMethod($dashboard, 'dashboardWidgetLabels')->invoke($dashboard));
-    expect($labels)->toBe(array_values(array_unique($labels)));
+    $labels = array_values(workFirstEditorWidgetNames($modal));
+    expect($labels)->not->toBeEmpty()->toBe(array_values(array_unique($labels)));
 
     // The group headings count what is ticked, and the Order tab only shows its empty text when nothing is.
     $html = fn (): string => $component->getMountedActionModalHtml();
@@ -338,17 +362,12 @@ it('adds the group to a widget name that another widget already uses', function 
     config()->set('capell-admin.dashboard.work_first.widget_metadata', [WorkFirstMetadataFixtureWidget::class => ['label' => 'Recent changes']]);
     CapellAdmin::registerDashboardFilamentWidget(WorkFirstMetadataFixtureWidget::class, DashboardEnum::Main);
 
-    $dashboard = new CapellDashboard;
-    $labels = new ReflectionMethod($dashboard, 'dashboardWidgetLabels')->invoke($dashboard);
+    // The editor lists both under their longer names.
+    $labels = workFirstEditorWidgetNames(Livewire::test(CapellDashboard::class)->mountAction('editWorkFirstLayout')->getMountedActionModalHtml());
 
     expect($labels[DashboardRecentChangesTable::class])->toBe('Recent changes (Content)')
         ->and($labels[WorkFirstMetadataFixtureWidget::class])->toBe('Recent changes (Extensions)')
         ->and(array_values($labels))->toBe(array_values(array_unique($labels)));
-
-    // The editor lists both under their longer names.
-    $html = Livewire::test(CapellDashboard::class)->mountAction('editWorkFirstLayout')->getMountedActionModalHtml();
-    expect($html)->toContain('Recent changes (Content)')
-        ->toContain('Recent changes (Extensions)');
 });
 
 it('adds the group to a widget name that matches the Page views widget', function (): void {
@@ -357,24 +376,18 @@ it('adds the group to a widget name that matches the Page views widget', functio
     config()->set('capell-admin.dashboard.work_first.widget_metadata', [WorkFirstMetadataFixtureWidget::class => ['label' => 'Page views']]);
     CapellAdmin::registerDashboardFilamentWidget(WorkFirstMetadataFixtureWidget::class, DashboardEnum::Main);
 
-    $dashboard = new CapellDashboard;
-    $labels = new ReflectionMethod($dashboard, 'dashboardWidgetLabels')->invoke($dashboard);
+    $labels = workFirstEditorWidgetNames(Livewire::test(CapellDashboard::class)->mountAction('editWorkFirstLayout')->getMountedActionModalHtml());
 
     expect($labels[PageViewsWidget::class])->toBe('Page views (Performance)')
         ->and($labels[WorkFirstMetadataFixtureWidget::class])->toBe('Page views (Extensions)')
         ->and(array_values($labels))->toBe(array_values(array_unique($labels)));
-
-    $html = Livewire::test(CapellDashboard::class)->mountAction('editWorkFirstLayout')->getMountedActionModalHtml();
-    expect($html)->toContain('Page views (Performance)')
-        ->toContain('Page views (Extensions)');
 });
 
 it('gives every widget on the default dashboard a readable name without a numbered fallback', function (): void {
     test()->actingAsAdmin();
     Site::factory()->createOne();
 
-    $dashboard = new CapellDashboard;
-    $labels = new ReflectionMethod($dashboard, 'dashboardWidgetLabels')->invoke($dashboard);
+    $labels = workFirstEditorWidgetNames(Livewire::test(CapellDashboard::class)->mountAction('editWorkFirstLayout')->getMountedActionModalHtml());
 
     expect($labels[DashboardTrafficChart::class] ?? null)->toBe('Page views over time')
         ->and($labels[PageViewsWidget::class] ?? null)->toBe('Page views')
@@ -389,13 +402,12 @@ it('names the traffic and top pages widgets in Edit dashboard exactly as their c
     test()->actingAsAdmin();
     Site::factory()->createOne();
 
-    $dashboard = new CapellDashboard;
-    $base = new ReflectionMethod($dashboard, 'dashboardWidgetBaseLabel');
+    $labels = workFirstEditorWidgetNames(Livewire::test(CapellDashboard::class)->mountAction('editWorkFirstLayout')->getMountedActionModalHtml());
 
-    expect($base->invoke($dashboard, DashboardTrafficChart::class))->toBe('Page views over time')
-        ->and($base->invoke($dashboard, DashboardTopPagesTable::class))->toBe('Top pages')
-        ->and($base->invoke($dashboard, DashboardTrafficChart::class))->toBe(DashboardTrafficChart::cardHeading())
-        ->and($base->invoke($dashboard, DashboardTopPagesTable::class))->toBe(DashboardTopPagesTable::cardHeading());
+    expect($labels[DashboardTrafficChart::class])->toBe('Page views over time')
+        ->toBe(DashboardTrafficChart::cardHeading())
+        ->and($labels[DashboardTopPagesTable::class])->toBe('Top pages')
+        ->toBe(DashboardTopPagesTable::cardHeading());
 });
 
 it('lists a widget that is not set up yet as disabled with its reason, so Check all skips it', function (): void {

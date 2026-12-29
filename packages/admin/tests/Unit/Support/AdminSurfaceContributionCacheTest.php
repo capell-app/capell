@@ -310,8 +310,10 @@ it('does not change the registry when no cache exists', function (): void {
     $registry = resolve(AdminSurfaceContributionRegistry::class);
     $cache = resolve(AdminSurfaceContributionCache::class);
     $registry->register(AdminSurfaceContributionData::page(DefaultPageConfigurator::class));
+    $before = $registry->all();
 
     $cache->restore();
 
-    expect($registry->all())->toHaveKey('page');
+    expect($before)->toHaveKey('page')
+        ->and($registry->all())->toEqual($before);
 });

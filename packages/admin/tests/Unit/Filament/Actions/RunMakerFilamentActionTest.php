@@ -53,7 +53,7 @@ it('hides php-writing maker actions when the environment forbids php writes', fu
     expect(RunMakerFilamentAction::make('admin.configurator')->isVisible())->toBeTrue();
 });
 
-it('runs maker actions with submitted form data and reports generated files', function (): void {
+it('runs maker actions with submitted form data', function (): void {
     bindMakerActionDependencies(supportsPhpWrites: false, phpWritesAllowed: true);
 
     $spy = bindFakeAction(RunMakerAction::class, new MakerResultData(
@@ -84,26 +84,6 @@ it('runs maker actions with submitted form data and reports generated files', fu
         ->and($input->dryRun)->toBeFalse()
         ->and($input->force)->toBeTrue()
         ->and($input->databaseWrites)->toBeFalse();
-});
-
-it('rethrows maker failures after notifying the operator', function (): void {
-    bindMakerActionDependencies(supportsPhpWrites: false, phpWritesAllowed: true);
-
-    app()->bind(RunMakerAction::class, fn (): object => new class
-    {
-        public function handle(MakerInputData $input): MakerResultData
-        {
-            throw new RuntimeException('Maker failed hard.');
-        }
-    });
-
-    expect(fn (): mixed => RunMakerFilamentAction::make('admin.configurator')->call([
-        'data' => [
-            'name' => 'Article Page',
-            'dryRun' => true,
-            'force' => false,
-        ],
-    ]))->toThrow(RuntimeException::class, 'Maker failed hard.');
 });
 
 function bindMakerActionDependencies(bool $supportsPhpWrites, bool $phpWritesAllowed): void

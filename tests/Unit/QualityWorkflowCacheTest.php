@@ -2,67 +2,62 @@
 
 declare(strict_types=1);
 
+use Capell\Tests\Support\WorkflowConditionEvaluator;
 use Symfony\Component\Yaml\Yaml;
 
-it('restores the Rector cache before running transformations', function (): void {
-    $workflow = Yaml::parseFile(dirname(__DIR__, 2) . '/.github/workflows/code-quality-and-styling.yml');
-    $steps = $workflow['jobs']['quality']['steps'];
-    $names = array_column($steps, 'name');
-    $cacheIndex = array_search('Cache Rector result cache', $names, true);
-    $checkIndex = array_search('Apply Rector transformations', $names, true);
-    $changedIndex = array_search('Apply Rector transformations on changed files', $names, true);
+/** @return list<array<string, mixed>> */
+function qualityWorkflowSteps(): array
+{
+    return Yaml::parseFile(dirname(__DIR__, 2) . '/.github/workflows/code-quality-and-styling.yml')['jobs']['quality']['steps'];
+}
 
-    expect($cacheIndex)->not->toBeFalse()
-        ->and($checkIndex)->not->toBeFalse()
-        ->and($changedIndex)->not->toBeFalse();
+/** @param  array<string, mixed>  $step */
+function qualityStepRunsOn(array $step, string $event): bool
+{
+    return new WorkflowConditionEvaluator(['github.event_name' => $event])->evaluate($step['if'] ?? 'true');
+}
 
-    $cache = $steps[$cacheIndex];
-    $phpstan = $steps[array_search('Cache PHPStan result cache', $names, true)];
-    $prefix = 'rector-${{ runner.os }}-';
-    $hash = "\${{ hashFiles('composer.lock', 'rector.php', 'packages/*/rector.php') }}";
+it('restores the Rector cache, runs Rector and refuses what it would change', function (string $event, string $command): void {
+    $steps = qualityWorkflowSteps();
+    $caches = array_filter($steps, static fn (array $step): bool => str_starts_with($step['uses'] ?? '', 'actions/cache@') && str_contains($step['with']['path'], 'var/rector'));
+    $rector = array_filter($steps, static fn (array $step): bool => in_array($step['run'] ?? '', ['scripts/rector-changed.sh', 'composer rector'], true) && qualityStepRunsOn($step, $event));
 
-    expect($cacheIndex)->toBeLessThan($checkIndex)
-        ->and($cacheIndex)->toBeLessThan($changedIndex)
-        ->and($cache['uses'])->toBe($phpstan['uses'])
-        ->and($cache['with']['path'])->toBe('var/rector')
-        ->and($cache['with']['key'])->toBe($prefix . $hash . '-${{ github.sha }}')
-        ->and(explode("\n", trim($cache['with']['restore-keys'])))->toBe([
-            $prefix . $hash . '-',
-            $prefix,
-        ])
+    expect($caches)->toHaveCount(1)
+        ->and(array_column($rector, 'run'))->toBe([$command]);
+
+    $cache = collect($caches)->sole();
+    $verdicts = array_filter($steps, static fn (array $step, int $index): bool => $index > array_key_first($rector) && ($step['run'] ?? '') === 'git diff --exit-code', ARRAY_FILTER_USE_BOTH);
+
+    expect(array_key_first($caches))->toBeLessThan(array_key_first($rector))
         ->and($cache)->not->toHaveKey('if')
-        ->and($steps[$changedIndex]['if'])->toBe("github.event_name == 'pull_request'")
-        ->and($steps[$changedIndex]['run'])->toBe('scripts/rector-changed.sh')
-        ->and($steps[$checkIndex]['if'])->toBe("github.event_name != 'pull_request'")
-        ->and($steps[$changedIndex])->not->toHaveKey('continue-on-error')
-        ->and($steps[$checkIndex])->not->toHaveKey('continue-on-error');
-});
+        ->and($cache['with']['key'])->toContain("'composer.lock'", "'rector.php'")
+        ->and($cache['with']['restore-keys'])->not->toBeEmpty()
+        ->and($verdicts)->not->toBeEmpty()
+        ->and(array_column([...$rector, ...$verdicts], 'continue-on-error'))->toBe([])
+        ->and(array_column($verdicts, 'if'))->toBe([]);
+})->with([
+    'a pull request' => ['pull_request', 'scripts/rector-changed.sh'],
+    'the merge queue' => ['merge_group', 'composer rector'],
+    'main' => ['push', 'composer rector'],
+]);
 
-it('retains the full quality commands and Rector change detection', function (): void {
-    $workflow = Yaml::parseFile(dirname(__DIR__, 2) . '/.github/workflows/code-quality-and-styling.yml');
-    $steps = $workflow['jobs']['quality']['steps'];
-    $names = array_column($steps, 'name');
-    $rectorIndex = array_search('Apply Rector transformations', $names, true);
-    $pintIndex = array_search('Run Pint check', $names, true);
+it('checks the code style of every pull request and merge group', function (string $event): void {
+    $pint = array_values(array_filter(qualityWorkflowSteps(), static fn (array $step): bool => ($step['run'] ?? '') === 'composer cs:check'));
 
-    expect($steps[$rectorIndex]['run'])->toBe('composer rector')
-        ->and($steps[$rectorIndex + 1])->toBe([
-            'name' => 'Verify Rector left no uncommitted changes',
-            'run' => 'git diff --exit-code',
-        ])
-        ->and($steps[$pintIndex]['run'])->toBe('composer cs:check');
-});
+    expect($pint)->toHaveCount(1)
+        ->and(qualityStepRunsOn($pint[0], $event))->toBeTrue()
+        ->and($pint[0])->not->toHaveKey('continue-on-error');
+})->with(['pull_request', 'merge_group']);
 
 it('keeps each PHPStan configuration in its own cached result cache directory', function (): void {
     $root = dirname(__DIR__, 2);
-    $workflow = Yaml::parseFile($root . '/.github/workflows/code-quality-and-styling.yml');
-    $steps = $workflow['jobs']['quality']['steps'];
-    $cache = $steps[array_search('Cache PHPStan result cache', array_column($steps, 'name'), true)];
+    $cached = implode("\n", array_column(array_column(qualityWorkflowSteps(), 'with'), 'path'));
     $tmpDir = static fn (string $config): ?string => preg_match('/^\s*tmpDir:\s*(\S+)/m', (string) file_get_contents($root . '/' . $config), $match) === 1 ? $match[1] : null;
 
-    expect($tmpDir('phpstan.neon'))->toBe('%currentWorkingDirectory%/var/phpstan/full')
-        ->and($tmpDir('phpstan/deprecations.neon'))->toBe('%currentWorkingDirectory%/var/phpstan/deprecations')
-        ->and(explode("\n", trim($cache['with']['path'])))->toBe(['var/phpstan/full', 'var/phpstan/deprecations']);
+    $directories = array_map(static fn (string $config): string => str_replace('%currentWorkingDirectory%/', '', (string) $tmpDir($config)), ['phpstan.neon', 'phpstan/deprecations.neon']);
+
+    expect($directories[0])->not->toBe($directories[1])
+        ->and(explode("\n", $cached))->toContain(...$directories);
 });
 
 it('saves the quality caches on main so every pull request can restore them', function (): void {
@@ -73,11 +68,11 @@ it('saves the quality caches on main so every pull request can restore them', fu
 });
 
 it('runs the advisory PHPStan deprecation pass only on main pushes', function (): void {
-    $workflow = Yaml::parseFile(dirname(__DIR__, 2) . '/.github/workflows/code-quality-and-styling.yml');
-    $steps = $workflow['jobs']['quality']['steps'];
-    $step = $steps[array_search('Run PHPStan deprecation rules', array_column($steps, 'name'), true)];
+    $passes = array_values(array_filter(qualityWorkflowSteps(), static fn (array $step): bool => ($step['run'] ?? '') === 'composer phpstan:deprecations'));
 
-    expect($step['run'])->toBe('composer phpstan:deprecations')
-        ->and($step['if'])->toBe("github.event_name == 'push'")
-        ->and($step['continue-on-error'])->toBeTrue();
+    expect($passes)->toHaveCount(1)
+        ->and(qualityStepRunsOn($passes[0], 'push'))->toBeTrue()
+        ->and(qualityStepRunsOn($passes[0], 'pull_request'))->toBeFalse()
+        ->and(qualityStepRunsOn($passes[0], 'merge_group'))->toBeFalse()
+        ->and($passes[0]['continue-on-error'])->toBeTrue();
 });

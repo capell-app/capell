@@ -14,11 +14,12 @@ use Capell\Marketplace\Models\MarketplaceInstallAttempt;
 use Capell\Marketplace\Models\MarketplaceInstance;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Capell\Tests\Support\FilamentNotificationSnapshots;
-use Filament\Support\Enums\Width;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
+
+require_once dirname(__DIR__, 5) . '/tests/Support/DomQuery.php';
 
 uses(CreatesAdminUser::class);
 
@@ -103,15 +104,17 @@ it('opens the extensions marketplace as a slide-over with modal context', functi
     $action = OpenMarketplaceAction::make(resolve(MarketplaceConnectionFormModel::class));
 
     expect($action->isModalSlideOver())->toBeTrue()
-        ->and($action->getModalWidth())->toBe(Width::ScreenExtraLarge)
         ->and($action->getModalHeading())->toBe(__('capell-marketplace::marketplace.marketplace.extensions_marketplace'))
         ->and($action->getModalDescription())->toBe(__('capell-marketplace::marketplace.explorer.description'));
 });
 
-it('renders the marketplace selection footer above card overlays', function (): void {
-    expect(view('capell-marketplace::filament.actions.open-marketplace-footer')->render())
-        ->toContain('id="capell-marketplace-browser-modal-footer"')
-        ->toContain('relative z-50 w-full');
+it('gives the marketplace selection buttons a place in the slide-over footer', function (): void {
+    $footer = domXPath(view('capell-marketplace::filament.actions.open-marketplace-footer')->render());
+    $buttons = domXPath(view('capell-marketplace::filament.livewire.marketplace-extensions-browser.review-footer')->render());
+    $target = domAttribute(domElement($buttons, '//template'), 'x-teleport');
+
+    expect($target)->toStartWith('#')
+        ->and(domCount($footer, sprintf('//*[@id="%s"]', substr($target, 1))))->toBe(1);
 });
 
 it('links marketplace configuration failures to settings', function (): void {
@@ -162,10 +165,6 @@ it('shows the installed extensions marketplace alert without manage buttons to v
         ->assertDontSee(__('capell-marketplace::marketplace.marketplace.approve_verify_button'));
 });
 
-it('keeps marketplace connection state package-owned', function (): void {
-    expect(resolve(MarketplaceConnectionFormModel::class)->connectionState())->toBe('not_connected');
-});
-
 it('does not lead account-linked setup back into local domain validation', function (): void {
     grantInstalledExtensionsPageManagementAccessForMarketplaceTest();
 
@@ -212,12 +211,18 @@ it('auto-opens marketplace from the installed extensions page after account call
 
     session()->flash('capell-marketplace.open-marketplace', true);
 
-    Livewire::test(ExtensionsPage::class)
+    // Only an element that runs by itself opens it; the page always listens for the button.
+    $opensItself = '//*[contains(@x-init, "mountAction(\'openMarketplace\')")]';
+    $page = Livewire::test(ExtensionsPage::class)
         ->assertSuccessful()
-        ->assertSeeHtml("mountAction('openMarketplace')")
-        ->assertSeeHtml("mountAction('marketplaceInstallOperations')")
         ->assertSee(__('capell-marketplace::marketplace.marketplace.extensions_marketplace'))
         ->assertDontSee(__('capell-marketplace::marketplace.marketplace.connect_account_button'));
+
+    expect(domCount(domXPath($page->html()), $opensItself))->toBe(1);
+
+    session()->forget('capell-marketplace.open-marketplace');
+
+    expect(domCount(domXPath(Livewire::test(ExtensionsPage::class)->html()), $opensItself))->toBe(0);
 });
 
 it('can mount the installed extensions marketplace action after account connection', function (): void {
@@ -274,10 +279,7 @@ it('renders the marketplace page through the same marketplace browser backend', 
     Livewire::test(MarketplacePage::class)
         ->assertSuccessful()
         ->assertSee(__('capell-marketplace::marketplace.page.heading'))
-        ->assertSee(__('capell-marketplace::marketplace.filters.loading_heading'))
-        ->assertDontSee('tracking-wide text-blue-600 uppercase', false);
-
-    expect(trans()->has('capell-marketplace::marketplace.page.eyebrow'))->toBeFalse();
+        ->assertSee(__('capell-marketplace::marketplace.filters.loading_heading'));
 });
 
 it('serves the marketplace page over the admin route', function (): void {
@@ -323,7 +325,8 @@ it('opens marketplace from an installed extensions search', function (): void {
     Livewire::test(ExtensionsPage::class)
         ->set('tableFilters.extension_filters.search', 'seo suite')
         ->mountAction(OpenMarketplaceAction::name())
-        ->assertMountedActionModalSee(__('capell-marketplace::marketplace.marketplace.extensions_marketplace'));
+        ->assertMountedActionModalSee(__('capell-marketplace::marketplace.marketplace.extensions_marketplace'))
+        ->assertMountedActionModalSee('seo suite');
 });
 
 it('opens marketplace from the installed extensions empty state action with the filter search', function (): void {
@@ -341,7 +344,8 @@ it('opens marketplace from the installed extensions empty state action with the 
     Livewire::test(ExtensionsPage::class)
         ->set('tableFilters.extension_filters.search', 'seo suite')
         ->mountTableAction(OpenMarketplaceAction::name())
-        ->assertMountedActionModalSee(__('capell-marketplace::marketplace.marketplace.extensions_marketplace'));
+        ->assertMountedActionModalSee(__('capell-marketplace::marketplace.marketplace.extensions_marketplace'))
+        ->assertMountedActionModalSee('seo suite');
 });
 
 it('redirects extension managers to the Capell account approval URL from the installed extensions alert', function (): void {

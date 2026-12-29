@@ -18,8 +18,8 @@ it('exposes cache enablement reachability and safe runtime evidence', function (
     $manifestResults = CoreCacheHealthCheck::runDiagnostics('core.cache-runtime');
     $backend = CoreCacheHealthCheck::runDiagnostics('core.cache-backend')->sole();
 
-    expect($results)->toHaveCount(2)
-        ->and($manifestResults)->toHaveCount(2)
+    expect($results->pluck('id')->all())->toContain('core.cache-enabled', 'core.cache-backend')
+        ->and($manifestResults->pluck('id')->all())->toContain('core.cache-enabled', 'core.cache-backend')
         ->and($results->every(fn (DoctorCheckResultData $result): bool => $result->passed))->toBeTrue()
         ->and($backend->id)->toBe('core.cache-backend')
         ->and($backend->evidence['backend_reachable'])->toBeTrue()

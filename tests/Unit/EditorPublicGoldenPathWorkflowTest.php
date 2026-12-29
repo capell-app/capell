@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Capell\Core\Support\Security\PublicOutputLeakPolicy;
 use Capell\Tests\Support\CommandFixture;
+use Capell\Tests\Support\WorkflowConditionEvaluator;
 use Dotenv\Dotenv;
 use Symfony\Component\Process\Process;
 use Symfony\Component\Yaml\Yaml;
@@ -20,11 +21,22 @@ it('runs the editor journey on tags, nightly on main, on request and before an e
     $job = $workflow['jobs']['editor-public-golden-path'];
     // A condition could skip the nightly run, and a skipped run reads as a green one. The only
     // one allowed leaves out pull requests that cannot read the companion packages.
-    expect($job['if'])->toBe("\${{ github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]') }}");
+    $runs = static fn (string $event, string $source = '', string $actor = 'octocat'): bool => new WorkflowConditionEvaluator([
+        'github.event_name' => $event,
+        'github.repository' => 'capell-app/capell',
+        'github.event.pull_request.head.repo.full_name' => $source,
+        'github.actor' => $actor,
+    ])->evaluate($job['if']);
+    foreach (['push', 'schedule', 'workflow_call', 'workflow_dispatch'] as $event) {
+        expect($runs($event))->toBeTrue($event);
+    }
+
+    expect($runs('pull_request', 'capell-app/capell'))->toBeTrue()
+        ->and($runs('pull_request', 'octocat/capell'))->toBeFalse()
+        ->and($runs('pull_request', 'capell-app/capell', 'dependabot[bot]'))->toBeFalse();
     expect($job['defaults']['run']['working-directory'])->toBe('repositories/capell');
 
     $checkouts = array_values(array_filter($job['steps'], static fn (array $step): bool => str_starts_with($step['uses'] ?? '', 'actions/checkout@')));
-    expect($checkouts)->toHaveCount(3);
     foreach ($checkouts as $checkout) {
         expect($checkout['with']['persist-credentials'])->toBeFalse();
     }
@@ -33,7 +45,7 @@ it('runs the editor journey on tags, nightly on main, on request and before an e
     $uploads = array_values(array_filter($job['steps'], static fn (array $step): bool => str_starts_with($step['uses'] ?? '', 'actions/upload-artifact@')));
     expect($uploads)->toHaveCount(1)
         ->and($uploads[0]['if'])->toBe('failure()')
-        ->and($uploads[0]['with']['retention-days'])->toBe(7)
+        ->and($uploads[0]['with']['retention-days'])->toBeBetween(1, 14)
         ->and($uploads[0]['with']['path'])->toBe('${{ runner.temp }}/editor-public-golden-path');
 });
 

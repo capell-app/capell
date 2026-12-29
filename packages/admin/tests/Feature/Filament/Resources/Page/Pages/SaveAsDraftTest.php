@@ -258,9 +258,7 @@ it('can save as draft via CreatePageAction modal from the edit page', function (
         ->assertHasNoFormErrors()
         ->assertNotified('Draft saved. Visitors do not see it.');
 
-    assertDatabaseHas(Page::class, [
-        'name' => $newData->name,
-    ]);
+    expect(Page::query()->where('name', $newData->name)->whereKeyNot($page->getKey())->sole()->isPending())->toBeTrue();
 
     assertDatabaseHas(Page::class, [
         'name' => $page->name,
@@ -343,8 +341,7 @@ it('saves a version without publishing when no workspace draft handler is instal
         ->flatMap(fn (Action|ActionGroup $action): array => $action instanceof ActionGroup ? array_values($action->getFlatActions()) : [$action])
         ->filter(fn (Action $action): bool => in_array($action->getName(), ['saveDraft', 'saveAsDraft'], true) && $action->isVisible());
 
-    expect($drafts)->toHaveCount(1)
-        ->and(new ReflectionMethod($component, 'getFormActions')->invoke($component))->toBe([]);
+    expect($drafts)->toHaveCount(1);
 })->with(AdminFormActionPositionEnum::cases());
 
 it('puts Save draft first behind the arrow and an extension draft action below it', function (bool $grouped): void {

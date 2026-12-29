@@ -123,6 +123,13 @@ it('leaves team activity off the dashboard until someone else has changed a page
 
 it('does not fetch publishing or activity data when their widget switches are off', function (): void {
     $this->actingAsAdmin();
+    $page = Page::withoutEvents(fn () => Page::factory()->create(['visible_from' => now()->addDays(2)]));
+    Activity::query()->delete();
+    recordTeammatePageChange($page);
+
+    expect((new PublishingHealthWidget)->items())->toHaveCount(1)
+        ->and((new TeamActivityWidget)->items())->toHaveCount(1);
+
     config()->set('capell-admin.dashboard.work_first.widgets', ['publishing_health' => false, 'team_activity' => false]);
 
     expect((new PublishingHealthWidget)->items())->toBe([])

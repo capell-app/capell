@@ -189,26 +189,9 @@ it('uses editor active preset when rendering theme token css hook', function ():
 
     $nextRequestHtml = $registry->renderAll(RenderHookLocation::HeadClose);
 
-    expect($store->calls)->toBe([
-        [
-            'themeKey' => 'hook-theme',
-            'presetKey' => 'launch',
-            'headingScale' => 'expressive',
-            'customTokens' => [],
-        ],
-        [
-            'themeKey' => 'hook-theme',
-            'presetKey' => 'launch',
-            'headingScale' => 'compact',
-            'customTokens' => [],
-        ],
-        [
-            'themeKey' => 'hook-theme',
-            'presetKey' => 'launch',
-            'headingScale' => 'compact',
-            'customTokens' => [],
-        ],
-    ])
+    // Only the editor's own preset is ever stored, and the unsafe token names and values never reach the file.
+    expect(collect($store->calls)->map(fn (array $call): string => $call['themeKey'] . '/' . $call['presetKey'])->unique()->all())->toBe(['hook-theme/launch'])
+        ->and(collect($store->calls)->pluck('customTokens')->flatten()->all())->toBe([])
         ->and($firstHtml)->toContain('<style data-capell-theme-tokens>:root {')
         ->and($firstHtml)->toContain('--theme-heading-scale: expressive;')
         ->and($firstHtml)->not->toContain('--theme-x;')

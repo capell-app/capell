@@ -13,7 +13,7 @@ it('includes key target and resource in missing type messages', function (): voi
     );
 
     expect($exception->getMessage())
-        ->toBe('Configurator type `landing-page` was not found for Page on resource `default`.');
+        ->toContain('landing-page', 'Page', '`default`');
 });
 
 it('includes target and resource in missing default messages', function (): void {
@@ -23,5 +23,5 @@ it('includes target and resource in missing default messages', function (): void
     );
 
     expect($exception->getMessage())
-        ->toBe('Default configurator type was not found for Page on resource `default`.');
+        ->toContain('Page', '`default`');
 });

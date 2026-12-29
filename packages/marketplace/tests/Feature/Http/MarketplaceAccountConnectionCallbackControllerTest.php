@@ -9,8 +9,9 @@ use Capell\Marketplace\Models\MarketplaceAccountConnectionSession;
 use Capell\Marketplace\Models\MarketplaceInstance;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Notifications\Notification;
+use Illuminate\Log\Events\MessageLogged;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Log;
 use Spatie\Permission\Models\Permission;
 
 uses(CreatesAdminUser::class);
@@ -90,12 +91,13 @@ it('does not store or log credentials echoed in a failed connection exchange', f
         'status' => MarketplaceAccountConnectionSessionStatus::Pending, 'expires_at' => now()->addMinutes(10),
     ]);
     Http::fake(['*' => Http::response(['message' => 'private_state private_verifier'], 422)]);
-    $log = Log::spy();
+    $logged = [];
+    Event::listen(MessageLogged::class, function (MessageLogged $entry) use (&$logged): void {
+        $logged[] = $entry->level . $entry->message . json_encode($entry->context, JSON_THROW_ON_ERROR);
+    });
     $this->get('/admin/marketplace/connection/callback?connection_session_id=mcs_secret&code=code&state=private_state')->assertRedirect();
     expect($session->refresh()->last_error)->toBe('remote_failure:422');
-    $log->shouldHaveReceived('warning')->withArgs(function (string $message, array $context): bool {
-        $encoded = json_encode($context, JSON_THROW_ON_ERROR);
-
-        return ! str_contains($encoded, 'private_state') && ! str_contains($encoded, 'private_verifier');
-    })->once();
+    expect(implode("\n", $logged))->toContain('warning')
+        ->not->toContain('private_state')
+        ->not->toContain('private_verifier');
 });

@@ -21,6 +21,7 @@ use Capell\Frontend\Data\Assets\RenderedFrontendResourcesData;
 use Capell\Frontend\Data\FrontendContext;
 use Capell\Frontend\Data\FrontendMediaHintData;
 use Capell\Frontend\Facades\Frontend;
+use Capell\Tests\Support\ScriptFixture;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\HtmlString;
@@ -337,13 +338,17 @@ it('restores Blaze when custom head rendering fails', function (): void {
     $blaze = resolve(BlazeManager::class);
     $blaze->enable();
 
-    Blade::shouldReceive('render')
-        ->once()
-        ->andThrow(new RuntimeException('Custom head render failed.'));
+    $views = new ScriptFixture;
+    $views->write('components/app/head/custom.blade.php', "@php throw new RuntimeException('Custom head render failed.'); @endphp");
+    View::prependNamespace('capell', $views->root);
 
-    expect(fn (): string => RenderCustomHeadAction::run('', null, null))
-        ->toThrow(RuntimeException::class, 'Custom head render failed.')
-        ->and($blaze->isEnabled())->toBeTrue();
+    try {
+        expect(fn (): string => RenderCustomHeadAction::run('', null, null))
+            ->toThrow('Custom head render failed.')
+            ->and($blaze->isEnabled())->toBeTrue();
+    } finally {
+        $views->close();
+    }
 });
 
 /** @param array<string, mixed> $params */

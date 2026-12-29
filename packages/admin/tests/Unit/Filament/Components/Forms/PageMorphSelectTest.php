@@ -15,6 +15,7 @@ use Filament\Forms\Components\Select;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Schema;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 
 uses(CreatesAdminUser::class);
@@ -76,7 +77,7 @@ it('loads page options through registered page variations and query callbacks', 
 
     expect($keyControl->getOptions())->toHaveKey($visiblePage->getKey())
         ->and($keyControl->getOptions()[$visiblePage->getKey()])->toContain('Alpha landing')
-        ->and($keyControl->getOptions()[$hiddenPage->getKey()] ?? (string) $hiddenPage->getKey())->toContain((string) $hiddenPage->getKey())
+        ->and(implode(' ', Arr::flatten($keyControl->getOptions())))->not->toContain('Hidden landing')
         ->and($keyControl->getSearchResults('Alpha'))->toHaveKey($visiblePage->getKey())
         ->and($keyControl->getSearchResults('Alpha')[$visiblePage->getKey()])->toContain('Alpha landing')
         ->and($keyControl->getSearchResults('Hidden'))->toBe([]);

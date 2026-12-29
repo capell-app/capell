@@ -72,6 +72,7 @@ it('refuses every install entry point to a view-only user before any remote or q
             'card' => (new MarketplaceExtensionsBrowser)->installMarketplaceRecordFromCard('vendor/package'),
             'review' => (new MarketplaceExtensionsBrowser)->installReviewedMarketplaceExtensions(),
             'table' => resolve(MarketplaceCatalogueTable::class)->installExtension(['slug' => 'package']),
+            'finish' => (new MarketplaceExtensionDetailPage)->finishInstall(),
             default => throw new InvalidArgumentException('Unknown install entry point.'),
         };
         test()->fail('View access must not authorise a package installation.');
@@ -81,7 +82,7 @@ it('refuses every install entry point to a view-only user before any remote or q
 
     Http::assertNothingSent();
     Queue::assertNothingPushed();
-})->with(['card', 'review', 'table']);
+})->with(['card', 'review', 'table', 'finish']);
 
 it('withdraws licence and update offers when management permission is revoked', function (): void {
     config(['capell-marketplace.marketplace.base_url' => 'https://marketplace.test/api']);

@@ -2,11 +2,15 @@
 
 declare(strict_types=1);
 
-it('keeps searchable install errors and hosting links aligned with runtime output', function (): void {
+it('links the install guide to the hosting help and gives the memory figures of the hosting page', function (): void {
     $root = dirname(__DIR__, 2);
     $installGuide = (string) file_get_contents($root . '/docs/getting-started/install.md');
     $checklist = (string) file_get_contents($root . '/docs/operations/production-checklist.md');
     $troubleshooting = (string) file_get_contents($root . '/docs/operations/troubleshooting.md');
+    $hosting = (string) file_get_contents($root . '/docs/operations/marketplace-hosting.md');
+    preg_match_all('/^\|.*\| (\d+ MB)\s*\|$/m', explode('<a id="php-memory"></a>', $hosting, 2)[1] ?? '', $limits);
+    preg_match('/^- .*marketplace-hosting\.md#php-memory.*$/m', $checklist, $advice);
+    preg_match_all('/\d+ MB/', $advice[0] ?? '', $figures);
 
     expect($troubleshooting)
         ->toContain('<a id="queue-worker"></a>')
@@ -16,13 +20,10 @@ it('keeps searchable install errors and hosting links aligned with runtime outpu
         ->toContain('../operations/troubleshooting.md#install-and-hosting')
         ->toContain('../operations/production-checklist.md#hosting-checklist')
         ->and($checklist)
-        ->toContain('128 MB is enough for the website and the admin with OPcache on')
-        ->toContain('Commands need 256 MB unless OPcache is on for them too')
-        ->toContain('A queue worker needs a PHP limit above its own `--memory`')
-        ->toContain('marketplace-hosting.md#php-memory')
         ->toContain('troubleshooting.md#queue-worker')
         ->toContain('troubleshooting.md#scheduler')
-        ->toContain('## Install-time write permissions');
+        ->and($figures[0])->not->toBeEmpty()
+        ->and(array_diff($figures[0], $limits[1]))->toBe([], 'The checklist gives a memory limit that the hosting page does not.');
 });
 
 it('keeps every section address the install guide has had, on a line that links to its new page', function (): void {

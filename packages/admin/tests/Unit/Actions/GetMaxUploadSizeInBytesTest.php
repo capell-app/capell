@@ -13,10 +13,10 @@ it('returns configured max upload size', function (): void {
     expect($bytes)->toBe(5 * 1024 * 1024);
 });
 
-it('falls back to default when missing', function (): void {
+it('falls back to the server upload limit when missing', function (): void {
     Config::set('files.max_upload_mb');
 
     $bytes = GetMaxUploadSizeInBytes::run();
 
-    expect($bytes)->toBeInt()->toBeGreaterThan(0);
+    expect($bytes)->toBe(ini_parse_quantity((string) ini_get('upload_max_filesize')));
 });

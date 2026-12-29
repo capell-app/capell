@@ -124,20 +124,17 @@ it('reads current actor and team access afresh within the request', function ():
 
     test()->actingAs($actor);
     setPermissionsTeamId($alpha->id);
-    $first = SiteAccess::current();
-    expect(SiteAccess::current())->not->toBe($first)->and($first->allowedSiteIds())->toBe([$alpha->id]);
+    expect(SiteAccess::current()->allowedSiteIds())->toBe([$alpha->id]);
 
     setPermissionsTeamId($beta->id);
-    $second = SiteAccess::current();
-    expect($second)->not->toBe($first)->and($second->allowedSiteIds())->toBe([$beta->id])
-        ->and(SiteAccess::current()->allowedSiteIds())->toBe([$beta->id]);
+    expect(SiteAccess::current()->allowedSiteIds())->toBe([$beta->id]);
     setPermissionsTeamId($alpha->id);
     expect(SiteAccess::current()->allowedSiteIds())->toBe([$alpha->id]);
     $otherActor = HasSitePermissionsTestUser::query()->create(['name' => 'Other actor', 'email' => fake()->unique()->safeEmail(), 'password' => bcrypt('password')]);
     $otherActor->assignRoleForSite($beta, $role);
 
     test()->actingAs($otherActor);
-    expect(SiteAccess::current())->not->toBe($first)->and(SiteAccess::current()->allowedSiteIds())->toBe([]);
+    expect(SiteAccess::current()->allowedSiteIds())->toBe([]);
     test()->actingAs($actor);
     expect(SiteAccess::current()->allowedSiteIds())->toBe([$alpha->id]);
     $actor->setAttribute('remember_token', null);
@@ -152,14 +149,12 @@ it('does not retain current access across request replacement in a long lived ap
     $actor->assignRoleForSite($alpha, $role);
     test()->actingAs($actor);
     setPermissionsTeamId($alpha->id);
-    $first = SiteAccess::current();
     expect(SiteAccess::current()->allowedSiteIds())->toBe([$alpha->id]);
     $request = request();
     try {
         app()->instance('request', Request::create('/next-request'));
         $actor->removeRoleForSite($alpha, $role);
-        expect(SiteAccess::current())->not->toBe($first)
-            ->and(SiteAccess::current()->allowedSiteIds())->toBe([]);
+        expect(SiteAccess::current()->allowedSiteIds())->toBe([]);
     } finally {
         app()->instance('request', $request);
     }

@@ -7,7 +7,6 @@ use Capell\Core\Contracts\Health\HostMetricsSource;
 use Capell\Core\Data\Diagnostics\HostSampleData;
 use Capell\Core\Enums\Diagnostics\HostMonitorStatus;
 use Capell\Core\Notifications\HostMonitorAlertNotification;
-use Capell\Core\Notifications\HostMonitorWebhookChannel;
 use Capell\Core\Support\HostMonitor\HostMonitorStore;
 use Capell\Core\Testing\Http\FakeHostAddressResolver;
 use Illuminate\Contracts\Debug\ExceptionHandler;
@@ -180,7 +179,7 @@ it('ignores a webhook address that is not http or https', function (): void {
     runMonitor();
 
     Notification::assertNothingSent();
-    expect(HostMonitorWebhookChannel::class)->toBeString();
+    expect(resolve(HostMonitorStore::class)->state('test-node')['status'])->toBe(HostMonitorStatus::Critical->value);
 });
 
 it('sends nothing to an http webhook address', function (): void {

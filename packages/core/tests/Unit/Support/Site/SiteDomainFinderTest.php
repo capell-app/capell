@@ -7,15 +7,14 @@ use Capell\Core\Models\SiteDomain;
 use Capell\Core\Support\Site\SiteDomainFinder;
 
 it('finds the first enabled default domain across sites', function (): void {
-    $sites = collect([
-        Site::factory()->has(SiteDomain::factory()->state(['default' => false, 'status' => true]), 'siteDomains')->create(),
-        Site::factory()->has(SiteDomain::factory()->state(['default' => true, 'status' => true]), 'siteDomains')->create(),
-    ]);
+    [$withoutDefault, $first, $second] = array_map(
+        fn (bool $default): Site => Site::factory()->has(SiteDomain::factory()->state(['default' => $default, 'status' => true]), 'siteDomains')->createOne(),
+        [false, true, true],
+    );
 
-    $found = SiteDomainFinder::firstEnabledDefault($sites);
-    $found = expectPresent($found);
+    $found = expectPresent(SiteDomainFinder::firstEnabledDefault(collect([$withoutDefault, $first, $second])));
 
-    expect($found)->not->toBeNull()
+    expect($found->site_id)->toBe($first->id)
         ->and($found->default)->toBeTrue()
         ->and($found->status)->toBeTrue();
 });

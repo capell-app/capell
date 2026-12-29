@@ -11,11 +11,10 @@ use Capell\Core\Tests\Feature\Commands\Fixtures\FakeRunInstallAction;
 use Illuminate\Cache\ArrayStore;
 use Illuminate\Cache\Repository;
 use Illuminate\Contracts\Queue\Job;
-use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Queue;
 
-it('is queued when dispatched', function (): void {
+it('is queued once for each install and tried again after a failure', function (): void {
     Queue::fake();
 
     $inputData = new InstallInputData(
@@ -29,16 +28,12 @@ it('is queued when dispatched', function (): void {
         newUser: new NewUserData('Test', 'test@example.com', 'password'),
     );
 
-    $job = new RunCapellInstallJob($inputData, 'test-uuid');
+    dispatch(new RunCapellInstallJob($inputData, 'first-install'));
+    dispatch(new RunCapellInstallJob($inputData, 'first-install'));
+    dispatch(new RunCapellInstallJob($inputData, 'second-install'));
 
-    expect($job)->toBeInstanceOf(ShouldBeUnique::class)
-        ->and($job->uniqueId())->toBe('test-uuid')
-        ->and($job->tries)->toBe(3)
-        ->and($job->backoff())->toBe([30, 60]);
-
-    dispatch($job);
-
-    Queue::assertPushed(RunCapellInstallJob::class);
+    Queue::assertPushed(RunCapellInstallJob::class, 2);
+    expect(new RunCapellInstallJob($inputData, 'first-install')->tries)->toBeGreaterThan(1);
 });
 
 it('handles a queued payload created before table changes existed', function (): void {

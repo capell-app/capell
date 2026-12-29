@@ -5,7 +5,6 @@ declare(strict_types=1);
 use Capell\Core\Actions\Diagnostics\ResolveCapellInstallationStateAction;
 use Capell\Core\Enums\Diagnostics\CapellInstallationState;
 use Capell\Core\Enums\ExtensionStatusEnum;
-use Capell\Core\Support\Diagnostics\CapellRuntimeSchemaContract;
 
 it('resolves the installation-state schema matrix', function (
     array $tables,
@@ -40,16 +39,8 @@ it('resolves the installation-state schema matrix', function (
         'missing stored events' => [array_values(array_diff($required, ['stored_events'])), true, ExtensionStatusEnum::Enabled, CapellInstallationState::Partial],
         'missing snapshots' => [array_values(array_diff($required, ['snapshots'])), true, ExtensionStatusEnum::Enabled, CapellInstallationState::Partial],
         'missing workflow state' => [array_values(array_diff($required, ['page_workflow_states'])), true, ExtensionStatusEnum::Enabled, CapellInstallationState::Partial],
+        'missing page revisions' => [array_values(array_diff($required, ['page_revisions'])), true, ExtensionStatusEnum::Enabled, CapellInstallationState::Partial],
         'complete enabled install' => [$required, true, ExtensionStatusEnum::Enabled, CapellInstallationState::Installed],
         'complete disabled install remains installed' => [$required, true, ExtensionStatusEnum::Disabled, CapellInstallationState::Installed],
     ];
-});
-
-it('keeps the required schema catalog grouped and complete', function (): void {
-    $contract = resolve(CapellRuntimeSchemaContract::class);
-
-    expect($contract->footprintAnchors())->toContain('sites', 'capell_extensions')
-        ->and($contract->themeAndLayoutTables())->toBe(['themes', 'layouts'])
-        ->and($contract->eventSourcingTables())->toBe(['stored_events', 'snapshots'])
-        ->and($contract->requiredTables())->toContain('page_workflow_states', 'page_revisions');
 });

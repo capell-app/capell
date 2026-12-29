@@ -6,6 +6,8 @@ use Capell\Admin\Data\Extensions\ExtensionRemovalRequestData;
 use Capell\Core\Actions\Extensions\VerifyInstalledExtensionAction;
 use Capell\Core\Actions\RemovePackageAction;
 use Capell\Core\Actions\UninstallPackageAction;
+use Capell\Core\Data\Extensions\ExtensionVerificationIssueData;
+use Capell\Core\Data\Extensions\ExtensionVerificationReportData;
 use Capell\Core\Enums\ExtensionStatusEnum;
 use Capell\Core\Enums\PackageTypeEnum;
 use Capell\Core\Events\PackageUninstalled;
@@ -38,6 +40,7 @@ use Capell\Marketplace\Tests\Support\UninstallRecordingAuthorizer;
 use Capell\Marketplace\Tests\Support\UninstallRecordingPublisher;
 use Capell\Marketplace\Tests\Support\UninstallRecordingRemover;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Carbon\CarbonImmutable;
 use Filament\Notifications\BroadcastNotification;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\Event;
@@ -292,41 +295,21 @@ it('deletes extension-owned data when the lifecycle was already uninstalled', fu
         ->and($removals)->toBe([UNINSTALL_PACKAGE_NAME . '|gated']);
 });
 
-it('gates the queued Composer removal on server-side tooling exactly as the in-request path did', function (): void {
-    Notification::fake();
-    test()->createUserWithRole('super_admin');
-    registerRemovablePackage();
-    idleComposerRunner();
-    $removals = [];
-    fakeSuccessfulPackageRemoval($removals);
-
-    runUninstallJob(uninstallAttempt(deletePackage: true));
-
-    expect($removals)->toBe([UNINSTALL_PACKAGE_NAME . '|gated']);
-});
-
 it('deletes extension-owned data only when the operator asked for it', function (bool $deleteData): void {
     Notification::fake();
     test()->createUserWithRole('super_admin');
-    registerRemovablePackage();
+    registerRemovablePackage(JobUninstallDataDeleter::class);
     idleComposerRunner();
     $removals = [];
     fakeSuccessfulPackageRemoval($removals);
 
-    $observed = [];
-    UninstallPackageAction::mock()
-        ->shouldReceive('handle')
-        ->andReturnUsing(function ($package, bool $delete = false, bool $deleteDataArgument = false, bool $requiresServerSideTooling = false) use (&$observed): void {
-            unset($requiresServerSideTooling);
-            $observed[] = ['delete' => $delete, 'delete_data' => $deleteDataArgument];
-            CapellCore::markPackageUninstalled($package->name);
-        });
+    $attempt = uninstallAttempt(deleteData: $deleteData);
+    runUninstallJob($attempt);
 
-    runUninstallJob(uninstallAttempt(deleteData: $deleteData));
-
-    // delete is always false: the Composer removal is a stage of this job, not
-    // something the core action runs inline outside the snapshot and budget.
-    expect($observed)->toBe([['delete' => false, 'delete_data' => $deleteData]]);
+    // Deleting the data does not delete the package files: that is a choice of its own.
+    expect($attempt->refresh()->status)->toBe(MarketplaceInstallIntentStatus::Succeeded)
+        ->and(JobUninstallDataDeleter::$deletedPackages)->toBe($deleteData ? [UNINSTALL_PACKAGE_NAME] : [])
+        ->and($removals)->toBe([]);
 })->with([
     'keeps the data' => [false],
     'deletes the data' => [true],
@@ -793,8 +776,12 @@ it('reports uninstall progress against its own stage sequence', function (): voi
         ->and($attempt->progress_current)->toBe(5);
 });
 
-it('does not verify a package during uninstall', function (): void {
-    VerifyInstalledExtensionAction::shouldRun()->never();
+it('uninstalls a package whose files no longer pass verification', function (): void {
+    VerifyInstalledExtensionAction::shouldRun()->zeroOrMoreTimes()->andReturnUsing(
+        static fn (string $composerName): ExtensionVerificationReportData => new ExtensionVerificationReportData($composerName, null, null, null, false, [
+            new ExtensionVerificationIssueData(ExtensionVerificationIssueData::CHECKSUM_MISMATCH, 'The files differ.', 'Reinstall it.'),
+        ], [], CarbonImmutable::now()),
+    );
     registerRemovablePackage();
     $attempt = uninstallAttempt();
     idleComposerRunner();
@@ -1035,6 +1022,7 @@ it('keeps successful local uninstall and a manual warning when provider consumpt
         ->and(data_get($attempt->deployment, 'fallback'))->toBe('manual_requirement_removal')
         ->and($attempt->toJson())->not->toContain('opaque-authorisation-lookup');
     $logger->shouldHaveReceived('warning')
-        ->with('capell-marketplace: deployment requirement removal failed', ['composer_names' => [UNINSTALL_PACKAGE_NAME]])
+        ->withArgs(static fn (string $message, array $context): bool => ($context['composer_names'] ?? null) === [UNINSTALL_PACKAGE_NAME]
+            && ! str_contains($message . json_encode($context, JSON_THROW_ON_ERROR), 'opaque-authorisation-lookup'))
         ->once();
 });

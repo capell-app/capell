@@ -5,7 +5,6 @@ declare(strict_types=1);
 use Capell\Admin\Filament\Actions\CreateAction;
 use Capell\Admin\Filament\Components\Tables\Actions\ReplicateAction;
 use Capell\Admin\Filament\Resources\Layouts\Pages\ListLayouts;
-use Capell\Admin\Filament\Resources\Layouts\Tables\LayoutsTable;
 use Capell\Admin\Filament\Resources\Sites\SiteResource;
 use Capell\Admin\Support\Layouts\LayoutCardData;
 use Capell\Admin\Tests\Support\ScopedAdminUser;
@@ -210,16 +209,11 @@ it('groups related site and theme editing actions for layouts', function (): voi
         ->mountTableAction('edit-theme', $layout)
         ->assertMountedActionModalSee($theme->name);
 
-    $recordActions = $component->instance()->getTable()->getRecordActions();
+    $menu = collect($component->instance()->getTable()->getRecordActions())->whereInstanceOf(ActionGroup::class)->sole();
 
-    expect($recordActions[0]->getName())->toBe('restore')
-        ->and($recordActions[1]->getName())->toBe('edit')
-        ->and($recordActions[2])->toBeInstanceOf(ActionGroup::class);
-
-    assert($recordActions[2] instanceof ActionGroup);
-
-    expect(array_keys($recordActions[2]->getFlatActions()))
-        ->toContain('edit-site', 'edit-theme');
+    expect(array_keys($menu->getFlatActions()))
+        ->toContain('edit-site', 'edit-theme')
+        ->not->toContain('edit');
 });
 
 it('saves the theme opened from a layout row, and leaves the layout alone', function (): void {
@@ -288,13 +282,13 @@ it('page counts only include assigned sites for non-global users', function (): 
 
     test()->actingAs(ScopedAdminUser::make(collect([$assignedSite->getKey()])));
 
-    $method = new ReflectionMethod(LayoutsTable::class, 'getTableQueryModifier');
+    $listed = Livewire::test(ListLayouts::class)
+        ->assertCanSeeTableRecords([$layout])
+        ->instance()
+        ->getTableRecords()
+        ->firstWhere('id', $layout->getKey());
 
-    $layoutWithCount = $method->invoke(null, Layout::query())
-        ->whereKey($layout->getKey())
-        ->firstOrFail();
-
-    expect((int) $layoutWithCount->pages_count)->toBe(2);
+    expect((int) $listed?->pages_count)->toBe(2);
 });
 
 it('asks for the name of a new layout first, in a box named after its button', function (): void {

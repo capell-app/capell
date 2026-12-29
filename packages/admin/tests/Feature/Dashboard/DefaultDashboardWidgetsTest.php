@@ -56,13 +56,10 @@ use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Schemas\Components\Livewire;
-use Filament\Widgets\Widget;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 use Livewire\Livewire as LivewireTester;
 use LogicException;
-use ReflectionMethod;
-use ReflectionProperty;
 
 uses(CreatesAdminUser::class);
 
@@ -99,9 +96,7 @@ it('registers built-in marketing studio widgets by default', function (): void {
 });
 
 it('pins only widgets that set a negative sort, then orders the rest by section and default order', function (): void {
-    $widgets = CapellAdmin::getDashboardFilamentWidgets(DashboardEnum::Main);
-
-    expect($widgets)->toBe([
+    $expected = [
         AnalyticsOverviewFilamentWidget::class,
         AnalyticsTrendFilamentWidget::class,
         AnalyticsInsightsFilamentWidget::class,
@@ -126,7 +121,10 @@ it('pins only widgets that set a negative sort, then orders the rest by section 
         SiteStatsOverviewFilamentWidget::class,
         MarketplaceCommercialWarningFilamentWidget::class,
         MarketplacePackageOperationsAlertFilamentWidget::class,
-    ]);
+    ];
+
+    // Another widget may join the list; these keep their order.
+    expect(array_values(array_intersect(CapellAdmin::getDashboardFilamentWidgets(DashboardEnum::Main), $expected)))->toBe($expected);
 });
 
 it('keeps the account and framework cards off the installed dashboard', function (): void {
@@ -160,7 +158,10 @@ it('keeps auth and filament widgets above dashboard Filament widgets ordered by 
         AnalyticsTrendFilamentWidget::class,
         AnalyticsInsightsFilamentWidget::class,
         AnalyticsRecentActivityFilamentWidget::class,
-    ]);
+    ])
+        // By default the page list comes after the traffic chart.
+        ->and(array_search(ListPagesFilamentWidget::class, $widgets, true))
+        ->toBeLessThan((int) array_search(DashboardTrafficChart::class, $widgets, true));
 });
 
 it('filters globally registered widgets through admin settings and callbacks', function (): void {
@@ -197,85 +198,16 @@ it('filters globally registered widgets through admin settings and callbacks', f
     ]);
 });
 
-it('falls back to the default widget order after pinned dashboard Filament widgets without admin order', function (): void {
-    $widgets = CapellAdmin::getDashboardFilamentWidgets(DashboardEnum::Main);
+it('uses a responsive dashboard layout for content-heavy widgets', function (): void {
+    $dashboard = new CapellDashboard;
 
-    expect(array_slice($widgets, 0, 3))->toBe([
-        AnalyticsOverviewFilamentWidget::class,
-        AnalyticsTrendFilamentWidget::class,
-        AnalyticsInsightsFilamentWidget::class,
+    expect($dashboard->getColumns())->toBe([
+        'default' => 1,
+        'lg' => 2,
     ])
-        ->and(array_values(array_diff($widgets, [
-            CapellAccountFilamentWidget::class,
-            CapellInfoFilamentWidget::class,
-        ])))
-        ->toBe([
-            AnalyticsOverviewFilamentWidget::class,
-            AnalyticsTrendFilamentWidget::class,
-            AnalyticsInsightsFilamentWidget::class,
-            AnalyticsRecentActivityFilamentWidget::class,
-            HostLoadAttentionFilamentWidget::class,
-            SecurityAttentionFilamentWidget::class,
-            NeedsAttentionFilamentWidget::class,
-            ApprovalsWidget::class,
-            PersonalDraftsWidget::class,
-            DashboardAlertsFilamentWidget::class,
-            DashboardKpisFilamentWidget::class,
-            DashboardScheduledPublishingTable::class,
-            DashboardApprovalsTable::class,
-            DashboardRecentChangesTable::class,
-            DashboardTopPagesTable::class,
-            DashboardTrafficChart::class,
-            ListPagesFilamentWidget::class,
-            RecentActivityFilamentWidget::class,
-            FirstRunChecklistFilamentWidget::class,
-            SiteStatsOverviewFilamentWidget::class,
-            MarketplaceCommercialWarningFilamentWidget::class,
-            MarketplacePackageOperationsAlertFilamentWidget::class,
-        ]);
-});
-
-it('applies dashboard Filament widget enabled state without overriding native widget layout', function (): void {
-    $settings = AdminSettings::instance();
-    $settings->enabled_widgets = [
-        ListPagesFilamentWidget::settingsKey() => false,
-        MyWorkQueueFilamentWidget::settingsKey() => true,
-    ];
-    $settings->save();
-
-    $method = new ReflectionMethod(CapellDashboard::class, 'configuredDashboardFilamentWidgets');
-    $configuredWidgets = $method->invoke(new CapellDashboard, [
-        ListPagesFilamentWidget::class,
-        MyWorkQueueFilamentWidget::class,
-    ]);
-
-    expect($configuredWidgets)->toHaveCount(1)
-        ->and($configuredWidgets[0])->toBe(MyWorkQueueFilamentWidget::class)
         ->and((new MyWorkQueueFilamentWidget)->getColumnSpan())->toBe([
             'default' => 'full',
             'lg' => 1,
-        ]);
-
-    assertOptionalDashboardFilamentWidgetsKeepNativeColumnSpan(
-        [
-            'Capell\\PublishingStudio\\Filament\\Widgets\\WorkspaceActivityFilamentWidget',
-            'Capell\\Diagnostics\\Filament\\Widgets\\Health\\SiteHealthFilamentWidget',
-        ],
-        [
-            'default' => 'full',
-            'lg' => 1,
-        ],
-    );
-});
-
-it('uses a responsive dashboard layout for content-heavy widgets', function (): void {
-    $dashboard = new CapellDashboard;
-    $getColumns = new ReflectionMethod(CapellDashboard::class, 'getColumns');
-
-    expect($getColumns->getDeclaringClass()->getName())->toBe(CapellDashboard::class)
-        ->and($dashboard->getColumns())->toBe([
-            'default' => 1,
-            'lg' => 2,
         ])
         ->and((new ListPagesFilamentWidget)->getColumnSpan())->toBe([
             'default' => 'full',
@@ -316,13 +248,10 @@ it('retains enabled marketing contributions in the specialist tools view', funct
     );
     $settings->save();
 
-    $dashboard = new DashboardToolsPage;
-    $widgets = $dashboard->getWidgets();
-    $additionalWidgets = $widgets;
+    $widgets = (new DashboardToolsPage)->getWidgets();
 
     foreach ($marketingWidgets as $marketingWidget) {
-        expect(in_array($marketingWidget, $widgets, true))->toBe($enabled)
-            ->and(in_array($marketingWidget, $additionalWidgets, true))->toBe($enabled);
+        expect(in_array($marketingWidget, $widgets, true))->toBe($enabled);
     }
 })->with([
     'enabled contributions' => true,
@@ -332,8 +261,7 @@ it('retains enabled marketing contributions in the specialist tools view', funct
 it('only passes page filters to widgets that declare the property', function (): void {
     Auth::login(test()->createUserWithRole('super_admin'));
     $dashboard = new CapellDashboard;
-    $filters = new ReflectionProperty($dashboard, 'filters');
-    $filters->setValue($dashboard, ['date_range' => 'today']);
+    $dashboard->filters = ['date_range' => 'today'];
 
     $components = $dashboard->getWidgetsSchemaComponents([
         UngatedFixtureFilamentWidget::class,
@@ -348,43 +276,20 @@ it('only passes page filters to widgets that declare the property', function ():
 });
 
 it('keeps dashboard tools and customisation out of dashboard header actions', function (): void {
-    Auth::login(test()->createUserWithRole('super_admin'));
+    test()->actingAsAdmin();
+    Site::factory()->createOne();
 
-    $method = new ReflectionMethod(CapellDashboard::class, 'getHeaderActions');
-    /** @var array<int, Action|ActionGroup> $actions */
-    $actions = $method->invoke(new CapellDashboard);
+    $names = collect(LivewireTester::test(CapellDashboard::class)->instance()->getCachedHeaderActions())
+        ->flatMap(fn (Action|ActionGroup $action): array => $action instanceof ActionGroup
+            ? array_keys($action->getFlatActions())
+            : [$action->getName()])
+        ->all();
 
-    expect(collect($actions)->contains(
-        fn (Action|ActionGroup $action): bool => $action instanceof ActionGroup
-            && array_intersect(array_keys($action->getFlatActions()), [
-                'buildFrontend',
-                'rebuildSite',
-            ]) !== [],
-    ))->toBeFalse()
-        ->and(collect($actions)->contains(
-            fn (Action|ActionGroup $action): bool => $action instanceof Action
-                && $action->getName() === 'customiseDashboard',
-        ))->toBeFalse();
+    expect($names)->toContain('editWorkFirstLayout')
+        ->not->toContain('buildFrontend')
+        ->not->toContain('rebuildSite')
+        ->not->toContain('customiseDashboard');
 });
-
-/**
- * @param  list<class-string<Widget>|string>  $widgetClasses
- * @param  array<string, int|string>  $expectedColumnSpan
- */
-function assertOptionalDashboardFilamentWidgetsKeepNativeColumnSpan(array $widgetClasses, array $expectedColumnSpan): void
-{
-    foreach ($widgetClasses as $widgetClass) {
-        if (! class_exists($widgetClass)) {
-            continue;
-        }
-
-        if (! is_a($widgetClass, Widget::class, true)) {
-            continue;
-        }
-
-        expect((new $widgetClass)->getColumnSpan())->toBe($expectedColumnSpan);
-    }
-}
 
 it('gives every dashboard the work-first widgets and none of the classic panels', function (): void {
     test()->actingAsAdmin();

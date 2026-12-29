@@ -110,7 +110,7 @@ it('maps manifest v3 metadata into package data without provider registration', 
         ->and($package->effectiveMarketplaceStatus)->toBeNull();
 });
 
-it('returns contributions from the precomputed contract registry indexes', function (): void {
+it('returns contributions by type, package, surface and class', function (): void {
     $registry = new CapellPackageRegistry;
     $registry->fill([
         'vendor/editorial-tools' => contractRegistryManifest(
@@ -166,10 +166,6 @@ it('returns contributions from the precomputed contract registry indexes', funct
         ->and(collect($registry->contributionsForSurface('frontend'))->pluck('class')->all())->toContain('Vendor\\EditorialTools\\Widgets\\ArticleCard')
         ->and($registry->contributionForClass('Vendor\\EditorialTools\\Routes\\PreviewRoutes')?->type)->toBe(ExtensionContributionType::Route)
         ->and($registry->contributionForClass('Vendor\\Missing\\MissingWidget'))->toBeNull();
-
-    $reflection = new ReflectionProperty($registry, 'contractRegistry');
-
-    expect($reflection->getValue($registry))->toHaveKeys(['byType', 'byPackage', 'bySurface', 'byClass']);
 });
 
 it('synchronizes discovered manifests without dropping provider-only runtime packages', function (): void {
@@ -193,7 +189,7 @@ it('synchronizes discovered manifests without dropping provider-only runtime pac
         ->and($registry->hasPackage('vendor/provider-only'))->toBeTrue();
 });
 
-it('has typed contribution contracts for every manifest runtime contribution surface', function (): void {
+it('keeps the typed contribution contracts that packages implement', function (): void {
     $contracts = [
         RegistersExtensionFilamentWidget::class,
         RegistersExtensionSection::class,

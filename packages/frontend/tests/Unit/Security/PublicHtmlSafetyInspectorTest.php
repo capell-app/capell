@@ -10,6 +10,8 @@ it('consumes the core public output leak policy', function (): void {
     $policy = new PublicOutputLeakPolicy;
     $inspector = new PublicHtmlSafetyInspector($policy);
 
+    expect($policy->authoringAttributes())->not->toBeEmpty();
+
     foreach ($policy->authoringAttributes() as $attribute) {
         expect($inspector->containsAuthoringSurface(sprintf('<div %s="value"></div>', $attribute)))->toBeTrue();
     }

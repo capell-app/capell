@@ -75,8 +75,7 @@ it('can log public blade rendering queries without blocking the response', funct
 
     Log::shouldReceive('warning')
         ->once()
-        ->withArgs(fn (string $message, array $context): bool => $message === 'capell-frontend: public Blade rendering executed database queries'
-            && count($context['queries'] ?? []) === 1);
+        ->withArgs(fn (string $message, array $context): bool => count($context['queries'] ?? []) === 1);
 
     $result = resolve(PublicViewQueryGuard::class)->guard(
         new FrontendRenderContextData(null, null, null, null, null),
@@ -120,7 +119,7 @@ it('isolates query capture between application scopes without registering more l
         ->withArgs(function (string $message, array $context) use (&$reports): bool {
             $reports[] = $context;
 
-            return $message === 'capell-frontend: public Blade rendering executed database queries';
+            return isset($context['queries']);
         });
 
     $firstPage = (new Page)->setAttribute('id', 101);
@@ -151,7 +150,6 @@ it('isolates query capture between application scopes without registering more l
     expect($firstResult)->toBe('operation_a')
         ->and($noQueryResult)->toBe('operation_b_without_query')
         ->and($secondResult)->toBe('operation_b')
-        ->and($secondGuard)->not->toBe($firstGuard)
         ->and($reports)->toHaveCount(2)
         ->and($reports[0]['queries'])->toHaveCount(1)
         ->and($reports[0]['queries'][0]['sql_shape'])->toContain('operation_a')
@@ -216,7 +214,7 @@ it('resolves the query guard from the current container when a query is dispatch
         ->withArgs(function (string $message, array $context) use (&$reports): bool {
             $reports[] = $context;
 
-            return $message === 'capell-frontend: public Blade rendering executed database queries';
+            return isset($context['queries']);
         });
 
     $baseResult = $baseGuard->guard(

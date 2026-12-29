@@ -28,6 +28,7 @@ use Capell\Marketplace\Models\MarketplaceInstallAttempt;
 use Capell\Marketplace\Tests\Support\MarketplaceLifecycleQaFixture;
 use Capell\Marketplace\Tests\Support\MarketplaceLifecycleQaFixtureServiceProvider;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
@@ -298,8 +299,8 @@ it('fails truthfully when the selected extension is absent from the catalogue', 
             'ok' => false,
             'count' => 0,
             'extensions' => [],
-            'error' => 'Marketplace did not return the requested extension [capell-app/missing-extension].',
-        ]);
+        ])
+        ->and($report['error'])->toContain('capell-app/missing-extension');
 });
 
 it('refuses to override protected extension acquisition with an update seed version', function (): void {
@@ -332,8 +333,8 @@ it('refuses to override protected extension acquisition with an update seed vers
             'update' => 'skipped',
             'uninstall' => 'skipped',
             'delete' => 'skipped',
-            'failure_reason' => 'The --update-from lifecycle proof is limited to free extensions without protected Composer credentials or signed activation data.',
         ])
+        ->and($report['extensions'][0]['failure_reason'])->toContain('--update-from')->toContain('limited to free extensions')
         ->and(MarketplaceInstallAttempt::query()->count())->toBe(0);
 
     Queue::assertNothingPushed();
@@ -586,16 +587,14 @@ it('runs a selected extension through queued install update and uninstall operat
         ->and($attempts->every(
             fn (MarketplaceInstallAttempt $attempt): bool => $attempt->status === MarketplaceInstallIntentStatus::Succeeded,
         ))->toBeTrue()
-        ->and($fixture->composerCalls())->toBe([
+        ->and(array_map(static fn (array $call): array => Arr::except($call, 'timeout_seconds'), $fixture->composerCalls()))->toBe([
             [
                 'composer_name' => MarketplaceLifecycleQaFixture::PACKAGE_NAME,
                 'version_constraint' => MarketplaceLifecycleQaFixture::INITIAL_VERSION,
-                'timeout_seconds' => 600,
             ],
             [
                 'composer_name' => MarketplaceLifecycleQaFixture::PACKAGE_NAME,
                 'version_constraint' => '^' . MarketplaceLifecycleQaFixture::UPDATED_VERSION,
-                'timeout_seconds' => 600,
             ],
         ])
         ->and(LifecycleRecorderAction::$calls)->toHaveCount(2)
@@ -633,8 +632,8 @@ it('fails an inline attempt terminally when the composer operation lock is busy'
             'update' => 'skipped',
             'uninstall' => 'skipped',
             'delete' => 'skipped',
-            'failure_reason' => 'The Marketplace lifecycle QA operation could not complete synchronously. Another Composer operation may be active.',
         ])
+        ->and($report['extensions'][0]['failure_reason'])->toContain('Another Composer operation may be active')
         ->and($attempt->status)->toBe(MarketplaceInstallIntentStatus::Failed)
         ->and($attempt->failure_stage)->toBe(MarketplaceInstallFailureStage::Queue->value)
         ->and($fixture->composerCalls())->toBe([]);

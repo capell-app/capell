@@ -2,38 +2,34 @@
 
 declare(strict_types=1);
 
-use Capell\Core\Enums\CacheEnum;
 use Capell\Core\Models\Language;
 use Capell\Core\Support\Cache\CapellCacheManager;
-use Illuminate\Support\Facades\Cache;
+use Capell\Core\Support\CapellCoreHelper;
 
-it('flushes language-related caches on save/delete/restore', function (): void {
-    $lang = Language::factory()->createOne();
+it('answers again which languages there are once one is saved, deleted or restored', function (): void {
+    $language = Language::factory()->createOne(['code' => 'aa', 'default' => true]);
+    $answers = static fn (): array => [CapellCoreHelper::hasDefaultLanguage(), CapellCoreHelper::getLanguageCodesByIds([$language->id])];
 
-    // Prime keys
-    Cache::driver('array')->forever(CacheEnum::HasDefaultLanguage->value, true);
-    $codesKey = 'language-codes-by-ids-' . hash('sha256', json_encode([$lang->id]));
-    Cache::driver('array')->forever($codesKey, ['en']);
+    expect($answers())->toBe([true, ['aa']]);
 
-    $lang->name = 'Updated';
-    $lang->save();
+    $language->update(['code' => 'ab']);
+    expect($answers())->toBe([true, ['ab']]);
 
-    $registry = Cache::driver('array')->get('capell-core-cache-keys', []);
-    expect($registry)->not()->toContain(CacheEnum::HasDefaultLanguage->value);
+    $language->delete();
+    expect($answers())->toBe([false, []]);
 
-    $lang->delete();
-    $registryAfter = Cache::driver('array')->get('capell-core-cache-keys', []);
-    expect($registryAfter)->not()->toContain(CacheEnum::HasDefaultLanguage->value);
+    $language->restore();
+    expect($answers())->toBe([true, ['ab']]);
 });
 
 it('invalidates the persisted locale list when a language changes', function (): void {
-    $first = Language::factory()->createOne(['code' => 'cache-a', 'order' => 100]);
+    $first = Language::factory()->createOne(['code' => 'aa', 'order' => 100]);
 
     expect(Language::getLanguageLocales())->toContain($first->code);
 
     resolve(CapellCacheManager::class)->flushLocalCache();
 
-    $second = Language::factory()->createOne(['code' => 'cache-b', 'order' => 101]);
+    $second = Language::factory()->createOne(['code' => 'ab', 'order' => 101]);
 
     resolve(CapellCacheManager::class)->flushLocalCache();
 

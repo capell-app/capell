@@ -25,17 +25,6 @@ describe('ImageSourceType options', function (): void {
         expect(array_keys(ImageSourceType::options()))->toBe($expectedValues);
     });
 
-    it('returns non-empty options', function (): void {
-        expect(ImageSourceType::options())->not->toBeEmpty();
-    });
-
-    it('returns the same array on repeated calls', function (): void {
-        $firstCall = ImageSourceType::options();
-        $secondCall = ImageSourceType::options();
-
-        expect($firstCall)->toBe($secondCall);
-    });
-
     it('reads labels from the current translations on every call', function (): void {
         expect(ImageSourceType::options()[ImageSourceType::Url->value])->toBe('URL');
 

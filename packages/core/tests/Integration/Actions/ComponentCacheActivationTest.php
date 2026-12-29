@@ -3,13 +3,12 @@
 declare(strict_types=1);
 
 use Capell\Core\Actions\EnablePackageAction;
-use Capell\Core\Actions\Install\RunDeclaredPackageMigrationsAction;
 use Capell\Core\Actions\InstallPackageAction;
-use Capell\Core\Actions\RuntimeRefresh\PreparePackageRuntimeReloadAction;
 use Capell\Core\Actions\RuntimeRefresh\RefreshInstalledPackageRuntimeAction;
 use Capell\Core\Events\PackageInstalled;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Support\Components\ComponentRegistry;
+use Capell\Core\Tests\Support\Fixtures\Autoload\LifecycleRecorderAction;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
@@ -84,45 +83,25 @@ it('completes activation when persisted component caches are absent', function (
 })->with(['install', 'enable', 'refresh']);
 
 it('finishes a failed activation on retry without repeating the install lifecycle', function (): void {
-    Event::fake([PackageInstalled::class]);
+    LifecycleRecorderAction::reset();
     $package = CapellCore::getPackage('test/component-cache-activation');
-    $cachePath = resolve(ComponentRegistry::class)->getComponentCachePath();
-    $activation = new stdClass;
-    $activation->fail = true;
-    // Fail only the activation refresh that follows the install lifecycle, not
-    // the runtime reload inside it, by finding a component cache that cannot be
-    // removed at that point.
-    $failing = function () use ($activation): bool {
-        if ($activation->fail !== true) {
-            return false;
-        }
+    $package->installAction = LifecycleRecorderAction::class;
 
-        $frames = collect(debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS));
+    $announced = [];
+    Event::listen(PackageInstalled::class, function (PackageInstalled $event) use (&$announced): void {
+        $announced[] = $event->package->name;
 
-        return $frames->contains(fn (array $frame): bool => ($frame['class'] ?? null) === InstallPackageAction::class)
-            && $frames->doesntContain(fn (array $frame): bool => ($frame['class'] ?? null) === PreparePackageRuntimeReloadAction::class);
-    };
-    $realFiles = new Filesystem;
-    $files = Mockery::mock(Filesystem::class)->makePartial();
-    $files->shouldReceive('exists')->andReturnUsing(fn (string $path): bool => ($failing() && $path === $cachePath) || $realFiles->exists($path));
-    $files->shouldReceive('delete')->andReturnUsing(fn (mixed $paths): bool => ! $failing() && $realFiles->delete($paths));
-    app()->instance(Filesystem::class, $files);
-    $lifecycleRuns = 0;
-    RunDeclaredPackageMigrationsAction::mock()->shouldReceive('handle')->andReturnUsing(function () use (&$lifecycleRuns): void {
-        $lifecycleRuns++;
+        throw_if(count($announced) === 1, RuntimeException::class, 'The listener could not finish.');
     });
 
-    expect(fn () => InstallPackageAction::run($package))
-        ->toThrow(RuntimeException::class, __('capell-core::runtime-refresh.cache_refresh_required'));
+    expect(fn () => InstallPackageAction::run($package))->toThrow(RuntimeException::class, 'The listener could not finish.')
+        ->and(CapellCore::isPackageInstalled($package->name))->toBeTrue()
+        ->and(LifecycleRecorderAction::$calls)->toHaveCount(1);
 
-    expect(CapellCore::isPackageInstalled($package->name))->toBeTrue()
-        ->and($lifecycleRuns)->toBe(1);
-    Event::assertNotDispatched(PackageInstalled::class);
-
-    $activation->fail = false;
+    // The retry announces the package again, but does not install it a second time.
     InstallPackageAction::run($package);
 
-    expect($lifecycleRuns)->toBe(1)
+    expect($announced)->toBe([$package->name, $package->name])
+        ->and(LifecycleRecorderAction::$calls)->toHaveCount(1)
         ->and(CapellCore::isPackageInstalled($package->name))->toBeTrue();
-    Event::assertDispatchedTimes(PackageInstalled::class, 1);
 });

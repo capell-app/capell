@@ -3,8 +3,6 @@
 declare(strict_types=1);
 
 use Capell\Admin\Actions\AdminPanelIntegration\DiscoverFilamentPanelsAction;
-use Capell\Admin\Actions\AdminPanelIntegration\IntegrateCapellAdminPanelAction;
-use Capell\Admin\Console\Commands\SetupCommand;
 use Capell\Admin\Enums\CapellPermission;
 use Capell\Admin\Support\Setup\TailwindSourceRegistrar;
 use Capell\Admin\Tests\Support\AdminPanelProviderFixtures;
@@ -20,14 +18,12 @@ use Capell\Core\Support\Manifest\CapellManifestData;
 use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\OwnedApplicationPaths;
 use Capell\Tests\Support\StylesheetRuntime;
-use Illuminate\Console\OutputStyle;
 use Illuminate\Contracts\Console\Kernel as ConsoleKernel;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Symfony\Component\Console\Input\ArgvInput;
-use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\BufferedOutput;
 
 beforeEach(function (): void {
@@ -37,7 +33,6 @@ beforeEach(function (): void {
 afterEach(function (): void {
     cleanupSetupCommandPanelProvider();
     app()->offsetUnset(DiscoverFilamentPanelsAction::class);
-    app()->offsetUnset(IntegrateCapellAdminPanelAction::class);
 
     $this->workspace->restore();
 });
@@ -57,19 +52,14 @@ it('runs admin setup command successfully', function (): void {
         '--skip-shield' => true,
         '--skip-panel-integration' => true,
     ])
+        ->expectsOutput('Admin setup complete.')
         ->assertExitCode(0)
-        ->expectsOutput('Admin setup: resolving install inputs')
-        ->expectsOutput('Admin setup: publishing settings migrations')
-        ->expectsOutput('Admin setup: running settings migrations')
-        ->expectsOutput('Admin setup: creating core content types')
-        ->expectsOutput('Admin setup: creating languages')
-        ->expectsOutput('Admin setup: creating theme')
-        ->expectsOutput('Admin setup: creating layouts')
-        ->expectsOutput('Admin setup: creating sites and default pages')
-        ->expectsOutput('Setting up site: Main Site')
-        ->expectsOutput('Setting up site: Sub Site')
-        ->expectsOutput('Admin setup: syncing dashboard Filament widget settings')
-        ->expectsOutput('Admin setup complete.');
+        ->run();
+
+    expect(Site::query()->pluck('name')->all())->toEqualCanonicalizing(['Main Site', 'Sub Site'])
+        ->and(Language::query()->pluck('code')->all())->toEqualCanonicalizing(['en', 'fr'])
+        ->and(Theme::query()->where('key', 'default')->exists())->toBeTrue()
+        ->and(PageUrl::query()->exists())->toBeTrue();
 });
 
 it('creates every site and language the installer passes as repeated options, each with a site domain', function (): void {
@@ -295,8 +285,8 @@ it('reports missing panels when only integration was requested', function (): vo
 
 it('lets operators decline panel integration after content setup', function (): void {
     $user = User::factory()->createOne(['email' => 'decline-panel@example.com']);
-    writeSetupCommandPanelProvider();
-    $integrateAdminPanelSpy = bindFakeAction(IntegrateCapellAdminPanelAction::class);
+    $panelPath = writeSetupCommandPanelProvider();
+    $original = File::get($panelPath);
 
     artisanCommand('capell:admin-setup', [
         '--url' => 'https://example.test',
@@ -311,9 +301,11 @@ it('lets operators decline panel integration after content setup', function (): 
         ->expectsOutput('Admin setup: discovering Filament panels')
         ->expectsConfirmation('Integrate Capell Admin into Filament?', 'no')
         ->expectsOutput('Admin setup complete.')
-        ->assertExitCode(0);
+        ->assertExitCode(0)
+        ->run();
 
-    expect($integrateAdminPanelSpy->called)->toBeFalse();
+    expect(File::get($panelPath))->toBe($original)
+        ->and(Site::query()->pluck('name')->all())->toBe(['Main Site']);
 });
 
 it('completes content setup when no Filament panel exists yet', function (): void {
@@ -395,84 +387,52 @@ it('accepts a panel path the refusal advertised when the command is retried', fu
 });
 
 it('normalises array based setup list options for install callers', function (): void {
-    $command = new SetupCommand;
-    $command->setLaravel(app());
+    $user = User::factory()->createOne(['email' => 'list-options@example.com']);
+    File::ensureDirectoryExists(resource_path('css'));
+    File::put(resource_path('css/app.css'), '');
 
-    $input = new ArrayInput([
+    $exitCode = Artisan::call('capell:admin-setup', [
+        '--url' => 'https://example.test',
+        '--user' => $user->email,
         '--languages' => [' en ', '', 'fr'],
         '--sites' => [' Main Site ', ' ', 'Knowledge'],
-    ], $command->getDefinition());
-    $input->setInteractive(false);
+        '--skip-shield' => true,
+        '--skip-panel-integration' => true,
+        '--no-interaction' => true,
+    ]);
 
-    $inputProperty = new ReflectionProperty($command, 'input');
-    $inputProperty->setValue($command, $input);
-
-    $outputProperty = new ReflectionProperty($command, 'output');
-    $outputProperty->setValue($command, new OutputStyle($input, new BufferedOutput));
-
-    $parseListOption = new ReflectionMethod($command, 'parseListOption');
-
-    expect($parseListOption->invoke($command, 'languages'))->toBe(['en', 'fr'])
-        ->and($parseListOption->invoke($command, 'sites'))->toBe(['Main Site', 'Knowledge']);
+    expect($exitCode)->toBe(0)
+        ->and(Language::query()->pluck('code')->all())->toEqualCanonicalizing(['en', 'fr'])
+        ->and(Site::query()->pluck('name')->all())->toEqualCanonicalizing(['Main Site', 'Knowledge']);
 });
 
-it('validates setup command option parsing and path helpers before mutating the app', function (): void {
-    $command = new SetupCommand;
-    $command->setLaravel(app());
+it('writes each configurator folder the operator names into the panel', function (): void {
+    $panelPath = writeSetupCommandPanelProvider();
 
-    $input = new ArrayInput([
+    artisanCommand('capell:admin-setup', [
+        '--integration-only' => true,
         '--configurators' => 'Admin/Configurators=App\\Admin\\Configurators,Modules/Blog=Modules\\Blog\\Filament',
-        '--languages' => ' en, ,fr ',
-    ], $command->getDefinition());
-    $input->setInteractive(false);
+        '--force' => true,
+    ])->assertExitCode(0)->run();
 
-    $inputProperty = new ReflectionProperty($command, 'input');
-    $inputProperty->setValue($command, $input);
+    $panel = str_replace('\\\\', '\\', File::get($panelPath));
 
-    $outputProperty = new ReflectionProperty($command, 'output');
-    $outputProperty->setValue($command, new OutputStyle($input, new BufferedOutput));
-
-    $parseConfiguratorOption = new ReflectionMethod($command, 'parseConfiguratorOption');
-    $parseListOption = new ReflectionMethod($command, 'parseListOption');
-    $tailwindSourceRegistrar = new TailwindSourceRegistrar;
-    $normalisePath = new ReflectionMethod($tailwindSourceRegistrar, 'normalisePath');
-    $tailwindSourceForPackagePath = new ReflectionMethod($tailwindSourceRegistrar, 'tailwindSourceForPackagePath');
-
-    $packagePath = storage_path('framework/testing/setup-command-path-package');
-    File::ensureDirectoryExists($packagePath);
-
-    try {
-        expect($parseConfiguratorOption->invoke($command))->toBe([
-            ['in' => 'Admin/Configurators', 'for' => 'App\\Admin\\Configurators'],
-            ['in' => 'Modules/Blog', 'for' => 'Modules\\Blog\\Filament'],
-        ])
-            ->and($parseListOption->invoke($command, 'languages'))->toBe(['en', 'fr'])
-            ->and($normalisePath->invoke($tailwindSourceRegistrar, '/var/www/../app//./resources/views'))->toBe('/var/app/resources/views')
-            ->and($tailwindSourceForPackagePath->invoke($tailwindSourceRegistrar, $packagePath, resource_path('css/filament/admin/theme.css')))->toBeNull();
-    } finally {
-        File::deleteDirectory($packagePath);
-    }
+    expect($panel)->toMatch('/app_path\(\'Admin\/Configurators\'\),\s*for: \'App\\\\Admin\\\\Configurators\'/')
+        ->toMatch('/app_path\(\'Modules\/Blog\'\),\s*for: \'Modules\\\\Blog\\\\Filament\'/');
 });
 
 it('fails non-interactive setup when the requested admin user is missing', function (): void {
-    $command = new SetupCommand;
-    $command->setLaravel(app());
-
-    $input = new ArrayInput([
+    expect(fn (): int => Artisan::call('capell:admin-setup', [
+        '--url' => 'https://example.test',
         '--user' => 'missing-user@example.test',
-    ], $command->getDefinition());
-    $input->setInteractive(false);
+        '--languages' => 'en',
+        '--sites' => 'Main Site',
+        '--skip-shield' => true,
+        '--skip-panel-integration' => true,
+        '--no-interaction' => true,
+    ]))->toThrow(RuntimeException::class, "'missing-user@example.test' was not found.");
 
-    $inputProperty = new ReflectionProperty($command, 'input');
-    $inputProperty->setValue($command, $input);
-
-    $outputProperty = new ReflectionProperty($command, 'output');
-    $outputProperty->setValue($command, new OutputStyle($input, new BufferedOutput));
-
-    $resolveUser = new ReflectionMethod($command, 'resolveUser');
-
-    expect(fn (): mixed => $resolveUser->invoke($command))
-        ->toThrow(RuntimeException::class, "User with identifier 'missing-user@example.test' was not found.");
+    expect(Site::query()->exists())->toBeFalse();
 });
 
 it('registers tailwind sources for installed Capell packages with views during setup', function (): void {

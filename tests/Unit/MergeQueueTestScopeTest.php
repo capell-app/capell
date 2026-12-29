@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Capell\Tests\Support\WorkflowConditionEvaluator;
 use Symfony\Component\Yaml\Yaml;
 
 it('skips the merge queue matrix only for changes Test All does not cover', function (): void {
@@ -15,8 +16,24 @@ it('skips the merge queue matrix only for changes Test All does not cover', func
 
 it('runs the merge queue matrix whenever its scope cannot be decided', function (): void {
     $workflow = Yaml::parseFile(dirname(__DIR__, 2) . '/.github/workflows/merge-queue-test-all.yml');
+    $matrix = $workflow['jobs']['full-matrix'];
+    // Without !cancelled() GitHub skips a job whose needed job failed, whatever the rest of its condition says.
+    expect((array) $matrix['needs'])->toContain('scope')
+        ->and($matrix['if'])->toContain('!cancelled()');
 
-    expect($workflow['jobs']['full-matrix']['needs'])->toBe('scope')
-        ->and($workflow['jobs']['full-matrix']['if'])->toContain("needs.scope.result != 'success'")
-        ->and($workflow['jobs']['gate']['steps'][1]['env']['MATRIX_REQUIRED'])->toContain("needs.scope.result != 'success'");
+    $gate = array_values(array_filter(array_column($workflow['jobs']['gate']['steps'], 'env'), static fn (array $env): bool => isset($env['MATRIX_REQUIRED'])));
+    expect($gate)->toHaveCount(1);
+
+    foreach ([$matrix['if'], $gate[0]['MATRIX_REQUIRED']] as $condition) {
+        $runs = static fn (string $result, string $relevant, string $event = 'merge_group'): bool => new WorkflowConditionEvaluator([
+            'github.event_name' => $event,
+            'needs.scope.result' => $result,
+            'needs.scope.outputs.relevant' => $relevant,
+        ])->evaluate(str_replace('!cancelled()', 'true', $condition));
+
+        expect($runs('failure', ''))->toBeTrue()
+            ->and($runs('success', 'true'))->toBeTrue()
+            ->and($runs('success', 'false'))->toBeFalse()
+            ->and($runs('failure', '', 'pull_request'))->toBeFalse();
+    }
 });

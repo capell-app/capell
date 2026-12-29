@@ -8,6 +8,7 @@ use Capell\Core\Support\Settings\SettingsSchemaRegistry;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Forms\Components\Field;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
 use Symfony\Component\Finder\Finder;
@@ -75,10 +76,11 @@ it('takes away the settings that changed nothing and leaves what was stored for 
         ->call('save')
         ->assertHasNoFormErrors();
 
-    $agentRules = new ReflectionClassConstant(UpdateAgentSettingsAction::class, 'RULES')->getValue();
+    // Neither may an agent send it: the same value would be put back otherwise.
+    expect(fn (): array => resolve(UpdateAgentSettingsAction::class)->handle($group, [$setting => $stored]))
+        ->toThrow(ValidationException::class);
 
     expect(property_exists((string) $class, $setting))->toBeFalse()
-        ->and($agentRules[$group] ?? [])->not->toHaveKey($setting)
         ->and(decodedSettingPayload($group, $setting))->toBe($stored);
 })->with([
     'page cache switch' => ['frontend', 'cache_enabled', false],

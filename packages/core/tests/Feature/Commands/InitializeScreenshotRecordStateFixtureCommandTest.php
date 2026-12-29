@@ -52,7 +52,7 @@ it('initializes deterministic record-state data only in the disposable screensho
         ->and($media->name)->toBe('Unused editorial image')
         ->and($media->file_name)->toBe('record-state-image.svg')
         ->and($media->mime_type)->toBe('image/svg+xml')
-        ->and(Storage::disk('public')->exists($media->getKey() . '/' . $media->file_name))->toBeTrue()
+        ->and((string) Storage::disk('public')->get($media->getKey() . '/' . $media->file_name))->toContain('<svg')
         ->and(AssetAttachment::query()->where('asset_id', (string) $media->getKey())->exists())->toBeFalse();
 
     artisanCommand('capell:screenshot-record-state-fixture', ['--force' => true])
@@ -66,18 +66,6 @@ it('initializes deterministic record-state data only in the disposable screensho
         ->and(Media::query()->where('uuid', $mediaUuid)->count())->toBe(1)
         ->and(data_get($rerunMedia->custom_properties, 'capell.screenshot_fixture'))->toBe('record-state')
         ->and(AssetAttachment::query()->where('asset_id', (string) $mediaId)->exists())->toBeFalse();
-});
-
-it('resolves the fixture image from the installed Core package path', function (): void {
-    $classPath = new ReflectionClass(RecordStateScreenshotFixture::class)->getFileName();
-
-    expect($classPath)->not->toBeFalse();
-
-    $packagePath = dirname((string) $classPath, 4);
-    $fixturePath = $packagePath . '/resources/screenshot-fixtures/record-state-image.svg';
-
-    expect($fixturePath)->toBeFile()
-        ->and(file_get_contents($fixturePath))->toContain('<svg');
 });
 
 it('rejects direct initialization without the disposable app marker', function (): void {

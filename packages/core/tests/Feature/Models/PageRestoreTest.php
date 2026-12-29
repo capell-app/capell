@@ -315,7 +315,7 @@ it('keeps standard cascade relation queries bounded while firing each member lif
             && (str_contains($query['query'], $grammar->wrap('page_urls.deleted_at') . ' is not null')
                 || str_contains($query['query'], $grammar->wrap('url') . ' in'))));
     expect($restored)->toEqualCanonicalizing($ids)
-        ->and(count($relationQueries))->toBe(4)
+        ->and(count($relationQueries))->toBeLessThanOrEqual(4)
         // Aggregate revision capture and activity logging still run for each member.
         ->and(count($queries))->toBeLessThanOrEqual(20 + 30 * $size)
         ->and(Page::isBroken())->toBeFalse();

@@ -170,8 +170,8 @@ it('reports each required URL whose static response failed', function (int $stat
     staticPageArtifactsRenderData('/first-failed-static-test');
     staticPageArtifactsRenderData('/second-failed-static-test', 'second.example.test');
     $kernel = Mockery::mock(Kernel::class);
-    $kernel->shouldReceive('handle')->twice()->andReturn(new Response('', $status));
-    $kernel->shouldReceive('terminate')->twice();
+    $kernel->shouldReceive('handle')->andReturn(new Response('', $status));
+    $kernel->shouldReceive('terminate');
     app()->instance(Kernel::class, $kernel);
 
     try {
@@ -711,6 +711,7 @@ it('generates static HTML from hydrated contributor data without public-view que
     ));
     $counter = new stdClass;
     $counter->queries = 0;
+    $counter->duringRender = null;
 
     app()->instance(Kernel::class, new readonly class($renderData, $counter) implements Kernel
     {
@@ -725,6 +726,7 @@ it('generates static HTML from hydrated contributor data without public-view que
                 $this->counter->queries++;
             });
             $html = Blade::render('<article>{{ $renderData->extensionData(\'fixture.catalogue\')->products[0]->name }}</article>', ['renderData' => $this->renderData]);
+            $this->counter->duringRender = $this->counter->queries;
 
             return new Response($html, Response::HTTP_OK, ['content-type' => 'text/html']);
         }
@@ -742,7 +744,7 @@ it('generates static HTML from hydrated contributor data without public-view que
 
     expect($manifest['artifacts'])->toHaveCount(1)
         ->and($html)->toContain('<article>Tea</article>')
-        ->and($counter->queries)->toBe(0);
+        ->and($counter->duringRender)->toBe(0);
 
     foreach (['admin', 'permission', 'package', 'Capell\\', 'field_path', 'signed'] as $forbidden) {
         expect($html)->not->toContain($forbidden);

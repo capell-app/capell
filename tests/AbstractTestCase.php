@@ -165,6 +165,7 @@ abstract class AbstractTestCase extends TestCase
         $this->setUpDatabase();
     }
 
+    #[Override]
     protected function tearDown(): void
     {
         // A test that switches the date class must not change it for the next
@@ -176,9 +177,12 @@ abstract class AbstractTestCase extends TestCase
         }
 
         $this->restoreCacheConfigurationAndServices();
-        $this->restoreSkeletonEnvironment();
 
-        parent::tearDown();
+        try {
+            $this->restoreSkeletonEnvironment();
+        } finally {
+            parent::tearDown();
+        }
     }
 
     abstract protected function getPackageServiceName(): string;
@@ -532,7 +536,8 @@ abstract class AbstractTestCase extends TestCase
      * A worker's skeleton is shared by every later test in it. A test that runs `capell:install --url=...`
      * rewrites APP_URL in the skeleton's .env, and the next application boot then reads that address, so
      * relative test requests go to the wrong host (4 DomainProofChallengeTest failures, depending on worker order).
-     * Whatever a test leaves in the skeleton .env or APP_URL is put back after it.
+     * Whatever a test leaves in the skeleton .env or APP_URL is put back after it. A test whose address
+     * cannot be put back fails by name, so that the later tests which would meet it are not blamed.
      */
     private function snapshotSkeletonEnvironment(): void
     {
@@ -575,6 +580,17 @@ abstract class AbstractTestCase extends TestCase
                 $repository->set('APP_URL', $this->skeletonAppUrl);
             }
         }
+
+        // Laravel refuses to change a variable that was set past it, in $_SERVER for example.
+        $left = Env::get('APP_URL');
+
+        throw_if($left !== $this->skeletonAppUrl, RuntimeException::class, sprintf(
+            '%s::%s leaves APP_URL at [%s] for the tests after it; it started with [%s]. Put it back in the test.',
+            static::class,
+            $this->name(),
+            is_scalar($left) ? (string) $left : get_debug_type($left),
+            $this->skeletonAppUrl ?? 'none',
+        ));
     }
 
     /**
