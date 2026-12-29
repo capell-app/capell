@@ -250,3 +250,119 @@
 .dark .capell-theme-colour .fi-fo-color-picker-preview {
     border-color: rgb(255 255 255 / 45%);
 }
+
+/* Notifications: a table with a column for each channel. On a phone each message is a block of its own, with
+   its channels in words beside their boxes, so nothing has to be scrolled sideways. */
+.capell-notifications {
+    display: grid;
+    gap: 1.5rem;
+    justify-items: start;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+}
+
+.capell-notifications table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.capell-notifications tbody tr {
+    border-top: 1px solid color-mix(in srgb, currentcolor 12%, transparent);
+}
+
+.capell-notifications th,
+.capell-notifications td {
+    padding: 0.875rem 0.75rem;
+    text-align: center;
+    font-weight: 500;
+}
+
+.capell-notifications th[scope='row'] {
+    padding-inline-start: 0;
+    text-align: start;
+}
+
+.capell-notifications small {
+    display: block;
+    max-width: 34rem;
+    margin-top: 0.125rem;
+    font-size: 0.8125rem;
+    font-weight: 400;
+    opacity: 0.75;
+}
+
+.capell-notifications td label {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+}
+
+.capell-notifications-role {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.capell-notifications-slack {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1.5rem;
+    font-size: 0.875rem;
+}
+
+.capell-notifications-slack code {
+    display: block;
+    margin-top: 0.25rem;
+    overflow-wrap: anywhere;
+}
+
+.capell-notifications-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+@media (min-width: 48rem) {
+    .capell-notifications td label > span:not(.capell-notifications-on) {
+        display: none;
+    }
+}
+
+@media (max-width: 47.99rem) {
+    .capell-notifications table,
+    .capell-notifications tbody {
+        display: block;
+    }
+
+    .capell-notifications thead,
+    .capell-notifications .capell-notifications-none {
+        display: none;
+    }
+
+    .capell-notifications tbody tr {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0 1.25rem;
+        padding-block: 0.75rem;
+    }
+
+    .capell-notifications th[scope='row'] {
+        flex: 0 0 100%;
+        padding: 0 0 0.25rem;
+    }
+
+    .capell-notifications td {
+        padding: 0;
+    }
+
+    .capell-notifications td.capell-notifications-may {
+        flex: 0 0 100%;
+        text-align: start;
+    }
+}

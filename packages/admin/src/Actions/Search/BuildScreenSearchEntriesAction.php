@@ -10,6 +10,7 @@ use Capell\Admin\Filament\Pages\AnalyticsDashboard;
 use Capell\Admin\Filament\Pages\CapellDashboard;
 use Capell\Admin\Filament\Pages\DashboardToolsPage;
 use Capell\Admin\Filament\Pages\ExtensionsPage;
+use Capell\Admin\Filament\Pages\NotificationSettingsPage;
 use Capell\Admin\Filament\Pages\Reports\ReportsPage;
 use Capell\Admin\Filament\Pages\SecurityPage;
 use Capell\Admin\Filament\Pages\SettingsListPage;
@@ -69,6 +70,7 @@ final class BuildScreenSearchEntriesAction
         ActivityResource::class => ['capell-admin::search_screens.activity.about', 'capell-admin::search_screens.activity.words'],
         SettingsPage::class => ['capell-admin::search_screens.settings.about', 'capell-admin::search_screens.settings.words'],
         SettingsListPage::class => ['capell-admin::settings_screens.list_subheading', 'capell-admin::search_screens.settings.words'],
+        NotificationSettingsPage::class => ['capell-admin::search_screens.notification_settings.about', 'capell-admin::search_screens.notification_settings.words'],
         SiteResource::class => ['capell-admin::search_screens.sites.about', 'capell-admin::search_screens.sites.words'],
         LanguageResource::class => ['capell-admin::search_screens.languages.about', 'capell-admin::search_screens.languages.words'],
         SiteHealthPage::class => ['capell-admin::search_screens.site_health.about', 'capell-admin::search_screens.site_health.words'],

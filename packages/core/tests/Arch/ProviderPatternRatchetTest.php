@@ -153,6 +153,8 @@ it('allows static availability probes only for genuine optional integrations', f
         // Installer's admin bridge remains usable when the separately installable admin package is absent.
         // Octane is supported when present but is deliberately not a core dependency.
         'packages/core/src/Providers/CapellServiceProvider.php:interface_exists:Laravel\\Octane\\Contracts\\OperationTerminated',
+        // Laravel's Slack channel is its own package, which a site adds when it wants notifications in Slack.
+        'packages/admin/src/Support/Notifications/SlackConnection.php:class_exists:Illuminate\\Notifications\\Channels\\SlackWebhookChannel',
         // Aggressive prefetching is enabled only on Laravel versions that provide the Vite facade.
         'packages/frontend/src/Providers/FrontendServiceProvider.php:class_exists:Illuminate\\Support\\Facades\\Vite',
     ];

@@ -467,6 +467,15 @@ final class SiteAccessQueryAllowList
                 'assignmentsOf|' . DB::class . '::connection($model->getConnectionName())->table((string) config(\'permission.table_names.model_has_roles\', \'model_has_roles\'))->whereIn(\'model_type\', array_values(array_unique([$model::class, $model->getMorphClass()])))->select(\'model_id\')',
                 'noSiteUserIdsQuery|' . Site::class . "::query()->select('id')",
             ],
+            'packages/admin/src/Support/Notifications/NotificationRoles.php' => [
+                // Which roles one person holds on any site: a notification leaves the queue with no site selected. Role assignments only, never site content.
+                'heldBy|' . RoleAssignment::class . "::query()->whereIn('assignable_type', " . HostUserType::class . '::namesFor($person))->where(\'assignable_id\', (string) $person->getKey())->toBase()->distinct()->pluck(\'template\')->map(static fn(mixed $template): string => (string) $template)->all()',
+                // Who holds a role that sends a notification. The accounts found are the recipients and are never shown; each one's own right is asked before anything is sent.
+                'holders|' . RoleAssignment::class . "::query()->whereIn('assignable_type', " . HostUserType::class . '::namesFor($person))->whereIn(\'template\', $roleKeys)->distinct()->pluck(\'assignable_id\')',
+                'holders|$person->newQuery()->whereKey($ids->all())->orderBy($person->getQualifiedKeyName())->get()',
+                // The same two questions where roles are stored as records.
+                'assignments|' . DB::class . '::connection($person->getConnectionName())->table((string) config(\'permission.table_names.model_has_roles\', \'model_has_roles\'))->whereIn(\'model_type\', array_values(array_unique([$person::class, $person->getMorphClass()])))',
+            ],
             'packages/admin/src/Support/Users/HiddenRoles.php' => [
                 // Whether the sign-in role lets one person in: role assignments only, never site content.
                 'letIn|' . DB::class . '::table((string) config(\'permission.table_names.model_has_roles\', \'model_has_roles\'))->whereIn(\'model_type\', array_values(array_unique([$person::class, $person->getMorphClass()])))->where(\'model_id\', $person->getKey())->whereIn(\'role_id\', ' . Role::class . "::query()->whereIn('name', self::names())->pluck('id')->all())->when(resolve(" . PermissionRegistrar::class . '::class)->teams, static fn(' . QueryBuilder::class . ' $query): ' . QueryBuilder::class . ' => $query->whereNull((string) config(\'permission.column_names.team_foreign_key\', \'team_id\')))->exists()',

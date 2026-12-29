@@ -74,6 +74,8 @@ use Capell\Admin\Enums\DashboardEnum;
 use Capell\Admin\Enums\DashboardRegionEnum;
 use Capell\Admin\Enums\DashboardWidgetSectionEnum;
 use Capell\Admin\Enums\FilamentWidgetEnum;
+use Capell\Admin\Enums\NotificationChannelEnum;
+use Capell\Admin\Enums\NotificationFrequencyEnum;
 use Capell\Admin\Enums\PageEnum;
 use Capell\Admin\Enums\ReportHomeEnum;
 use Capell\Admin\Enums\ResourceEnum;
@@ -94,6 +96,8 @@ use Capell\Admin\Filament\Livewire\SuggestedRedirectsTable;
 use Capell\Admin\Filament\Pages\CapellDashboard;
 use Capell\Admin\Filament\Pages\Extensions\Tables\ExtensionsTable;
 use Capell\Admin\Filament\Pages\ExtensionsPage;
+use Capell\Admin\Filament\Pages\MyNotificationsPage;
+use Capell\Admin\Filament\Pages\NotificationSettingsPage;
 use Capell\Admin\Filament\Pages\ReportProblemPage;
 use Capell\Admin\Filament\Pages\Reports\AccessibilityReadinessReport;
 use Capell\Admin\Filament\Pages\Reports\DemoInstallHealthReport;
@@ -156,6 +160,7 @@ use Capell\Admin\Listeners\AdminUploadGrantTransactionListener;
 use Capell\Admin\Listeners\GrantPanelAccessToInstallUser;
 use Capell\Admin\Listeners\KeepAccountLinksOnKnownAddresses;
 use Capell\Admin\Listeners\OpenHomepageEditorOnSignIn;
+use Capell\Admin\Listeners\RecordNotificationChannelResult;
 use Capell\Admin\Listeners\RememberPageUrlRewriteForPrompt;
 use Capell\Admin\Listeners\RevokePendingInvitation;
 use Capell\Admin\Listeners\SendPasswordChangedNotification;
@@ -239,6 +244,7 @@ use Capell\Admin\Support\Diagnostics\Checks\PeopleCanWorkCheck;
 use Capell\Admin\Support\Diagnostics\Checks\StoredPeopleCheck;
 use Capell\Admin\Support\Diagnostics\ExtensionHealthSiteHealthWidget;
 use Capell\Admin\Support\Diagnostics\HostLoadSiteHealthReportExtender;
+use Capell\Admin\Support\Diagnostics\NotificationsSiteHealthReportExtender;
 use Capell\Admin\Support\Diagnostics\PageTreeSiteHealthReportExtender;
 use Capell\Admin\Support\Diagnostics\PeopleSiteHealthReportExtender;
 use Capell\Admin\Support\Diagnostics\RegisteredChecksSiteHealthReportExtender;
@@ -291,7 +297,10 @@ use Capell\Admin\Support\Navigation\AdminNavigationBadgeCountCache;
 use Capell\Admin\Support\Navigation\AdminNavigationOrganiser;
 use Capell\Admin\Support\Navigation\NavigationGroupResolver;
 use Capell\Admin\Support\Notifications\AdminNotificationGroupRegistry;
+use Capell\Admin\Support\Notifications\Channels\SlackChannel;
 use Capell\Admin\Support\Notifications\NotificationBell;
+use Capell\Admin\Support\Notifications\NotificationChannelRegistry;
+use Capell\Admin\Support\Notifications\SlackConnection;
 use Capell\Admin\Support\PageDrafts\PageFormDraftPart;
 use Capell\Admin\Support\Pages\DefaultPageTableStatusResolver;
 use Capell\Admin\Support\Pages\NarrowScreen;
@@ -421,7 +430,9 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Exceptions\Handler;
 use Illuminate\Foundation\Http\Events\RequestHandled;
 use Illuminate\Http\Request;
+use Illuminate\Notifications\Events\NotificationFailed;
 use Illuminate\Notifications\Events\NotificationSending;
+use Illuminate\Notifications\Events\NotificationSent;
 use Illuminate\Queue\Events\JobProcessing;
 use Illuminate\Routing\Events\RouteMatched;
 use Illuminate\Routing\Router;
@@ -712,6 +723,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         // their identity must remain the one shared by the manager, facade, and container.
         $this->app->singleton(ExtensionPageRegistry::class);
         $this->app->singleton(AdminNotificationGroupRegistry::class);
+        $this->app->singleton(NotificationChannelRegistry::class);
         $this->app->singleton(WidgetDiscovery::class);
         $this->app->singleton(ActivityResourceLinkRegistry::class);
         $this->app->singleton(AdminZoneRegistry::class);
@@ -781,7 +793,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
 
         $this->app->tag([AdminDashboardSettingsContributor::class], DashboardSettingsContributor::TAG);
         $this->app->tag([ExtensionHealthSiteHealthWidget::class], SiteHealthWidget::TAG);
-        $this->app->tag([RegisteredChecksSiteHealthReportExtender::class, HostLoadSiteHealthReportExtender::class, ServerSettingsSiteHealthReportExtender::class, PageTreeSiteHealthReportExtender::class, PeopleSiteHealthReportExtender::class], SiteHealthReportExtender::TAG);
+        $this->app->tag([RegisteredChecksSiteHealthReportExtender::class, HostLoadSiteHealthReportExtender::class, ServerSettingsSiteHealthReportExtender::class, PageTreeSiteHealthReportExtender::class, PeopleSiteHealthReportExtender::class, NotificationsSiteHealthReportExtender::class], SiteHealthReportExtender::TAG);
 
         $this->app->singletonIf(ContentHealthDataProvider::class, NullContentHealthDataProvider::class);
         $this->app->singletonIf(DashboardAnalyticsDataProvider::class, DefaultDashboardAnalyticsDataProvider::class);
@@ -1348,16 +1360,56 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
     private function registerNotificationGroups(): self
     {
         $this->callAfterResolving(AdminNotificationGroupRegistry::class, static function (AdminNotificationGroupRegistry $registry): void {
-            foreach (AdminNotificationGroupEnum::cases() as $group) {
-                $registry->register(
-                    key: $group,
-                    label: $group->label(),
-                    description: $group->description(),
-                    defaultRecipients: ResolveDefaultPackageOperationRecipientsAction::run(...),
-                    canReceive: static fn (Model $user): bool => resolve(ResolveDefaultPackageOperationRecipientsAction::class)->canReceive($user),
-                );
-            }
+            $registry->register(
+                key: AdminNotificationGroupEnum::PackageOperations,
+                label: AdminNotificationGroupEnum::PackageOperations->label(),
+                description: AdminNotificationGroupEnum::PackageOperations->description(),
+                defaultRecipients: ResolveDefaultPackageOperationRecipientsAction::run(...),
+                canReceive: static fn (Model $user): bool => resolve(ResolveDefaultPackageOperationRecipientsAction::class)->canReceive($user),
+                channels: [NotificationChannelEnum::Capell, NotificationChannelEnum::Mail, NotificationChannelEnum::Slack],
+                defaultChannels: [NotificationChannelEnum::Capell, NotificationChannelEnum::Mail],
+                frequency: NotificationFrequencyEnum::AtOnce,
+            );
+
+            // Those emails name their person and are sent whatever anybody chose. The group is here to say so.
+            $registry->register(
+                key: AdminNotificationGroupEnum::AccountSecurity,
+                label: AdminNotificationGroupEnum::AccountSecurity->label(),
+                description: AdminNotificationGroupEnum::AccountSecurity->description(),
+                defaultRecipients: static fn (): Collection => new Collection,
+                channels: [NotificationChannelEnum::Mail],
+                defaultChannels: [NotificationChannelEnum::Mail],
+                frequency: NotificationFrequencyEnum::AtOnce,
+                mustBeSent: true,
+                namesThePerson: true,
+            );
         });
+
+        $this->callAfterResolving(NotificationChannelRegistry::class, static function (NotificationChannelRegistry $channels): void {
+            $channels->register(
+                key: NotificationChannelEnum::Capell,
+                via: 'database',
+                label: static fn (): string => (string) __('capell-admin::notification_preferences.channel_capell'),
+                messageMethod: ['toDatabase', 'toArray'],
+                reaches: NotificationBell::worksFor(...),
+            );
+            $channels->register(
+                key: NotificationChannelEnum::Mail,
+                via: 'mail',
+                label: static fn (): string => (string) __('capell-admin::notification_preferences.channel_mail'),
+                messageMethod: 'toMail',
+            );
+            $channels->register(
+                key: NotificationChannelEnum::Slack,
+                via: SlackChannel::class,
+                label: static fn (): string => (string) __('capell-admin::notification_preferences.channel_slack'),
+                messageMethod: 'toSlack',
+                shared: true,
+                isReady: SlackConnection::isReady(...),
+            );
+        });
+
+        Event::listen([NotificationSent::class, NotificationFailed::class], [RecordNotificationChannelResult::class, 'handle']);
 
         $this->app->tag([AdminNotificationPreferencesUserResourceBridge::class], UserResourceBridge::TAG);
 
@@ -1373,6 +1425,12 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         // Whoever may open Site health for every site may use it, so it has no permission of its own either.
         config()->push('filament-shield.pages.exclude', ReportProblemPage::class);
         CapellAdmin::contributeToAdminSurface(AdminSurfaceContributionData::page(ReportProblemPage::class));
+
+        // Everybody decides about their own messages, and only a super admin about those of a role.
+        foreach ([MyNotificationsPage::class, NotificationSettingsPage::class] as $page) {
+            config()->push('filament-shield.pages.exclude', $page);
+            CapellAdmin::contributeToAdminSurface(AdminSurfaceContributionData::page($page));
+        }
 
         return $this->registerAdminSurfaceCases(
             PageEnum::cases(),
@@ -1617,6 +1675,15 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         CapellAdmin::registerDashboardPanel(DashboardRegionEnum::Insights, AnalyticsInsightsFilamentWidget::class, DashboardEnum::Main);
         CapellAdmin::registerDashboardPanel(DashboardRegionEnum::Activity, AnalyticsRecentActivityFilamentWidget::class, DashboardEnum::Main);
         CapellAdmin::registerDashboardPanel(DashboardRegionEnum::Activity, RecentActivityFilamentWidget::class, DashboardEnum::Main);
+
+        CapellAdmin::registerUserMenuItem(
+            key: 'my-notifications',
+            label: static fn (): string => (string) __('capell-admin::notification_preferences.title'),
+            icon: Heroicon::OutlinedBell,
+            url: static fn (): string => MyNotificationsPage::getUrl(),
+            visible: static fn (): bool => MyNotificationsPage::canAccess(),
+            sort: 10,
+        );
 
         // Where a person finds the getting-started list again after hiding it.
         CapellAdmin::registerUserMenuItem(
