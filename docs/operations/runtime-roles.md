@@ -75,7 +75,10 @@ CAPELL_RUNTIME_ROLE=combined php artisan capell:upgrade --force --no-interaction
 
 Three migrations that carry role permissions over need the admin. In the public role they would do nothing and still be recorded as run, so `migrate` stops before them, with this command in the message. A new site, where no role holds a permission yet, is not stopped.
 
-A release before this check may already have recorded them on a public server. Then a role your site made itself can change pages but no longer publish them. Capell cannot tell this from a role that somebody took **Publish** from on purpose, so it changes nothing. Open **Roles**, look at each role of your own that may update pages, and tick **Publish** for pages where its people should publish.
+A release before this check may already have recorded them on a public server. Then a role from before that release can change pages but no longer publish them. Capell cannot tell this from a role that somebody took **Publish** from on purpose, so it changes nothing. Open **Roles** and look at the roles whose people should publish:
+
+- In a role of your own, and in the older Client editor role, tick **Publish** for pages.
+- For Editor and Administrator, choose **Reset permissions**. It also puts the rest of the role back to Capell's defaults.
 
 ## Shared state
 

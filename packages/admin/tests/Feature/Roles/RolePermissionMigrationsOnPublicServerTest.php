@@ -58,7 +58,9 @@ it('stops on a public server instead of recording a role migration that did noth
 
     expect(fn () => migrateAgain($migration))
         ->toThrow(RuntimeRoleMisconfiguredException::class, $migration)
-        ->and(isRecordedAsRun($migration))->toBeFalse();
+        ->and(isRecordedAsRun($migration))->toBeFalse()
+        ->and(RuntimeRoleMisconfiguredException::roleMigrationNeedsAdmin($migration)->getMessage())
+        ->toContain('CAPELL_RUNTIME_ROLE=combined php artisan capell:upgrade --force --no-interaction');
 })->with(NEEDS_THE_ADMIN);
 
 it('gives the permission when migrate then runs with the admin', function (string $role): void {
