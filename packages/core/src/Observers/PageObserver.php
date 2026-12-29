@@ -17,8 +17,10 @@ use Capell\Core\Events\PageDeleted;
 use Capell\Core\Events\PageSaved;
 use Capell\Core\Models\Layout;
 use Capell\Core\Models\Page;
+use Capell\Core\Models\PageUrl;
 use Capell\Core\Support\CapellCoreHelper;
 use Capell\Core\Support\Publishing\PageReviewGuard;
+use Capell\Core\Support\Url\RepeatedPageUrls;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -119,7 +121,8 @@ class PageObserver
     {
         if (! $page->isPageRestoreCascadePrepared()) {
             $page->getConnection()->transaction(function () use ($page): void {
-                $page->pageUrls()->onlyTrashed()->restore();
+                $pageUrls = RepeatedPageUrls::leaveOut($page->pageUrls()->onlyTrashed()->get());
+                $page->pageUrls()->onlyTrashed()->whereKey($pageUrls->map(fn (PageUrl $pageUrl): int|string => $pageUrl->getKey())->all())->restore();
                 $this->restoreSoftDeletedRelations($page, [
                     'translations',
                     'widgets',

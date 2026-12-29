@@ -11,6 +11,7 @@ use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
 use Capell\Core\Support\PageTree\PageTreeLock;
+use Capell\Core\Support\Url\RepeatedPageUrls;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
@@ -90,9 +91,8 @@ final class DeleteSiteAction
     /** @return Collection<int, int|string> */
     private function pageUrlIds(Site $site): Collection
     {
-        return PageUrl::query()
-            ->whereBelongsTo($site)
-            ->pluck((new PageUrl)->getKeyName());
+        return RepeatedPageUrls::leaveOut(PageUrl::query()->whereBelongsTo($site)->get())
+            ->map(fn (PageUrl $pageUrl): int|string => $pageUrl->getKey());
     }
 
     /** @return Collection<int, int|string> */
