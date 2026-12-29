@@ -152,8 +152,9 @@ opcache.validate_timestamps=0
 
 The strings buffer is taken out of `memory_consumption`, so raise the two together. A site
 with every Capell extension used about 33 MB of strings and 157 MB in total just to start.
-Put the values in the web server's `php.ini`, which is not the one `php -i` reads in a
-terminal. **Site Health → Recommended settings** shows what the web server really uses.
+Put the values in the web server's `php.ini`, which is often not the one `php -i` reads in
+a terminal. **Site Health → Recommended settings** checks the values the web server really
+runs with, and says which to raise when one is at least 90% full.
 
 Restart or reload the PHP runtime after switching releases. If files are edited in
 place, keep timestamp validation enabled instead of using the immutable-release
