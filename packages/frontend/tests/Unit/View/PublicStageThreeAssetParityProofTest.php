@@ -21,8 +21,9 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 require_once dirname(__DIR__, 5) . '/tests/Support/FrontendViewFixture.php';
+require_once dirname(__DIR__, 2) . '/Support/PublicOutputReading.php';
 
-it('preserves the frozen asset HTML for anonymous and signed-in visitors', function (bool $signedIn, string $component, string $template): void {
+it('shows anonymous and signed-in visitors the same words, links and pictures of an asset', function (bool $signedIn, string $template, array $expected): void {
     if ($signedIn) {
         $visitor = new User(['name' => 'Private visitor']);
         $this->actingAs($visitor);
@@ -79,36 +80,30 @@ it('preserves the frozen asset HTML for anonymous and signed-in visitors', funct
     $connection->enableQueryLog();
     try {
         $actual = $render();
-        if (str_contains($template, 'https://example.test/image.jpg')) {
-            expect(domAttribute(domElement(frontendRenderedDom($actual), '//img'), 'src'))->toBe('https://example.test/image.jpg');
-        }
-
         expect($payloads)->not->toBeEmpty()
             ->and($connection->getQueryLog())->toBe([]);
     } finally {
         $connection->disableQueryLog();
     }
 
-    $base = dirname(__DIR__, 2) . '/Fixtures/stage-three-base-public-views';
-    view()->prependNamespace('capell', $base);
-    view()->getFinder()->flush();
-    expect(view()->getFinder()->find('capell::components.' . $component))->toStartWith($base . '/');
-    expect($actual)->toBe($render())
+    $reading = publicOutputReading($actual);
+    // A case that says nothing about alternative text leaves it open.
+    expect($reading)->toBe([...publicOutputReading(''), 'alts' => $reading['alts'], ...$expected])
         ->and($actual)->not->toContain('Private visitor')
         ->and($actual)->not->toContain('data-capell-authoring');
 })->with(['anonymous' => false, 'signed in' => true])->with([
-    'empty index' => ['asset.index', '<x-capell::asset.index />'],
-    'index title' => ['asset.index', '<x-capell::asset.index title="Public title" role="article" class="external" data-secret="Private visitor" />'],
-    'index full top' => ['asset.index', '<x-capell::asset.index title="A &amp; B" summary="Public &amp; summary" :with-summary="true" :parent="$page" :publish-date="$date" :author="$author" publish-date-position="top" :image="$media" url="/article" link-text="Open" heading-size="h2" count="12" icon="heroicon-o-star" size="lg" :title-balance="true" />'],
-    'index blog bottom' => ['asset.index', '<x-capell::asset.index title="Article" :image="$media" :square-image="true" :parent="$page" :publish-date="$date" :author="$author" class="capell-blog-article-card external" url="/article" link-text="Open" size="sm" :has-bullet="false" />'],
-    'index no link' => ['asset.index', '<x-capell::asset.index title="Article" :image="$media" :parent="$unloaded" :publish-date="$date" heading-size="h3" icon="heroicon-o-star" size="md" />'],
-    'index source image' => ['asset.index', '<x-capell::asset.index title="Remote" image="https://example.test/image.jpg" />'],
-    'index structured image' => ['asset.index', '<x-capell::asset.index title="Structured" :image="[\'type\' => \'url\', \'url\' => \'https://example.test/image.jpg\']" />'],
-    'media fallback relation' => ['media.asset', '<x-capell::media.asset :asset="$page->unsetRelation(\'image\')" :loop="null" />'],
-    'media direct' => ['media.asset', '<x-capell::media.asset :asset="$media" :loop="null" />'],
-    'media image relation' => ['media.asset', '<x-capell::media.asset :asset="$page" :loop="null" />'],
-    'media unloaded' => ['media.asset', '<x-capell::media.asset :asset="$unloaded" :loop="null" />'],
-    'media custom component' => ['media.asset', '<x-capell::media.asset :asset="$media" :loop="(object) [\'iteration\' => 4]" component-item="asset-parity.custom" />'],
+    'empty index' => ['<x-capell::asset.index />', ['text' => 'footer']],
+    'index title' => ['<x-capell::asset.index title="Public title" role="article" class="external" data-secret="Private visitor" />', ['text' => 'Public title beforeTitle afterTitle footer']],
+    'index full top' => ['<x-capell::asset.index title="A &amp; B" summary="Public &amp; summary" :with-summary="true" :parent="$page" :publish-date="$date" :author="$author" publish-date-position="top" :image="$media" url="/article" link-text="Open" heading-size="h2" count="12" icon="heroicon-o-star" size="lg" :title-balance="true" />', ['text' => '16 Apr 2025 by Public & Co A &amp; B beforeTitle 12 Public &amp; summary Arts & culture afterTitle Open footer', 'headings' => ['h2 A &amp; B'], 'links' => ['/article', 'https://example.test/public-page'], 'images' => ['http://localhost/storage/1/public.jpg'], 'alts' => ['A &amp; B'], 'dates' => ['2025-04-16T10:30:00+00:00']]],
+    'index blog bottom' => ['<x-capell::asset.index title="Article" :image="$media" :square-image="true" :parent="$page" :publish-date="$date" :author="$author" class="capell-blog-article-card external" url="/article" link-text="Open" size="sm" :has-bullet="false" />', ['text' => 'Article beforeTitle Arts & culture afterTitle 16 Apr 2025 by Public & Co Open footer', 'links' => ['/article', 'https://example.test/public-page'], 'images' => ['http://localhost/storage/1/public.jpg'], 'alts' => ['Article'], 'dates' => ['2025-04-16T10:30:00+00:00']]],
+    'index no link' => ['<x-capell::asset.index title="Article" :image="$media" :parent="$unloaded" :publish-date="$date" heading-size="h3" icon="heroicon-o-star" size="md" />', ['text' => 'Article beforeTitle afterTitle 16 Apr 2025 footer', 'headings' => ['h3 Article'], 'images' => ['http://localhost/storage/1/public.jpg'], 'alts' => ['Article'], 'dates' => ['2025-04-16T10:30:00+00:00']]],
+    'index source image' => ['<x-capell::asset.index title="Remote" image="https://example.test/image.jpg" />', ['text' => 'Remote beforeTitle afterTitle footer', 'images' => ['https://example.test/image.jpg'], 'alts' => ['Remote']]],
+    'index structured image' => ['<x-capell::asset.index title="Structured" :image="[\'type\' => \'url\', \'url\' => \'https://example.test/image.jpg\']" />', ['text' => 'Structured beforeTitle afterTitle footer', 'images' => ['https://example.test/image.jpg'], 'alts' => ['Structured']]],
+    'media fallback relation' => ['<x-capell::media.asset :asset="$page->unsetRelation(\'image\')" :loop="null" />', ['text' => 'footer', 'images' => ['http://localhost/storage/1/public.jpg']]],
+    'media direct' => ['<x-capell::media.asset :asset="$media" :loop="null" />', ['text' => 'footer', 'images' => ['http://localhost/storage/1/public.jpg']]],
+    'media image relation' => ['<x-capell::media.asset :asset="$page" :loop="null" />', ['text' => 'footer', 'images' => ['http://localhost/storage/1/public.jpg']]],
+    'media unloaded' => ['<x-capell::media.asset :asset="$unloaded" :loop="null" />', ['text' => 'footer']],
+    'media custom component' => ['<x-capell::media.asset :asset="$media" :loop="(object) [\'iteration\' => 4]" component-item="asset-parity.custom" />', ['text' => 'Item 4', 'images' => ['http://localhost/storage/1/public.jpg'], 'alts' => ['Custom & preserved']]],
 ]);
 
 it('does not query for an unhydrated parent domain in an index card', function (): void {

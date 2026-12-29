@@ -13,24 +13,17 @@ use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
 use Capell\Core\Models\Translation;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
-it('keeps active redirect scope SQL equivalent to the explicit predicates', function (): void {
-    $scoped = PageUrl::query()->activeRedirects();
-    $explicit = PageUrl::query()
-        ->where('type', UrlTypeEnum::Redirect)
-        ->where('status', true);
+it('finds only the redirects that are switched on', function (): void {
+    $page = Page::factory()->createOne();
+    $address = PageUrl::factory()->page($page)->site($page->site)->language($page->site->language);
+    $active = $address->type(UrlTypeEnum::Redirect)->createOne(['url' => '/active']);
+    $address->type(UrlTypeEnum::Redirect)->createOne(['url' => '/switched-off', 'status' => false]);
+    $address->type(UrlTypeEnum::Alias)->createOne(['url' => '/alias']);
+    $address->createOne(['url' => '/canonical']);
 
-    $grammar = DB::connection()->getQueryGrammar();
-    $normalizedScopedSql = str_replace(
-        $grammar->wrap('page_urls.status'),
-        $grammar->wrap('status'),
-        $scoped->toSql(),
-    );
-
-    expect($normalizedScopedSql)->toBe($explicit->toSql())
-        ->and($scoped->getBindings())->toBe($explicit->getBindings());
+    expect(PageUrl::query()->activeRedirects()->pluck('id')->all())->toBe([$active->id]);
 });
 
 it('belongs to a site', function (): void {

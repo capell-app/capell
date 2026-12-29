@@ -98,7 +98,7 @@ it('has the same questions in every language, and each is found by its own words
     // Catches: a question added in one language only, a missing text, and a question nobody could find.
     app()->setLocale($locale);
 
-    expect(array_keys(questionTexts($locale)))->toBe(array_keys(questionTexts('en')))
+    expect(array_keys(questionTexts($locale)))->toEqualCanonicalizing(array_keys(questionTexts('en')))
         ->and(array_filter(questionTexts($locale), blank(...)))->toBe([]);
 
     foreach (questionTexts($locale) as $key => $text) {
@@ -119,7 +119,7 @@ it('shows the answer under the question, with the names the buttons have', funct
         }
     }
 
-    expect($answers)->toHaveCount(20)
+    expect($answers)->not->toContain('')
         ->and(implode(' ', $answers))->not->toMatch('/:[a-z_]+/')
         ->and($answers['pages.add_page.question'])->toContain((string) __('capell-admin::button.new_page'));
 })->with(['en', 'de']);

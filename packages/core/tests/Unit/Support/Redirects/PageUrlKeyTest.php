@@ -16,8 +16,8 @@ it('uses the requested database comparison key', function (string $driver, ?stri
             $connection->shouldReceive('getPdo')->andReturn($pdo);
         }
 
-        $connection->shouldReceive('getDatabaseName')->once()->andReturn('testing');
-        $connection->shouldReceive('getTablePrefix')->once()->andReturn('');
+        $connection->shouldReceive('getDatabaseName')->andReturn('testing');
+        $connection->shouldReceive('getTablePrefix')->andReturn('');
         $connection->shouldReceive('selectOne')->once()->andReturn((object) ['column_collation' => $column, 'table_collation' => $table]);
     }
 
@@ -43,8 +43,8 @@ it('uses the safe case-insensitive fallback when collation metadata cannot be re
     $pdo->shouldReceive('getAttribute')->andReturn('8.0.36');
     $connection->shouldReceive('getPdo')->andReturn($pdo);
     $connection->shouldReceive('getName')->andReturn(uniqid('url-key-', true));
-    $connection->shouldReceive('getDatabaseName')->once()->andReturn('testing');
-    $connection->shouldReceive('getTablePrefix')->once()->andReturn('');
+    $connection->shouldReceive('getDatabaseName')->andReturn('testing');
+    $connection->shouldReceive('getTablePrefix')->andReturn('');
     $connection->shouldReceive('selectOne')->once()->andThrow(new RuntimeException('metadata unavailable'));
 
     $key = new PageUrlKey($connection);

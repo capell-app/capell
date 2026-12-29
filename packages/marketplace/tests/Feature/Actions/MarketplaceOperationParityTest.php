@@ -134,13 +134,16 @@ it('cancels a queued operation whatever it was doing', function (MarketplaceOper
 ]);
 
 it('gives an operation its own words when it has them and the shared ones when it does not', function (): void {
-    expect(MarketplaceOperationVocabulary::key(MarketplaceOperationType::Uninstall, 'timeline_created'))
-        ->toBe('capell-marketplace::marketplace.operations.uninstall.timeline_created')
-        ->and(MarketplaceOperationVocabulary::key(MarketplaceOperationType::Install, 'timeline_created'))
-        ->toBe('capell-marketplace::marketplace.operations.timeline_created')
+    $words = static fn (MarketplaceOperationType $operation, string $key): string => MarketplaceOperationVocabulary::translate($operation, $key);
+
+    expect($words(MarketplaceOperationType::Uninstall, 'timeline_created'))
+        ->not->toBe($words(MarketplaceOperationType::Install, 'timeline_created'))
+        ->not->toContain('timeline_created')
+        ->and($words(MarketplaceOperationType::Install, 'timeline_created'))->not->toContain('timeline_created')
         // No uninstall override, so the shared sentence stands.
-        ->and(MarketplaceOperationVocabulary::key(MarketplaceOperationType::Uninstall, 'timeline_snapshot_captured'))
-        ->toBe('capell-marketplace::marketplace.operations.timeline_snapshot_captured');
+        ->and($words(MarketplaceOperationType::Uninstall, 'timeline_snapshot_captured'))
+        ->toBe($words(MarketplaceOperationType::Install, 'timeline_snapshot_captured'))
+        ->not->toContain('timeline_snapshot_captured');
 });
 
 it('writes the operation-specific sentence onto the timeline when a status changes', function (): void {

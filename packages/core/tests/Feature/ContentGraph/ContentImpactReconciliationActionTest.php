@@ -51,6 +51,15 @@ it('records and logs drift between predicted and actual surfaces', function (): 
         ->and($result->missingSurfaces)->toBe(['url:https://example.test/landing'])
         ->and($result->unexpectedSurfaces)->toBe(['url:https://example.test/home']);
 
+    $activity = Activity::query()
+        ->where('log_name', 'content-impact')
+        ->where('subject_type', $layout->getMorphClass())
+        ->where('subject_id', $layout->getKey())
+        ->sole();
+
+    expect(ActivityLogCompat::properties($activity)['missingSurfaces'] ?? null)->toBe(['url:https://example.test/landing'])
+        ->and(ActivityLogCompat::properties($activity)['unexpectedSurfaces'] ?? null)->toBe(['url:https://example.test/home']);
+
     $log->shouldHaveReceived('warning')
         ->once();
 });

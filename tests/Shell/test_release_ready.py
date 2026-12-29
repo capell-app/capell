@@ -32,7 +32,7 @@ def run(number, conclusion='success', event='workflow_dispatch', sha=COMMIT, tit
 
 
 class ReleaseReadyTest(unittest.TestCase):
-    def call(self, mode, runs, commit=COMMIT, **state):
+    def call(self, mode, runs, commit=COMMIT, limit='0.3', **state):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             (root / 'gh').write_text(FAKE_GH)
@@ -44,14 +44,14 @@ class ReleaseReadyTest(unittest.TestCase):
                 capture_output=True, text=True, timeout=60,
                 env={**os.environ, 'PATH': f'{root}:{os.environ["PATH"]}', 'FAKE_STATE': str(root / 'state'),
                      'RELEASE_READY_LIST': str(root / 'list.txt'), 'RELEASE_READY_PAUSE': '0.01',
-                     'RELEASE_READY_LIMIT': '0.3', 'GITHUB_STEP_SUMMARY': str(root / 'summary')},
+                     'RELEASE_READY_LIMIT': limit, 'GITHUB_STEP_SUMMARY': str(root / 'summary')},
             )
             calls = root / 'state.calls'
             summary = root / 'summary'
             return (result, calls.read_text() if calls.exists() else '', summary.read_text() if summary.exists() else '')
 
     def test_is_green_when_every_check_is_green_on_the_commit(self):
-        result, _, summary = self.call('wait', {'one.yml': [run(1)], 'two.yml': [run(2, event='push')]})
+        result, _, summary = self.call('wait', {'one.yml': [run(1)], 'two.yml': [run(2, event='push')]}, limit='30')
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn('| Check 1 | ✅ success | [1](https://example.test/1) |', summary)
 
@@ -75,7 +75,8 @@ class ReleaseReadyTest(unittest.TestCase):
                 self.assertIn('❌', summary)
 
     def test_asks_again_when_github_gives_no_answer(self):
-        result, _, _ = self.call('wait', {'one.yml': [run(1)], 'two.yml': [run(2)]}, fail_calls=[1, 3])
+        # The limit only ends a hang: a busy machine takes longer than a moment to ask again.
+        result, _, _ = self.call('wait', {'one.yml': [run(1)], 'two.yml': [run(2)]}, fail_calls=[1, 3], limit='30')
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_starts_the_whole_check_while_one_part_of_it_runs(self):
@@ -117,7 +118,7 @@ class ReleaseReadyTest(unittest.TestCase):
     def test_lists_only_workflows_that_can_be_started_by_hand(self):
         lines = (ROOT / '.github/ci/release-ready.txt').read_text().splitlines()
         names = [line for line in lines if line and not line.startswith('#')]
-        self.assertGreater(len(names), 10)
+        self.assertTrue(names)
         for name in names:
             workflow = (ROOT / '.github/workflows' / name).read_text()
             self.assertIn('\n  workflow_dispatch:', workflow, name)

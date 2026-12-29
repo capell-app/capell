@@ -43,9 +43,18 @@ it('preserves the active composer file for child composer processes', function (
 });
 
 it('adds a path for web process composer calls when server environment omits one', function (): void {
-    $environment = ComposerProcessEnvironment::forInstall([
-        'APP_ENV' => 'testing',
-    ]);
+    $previousPath = getenv('PATH');
 
-    expect($environment['PATH'])->not->toBe('');
+    try {
+        putenv('PATH=/example/bin');
+        $inherited = ComposerProcessEnvironment::forInstall(['APP_ENV' => 'testing']);
+
+        putenv('PATH');
+        $withoutAny = ComposerProcessEnvironment::forInstall(['APP_ENV' => 'testing']);
+    } finally {
+        putenv(is_string($previousPath) ? 'PATH=' . $previousPath : 'PATH');
+    }
+
+    expect($inherited['PATH'])->toBe('/example/bin')
+        ->and($withoutAny['PATH'])->not->toBe('');
 });

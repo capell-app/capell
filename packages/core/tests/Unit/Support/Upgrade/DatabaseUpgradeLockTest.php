@@ -41,7 +41,7 @@ it('enforces exclusion in the database, not the cache', function (): void {
         // first token. A cache lock would leave this table empty.
         ->and(DB::table(DatabaseUpgradeLock::TABLE)->where('name', 'capell:upgrade')->count())->toBe(1)
         ->and(DB::table(DatabaseUpgradeLock::TABLE)->where('name', 'capell:upgrade')->value('token'))->toBe($first);
-})->skip(fn (): bool => ! Schema::hasTable(DatabaseUpgradeLock::TABLE), 'Lock table not migrated in this suite.');
+});
 
 it('lets the lock be taken again after release', function (): void {
     $lock = new DatabaseUpgradeLock;
@@ -77,7 +77,7 @@ it('takes over a lock whose expiry has passed', function (): void {
         ->update(['expires_at' => Date::now()->subMinute()]);
 
     expect($lock->acquire('capell:upgrade', 60))->not->toBeNull();
-})->skip(fn (): bool => ! Schema::hasTable(DatabaseUpgradeLock::TABLE), 'Lock table not migrated in this suite.');
+});
 
 it('reports a held lock without acquiring it', function (): void {
     // Readiness reporting reads this. If the read took the lock it would reject

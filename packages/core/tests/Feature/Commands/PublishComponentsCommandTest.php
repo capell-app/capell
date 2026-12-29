@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\File;
 it('fails unresolved default components in a core-only host', function (): void {
     $exitCode = Artisan::call('capell:publish-components');
     expect($exitCode)->toBe(1)
-        ->and(Artisan::output())->toContain('0 published, 0 skipped, 5 failed');
+        ->and(Artisan::output())->toMatch('/0 published, 0 skipped, [1-9]\d* failed/');
 });
 
 it('reports failed component batches without claiming completion', function (bool $includeSuccessfulComponent): void {

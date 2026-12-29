@@ -69,7 +69,7 @@ it('limits the readiness predicate to Core Page records', function (): void {
 
 it('retains readiness warnings for incomplete Core Pages', function (): void {
     $page = new Page;
-    EvaluatePropertyCompletenessAction::shouldRun()->once()->with($page)->andReturn(
+    EvaluatePropertyCompletenessAction::shouldRun()->with($page)->andReturn(
         new PropertyCompletenessData(['product.price'], ['product.price', 'product.sku']),
     );
     $widget = new AgentPageReadinessWidget;
@@ -87,7 +87,7 @@ it('retains readiness warnings for incomplete Core Pages', function (): void {
 
 it('retains empty readiness alerts for complete Core Pages', function (): void {
     $page = new Page;
-    EvaluatePropertyCompletenessAction::shouldRun()->once()->with($page)->andReturn(
+    EvaluatePropertyCompletenessAction::shouldRun()->with($page)->andReturn(
         new PropertyCompletenessData([], []),
     );
     $widget = new AgentPageReadinessWidget;

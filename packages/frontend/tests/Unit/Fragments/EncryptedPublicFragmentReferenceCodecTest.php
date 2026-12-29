@@ -5,7 +5,6 @@ declare(strict_types=1);
 use Capell\Frontend\Contracts\Fragments\PublicFragmentReferenceCodec;
 use Capell\Frontend\Data\Fragments\PublicFragmentReferenceData;
 use Capell\Frontend\Exceptions\PublicFragmentReferenceInvalid;
-use Capell\Frontend\Support\Fragments\EncryptedPublicFragmentReferenceCodec;
 use Illuminate\Support\Facades\Crypt;
 
 function encryptedPublicFragmentPayload(array|string $payload): string
@@ -55,16 +54,11 @@ it('round trips a typed public fragment reference', function (): void {
         ->and($codec->decode($token))->toEqual($reference);
 });
 
-it('binds the shared codec contract to the encrypted implementation', function (): void {
-    expect(resolve(PublicFragmentReferenceCodec::class))
-        ->toBeInstanceOf(EncryptedPublicFragmentReferenceCodec::class);
-});
-
 it('rejects malformed ciphertext without exposing the supplied token', function (): void {
     $token = 'not-a-valid-public-fragment-reference';
 
     try {
-        resolve(EncryptedPublicFragmentReferenceCodec::class)->decode($token);
+        resolve(PublicFragmentReferenceCodec::class)->decode($token);
     } catch (PublicFragmentReferenceInvalid $publicFragmentReferenceInvalid) {
         expect($publicFragmentReferenceInvalid->getMessage())
             ->toBe('Public fragment reference is invalid.')
@@ -77,13 +71,13 @@ it('rejects malformed ciphertext without exposing the supplied token', function 
 });
 
 it('rejects invalid decrypted json', function (): void {
-    expect(fn (): PublicFragmentReferenceData => resolve(EncryptedPublicFragmentReferenceCodec::class)
+    expect(fn (): PublicFragmentReferenceData => resolve(PublicFragmentReferenceCodec::class)
         ->decode(encryptedPublicFragmentPayload('{not-json')))
         ->toThrow(PublicFragmentReferenceInvalid::class, 'Public fragment reference is invalid.');
 });
 
 it('rejects missing and unexpected envelope fields', function (array $payload): void {
-    expect(fn (): PublicFragmentReferenceData => resolve(EncryptedPublicFragmentReferenceCodec::class)
+    expect(fn (): PublicFragmentReferenceData => resolve(PublicFragmentReferenceCodec::class)
         ->decode(encryptedPublicFragmentPayload($payload)))
         ->toThrow(PublicFragmentReferenceInvalid::class, 'Public fragment reference is invalid.');
 })->with([
@@ -92,7 +86,7 @@ it('rejects missing and unexpected envelope fields', function (array $payload): 
 ]);
 
 it('rejects unsupported format versions', function (): void {
-    expect(fn (): PublicFragmentReferenceData => resolve(EncryptedPublicFragmentReferenceCodec::class)
+    expect(fn (): PublicFragmentReferenceData => resolve(PublicFragmentReferenceCodec::class)
         ->decode(encryptedPublicFragmentPayload(validPublicFragmentPayload(['formatVersion' => 2]))))
         ->toThrow(PublicFragmentReferenceInvalid::class, 'Public fragment reference is invalid.');
 });
@@ -102,7 +96,7 @@ it('rejects non scalar owner context values', function (mixed $invalidValue): vo
         'ownerContext' => ['layoutId' => 19, 'invalid' => $invalidValue],
     ]);
 
-    expect(fn (): PublicFragmentReferenceData => resolve(EncryptedPublicFragmentReferenceCodec::class)
+    expect(fn (): PublicFragmentReferenceData => resolve(PublicFragmentReferenceCodec::class)
         ->decode(encryptedPublicFragmentPayload($payload)))
         ->toThrow(PublicFragmentReferenceInvalid::class, 'Public fragment reference is invalid.');
 })->with([
@@ -113,7 +107,7 @@ it('rejects non scalar owner context values', function (mixed $invalidValue): vo
 ]);
 
 it('rejects empty identity values', function (array $overrides): void {
-    expect(fn (): PublicFragmentReferenceData => resolve(EncryptedPublicFragmentReferenceCodec::class)
+    expect(fn (): PublicFragmentReferenceData => resolve(PublicFragmentReferenceCodec::class)
         ->decode(encryptedPublicFragmentPayload(validPublicFragmentPayload($overrides))))
         ->toThrow(PublicFragmentReferenceInvalid::class, 'Public fragment reference is invalid.');
 })->with([

@@ -81,7 +81,7 @@ it('renders without errors for editor role', function (): void {
     $user->assignRole(config('capell.roles.editor', 'editor'));
     $this->actingAs($user);
 
-    Livewire::test(RecentlyPublishedFilamentWidget::class)->assertOk();
+    Livewire::test(RecentlyPublishedFilamentWidget::class)->assertOk()->assertSee('Published page');
 });
 
 it('filters recently published items by the selected dashboard date range', function (): void {

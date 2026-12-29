@@ -21,18 +21,21 @@ it('prepares two language membership once per site for fifty row and edit callba
 
     test()->actingAs(ScopedAdminUser::make($sites->pluck('id')));
     DB::enableQueryLog();
-    DB::flushQueryLog();
     foreach ($sites as $site) {
-        for ($callback = 0; $callback < 50; $callback++) {
+        DB::flushQueryLog();
+        expect(ResolvePageJourneyLanguageAction::run($site->id, $english->id)?->id)->toBe($english->id)
+            ->and(DB::getQueryLog())->not->toBe([]);
+
+        DB::flushQueryLog();
+        for ($callback = 1; $callback < 50; $callback++) {
             expect(ResolvePageJourneyLanguageAction::run($site->id, $callback % 2 === 0 ? $english->id : $french->id)?->id)
                 ->toBe($callback % 2 === 0 ? $english->id : $french->id);
         }
+
+        expect(DB::getQueryLog())->toBe([]);
     }
 
-    $queries = DB::getQueryLog();
     DB::disableQueryLog();
-
-    expect($queries)->toHaveCount(8);
 });
 
 it('keeps cached membership inside the current actor site and team boundary', function (): void {

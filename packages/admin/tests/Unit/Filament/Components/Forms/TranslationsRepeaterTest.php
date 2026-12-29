@@ -573,11 +573,6 @@ it('counts a missing nested meta title separately from the page title and explai
     'unrelated missing metadata stays generic' => [true, true, 'description', 75, false],
 ]);
 
-it('resolves the missing required languages failure through the translator', function (): void {
-    expect(__('capell-admin::message.required_translation_languages_missing', ['languages' => 'Welsh']))
-        ->toBe('The following required languages are missing: Welsh.');
-});
-
 /**
  * TranslationFactory seeds a random `updated_at`, and Eloquent preserves an
  * already-dirty timestamp on save, so staleness fixtures must pin the column on

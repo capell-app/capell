@@ -6,6 +6,7 @@ use Capell\Core\Actions\Install\RunInstallAction;
 use Capell\Core\Enums\PackageScopeEnum;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Support\Install\Cli\InstallPostInstallOptionResolver;
+use Capell\Core\Support\Install\InstallPlan;
 use Capell\Core\Support\Install\WelcomeRouteInstaller;
 use Capell\Core\Support\Migration\MigrationFilesystemInterface;
 use Capell\Core\Tests\Feature\Commands\Fixtures\FakeMigrationFilesystem;
@@ -84,6 +85,16 @@ function welcomeRouteTestEnvPath(): string
     return (string) config('capell.install.welcome_env_path');
 }
 
+/** The install steps are faked; when the plan of this install includes the home route step, run that one for real. */
+function runPlannedWelcomeRouteStep(FakeRunInstallAction $fake): void
+{
+    $fake->during = function () use ($fake): void {
+        if (in_array(InstallPlan::STEP_INSTALL_WELCOME_ROUTE, array_column(InstallPlan::build($fake->capturedInput), 'key'), true)) {
+            resolve(WelcomeRouteInstaller::class)->install();
+        }
+    };
+}
+
 it('allows frontend installs when the application has already replaced the welcome route', function (): void {
     Storage::fake();
     app()->instance(MigrationFilesystemInterface::class, new FakeMigrationFilesystem);
@@ -109,9 +120,11 @@ use Illuminate\Support\Facades\Route;
 Route::redirect('/', '/versions/latest');
 Route::get('/versions/latest', fn () => 'Latest demo');
 PHP);
+    $original = file_get_contents($routesPath);
 
     $fake = new FakeRunInstallAction;
     app()->instance(RunInstallAction::class, $fake);
+    runPlannedWelcomeRouteStep($fake);
 
     artisanCommand('capell:install', [
         '--packages' => 'capell-app/frontend',
@@ -123,9 +136,8 @@ PHP);
         ->expectsConfirmation('Would you like to star our repo on GitHub?', 'no')
         ->assertExitCode(Command::SUCCESS);
 
-    // The install step leaves a replaced root route in place; the WelcomeRouteInstaller tests below cover that.
     expect($fake->callCount)->toBe(1)
-        ->and($fake->capturedInput->installWelcomeRoute)->toBeTrue();
+        ->and(file_get_contents($routesPath))->toBe($original);
 });
 
 it('does not ask about the homepage when the application has no root route', function (): void {
@@ -179,6 +191,7 @@ PHP);
 
     $fake = new FakeRunInstallAction;
     app()->instance(RunInstallAction::class, $fake);
+    runPlannedWelcomeRouteStep($fake);
 
     artisanCommand('capell:install', [
         '--packages' => 'capell-app/frontend',
@@ -190,7 +203,7 @@ PHP);
         ->expectsConfirmation('Would you like to star our repo on GitHub?', 'no')
         ->assertExitCode(Command::SUCCESS);
 
-    expect($fake->capturedInput->installWelcomeRoute)->toBeTrue();
+    assertWelcomeRouteAbsent($routesPath);
 });
 
 it('removes the welcome route in non-interactive mode', function (): void {
@@ -203,8 +216,16 @@ it('removes the welcome route in non-interactive mode', function (): void {
     );
     CapellCore::getPackage('capell-app/frontend')->scopes = [PackageScopeEnum::Frontend];
 
+    $routesPath = welcomeRouteTestRoutesPath();
+    if (! is_dir(dirname($routesPath))) {
+        mkdir(dirname($routesPath), 0755, true);
+    }
+
+    file_put_contents($routesPath, "<?php\n\nuse Illuminate\\Support\\Facades\\Route;\n\nRoute::get('/', fn () => view('welcome'));\n");
+
     $fake = new FakeRunInstallAction;
     app()->instance(RunInstallAction::class, $fake);
+    runPlannedWelcomeRouteStep($fake);
 
     artisanCommand('capell:install', [
         '--packages' => 'capell-app/frontend',
@@ -214,10 +235,10 @@ it('removes the welcome route in non-interactive mode', function (): void {
         '--no-interaction' => true,
     ])->assertExitCode(Command::SUCCESS);
 
-    expect($fake->capturedInput->installWelcomeRoute)->toBeTrue();
+    assertWelcomeRouteAbsent($routesPath);
 });
 
-it('hands the welcome route step to the install when a custom root route exists in non-interactive mode', function (): void {
+it('keeps a custom root route during a non-interactive install', function (): void {
     Storage::fake();
     app()->instance(MigrationFilesystemInterface::class, new FakeMigrationFilesystem);
 
@@ -239,9 +260,11 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', fn () => 'Home');
 PHP);
+    $original = file_get_contents($routesPath);
 
     $fake = new FakeRunInstallAction;
     app()->instance(RunInstallAction::class, $fake);
+    runPlannedWelcomeRouteStep($fake);
 
     artisanCommand('capell:install', [
         '--packages' => 'capell-app/frontend',
@@ -251,10 +274,10 @@ PHP);
         '--no-interaction' => true,
     ])->assertExitCode(Command::SUCCESS);
 
-    expect($fake->capturedInput->installWelcomeRoute)->toBeTrue();
+    expect(file_get_contents($routesPath))->toBe($original);
 });
 
-it('hands the welcome route step to the install when the capell home route already exists in non-interactive mode', function (): void {
+it('keeps the capell home route during a non-interactive install', function (): void {
     Storage::fake();
     app()->instance(MigrationFilesystemInterface::class, new FakeMigrationFilesystem);
 
@@ -277,9 +300,11 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', PageController::class)->name('home');
 PHP);
+    $original = file_get_contents($routesPath);
 
     $fake = new FakeRunInstallAction;
     app()->instance(RunInstallAction::class, $fake);
+    runPlannedWelcomeRouteStep($fake);
 
     artisanCommand('capell:install', [
         '--packages' => 'capell-app/frontend',
@@ -289,7 +314,7 @@ PHP);
         '--no-interaction' => true,
     ])->assertExitCode(Command::SUCCESS);
 
-    expect($fake->capturedInput->installWelcomeRoute)->toBeTrue();
+    expect(file_get_contents($routesPath))->toBe($original);
 });
 
 it('does not write a welcome route when no home route exists', function (): void {

@@ -15,7 +15,6 @@ use Capell\Core\Models\Translation;
 use Capell\Core\ThemeStudio\Contracts\ThemeRuntimeSettings;
 use Capell\Frontend\Data\Assets\RenderedFrontendResourcesData;
 use Capell\Frontend\Data\FrontendMediaHintData;
-use Capell\Frontend\Data\PublicHeadData;
 use Capell\Frontend\Enums\RenderHookLocation;
 use Capell\Frontend\Enums\RenderHookScenario;
 use Capell\Frontend\Support\Render\RenderHookRegistry;
@@ -30,7 +29,7 @@ use Illuminate\View\View;
 
 require_once dirname(__DIR__, 5) . '/tests/Support/FrontendViewFixture.php';
 
-it('preserves the frozen public head for each visitor without queries or model payloads', function (bool $signedIn, bool $populated, bool $sections): void {
+it('gives each visitor the page, site and theme head without queries or model payloads', function (bool $signedIn, bool $populated, bool $sections): void {
     if ($signedIn) {
         $visitor = new User(['name' => 'Private head visitor']);
         $this->actingAs($visitor);
@@ -86,7 +85,7 @@ it('preserves the frozen public head for each visitor without queries or model p
         ],
     ] : []]);
     if ($populated) {
-        Vite::shouldReceive('content')->twice()->with('resources/css/critical.css', 'build')->andReturn('.critical-example { display: grid; }');
+        Vite::shouldReceive('content')->with('resources/css/critical.css', 'build')->andReturn('.critical-example { display: grid; }');
     }
 
     $state->withLanguage($language)->withTheme($theme);
@@ -102,8 +101,7 @@ it('preserves the frozen public head for each visitor without queries or model p
     $payloads = [];
     view()->composer('capell::public.head', function (View $view) use (&$payloads): void {
         $inputs = $view->getData();
-        expect($inputs['renderData'])->toBeInstanceOf(PublicRenderData::class)
-            ->and($inputs['renderData'])->toBeInstanceOf(PublicHeadData::class);
+        expect($inputs['renderData'])->toBeInstanceOf(PublicRenderData::class);
         foreach ($inputs as $input) {
             expect($input)->not->toBeInstanceOf(Model::class);
         }
@@ -127,22 +125,65 @@ it('preserves the frozen public head for each visitor without queries or model p
         $connection->disableQueryLog();
     }
 
-    $base = dirname(__DIR__, 2) . '/Fixtures/stage-three-base-public-views';
-    view()->prependNamespace('capell', $base);
-    view()->getFinder()->flush();
-    expect(view()->getFinder()->find('capell::components.app.head.index'))->toBe($base . '/components/app/head/index.blade.php');
-    $expected = Blade::render($template);
-    expect(trim((string) preg_replace('/>\s+</', '><', $actual)))->toBe(trim((string) preg_replace('/>\s+</', '><', $expected)))
-        ->and($actual)->not->toContain('Private head visitor')
+    expect($actual)->not->toContain('Private head visitor')
         ->and($actual)->not->toContain('Private head configuration')
         ->and($actual)->not->toContain('data-capell-authoring')
         ->and($actual)->not->toContain('editorial_notes');
 
     $dom = frontendRenderedDom($actual);
-    expect(domCount($dom, '//link[@rel="alternate"]'))->toBe($populated ? 3 : 0)
-        ->and(domCount($dom, '//link[@rel="stylesheet"]'))->toBe($populated ? 1 : 0)
-        ->and(domCount($dom, '//meta[@name="ai-disclosure"]'))->toBe($populated ? 1 : 0)
-        ->and(domCount($dom, '//link[@rel="preload"]'))->toBe($populated ? 1 : 0);
+    $metadata = [];
+    foreach (domElements($dom, '//meta[@name or @property]') as $meta) {
+        $metadata[domAttribute($meta, 'name') . domAttribute($meta, 'property')] = domAttribute($meta, 'content');
+    }
+
+    $links = [];
+    foreach (domElements($dom, '//link') as $link) {
+        $links[trim(domAttribute($link, 'rel') . ' ' . strtolower(domAttribute($link, 'hreflang')))][] = domAttribute($link, 'href');
+    }
+
+    $styles = implode("\n", array_map(domText(...), domElements($dom, '//style')));
+    $pageTitle = $populated ? 'Latest Public site' : 'News & events | Public site';
+
+    expect(domText(domElement($dom, '//title')))->toContain($sections ? 'Section title' : $pageTitle)
+        ->and($metadata)->toMatchArray(['close-example' => 'close', 'og:title' => $sections ? 'Section title' : $pageTitle])
+        ->and($links['canonical'])->toBe(['https://example.test/news'])
+        ->and($actual)->toContain('window.publicHeadOpen = true;')
+        ->and($metadata['section-example'] ?? null)->toBe($sections ? 'section' : null)
+        ->and(str_contains($styles, '.stack-example'))->toBe($sections);
+
+    if (! $populated) {
+        expect($metadata)->not->toHaveKeys(['description'])->not->toHaveKeys(['keywords'])->not->toHaveKeys(['theme-color'])->not->toHaveKeys(['ai-disclosure'])
+            ->and(array_keys($links))->toBe(['canonical']);
+
+        return;
+    }
+
+    expect($metadata)->toMatchArray([
+        'description' => 'Public description',
+        'keywords' => 'arts, events',
+        'theme-color' => '#123456',
+        'ai-disclosure' => AiDisclosure::Assisted->value,
+        'site-example' => 'site',
+        'theme-example' => 'theme',
+        'page-example' => 'page',
+    ])
+        ->and($links['alternate fr-fr'])->toBe(['https://example.test/actualites'])
+        ->and($links['alternate en-gb'])->toBe(['https://example.test/news'])
+        ->and($links['alternate x-default'])->toBe(['https://example.test/news'])
+        // The font named twice is fetched once.
+        ->and($links['stylesheet'])->toBe(['https://fonts.googleapis.com/css2?family=Public'])
+        ->and($links['preload'])->toBe(['/hero.jpg'])
+        ->and($links['apple-touch-icon'])->toBe([asset('storage/icons/apple.png')])
+        ->and($links['icon'])->toBe([asset('storage/icons/favicon.ico')])
+        ->and(domCount($dom, '//script[@src="/public-head.js"]'))->toBe(1)
+        ->and($styles)->toContain(
+            '.critical-example { display: grid; }',
+            '.public-demo { color: red; }',
+            'Public Sans',
+            'Public Heading',
+            'Public Local',
+            asset('storage/fonts/public.woff2'),
+        );
 })->with(['anonymous' => false, 'signed in' => true])->with(['minimal' => false, 'populated' => true])->with(['defaults' => false, 'sections and stacks' => true]);
 
 function publicHeadScalarTree(mixed $value): bool

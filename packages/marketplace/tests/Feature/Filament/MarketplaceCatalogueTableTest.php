@@ -21,6 +21,7 @@ use Capell\Marketplace\Enums\MarketplaceConnectionMode;
 use Capell\Marketplace\Enums\MarketplaceInstallIntentStatus;
 use Capell\Marketplace\Enums\MarketplaceInstallSource;
 use Capell\Marketplace\Enums\MarketplaceInstallState;
+use Capell\Marketplace\Filament\Livewire\MarketplaceExtensionsBrowser;
 use Capell\Marketplace\Filament\Pages\MarketplacePackageOperationsPage;
 use Capell\Marketplace\Filament\Support\MarketplaceCatalogueRecordProvider;
 use Capell\Marketplace\Filament\Support\MarketplaceCatalogueTable;
@@ -31,13 +32,11 @@ use Capell\Marketplace\Models\MarketplaceInstallAttempt;
 use Capell\Marketplace\Models\MarketplaceInstallIntent;
 use Capell\Marketplace\Models\MarketplaceInstance;
 use Capell\Marketplace\Services\MarketplaceClient;
-use Capell\Marketplace\Support\MarketplaceInstallNotifications;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Capell\Tests\Support\FilamentNotificationSnapshots;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
-use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Bus;
@@ -47,7 +46,10 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\ComponentAttributeBag;
+use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
+
+require_once dirname(__DIR__, 5) . '/tests/Support/DomQuery.php';
 
 uses(CreatesAdminUser::class);
 
@@ -340,7 +342,10 @@ it('does not render a blocked tag on marketplace extension cards', function (): 
         ],
     ])->render();
 
-    expect($content)->not->toContain('>Blocked<');
+    $page = domXPath($content);
+
+    expect($content)->toContain('Blocked Suite')
+        ->and(domCount($page, '//*[normalize-space(.) = "Blocked"]'))->toBe(0);
 });
 
 it('normalizes relative marketplace extension image paths to marketplace urls', function (): void {
@@ -393,8 +398,7 @@ it('uses next links to keep marketplace pagination visible when total meta is mi
         perPage: 18,
     );
 
-    expect($records->total())->toBe(19)
-        ->and($records->hasMorePages())->toBeTrue();
+    expect($records->hasMorePages())->toBeTrue();
 });
 
 it('caps first page backfill requests when installed marketplace records are hidden', function (): void {
@@ -634,18 +638,6 @@ it('omits the installed status parameter when all marketplace extensions are sel
     Http::assertSent(fn ($request): bool => str_starts_with((string) $request->url(), 'https://marketplace.test/api/extensions?')
         && ! array_key_exists('installed_status', $request->data())
         && str_contains((string) $request->data()['installed_composer_names'], 'capell-app/installed-suite'));
-});
-
-it('uses clear installed status filter labels', function (): void {
-    $filterMethod = new ReflectionMethod(MarketplaceCatalogueTable::class, 'getMarketplaceTableFilters');
-
-    $installedStatusFilter = collect($filterMethod->invoke(resolve(MarketplaceCatalogueTable::class)))
-        ->first(fn (object $filter): bool => filamentObjectName($filter) === 'installed_status');
-    assert(is_object($installedStatusFilter));
-
-    expect($installedStatusFilter)
-        ->not->toBeNull()
-        ->and(filamentText(filamentObjectMethod($installedStatusFilter, 'getLabel')))->toBe(__('capell-marketplace::marketplace.filters.installed_status'));
 });
 
 it('does not expose local extension state without an authenticated admin context', function (): void {
@@ -1259,31 +1251,6 @@ it('blocks duplicate queueing while deployment publishing is still running', fun
         ]);
 });
 
-it('blocks purchase actions when checkout urls are unavailable after account connection', function (): void {
-    MarketplaceInstance::query()->create([
-        'instance_id' => 'instance-123',
-        'signing_secret_encrypted' => 'test-secret',
-        'connection_mode' => MarketplaceConnectionMode::AccountLinked,
-        'account_id' => 'acct_123',
-        'account_email_verified_at' => now(),
-        'last_heartbeat_at' => now(),
-    ]);
-
-    app()->instance('request', Request::create('https://cms.test/admin/extensions'));
-
-    expect(resolve(MarketplaceInstallActionPresenter::class)->blockReason([
-        'is_installed' => false,
-        'is_compatible' => true,
-        'is_paid' => true,
-        'marketplace_install_state' => 'purchase_required',
-        'install_eligibility_policy' => [
-            'state' => 'purchase_required',
-        ],
-        'purchase_url' => null,
-        'composer_name' => 'capell-app/paid-suite',
-    ]))->toBe('checkout_unavailable');
-});
-
 it('keeps table purchase actions blocked when checkout urls are unavailable', function (): void {
     MarketplaceInstance::query()->create([
         'instance_id' => 'instance-123',
@@ -1314,11 +1281,17 @@ it('keeps table purchase actions blocked when checkout urls are unavailable', fu
 });
 
 it('keeps incompatible marketplace actions reachable for an explanatory notification', function (): void {
-    expect(resolve(MarketplaceInstallActionPresenter::class)->blockReason([
+    $presenter = resolve(MarketplaceInstallActionPresenter::class);
+    $record = [
         'is_installed' => false,
         'is_compatible' => false,
         'is_paid' => false,
-    ]))->toBe('incompatible');
+    ];
+
+    expect($presenter->blockReason($record))->toBe('incompatible')
+        ->and($presenter->sendBlockedNotification($record))->toBeTrue();
+
+    Notification::assertNotified((string) __('capell-marketplace::marketplace.install.blocked.incompatible.title'));
 });
 
 it('derives legacy marketplace install button states when policy payloads are absent', function (): void {
@@ -1490,34 +1463,6 @@ it('notifies admins when marketplace account state blocks install controls', fun
     Notification::assertNotified((string) __('capell-marketplace::marketplace.install.blocked.account_required.title'));
 });
 
-it('can build marketplace records for a locked theme browser', function (): void {
-    Http::fake([
-        'https://marketplace.test/api/extensions*' => Http::response([
-            'data' => [
-                marketplaceCatalogueExtensionPayload([
-                    'slug' => 'agency-theme',
-                    'name' => 'Agency Theme',
-                    'composer_name' => 'capell-app/theme-agency',
-                    'kind' => 'theme',
-                ]),
-            ],
-            'links' => ['next' => null],
-        ]),
-    ]);
-
-    $records = resolve(MarketplaceCatalogueRecordProvider::class)->records(
-        filters: [],
-        lockedKind: 'theme',
-    );
-
-    expect($records)->toHaveCount(1)
-        ->and($records[0]['kind'])->toBe('theme');
-
-    Http::assertSent(fn ($request): bool => str_starts_with((string) $request->url(), 'https://marketplace.test/api/extensions?')
-        && $request->data()['kind'] === 'theme'
-        && ! array_key_exists('installed_status', $request->data()));
-});
-
 it('surfaces server bundle and trial terms as catalogue badges', function (): void {
     Http::fake([
         'https://marketplace.test/api/extensions*' => Http::response([
@@ -1565,13 +1510,11 @@ it('locks marketplace catalogue records and filters to the configured extension 
         lockedKind: 'theme',
     );
 
-    $filterMethod = new ReflectionMethod(MarketplaceCatalogueTable::class, 'getMarketplaceTableFilters');
-
-    $filterNames = collect($filterMethod->invoke(resolve(MarketplaceCatalogueTable::class), 'theme'))
-        ->map(fn (object $filter): ?string => filamentObjectName($filter))
-        ->filter()
-        ->values()
-        ->all();
+    test()->authenticatedUser()->givePermissionTo(Permission::findOrCreate('View:ExtensionsPage', 'web'));
+    $offersKindFilter = static fn (?string $lockedKind): bool => array_key_exists(
+        'kind',
+        Livewire::test(MarketplaceExtensionsBrowser::class, ['lockedKind' => $lockedKind])->instance()->getTable()->getFilters(),
+    );
 
     expect($records)->toHaveCount(1)
         ->and($records[0])->toMatchArray([
@@ -1581,7 +1524,8 @@ it('locks marketplace catalogue records and filters to the configured extension 
             'is_installed' => false,
             'is_compatible' => true,
         ])
-        ->and($filterNames)->not->toContain('kind');
+        ->and($offersKindFilter('theme'))->toBeFalse()
+        ->and($offersKindFilter(null))->toBeTrue();
 
     Http::assertSent(fn ($request): bool => str_starts_with((string) $request->url(), 'https://marketplace.test/api/extensions?')
         && $request->data()['kind'] === 'theme'
@@ -1595,7 +1539,9 @@ it('handles missing marketplace listings without requesting authorization', func
 
     (resolve(MarketplaceCatalogueTable::class))->installExtension(['slug' => 'missing-suite']);
 
-    Http::assertSentCount(1);
+    Http::assertNotSent(fn ($request): bool => str_contains((string) $request->url(), 'install-authorization'));
+    Notification::assertNotified((string) __('capell-marketplace::marketplace.install.not_found'));
+    expect(MarketplaceInstallAttempt::query()->count())->toBe(0);
 });
 
 it('installs a free marketplace extension using selected options and queued telemetry', function (): void {
@@ -1718,25 +1664,19 @@ it('adds the theme activation next step to theme install guidance', function ():
 
     Http::assertNotSent(fn ($request): bool => $request->url() === 'https://marketplace.test/api/extensions/agency-theme/install-authorization');
 
-    Notification::assertNotified(
-        Notification::make(MarketplaceInstallNotifications::operationId('capell-app/theme-agency'))
-            ->title((string) __('capell-marketplace::marketplace.install.local_queued'))
-            ->body(__('capell-marketplace::marketplace.install.local_queued_body', [
-                'name' => 'Agency Theme',
-            ]) . PHP_EOL . PHP_EOL . __('capell-marketplace::marketplace.themes.installed_next_step'))
-            ->success()
-            ->actions([
-                Action::make('viewMarketplaceInstallOperation')
-                    ->label((string) __('capell-marketplace::marketplace.install.check_operation'))
-                    ->icon(Heroicon::OutlinedQueueList)
-                    ->link()
-                    ->close()
-                    ->url(MarketplacePackageOperationsPage::getUrl([
-                        'tab' => 'active',
-                        'operation' => $attempt->getKey(),
-                    ])),
-            ]),
-    );
+    $notification = expectPresent(FilamentNotificationSnapshots::pull()->first(
+        fn (Notification $notification): bool => $notification->getTitle() === __('capell-marketplace::marketplace.install.local_queued'),
+    ));
+    $operationLink = collect($notification->getActions())->whereInstanceOf(Action::class)->sole();
+
+    expect((string) $notification->getBody())
+        ->toContain(__('capell-marketplace::marketplace.install.local_queued_body', ['name' => 'Agency Theme']))
+        ->toContain(__('capell-marketplace::marketplace.themes.installed_next_step'))
+        ->and($operationLink->getLabel())->toBe(__('capell-marketplace::marketplace.install.check_operation'))
+        ->and($operationLink->getUrl())->toBe(MarketplacePackageOperationsPage::getUrl([
+            'tab' => 'active',
+            'operation' => $attempt->getKey(),
+        ]));
 });
 
 it('records a pending theme install intent and append-only attempt after theme install guidance is generated', function (): void {
@@ -2116,7 +2056,7 @@ it('records deployment failures separately before showing composer fallback', fu
     );
 });
 
-it('guides admins to connect marketplace when install authorization needs a registered instance', function (): void {
+it('guides admins to connect marketplace when a protected install needs an account', function (): void {
     config([
         'capell-marketplace.instance.id' => null,
         'capell-marketplace.marketplace.webhook_secret' => null,
@@ -2128,13 +2068,24 @@ it('guides admins to connect marketplace when install authorization needs a regi
                 'slug' => 'private-suite',
                 'name' => 'Private Suite',
                 'composer_name' => 'capell-app/private-suite',
+                'price_cents' => 9900,
+                'is_paid' => true,
             ]),
         ]),
     ]);
 
     (resolve(MarketplaceCatalogueTable::class))->installExtension(['slug' => 'private-suite']);
 
-    Http::assertSent(fn ($request): bool => $request->url() === 'https://marketplace.test/api/extensions/private-suite');
+    $notification = FilamentNotificationSnapshots::pull()->sole();
+    $attempt = MarketplaceInstallAttempt::query()->sole();
+
+    expect($notification->getTitle())->toBe(__('capell-marketplace::marketplace.install.blocked.account_required.title'))
+        ->and(collect($notification->getActions())->map(fn (Action $action): string => filamentText($action->getLabel()))->all())
+        ->toBe([__('capell-marketplace::marketplace.marketplace.connect_button')])
+        ->and($attempt->status)->toBe(MarketplaceInstallIntentStatus::Blocked)
+        ->and($attempt->failure_reason)->toBe('account_required');
+
+    Http::assertNotSent(fn ($request): bool => str_contains((string) $request->url(), 'install-authorization'));
 });
 
 it('keeps account-required installs local when connection startup fails', function (): void {
@@ -2173,7 +2124,7 @@ it('keeps account-required installs local when connection startup fails', functi
         ->and(FilamentNotificationSnapshots::pull()->last()?->getBody())->toBe(__('capell-marketplace::marketplace.connection_failures.service'));
 });
 
-it('shows purchase guidance when marketplace requires checkout before installation', function (): void {
+it('blocks a paid install before authorization until an account is connected', function (): void {
     config([
         'capell-marketplace.instance.id' => 'instance-123',
         'capell-marketplace.marketplace.webhook_secret' => 'test-secret',
@@ -2213,6 +2164,48 @@ it('shows purchase guidance when marketplace requires checkout before installati
         ->and($attempt->failure_reason)->toBe('account_required');
 
     Http::assertNotSent(fn ($request): bool => $request->url() === 'https://marketplace.test/api/extensions/paid-suite/install-authorization');
+});
+
+it('offers the checkout link when the marketplace asks for payment before an install', function (): void {
+    MarketplaceInstance::query()->create([
+        'instance_id' => 'instance-123',
+        'signing_secret_encrypted' => 'test-secret',
+        'connection_mode' => MarketplaceConnectionMode::AccountLinked,
+        'account_id' => 'acct_123',
+        'account_email_verified_at' => now(),
+        'last_heartbeat_at' => now(),
+    ]);
+
+    Http::fake([
+        'https://marketplace.test/api/extensions/paid-suite' => Http::response([
+            'data' => marketplaceCatalogueExtensionPayload([
+                'slug' => 'paid-suite',
+                'name' => 'Paid Suite',
+                'composer_name' => 'capell-app/paid-suite',
+                'price_cents' => 9900,
+                'is_paid' => true,
+                'install_eligibility' => [
+                    'state' => 'authorized',
+                    'can_install' => true,
+                ],
+            ]),
+        ]),
+        'https://marketplace.test/api/extensions/paid-suite/install-authorization' => Http::response([
+            'data' => ['purchase_url' => 'https://marketplace.test/checkout/paid-suite'],
+        ], 402),
+    ]);
+
+    (resolve(MarketplaceCatalogueTable::class))->installExtension(['slug' => 'paid-suite']);
+
+    $notification = FilamentNotificationSnapshots::pull()->sole();
+    $checkout = collect($notification->getActions())->whereInstanceOf(Action::class)->sole();
+
+    expect($notification->getTitle())->toBe(__('capell-marketplace::marketplace.install.purchase_required'))
+        ->and($checkout->getLabel())->toBe(__('capell-marketplace::marketplace.install.purchase_button'))
+        ->and((string) $checkout->getUrl())->toStartWith('https://marketplace.test/checkout/paid-suite?')
+        ->toContain('composer_name=capell-app%2Fpaid-suite')
+        ->not->toContain('test-secret')
+        ->and(MarketplaceInstallAttempt::query()->sole()->status)->toBe(MarketplaceInstallIntentStatus::Blocked);
 });
 
 it('blocks installs from marketplace eligibility before requesting authorization', function (): void {

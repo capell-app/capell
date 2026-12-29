@@ -14,14 +14,10 @@ use Capell\Frontend\Contracts\ApplicationNavigationResolver;
 use Capell\Frontend\Data\ApplicationAreaData;
 use Capell\Frontend\Data\ApplicationNavigationItemData;
 use Capell\Frontend\Data\ApplicationPageData;
-use Capell\Frontend\Http\Middleware\ResolveApplicationPageContext;
 use Capell\Frontend\Support\Application\ApplicationAreaRegistry;
 use Capell\Frontend\Support\Cache\PrivateFrontendResponse;
-use Capell\Frontend\Support\Kernel\Steps\ApplicationPageResolveStep;
-use Capell\Frontend\Support\Kernel\Steps\ApplyLocaleStep;
-use Capell\Frontend\Support\Kernel\Steps\LayoutResolverStep;
+use Capell\Frontend\Support\Kernel\FrontendKernelSteps;
 use Capell\Frontend\Support\Kernel\Steps\PageResolveStep;
-use Capell\Frontend\Support\Kernel\Steps\SiteResolveStep;
 use Capell\Tests\Fixtures\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -163,15 +159,26 @@ it('forces application page types to never cache, list or get critical CSS', fun
         ->and($type->meta['critical_css'])->toBeFalse();
 });
 
-it('keeps callable kernel guard steps when it swaps in the shell page step', function (): void {
-    $guard = fn (mixed $work, Closure $next): mixed => $next($work);
-    config()->set('frontend.kernel.steps', [SiteResolveStep::class, $guard, PageResolveStep::class, LayoutResolverStep::class]);
+it('still runs a guard that the site put among the steps of a page', function (): void {
+    applicationShellPage($this->site);
+    $guarded = 0;
+    $guard = function (mixed $work, Closure $next) use (&$guarded): mixed {
+        $guarded++;
 
-    expect(ResolveApplicationPageContext::steps())->toBe([SiteResolveStep::class, $guard, ApplicationPageResolveStep::class, LayoutResolverStep::class]);
+        return $next($work);
+    };
+    $steps = FrontendKernelSteps::configured();
+    array_splice($steps, (int) array_search(PageResolveStep::class, $steps, true), 0, [$guard]);
+    config()->set('frontend.kernel.steps', $steps);
+
+    $this->get('http://localhost/test-account')->assertOk()->assertSee('account-content', false);
+
+    expect($guarded)->toBe(1);
 });
 
-it('runs the shell page step after the site and locale steps when no page step is configured', function (): void {
-    config()->set('frontend.kernel.steps', [SiteResolveStep::class, ApplyLocaleStep::class, LayoutResolverStep::class]);
+it('serves the area when the site has taken the page step out', function (): void {
+    applicationShellPage($this->site);
+    config()->set('frontend.kernel.steps', array_values(array_diff(FrontendKernelSteps::configured(), [PageResolveStep::class])));
 
-    expect(ResolveApplicationPageContext::steps())->toBe([SiteResolveStep::class, ApplyLocaleStep::class, ApplicationPageResolveStep::class, LayoutResolverStep::class]);
+    $this->get('http://localhost/test-account')->assertOk()->assertSee('account-content', false);
 });

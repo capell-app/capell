@@ -3,7 +3,15 @@
 declare(strict_types=1);
 
 use Capell\Admin\Contracts\Support\FlagIconRenderer as FlagIconRendererContract;
+use Capell\Admin\Data\AdminSurfaceContributionData;
+use Capell\Admin\Data\AdminWorkspaceItemData;
+use Capell\Admin\Data\MarketingStudioActionData;
+use Capell\Admin\Data\Reports\ReportDefinitionData;
+use Capell\Admin\Enums\AdminWorkspaceEnum;
+use Capell\Admin\Enums\DashboardEnum;
+use Capell\Admin\Enums\MarketingStudioSectionEnum;
 use Capell\Admin\Facades\CapellAdmin;
+use Capell\Admin\Filament\Pages\Reports\PublicRenderSafetyReport;
 use Capell\Admin\Providers\AdminServiceProvider;
 use Capell\Admin\Support\Activity\ActivityResourceLinkRegistry;
 use Capell\Admin\Support\AdminSurfaceContributionCache;
@@ -20,24 +28,15 @@ use Capell\Admin\Support\Reports\ReportRegistry;
 use Capell\Admin\Support\UserMenu\UserMenuItemRegistry;
 use Capell\Admin\Support\UserMenu\UserMenuItemResolver;
 use Capell\Admin\Support\Workspace\AdminWorkspaceRegistry;
+use Capell\Admin\Tests\Fixtures\Filament\Plugin\TestLatePage;
+use Filament\Widgets\FilamentInfoWidget;
 use Illuminate\Container\Container;
 use Illuminate\Support\HtmlString;
 
-it('shares one manager and its injected registries across the container and facade', function (): void {
+it('puts what a package registers through the facade into the registries the admin reads', function (): void {
     CapellAdmin::clearResolvedInstance(CapellAdminManager::class);
 
-    $manager = resolve(CapellAdminManager::class);
-
-    expect(resolve(CapellAdminManager::class))->toBe($manager)
-        ->and(CapellAdmin::getFacadeRoot())->toBe($manager)
-        ->and(managerRegistry($manager, 'adminSurfaceRegistry'))->toBe(resolve(AdminSurfaceContributionRegistry::class))
-        ->and(managerRegistry($manager, 'reportRegistry'))->toBe(resolve(ReportRegistry::class))
-        ->and(managerRegistry($manager, 'dashboardWidgetRegistry'))->toBe(resolve(DashboardFilamentWidgetRegistry::class))
-        ->and(managerRegistry($manager, 'marketingStudioActionRegistry'))->toBe(resolve(MarketingStudioActionRegistry::class))
-        ->and(managerRegistry($manager, 'userMenuItemRegistry'))->toBe(resolve(UserMenuItemRegistry::class))
-        ->and(managerRegistry($manager, 'workspaceRegistry'))->toBe(resolve(AdminWorkspaceRegistry::class))
-        ->and(managerRegistry($manager, 'overviewStatRegistry'))->toBe(resolve(OverviewStatRegistry::class))
-        ->and(managerRegistry($manager, 'adminSurfaceCache'))->toBe(resolve(AdminSurfaceContributionCache::class));
+    expectFacadeToFillTheSharedRegistries();
 });
 
 it('owns concrete collection bindings while preserving substitutable contract overrides', function (): void {
@@ -83,27 +82,30 @@ it('owns concrete collection bindings while preserving substitutable contract ov
             ->toBe(resolve($ownedBinding));
     }
 
-    $manager = resolve(CapellAdminManager::class);
+    expectFacadeToFillTheSharedRegistries();
 
-    expect(CapellAdmin::getFacadeRoot())->toBe($manager)
-        ->and(managerRegistry($manager, 'adminSurfaceRegistry'))->toBe(resolve(AdminSurfaceContributionRegistry::class))
-        ->and(managerRegistry($manager, 'reportRegistry'))->toBe(resolve(ReportRegistry::class))
-        ->and(managerRegistry($manager, 'dashboardWidgetRegistry'))->toBe(resolve(DashboardFilamentWidgetRegistry::class))
-        ->and(managerRegistry($manager, 'marketingStudioActionRegistry'))->toBe(resolve(MarketingStudioActionRegistry::class))
-        ->and(managerRegistry($manager, 'userMenuItemRegistry'))->toBe(resolve(UserMenuItemRegistry::class))
-        ->and(managerRegistry($manager, 'overviewStatRegistry'))->toBe(resolve(OverviewStatRegistry::class))
-        ->and(managerRegistry($manager, 'adminSurfaceCache'))->toBe(resolve(AdminSurfaceContributionCache::class))
-        ->and(resolve(FlagIconRendererContract::class))->toBe($renderer);
+    expect(resolve(FlagIconRendererContract::class)->render('gb')->toHtml())->toBe('host renderer');
 });
 
-function managerRegistry(CapellAdminManager $manager, string $property): object
+function expectFacadeToFillTheSharedRegistries(): void
 {
-    $reflection = new ReflectionProperty($manager, $property);
-    $registry = $reflection->getValue($manager);
+    CapellAdmin::contributeToAdminSurface(AdminSurfaceContributionData::page(TestLatePage::class));
+    CapellAdmin::registerReport(new ReportDefinitionData('tests.report', 'Report', 'A report', 'tests/package', 'Content', PublicRenderSafetyReport::class));
+    CapellAdmin::registerDashboardFilamentWidget(FilamentInfoWidget::class, DashboardEnum::MarketingStudio);
+    CapellAdmin::registerMarketingStudioAction(new MarketingStudioActionData('tests.action', 'Action', '/admin/action', MarketingStudioSectionEnum::Campaigns));
+    CapellAdmin::registerUserMenuItem('tests.menu', 'Menu item');
+    CapellAdmin::registerWorkspace(new AdminWorkspaceItemData(key: 'tests.workspace', label: 'Tool', url: '/admin/tool', workspaces: [AdminWorkspaceEnum::All]));
+    CapellAdmin::registerOverviewStat('tests.stat', 'Stat', 1);
 
-    assert(is_object($registry));
+    $marketingActions = resolve(MarketingStudioActionRegistry::class)->groupedVisibleActions()[MarketingStudioSectionEnum::Campaigns->value] ?? [];
 
-    return $registry;
+    expect(resolve(AdminSurfaceContributionRegistry::class)->pages())->toContain(TestLatePage::class)
+        ->and(resolve(ReportRegistry::class)->has('tests.report'))->toBeTrue()
+        ->and(resolve(DashboardFilamentWidgetRegistry::class)->forDashboard(DashboardEnum::MarketingStudio))->toContain(FilamentInfoWidget::class)
+        ->and(array_column($marketingActions, 'key'))->toContain('tests.action')
+        ->and(resolve(UserMenuItemRegistry::class)->definitions())->toHaveKey('tests.menu')
+        ->and(array_keys(resolve(AdminWorkspaceRegistry::class)->definitions()))->toContain('tests.workspace')
+        ->and(array_column(resolve(OverviewStatRegistry::class)->resolved(false), 'key'))->toContain('tests.stat');
 }
 
 it('keeps user menu definitions singleton while scoping resolved menu items', function (): void {

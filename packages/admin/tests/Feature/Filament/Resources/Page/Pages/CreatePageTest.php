@@ -71,12 +71,13 @@ it('renders guided setup and publish sections on the create page form', function
     expect(trim(domText($label)))->toBe(__('capell-admin::form.visible_from'))
         ->and(trim(domText($submit)))->toBe('Publish');
 
-    expect(strip_tags($form->html()))->toContain('To schedule a future date, save as a draft first, then set Publish on.')
-        ->not->toContain('leave it empty and use Publish now');
+    expect(strip_tags($form->html()))->toContain(e(__('capell-admin::generic.visible_from_create_info')));
 });
 
 it('can search parent results', function (): void {
-    $parent = Page::factory()->withTranslations()->create();
+    $site = Site::factory()->withTranslations()->createOne();
+    $parent = Page::factory()->site($site)->withTranslations()->createOne(['name' => 'Opening hours']);
+    $other = Page::factory()->site($site)->withTranslations()->createOne(['name' => 'Contact']);
 
     $livewire = Livewire::test(CreatePage::class);
     $instance = $livewire->instance();
@@ -84,9 +85,10 @@ it('can search parent results', function (): void {
     $schemaName = expectPresent($instance->getDefaultTestingSchemaName());
     $configurator = expectPresent($instance->getSchema($schemaName));
     $component = expectPresent($configurator->getComponent('parent_id'));
+    assert($component instanceof ParentSelect);
 
-    $livewire->call('callSchemaComponentMethod', filamentObjectKey($component), $parent->name)
-        ->assertSuccessful();
+    expect($component->getSearchResults('Opening'))->toHaveKey($parent->getKey())
+        ->not->toHaveKey($other->getKey());
 });
 
 test(
@@ -392,16 +394,14 @@ describe('from the editor create action', function (): void {
 
 describe('from list page', function (): void {
     it('required fields are required', function (): void {
-        Language::factory()->createOne();
         Blueprint::factory()->page()->default()->create();
+        Site::factory()->withTranslations()->createOne(['default' => true]);
+        Layout::factory()->default()->createOne();
 
         Livewire::test(ListPages::class)
             ->assertSuccessful()
-            ->callAction('create', [
-                'name' => '',
-                'layout_id' => '',
-                'site_id' => '',
-            ]);
+            ->callAction('create', ['name' => ''])
+            ->assertHasFormErrors(['name' => 'required']);
 
         expect(Page::query()->count())->toBe(0);
     });
@@ -650,7 +650,8 @@ it('shares site language membership across repeated row and edit URL callbacks',
 
         $queries = collect(DB::getQueryLog())->filter(fn (array $query): bool => preg_match('/from [`"\[]?(sites|site_domains|languages)[`"\]]?(\s|$)/', $query['query']) === 1);
         DB::disableQueryLog();
-        expect($queries)->toHaveCount(4);
+        // A few for all the rows together, not some for each row or each time it is asked.
+        expect(count($queries))->toBeLessThanOrEqual(4);
     } finally {
         DB::disableQueryLog();
         app()->instance('request', $previousRequest);

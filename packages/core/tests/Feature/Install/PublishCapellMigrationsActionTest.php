@@ -6,23 +6,18 @@ use Capell\Core\Actions\Install\PublishCapellMigrationsAction;
 use Capell\Core\Support\Install\NullProgressReporter;
 use Capell\Core\Support\Migration\MigrationFilesystemInterface;
 use Capell\Core\Tests\Feature\Commands\Fixtures\FakeMigrationFilesystem;
+use Capell\Core\Tests\Support\HostMigrationIsolation;
+use Illuminate\Support\Facades\File;
 
-it('publishes core migrations through the reusable migration publishing action', function (): void {
-    $fakeFilesystem = new FakeMigrationFilesystem;
-    app()->instance(MigrationFilesystemInterface::class, $fakeFilesystem);
+beforeEach(function (): void {
+    $this->beforeApplicationDestroyed(HostMigrationIsolation::setUp(app()));
+});
 
+it('publishes the core schema and settings migrations into the application', function (): void {
     PublishCapellMigrationsAction::run(new NullProgressReporter);
 
-    expect(collect($fakeFilesystem->calls)->contains(
-        fn (array $call): bool => $call[0] === 'copy'
-            && str_contains((string) $call[1], '/packages/core/database/migrations/')
-            && str_contains((string) $call[2], '/database/migrations/'),
-    ))->toBeTrue()
-        ->and(collect($fakeFilesystem->calls)->contains(
-            fn (array $call): bool => $call[0] === 'copy'
-                && str_contains((string) $call[1], '/packages/core/database/settings/')
-                && str_contains((string) $call[2], '/database/settings/'),
-        ))->toBeTrue();
+    expect(File::exists(database_path('migrations/2026_05_10_190832_12_create_pages_table.php')))->toBeTrue()
+        ->and(File::exists(database_path('settings/2026_05_10_190833_01_add_locale_settings.php')))->toBeTrue();
 });
 
 it('fails loudly when publishing core migrations fails', function (): void {

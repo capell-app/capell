@@ -90,7 +90,11 @@ it('preserves analytics filter context on the specialist route', function (): vo
     $filters = ['date_range' => 'this_month', 'language' => 'en'];
 
     test()->get(AnalyticsDashboard::getUrl(['filters' => $filters]))->assertOk();
-    expect((new AnalyticsDashboard)->getWidgets())->toHaveCount(4);
+
+    Livewire::withQueryParams(['filters' => $filters])
+        ->test(AnalyticsDashboard::class)
+        ->assertSet('filters.date_range', 'this_month')
+        ->assertSet('filters.language', 'en');
 });
 
 it('hides analytics access when all performance widgets are disabled', function (): void {

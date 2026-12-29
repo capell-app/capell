@@ -8,24 +8,9 @@ use Capell\Core\Facades\CapellCore;
 use Capell\Tests\Fixtures\Filament\Pages\ExampleExtensionPage;
 use Capell\Tests\Fixtures\Filament\Pages\PlainRegisteredExtensionPage;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
-use Filament\Actions\Action;
-use Filament\Actions\ActionGroup;
+use Livewire\Livewire;
 
 uses(CreatesAdminUser::class);
-
-/**
- * @return list<Action|ActionGroup>
- */
-function exampleExtensionPageHeaderActions(): array
-{
-    $page = new ExampleExtensionPage;
-    $method = new ReflectionMethod($page, 'getHeaderActions');
-
-    /** @var list<Action|ActionGroup> $actions */
-    $actions = $method->invoke($page);
-
-    return $actions;
-}
 
 it('adds a documentation header action when the package declares a documentation url', function (): void {
     test()->actingAsAdmin();
@@ -40,17 +25,11 @@ it('adds a documentation header action when the package declares a documentation
 
     CapellAdmin::registerExtensionPage('vendor/documented-extension', ExampleExtensionPage::class);
 
-    $documentationAction = collect(exampleExtensionPageHeaderActions())
-        ->first(fn (mixed $action): bool => $action instanceof Action && $action->getName() === 'extensionDocumentation');
-
-    expect($documentationAction)->toBeInstanceOf(Action::class);
-
-    if (! $documentationAction instanceof Action) {
-        return;
-    }
-
-    expect($documentationAction->getUrl())->toBe('https://docs.capell.app/packages/documented-extension')
-        ->and($documentationAction->shouldOpenUrlInNewTab())->toBeTrue();
+    Livewire::test(ExampleExtensionPage::class)
+        ->assertSuccessful()
+        ->assertActionVisible('extensionDocumentation')
+        ->assertActionHasUrl('extensionDocumentation', 'https://docs.capell.app/packages/documented-extension')
+        ->assertActionShouldOpenUrlInNewTab('extensionDocumentation');
 });
 
 it('omits the documentation header action when the package has no documentation url', function (): void {
@@ -65,10 +44,9 @@ it('omits the documentation header action when the package has no documentation 
 
     CapellAdmin::registerExtensionPage('vendor/undocumented-extension', ExampleExtensionPage::class);
 
-    $documentationAction = collect(exampleExtensionPageHeaderActions())
-        ->first(fn (mixed $action): bool => $action instanceof Action && $action->getName() === 'extensionDocumentation');
-
-    expect($documentationAction)->toBeNull();
+    Livewire::test(ExampleExtensionPage::class)
+        ->assertSuccessful()
+        ->assertActionDoesNotExist('extensionDocumentation');
 });
 
 it('leaves the shared navigation flag alone when registering an extension page', function (): void {

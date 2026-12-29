@@ -350,7 +350,8 @@ it('says nothing about what a colleague typed and did not save', function (): vo
         ->assertDontSee('unsaved changes');
     Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
         ->assertSet('data.name', 'Live name')
-        ->assertDontSee('Ada');
+        ->assertDontSee('Ada Colleague')
+        ->assertDontSee('Ada was here');
 });
 
 it('warns about images without alt text in the publish panel and still publishes the page', function (): void {

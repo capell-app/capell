@@ -11,35 +11,31 @@ use Capell\Core\Models\Site;
 use Capell\Core\Models\Translation;
 use Illuminate\Contracts\Database\Eloquent\Builder as BuilderContract;
 
-it('getMorphRelations returns expected base relations and applies language order scope', function (): void {
-    // Arrange: a language to pass in
-    $language = Language::factory()->createOne();
+it('getMorphRelations loads the translation and address of the language asked for', function (): void {
+    $english = Language::factory()->english()->createOne();
+    $french = Language::factory()->french()->createOne();
+    $page = Page::factory()->withTranslations([$english, $french])->createOne();
 
-    // Act
-    $relations = Page::getMorphRelations($language, normalizeKey: true);
+    foreach ([$english, $french] as $language) {
+        $loaded = Page::query()->with(Page::getMorphRelations($language))->whereKey($page->id)->sole();
 
-    // Assert: base keys present
-    expect($relations)->toHaveKeys(['ancestors', 'site', 'image', 'translation', 'blueprint', 'pageUrl']);
+        expect($loaded->relationLoaded('site'))->toBeTrue()
+            ->and($loaded->relationLoaded('blueprint'))->toBeTrue()
+            ->and($loaded->relationLoaded('layout'))->toBeTrue()
+            ->and($loaded->translation?->language_id)->toBe($language->id)
+            ->and($loaded->pageUrl?->language_id)->toBe($language->id);
+    }
 });
 
-it('getDefaultType returns the first enabled visible accessible page type ordered', function (): void {
-    // Arrange: create several types, only some page blueprints in a specific group
+it('getDefaultType returns the first page type of the group in order', function (): void {
     $group = 'pages';
 
-    // Non-page type
-    Blueprint::factory()->site()->create(['group' => $group, 'default' => false]);
+    Blueprint::factory()->site()->create(['group' => $group, 'order' => 1]);
+    Blueprint::factory()->page()->create(['group' => 'other', 'order' => 1]);
+    Blueprint::factory()->page()->create(['group' => $group, 'order' => 3]);
+    $first = Blueprint::factory()->page()->create(['group' => $group, 'order' => 2]);
 
-    // Page blueprints with ordering via created_at; we will ensure the first ordered one is returned
-    Blueprint::factory()->page()->create(['group' => $group, 'default' => false, 'created_at' => now()->subDays(5)]);
-    Blueprint::factory()->page()->create(['group' => $group, 'default' => false, 'created_at' => now()->subDays(10)]);
-
-    // Act
-    $found = Page::getDefaultType($group);
-    $found = expectPresent($found);
-
-    // Assert: should return the earliest ordered (ordered() defaults asc by order then lft; factory may not set order, so we assert not null)
-    expect($found)->toBeInstanceOf(Blueprint::class);
-    expect($found->group)->toBe($group);
+    expect(Page::getDefaultType($group)?->id)->toBe($first->id);
 });
 
 it('never defaults content pages to a system blueprint', function (?string $group): void {
@@ -117,15 +113,15 @@ it('getFirstPageByTypeForSite returns first published page of given type with la
     expect($found->id)->toBe($published->id);
 
     // And respects modifyQueryUsing callback
-    $excluded = Page::factory()->createOne(['site_id' => $site->id, 'blueprint_id' => $type->id]);
-    Translation::factory()->translatable($excluded)->for($language)->create();
-    PageUrl::factory()->page($excluded)->for($site)->create(['language_id' => $language->id]);
+    $other = Page::factory()->createOne(['site_id' => $site->id, 'blueprint_id' => $type->id]);
+    Translation::factory()->translatable($other)->for($language)->create();
+    PageUrl::factory()->page($other)->for($site)->create(['language_id' => $language->id]);
 
-    $foundExcluded = Page::getFirstPageByTypeForSite($key, $site, $language, function (BuilderContract $query) use ($excluded): void {
-        $query->where('pages.id', '!=', $excluded->id);
+    $foundOther = Page::getFirstPageByTypeForSite($key, $site, $language, function (BuilderContract $query) use ($published): void {
+        $query->where('pages.id', '!=', $published->id);
     });
 
-    expect($foundExcluded?->id)->toBe($published->id);
+    expect($foundOther?->id)->toBe($other->id);
 });
 
 it('getTypes returns mapping of blueprint_id to type name for all blueprints present in pages', function (): void {

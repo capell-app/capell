@@ -273,6 +273,12 @@ final class IsolatedTestbenchSkeleton
                 continue;
             }
 
+            // A Testbench command leaves its environment in the shared skeleton. Copied, its address
+            // would become the one every test of this process starts with.
+            if (str_starts_with($entry, '.env') && $entry !== '.env.example') {
+                continue;
+            }
+
             self::copy($sourcePath . '/' . $entry, $targetPath . '/' . $entry);
         }
 

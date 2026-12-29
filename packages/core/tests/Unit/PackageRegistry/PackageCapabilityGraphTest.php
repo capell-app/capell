@@ -227,10 +227,12 @@ it('audits unknown capabilities and missing typed frontend capability declaratio
         ],
     ), JSON_THROW_ON_ERROR));
 
-    $messages = collect(AuditExtensionContractsAction::run($directory))->pluck('message')->all();
+    $results = collect(AuditExtensionContractsAction::run($directory));
+    $unknown = $results->first(static fn (array $result): bool => ($result['context']['capabilities'] ?? null) === ['legacy-runtime']);
+    $missing = $results->first(static fn (array $result): bool => array_key_exists('expectedCapabilities', $result['context']));
 
-    expect($messages)->toContain('Manifest declares capability strings outside the typed package capability graph.')
-        ->and($messages)->toContain('Frontend package contribution is missing typed package capabilities.');
+    expect($unknown['severity'] ?? null)->toBe('warning')
+        ->and($missing['severity'] ?? null)->toBe('warning');
 });
 
 it('types every capability currently published by the commercial AI packages', function (): void {

@@ -52,16 +52,21 @@ it('keeps an existing database connection and its active transaction intact', fu
 });
 
 it('skips in-memory sqlite databases', function (): void {
-    File::delete(storage_path('framework/testing/capell-install-test.sqlite'));
+    $strayFile = database_path(':memory:');
+    File::delete($strayFile);
 
     config([
         'database.default' => 'sqlite',
         'database.connections.sqlite.database' => ':memory:',
     ]);
 
-    EnsureDatabaseExistsAction::run(new NullProgressReporter);
+    try {
+        EnsureDatabaseExistsAction::run(new NullProgressReporter);
 
-    expect(File::exists(storage_path('framework/testing/capell-install-test.sqlite')))->toBeFalse();
+        expect(File::exists($strayFile))->toBeFalse();
+    } finally {
+        File::delete($strayFile);
+    }
 });
 
 it('creates relative sqlite database paths and reports install progress', function (): void {

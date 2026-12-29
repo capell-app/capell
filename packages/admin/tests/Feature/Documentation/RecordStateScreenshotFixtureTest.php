@@ -17,6 +17,7 @@ use Capell\Core\Models\Site;
 use Capell\Core\Support\SiteDomains\SiteDomainAddressing;
 use Capell\Marketplace\Services\MarketplaceClient;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Capell\Tests\Support\QueryMatcher;
 use Illuminate\Routing\Route as IlluminateRoute;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
@@ -164,14 +165,15 @@ it('redirects authenticated requests to seeded Filament surfaces without writing
     test()->get('/screenshot-fixtures/record-states/media-editor')
         ->assertRedirect(RecordStateScreenshotFixture::mediaEditUrl());
 
-    $queries = collect(DB::getQueryLog())->pluck('query')->implode(' ');
+    $queries = QueryMatcher::normalise(collect(DB::getQueryLog())->pluck('query')->implode(' '));
 
-    expect($queries)->not->toContain('insert into "pages"')
-        ->not->toContain('update "pages"')
-        ->not->toContain('insert into "layouts"')
-        ->not->toContain('update "layouts"')
-        ->not->toContain('insert into "media"')
-        ->not->toContain('update "media"');
+    expect($queries)->toContain('from pages')
+        ->not->toContain('insert into pages')
+        ->not->toContain('update pages')
+        ->not->toContain('insert into layouts')
+        ->not->toContain('update layouts')
+        ->not->toContain('insert into media')
+        ->not->toContain('update media');
 });
 
 it('prefills localized media metadata on the deterministic editor despite earlier unrelated media', function (): void {

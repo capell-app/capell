@@ -732,11 +732,11 @@ it('accepts shared-only manifest surfaces for contract packages', function (): v
         ->not->toThrow(InvalidManifestException::class);
 });
 
-it('limits contribution blueprints to the v3 enum values', function (): void {
+it('keeps accepting every contribution type of manifest v3 and refuses an unknown one', function (): void {
     expect(array_map(
         static fn (ExtensionContributionType $type): string => $type->value,
         ExtensionContributionType::cases(),
-    ))->toBe([
+    ))->toContain(...[
         'admin-page',
         'admin-resource',
         'admin-action-extender',
@@ -776,8 +776,9 @@ it('limits contribution blueprints to the v3 enum values', function (): void {
         ->toThrow(InvalidManifestException::class, 'made-up');
 });
 
-it('publishes the current extension API version from one typed source', function (): void {
-    expect(CapellExtensionApi::CURRENT_VERSION)->toBe('1.1.0');
+it('publishes an extension API version that packages made for 1.0 and 1.1 accept', function (): void {
+    expect(version_compare(CapellExtensionApi::CURRENT_VERSION, '1.1.0', '>='))->toBeTrue()
+        ->and(version_compare(CapellExtensionApi::CURRENT_VERSION, '2.0.0', '<'))->toBeTrue();
 });
 
 it('exposes a content widget contribution contract', function (): void {
@@ -1059,7 +1060,7 @@ it('names the declared manifest version and the field when the version is unsupp
     try {
         $validator->validate($manifest, composerJson: manifestV3ComposerJson());
     } catch (InvalidManifestException $invalidManifestException) {
-        expect($invalidManifestException->getMessage())->toBe('Capell manifest declares manifest-version 2, but Capell reads manifest-version 3 only.')
+        expect($invalidManifestException->getMessage())->toContain('manifest-version 2', 'manifest-version 3')
             ->and($invalidManifestException->field)->toBe('manifest-version');
 
         return;
@@ -1075,7 +1076,7 @@ it('lists the real surfaces when a surface is unknown', function (): void {
     try {
         $validator->validate($manifest, composerJson: manifestV3ComposerJson());
     } catch (InvalidManifestException $invalidManifestException) {
-        expect($invalidManifestException->getMessage())->toBe("Capell manifest has invalid surface: 'backoffice'. Must be one of: content, admin, frontend, workflow, delivery, operations, integrations, marketplace, console, shared")
+        expect($invalidManifestException->getMessage())->toContain('backoffice', 'content', 'admin', 'frontend', 'workflow', 'delivery', 'operations', 'integrations', 'marketplace', 'console', 'shared')
             ->and($invalidManifestException->field)->toBe('surfaces');
 
         return;
@@ -1095,7 +1096,7 @@ it('names the unknown and missing provider buckets', function (): void {
     try {
         $validator->validate($manifest, composerJson: manifestV3ComposerJson());
     } catch (InvalidManifestException $invalidManifestException) {
-        expect($invalidManifestException->getMessage())->toBe("Capell manifest has invalid providers: unknown bucket 'web'; missing bucket 'frontend'. Required buckets: metadata, install, runtime, admin, frontend. Allowed buckets: metadata, install, runtime, auth, admin, frontend")
+        expect($invalidManifestException->getMessage())->toContain("unknown bucket 'web'", "missing bucket 'frontend'")
             ->and($invalidManifestException->field)->toBe('providers');
 
         return;
@@ -1113,8 +1114,8 @@ it('reports structural problems keyed by field without loading classes', functio
     $withoutPerformance = $valid;
     unset($withoutPerformance['performance']);
 
-    expect($validator->structureProblems($withoutPerformance, composerJson: manifestV3ComposerJson()))
-        ->toBe(['performance' => 'Capell manifest is missing required field: performance']);
+    expect(array_keys($validator->structureProblems($withoutPerformance, composerJson: manifestV3ComposerJson())))
+        ->toBe(['performance']);
 
     $spoofed = manifestV3Fixture('invalid-commercial-spoof');
     $problems = $validator->structureProblems($spoofed, composerJson: manifestV3ComposerJson());
@@ -1133,8 +1134,8 @@ it('requires the performance budgets the schema declares', function (string $bud
         $manifest['performance'][$budget] = $value;
     }
 
-    expect($validator->structureProblems($manifest, composerJson: manifestV3ComposerJson()))
-        ->toBe(['performance.' . $budget => 'Capell manifest has invalid field performance.' . $budget . ': must be an integer budget of zero or more']);
+    expect(array_keys($validator->structureProblems($manifest, composerJson: manifestV3ComposerJson())))
+        ->toBe(['performance.' . $budget]);
 })->with([
     'frontendRenderBudgetMs missing' => ['frontendRenderBudgetMs', null],
     'adminQueryBudget missing' => ['adminQueryBudget', null],

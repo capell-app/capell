@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-use Capell\Core\Actions\Install\CallArtisanCommandAction;
-use Capell\Core\Data\Install\ArtisanCommandResultData;
 use Capell\Core\Exceptions\NonInteractiveInputRequiredException;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Tests\Feature\Commands\Fixtures\TestFakerCommand;
 use Capell\Core\Tests\Feature\Commands\Fixtures\TestInstallCommand;
+use Illuminate\Foundation\Console\ClosureCommand;
 use Illuminate\Support\Facades\Artisan;
+use Symfony\Component\Console\Output\BufferedOutput;
 
 it('fans out to each package faker command with count and filters', function (): void {
     CapellCore::registerPackage(
@@ -38,21 +38,23 @@ it('fans out to each package faker command with count and filters', function ():
         ->and(TestFakerCommand::$lastLanguages)->toBe(['en', 'fr']);
 });
 
-it('routes package faker dispatch through the shared helper with count and filters', function (): void {
+it('shows what each package faker command printed', function (): void {
     CapellCore::registerPackage(
         name: 'test',
         path: realpath(__DIR__ . '/../../../../../tests/fixtures/extension-package'),
     );
-    $spy = bindFakeAction(CallArtisanCommandAction::class, new ArtisanCommandResultData(0, 'Fake data seeded.'));
+    Artisan::registerCommand(new TestInstallCommand);
+    Artisan::registerCommand(new ClosureCommand('test:faker {--count=25} {--sites=*} {--languages=*} {--force}', function (): int {
+        /** @var ClosureCommand $this */
+        $this->line('Fake data seeded.');
 
-    artisanCommand('capell:faker', [
-        '--count' => 7, '--packages' => 'test', '--sites' => 'Main Site',
-        '--languages' => 'en,fr', '--force' => true,
-    ])->expectsOutput('Fake data seeded.')->assertExitCode(0);
+        return 0;
+    }));
 
-    expect($spy->args)->toBe(['test:faker', [
-        '--count' => 7, '--force' => true, '--sites' => ['Main Site'], '--languages' => ['en', 'fr'],
-    ]]);
+    $output = new BufferedOutput;
+
+    expect(Artisan::call('capell:faker', ['--count' => 7, '--packages' => 'test', '--force' => true], $output))->toBe(0)
+        ->and($output->fetch())->toContain('Fake data seeded.');
 });
 
 it('seeds fake pages via the core-faker command', function (): void {

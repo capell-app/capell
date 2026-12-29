@@ -24,12 +24,7 @@ arch('System package to have models')
         'Capell\Core\Models\Scopes',
     ]);
 
-arch('System package to have factories')
-    ->expect('Capell\Core\Models')
-    ->classes()
-    ->not()->toHaveSuffix('Model');
-
-it('core database factories extend Laravel factories and define state', function (): void {
+it('makes a model from every core database factory', function (): void {
     $factoryPath = realpath(__DIR__ . '/../../../../packages/core/database/factories');
 
     throw_if($factoryPath === false || ! is_dir($factoryPath), RuntimeException::class, 'Factories path does not exist: ' . $factoryPath);
@@ -37,12 +32,13 @@ it('core database factories extend Laravel factories and define state', function
     $factoryFiles = collect(scandir($factoryPath))
         ->filter(fn (string $file): bool => str_ends_with($file, 'Factory.php'));
 
+    expect($factoryFiles)->not->toBeEmpty();
+
     foreach ($factoryFiles as $factoryFile) {
         $factoryClass = 'Capell\Core\Database\Factories\\' . pathinfo($factoryFile, PATHINFO_FILENAME);
 
-        expect($factoryClass)
-            ->toExtend(Factory::class)
-            ->toHaveMethod('definition');
+        expect($factoryClass)->toExtend(Factory::class)
+            ->and($factoryClass::new()->makeOne())->toBeInstanceOf(Model::class, $factoryClass);
     }
 });
 

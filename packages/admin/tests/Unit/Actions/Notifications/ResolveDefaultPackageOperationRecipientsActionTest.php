@@ -40,14 +40,19 @@ it('queries and returns both global and configured admins in user order for role
         }
     });
 
+    $loadedUsers = [];
+    PackageOperationRecipientRoleAwareUser::retrieved(function (PackageOperationRecipientRoleAwareUser $user) use (&$loadedUsers): void {
+        $loadedUsers[] = $user->getKey();
+    });
+
     $recipients = ResolveDefaultPackageOperationRecipientsAction::run();
 
+    // Everybody else stays in the database: a site may have many members.
     expect($recipients->modelKeys())->toBe([
         $firstAdmin->getKey(),
         $secondAdmin->getKey(),
     ])->and($userQueries)->toHaveCount(1)
-        ->and(strtolower($userQueries[0]))->toContain('exists')
-        ->and(strtolower($userQueries[0]))->toContain('order by "users"."id"');
+        ->and($loadedUsers)->toEqualCanonicalizing([$firstAdmin->getKey(), $secondAdmin->getKey()]);
 });
 
 it('preserves method-tolerant filtering and user order for models without a role scope', function (): void {
@@ -64,7 +69,7 @@ it('preserves method-tolerant filtering and user order for models without a role
     ]);
 });
 
-it('does not optimize scope-only models or allow their scope to broaden recipients', function (): void {
+it('does not allow the scope of a scope-only model to broaden recipients', function (): void {
     config()->set('capell.roles.super_admin', 'capell-admin');
     config()->set('auth.providers.users.model', PackageOperationRecipientScopeOnlyUser::class);
     Relation::morphMap(['PackageOperationRecipientScopeOnlyUser' => PackageOperationRecipientScopeOnlyUser::class]);
@@ -82,17 +87,8 @@ it('does not optimize scope-only models or allow their scope to broaden recipien
     $createUser()->assignRole('shield-admin');
     $secondAdmin = $createUser()->assignRole('capell-admin');
 
-    $userQueries = [];
-    DB::listen(function (QueryExecuted $query) use (&$userQueries): void {
-        if (preg_match('/from ["`]?users["`]?/i', $query->sql) === 1) {
-            $userQueries[] = strtolower($query->sql);
-        }
-    });
-
     expect(ResolveDefaultPackageOperationRecipientsAction::run()->modelKeys())->toBe([
         $firstAdmin->getKey(),
         $secondAdmin->getKey(),
-    ])->and($userQueries)->toHaveCount(1)
-        ->and($userQueries[0])->not->toContain('exists')
-        ->and($userQueries[0])->toContain('order by "users"."id"');
+    ]);
 });

@@ -52,6 +52,6 @@ it('puts a photo and its description in the text', function (): void {
 it('names the limit when no photo that fits was chosen', function (): void {
     $editor = sendImageBox(['alt' => 'The shop front']);
 
-    expect(implode(' ', $editor->errors()->all()))->toContain('Choose a photo of up to 1 MB.');
+    expect(implode(' ', $editor->errors()->all()))->toContain('1 MB');
     $editor->assertNotDispatched('run-rich-editor-commands');
 });

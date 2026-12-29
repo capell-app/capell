@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Capell\Admin\Support\Redirects\RedirectHealthRequestCache;
 use Capell\Admin\Support\UserMenu\UserMenuItemResolver;
+use Capell\Core\Actions\PublicRead\WithdrawPublicReadProjectionsAction;
 use Capell\Core\Data\AssetData;
 use Capell\Core\Data\PageTypeData;
 use Capell\Core\Models\Site;
@@ -14,25 +15,15 @@ use Capell\Core\Support\Cache\AfterSave;
 use Capell\Core\Support\Cache\CapellCacheManager;
 use Capell\Core\Support\Cache\UnfinishedClearings;
 use Capell\Core\Support\CapellCoreManager;
-use Capell\Core\Support\Components\ComponentRegistry;
-use Capell\Core\Support\HostMonitor\SchedulerRunRecorder;
-use Capell\Core\Support\Marketplace\CommercialCatalogueStore;
-use Capell\Core\Support\Marketplace\ExtensionCommercialPolicy;
-use Capell\Core\Support\Marketplace\SignedPackageLicenceManifest;
 use Capell\Core\Support\Media\ImageUrlPolicy;
 use Capell\Core\Support\PackageRegistry\CapellPackageRegistry;
-use Capell\Core\Support\Packages\ExtensionQuarantineGate;
-use Capell\Core\Support\Permissions\AccessReadMemo;
 use Capell\Core\Support\Security\LockdownStore;
 use Capell\Core\Support\Security\SiteOwnedHosts;
-use Capell\Core\Tests\Support\Octane\SingletonLifetime;
-use Capell\Core\Tests\Support\Octane\SingletonLifetimeInventory;
 use Capell\Frontend\Support\Assets\PublicFrontendAssetUrl;
 use Capell\Frontend\Support\Cache\PageListingCache;
 use Capell\Frontend\Support\Cache\PageModelCache;
 use Capell\Frontend\Support\Cache\PublicPageRenderDataCache;
 use Capell\Frontend\Support\Error\ErrorPageRegenerationQueue;
-use Capell\Frontend\Support\Locale\FrontendLocaleScope;
 use Capell\Frontend\Support\Render\FrontendResponseRendererRegistry;
 use Capell\Frontend\Support\Render\PublicViewQueryGuard;
 use Capell\Frontend\Support\View\ThemeViewRegistrar;
@@ -40,17 +31,16 @@ use Capell\Marketplace\Actions\BuildMarketplaceInstallOperationsSummaryAction;
 use Capell\Marketplace\Filament\Support\MarketplaceCatalogueRecordProvider;
 use Capell\Marketplace\Support\MarketplaceInstanceResolver;
 use Filament\Support\Livewire\Partials\DataStoreOverride;
+use Illuminate\Contracts\View\Factory;
 use Illuminate\Foundation\Application;
 use Illuminate\Queue\Events\JobProcessing;
 use Illuminate\Queue\Jobs\FakeJob;
 use Illuminate\Queue\Jobs\SyncJob;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Laravel\Octane\Contracts\OperationTerminated;
 use Laravel\Octane\Events\WorkerStarting;
 use Livewire\Mechanisms\DataStore;
-
-require_once dirname(__DIR__, 2) . '/Support/Octane/SingletonLifetime.php';
-require_once dirname(__DIR__, 2) . '/Support/Octane/SingletonLifetimeInventory.php';
 
 it('flushes tagged resettable services', function (): void {
     $resettable = new class implements Resettable
@@ -114,12 +104,7 @@ it('starts the next operation with fresh core runtime state and preserved boot r
     File::delete($componentRoot . '/widgets/first.blade.php');
     File::put($componentRoot . '/widgets/second.blade.php', '<div>Second</div>');
     File::delete($manager->getComponentCachePath());
-    $normalizeCacheKey = new ReflectionMethod($cache, 'normalizeCacheKey');
-    $cacheRepository = new ReflectionMethod($cache, 'getCacheInstance');
-    $cacheRepository->invoke($cache)->put(
-        $normalizeCacheKey->invoke($cache, 'octane-operation'),
-        'operation-two',
-    );
+    (new CapellCacheManager)->setToCache('octane-operation', 'operation-two');
     config(['capell.default_pages' => ['contact']]);
     $manager->registerPackage('vendor/operation-two');
 
@@ -143,22 +128,24 @@ it('starts the next operation with fresh core runtime state and preserved boot r
     File::deleteDirectory($cacheRoot);
 });
 
-it('ignores tagged services that do not implement the reset contract', function (): void {
+it('passes over tagged services without the reset contract and still resets the rest', function (): void {
+    $resettable = new class implements Resettable
+    {
+        public int $flushes = 0;
+
+        public function flushOctaneState(): void
+        {
+            $this->flushes++;
+        }
+    };
+
     app()->instance('capell.test-not-resettable', new stdClass);
-    app()->tag(['capell.test-not-resettable'], Resettable::TAG);
+    app()->instance('capell.test-resettable-after', $resettable);
+    app()->tag(['capell.test-not-resettable', 'capell.test-resettable-after'], Resettable::TAG);
 
     new FlushResettableState(app())->handle();
 
-    expect(true)->toBeTrue();
-});
-
-it('registers singleton request-caching core services for Octane reset', function (): void {
-    $resettableServices = collect(app()->tagged(Resettable::TAG));
-
-    expect($resettableServices->contains(fn (object $service): bool => $service instanceof CapellCoreManager))->toBeTrue()
-        ->and($resettableServices->contains(fn (object $service): bool => $service instanceof ComponentRegistry))->toBeTrue()
-        ->and($resettableServices->contains(fn (object $service): bool => $service instanceof LockdownStore))->toBeTrue()
-        ->and($resettableServices->contains(fn (object $service): bool => $service instanceof ImageUrlPolicy))->toBeFalse();
+    expect($resettable->flushes)->toBe(1);
 });
 
 it('flushes resettable services when an Octane operation terminates', function (): void {
@@ -229,25 +216,41 @@ it('runs two operations without leaking classified Capell state', function (): v
     /** @var CapellCacheManager $cache */
     $cache = $application->make(CapellCacheManager::class);
     $cache->rememberCache('octane-central-acceptance', static fn (): string => 'operation-one');
+    (new CapellCacheManager)->setToCache('octane-central-acceptance', 'operation-two');
+
+    $lockdownFile = storage_path('framework/testing/octane-lockdown-' . uniqid() . '.json');
+    config(['capell.lockdown.file' => $lockdownFile]);
+    File::ensureDirectoryExists(dirname($lockdownFile));
     /** @var LockdownStore $lockdown */
     $lockdown = $application->make(LockdownStore::class);
-    $lockdownState = new ReflectionProperty($lockdown, 'cachedData');
-    $lockdownState->setValue($lockdown, ['operation' => 'one']);
+    $lockdown->flushOctaneState();
+
+    expect($lockdown->active())->toBeFalse();
+    File::put($lockdownFile, json_encode(['active' => true], JSON_THROW_ON_ERROR));
+
     if (! $application->bound(ThemeViewRegistrar::class)) {
-        $application->instance(ThemeViewRegistrar::class, new ThemeViewRegistrar($application->make('view.finder')));
+        $application->instance(ThemeViewRegistrar::class, new ThemeViewRegistrar($application->make(Factory::class)->getFinder()));
         $application->tag([ThemeViewRegistrar::class], Resettable::TAG);
     }
 
-    /** @var ThemeViewRegistrar $themeViews */
-    $themeViews = $application->make(ThemeViewRegistrar::class);
-    $themeViews->register([], 'operation-one');
+    $themeViews = storage_path('framework/testing/octane-theme-' . uniqid());
+    $themeView = 'octane-theme-only-' . uniqid();
+    File::ensureDirectoryExists($themeViews);
+    File::put($themeViews . '/' . $themeView . '.blade.php', '<div>Operation one</div>');
+    $application->make(ThemeViewRegistrar::class)->register([$themeViews], 'operation-one');
+    expect($application->make(Factory::class)->exists('capell::' . $themeView))->toBeTrue();
 
-    $registeredTheme = new ReflectionProperty($themeViews, 'registeredKey');
-    $openSaves = new ReflectionProperty(UnfinishedClearings::class, 'open');
-    $openSaves->setValue($application->make(UnfinishedClearings::class), ['operation-one' => true]);
+    /** @var UnfinishedClearings $clearings */
+    $clearings = $application->make(UnfinishedClearings::class);
+    expect($clearings->expect(DB::getDefaultConnection()))->not->toBeNull()
+        ->and($clearings->areWaiting())->toBeFalse();
 
-    $afterSaveIsRunning = new ReflectionProperty(AfterSave::class, 'running');
-    $afterSaveIsRunning->setValue($application->make(AfterSave::class), true);
+    /** @var AfterSave $afterSave */
+    $afterSave = $application->make(AfterSave::class);
+    $interruptedWork = new Fiber(static fn () => $afterSave->once('operation-one', static fn (): mixed => Fiber::suspend()));
+    $interruptedWork->start();
+
+    expect($afterSave->isWaiting())->toBeTrue();
 
     $application->forgetScopedInstances();
     new FlushResettableState($application)->handle();
@@ -256,33 +259,19 @@ it('runs two operations without leaking classified Capell state', function (): v
         expect($application->make($class))->not->toBe($firstOperation->get($class), sprintf('Scoped service [%s] leaked between operations', $class));
     }
 
-    $localCache = new ReflectionProperty($cache, 'localCache');
-    expect($localCache->getValue($cache))->toBe([])
-        ->and($lockdownState->getValue($lockdown))->toBeNull()
-        ->and($registeredTheme->getValue($themeViews))->toBeNull()
-        ->and($openSaves->getValue($application->make(UnfinishedClearings::class)))->toBe([])
-        ->and($afterSaveIsRunning->getValue($application->make(AfterSave::class)))->toBeFalse()
-        ->and(array_keys($packages->all()))->toBe($bootManifestNames)
-        ->and(collect(SingletonLifetimeInventory::mutableSingletons())
-            ->where('lifetime', SingletonLifetime::RequestMutable)
-            ->keys()
-            ->all())
-        ->toEqualCanonicalizing([
-            CapellCoreManager::class,
-            CapellCacheManager::class,
-            AfterSave::class,
-            UnfinishedClearings::class,
-            ComponentRegistry::class,
-            LockdownStore::class,
-            ExtensionQuarantineGate::class,
-            AccessReadMemo::class,
-            CommercialCatalogueStore::class,
-            SignedPackageLicenceManifest::class,
-            ExtensionCommercialPolicy::class,
-            ThemeViewRegistrar::class,
-            FrontendLocaleScope::class,
-            SchedulerRunRecorder::class,
-        ]);
+    expect($afterSave->isWaiting())->toBeFalse()
+        ->and($clearings->areWaiting())->toBeTrue();
+
+    DB::table(WithdrawPublicReadProjectionsAction::TABLE)->where('step', UnfinishedClearings::STEP)->delete();
+
+    expect($cache->getFromCache('octane-central-acceptance'))->toBe('operation-two')
+        ->and($lockdown->active())->toBeTrue()
+        ->and($application->make(Factory::class)->exists('capell::' . $themeView))->toBeFalse()
+        ->and(array_keys($packages->all()))->toBe($bootManifestNames);
+
+    $interruptedWork->resume();
+    File::delete($lockdownFile);
+    File::deleteDirectory($themeViews);
 });
 
 it('starts each queued job with fresh operation state, but leaves a sync job inside its operation', function (): void {

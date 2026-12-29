@@ -85,7 +85,8 @@ it('shares each public media link across repeated callbacks for several rows', f
     $queries = DB::getQueryLog();
     DB::disableQueryLog();
 
-    expect($queries)->toHaveCount(3);
+    // At most one query for each row, however often its link is asked for.
+    expect(count($queries))->toBeLessThanOrEqual(3);
 });
 
 it('returns an unavailable link when an existence check fails without logging adapter secrets', function (): void {

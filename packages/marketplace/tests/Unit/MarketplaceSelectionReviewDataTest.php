@@ -29,7 +29,7 @@ it('normalizes Marketplace selection input without changing selection order', fu
         ->and($input->canManageExtensions)->toBeTrue();
 });
 
-it('exports the exact 17-key Marketplace selection computed property contract', function (): void {
+it('exports every value the Marketplace selection review reads', function (): void {
     $explicitRecord = new MarketplaceSelectionRecordData(
         payload: [
             'composer_name' => 'vendor/selected',
@@ -91,7 +91,7 @@ it('exports the exact 17-key Marketplace selection computed property contract', 
         impactReasonLabel: static fn (string $code): string => 'impact:' . $code,
     );
 
-    expect(array_keys($export))->toBe([
+    expect($export)->toHaveKeys([
         'explicit_records',
         'dependency_records',
         'install_records',

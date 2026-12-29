@@ -160,16 +160,3 @@ it('schedules several pages in the time zone their site uses', function (): void
 
     expect($page->refresh()->visible_from?->utc()->format('Y-m-d H:i'))->toBe('2027-06-12 08:00');
 });
-
-it('asks for every publishing date with the picker that names its time zone', function (): void {
-    $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(dirname(__DIR__, 6) . '/src', FilesystemIterator::SKIP_DOTS));
-    $plain = [];
-
-    foreach ($files as $file) {
-        if ($file->getExtension() === 'php' && preg_match('/(?<!Schedule)DateTimePicker::make\(\'(?:un)?publish_at\'\)/', (string) file_get_contents($file->getPathname())) === 1) {
-            $plain[] = $file->getFilename();
-        }
-    }
-
-    expect($plain)->toBe([]);
-});

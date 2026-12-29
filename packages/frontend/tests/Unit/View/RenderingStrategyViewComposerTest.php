@@ -15,16 +15,26 @@ use Capell\Frontend\Http\View\RenderingStrategyViewComposer;
 use Capell\Frontend\Tests\Fixtures\HasFrontendRenderData;
 use Illuminate\View\View;
 
-it('leaves existing runtime manifests untouched during public view composition', function (): void {
-    $manifest = FrontendRuntimeManifestData::forRenderingStrategy(RenderingStrategyEnum::BladeOnly);
-    $view = Mockery::mock(View::class);
-
-    $view->shouldReceive('getData')
-        ->once()
-        ->andReturn(['runtimeManifest' => $manifest]);
-    $view->shouldNotReceive('with');
+/**
+ * @param  array<string, mixed>  $data
+ * @return array<string, mixed>
+ */
+function composedRenderingStrategyData(array $data = []): array
+{
+    $view = view()->file(dirname(__DIR__, 3) . '/resources/views/app.blade.php', $data);
+    assert($view instanceof View);
 
     resolve(RenderingStrategyViewComposer::class)->compose($view);
+
+    return $view->getData();
+}
+
+it('leaves existing runtime manifests untouched during public view composition', function (): void {
+    $manifest = FrontendRuntimeManifestData::forRenderingStrategy(RenderingStrategyEnum::BladeOnly);
+
+    $data = composedRenderingStrategyData(['runtimeManifest' => $manifest]);
+
+    expect($data)->toBe(['runtimeManifest' => $manifest]);
 });
 
 it('adds a livewire runtime manifest from the active frontend page strategy', function (): void {
@@ -79,20 +89,11 @@ it('adds a livewire runtime manifest from the active frontend page strategy', fu
         }
     });
 
-    $view = Mockery::mock(View::class);
-    $view->shouldReceive('getData')->once()->andReturn([]);
-    $view->shouldReceive('with')
-        ->once()
-        ->with('runtimeManifest', Mockery::on(
-            fn (FrontendRuntimeManifestData $manifest): bool => $manifest->usesLivewire,
-        ))
-        ->andReturnSelf();
-    $view->shouldReceive('with')
-        ->once()
-        ->with('livewireEnabled', true)
-        ->andReturnSelf();
+    $data = composedRenderingStrategyData();
 
-    resolve(RenderingStrategyViewComposer::class)->compose($view);
+    expect($data['runtimeManifest']->renderingStrategy)->toBe(RenderingStrategyEnum::FullLivewire)
+        ->and($data['runtimeManifest']->usesLivewire)->toBeTrue()
+        ->and($data['livewireEnabled'])->toBeTrue();
 });
 
 it('falls back to blade only view data when frontend context cannot resolve a page', function (): void {
@@ -141,18 +142,9 @@ it('falls back to blade only view data when frontend context cannot resolve a pa
         }
     });
 
-    $view = Mockery::mock(View::class);
-    $view->shouldReceive('getData')->once()->andReturn([]);
-    $view->shouldReceive('with')
-        ->once()
-        ->with('runtimeManifest', Mockery::on(
-            fn (FrontendRuntimeManifestData $manifest): bool => $manifest->usesLivewire === false,
-        ))
-        ->andReturnSelf();
-    $view->shouldReceive('with')
-        ->once()
-        ->with('livewireEnabled', false)
-        ->andReturnSelf();
+    $data = composedRenderingStrategyData();
 
-    resolve(RenderingStrategyViewComposer::class)->compose($view);
+    expect($data['runtimeManifest']->renderingStrategy)->toBe(RenderingStrategyEnum::BladeOnly)
+        ->and($data['runtimeManifest']->usesLivewire)->toBeFalse()
+        ->and($data['livewireEnabled'])->toBeFalse();
 });

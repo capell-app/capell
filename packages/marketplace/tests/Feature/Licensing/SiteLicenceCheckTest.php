@@ -9,6 +9,8 @@ use Capell\Marketplace\Enums\MarketplacePermission;
 use Capell\Marketplace\Enums\SiteLicenceState;
 use Capell\Marketplace\Support\Licensing\NonProductionDomain;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use GuzzleHttp\Promise\PromiseInterface;
+use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -110,16 +112,22 @@ it('names paid packages the key does not cover and reports a full licence', func
 });
 
 // Catches an unreachable marketplace turning a licensed site into a nagged one.
-it('keeps the last answer when the marketplace cannot be reached', function (): void {
+it('keeps the last answer when the marketplace cannot be reached', function (PromiseInterface|Closure $answer): void {
     installPaidPackage();
     Http::fake([SITE_LICENCE_URL => Http::response(['data' => [
         'status' => 'active', 'domain' => 'client.com', 'sitesUsed' => 1, 'siteLimit' => 3, 'packages' => ['capell-app/form-builder'],
     ]])]);
     CheckSiteLicenceAction::run();
-    Http::fake([SITE_LICENCE_URL => Http::response('down', 503)]);
+    // A second fake for the same address would never be asked: the first one answers.
+    Http::swap(new Factory);
+    Http::fake([SITE_LICENCE_URL => $answer]);
 
     expect(CheckSiteLicenceAction::run()?->state)->toBe(SiteLicenceState::Licensed);
-});
+    Http::assertSent(fn (Request $request): bool => $request->url() === SITE_LICENCE_URL);
+})->with([
+    'an error page' => [fn (): PromiseInterface => Http::response('down', 503)],
+    'no connection' => [fn (): Closure => Http::failedConnection()],
+]);
 
 // Catches the notice missing from admin, or leaking to people who cannot act on it or onto public pages.
 it('shows the licence notice only inside the admin panel to people who manage extensions', function (): void {
@@ -133,6 +141,9 @@ it('shows the licence notice only inside the admin panel to people who manage ex
 
     $this->get('/admin')->assertOk()->assertSee('data-capell-site-licence-notice="missing_key"', false);
     $this->get('/')->assertDontSee('data-capell-site-licence-notice', false);
+
+    test()->actingAsAdmin();
+    $this->get('/admin')->assertOk()->assertDontSee('data-capell-site-licence-notice', false);
 });
 
 it('sends no check from local hosts and leaves public hosts to capell.app', function (string $host, bool $free): void {

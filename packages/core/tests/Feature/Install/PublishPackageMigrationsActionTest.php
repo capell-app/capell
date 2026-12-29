@@ -8,13 +8,15 @@ use Capell\Core\Enums\PackageTypeEnum;
 use Capell\Core\Support\Install\NullProgressReporter;
 use Capell\Core\Support\Migration\MigrationFilesystemInterface;
 use Capell\Core\Tests\Feature\Commands\Fixtures\FakeMigrationFilesystem;
+use Capell\Core\Tests\Support\HostMigrationIsolation;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 
-it('publishes package migrations without deleting stale published migrations', function (): void {
-    $fakeFilesystem = new FakeMigrationFilesystem;
-    app()->instance(MigrationFilesystemInterface::class, $fakeFilesystem);
+beforeEach(function (): void {
+    $this->beforeApplicationDestroyed(HostMigrationIsolation::setUp(app()));
+});
 
+it('publishes package migrations without deleting stale published migrations', function (): void {
     $packagePath = base_path('tests/fixtures/package-with-migrations');
     $migrationDirectory = $packagePath . '/database/migrations';
     $staleMigrationPath = database_path('migrations/2026_05_01_094441_01_seed_bootstrap_workspace_version.php');
@@ -35,14 +37,8 @@ it('publishes package migrations without deleting stale published migrations', f
         ]), new NullProgressReporter);
 
         expect(File::exists($staleMigrationPath))->toBeTrue();
-        expect(collect($fakeFilesystem->calls)->contains(
-            fn (array $call): bool => $call[0] === 'copy'
-                && str_ends_with((string) $call[1], '2026_05_10_190900_01_create_publishing_studio_table.php'),
-        ))->toBeTrue();
-        expect(collect($fakeFilesystem->calls)->contains(
-            fn (array $call): bool => $call[0] === 'copy'
-                && str_ends_with((string) $call[1], '2026_05_10_190900_02_seed_bootstrap_workspace_version.php'),
-        ))->toBeTrue();
+        expect(File::exists(database_path('migrations/2026_05_10_190900_01_create_publishing_studio_table.php')))->toBeTrue();
+        expect(File::exists(database_path('migrations/2026_05_10_190900_02_seed_bootstrap_workspace_version.php')))->toBeTrue();
     } finally {
         File::delete($staleMigrationPath);
         File::deleteDirectory($packagePath);
@@ -50,9 +46,6 @@ it('publishes package migrations without deleting stale published migrations', f
 });
 
 it('publishes package migrations without reconciling repository state', function (): void {
-    $fakeFilesystem = new FakeMigrationFilesystem;
-    app()->instance(MigrationFilesystemInterface::class, $fakeFilesystem);
-
     $packagePath = base_path('tests/fixtures/package-with-already-run-migration');
     $migrationDirectory = $packagePath . '/database/migrations';
     $publishedMigrationPath = database_path('migrations/2026_05_02_101112_01_create_existing_package_table.php');
@@ -77,10 +70,8 @@ it('publishes package migrations without reconciling repository state', function
         ]), new NullProgressReporter);
 
         expect(File::exists($publishedMigrationPath))->toBeTrue();
-        expect(collect($fakeFilesystem->calls)->contains(
-            fn (array $call): bool => $call[0] === 'copy'
-                && str_ends_with((string) $call[1], '2026_05_10_190901_01_create_existing_package_table.php'),
-        ))->toBeTrue();
+        expect(DB::table('migrations')->where('migration', $ranMigration)->exists())->toBeTrue();
+        expect(File::exists(database_path('migrations/2026_05_10_190901_01_create_existing_package_table.php')))->toBeTrue();
     } finally {
         DB::table('migrations')->where('migration', $ranMigration)->delete();
         File::delete($publishedMigrationPath);
@@ -173,9 +164,6 @@ it('updates an unmodified published migration when its package source changes', 
 });
 
 it('publishes marketplace package migrations like any other package', function (): void {
-    $fakeFilesystem = new FakeMigrationFilesystem;
-    app()->instance(MigrationFilesystemInterface::class, $fakeFilesystem);
-
     $packagePath = base_path('tests/fixtures/marketplace-package-with-migrations');
     $migrationDirectory = $packagePath . '/database/migrations';
 
@@ -191,19 +179,13 @@ it('publishes marketplace package migrations like any other package', function (
             ),
         ]), new NullProgressReporter);
 
-        expect(collect($fakeFilesystem->calls)->contains(
-            fn (array $call): bool => $call[0] === 'copy'
-                && str_ends_with((string) $call[1], 'create_extension_catalog_entries_table.php'),
-        ))->toBeTrue();
+        expect(File::exists(database_path('migrations/2026_04_28_000004_create_extension_catalog_entries_table.php')))->toBeTrue();
     } finally {
         File::deleteDirectory($packagePath);
     }
 });
 
 it('can publish package schema migrations without publishing settings migrations', function (): void {
-    $fakeFilesystem = new FakeMigrationFilesystem;
-    app()->instance(MigrationFilesystemInterface::class, $fakeFilesystem);
-
     $packagePath = base_path('tests/fixtures/package-with-schema-and-settings');
     $migrationDirectory = $packagePath . '/database/migrations';
     $settingsDirectory = $packagePath . '/database/settings';
@@ -226,24 +208,14 @@ it('can publish package schema migrations without publishing settings migrations
             publishSettings: false,
         );
 
-        expect(collect($fakeFilesystem->calls)->contains(
-            fn (array $call): bool => $call[0] === 'copy'
-                && str_contains((string) $call[1], '/database/migrations/2026_05_10_190902_01_create_example_table.php')
-                && str_contains((string) $call[2], '/database/migrations/'),
-        ))->toBeTrue();
-        expect(collect($fakeFilesystem->calls)->contains(
-            fn (array $call): bool => $call[0] === 'copy'
-                && str_contains((string) $call[1], '/database/settings/2026_05_10_190902_01_add_example_settings.php'),
-        ))->toBeFalse();
+        expect(File::exists(database_path('migrations/2026_05_10_190902_01_create_example_table.php')))->toBeTrue();
+        expect(File::exists(database_path('settings/2026_05_10_190902_01_add_example_settings.php')))->toBeFalse();
     } finally {
         File::deleteDirectory($packagePath);
     }
 });
 
 it('can publish package settings migrations without publishing schema migrations', function (): void {
-    $fakeFilesystem = new FakeMigrationFilesystem;
-    app()->instance(MigrationFilesystemInterface::class, $fakeFilesystem);
-
     $packagePath = base_path('tests/fixtures/package-with-settings-only-pass');
     $migrationDirectory = $packagePath . '/database/migrations';
     $settingsDirectory = $packagePath . '/database/settings';
@@ -266,15 +238,8 @@ it('can publish package settings migrations without publishing schema migrations
             publishSchema: false,
         );
 
-        expect(collect($fakeFilesystem->calls)->contains(
-            fn (array $call): bool => $call[0] === 'copy'
-                && str_contains((string) $call[1], '/database/migrations/2026_05_10_190903_01_create_example_table.php'),
-        ))->toBeFalse();
-        expect(collect($fakeFilesystem->calls)->contains(
-            fn (array $call): bool => $call[0] === 'copy'
-                && str_contains((string) $call[1], '/database/settings/2026_05_10_190903_01_add_example_settings.php')
-                && str_contains((string) $call[2], '/database/settings/'),
-        ))->toBeTrue();
+        expect(File::exists(database_path('migrations/2026_05_10_190903_01_create_example_table.php')))->toBeFalse();
+        expect(File::exists(database_path('settings/2026_05_10_190903_01_add_example_settings.php')))->toBeTrue();
     } finally {
         File::deleteDirectory($packagePath);
     }

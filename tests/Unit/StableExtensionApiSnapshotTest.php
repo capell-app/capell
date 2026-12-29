@@ -145,14 +145,14 @@ it('keeps experimental package extension seams out of the stable baseline', func
         flags: JSON_THROW_ON_ERROR,
     )['surfaces'];
 
-    expect($surfaces)->not->toHaveKeys([
+    expect(array_intersect([
         'admin.contract.admin-tool-item',
         'admin.tag.admin-tool-item',
         'core.schema.project-build-manifest-v1',
         'frontend.dto.package-dependency',
         'frontend.enum.package-dependency-type',
         'frontend.registry.package-dependency',
-    ]);
+    ], array_keys($surfaces)))->toBe([]);
 });
 
 it('includes the complete typed closure of stable project build actions', function (): void {

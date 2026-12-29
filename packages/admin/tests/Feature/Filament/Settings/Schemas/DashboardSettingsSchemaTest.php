@@ -6,23 +6,19 @@ namespace Capell\Admin\Tests\Feature\Filament\Settings\Schemas;
 
 use Capell\Admin\Contracts\DashboardSettingsContributor;
 use Capell\Admin\Enums\DashboardWidgetSectionEnum;
-use Capell\Admin\Filament\Components\Forms\DashboardFilamentWidgetSettings;
-use Capell\Admin\Filament\Contracts\HasSchema;
+use Capell\Admin\Filament\Pages\SettingsPage;
 use Capell\Admin\Filament\Settings\Schemas\DashboardSettingsSchema;
 use Capell\Admin\Settings\AdminSettings;
 use Capell\Admin\Tests\Feature\Filament\Settings\Schemas\Fixtures\FixtureDashboardContributor;
 use Capell\Core\Support\Settings\SettingsSchemaRegistry;
-use Filament\Forms\Components\Hidden;
-use Filament\Infolists\Components\TextEntry;
-use Filament\Schemas\Components\Group;
+use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Schemas\Components\Section;
-use Filament\Schemas\Components\Tabs;
-use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Schema;
+use Livewire\Livewire;
 use Mockery;
-use ReflectionClass;
+use Spatie\Permission\Models\Permission;
 
-uses()->group('admin', 'settings');
+uses(CreatesAdminUser::class)->group('admin', 'settings');
 
 it('registers the dashboard settings schema under admin', function (): void {
     $registry = resolve(SettingsSchemaRegistry::class);
@@ -30,19 +26,6 @@ it('registers the dashboard settings schema under admin', function (): void {
     expect($registry->hasGroup('admin'))->toBeTrue()
         ->and($registry->getSettingsClass('admin'))->toBe(AdminSettings::class)
         ->and($registry->getSchemas('admin'))->toHaveKey('DashboardSettingsSchema');
-});
-
-it('implements the HasSchema contract', function (): void {
-    $interfaces = class_implements(DashboardSettingsSchema::class);
-
-    expect($interfaces)->toContain(HasSchema::class);
-});
-
-it('returns form components from make()', function (): void {
-    $schema = Mockery::mock(Schema::class);
-    $components = DashboardSettingsSchema::make($schema);
-
-    expect($components)->toBeArray()->not->toBeEmpty();
 });
 
 it('enables default audience overview stats when dashboard settings are opened, without storing them', function (): void {
@@ -103,116 +86,33 @@ it('includes widget descriptions for the dashboard layout editor', function (): 
         ->and($myWorkQueue['description'])->toBe(__('capell-admin::dashboard.widget_my_work_queue_description'));
 });
 
-it('builds a form section per contributor group plus a tuning section', function (): void {
-    app()->tag([FixtureDashboardContributor::class], DashboardSettingsContributor::TAG);
-
-    $schema = Mockery::mock(Schema::class);
-    $components = DashboardSettingsSchema::make($schema);
-
-    expect($components)->not->toBeEmpty();
-    $hasSection = array_any($components, fn (mixed $component): bool => $component instanceof Section);
-
-    expect($hasSection)->toBeTrue();
-});
-
 it('keeps dashboard settings sections contained for readable field contrast', function (): void {
     $schema = Mockery::mock(Schema::class);
     $components = DashboardSettingsSchema::make($schema);
 
-    collect($components)
-        ->filter(fn (mixed $component): bool => $component instanceof Section)
-        ->each(function (Section $section): void {
-            expect($section->isContained())->toBeTrue();
-        });
+    $sections = collect($components)
+        ->filter(fn (mixed $component): bool => $component instanceof Section);
+
+    expect($sections)->not->toBeEmpty();
+
+    $sections->each(function (Section $section): void {
+        expect($section->isContained())->toBeTrue();
+    });
 });
 
-it('puts the dashboard Filament widget settings editor first', function (): void {
-    $schema = Mockery::mock(Schema::class);
-    $components = DashboardSettingsSchema::make($schema);
+it('shows the widget list first, with what each widget is for, and the item counts after it', function (): void {
+    Permission::findOrCreate('View:SettingsPage', 'web');
+    test()->actingAsAdmin();
+    test()->authenticatedUser()->givePermissionTo('View:SettingsPage');
 
-    $section = $components[0] ?? null;
-
-    expect($section)->toBeInstanceOf(Section::class);
-    assert($section instanceof Section);
-
-    $widgetSettings = collect(sectionChildComponents($section))
-        ->first(fn (mixed $child): bool => $child instanceof DashboardFilamentWidgetSettings);
-
-    expect($widgetSettings)->toBeInstanceOf(DashboardFilamentWidgetSettings::class);
+    Livewire::test(SettingsPage::class)
+        ->assertSuccessful()
+        ->assertSeeHtmlInOrder([
+            __('capell-admin::form.dashboard_widget_grid_helper'),
+            __('capell-admin::dashboard.widget_my_work_queue_description'),
+            __('capell-admin::form.dashboard_widget_settings_helper'),
+        ]);
 });
-
-it('hydrates dashboard Filament widget settings with enabled state and order', function (): void {
-    $schema = Mockery::mock(Schema::class);
-    $components = DashboardSettingsSchema::make($schema);
-    $widgetSettings = collect($components)
-        ->filter(fn (mixed $component): bool => $component instanceof Section)
-        ->flatMap(fn (Section $section): array => sectionChildComponents($section))
-        ->first(fn (mixed $child): bool => $child instanceof DashboardFilamentWidgetSettings);
-
-    expect($widgetSettings)->toBeInstanceOf(DashboardFilamentWidgetSettings::class);
-    /** @var DashboardFilamentWidgetSettings $widgetSettings */
-    expect($widgetSettings->layoutState())->not->toBeEmpty()
-        ->and($widgetSettings->layoutState()[0])->toHaveKeys(['key', 'enabled', 'order']);
-});
-
-it('shows widget descriptions inside the dashboard layout editor', function (): void {
-    $schema = Mockery::mock(Schema::class);
-    $components = DashboardSettingsSchema::make($schema);
-    $widgetSettings = collect($components)
-        ->filter(fn (mixed $component): bool => $component instanceof Section)
-        ->flatMap(fn (Section $section): array => sectionChildComponents($section))
-        ->first(fn (mixed $child): bool => $child instanceof DashboardFilamentWidgetSettings);
-
-    expect($widgetSettings)->toBeInstanceOf(DashboardFilamentWidgetSettings::class);
-    assert($widgetSettings instanceof DashboardFilamentWidgetSettings);
-
-    $children = dashboardFilamentWidgetSettingsChildComponents($widgetSettings);
-
-    expect(collect($children)->contains(
-        fn (mixed $child): bool => $child instanceof Hidden && filamentObjectName($child) === 'description',
-    ))->toBeTrue()
-        ->and(collect($children)->contains(
-            fn (mixed $child): bool => $child instanceof TextEntry && filamentObjectName($child) === 'description',
-        ))->toBeTrue();
-});
-
-/**
- * @return array<int|string, mixed>
- */
-function sectionChildComponents(Section $section): array
-{
-    return nestedChildComponents($section);
-}
-
-/**
- * The section's children, looking through the groups and tabs that hold the widget lists.
- *
- * @return list<mixed>
- */
-function nestedChildComponents(object $component): array
-{
-    $property = new ReflectionClass($component)->getProperty('childComponents');
-    $children = $property->getValue($component)['default'] ?? [];
-    $children = is_array($children) ? array_values($children) : [];
-
-    return array_merge(...array_map(
-        fn (mixed $child): array => $child instanceof Group || $child instanceof Tabs || $child instanceof Tab
-            ? [$child, ...nestedChildComponents($child)]
-            : [$child],
-        $children,
-    ), ...[[]]);
-}
-
-/**
- * @return array<int|string, mixed>
- */
-function dashboardFilamentWidgetSettingsChildComponents(DashboardFilamentWidgetSettings $component): array
-{
-    $reflection = new ReflectionClass($component);
-    $property = $reflection->getProperty('childComponents');
-
-    return $property->getValue($component)['default'] ?? [];
-}
 
 it('preserves explicitly saved visibility when opening dashboard settings', function (): void {
     $settings = AdminSettings::instance();

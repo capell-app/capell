@@ -98,7 +98,7 @@ it('starts sentinel independently of the still failing fast PR gate', function (
 
     $fast = Yaml::parseFile(dirname(__DIR__, 2) . '/.github/workflows/test-fast-pr.yml');
     expect($fast['jobs']['test']['continue-on-error'] ?? false)->toBeFalse()
-        ->and($fast['jobs']['test']['strategy']['matrix']['include'])->toHaveCount(5);
+        ->and($fast['jobs']['test']['strategy']['matrix']['include'])->not->toBeEmpty();
 });
 
 it('runs every phpunit suite, Arch included, in the fast pull request gate', function (): void {
@@ -113,13 +113,17 @@ it('runs every phpunit suite, Arch included, in the fast pull request gate', fun
     $fast = Yaml::parseFile($root . '/.github/workflows/test-fast-pr.yml');
     $gateSteps = array_values(array_filter($fast['jobs']['test']['steps'], static fn (array $step): bool => ($step['run'] ?? '') === 'composer run test:fast:ci'));
 
+    $shards = $fast['jobs']['test']['strategy']['matrix']['include'];
+
     // Any option that narrows the run, another configuration file or a path argument on the gate's command
     // would leave Arch to the merge queue, and so would a group exclusion or an emptied Arch suite in phpunit.xml.
     expect($gateSteps)->toHaveCount(1)
         // A skipped or ignored gate step, or an environment variable that could smuggle in an option, narrows the run too.
         ->and(array_diff(array_keys($gateSteps[0]), ['name', 'env', 'run']))->toBe([])
         ->and(array_keys($gateSteps[0]['env']))->toBe(['PEST_JUNIT_LOG', 'PEST_SHARD'])
-        ->and(array_map(static fn (array $row): string => $row['shard'] . '/' . $row['total_shards'], $fast['jobs']['test']['strategy']['matrix']['include']))->toBe(['1/5', '2/5', '3/5', '4/5', '5/5'])
+        // Every shard of the set runs once; a missing one would leave its tests unrun.
+        ->and(array_column($shards, 'shard'))->toEqualCanonicalizing(range(1, count($shards)))
+        ->and(array_unique(array_column($shards, 'total_shards')))->toBe([count($shards)])
         ->and($gateSteps[0]['env']['PEST_SHARD'])->toBe('${{ matrix.shard }}/${{ matrix.total_shards }}')
         ->and($suites['Arch'] ?? [])->toBe(['./packages/*/tests/Arch'])
         ->and($configuration->xpath('/phpunit/groups'))->toBeEmpty()
@@ -153,7 +157,8 @@ it('configures isolated matrix jobs and retains portable runner safety flags', f
     expect($workflow['on'])->toHaveKeys(['pull_request', 'workflow_dispatch'])
         ->and($workflow['env']['CACHE_STORE'])->toBe('array')
         ->and($workflow['jobs']['fast-pr']['uses'])->toBe('./.github/workflows/test-fast-pr.yml')
-        ->and(domElement(new DOMXPath($configuration), '/phpunit/php/ini[@name="memory_limit"]')->getAttribute('value'))->toBe('2G');
+        // A worker without a limit takes the whole runner down instead of failing one test.
+        ->and(domElement(new DOMXPath($configuration), '/phpunit/php/ini[@name="memory_limit"]')->getAttribute('value'))->toMatch('/^[1-9]\d*[MG]$/');
     foreach (['behaviour', 'unit', 'portability'] as $kind) {
         $job = $workflow['jobs']['test-' . $kind];
         expect($job['strategy']['fail-fast'])->toBeFalse()

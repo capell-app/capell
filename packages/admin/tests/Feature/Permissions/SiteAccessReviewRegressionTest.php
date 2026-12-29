@@ -49,6 +49,7 @@ use Illuminate\Database\Eloquent\Relations\Relation;
 use Livewire\Livewire;
 use Spatie\Activitylog\Models\Activity;
 use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
 
 beforeEach(function (): void {
     test()->actingAsAdmin();
@@ -103,15 +104,22 @@ it('scopes default activity listing and workspace badge and recent widget by sub
     $ownTranslation = reviewLoggedActivity(activity()->performedOn($alpha->translations->first())->log('alpha translation'));
     $ownMediaTranslation = reviewLoggedActivity(activity()->performedOn($mediaTranslation)->log('alpha media translation'));
     $shared = reviewLoggedActivity(activity()->performedOn($sharedLayout)->log('shared layout'));
-    activity()->performedOn($beta)->withProperties(['workspace_id' => 7])->log('beta secret');
-    activity()->performedOn($beta->translations->first())->log('beta translation secret');
-    activity()->log('unattributed');
+    $hidden = [
+        reviewLoggedActivity(activity()->performedOn($beta)->withProperties(['workspace_id' => 7])->log('beta secret')),
+        reviewLoggedActivity(activity()->performedOn($beta->translations->first())->log('beta translation secret')),
+        reviewLoggedActivity(activity()->log('unattributed')),
+    ];
     reviewActorWithPermissions($this->actor, ['View:Page']);
     expect((new NullActivityTrailQueryProvider)->build()->orderBy('id')->pluck('id')->all())->toBe([$own->id, $ownTranslation->id, $ownMediaTranslation->id, $shared->id]);
     expect(ActivityResource::getNavigationBadge())->toBe('1');
 
-    $method = new ReflectionMethod(RecentActivityFilamentWidget::class, 'activityQuery');
-    expect($method->invoke(new RecentActivityFilamentWidget)->reorder('id')->pluck('id')->all())->toBe([$own->id, $ownTranslation->id, $ownMediaTranslation->id, $shared->id]);
+    $this->actor->assignRole(Role::findOrCreate((string) config('capell.roles.editor'), 'web'));
+    Livewire::test(RecentActivityFilamentWidget::class)
+        ->assertOk()
+        ->assertCanSeeTableRecords([$own, $ownTranslation, $ownMediaTranslation, $shared])
+        ->assertCanNotSeeTableRecords($hidden)
+        ->assertCountTableRecords(4);
+
     test()->actingAs($this->globalActor);
     expect((new NullActivityTrailQueryProvider)->build()->count())->toBe(7);
     auth()->logout();

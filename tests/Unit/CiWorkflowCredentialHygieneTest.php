@@ -230,6 +230,7 @@ final class CiWorkflowCredentialHygieneTest extends TestCase
                 }
 
                 if (isset($step['run'])) {
+                    $this->assertDoesNotMatchRegularExpression('/\bsecrets\b/', $step['run']);
                     $environment = array_replace($workflow['env'] ?? [], $job['env'] ?? [], $step['env'] ?? []);
                     foreach ($environment as $value) {
                         $this->assertDoesNotMatchRegularExpression('/\bsecrets\./', (string) $value);

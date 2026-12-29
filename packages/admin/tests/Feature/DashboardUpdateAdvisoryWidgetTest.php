@@ -40,8 +40,6 @@ it('shows critical security advisories on the dashboard Filament widget', functi
         // The summary belongs on the Upgrades page; the dashboard lists titles only.
         ->assertDontSee('Upgrade the blog editor package to close the editor bypass.')
         ->assertDontSee('Security advisory');
-
-    expect(trans()->has('capell-admin::dashboard.update_advisory_eyebrow'))->toBeFalse();
 });
 
 it('does not show normal package updates as danger dashboard notices', function (): void {

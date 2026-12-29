@@ -9,8 +9,9 @@ use Capell\Core\Models\Language;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
 use Capell\Frontend\Support\Loader\SiteResolver;
-use Capell\Frontend\Support\Logging\FrontendLogger;
+use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Event;
 
 it('resolves site, language, sitedomain, and url', function (): void {
     $language = Language::factory()->createOne();
@@ -98,15 +99,18 @@ it('logs a site that cannot be loaded once per site and language per cache windo
 
     CapellCore::partialMock()->shouldReceive('rememberCache')->andReturnNull();
 
-    $logger = Mockery::mock(FrontendLogger::class);
-    $logger->shouldReceive('error')
-        ->twice()
-        ->with('Frontend: site could not be loaded', Mockery::on(fn (array $context): bool => array_key_exists('site_id', $context)
-            && array_key_exists('language_id', $context)));
-    app()->instance(FrontendLogger::class, $logger);
+    $logged = [];
+    Event::listen(function (MessageLogged $line) use (&$logged): void {
+        $logged[] = [$line->level, $line->context['site_id'] ?? null, $line->context['language_id'] ?? null];
+    });
 
     foreach ([$siteDomain, $siteDomain, $siteDomain, $otherDomain, $otherDomain] as $domain) {
         expect(fn (): array => SiteResolver::resolve($domain->full_url . '/foo', $sites))
             ->toThrow(UrlSiteDomainNotFoundException::class);
     }
+
+    expect($logged)->toBe([
+        ['error', $site->id, $language->id],
+        ['error', $otherSite->id, $otherLanguage->id],
+    ]);
 });

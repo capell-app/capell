@@ -194,6 +194,8 @@ it('lists media with owner labels filters and owner edit actions', function (): 
         'file_name' => 'terms.pdf',
     ]);
 
+    $ofASite = CapellMedia::factory()->model(Site::factory()->createOne())->createOne(['collection_name' => 'logos']);
+
     $table = Livewire::test(ListMedia::class)
         ->assertSuccessful()
         ->toggleAllTableColumns()
@@ -224,7 +226,8 @@ it('lists media with owner labels filters and owner edit actions', function (): 
     $table->removeTableFilter('mime_group')
         ->filterTable('model_type', $image->model_type)
         ->assertSuccessful()
-        ->assertCanSeeTableRecords([$image, $document]);
+        ->assertCanSeeTableRecords([$image, $document])
+        ->assertCanNotSeeTableRecords([$ofASite]);
 });
 
 it('hides owner edit actions when the actor cannot edit the owner record', function (): void {
@@ -393,13 +396,20 @@ it('finds renamed media by its editor name and storage filename', function (): v
         'name' => 'Campaign hero',
         'file_name' => 'random-storage.png',
     ]);
+    $other = CapellMedia::factory()->model($site)->fileType('png')->createOne([
+        'collection_name' => 'uploads',
+        'name' => 'Opening hours',
+        'file_name' => 'other-file.png',
+    ]);
 
     Livewire::test(ListMedia::class)
         ->assertTableColumnStateSet('name', 'Campaign hero', $media)
         ->searchTable('Campaign hero')
         ->assertCanSeeTableRecords([$media])
+        ->assertCanNotSeeTableRecords([$other])
         ->searchTable('random-storage.png')
-        ->assertCanSeeTableRecords([$media]);
+        ->assertCanSeeTableRecords([$media])
+        ->assertCanNotSeeTableRecords([$other]);
 });
 
 it('bulk uploads files to a site uploads collection', function (): void {
@@ -910,8 +920,7 @@ it('filters media by tracked attachment use and links positive usage counts', fu
     expect($usageColumn->getUrl($usageColumn->getState()))
         ->toBeNull()
         ->and($usageColumn->getTooltip($usageColumn->getState()))
-        ->toBe(__('capell-admin::table.asset_usage_no_tracked_uses_tooltip'))
-        ->toBe('No tracked uses');
+        ->toBe(__('capell-admin::table.asset_usage_no_tracked_uses_tooltip'));
 
     $livewire->filterTable('tracked_use', 'used')
         ->assertSuccessful()

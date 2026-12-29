@@ -68,7 +68,7 @@ it('honours a declined theme prompt on resume and default adoption until the use
     $original = File::get($path);
     $skipped = prepareThemeInstall(interactive: true, accept: false);
 
-    expect($skipped)->toContain('→ Skipped Filament Vite theme registration.');
+    expect(implode(' ', $skipped))->toContain('Skipped', 'theme');
 
     // Resume the install step and the non-interactive preparation that follows it.
     InstallFilamentPanelAction::run(new NullProgressReporter);
@@ -77,7 +77,7 @@ it('honours a declined theme prompt on resume and default adoption until the use
 
     expect(File::get($path))->toBe($original)
         ->and(File::exists(resource_path('css/filament/admin/theme.css')))->toBeFalse()
-        ->and($resumed)->toContain('→ Skipped Filament Vite theme registration.')
+        ->and(implode(' ', $resumed))->toContain('Skipped', 'theme')
         ->and($adopted->probe())->toBe(PatchStatus::Applicable);
 
     prepareThemeInstall(interactive: true, accept: true);

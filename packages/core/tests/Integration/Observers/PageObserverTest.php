@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use Capell\Core\Actions\SetupPageUrlsAction;
-use Capell\Core\Enums\CacheEnum;
 use Capell\Core\Enums\ContentGraph\ContentGraphEdgeKind;
 use Capell\Core\Events\PageDeleted;
 use Capell\Core\Events\PageSaved;
@@ -16,11 +15,9 @@ use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Translation;
 use Capell\Core\Observers\PageObserver;
-use Capell\Core\Support\Lookup\ArrayCache;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Http\Middleware\InvokeDeferredCallbacks;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
@@ -50,32 +47,20 @@ it('preserves an explicitly assigned uuid when creating a page', function (): vo
     expect($page->uuid)->toBe($uuid);
 });
 
-it('flushes specific cache keys on saved/deleted/restored', function (): void {
+it('finds the first page of a type again after the page is deleted and restored', function (): void {
     $site = Site::factory()->createOne();
-    Language::factory()->createOne();
+    $blueprint = Blueprint::factory()->page()->createOne(['key' => 'contact']);
+    $page = Page::factory()->site($site)->type($blueprint)->withTranslations($site->language)->createOne();
+    $found = static fn (): ?int => Page::getFirstPageByTypeForSite('contact', $site, $site->language)?->id;
 
-    $page = Page::factory()->createOne([
-        'site_id' => $site->id,
-        'name' => 'CacheTest',
-    ]);
+    expect($found())->toBe($page->id);
 
-    // Prime cache entries tracked by CapellCoreHelper
-    $key1 = CacheEnum::relationExistsKey($page, 'translations');
-    $key2 = CacheEnum::FirstPageByTypeForSite->value;
-
-    $registryCache = resolve(ArrayCache::class);
-    $registryCache->remember($key1, fn (): bool => true, asBool: true);
-    $registryCache->remember($key2, fn (): bool => true, asBool: true);
-
-    // Ensure registry has entries
-    $registry = Cache::driver('array')->get('capell-core-cache-keys', []);
-    expect($registry)->not()->toBeEmpty();
-
-    // Trigger observer saved (already ran on create), run delete to invoke deleted -> saved
     $page->delete();
+    expect($page->fresh()->trashed())->toBeTrue()
+        ->and($found())->toBeNull();
 
-    // After deletion, keys with matching prefixes should be flushed
-    expect($page->fresh()->trashed())->toBeTrue();
+    $page->restore();
+    expect($found())->toBe($page->id);
 });
 
 it('updates page and descendant URLs on parent change', function (): void {

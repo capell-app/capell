@@ -7,46 +7,19 @@ use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
+use Capell\Frontend\Data\PageListingRequestData;
 use Capell\Frontend\Data\PageListingSpec;
 use Capell\Frontend\Enums\CacheEnum;
 use Capell\Frontend\Support\Cache\PageListingCache;
 
 it('produces the same cache key regardless of pagination page', function (): void {
-    $specA = new PageListingSpec(
-        languageId: 1,
-        siteId: 2,
-        type: null,
-        ordering: PageOrderEnum::Latest,
-        pageType: null,
-        pageGroup: null,
-        typeKey: null,
-        morphModel: null,
-        pageableId: null,
-        pageableType: null,
-        optionalLanguage: false,
-        onlyListableTypes: true,
-        limit: 10,
-        cacheKeySuffix: '',
-    );
+    $language = new Language()->forceFill(['id' => 1]);
+    $site = new Site()->forceFill(['id' => 2]);
+    $keyOfPage = static fn (int $paginationPage): string => PageListingSpec::fromRequest(
+        new PageListingRequestData(language: $language, site: $site, limit: 10, paginationPage: $paginationPage, ordering: PageOrderEnum::Latest, withPagination: true),
+    )->toCacheKey();
 
-    $specB = new PageListingSpec(
-        languageId: 1,
-        siteId: 2,
-        type: null,
-        ordering: PageOrderEnum::Latest,
-        pageType: null,
-        pageGroup: null,
-        typeKey: null,
-        morphModel: null,
-        pageableId: null,
-        pageableType: null,
-        optionalLanguage: false,
-        onlyListableTypes: true,
-        limit: 10,
-        cacheKeySuffix: '',
-    );
-
-    expect($specA->toCacheKey())->toBe($specB->toCacheKey());
+    expect($keyOfPage(3))->toBe($keyOfPage(1));
 });
 
 it('produces different keys for different filter parameters', function (): void {
@@ -56,23 +29,32 @@ it('produces different keys for different filter parameters', function (): void 
     expect($base->toCacheKey())->not->toBe($withType->toCacheKey());
 });
 
-it('generates a pageIds key that includes the generation', function (): void {
-    $key = CacheEnum::pageIds('page-ids-1-2-limit-10', generation: 3);
-
-    expect($key)->toBe('page-ids-1-2-limit-10-gen-3');
+it('keeps the page ids of each generation apart', function (): void {
+    expect(CacheEnum::pageIds('page-ids-1-2-limit-10', generation: 3))
+        ->not->toBe(CacheEnum::pageIds('page-ids-1-2-limit-10', generation: 4))
+        ->not->toBe(CacheEnum::pageIds('page-ids-1-2-limit-20', generation: 3));
 });
 
-it('generates a pageModel key per type/id/site/lang', function (): void {
-    $key = CacheEnum::pageModel('App\\Models\\Article', 42, siteId: 1, languageId: 2);
+it('keeps each page model apart by type, id, site and language', function (): void {
+    $keys = [
+        CacheEnum::pageModel('App\\Models\\Article', 42, siteId: 1, languageId: 2),
+        CacheEnum::pageModel('App\\Models\\Event', 42, siteId: 1, languageId: 2),
+        CacheEnum::pageModel('App\\Models\\Article', 43, siteId: 1, languageId: 2),
+        CacheEnum::pageModel('App\\Models\\Article', 42, siteId: 3, languageId: 2),
+        CacheEnum::pageModel('App\\Models\\Article', 42, siteId: 1, languageId: 3),
+    ];
 
-    expect($key)->toStartWith('page-model-');
-    expect($key)->toContain('42');
+    expect(array_unique($keys))->toBe($keys);
 });
 
-it('generates a listingGeneration key per site and language', function (): void {
-    $key = CacheEnum::listingGeneration(siteId: 1, languageId: 2);
+it('counts the listing generation of each site and language apart', function (): void {
+    $keys = [
+        CacheEnum::listingGeneration(siteId: 1, languageId: 2),
+        CacheEnum::listingGeneration(siteId: 1, languageId: 3),
+        CacheEnum::listingGeneration(siteId: 2, languageId: 2),
+    ];
 
-    expect($key)->toBe('listing-gen-1-2');
+    expect(array_unique($keys))->toBe($keys);
 });
 
 it('stores and returns an ordered int array from the listing cache', function (): void {
@@ -80,8 +62,8 @@ it('stores and returns an ordered int array from the listing cache', function ()
     $site = Site::factory()->recycle($language)->withTranslations()->create();
     $type = Blueprint::factory()->page()->create();
 
-    Page::factory()->site($site)->type($type)->withTranslations($language, [], slug: 'a')->create();
-    Page::factory()->site($site)->type($type)->withTranslations($language, [], slug: 'b')->create();
+    $first = Page::factory()->site($site)->type($type)->withTranslations($language, [], slug: 'a')->create();
+    $second = Page::factory()->site($site)->type($type)->withTranslations($language, [], slug: 'b')->create();
 
     $spec = new PageListingSpec(
         languageId: $language->id,
@@ -102,9 +84,11 @@ it('stores and returns an ordered int array from the listing cache', function ()
 
     $cache = resolve(PageListingCache::class);
 
-    $ids = $cache->getIds($spec, fn (): array => Page::query()->pluck('id')->all());
+    $latestFirst = fn (): array => Page::query()->whereBelongsTo($site)->orderByDesc('id')->pluck('id')->all();
 
-    expect($ids)->toBeArray()->not->toBeEmpty();
+    expect($cache->getIds($spec, $latestFirst))->toBe([$second->id, $first->id])
+        // Read back from the store, in the same order.
+        ->and($cache->getIds($spec, static fn (): array => []))->toBe([$second->id, $first->id]);
 });
 
 it('returns cached ids on second call without executing the loader', function (): void {

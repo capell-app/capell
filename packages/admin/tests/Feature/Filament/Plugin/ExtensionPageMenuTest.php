@@ -10,7 +10,6 @@ use Capell\Admin\Filament\Plugin\CapellAdminPlugin;
 use Capell\Admin\Support\Extensions\ExtensionPageNavigationItemBuilder;
 use Capell\Admin\Support\Filament\PlainLabel;
 use Capell\Admin\Support\Navigation\MenuScreens;
-use Capell\Admin\Support\Navigation\WorkspaceNavigationManager;
 use Capell\Admin\Tests\Fixtures\ClusterPackage\src\Filament\Clusters\FixtureCluster;
 use Capell\Admin\Tests\Fixtures\ClusterPackage\src\Filament\Pages\FixtureClusteredPage;
 use Capell\Admin\Tests\Fixtures\Search\PackageScreen;
@@ -19,7 +18,6 @@ use Filament\Facades\Filament;
 use Filament\Navigation\NavigationGroup;
 use Filament\Navigation\NavigationItem;
 use Filament\Navigation\NavigationManager;
-use Filament\Pages\Page;
 use Filament\Pages\PageConfiguration;
 use Filament\Panel;
 use Illuminate\Support\Collection;
@@ -160,7 +158,6 @@ it("keeps each panel's own pages when an app has several panels", function (): v
     expect(menuLabels($admin))->toContain(HostRotaPage::LABEL)->not->toContain('Vendor Tools Page')
         ->and(menuLabels($secondCapell))->toBe([HostRotaPage::LABEL])
         ->and(menuLabels($plain))->toBe([HostRotaPage::LABEL, 'Vendor Tools Page'])
-        ->and(resolve(NavigationManager::class))->toBeInstanceOf(WorkspaceNavigationManager::class)
         ->and($admin->getPages())->toContain(VendorToolsPage::class);
 });
 
@@ -176,12 +173,11 @@ it('leaves a registered cluster and its pages as they are', function (): void {
 });
 
 it('never writes the menu flag that every page shares', function (): void {
-    $flag = new ReflectionProperty(Page::class, 'shouldRegisterNavigation');
-
     foreach ([VendorToolsPage::class, PackageScreen::class, FixtureCluster::class] as $page) {
         CapellAdmin::registerExtensionPage('vendor/tools', $page);
 
-        expect($flag->getValue())->toBeTrue($page . ' changed the flag every page shares');
+        // The app's own page declares no flag, so it answers with the shared one.
+        expect(HostRotaPage::shouldRegisterNavigation())->toBeTrue($page . ' changed the flag every page shares');
     }
 });
 

@@ -4,17 +4,15 @@ declare(strict_types=1);
 
 use Capell\Core\Enums\PackageTypeEnum;
 use Capell\Core\Facades\CapellCore;
-use Capell\Core\Support\Migration\MigrationFilesystemInterface;
-use Capell\Core\Tests\Support\Stubs\FakeMigrationFilesystem;
 use Illuminate\Support\Facades\File;
 
 beforeEach(function (): void {
     $this->temporaryBasePath = sys_get_temp_dir() . '/capell-delete-migrations-test-' . uniqid();
-    $this->packagePath = $this->temporaryBasePath . '/packages/example-extension';
-
-    File::ensureDirectoryExists($this->temporaryBasePath . '/database/migrations');
-    File::ensureDirectoryExists($this->packagePath . '/database/migrations');
     $this->app->setBasePath($this->temporaryBasePath);
+    $this->ownMigration = database_path('migrations/2026_01_01_000000_create_own_table.php');
+
+    File::ensureDirectoryExists(database_path('migrations'));
+    File::put($this->ownMigration, '<?php');
 });
 
 afterEach(function (): void {
@@ -23,85 +21,75 @@ afterEach(function (): void {
     }
 });
 
+/**
+ * Registers a package with these migration files and publishes each of them.
+ *
+ * @param  list<string>  $sourceFiles
+ * @return list<string> The published paths.
+ */
+function packageWithPublishedMigrations(string $packagePath, string $name, array $sourceFiles): array
+{
+    File::ensureDirectoryExists($packagePath . '/database/migrations');
+    CapellCore::registerPackage($name, PackageTypeEnum::Plugin, path: $packagePath, version: '1.0.0');
+
+    return array_map(function (string $sourceFile) use ($packagePath): string {
+        File::put($packagePath . '/database/migrations/' . $sourceFile, '<?php');
+        $published = database_path('migrations/' . basename($sourceFile, '.stub'));
+        File::put($published, '<?php');
+
+        return $published;
+    }, $sourceFiles);
+}
+
 it('deletes published migration files for an extension', function (): void {
-    $sourceMigration = $this->packagePath . '/database/migrations/2026_05_10_190832_01_create_example_table.php';
-    $sourceStub = $this->packagePath . '/database/migrations/2026_05_10_190832_02_create_second_table.php.stub';
-    $publishedMigration = database_path('migrations/2026_05_10_190832_01_create_example_table.php');
-    $publishedStubMigration = database_path('migrations/2026_05_10_190832_02_create_second_table.php');
-
-    $filesystem = new FakeMigrationFilesystem([
-        'glob' => [
-            $this->packagePath . '/database/migrations/*.php' => [$sourceMigration],
-            $this->packagePath . '/database/migrations/*.php.stub' => [$sourceStub],
-        ],
-        'fileExists' => [
-            $publishedMigration => true,
-            $publishedStubMigration => true,
-        ],
+    $packagePath = $this->temporaryBasePath . '/packages/example-extension';
+    $published = packageWithPublishedMigrations($packagePath, 'vendor/example-extension', [
+        '2026_05_10_190832_01_create_example_table.php',
+        '2026_05_10_190832_02_create_second_table.php.stub',
     ]);
-
-    app()->instance(MigrationFilesystemInterface::class, $filesystem);
-    CapellCore::registerPackage('vendor/example-extension', PackageTypeEnum::Plugin, path: $this->packagePath, version: '1.0.0');
+    [$ofAnotherPackage] = packageWithPublishedMigrations($this->temporaryBasePath . '/packages/other-extension', 'vendor/other-extension', [
+        '2026_05_10_190832_03_create_other_table.php',
+    ]);
 
     artisanCommand('capell:delete-migrations', [
         'extension' => 'vendor/example-extension',
     ])->assertExitCode(0)
-        ->expectsOutputToContain('Delete report: 2 deleted, 0 blocked, 0 skipped.');
+        ->expectsOutputToContain('Delete report: 2 deleted, 0 blocked, 0 skipped.')
+        ->run();
 
-    expect($filesystem->calls)->toContain(['delete', $publishedMigration])
-        ->and($filesystem->calls)->toContain(['delete', $publishedStubMigration]);
+    expect(array_filter($published, is_file(...)))->toBe([])
+        ->and($ofAnotherPackage)->toBeFile()
+        ->and($this->ownMigration)->toBeFile()
+        ->and(File::files($packagePath . '/database/migrations'))->toHaveCount(2);
 });
 
 it('deletes published migration files for all registered packages', function (): void {
-    $firstPackagePath = $this->temporaryBasePath . '/packages/first-extension';
-    $secondPackagePath = $this->temporaryBasePath . '/packages/second-extension';
-    $firstSourceMigration = $firstPackagePath . '/database/migrations/2026_05_10_190832_01_create_first_table.php';
-    $secondSourceMigration = $secondPackagePath . '/database/migrations/2026_05_10_190832_02_create_second_table.php';
-    $firstPublishedMigration = database_path('migrations/2026_05_10_190832_01_create_first_table.php');
-    $secondPublishedMigration = database_path('migrations/2026_05_10_190832_02_create_second_table.php');
-
-    File::ensureDirectoryExists($firstPackagePath . '/database/migrations');
-    File::ensureDirectoryExists($secondPackagePath . '/database/migrations');
-
-    $filesystem = new FakeMigrationFilesystem([
-        'glob' => [
-            $firstPackagePath . '/database/migrations/*.php' => [$firstSourceMigration],
-            $firstPackagePath . '/database/migrations/*.php.stub' => [],
-            $secondPackagePath . '/database/migrations/*.php' => [$secondSourceMigration],
-            $secondPackagePath . '/database/migrations/*.php.stub' => [],
-        ],
-        'fileExists' => [
-            $firstPublishedMigration => true,
-            $secondPublishedMigration => true,
-        ],
-    ]);
-
-    app()->instance(MigrationFilesystemInterface::class, $filesystem);
-    CapellCore::registerPackage('vendor/first-extension', PackageTypeEnum::Plugin, path: $firstPackagePath, version: '1.0.0');
-    CapellCore::registerPackage('vendor/second-extension', PackageTypeEnum::Plugin, path: $secondPackagePath, version: '1.0.0');
+    $published = [
+        ...packageWithPublishedMigrations($this->temporaryBasePath . '/packages/first-extension', 'vendor/first-extension', [
+            '2026_05_10_190832_01_create_first_table.php',
+        ]),
+        ...packageWithPublishedMigrations($this->temporaryBasePath . '/packages/second-extension', 'vendor/second-extension', [
+            '2026_05_10_190832_02_create_second_table.php',
+        ]),
+    ];
 
     artisanCommand('capell:delete-migrations', [
         '--all' => true,
-    ])->assertExitCode(0)
-        ->expectsOutputToContain('Delete report: 2 deleted, 0 blocked, 0 skipped.');
+    ])->assertExitCode(0)->run();
 
-    expect($filesystem->calls)->toContain(['delete', $firstPublishedMigration])
-        ->and($filesystem->calls)->toContain(['delete', $secondPublishedMigration]);
+    expect(array_filter($published, is_file(...)))->toBe([])
+        ->and($this->ownMigration)->toBeFile();
 });
 
 it('requires an extension name or all option', function (): void {
-    app()->instance(MigrationFilesystemInterface::class, new FakeMigrationFilesystem);
-
     artisanCommand('capell:delete-migrations')
         ->assertExitCode(1)
-        ->expectsOutputToContain('Pass an extension package name or use --all.');
+        ->expectsOutputToContain('--all');
 });
 
 it('fails when the extension is unknown', function (): void {
-    app()->instance(MigrationFilesystemInterface::class, new FakeMigrationFilesystem);
-
     artisanCommand('capell:delete-migrations', [
         'extension' => 'vendor/missing-extension',
     ])->assertExitCode(1)
-        ->expectsOutputToContain("Extension 'vendor/missing-extension' is unknown.");
+        ->expectsOutputToContain('vendor/missing-extension');
 });

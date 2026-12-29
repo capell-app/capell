@@ -2,16 +2,14 @@
 
 declare(strict_types=1);
 
-use Capell\Core\Contracts\SettingsSchema;
+use Capell\Admin\Tests\Fixtures\Livewire;
 use Capell\Core\Support\Settings\SettingsSchemaRegistry;
 use Capell\Frontend\Filament\Settings\FrontendSettingsSchema;
 use Capell\Frontend\Settings\FrontendSettings;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Forms\Components\Field;
-use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
-use Illuminate\Support\Collection;
 
 uses(CreatesAdminUser::class)
     ->group('frontend', 'settings');
@@ -24,22 +22,8 @@ it('registers frontend settings schema in registry', function (): void {
         ->and($registry->getSchemas('frontend'))->toHaveKey('FrontendSettingsSchema');
 });
 
-it('frontend settings schema implements hasschema contract', function (): void {
-    $interfaces = class_implements(FrontendSettingsSchema::class);
-
-    expect($interfaces)->toContain(SettingsSchema::class);
-});
-
-it('frontend settings schema returns form components', function (): void {
-    $schema = Mockery::mock(Schema::class);
-    $components = FrontendSettingsSchema::make($schema);
-
-    expect($components)->toBeArray();
-});
-
 it('frontend settings fields are grouped inside contained sections', function (): void {
-    $schema = Mockery::mock(Schema::class);
-    $components = FrontendSettingsSchema::make($schema);
+    $components = frontendSettingsForm()->getComponents(withHidden: true);
 
     // The contract is the SHAPE, not the count: nothing may sit loose at the top
     // level, every top-level element is a contained Section, and each section
@@ -50,9 +34,9 @@ it('frontend settings fields are grouped inside contained sections', function ()
 
     foreach ($components as $component) {
         // A field that escaped to the top level fails right here.
-        expect($component)->toBeInstanceOf(Section::class);
+        throw_unless($component instanceof Section, RuntimeException::class, 'A field stands outside the sections.');
         expect($component->isContained())->toBeTrue();
-        expect(rawChildComponents($component))->not->toBeEmpty();
+        expect($component->getChildSchema()?->getFlatFields(withHidden: true))->not->toBeEmpty();
     }
 });
 
@@ -74,11 +58,9 @@ it('does not overwrite an existing scheduled publication checkpoint when its mig
 });
 
 it('frontend settings no longer offer switches that change nothing or have only one sensible value', function (): void {
-    $schema = Mockery::mock(Schema::class);
-    $names = collectSchemaComponents(FrontendSettingsSchema::make($schema))
-        ->filter(fn (Component $component): bool => $component instanceof Field)
-        ->map(fn (Field $component): string => $component->getName())
-        ->all();
+    $names = frontendSettingNames(frontendSettingsForm());
+
+    expect($names)->toContain('minify_html', 'visitor_language_detection');
 
     foreach (['enable_static_generation', 'custom_error_page_enabled', 'custom_maintenance_page_enabled', 'cache_enabled', 'cache_ttl', 'generate_sitemap'] as $deleted) {
         expect($names)->not->toContain($deleted)
@@ -87,55 +69,25 @@ it('frontend settings no longer offer switches that change nothing or have only 
 });
 
 it('frontend settings keep HTML minifying under a collapsed Advanced section', function (): void {
-    // Read the configured values directly: these components are not mounted on a page here.
-    $configured = fn (object $component, string $property): mixed => new ReflectionProperty($component, $property)->getValue($component);
+    // The admin Settings screen finds its Advanced section by this key.
+    $advanced = collect(frontendSettingsForm()->getComponents(withHidden: true))
+        ->whereInstanceOf(Section::class)
+        ->sole(fn (Section $component): bool => $component->getKey(isAbsolute: false) === 'advanced');
 
-    $advanced = collect(FrontendSettingsSchema::make(Mockery::mock(Schema::class)))
-        ->first(fn (Component $component): bool => $component instanceof Section && $configured($component, 'key') === 'advanced');
-
-    expect($advanced)->toBeInstanceOf(Section::class)
-        ->and($configured($advanced, 'isCollapsed'))->toBeTrue()
-        ->and(collectSchemaComponents(rawChildComponents($advanced))
-            ->filter(fn (Component $component): bool => $component instanceof Field)
-            ->map(fn (Field $field): string => $field->getName())
-            ->values()
-            ->all())->toBe(['minify_html']);
+    expect($advanced->isCollapsed())->toBeTrue()
+        ->and(frontendSettingNames($advanced->getChildSchema()))->toBe(['minify_html']);
 });
 
-/**
- * @param  array<int, Component>  $components
- * @return Collection<int, Component>
- */
-function collectSchemaComponents(array $components): Collection
+/** The settings form as a screen builds it. */
+function frontendSettingsForm(): Schema
 {
-    return collect($components)->flatMap(fn (Component $component): array => [
-        $component,
-        ...collectSchemaComponents(rawChildComponents($component))->all(),
-    ])->values();
+    $form = Schema::make(Livewire::make())->statePath('data');
+
+    return $form->components(FrontendSettingsSchema::make($form));
 }
 
-/**
- * @return array<int, Component>
- */
-function rawChildComponents(Component $component): array
+/** @return list<string> */
+function frontendSettingNames(?Schema $form): array
 {
-    $reflection = new ReflectionClass($component);
-
-    while (! $reflection->hasProperty('childComponents')) {
-        $parent = $reflection->getParentClass();
-
-        if ($parent === false) {
-            return [];
-        }
-
-        $reflection = $parent;
-    }
-
-    $property = $reflection->getProperty('childComponents');
-
-    return collect($property->getValue($component))
-        ->flatten(1)
-        ->filter(fn (mixed $child): bool => $child instanceof Component)
-        ->values()
-        ->all();
+    return array_values(array_map(static fn (Field $field): string => $field->getName(), $form?->getFlatFields(withHidden: true) ?? []));
 }

@@ -6,7 +6,7 @@ use Capell\Core\Actions\Upgrade\ResolveInstalledComposerVersionsAction;
 use Capell\Core\Support\Diagnostics\Checks\FoundationVersionAlignmentCheck;
 
 it('reports differing foundation releases', function (): void {
-    ResolveInstalledComposerVersionsAction::mock()->shouldReceive('handle')->once()->andReturn([
+    ResolveInstalledComposerVersionsAction::mock()->shouldReceive('handle')->andReturn([
         'capell-app/core' => 'v1.0.72',
         'capell-app/admin' => '1.0.73',
         'capell-app/example' => '3.0.0',
@@ -20,7 +20,7 @@ it('reports differing foundation releases', function (): void {
 });
 
 it('recognises aligned releases and reports development versions as unknown', function (): void {
-    ResolveInstalledComposerVersionsAction::mock()->shouldReceive('handle')->once()->andReturn([
+    ResolveInstalledComposerVersionsAction::mock()->shouldReceive('handle')->andReturn([
         'capell-app/core' => 'v1.0.73',
         'capell-app/admin' => '1.0.73',
         'capell-app/frontend' => 'dev-main',

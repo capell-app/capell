@@ -42,12 +42,7 @@ function settingsPageFormActionNames(SettingsPage $page): array
 /** @return list<string> */
 function settingsPageHeaderActionNames(SettingsPage $page): array
 {
-    $getHeaderActions = new ReflectionMethod($page, 'getHeaderActions');
-    $headerActions = $getHeaderActions->invoke($page);
-
-    assert(is_array($headerActions));
-
-    $names = collect($headerActions)
+    $names = collect($page->getCachedHeaderActions())
         ->map(fn (object $action): ?string => filamentObjectName($action))
         ->filter()
         ->values()
@@ -386,7 +381,7 @@ it('does not repeat a placeholder under dashboard widgets that have no descripti
 
     expect($withoutDescription)->not->toBeEmpty();
 
-    $page->assertDontSee('No description provided for this widget.');
+    $page->assertDontSee('No description');
 });
 
 it('groups dashboard widgets under Content, Health and Marketing tabs', function (): void {
@@ -464,7 +459,8 @@ it('shows dashboard widgets in section order, keeping the order dragged within e
     $shownSections = $shown->map(fn (string $key): string => $sectionOf[$key])->all();
     $shownContent = $shown->filter(fn (string $key): bool => $sectionOf[$key] === 'content')->values()->all();
 
-    expect($shownContent)->toHaveCount(2)
+    // Fewer than two would show no order at all.
+    expect(count($shownContent))->toBeGreaterThan(1)
         ->and($shownSections)->toContain('marketing')
         ->and(array_column($layout['content'], 'key'))->toBe(array_column($dragged, 'key'))
         ->and($shownSections)->toBe(collect($shownSections)->sortBy(fn (string $section): int => $rank[$section])->values()->all())

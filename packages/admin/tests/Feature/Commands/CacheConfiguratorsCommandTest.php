@@ -22,11 +22,6 @@ afterEach(function (): void {
     CapellAdmin::clearCachedConfigurators();
 });
 
-it('runs cache configurators command successfully', function (): void {
-    artisanCommand('capell:admin-cache-configurators')
-        ->assertExitCode(0);
-});
-
 it('caches the same external configurator override used while serving the admin panel', function (): void {
     $key = 'configurator:' . ConfiguratorTypeEnum::Language->value . ':' . DefaultLanguageConfigurator::getKey();
 

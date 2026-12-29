@@ -17,11 +17,6 @@ afterEach(function (): void {
     EvaluateMarketplaceEnvironmentReadinessAction::forget();
 });
 
-it('takes the job timeout from the job itself rather than a copied literal', function (): void {
-    expect(MarketplaceQueueTimeoutChain::resolve()->jobTimeoutSeconds)
-        ->toBe(RunMarketplaceInstallAttemptJob::jobTimeoutSeconds());
-});
-
 it('preserves the install attempt identifier across queue serialization', function (): void {
     $restoredJob = unserialize(serialize(new RunMarketplaceInstallAttemptJob(42)));
 

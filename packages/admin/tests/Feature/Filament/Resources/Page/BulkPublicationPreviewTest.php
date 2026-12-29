@@ -18,22 +18,28 @@ it('renders accurate changed unchanged and blocked preview totals', function ():
     );
     $preview = new BulkPublicationPreviewData(
         records: [
-            ['id' => 1, 'label' => 'Will change', 'result' => $result(PublicationTransitionOutcome::Changed)],
+            ['id' => 1, 'label' => 'Spring offer', 'result' => $result(PublicationTransitionOutcome::Changed)],
             ['id' => 2, 'label' => 'Already live', 'result' => $result(PublicationTransitionOutcome::AlreadyCorrect)],
-            ['id' => 3, 'label' => 'No permission', 'result' => $result(PublicationTransitionOutcome::Unauthorized)],
+            ['id' => 3, 'label' => 'Already live too', 'result' => $result(PublicationTransitionOutcome::AlreadyCorrect)],
+            ['id' => 4, 'label' => 'No permission', 'result' => $result(PublicationTransitionOutcome::Unauthorized)],
+            ['id' => 5, 'label' => 'Wrong state', 'result' => $result(PublicationTransitionOutcome::InvalidTransition)],
+            ['id' => 6, 'label' => 'Could not save', 'result' => $result(PublicationTransitionOutcome::Failed)],
         ],
         counts: [
             'changed' => 1,
-            'already-correct' => 1,
+            'already-correct' => 2,
             'unauthorized' => 1,
-            'invalid-transition' => 0,
-            'failed' => 0,
+            'invalid-transition' => 1,
+            'failed' => 1,
         ],
     );
 
-    expect(view('capell-admin::filament.actions.bulk-publication-preview', ['preview' => $preview])->render())
-        ->toContain('Will change')
-        ->toContain('Unchanged')
-        ->toContain('Blocked')
-        ->toContain('No permission');
+    $text = (string) preg_replace('/\s+/', ' ', strip_tags(
+        view('capell-admin::filament.actions.bulk-publication-preview', ['preview' => $preview])->render(),
+    ));
+
+    expect($text)->toContain('Will change 1 Unchanged 2 Blocked 3')
+        ->toContain('No permission —', 'Wrong state —', 'Could not save —')
+        ->not->toContain('Spring offer')
+        ->not->toContain('Already live');
 });

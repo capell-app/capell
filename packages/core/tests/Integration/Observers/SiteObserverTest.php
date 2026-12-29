@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Capell\Core\Enums\CacheEnum;
 use Capell\Core\Models\Site;
+use Capell\Core\Support\CapellCoreHelper;
 use Illuminate\Support\Facades\Cache;
 
 it('clears total sites cache on create/delete', function (): void {
@@ -22,20 +23,17 @@ it('clears total sites cache on create/delete', function (): void {
     expect(Cache::driver('array')->get(CacheEnum::TotalSites->value))->toBeNull();
 });
 
-it('flushes site-related caches on save', function (): void {
-    $site = Site::factory()->createOne();
+it('answers again which sites there are and whether one is the default once a site is saved', function (): void {
+    $site = Site::factory()->createOne(['name' => 'Before', 'default' => false]);
+    $answers = static fn (): array => [
+        CapellCoreHelper::getSite($site->id)?->name,
+        CapellCoreHelper::getSites()->pluck('name')->all(),
+        CapellCoreHelper::hasDefaultSite(),
+    ];
 
-    // Prime various cache keys
-    Cache::driver('array')->forever(CacheEnum::Site->value . '-default-fallback', true);
-    Cache::driver('array')->forever(CacheEnum::AllSites->value . '-default', true);
-    Cache::driver('array')->forever(CacheEnum::HasDefaultSite->value, true);
+    expect($answers())->toBe(['Before', ['Before'], false]);
 
-    $site->name = 'UpdatedName';
-    $site->save();
+    $site->update(['name' => 'After', 'default' => true]);
 
-    $registry = Cache::driver('array')->get('capell-core-cache-keys', []);
-
-    expect($registry)->not()->toContain(CacheEnum::Site->value . '-default-fallback')
-        ->and($registry)->not()->toContain(CacheEnum::AllSites->value . '-default')
-        ->and($registry)->not()->toContain(CacheEnum::HasDefaultSite->value);
+    expect($answers())->toBe(['After', ['After'], true]);
 });
