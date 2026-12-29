@@ -2477,6 +2477,10 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             'pageDraftRevision' => $this->pageDraftRevision,
             'pageDraftFormHash' => $this->pageDraftFormHash,
             'replacesColleaguesWords' => $this->replacesColleaguesWords,
+            // They belong to the draft named above.
+            'otherPartsSeen' => $this->otherPartsSeen,
+            'unseenParts' => $this->unseenParts,
+            'unseenPartsBy' => $this->unseenPartsBy,
             'keptFormHash' => $this->hashOfContent(),
         ];
 

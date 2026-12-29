@@ -6,6 +6,7 @@ namespace Capell\Admin\Filament\Concerns;
 
 use Capell\Admin\Actions\Pages\PublishPageDraftAction;
 use Capell\Admin\Actions\Pages\ResolveContentLockHolderNameAction;
+use Capell\Admin\Actions\Pages\ResolvePageEditorProviderAction;
 use Capell\Admin\Actions\Users\ResolveAdminLocaleForUserAction;
 use Capell\Admin\Support\Locale\SiteOwnLocale;
 use Capell\Admin\Support\PageDrafts\KeptPageForm;
@@ -16,6 +17,7 @@ use Capell\Core\Actions\PageDrafts\SavePageDraftAction;
 use Capell\Core\Enums\PublishVisibilityStateEnum;
 use Capell\Core\Exceptions\PageDraftNotPublishedException;
 use Capell\Core\Exceptions\PageDraftSavedMeanwhileException;
+use Capell\Core\Models\Page;
 use Capell\Core\Models\PageDraft;
 use Capell\Core\Support\PageDrafts\PageDraftParts;
 use Capell\Core\Support\Publishing\PageReviewGuard;
@@ -258,7 +260,7 @@ trait SharesPageDraft
             ->warning()
             ->title(__('capell-admin::page_drafts.saved_meanwhile', ['name' => $this->unseenPartsBy]))
             ->body(__('capell-admin::page_drafts.unseen_body', ['changes' => implode(', ', $this->unseenParts)]))
-            ->actions([$this->lookAtChangesAction()])
+            ->actions([$this->lookAtChangesAction(PageDraft::of($this->record))])
             ->persistent()
             ->send();
 
@@ -397,7 +399,7 @@ trait SharesPageDraft
                 ? __('capell-admin::page_drafts.saved_meanwhile', ['name' => $this->nameOf($draft->savedBy)])
                 : __('capell-admin::page_drafts.gone_meanwhile'))
             ->body(__('capell-admin::page_drafts.saved_meanwhile_body'))
-            ->actions([$draft instanceof PageDraft ? $this->lookAtChangesAction() : $this->reloadAction()])
+            ->actions([$draft instanceof PageDraft ? $this->lookAtChangesAction($draft) : $this->reloadAction()])
             ->persistent()
             ->send();
     }
@@ -500,10 +502,26 @@ trait SharesPageDraft
         );
     }
 
-    /** Opens the page again on the draft as it is now. What was typed and not saved is offered there. */
-    private function lookAtChangesAction(): Action
+    /**
+     * Opens the page again on the draft as it is now, where the changes show: in the editor for the layout when only that
+     * was changed and this person may open it, otherwise in the form. What was typed and not saved is offered in the form.
+     */
+    private function lookAtChangesAction(?PageDraft $draft): Action
     {
-        return $this->reloadAction()->label(__('capell-admin::page_drafts.look_at_changes'));
+        $action = $this->reloadAction()->label(__('capell-admin::page_drafts.look_at_changes'));
+        $url = $this->onlyOtherPartsChanged($draft) && $this->record instanceof Page
+            ? resolve(ResolvePageEditorProviderAction::class)->offeredWordsEditor($this->record)?->url
+            : null;
+
+        return $url === null ? $action : $action->url($url);
+    }
+
+    /** Whether the draft has the words this form knows, and something else in it was changed. */
+    private function onlyOtherPartsChanged(?PageDraft $draft): bool
+    {
+        return $draft instanceof PageDraft
+            && $this->hashOfForm($draft) === $this->pageDraftFormHash
+            && ($this->unseenParts !== [] || array_diff_assoc($this->printsOfOtherParts($draft), $this->otherPartsSeen) !== []);
     }
 
     /**
