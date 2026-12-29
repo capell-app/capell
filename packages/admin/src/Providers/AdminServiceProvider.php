@@ -394,6 +394,7 @@ use Filament\Forms\Components\SpatieMediaLibraryFileUpload;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Component;
+use Filament\Schemas\Components\Wizard;
 use Filament\Schemas\Schema;
 use Filament\Support\Assets\AlpineComponent;
 use Filament\Support\Assets\Css;
@@ -973,6 +974,15 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
             if (CapellScreen::isCapellObject($table->getLivewire())) {
                 OneActionEmptyState::configure($table);
             }
+        });
+
+        // Filament greys out Next during every request and drops a press on it. Leaving a field that saves on its own
+        // starts such a request, so pressing Next straight after typing did nothing. The press now goes through:
+        // Livewire sends it after the save, and Filament moves on one step however often somebody presses.
+        Wizard::configureUsing(static function (Wizard $wizard): void {
+            $wizard->extraAlpineAttributes(static fn (Wizard $component): array => CapellScreen::isCapellObject($component->getLivewire()) ? [
+                'x-on:click.capture' => "\$event.target.closest('.fi-sc-wizard-footer > [aria-disabled]')?.removeAttribute('aria-disabled')",
+            ] : [], merge: true);
         });
 
         BaseFileUpload::configureUsing(
