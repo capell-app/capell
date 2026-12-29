@@ -16,8 +16,10 @@ use Capell\Admin\Tests\Fixtures\LatePanels\WriteAdminLinkJob;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
+use Capell\Core\Support\Console\StoredCommandList;
 use Capell\Core\Support\Migration\MigrationRootRegistry;
 use Filament\Facades\Filament;
+use Filament\Forms\Components\TextInput;
 use Illuminate\Console\Command;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Filesystem\Filesystem;
@@ -60,6 +62,17 @@ return static function (string $site): Application {
             $this->line(json_encode([
                 'waiting' => resolve(LatePanels::class)->isWaiting(),
                 'megabytes' => round(memory_get_peak_usage() / 1024 / 1024, 1),
+                'files' => count(get_included_files()),
+            ], JSON_THROW_ON_ERROR));
+        });
+        Artisan::command('site:store-commands', function (): void {
+            resolve(StoredCommandList::class)->store();
+        });
+        Artisan::command('site:form', function (): void {
+            /** @var Command $this */
+            $this->line(json_encode([
+                'waiting' => resolve(LatePanels::class)->isWaiting(),
+                'macros' => TextInput::make('title')->helperCountText() instanceof TextInput,
             ], JSON_THROW_ON_ERROR));
         });
         Artisan::command('site:link', function (): void {

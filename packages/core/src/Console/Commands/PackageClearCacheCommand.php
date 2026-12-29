@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Core\Console\Commands;
 
+use Capell\Core\Support\Console\StoredCommandList;
 use Capell\Core\Support\PackageRegistry\PackageCacheFreshness;
 use Capell\Core\ThemeStudio\Discovery\LocalAppThemeDefinitionRepository;
 use Illuminate\Console\Command;
@@ -27,6 +28,7 @@ final class PackageClearCacheCommand extends Command
             $this->laravel->bootstrapPath('cache/capell-package-manifests.php'),
             $this->laravel->bootstrapPath('cache/capell-theme-chain.php'),
             resolve(LocalAppThemeDefinitionRepository::class)->cachePath(),
+            resolve(StoredCommandList::class)->path(),
             $this->laravel->bootstrapPath('cache/' . PackageCacheFreshness::IDENTITY_FILE),
         ];
 

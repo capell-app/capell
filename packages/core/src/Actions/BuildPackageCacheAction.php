@@ -6,6 +6,7 @@ namespace Capell\Core\Actions;
 
 use Capell\Core\Actions\Runtime\BuildRuntimeRoleProviderManifestsAction;
 use Capell\Core\Exceptions\PackagesLeftOutException;
+use Capell\Core\Support\Console\StoredCommandList;
 use Capell\Core\Support\Manifest\CapellManifestData;
 use Capell\Core\Support\Manifest\ManifestLoader;
 use Capell\Core\Support\Manifest\ThemeManifestKey;
@@ -35,6 +36,7 @@ class BuildPackageCacheAction
         private readonly LocalAppThemeDefinitionRepository $localAppThemes,
         private readonly BuildRuntimeRoleProviderManifestsAction $buildRuntimeRoleProviderManifests,
         private readonly PackageCacheFreshness $freshness,
+        private readonly StoredCommandList $commands,
     ) {}
 
     /** @param array<string, CapellManifestData>|null $manifests */
@@ -54,6 +56,7 @@ class BuildPackageCacheAction
         $themeChains = $this->themeChains($manifests);
         $this->localAppThemes->writeCache();
         $this->buildRuntimeRoleProviderManifests->run();
+        $this->commands->store();
 
         $this->replace('cache/capell-theme-chain.php', $themeChains);
         $this->replace('cache/capell-package-manifests.php', $packages);

@@ -61,6 +61,7 @@ use Capell\Core\Support\Cache\UnfinishedClearings;
 use Capell\Core\Support\Capabilities\CapabilityRegistry;
 use Capell\Core\Support\CapellCoreManager;
 use Capell\Core\Support\Components\ComponentRegistry;
+use Capell\Core\Support\Console\StoredCommandList;
 use Capell\Core\Support\ContentGraph\ContentGraphRegistry;
 use Capell\Core\Support\Database\ConcurrencyErrors;
 use Capell\Core\Support\Extensions\Deprecations;
@@ -183,6 +184,7 @@ final class SingletonLifetimeInventory
             // Core boot registration state.
             FinishedStylesheetRegistry::class => self::boot('Packages register their finished stylesheets at boot; placing them only reads the registry.'),
             MigrationRootRegistry::class => self::boot('Companion packages register migration roots at boot; the registry is read-only afterwards.'),
+            StoredCommandList::class => self::boot('The names of the package commands, read once from the package cache.'),
             CapellPackageRegistry::class => self::boot('Package manifests are discovered once and invalidated only by explicit package mutation.'),
             InstalledRuntimeLifecycle::class => self::boot('Provider activation belongs to application wiring and must survive request and job resets; failures are referenced weakly.'),
             UnloadablePackages::class => self::boot('Which packages this process runs without is settled while it starts, and stays so until it is reloaded.'),
