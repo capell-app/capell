@@ -27,10 +27,23 @@ Start with the symptom you can see:
 | Admin command or page is missing after Composer | Run `composer dump-autoload && php artisan optimize:clear`                                                                                                                   |
 | Frontend CSS is missing                         | [Recover missing frontend CSS](#recover-missing-frontend-css)                                                                                                                |
 | Public content is stale                         | Use **Tools > Clear all site caches** in Admin, then see [Published pages still show old content](#published-pages-still-show-old-content)                                   |
-| PHP reports `Allowed memory size ... exhausted` | Give the command the limit in [PHP memory](marketplace-hosting.md#php-memory) and run it again. If it still stops, report the step its output names                          |
+| PHP reports `Allowed memory size ... exhausted` | For `capell:install`, see [below](#install-out-of-memory). Otherwise give the command the limit in [PHP memory](marketplace-hosting.md#php-memory) and run it again          |
 | Install health remains red                      | Run the printed `Fix:` command and `php artisan capell:doctor`                                                                                                               |
 
 ## Install and hosting
+
+<a id="install-out-of-memory"></a>
+
+### The install runs out of memory
+
+**Why:** up to Capell 1.0.100, `capell:install` needs more than the 128 MB PHP allows by default. It stops with `Allowed memory size of 134217728 bytes exhausted`, and running it again stops with `The installation database changed`.
+
+**Fix:** in a new application that holds nothing you want to keep, remove the note of the stopped install and start again with more memory. `--force` deletes every table and all data in the application's database:
+
+```bash
+rm -r storage/framework/capell-install-origin
+php -d memory_limit=256M artisan capell:install --force
+```
 
 ### Health summary reports missing sites, languages, theme and admin access
 
