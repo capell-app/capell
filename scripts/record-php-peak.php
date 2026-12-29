@@ -3,12 +3,13 @@
 declare(strict_types=1);
 
 // Loaded before every PHP program of a measured installation (auto_prepend_file): notes the peak memory of each
-// Artisan command, so scripts/first-page-timing.sh --memory-peak can name the one that needs too much.
+// Artisan command, so scripts/first-page-timing.sh --memory-peak can name the one that needs too much. Commands that
+// Composer starts, such as package:discover, are left out: Composer gives them a memory limit of its own.
 register_shutdown_function(static function (): void {
     $file = getenv('CAPELL_MEMORY_PEAKS');
     $arguments = array_values(array_map(strval(...), (array) ($_SERVER['argv'] ?? [])));
 
-    if (! is_string($file) || $file === '' || basename($arguments[0] ?? '') !== 'artisan') {
+    if (! is_string($file) || $file === '' || basename($arguments[0] ?? '') !== 'artisan' || getenv('COMPOSER_DEV_MODE') !== false) {
         return;
     }
 

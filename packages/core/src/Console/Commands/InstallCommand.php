@@ -47,6 +47,7 @@ use Capell\Core\Data\NewUserData;
 use Capell\Core\Data\PackageData;
 use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Enums\InstallSkipReason;
+use Capell\Core\Exceptions\InstallAlreadyRunningException;
 use Capell\Core\Exceptions\InstallOutOfMemoryException;
 use Capell\Core\Exceptions\UnknownInstallPreset;
 use Capell\Core\Facades\CapellCore;
@@ -200,6 +201,9 @@ class InstallCommand extends Command implements InstallOrchestrationHost
     /** Whether the application has been prepared for the steps, so that preparing it again belongs to the closing work. */
     private bool $stepsFinished = false;
 
+    /** @var array<string, bool> The answers of the review by their question, for the process that does the closing work. */
+    private array $patchAnswers = [];
+
     /** Set once the closing work runs in processes of its own. */
     private ?InstallInputData $closedElsewhere = null;
 
@@ -211,6 +215,7 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         $this->homepageChoice = null;
         $this->cacheChoices = null;
         $this->reviewedPatchChoices = [];
+        $this->patchAnswers = [];
         $this->promptedPatchDecisions = [];
         $this->wizardBooted = false;
         $this->freshConfirmed = false;
@@ -230,7 +235,13 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         // A run without memory ends inside PHP, where nothing below can explain it any more.
         OutOfMemoryAdvice::arm(resolve(BuildInstallResumeCommandAction::class)->fromOptions($this->options()));
         try {
-            $result = $this->option('panel') !== null ? $this->runEmbeddedInstall() : $this->runWizard();
+            $install = fn (): int => $this->option('panel') !== null ? $this->runEmbeddedInstall() : $this->runWizard();
+            // Already the questions leave notes for the steps, so a second installation stays out from the start.
+            $result = $this->option('plan') ? $install() : InstallRunState::alone($install);
+        } catch (InstallAlreadyRunningException $installAlreadyRunningException) {
+            $this->error($installAlreadyRunningException->getMessage());
+
+            return CommandAlias::FAILURE;
         } finally {
             OutOfMemoryAdvice::disarm();
         }
@@ -307,6 +318,7 @@ class InstallCommand extends Command implements InstallOrchestrationHost
             $changes = resolve(InstallStepRunner::class)->close(InstallClosingWork::APPLICATION, $inputData, $reporter, [
                 'interactive' => $this->input->isInteractive(),
                 'useFreshDemoDefaults' => $this->shouldUseFreshDemoDefaults(),
+                'patchAnswers' => $this->patchAnswers,
             ]);
             if ($changes !== null) {
                 $this->closedElsewhere = $inputData;
@@ -989,6 +1001,7 @@ class InstallCommand extends Command implements InstallOrchestrationHost
                     ? confirm(label: $confirmation->label, default: $confirmation->default, hint: $confirmation->hint ?? '')
                     : $confirmation->default);
                 $this->reviewedPatchChoices[spl_object_id($confirmation)] = $accepted;
+                $this->patchAnswers[$confirmation->label] = $accepted;
 
                 // Answers given before a panel is scaffolded must reach the scaffolding step,
                 // but only once the user confirms the install.

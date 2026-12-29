@@ -195,6 +195,7 @@ return [
     ],
     'existing' => [
         'changed' => 'The installation database changed since the installation stopped, and not by the installer, so it cannot safely go on. To delete all tables and data and start again, run php artisan capell:install --force.',
+        'running' => 'Another installation is at work in this application. Wait until it has finished, then run the command again.',
         'refused' => 'Capell is already installed here. Pass --force to delete all tables and data and install again.',
         'next' => 'To update an installed site instead, run php artisan capell:upgrade.',
     ],

@@ -79,14 +79,15 @@ final readonly class InstallClosingWork
     private function finishApplication(InstallInputData $inputData, ProgressReporter $reporter, array $options): array
     {
         $manualChanges = [];
+        $answers = is_array($options['patchAnswers'] ?? null) ? $options['patchAnswers'] : [];
         PrepareInstallApplicationAction::run(
             inputData: $inputData,
             hasFilamentAdminPanelProvider: $this->filamentPreflight->hasInstalledPanelProvider(),
             interactive: ($options['interactive'] ?? false) === true,
             useFreshDemoDefaults: ($options['useFreshDemoDefaults'] ?? false) === true,
             reporter: $reporter,
-            // Every question was put before the first step, and what was declined then stays declined.
-            confirmPatch: static fn (InstallPatchConfirmation $confirmation): ?bool => null,
+            // Every question was put before the first step, and those answers count here too.
+            confirmPatch: static fn (InstallPatchConfirmation $confirmation): ?bool => is_bool($answers[$confirmation->label] ?? null) ? $answers[$confirmation->label] : null,
             recordManualInstallChange: static function (string $message) use (&$manualChanges): void {
                 $manualChanges[] = $message;
             },

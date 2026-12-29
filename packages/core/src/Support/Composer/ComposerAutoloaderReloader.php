@@ -18,7 +18,7 @@ final class ComposerAutoloaderReloader
         // Composer has just written these files, and OPcache keeps what a running command read before.
         if (function_exists('opcache_invalidate')) {
             foreach (glob($composerPath . DIRECTORY_SEPARATOR . '*.php') ?: [] as $file) {
-                opcache_invalidate($file, true);
+                @opcache_invalidate($file, true);
             }
         }
 

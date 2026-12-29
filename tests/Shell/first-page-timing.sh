@@ -199,6 +199,9 @@ CAPELL_MEMORY_PEAKS="$scratch/recorded.tsv" php -d memory_limit=128M -d "auto_pr
 check 'the recorder notes a command, its limit and a peak that covers what it held' 1 \
     "$(awk -F '\t' '$1 >= 20 && $2 == "128M" && $3 == "capell:install"' "$scratch/recorded.tsv" | wc -l | tr -d ' ')"
 
+COMPOSER_DEV_MODE=1 CAPELL_MEMORY_PEAKS="$scratch/by-composer.tsv" php -d memory_limit=1536M -d "auto_prepend_file=$recorder" "$scratch/artisan" capell:package-cache
+check 'the recorder leaves out what Composer starts with a limit of its own' 0 "$([[ -e "$scratch/by-composer.tsv" ]] && echo 1 || echo 0)"
+
 bash "$script" --preset >"$scratch/nopreset.out" 2>&1
 check '--preset without a value exits 2' 2 $?
 

@@ -24,10 +24,11 @@ final class OutOfMemoryAdvice
 
     private static ?string $advice = null;
 
-    public static function arm(string $resumeCommand): void
+    /** @param string|null $resumeCommand The command to run next, or null in a step: that repeats PHP's own words for the installer to read. */
+    public static function arm(?string $resumeCommand): void
     {
         $wasArmed = self::$advice !== null;
-        self::$advice = InstallMemory::advice($resumeCommand);
+        self::$advice = $resumeCommand === null ? '' : InstallMemory::advice($resumeCommand);
         HandleExceptions::$reservedMemory = str_repeat('x', self::RESERVED_BYTES);
 
         if ($wasArmed) {
@@ -42,7 +43,7 @@ final class OutOfMemoryAdvice
             }
 
             ini_set('memory_limit', (string) (memory_get_usage(true) + self::ROOM_FOR_CLOSING_WORDS));
-            $advice = self::$advice;
+            $advice = self::$advice === '' ? $error['message'] : self::$advice;
             self::$advice = null;
             register_shutdown_function(static function () use ($advice): void {
                 fwrite(STDERR, PHP_EOL . $advice . PHP_EOL);

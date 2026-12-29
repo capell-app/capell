@@ -285,7 +285,7 @@ check_memory_peaks() { # file, most megabytes allowed
     local over
     [[ -s "$1" ]] || { echo "no memory peaks were recorded"; return 1; }
     sort -rn "$1" | head -n 15
-    # Composer gives the commands it starts itself, such as package:discover, a limit of its own.
+    # The recorder leaves out what Composer starts, so every Capell command here is one the installer runs.
     if [[ -n "$(awk -F '\t' '$3 ~ /^capell:/ && $2 != "128M"' "$1")" ]]; then
         echo "a process of the installer did not run with memory_limit=128M"
         return 1

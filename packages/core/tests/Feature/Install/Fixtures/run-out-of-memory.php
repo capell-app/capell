@@ -30,7 +30,7 @@ $loader->addMessages('en', 'install', ['memory' => ['advice' => 'Go on with: :co
 $app->instance('translator', new Translator($loader, 'en'));
 new HandleExceptions()->bootstrap($app);
 
-OutOfMemoryAdvice::arm("php artisan capell:install '--site-type=blog'");
+OutOfMemoryAdvice::arm($argv[2] === 'step' ? null : "php artisan capell:install '--site-type=blog'");
 
 if ($argv[2] === 'finish') {
     return;

@@ -9,6 +9,7 @@ use Capell\Core\Contracts\ProgressReporter;
 use Capell\Core\Data\Install\InstallStoppedStepData;
 use Capell\Core\Data\InstallInputData;
 use Capell\Core\Data\PackageData;
+use Capell\Core\Exceptions\InstallAlreadyRunningException;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\CapellExtension;
 use Capell\Core\Models\Site;
@@ -75,6 +76,51 @@ final class InstallRunState
             self::saveOriginState(['initial_installation' => $identity, 'new_administrator' => $administrator]);
             self::clearJournal();
         });
+    }
+
+    /**
+     * A person who has everything deleted starts again: what an earlier run finished, or left in the database,
+     * says nothing about this one.
+     */
+    public static function startAgain(bool $initial): void
+    {
+        self::exclusively(static function () use ($initial): void {
+            $administrator = self::originState()['new_administrator'] ?? null;
+            self::saveOriginState($initial
+                ? ['initial_installation' => self::installationIdentity(), 'new_administrator' => $administrator]
+                : []);
+            self::clearJournal();
+        });
+    }
+
+    /**
+     * Run an installation, unless another one is at work in this application. The processes of the steps inherit
+     * the lock, so a step that outlives its installer holds back the next one too.
+     *
+     * @template TResult
+     *
+     * @param  Closure(): TResult  $installation
+     * @return TResult
+     */
+    public static function alone(Closure $installation): mixed
+    {
+        $lockPath = base_path('storage/framework/cache/capell-install.lock');
+        File::ensureDirectoryExists(dirname($lockPath));
+        $handle = fopen($lockPath, 'c');
+        throw_unless(is_resource($handle), RuntimeException::class, 'Unable to open the install lock: ' . $lockPath);
+
+        if (! flock($handle, LOCK_EX | LOCK_NB)) {
+            fclose($handle);
+
+            throw new InstallAlreadyRunningException((string) __('capell-core::install.existing.running'));
+        }
+
+        try {
+            return $installation();
+        } finally {
+            flock($handle, LOCK_UN);
+            fclose($handle);
+        }
     }
 
     public static function checkpointInitialInstallation(): void

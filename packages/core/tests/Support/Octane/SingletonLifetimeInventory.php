@@ -70,6 +70,7 @@ use Capell\Core\Support\Health\HealthCheckRegistry;
 use Capell\Core\Support\HostMonitor\SchedulerRunRecorder;
 use Capell\Core\Support\Install\ApplicationInstallation;
 use Capell\Core\Support\Install\InstallPatchRegistry;
+use Capell\Core\Support\Install\OutOfMemoryAdvice;
 use Capell\Core\Support\Links\LinkableContentRegistry;
 use Capell\Core\Support\Makers\MakerRegistry;
 use Capell\Core\Support\Manifest\ManifestLoader;
@@ -336,6 +337,7 @@ final class SingletonLifetimeInventory
             ManifestLoader::class => 'Registered manifest autoload paths are process boot metadata and prevent duplicate Composer loaders.',
             DemoPackageAction::class => 'The static process factory is a test-only override with an explicit reset API; production operations never populate it.',
             InstallDeveloperToolingAction::class => 'Static collaborators and paths are test-only overrides with explicit reset APIs; production operations never populate them.',
+            OutOfMemoryAdvice::class => 'The closing words of the install command, set when it starts and cleared in finally when it ends. They name the command to run again, and nothing outside capell:install sets them.',
             RequirePackageAction::class => 'The static process factory is a test-only override with an explicit reset API; production operations never populate it.',
             RootZoneTopLevelDomains::class => 'Keyed by the path of the bundled, read-only root zone file: the parsed list, or the time to retry a file that failed to load. Neither depends on a request, tenant or user, so one request never answers for another. The once-an-hour report throttle lives in the cache, not in a static.',
         ];

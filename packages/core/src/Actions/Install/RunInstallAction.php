@@ -34,6 +34,10 @@ class RunInstallAction
         $this->completedResult = null;
         // A new run owns the record of where it stops; an earlier run's record would name the wrong step.
         InstallRunState::clearStoppedStep();
+        if ($inputData->freshInstall) {
+            InstallRunState::startAgain($inputData->initialInstallation);
+        }
+
         $reporter->step('Starting installation…');
 
         $state = new InstallRunState($inputData, $reporter, resumeCommand: $this->resumeCommand, passwordOmitted: $this->passwordOmitted);

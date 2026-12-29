@@ -278,7 +278,9 @@ it('has the package list made last, after the caches, when each piece of work ha
     $clearCaches = Mockery::mock(ClearCachesAction::class);
     $clearCaches->shouldNotReceive('handle');
 
-    new OrchestrateInstallAction($runInstall, $clearCaches, $runner)->handle(
+    runBoundAction(
+        OrchestrateInstallAction::class,
+        new OrchestrateInstallAction($runInstall, $clearCaches, $runner),
         $input,
         new InstallOrchestrationData(outputPlan: false, runNpmBuild: false, cachesToClear: $caches),
         new NullProgressReporter,

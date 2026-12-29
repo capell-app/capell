@@ -11,6 +11,7 @@ use Capell\Core\Support\Install\InstallClosingWork;
 use Capell\Core\Support\Install\InstallRunState;
 use Capell\Core\Support\Install\InstallStepMessage;
 use Capell\Core\Support\Install\InstallStepProcessReporter;
+use Capell\Core\Support\Install\OutOfMemoryAdvice;
 use Illuminate\Console\Command;
 use Symfony\Component\Console\Output\OutputInterface;
 use Throwable;
@@ -39,6 +40,8 @@ final class InstallStepCommand extends Command
         $send = function (InstallStepMessage $message): void {
             $this->output->writeln($message->toLine(), OutputInterface::OUTPUT_RAW);
         };
+        // PHP may write its errors to a file, where the installer would not see why this step ended.
+        OutOfMemoryAdvice::arm(null);
         $step = (string) $this->argument('step');
         $input = InstallInputData::from($request['input']);
         $reporter = new InstallStepProcessReporter($send);

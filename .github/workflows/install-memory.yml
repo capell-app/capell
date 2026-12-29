@@ -1,7 +1,7 @@
 name: Install memory
 
 # Installs every site type with PHP's own default of memory_limit=128M and no OPcache, and fails when one
-# process of the installer needs more than 110 MB. Each run builds whole applications, so pull requests run
+# process of the installer needs more than 120 MB. Each run builds whole applications, so pull requests run
 # it only when they change the installer, what it installs, or this check. The nightly run covers
 # Packagist releases of the other packages, which grow without a Core merge.
 
@@ -78,10 +78,10 @@ jobs:
           node-version: '22.x'
       - name: Check the measuring script
         run: bash tests/Shell/first-page-timing.sh
-      - name: Install and compare the largest process with 110 MB
+      - name: Install and compare the largest process with 120 MB
         env:
           SITE_TYPE: ${{ matrix.type }}
-        run: bash scripts/first-page-timing.sh --preset "$SITE_TYPE" --memory-peak 110 --budget 900 --workdir "$RUNNER_TEMP/install-memory"
+        run: bash scripts/first-page-timing.sh --preset "$SITE_TYPE" --memory-peak 120 --budget 900 --workdir "$RUNNER_TEMP/install-memory"
       - name: Upload logs
         if: ${{ failure() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

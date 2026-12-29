@@ -12,11 +12,13 @@ use Capell\Core\Support\Install\FreshProcessInstallStepRunner;
 use Capell\Core\Support\Install\InstallMemory;
 use Capell\Core\Support\Install\InstallPlan;
 use Capell\Core\Support\Install\InstallRunState;
+use Capell\Core\Support\Install\InstallStepExecutor;
 use Capell\Core\Support\Install\InstallStepMessage;
 use Capell\Core\Support\Process\PhpMemoryLimit;
 use Capell\Core\Support\Process\ProcessFactoryInterface;
 use Capell\Core\Support\Process\RuntimeBinaryResolver;
 use Composer\Autoload\ClassLoader;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
 use Symfony\Component\Process\Process;
 
@@ -28,11 +30,15 @@ function standInForStepProcess(string $code): ProcessFactoryInterface
         /** @var list<string> */
         public array $command = [];
 
+        /** @var array<string, string|false> */
+        public array $environment = [];
+
         public function __construct(private readonly string $code) {}
 
         public function make(array|string $command, ?string $cwd = null, ?array $environment = null): Process
         {
             $this->command = (array) $command;
+            $this->environment = $environment ?? [];
 
             return new Process([PHP_BINARY, '-d', 'memory_limit=16M', '-r', $this->code], $cwd);
         }
@@ -232,6 +238,92 @@ it('goes on with the closing work when it was cut off after the last step', func
 
     expect(InstallRunState::awaitsClosingWork())->toBeFalse()
         ->and(InstallRunState::newAdministratorAwaitsLink('owner@example.test'))->toBeFalse();
+});
+
+it('forgets what an earlier run finished when a person has everything deleted', function (bool $closing): void {
+    $input = stepInput();
+    InstallRunState::rememberInitialInstallation(true);
+    if ($closing) {
+        InstallRunState::completeInitialInstallation(closingWorkFollows: true);
+    }
+
+    InstallRunState::recordCompletedStep('install-package:acme/one', $input);
+    expect(InstallRunState::stepsAlreadyCompleted($input))->toBe(['install-package:acme/one']);
+
+    InstallRunState::startAgain(true);
+
+    expect(InstallRunState::stepsAlreadyCompleted($input))->toBe([]);
+})->with(['cut off at a step' => false, 'cut off after the last step' => true]);
+
+it('lets a person start again with everything deleted after somebody else changed the database', function (): void {
+    InstallRunState::rememberInitialInstallation(true);
+    Site::factory()->create();
+    expect(fn () => InstallRunState::rememberInitialInstallation(true))->toThrow(RuntimeException::class);
+
+    InstallRunState::startAgain(true);
+    InstallRunState::rememberInitialInstallation(true);
+
+    expect(InstallRunState::hasPendingInitialInstallation())->toBeTrue();
+});
+
+it('refuses a second installation while one is at work, and admits it afterwards', function (): void {
+    $ran = 0;
+    $install = static function () use (&$ran): void {
+        $ran++;
+    };
+
+    InstallRunState::alone(static function () use ($install): void {
+        expect(static fn () => InstallRunState::alone($install))->toThrow(RuntimeException::class);
+    });
+    InstallRunState::alone($install);
+
+    expect($ran)->toBe(1);
+});
+
+it('keeps a second install command away from what the first one noted', function (): void {
+    InstallRunState::rememberInitialInstallation(true);
+    InstallRunState::rememberNewAdministrator('first@example.test');
+
+    $exitCode = InstallRunState::alone(static fn (): int => Artisan::call('capell:install', [
+        '--no-interaction' => true, '--force' => true, '--site-type' => 'blog', '--url' => 'https://example.test', '--admin-email' => 'second@example.test',
+    ]));
+
+    expect($exitCode)->not->toBe(0)
+        ->and(InstallRunState::newAdministratorAwaitsLink('first@example.test'))->toBeTrue();
+});
+
+it('does not take for its own what somebody else changed while a step never got going', function (): void {
+    $state = new InstallRunState(InstallInputData::from([...stepInput()->toArray(), 'initialInstallation' => true]), rememberingReporter());
+    InstallRunState::rememberInitialInstallation(true);
+    Site::factory()->create();
+
+    resolve(InstallStepExecutor::class)->recordInterruption('resolve-user', $state);
+
+    expect(InstallRunState::hasPendingInitialInstallation())->toBeFalse();
+});
+
+it('has a step say that memory ran out where PHP writes its errors to a file', function (): void {
+    $log = tempnam(sys_get_temp_dir(), 'capell-errors');
+    $process = new Process([PHP_BINARY, '-d', 'memory_limit=48M', '-d', 'opcache.enable_cli=0', '-d', 'display_errors=0', '-d', 'log_errors=1', '-d', 'error_log=' . $log, __DIR__ . '/Fixtures/run-out-of-memory.php', composerAutoloadFile(), 'step']);
+    $process->run();
+    unlink($log);
+
+    expect(InstallMemory::ranOut($process->getErrorOutput()))->toBeTrue();
+});
+
+it('starts a step that can answer and knows the panel mode, whatever this process was started with', function (): void {
+    config(['capell.install.mode' => 'embedded']);
+    $processes = standInForStepProcess('echo ' . var_export(new InstallStepMessage(InstallStepMessage::FINISHED)->toLine(), true) . ';');
+    $before = $_SERVER;
+    $_SERVER = [...$_SERVER, 'SHELL_VERBOSITY' => '-1', 'CAPELL_PANEL_MODE' => 'standalone'];
+
+    try {
+        stepRunner($processes)->run('resolve-user', new InstallRunState(stepInput(), rememberingReporter()), [], []);
+    } finally {
+        $_SERVER = $before;
+    }
+
+    expect($processes->environment)->toMatchArray(['SHELL_VERBOSITY' => '0', 'CAPELL_PANEL_MODE' => 'embedded']);
 });
 
 it('reads what Composer has just written, also with OPcache', function (): void {

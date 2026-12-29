@@ -126,7 +126,8 @@ final class InstallStepExecutor
     /** A step was cut off with its process: note where, and what it left in the database, for the next run. */
     public function recordInterruption(string $stepKey, InstallRunState $state): void
     {
-        if ($state->inputData->initialInstallation && $stepKey !== InstallPlan::STEP_PREFLIGHT_CHECKS) {
+        // Only what the installer wrote is its own; somebody else may have changed the database meanwhile.
+        if ($state->inputData->initialInstallation && $stepKey !== InstallPlan::STEP_PREFLIGHT_CHECKS && InstallRunState::hasPendingInitialInstallation()) {
             InstallRunState::checkpointInitialInstallation();
         }
 
@@ -340,7 +341,7 @@ final class InstallStepExecutor
 
         // Composer has just written the file, and OPcache keeps what a running command read before.
         if (function_exists('opcache_invalidate')) {
-            opcache_invalidate($manifestPath, true);
+            @opcache_invalidate($manifestPath, true);
         }
 
         $manifest = require $manifestPath;

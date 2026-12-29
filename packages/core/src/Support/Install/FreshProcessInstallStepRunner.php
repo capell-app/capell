@@ -7,6 +7,7 @@ namespace Capell\Core\Support\Install;
 use Capell\Core\Contracts\InstallStepRunner;
 use Capell\Core\Contracts\ProgressReporter;
 use Capell\Core\Data\InstallInputData;
+use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Exceptions\InstallOutOfMemoryException;
 use Capell\Core\Exceptions\InstallStepCutOffException;
 use Capell\Core\Exceptions\InstallStepFailedException;
@@ -16,6 +17,7 @@ use Capell\Core\Support\Process\PhpMemoryLimit;
 use Capell\Core\Support\Process\ProcessFactoryInterface;
 use Capell\Core\Support\Process\RuntimeBinaryResolver;
 use Override;
+use Symfony\Component\Process\Exception\ProcessSignaledException;
 use Symfony\Component\Process\Process;
 use Throwable;
 
@@ -103,13 +105,19 @@ final class FreshProcessInstallStepRunner implements InstallStepRunner
         // a command line and the environment can be read by others on the machine.
         $process = $this->process($step, $inputData, json_encode(['input' => $inputData->toArray(), ...$request], JSON_THROW_ON_ERROR));
         $pending = [Process::OUT => '', Process::ERR => ''];
-        $exitCode = $process->run(static function (string $type, string $buffer) use (&$pending, $receive): void {
-            $lines = explode("\n", $pending[$type] . $buffer);
-            $pending[$type] = array_pop($lines);
-            foreach ($lines as $line) {
-                $receive($line);
-            }
-        });
+        try {
+            $exitCode = $process->run(static function (string $type, string $buffer) use (&$pending, $receive): void {
+                $lines = explode("\n", $pending[$type] . $buffer);
+                $pending[$type] = array_pop($lines);
+                foreach ($lines as $line) {
+                    $receive($line);
+                }
+            });
+        } catch (ProcessSignaledException $processSignaledException) {
+            // The system stopped the process, as it does when the machine itself has no memory left.
+            $exitCode = 128 + $processSignaledException->getSignal();
+        }
+
         array_map($receive, $pending);
 
         if ($exitCode === 0 && $outcome instanceof InstallStepMessage && $outcome->type === InstallStepMessage::FINISHED) {
@@ -158,6 +166,10 @@ final class FreshProcessInstallStepRunner implements InstallStepRunner
                 ...ArtisanProcessEnvironment::prepare(ComposerProcessEnvironment::forInstall($_SERVER)),
                 // This process read APP_URL before the installer wrote the address to .env.
                 'APP_URL' => $inputData->siteUrl,
+                // It also read the panel mode before `--panel` wrote it to .env, and a value from there comes first.
+                'CAPELL_PANEL_MODE' => InstallMode::current()->value,
+                // With --quiet the step would not say how it went either. The installer itself decides what to show.
+                'SHELL_VERBOSITY' => (string) max(0, (int) getenv('SHELL_VERBOSITY')),
             ],
         );
         // Downloading packages and building assets take as long as they take; each has a limit of its own.
