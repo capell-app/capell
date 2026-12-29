@@ -63,7 +63,7 @@ class LandingPageConfigurator extends DefaultPageConfigurator
                     ...SettingsSchema::make(
                         $schema,
                         [
-                            MediaLibraryFileUpload::make('image'),
+                            MediaLibraryFileUpload::makeOnRecord('image'),
                         ],
                         pageGroup: $this->context->resourceName ?? 'page',
                     ),

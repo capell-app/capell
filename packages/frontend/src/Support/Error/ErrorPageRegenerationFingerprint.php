@@ -46,11 +46,11 @@ final readonly class ErrorPageRegenerationFingerprint
         $siteId = (int) $site->getKey();
 
         return hash('sha256', (string) json_encode([
-            'artifact_version' => 3,
+            'artifact_version' => 4,
             'site' => Site::query()
                 ->whereKey($siteId)
                 ->toBase()
-                ->get(['id', 'name', 'theme_id', 'language_id', 'status', 'meta->branding as branding'])
+                ->get(['id', 'name', 'theme_id', 'language_id', 'status', 'meta->branding as branding', 'meta->logo_id as logo_id', 'meta->logo_inverted_id as logo_inverted_id'])
                 ->map($this->row(...))
                 ->all(),
             'domains' => SiteDomain::query()

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Capell\Admin\Contracts\Media\AdminMediaFieldFactory;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
+use Capell\Admin\Tests\Fixtures\QuickPageForm;
 use Capell\Core\Models\Media;
 use Capell\Core\Models\Page;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
@@ -149,4 +150,19 @@ it('continues to reject an unsupported literal none source', function (): void {
         ->fillForm(['meta.image_source.type' => 'none'])
         ->call('save')
         ->assertHasFormErrors(['meta.image_source.type']);
+});
+
+it('keeps a picture chosen in the short form, beside the settings that this form does not show', function (): void {
+    $page = Page::factory()->withTranslations()->createOne(['meta' => ['image_source' => ['type' => 'media'], 'hide_from_menu' => true]]);
+    $media = Media::factory()->model($page->site)->createOne();
+    $form = static fn (array $chosen) => Livewire::test(QuickPageForm::class, ['record' => $page->refresh()])
+        ->set('data.meta.image_id', $chosen)
+        ->call('save')
+        ->assertHasNoErrors();
+
+    $form([(string) Str::uuid() => ['id' => $media->getKey()]]);
+    expect($page->refresh()->meta)->toMatchArray(['image_id' => $media->getKey(), 'hide_from_menu' => true]);
+
+    $form([]);
+    expect($page->refresh()->meta)->not->toHaveKey('image_id')->toMatchArray(['hide_from_menu' => true]);
 });
