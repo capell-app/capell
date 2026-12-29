@@ -6,10 +6,16 @@ namespace Capell\Frontend\Http\Controllers;
 
 use Capell\Core\Actions\SiteDomains\ResolveSiteDomainAction;
 use Capell\Core\Data\SiteDomains\SiteRequestTargetData;
+use Capell\Core\Models\Site;
+use Capell\Core\Models\SiteDomain;
+use Capell\Core\Support\SiteDomains\SiteDomainAddressing;
+use Capell\Core\Support\Url\RedirectContext;
+use Capell\Core\Support\Url\RedirectTargetPolicy;
 use Capell\Frontend\Support\Loader\SiteLoader;
 use Capell\Frontend\Support\Locale\AcceptLanguageMatcher;
 use Capell\Frontend\Support\Locale\VisitorLanguageCookie;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use InvalidArgumentException;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Response;
@@ -21,8 +27,8 @@ use Symfony\Component\HttpFoundation\Response;
  * package, so the mechanism has to be callable from plain markup: a link.
  * Wrapping the switcher's existing href in this route is the whole integration.
  *
- * `to` is validated against the site domains this installation actually serves,
- * so the route cannot be used as an open redirect.
+ * `to` is an address of the site itself: on the host the visitor is on, or on another
+ * domain of the same site. Anything else leads to the home page.
  */
 final class LanguagePreferenceController
 {
@@ -53,7 +59,7 @@ final class LanguagePreferenceController
         $to = $request->query('to');
         $fallback = $request->getSchemeAndHttpHost() . '/';
 
-        if (! is_string($to) || $to === '') {
+        if (! is_string($to) || ! (new RedirectTargetPolicy)->validate($to, new RedirectContext(allowRelative: false))->allowed()) {
             return $fallback;
         }
 
@@ -64,18 +70,41 @@ final class LanguagePreferenceController
         }
 
         try {
-            $resolution = ResolveSiteDomainAction::run(
-                SiteRequestTargetData::fromUrl($to),
-                $sites,
-            );
+            $target = SiteRequestTargetData::fromUrl($to);
+            $resolution = ResolveSiteDomainAction::run($target, $sites);
         } catch (InvalidArgumentException) {
             return $fallback;
         }
 
-        if ($resolution === null) {
+        if ($resolution === null || ! $this->belongsToVisitedSite($target, $resolution->siteDomain, $sites, $request)) {
             return $fallback;
         }
 
-        return $to;
+        // The origin as the site writes it, then the rest of the target as given.
+        return $target->origin->rootUrl() . preg_replace('~^[^:]+://[^/?#]*~', '', $to);
+    }
+
+    /**
+     * The target is on the host the visitor is on, or on the host the site's own links to that domain
+     * carry, which for a domain saved as "use host domain" is the host of APP_URL.
+     *
+     * @param  Collection<int, Site>  $sites
+     */
+    private function belongsToVisitedSite(SiteRequestTargetData $target, SiteDomain $siteDomain, Collection $sites, Request $request): bool
+    {
+        $visitedHost = SiteDomainAddressing::normalizeHost($request->getHost());
+
+        if ($target->origin->host === $visitedHost) {
+            return true;
+        }
+
+        if ($target->origin->host !== SiteRequestTargetData::fromUrl($siteDomain->root_url)->origin->host) {
+            return false;
+        }
+
+        return $sites->firstWhere('id', $siteDomain->site_id)?->siteDomains->contains(
+            fn (SiteDomain $domain): bool => $domain->status
+                && in_array(SiteDomainAddressing::normalizeHost($domain->getRawOriginal('domain')), [null, $visitedHost], true),
+        ) ?? false;
     }
 }
