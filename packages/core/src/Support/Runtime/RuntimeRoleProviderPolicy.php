@@ -85,7 +85,7 @@ final class RuntimeRoleProviderPolicy
      * its providers belong to the admin, so one with an ordinary class name is left out too.
      *
      * @param  array<array-key, mixed>  $packages
-     * @param  string|null  $vendorPath  Null for a list that was filtered when it was saved.
+     * @param  string|null  $vendorPath  Null for a saved list, which capell:package-cache or a Composer change builds again.
      * @return array<string, mixed>
      */
     public function filterLaravelPackages(array $packages, RuntimeRole $role, ?string $vendorPath): array

@@ -7,7 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
-- A server that runs only the public role (`CAPELL_RUNTIME_ROLE=public`) starts with Welcome Tour installed. It answered every request with an error, because Laravel loaded extension providers that `capell.json` keeps for the admin. They are now left out by what the extension declares, not by the name of the class.
+- A server that runs only the public role (`CAPELL_RUNTIME_ROLE=public`) starts with Welcome Tour installed. It answered every request with an error, because Laravel loaded providers that extensions keep for the admin. A provider that `capell.json` lists only under `admin` or `install` is now left out there, also when its class name does not show that it is for the admin. An extension that visitors need on such a server has to list its provider under `runtime`, `frontend` or `auth`. On a site that uses local checkouts of the packages, run `capell:package-cache` once.
 - With a workspace open in preview, a page's form offers **Save to** that workspace first behind the arrow, where the installed extension can keep the page in it. **Save** asks once before visitors see the change, with both ways as buttons. Without an open workspace nothing changes.
 - A page can be saved again while an extension keeps a copy of it beside it. The copy was taken for another page with the same address. Publishing Studio has to be newer than 1.0.69 for it, so Composer updates both together.
 - A new page has one button at the top right, **Publish**, or **Save draft** for somebody whose pages are reviewed first. The rest is behind the arrow beside it, as on the edit page. It had three buttons at the bottom. Cmd or Ctrl+S saves a draft.
