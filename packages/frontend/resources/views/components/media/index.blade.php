@@ -180,12 +180,10 @@ $roundedImages = \Capell\Frontend\Actions\ResolvePublicRoundedImagesAction::run(
         @endif
     </div>
 @elseif ($source->kind === PublicMediaKind::ProviderFilm)
-    @include('capell::partials.provider-film', [
-        'embedUrl' => $source->url,
-        'title' => $alt !== '' ? $alt : $media->getName(),
-        'width' => $width,
-        'class' => trim('capell-component capell-media-index ' . $attributes->get('class')),
-    ])
+    <x-capell::media.film
+        :film="\Capell\Frontend\Actions\BuildVideoPlaceAction::run($media, title: $alt !== '' ? $alt : null, picture: $preview instanceof MediaContract ? $preview : null, opensWindow: (bool) $opensEnlarged)"
+        :class="'capell-media-index ' . $attributes->get('class')"
+    />
 @elseif ($source->kind === PublicMediaKind::Sound)
     <audio
         src="{{ $source->url }}"

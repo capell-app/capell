@@ -106,15 +106,21 @@ it('plays a film from the library, with or without a preview picture, when it is
     'on this site' => '/videos/tour.mp4',
 ]);
 
-it('plays a film from the library, with or without a preview picture, when it is on YouTube', function (string $markup): void {
-    $page = libraryPage($markup, linkedFilm('https://youtu.be/FgalLC99jzY'), libraryUpload('poster.jpg', 'image/jpeg'));
-    $frames = printedAddresses($page, '//iframe/@srcdoc');
+it('plays a film from the library, with or without a preview picture, when it is on YouTube or Vimeo', function (string $markup, string $link, string $player): void {
+    $page = libraryPage($markup, linkedFilm($link), libraryUpload('poster.jpg', 'image/jpeg'));
+    $sources = printedAddresses($page, '//main//div[not(ancestor::template)]/a/@data-film-source');
 
-    expect($frames)->toHaveCount(1)
-        ->and($frames[0])->toContain('youtube-nocookie.com/embed/FgalLC99jzY')
-        ->and($frames[0])->not->toContain('src=')
-        ->and(printedAddresses($page, '//iframe/@src | //img/@src | //video//@src | //video/@data-lightbox'))->toBe([]);
-})->with('film places');
+    expect($sources)->toHaveCount(1)
+        ->and($sources[0])->toStartWith($player);
+
+    // Nothing is asked of the service before somebody presses play.
+    foreach (printedAddresses($page, '//iframe/@src | //iframe/@srcdoc | //img/@src | //video//@src | //video/@poster | //video/@data-lightbox') as $address) {
+        expect($address)->not->toMatch('/youtu|ytimg|vimeo/');
+    }
+})->with('film places')->with([
+    'YouTube' => ['https://youtu.be/FgalLC99jzY', 'https://www.youtube-nocookie.com/embed/FgalLC99jzY'],
+    'Vimeo' => ['https://vimeo.com/76979871', 'https://player.vimeo.com/video/76979871'],
+]);
 
 it('shows no player for a film the library cannot play', function (string $markup): void {
     $film = linkedFilm('https://films.example.test/tour.mp4');
@@ -122,7 +128,7 @@ it('shows no player for a film the library cannot play', function (string $marku
 
     $page = libraryPage($markup, $film, libraryUpload('poster.jpg', 'image/jpeg'));
 
-    expect(printedAddresses($page, '//img/@src | //video/@src | //video/source/@src | //iframe/@srcdoc'))->toBe([]);
+    expect(printedAddresses($page, '//img/@src | //video/@src | //video/source/@src | //iframe/@srcdoc | //a/@data-film-source'))->toBe([]);
 })->with('film places');
 
 it('plays a sound from the library and links a document', function (): void {

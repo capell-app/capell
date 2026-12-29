@@ -7,6 +7,10 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- The media library takes Vimeo links and keeps its own copy of the picture of a YouTube or Vimeo video. For each language a video has captions (`.vtt` or `.srt`), what is said and chapters, and it has the day it was filmed.
+- Videos open in a window over the page and go on in a small player in the corner. A video from YouTube or Vimeo asks nothing of them before the visitor's yes.
+- A site can have a standard video, and another one for a language. Visitors see it where a video is missing or cannot be played, and where they said no to YouTube or Vimeo.
+- Developers print a place for a video with `BuildVideoPlaceAction` and `<x-capell::media.film>`. Capell Frontend declares the consent purposes `youtube` and `vimeo`.
 - A film from the library plays, with or without a preview picture.
 - With a workspace open in preview, a page's form offers **Save to** that workspace first behind the arrow, where the installed extension can keep the page in it. **Save** asks once before visitors see the change, with both ways as buttons. Without an open workspace nothing changes.
 - A page can be saved again while an extension keeps a copy of it beside it. The copy was taken for another page with the same address. Publishing Studio has to be newer than 1.0.69 for it, so Composer updates both together.

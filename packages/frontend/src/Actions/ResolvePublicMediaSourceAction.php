@@ -25,13 +25,24 @@ final class ResolvePublicMediaSourceAction
     use AsFake;
     use AsObject;
 
+    /** @return list<string> */
+    public static function pictureSizes(): array
+    {
+        return [
+            MediaConversionEnum::Large->value,
+            MediaConversionEnum::Medium->value,
+            MediaConversionEnum::Small->value,
+            MediaConversionEnum::Thumbnail->value,
+        ];
+    }
+
     public function handle(MediaContract $media, ?string $mediaType = null, mixed $preview = null): PublicMediaSourceData
     {
         $mimeType = strtolower($media->getMimeType());
         $kind = $this->kind($media, $mimeType, $mediaType);
 
         if ($kind === PublicMediaKind::ProviderFilm) {
-            return new PublicMediaSourceData($kind, $this->embedUrl($media));
+            return new PublicMediaSourceData($kind, $this->embedUrl($media), poster: $this->poster($media, $preview));
         }
 
         return new PublicMediaSourceData(
@@ -39,14 +50,14 @@ final class ResolvePublicMediaSourceAction
             url: $media->getFullUrl(),
             // Browsers that play a .mov refuse it when it is announced as QuickTime.
             mimeType: in_array($mimeType, ['', 'video/quicktime'], true) ? null : $mimeType,
-            poster: $kind === PublicMediaKind::Film ? $this->poster($preview) : null,
+            poster: $kind === PublicMediaKind::Film ? $this->poster($media, $preview) : null,
         );
     }
 
     private function kind(MediaContract $media, string $mimeType, ?string $mediaType): PublicMediaKind
     {
         return match (true) {
-            $mimeType === 'video/youtube' => PublicMediaKind::ProviderFilm,
+            in_array($mimeType, ['video/youtube', 'video/vimeo'], true) => PublicMediaKind::ProviderFilm,
             str_starts_with($mimeType, 'image/') => PublicMediaKind::Picture,
             str_starts_with($mimeType, 'video/'), $mediaType === 'video' => PublicMediaKind::Film,
             str_starts_with($mimeType, 'audio/') => PublicMediaKind::Sound,
@@ -65,31 +76,23 @@ final class ResolvePublicMediaSourceAction
         $video = $stored instanceof ExternalVideoData ? ExternalVideoUrl::canonical($stored) : null;
 
         return $video instanceof ExternalVideoData
-            && ExternalVideoProvider::fromStored($video->provider) === ExternalVideoProvider::YouTube
+            && ExternalVideoProvider::fromStored($video->provider)?->isStreamingService() === true
                 ? $video->embedUrl
                 : '';
     }
 
-    private function poster(mixed $preview): ?string
+    /** The picture chosen for this place, else the video's own; both are on this site's storage. */
+    private function poster(MediaContract $media, mixed $preview): ?string
     {
-        return $preview instanceof MediaContract && str_starts_with(strtolower($preview->getMimeType()), 'image/')
-            ? $preview->getAvailableFullUrl($this->pictureSizes())
-            : null;
+        if ($preview instanceof MediaContract && str_starts_with(strtolower($preview->getMimeType()), 'image/')) {
+            return $preview->getAvailableFullUrl(self::pictureSizes());
+        }
+
+        return $media instanceof Media ? $media->videoPoster()?->url() : null;
     }
 
     private function hasPicture(MediaContract $media): bool
     {
-        return array_any($this->pictureSizes(), $media->hasConversion(...));
-    }
-
-    /** @return list<string> */
-    private function pictureSizes(): array
-    {
-        return [
-            MediaConversionEnum::Large->value,
-            MediaConversionEnum::Medium->value,
-            MediaConversionEnum::Small->value,
-            MediaConversionEnum::Thumbnail->value,
-        ];
+        return array_any(self::pictureSizes(), $media->hasConversion(...));
     }
 }

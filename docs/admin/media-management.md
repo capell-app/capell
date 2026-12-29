@@ -32,6 +32,16 @@ Uploaded files are served from your site's own address, so Capell refuses types 
 
 [Light](../../packages/admin/docs/images/screenshots/admin-media-edit-localized-metadata.png) · [Dark](../../packages/admin/docs/images/screenshots/admin-media-edit-localized-metadata-dark.png)
 
+## Videos
+
+Upload a video or paste a link from YouTube, Vimeo or to a video file. The title and picture of a YouTube or Vimeo video are copied when you add it. An uploaded video can be opened by anyone who has its address, also before a page shows it.
+
+Open a video to write, for each language, its title, what it shows, what is said and its chapters, and to add captions as a `.vtt` or `.srt` file of up to 1 MB. A captions file with anything but text in it is refused. **Fill in from the captions** writes the transcript for you. The picture and the day it was filmed are the same in every language.
+
+### The standard video of a site
+
+Under **Sites**, open a site and choose a **Standard video**. Visitors see it where a video is missing, was deleted or cannot be played, and where they said no to YouTube or Vimeo. You can choose another one for a language. Only uploaded videos and links to a video file from the site's own library can be chosen. A chosen video that is deleted counts as none, and the site's form says so.
+
 ## Set a focal point or crop
 
 - When the active [media backend](../development/configuration.md#core-config) supports it, open the item and drag the focal point so automatic crops keep the important part of the image in frame. (The backend is set by `CAPELL_MEDIA_BACKEND`; the default backend may not expose cropping.)

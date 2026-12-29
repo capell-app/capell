@@ -182,6 +182,7 @@ use Capell\Frontend\Support\Locale\VisitorLanguageCookie;
 use Capell\Frontend\Support\Logging\FrontendLogger;
 use Capell\Frontend\Support\Maintenance\MaintenanceManifestStore;
 use Capell\Frontend\Support\Maintenance\MaintenancePagePathResolver;
+use Capell\Frontend\Support\Media\VideoPlayerAssets;
 use Capell\Frontend\Support\ModelServing\CapturingRenderedModelTracker;
 use Capell\Frontend\Support\Pagination\StatelessPaginationResolver;
 use Capell\Frontend\Support\Privacy\PrivacyRuntimeRenderHook;
@@ -348,6 +349,7 @@ final class FrontendServiceProvider extends AbstractPackageServiceProvider
 
         $this->app->singleton(FrontendHookRegistrar::class);
         $this->app->singleton(PrivacyRuntimeScript::class);
+        $this->app->singleton(VideoPlayerAssets::class);
         $this->app->scoped(ThemeTokenHeadCloseHook::class);
         $this->app->singleton(FrontendEventBootstrapper::class);
         $this->app->singleton(ReservedFrontendPathRegistry::class);

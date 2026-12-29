@@ -19,12 +19,9 @@
     {{-- The library no longer knows where this film is, so there is nothing to play. --}}
 @elseif ($source->kind === PublicMediaKind::ProviderFilm)
     <div class="capell-component capell-media-video relative min-h-full">
-        @include('capell::partials.provider-film', [
-            'embedUrl' => $source->url,
-            'title' => $title !== '' ? $title : $media->getName(),
-            'width' => $width,
-            'class' => 'min-h-full w-full',
-        ])
+        <x-capell::media.film
+            :film="\Capell\Frontend\Actions\BuildVideoPlaceAction::run($media, title: $title !== '' ? $title : null, picture: $image instanceof \Capell\Core\Contracts\Media\MediaContract ? $image : null, opensWindow: false)"
+        />
     </div>
 @else
     <div class="capell-component capell-media-video relative min-h-full">
