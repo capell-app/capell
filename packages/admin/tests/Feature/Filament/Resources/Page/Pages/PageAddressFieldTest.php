@@ -66,3 +66,21 @@ it('saves the home page without a language that was opened and left empty', func
 
     expect($home->translations()->count())->toBe(1);
 });
+
+it('lets a page keep its address beside its own copy, and no other page', function (bool $isItsOwnCopy): void {
+    $language = Language::factory()->createOne(['default' => true]);
+    $site = Site::factory()->language($language)->withTranslations($language)->createOne();
+    $page = Page::factory()->site($site)->withTranslations($language, ['title' => 'Prices'], slug: 'prices')->createOne();
+
+    // An extension keeps the copy of a page as a row of its own, with the uuid of the page.
+    $other = Page::factory()->site($site)->createOne($isItsOwnCopy ? ['uuid' => $page->uuid] : []);
+    $other->translations()->make(['language_id' => $language->id, 'title' => 'Prices', 'meta' => ['slug' => 'prices']])->saveQuietly();
+
+    $livewire = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->set('data.name', 'Prices of today')->call('save');
+
+    $isItsOwnCopy
+        ? $livewire->assertHasNoFormErrors()
+        : $livewire->assertSee(__('capell-admin::form.slug_taken'));
+
+    expect($page->refresh()->name === 'Prices of today')->toBe($isItsOwnCopy);
+})->with(['its own copy' => [true], 'another page' => [false]]);

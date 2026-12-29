@@ -51,7 +51,7 @@
         "ueberdosis/tiptap-php": "^2.2"
     },
     "conflict": {
-        "capell-app/publishing-studio": "<=1.0.68",
+        "capell-app/publishing-studio": "<=1.0.69",
         "firebase/php-jwt": "<7.0.0"
     },
     "autoload": {

@@ -125,13 +125,13 @@ If your site compiles its own admin theme, run `npm run build` after the update.
 
 ## Publishing Studio updates together with this release
 
-This release does not install beside Publishing Studio 1.0.68 or earlier. Update all Capell packages in one step:
+This release does not install beside Publishing Studio 1.0.69 or earlier. Update all Capell packages in one step:
 
 ```bash
 composer update 'capell-app/*' --with-all-dependencies
 ```
 
-Composer says nothing when it has to stay on the older versions. If Core is still 1.0.99 afterwards, look in your `composer.json` for an exact version of Publishing Studio and raise it.
+Composer says nothing when it has to stay on the older versions. If Core is still 1.0.100 afterwards, look in your `composer.json` for an exact version of Publishing Studio and raise it.
 
 ## Block Library moves into Layout Builder
 
