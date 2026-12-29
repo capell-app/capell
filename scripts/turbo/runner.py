@@ -10,6 +10,10 @@ import sys
 import time
 import uuid
 
+# PHP starts with the limit of the hosted database runs (composer.json, test:database:ci). phpunit.xml sets the
+# limit in force; the installer reads the one PHP started with and hands it to the commands it runs.
+PEST = ['php', '-d', 'memory_limit=2G', 'vendor/bin/pest']
+
 
 def capture(*args):
     return subprocess.check_output(args, text=True).strip()
@@ -130,7 +134,7 @@ $p->exec($argv[2].' DATABASE `'.$n.'`');'''
     run([*ddl_command, 'CREATE'])
     try:
         run(['./capell', 'exec', 'env', 'APP_ENV=testing', 'DB_CONNECTION=mysql',
-             'DB_DATABASE=' + database, 'DB_URL=', 'php', 'vendor/bin/pest', *arguments])
+             'DB_DATABASE=' + database, 'DB_URL=', *PEST, *arguments])
     finally:
         run([*ddl_command, 'DROP'])
 
@@ -299,7 +303,7 @@ def main():
             run(['heavy', 'run', '-w', '1', 'turbo-test-mysql', '--', sys.executable,
                  str(Path(__file__).resolve()), '--mysql-worker', *pest_args])
         else:
-            run(['php', 'vendor/bin/pest', *pest_args], environment)
+            run([*PEST, *pest_args], environment)
     run(['php', 'vendor/bin/pint', *(php_paths or ['--dirty', '--test'])])
     if analysis:
         run(['php', 'vendor/bin/phpstan', 'analyse', '-c', 'phpstan/diff.neon', '--memory-limit=2G', *analysis])

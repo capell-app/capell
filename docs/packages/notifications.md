@@ -80,7 +80,7 @@ use Capell\Admin\Actions\Notifications\SendToNotificationGroupAction;
 SendToNotificationGroupAction::run(new NewEnquiry($site));
 ```
 
-The `permission` of a group counts on any site. A message about one site also needs `mayBeReadBy()`, or people who work on another site get it too.
+The `permission` of a group counts on any site. For a message about one site, say with `mayBeReadBy()` who may read it.
 
 Pass people as the second argument to tell only them, such as the reviewers of one page. What each of them chose still counts.
 
