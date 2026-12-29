@@ -12,7 +12,7 @@ use Lorisleiva\Actions\Concerns\AsObject;
 use RuntimeException;
 
 /**
- * Puts the picture YouTube or Vimeo gave for a video on our own storage. A picture that cannot be
+ * Notes the length YouTube or Vimeo gave for a video and puts its picture on our own storage. A picture that cannot be
  * used leaves the video without one; somebody can choose a picture later. The caller saves.
  */
 final class KeepVideoPictureAction
@@ -22,6 +22,10 @@ final class KeepVideoPictureAction
 
     public function handle(Media $media, ProvidedVideoDetailsData $details): void
     {
+        if ($details->length !== null) {
+            $media->setVideoLength($details->length);
+        }
+
         if ($details->picture === null) {
             return;
         }

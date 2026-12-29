@@ -28,23 +28,32 @@ class GetTextImageLimitAction
 
     public function handle(?int $ownLimit = null, ?string $serverFileLimit = null, ?string $serverRequestLimit = null): int
     {
+        $limits = array_filter([$ownLimit, ...$this->settings($serverFileLimit, $serverRequestLimit)], static fn (?int $limit): bool => $limit !== null && $limit > 0);
+
+        return $limits === [] ? self::LIVEWIRE_DEFAULT_KILOBYTES : min($limits);
+    }
+
+    /**
+     * What each setting outside the text box lets through, in kilobytes, by the name people change it under.
+     *
+     * @return array<string, int>
+     */
+    public function settings(?string $serverFileLimit = null, ?string $serverRequestLimit = null): array
+    {
         $siteLimit = config('files.max_upload_mb');
-        $limits = [
-            $ownLimit,
-            is_numeric($siteLimit) ? (int) ((float) $siteLimit * 1024) : null,
-            $this->uploadRuleLimit(),
-        ];
+        $limits = [];
 
         // Uploads kept in S3 go straight there and never pass through this server.
         if (! FileUploadConfiguration::isUsingS3()) {
-            $limits[] = $this->kilobytes($serverFileLimit ?? (string) ini_get('upload_max_filesize'));
+            $limits['upload_max_filesize'] = $this->kilobytes($serverFileLimit ?? (string) ini_get('upload_max_filesize'));
             $request = $this->kilobytes($serverRequestLimit ?? (string) ini_get('post_max_size'));
-            $limits[] = $request > 0 ? max(1, $request - self::REQUEST_WRAPPING_KILOBYTES) : null;
+            $limits['post_max_size'] = $request > 0 ? max(1, $request - self::REQUEST_WRAPPING_KILOBYTES) : null;
         }
 
-        $limits = array_filter($limits, static fn (?int $limit): bool => $limit !== null && $limit > 0);
+        $limits['files.max_upload_mb'] = is_numeric($siteLimit) ? (int) ((float) $siteLimit * 1024) : null;
+        $limits['livewire.temporary_file_upload.rules'] = $this->uploadRuleLimit();
 
-        return $limits === [] ? self::LIVEWIRE_DEFAULT_KILOBYTES : min($limits);
+        return array_filter($limits, static fn (?int $limit): bool => $limit !== null && $limit > 0);
     }
 
     private function uploadRuleLimit(): ?int

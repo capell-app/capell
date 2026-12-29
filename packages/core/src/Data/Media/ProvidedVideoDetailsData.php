@@ -11,5 +11,7 @@ final readonly class ProvidedVideoDetailsData
         public ?string $title = null,
         /** The bytes of its picture, not checked yet. */
         public ?string $picture = null,
+        /** Whole seconds; only Vimeo says it. */
+        public ?int $length = null,
     ) {}
 }

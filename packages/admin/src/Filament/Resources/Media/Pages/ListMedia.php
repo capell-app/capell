@@ -206,7 +206,11 @@ class ListMedia extends ListRecords implements HasTableLayoutPreference
                             FileUpload::make('files')
                                 ->preventFilePathTampering()
                                 ->label(__('capell-admin::media.upload_files_field'))
-                                ->helperText(__('capell-admin::media.upload_files_helper', ['limit' => LibraryUploadRule::maximumSize()]) . ' ' . __('capell-admin::media.upload_video_address'))
+                                ->helperText(fn (): string => implode(' ', array_filter([
+                                    (string) __('capell-admin::media.upload_files_helper', ['limit' => LibraryUploadRule::maximumSize()]),
+                                    LibraryUploadRule::filmAdvice(),
+                                    (string) __('capell-admin::media.upload_video_address'),
+                                ])))
                                 // Tells the browser too, so it says so before it sends a file that is too large.
                                 ->maxSize(LibraryUploadRule::maximumKilobytes())
                                 ->rule(new LibraryUploadRule)
@@ -215,6 +219,8 @@ class ListMedia extends ListRecords implements HasTableLayoutPreference
                                 ->maxParallelUploads(3)
                                 ->storeFileNamesIn('original_file_names')
                                 ->required(fn (Get $get): bool => blank($get('video_url')))
+                                // A link alone is enough, so the field is not marked; sending neither says what is missing.
+                                ->markAsRequired(false)
                                 ->disk('local')
                                 ->directory('media-uploads')
                                 ->saveUploadedFileUsing(function (TemporaryUploadedFile $file): ?string {

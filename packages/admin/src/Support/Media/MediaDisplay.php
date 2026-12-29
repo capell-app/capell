@@ -20,6 +20,20 @@ final class MediaDisplay
         };
     }
 
+    /** How long a video plays, as people write it: 1:12, or 1:02:03 for more than an hour. */
+    public static function length(Media $media): ?string
+    {
+        $seconds = $media->videoLength();
+
+        if ($seconds === null) {
+            return null;
+        }
+
+        return $seconds < 3600
+            ? sprintf('%d:%02d', intdiv($seconds, 60), $seconds % 60)
+            : sprintf('%d:%02d:%02d', intdiv($seconds, 3600), intdiv($seconds % 3600, 60), $seconds % 60);
+    }
+
     /** Why a pasted link cannot replace the source of a video from this provider. */
     public static function providerMismatchMessage(ExternalVideoProvider $provider): string
     {

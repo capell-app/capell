@@ -21,6 +21,7 @@ use Capell\Core\Support\Media\ExternalVideoUrl;
 use Capell\Core\Support\Media\LocalizedMediaMetadata;
 use Capell\Core\Support\Media\LocalizedMediaMetadataResolver;
 use Capell\Core\Support\Media\MediaCropPresetRepository;
+use Capell\Core\Support\Media\VideoFileLength;
 use Capell\Core\Support\Media\VimeoVideoUrl;
 use Capell\Core\Support\Properties\PropertyMediaUsage;
 use Carbon\CarbonImmutable;
@@ -246,6 +247,17 @@ class Media extends \Spatie\MediaLibrary\MediaCollections\Models\Media implement
     public function setVideoPoster(?VideoPosterData $poster): self
     {
         return $this->setVideoProperty('poster', $poster?->toArray());
+    }
+
+    /** How long the film plays, in seconds; null when neither its file nor its service says. */
+    public function videoLength(): ?int
+    {
+        return VideoFileLength::wholeSeconds(data_get($this->custom_properties, 'capell.length'));
+    }
+
+    public function setVideoLength(?int $seconds): self
+    {
+        return $this->setVideoProperty('length', $seconds);
     }
 
     /** The day the film was made, not the day it was added. */

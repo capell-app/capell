@@ -10,6 +10,7 @@ use Capell\Core\Enums\Media\ExternalVideoProvider;
 use Capell\Core\Support\Http\OutboundHttp;
 use Capell\Core\Support\Http\OutboundHttpPolicy;
 use Capell\Core\Support\Media\ExternalVideoUrl;
+use Capell\Core\Support\Media\VideoFileLength;
 use Capell\Core\Support\Media\VimeoVideoUrl;
 use Illuminate\Http\Client\PendingRequest;
 use Lorisleiva\Actions\Concerns\AsFake;
@@ -17,8 +18,8 @@ use Lorisleiva\Actions\Concerns\AsObject;
 use Throwable;
 
 /**
- * Asks YouTube or Vimeo once, from the server, for the title and picture of a linked video,
- * so that visitors get both from this site. No answer is not an error: the link still works.
+ * Asks YouTube or Vimeo once, from the server, for the title, picture and length of a linked video,
+ * so that people get them from this site. No answer is not an error: the link still works.
  */
 final class FetchProvidedVideoDetailsAction
 {
@@ -66,6 +67,7 @@ final class FetchProvidedVideoDetailsAction
         return new ProvidedVideoDetailsData(
             title: is_string($title) && trim($title) !== '' ? mb_substr(trim($title), 0, 255) : null,
             picture: $this->firstPicture($pictures),
+            length: VideoFileLength::wholeSeconds(data_get($details, 'duration')),
         );
     }
 

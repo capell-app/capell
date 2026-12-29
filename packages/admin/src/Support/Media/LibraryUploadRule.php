@@ -9,6 +9,7 @@ use Capell\Core\Support\Media\UploadContentPolicy;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Number;
 use Override;
 
@@ -25,12 +26,28 @@ final readonly class LibraryUploadRule implements ValidationRule
      */
     public const array PICTURE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif', 'image/svg+xml'];
 
+    /** 50 MB, less what a request around the file takes: a few minutes of film. */
+    private const int FILM_KILOBYTES = 51_000;
+
     /** The smallest of the library's own limit, the upload rules and what the server lets through. */
     public static function maximumKilobytes(): int
     {
-        $libraryLimit = config('media-library.max_file_size');
+        return GetTextImageLimitAction::run(self::libraryKilobytes());
+    }
 
-        return GetTextImageLimitAction::run(is_numeric($libraryLimit) && $libraryLimit >= 1024 ? intdiv((int) $libraryLimit, 1024) : null);
+    /** What to do about a limit that most films are over: the settings that hold it down, or a link instead. */
+    public static function filmAdvice(?string $serverFileLimit = null, ?string $serverRequestLimit = null): ?string
+    {
+        $limits = GetTextImageLimitAction::make()->settings($serverFileLimit, $serverRequestLimit);
+        $library = self::libraryKilobytes();
+
+        if ($library !== null) {
+            $limits['media-library.max_file_size'] = $library;
+        }
+
+        $tooLow = array_keys(array_filter($limits, static fn (int $limit): bool => $limit < self::FILM_KILOBYTES));
+
+        return $tooLow === [] ? null : (string) __('capell-admin::media.upload_film_advice', ['settings' => Arr::join($tooLow, ', ', ' ' . __('capell-admin::media.upload_film_advice_and') . ' ')]);
     }
 
     public static function maximumSize(): string
@@ -61,5 +78,12 @@ final readonly class LibraryUploadRule implements ValidationRule
         if ($refusal !== null) {
             $fail($refusal);
         }
+    }
+
+    private static function libraryKilobytes(): ?int
+    {
+        $limit = config('media-library.max_file_size');
+
+        return is_numeric($limit) && $limit >= 1024 ? intdiv((int) $limit, 1024) : null;
     }
 }

@@ -34,13 +34,13 @@ Uploaded files are served from your site's own address, so Capell refuses types 
 
 ## Videos
 
-Upload a video or paste a link from YouTube, Vimeo or to a video file. The title and picture of a YouTube or Vimeo video are copied when you add it. An uploaded video can be opened by anyone who has its address, also before a page shows it.
+Upload a video or paste a link from YouTube, Vimeo or to a video file. The title and picture of a YouTube or Vimeo video are copied when you add it. The library shows how long an uploaded or Vimeo video plays. An uploaded video can be opened by anyone who has its address, also before a page shows it.
 
 Open a video to write, for each language, its title, what it shows, what is said and its chapters, and to add captions as a `.vtt` or `.srt` file of up to 1 MB. A captions file with anything but text in it is refused. **Fill in from the captions** writes the transcript for you. The picture and the day it was filmed are the same in every language.
 
 ### The standard video of a site
 
-Under **Sites**, open a site and choose a **Standard video**. Visitors see it where a video is missing, was deleted or cannot be played, and where they said no to YouTube or Vimeo. You can choose another one for a language. Only uploaded videos and links to a video file from the site's own library can be chosen. A chosen video that is deleted counts as none, and the site's form says so.
+Under **Sites**, open a site and choose a **Standard video**. Visitors see it where a video is missing, was deleted or cannot be played, and where they said no to YouTube or Vimeo. You can choose another one for a language. Only uploaded videos and links to a video file from the site's own library can be chosen, and not a file on YouTube's or Vimeo's own servers. A chosen video that is deleted counts as none, and the site's form says so.
 
 ## Set a focal point or crop
 
@@ -90,6 +90,7 @@ original exception from a failed replacement.
 ## Limits
 
 - Allowed file types and size limits come from your media configuration and host upload limits (`upload_max_filesize`, `post_max_size`). Ask your developer if an upload is rejected.
+- Most films need 50 MB or more. While a setting holds uploads below that, the upload window names it: `upload_max_filesize`, `post_max_size`, `media-library.max_file_size`, `livewire.temporary_file_upload.rules` or `files.max_upload_mb`. A pasted link needs none of them.
 - The picture field on a page and **Replace file** say how large a file can be. Every upload box refuses a JPG, PNG, GIF or WebP file that does not open as a picture, and says so.
 - A photo added to a page's text, with **Add image** or by pasting or dropping it, is checked before it is sent. One that is too big is refused with its size and the site's limit. The limit is the smallest of the host upload limits, Livewire's temporary upload rule (12 MB unless changed) and `files.max_upload_mb`.
 

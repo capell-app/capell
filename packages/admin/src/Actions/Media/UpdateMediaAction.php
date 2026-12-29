@@ -190,9 +190,10 @@ final class UpdateMediaAction
         $video = $media->externalVideo();
 
         if ($video instanceof ExternalVideoData && ($linkChanged || ! $media->videoPoster() instanceof VideoPosterData)) {
-            // The picture of the video that was linked before says nothing about this one.
+            // The picture and length of the video that was linked before say nothing about this one.
             if ($linkChanged) {
                 $media->setVideoPoster(null);
+                $media->setVideoLength(null);
             }
 
             KeepVideoPictureAction::run($media, FetchProvidedVideoDetailsAction::run($video));

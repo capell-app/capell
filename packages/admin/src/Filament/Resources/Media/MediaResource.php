@@ -46,7 +46,7 @@ class MediaResource extends SiteScopedResource implements DeclaresListKit
     public static function table(Table $table): Table
     {
         return static::getTableConfigurator()::configure($table)
-            ->extraAttributes(['data-tour-id' => 'welcome-tour-media']);
+            ->extraAttributes(['data-tour-id' => 'welcome-tour-media'], merge: true);
     }
 
     #[Override]
@@ -69,7 +69,7 @@ class MediaResource extends SiteScopedResource implements DeclaresListKit
 
     /**
      * Unused: no tracked use anywhere (no attachment to a record and no page or term property pointing at it).
-     * Rights credit needed: no credit in any language. Large files: over 10 MB. Each count is the same SQL as
+     * No credit added: no credit in any language. Large files: over 10 MB. Each count is the same SQL as
      * the table filter of the same name, so a tile and the list it opens always agree.
      *
      * @return list<ListKitTile>
@@ -90,7 +90,7 @@ class MediaResource extends SiteScopedResource implements DeclaresListKit
             ListKitTile::make('needs_credit')
                 ->label(__('capell-admin::media.stats_needs_credit'))
                 ->icon('heroicon-o-identification')
-                ->color('danger')
+                ->color('gray')
                 ->query(fn (Builder $query): Builder => MediaTable::whereMissingCredit($query))
                 ->filters(['health' => ['value' => MediaHealthIssueEnum::MissingRights->value]]),
             ListKitTile::make('large')

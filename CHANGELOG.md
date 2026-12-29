@@ -12,6 +12,7 @@ the `Update Changelog` workflow.
 - A site can have a standard video, and another one for a language. Visitors see it where a video is missing or cannot be played, and where they said no to YouTube or Vimeo.
 - Developers print a place for a video with `BuildVideoPlaceAction` and `<x-capell::media.film>`. Capell Frontend declares the consent purposes `youtube` and `vimeo`.
 - A film from the library plays, with or without a preview picture.
+- Media cards fit at every width and show a film's picture with a play sign and its length. **Add media** says which settings to raise when films are too large for the site, and a missing credit is a quiet note.
 - With a workspace open in preview, a page's form offers **Save to** that workspace first behind the arrow, where the installed extension can keep the page in it. **Save** asks once before visitors see the change, with both ways as buttons. Without an open workspace nothing changes.
 - A page can be saved again while an extension keeps a copy of it beside it. The copy was taken for another page with the same address. Publishing Studio has to be newer than 1.0.69 for it, so Composer updates both together.
 - A new page has one button at the top right, **Publish**, or **Save draft** for somebody whose pages are reviewed first. The rest is behind the arrow beside it, as on the edit page. It had three buttons at the bottom. Cmd or Ctrl+S saves a draft.
