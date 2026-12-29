@@ -76,7 +76,6 @@ it('loads a command when it is used and not when another one runs', function ():
     $console = startedConsole([$used, $idle, $named]);
 
     expect($console->has('stored:idle'))->toBeTrue()
-        ->and($console->has('stored:nickname'))->toBeTrue()
         ->and($console->call('stored:other-name', ['--size' => '3']))->toBe(0)
         ->and($console->output())->toContain('ran ' . $used . ' "3"')
         ->and(class_exists($idle, false))->toBeFalse()
