@@ -5536,6 +5536,7 @@ html.fi{min-height:100dvh}
 .snap-x{scroll-snap-type:x var(--tw-scroll-snap-strictness)}
 .snap-mandatory{--tw-scroll-snap-strictness:mandatory}
 .snap-start{scroll-snap-align:start}
+.scroll-mt-20{scroll-margin-top:calc(var(--spacing) * 20)}
 .scroll-mt-24{scroll-margin-top:calc(var(--spacing) * 24)}
 .list-inside{list-style-position:inside}
 .list-disc{list-style-type:disc}
@@ -6279,6 +6280,7 @@ html.fi{min-height:100dvh}
 .sm\:items-start{align-items:flex-start}
 .sm\:justify-between{justify-content:space-between}
 .sm\:justify-end{justify-content:flex-end}
+.sm\:gap-6{gap:calc(var(--spacing) * 6)}
 :where(.sm\:divide-x>:not(:last-child)){--tw-divide-x-reverse:0;border-inline-style:var(--tw-border-style);border-inline-start-width:calc(1px * var(--tw-divide-x-reverse));border-inline-end-width:calc(1px * calc(1 - var(--tw-divide-x-reverse)))}
 :where(.sm\:divide-y-0>:not(:last-child)){--tw-divide-y-reverse:0;border-bottom-style:var(--tw-border-style);border-top-style:var(--tw-border-style);border-top-width:calc(0px * var(--tw-divide-y-reverse));border-bottom-width:calc(0px * calc(1 - var(--tw-divide-y-reverse)))}
 .sm\:self-auto{align-self:auto}

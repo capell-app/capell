@@ -202,9 +202,11 @@ class BlueprintSelect extends SelectWithBelongsToRelation
             $this->embeddedSelectEditContext(),
         ))
             ->editOptionAction(
-                fn (Action $action): Action => $action
+                // The oldest Filament 5 that Capell allows does not tie this action to its field by itself.
+                fn (Action $action, self $component): Action => $action
+                    ->schemaComponent($component)
                     ->authorize(fn (): bool => ($blueprint = $this->resolveSelectedBlueprintForEdit()) instanceof Blueprint && Gate::allows('update', $blueprint))
-                    ->modalHeading(function (string $context, self $component, ?int $state): ?HtmlString {
+                    ->modalHeading(function (self $component, ?int $state): ?HtmlString {
                         if ($state === null || $state === 0) {
                             return null;
                         }

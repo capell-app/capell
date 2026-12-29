@@ -17,6 +17,7 @@ use Override;
  * @property int|string $user_id
  * @property string $group_key
  * @property bool $subscribed
+ * @property list<string>|null $channels null for a yes or no from before there were channels
  */
 final class AdminNotificationSubscription extends Model
 {
@@ -32,6 +33,7 @@ final class AdminNotificationSubscription extends Model
         'user_id',
         'group_key',
         'subscribed',
+        'channels',
     ];
 
     /**
@@ -47,6 +49,7 @@ final class AdminNotificationSubscription extends Model
     {
         return [
             'subscribed' => 'boolean',
+            'channels' => 'array',
         ];
     }
 }

@@ -28,6 +28,7 @@ use Capell\Admin\Filament\Pages\Extensions\Tables\ExtensionsTable;
 use Capell\Admin\Filament\Widgets\Extensions\ExtensionStatsOverviewFilamentWidget;
 use Capell\Admin\Settings\AdminSettings;
 use Capell\Admin\Support\AdminZoneRegistry;
+use Capell\Admin\Support\Extensions\ExtensionsPageAbility;
 use Capell\Admin\Support\Extensions\ExtensionsPageActionRegistry;
 use Capell\Admin\Support\Permissions\CapellAbility;
 use Capell\Core\Contracts\SettingsContract;
@@ -68,7 +69,7 @@ class ExtensionsPage extends Dashboard implements ExtensionTableDataSource, HasA
     use InteractsWithTable;
     use PreservesExtensionTablePosition;
 
-    public const string MANAGE_PERMISSION = 'Manage:ExtensionsPage';
+    public const string MANAGE_PERMISSION = ExtensionsPageAbility::MANAGE;
 
     /** @var array<string, mixed>|null */
     #[Url(as: 'installed-extensionsFilters')]

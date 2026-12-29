@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace Capell\Frontend\Actions;
 
+use Capell\Core\Contracts\Media\MediaContract;
 use Capell\Core\Contracts\Pageable;
 use Capell\Core\Enums\AiDisclosure;
 use Capell\Core\Enums\ContentStructure;
 use Capell\Core\Enums\SiteAiDisclosure;
 use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Layout;
-use Capell\Core\Models\Media;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Theme;
 use Capell\Core\Models\Translation;
@@ -37,7 +37,7 @@ final class BuildPublicLayoutShellDataAction
         $themeMeta = is_array($theme?->meta) ? $theme->meta : [];
         $isSystemPageLayout = data_get($layout?->admin ?? [], 'system_page_layout') === true;
         $logoView = $this->siteLogoView($site);
-        $logo = $isSystemPageLayout && $logoView === null ? $this->loadedRelation($site, 'logo', Media::class) : null;
+        $logo = $isSystemPageLayout && $logoView === null ? $this->loadedRelation($site, 'logo', MediaContract::class) : null;
         $siteTranslation = $this->loadedRelation($site, 'translation', Translation::class);
         $pageTranslation = $this->loadedRelation($page, 'translation', Translation::class);
         $pageType = $this->loadedRelation($page, 'blueprint', Blueprint::class);

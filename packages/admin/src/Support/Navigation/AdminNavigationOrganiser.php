@@ -11,6 +11,7 @@ use Capell\Admin\Filament\Pages\AnalyticsDashboard;
 use Capell\Admin\Filament\Pages\CapellDashboard;
 use Capell\Admin\Filament\Pages\DashboardToolsPage;
 use Capell\Admin\Filament\Pages\ExtensionsPage;
+use Capell\Admin\Filament\Pages\NotificationSettingsPage;
 use Capell\Admin\Filament\Pages\PeoplePage;
 use Capell\Admin\Filament\Pages\Reports\ReportsPage;
 use Capell\Admin\Filament\Pages\SecurityPage;
@@ -72,6 +73,7 @@ final class AdminNavigationOrganiser
         UserResource::class,
         RoleResource::class,
         PeoplePage::class,
+        NotificationSettingsPage::class,
         ExtensionsPage::class,
         SiteHealthPage::class,
         LanguageResource::class,

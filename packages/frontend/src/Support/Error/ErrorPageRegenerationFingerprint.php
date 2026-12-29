@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace Capell\Frontend\Support\Error;
 
+use Capell\Core\Contracts\Media\MediaContract;
 use Capell\Core\Enums\MediaCollectionEnum;
 use Capell\Core\Models\Media;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
 use Capell\Core\Models\Translation;
+use Capell\Core\Support\Media\PagePicture;
+use Illuminate\Database\Eloquent\Model;
 
 /**
  * Cheap signature of the values a site's static error pages are rendered from.
@@ -39,6 +42,9 @@ use Capell\Core\Models\Translation;
  */
 final readonly class ErrorPageRegenerationFingerprint
 {
+    /** What an error page shows of its site that may come from the library of a package. */
+    public const array CHOSEN_PICTURES = [MediaCollectionEnum::Logo, MediaCollectionEnum::LogoInverted, MediaCollectionEnum::Image];
+
     public function __construct(private ErrorPageManifestStore $manifestStore) {}
 
     public function current(Site $site): string
@@ -46,11 +52,11 @@ final readonly class ErrorPageRegenerationFingerprint
         $siteId = (int) $site->getKey();
 
         return hash('sha256', (string) json_encode([
-            'artifact_version' => 3,
+            'artifact_version' => 5,
             'site' => Site::query()
                 ->whereKey($siteId)
                 ->toBase()
-                ->get(['id', 'name', 'theme_id', 'language_id', 'status', 'meta->branding as branding'])
+                ->get(['id', 'name', 'theme_id', 'language_id', 'status', 'meta->branding as branding', 'meta->logo_id as logo_id', 'meta->logo_inverted_id as logo_inverted_id'])
                 ->map($this->row(...))
                 ->all(),
             'domains' => SiteDomain::query()
@@ -73,6 +79,7 @@ final readonly class ErrorPageRegenerationFingerprint
                 ->get(['id', 'collection_name', 'file_name', 'disk', 'size'])
                 ->map($this->row(...))
                 ->all(),
+            'chosen_pictures' => $this->chosenPictures($siteId),
             'error_pages' => $this->errorPageValues($siteId),
         ]));
     }
@@ -100,6 +107,22 @@ final readonly class ErrorPageRegenerationFingerprint
     public function hasArtefacts(int $siteId): bool
     {
         return $this->manifestStore->entryCountFor($siteId) > 0;
+    }
+
+    /**
+     * The pictures as visitors get them from the library of a package: none when they may not see one, and another
+     * address when its file is renamed.
+     *
+     * @return array<string, string>
+     */
+    private function chosenPictures(int $siteId): array
+    {
+        $site = Site::query()->select(['id', 'meta'])->find($siteId);
+
+        return $site instanceof Site ? array_map(
+            static fn (Model $picture): string => $picture instanceof MediaContract ? $picture->getUrl() : '',
+            PagePicture::fromLibrary([$site], self::CHOSEN_PICTURES)[0] ?? [],
+        ) : [];
     }
 
     /** @return array<string, mixed> */
