@@ -714,6 +714,22 @@ it('stops offering Publish once the person has touched everything setup created'
     $this->get(GuidedSetup::getUrl())->assertForbidden();
 });
 
+it('says that setup is finished, not that a role is too small, once the site is set up', function (): void {
+    $this->actingAsAdmin();
+    $site = guidedSetupSite();
+    PageSavedAction::run($site->pages()->homePage()->firstOrFail()->fresh());
+    $site->pages()->homePage()->firstOrFail()->translations()->firstOrFail()->update(['title' => 'Our own words']);
+
+    $this->get(GuidedSetup::getUrl())
+        ->assertForbidden()
+        ->assertSee(__('capell-admin::problem.setup_done_message'))
+        ->assertDontSee('Your role');
+
+    // Somebody who may not set a site up still reads that it is their role.
+    $this->actingAsUser();
+    $this->get(GuidedSetup::getUrl())->assertForbidden()->assertDontSee(__('capell-admin::problem.setup_done_message'));
+});
+
 it('settles a site whose setup predates the stored spec, says so once, and never offers Publish', function (): void {
     $this->actingAsAdmin();
     $site = guidedSetupSite();

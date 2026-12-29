@@ -6,6 +6,8 @@ return [
     'denied_title' => 'You can’t open this screen',
     'denied_message' => 'Your role, :role, doesn’t include this screen.',
     'denied_message_no_role' => 'Your account doesn’t include this screen.',
+    'setup_done_title' => 'Setup is finished',
+    'setup_done_message' => 'This site is already set up. To change its pages, open Pages.',
     'ask_one' => 'Ask :name if you need it.',
     'ask_two' => 'Ask :first or :second if you need it.',
     'ask_an_administrator' => 'Ask whoever runs this site if you need it.',

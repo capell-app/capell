@@ -408,12 +408,13 @@ it('keeps Admin and Marketplace from staying behind when Core moves on', functio
     }
 });
 
-it('keeps out the Publishing Studio releases that go on when the page editor refused to save', function (string $path): void {
+// Up to 1.0.69 it puts the live words over what a workspace already says about a page, without asking.
+it('keeps out the Publishing Studio releases that can lose words of a page', function (string $path): void {
     $manifest = json_decode(file_get_contents(dirname(__DIR__, 2) . $path), true, 512, JSON_THROW_ON_ERROR);
     $refused = $manifest['conflict']['capell-app/publishing-studio'] ?? '';
 
     expect($refused)->not->toBe('')
-        ->and(Semver::satisfiedBy(['1.0.1', '1.0.68', '1.0.69', '1.1.0'], $refused))->toBe(['1.0.1', '1.0.68']);
+        ->and(Semver::satisfiedBy(['1.0.1', '1.0.69', '1.0.70', '1.1.0'], $refused))->toBe(['1.0.1', '1.0.69']);
 })->with(['the package' => '/packages/admin/composer.json', 'the full library' => '/composer.json']);
 
 it('tells an owner to update Core together with the packages released beside it', function (): void {

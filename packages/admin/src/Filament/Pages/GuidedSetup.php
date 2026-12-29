@@ -236,9 +236,16 @@ class GuidedSetup extends FilamentPage
 
     public function mount(): void
     {
-        abort_unless(static::canAccess(), 403);
-
         $actor = auth()->user();
+
+        if (! static::canAccess()) {
+            // Somebody who could set the site up finds setup closed because it is done: the page that says so must not blame their role.
+            $first = $actor === null ? null : SiteAccess::forActor($actor)->query(Site::class)->excludingPreview()->orderBy('id')->first();
+            request()->attributes->set(AdminProblemPage::SETUP_DONE_ATTRIBUTE, $first instanceof Site && SiteResource::canEdit($first));
+
+            abort(403);
+        }
+
         $awaiting = ! self::editableSite() instanceof Site && $actor !== null ? ResolveGuidedSetupStateAction::make()->awaitingPublication($actor) : null;
         $tryIt = ! self::editableSite() instanceof Site && ! $awaiting instanceof Site && $actor !== null ? ResolveGuidedSetupStateAction::make()->awaitingTryIt($actor) : null;
         $pendingLogo = ! self::editableSite() instanceof Site && ! $awaiting instanceof Site && ! $tryIt instanceof Site ? self::siteWithPendingLogo() : null;

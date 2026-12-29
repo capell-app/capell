@@ -101,7 +101,6 @@ return [
         'save' => 'Save settings',
     ],
     'save' => 'Save',
-    'save_and_publish' => 'Save and publish',
     'save_as_draft' => 'Save as draft',
     'save_as_draft_modal_heading' => 'Save as draft',
     'save_as_draft_modal_submit' => 'Save draft',
