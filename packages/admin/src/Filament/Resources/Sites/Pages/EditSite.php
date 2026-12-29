@@ -9,6 +9,7 @@ use Capell\Admin\Actions\Sites\BuildSiteDeletionImpactDescriptionAction;
 use Capell\Admin\Data\Configurators\ConfiguratorContextData;
 use Capell\Admin\Enums\ConfiguratorTypeEnum;
 use Capell\Admin\Enums\ResourceEnum;
+use Capell\Admin\Filament\Actions\ActivityAction;
 use Capell\Admin\Filament\Actions\DeleteAction;
 use Capell\Admin\Filament\Actions\ForceDeleteAction;
 use Capell\Admin\Filament\Actions\Page\ReplicateSiteAction;
@@ -136,6 +137,7 @@ class EditSite extends EditRecord
                     ->redirectAfterCreate(),
                 ReplicateSiteAction::make()
                     ->hidden($this->record->trashed()),
+                ActivityAction::make(),
                 Action::make('cache-site')
                     ->label(__('capell-admin::button.cache_site'))
                     ->record($this->getRecord())
