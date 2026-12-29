@@ -58,7 +58,8 @@ final class ResolvePublicMediaSourceAction
     {
         return match (true) {
             in_array($mimeType, ['video/youtube', 'video/vimeo'], true) => PublicMediaKind::ProviderFilm,
-            str_starts_with($mimeType, 'image/') => PublicMediaKind::Picture,
+            // A drawing that starts with a comment or a blank line is stored as plain text.
+            str_starts_with($mimeType, 'image/') || $this->isDrawing($media, $mimeType) => PublicMediaKind::Picture,
             str_starts_with($mimeType, 'video/'), $mediaType === 'video' => PublicMediaKind::Film,
             str_starts_with($mimeType, 'audio/') => PublicMediaKind::Sound,
             // A document may have a picture of its first page; without one there is nothing to show but the file.
@@ -67,6 +68,12 @@ final class ResolvePublicMediaSourceAction
                 && ! $this->hasPicture($media) => PublicMediaKind::Document,
             default => PublicMediaKind::Picture,
         };
+    }
+
+    private function isDrawing(MediaContract $media, string $mimeType): bool
+    {
+        return str_starts_with($mimeType, 'text/')
+            && strtolower(pathinfo($media->getPath(), PATHINFO_EXTENSION)) === 'svg';
     }
 
     /** Reads the stored link again with its provider's rules, so a tampered record embeds nothing. */

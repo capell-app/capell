@@ -148,3 +148,14 @@ it('shows a picture from the library', function (): void {
     expect(openedFile(printedAddresses($page, '//img/@src')[0], 'films'))->toBe('the picture')
         ->and(domCount($page, '//video | //audio | //iframe'))->toBe(0);
 });
+
+it('shows a drawing as a picture, however its file begins', function (string $opening): void {
+    $drawing = $opening . '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><path d="M0 0"/></svg>';
+    $media = User::factory()->createOne()
+        ->addMedia(UploadedFile::fake()->createWithContent('logo.svg', $drawing))
+        ->toMediaCollection('default', 'films');
+
+    $page = libraryPage('<x-capell::media :media="$media" />', Media::query()->whereKey($media->getKey())->firstOrFail());
+
+    expect(array_map(static fn (string $address): ?string => openedFile($address, 'films'), printedAddresses($page, '//img/@src')))->toBe([$drawing]);
+})->with(['the drawing itself' => '', 'a comment' => "<!-- made by hand -->\n", 'a blank line' => "\n\n"]);
