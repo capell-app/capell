@@ -9,6 +9,8 @@ use Capell\Admin\Actions\Media\StoreAdminUploadedFilesAction;
 use Capell\Admin\Actions\Media\ValidateAdminUploadStateAction;
 use Capell\Admin\Actions\Notifications\ResolveDefaultPackageOperationRecipientsAction;
 use Capell\Admin\Actions\Pages\TellPageDraftScheduleStoppedAction;
+use Capell\Admin\Actions\SlowPages\ResolveSlowPageRecipientsAction;
+use Capell\Admin\Actions\SlowPages\SendSlowPagesEmailAction;
 use Capell\Admin\Actions\Users\ListAdminTranslationLocalesAction;
 use Capell\Admin\Console\Commands\CacheConfiguratorsCommand;
 use Capell\Admin\Console\Commands\CacheWidgetsCommand;
@@ -244,6 +246,7 @@ use Capell\Admin\Support\Diagnostics\PeopleSiteHealthReportExtender;
 use Capell\Admin\Support\Diagnostics\RegisteredChecksSiteHealthReportExtender;
 use Capell\Admin\Support\Diagnostics\RegistryInspector;
 use Capell\Admin\Support\Diagnostics\ServerSettingsSiteHealthReportExtender;
+use Capell\Admin\Support\Diagnostics\SlowPagesSiteHealthReportExtender;
 use Capell\Admin\Support\Editor\StoredHtml\TypedText;
 use Capell\Admin\Support\Editor\TinyMceFiles;
 use Capell\Admin\Support\Embedded\CapellScreen;
@@ -313,6 +316,7 @@ use Capell\Admin\Support\Schemas\AdminSchemaExtensionPipeline;
 use Capell\Admin\Support\Security\ScopedPeekPreviewTokens;
 use Capell\Admin\Support\Security\ShieldPanelUserDefault;
 use Capell\Admin\Support\Shield\RolePermissionCeiling;
+use Capell\Admin\Support\SlowPages\AdminScreenRequestSubject;
 use Capell\Admin\Support\Subscribers\ActAsOwnerEventSubscriber;
 use Capell\Admin\Support\Subscribers\AdminConfiguratorsSubscriber;
 use Capell\Admin\Support\Themes\ThemeLibraryRuntime;
@@ -334,6 +338,7 @@ use Capell\Core\Contracts\AdminExtensionFiles;
 use Capell\Core\Contracts\AdminPanelUrlResolver;
 use Capell\Core\Contracts\AdminPermissionSynchronizer as AdminPermissionSynchronizerContract;
 use Capell\Core\Contracts\AdminResourceResolver as AdminResourceResolverContract;
+use Capell\Core\Contracts\Diagnostics\NamesRequestSubject;
 use Capell\Core\Contracts\DoctorCheck;
 use Capell\Core\Contracts\Extensions\PreparesExtensionContributionReceipts;
 use Capell\Core\Contracts\FrontendRouteReservationContributor;
@@ -783,7 +788,8 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
 
         $this->app->tag([AdminDashboardSettingsContributor::class], DashboardSettingsContributor::TAG);
         $this->app->tag([ExtensionHealthSiteHealthWidget::class], SiteHealthWidget::TAG);
-        $this->app->tag([RegisteredChecksSiteHealthReportExtender::class, HostLoadSiteHealthReportExtender::class, ServerSettingsSiteHealthReportExtender::class, PageTreeSiteHealthReportExtender::class, PeopleSiteHealthReportExtender::class], SiteHealthReportExtender::TAG);
+        $this->app->tag([RegisteredChecksSiteHealthReportExtender::class, HostLoadSiteHealthReportExtender::class, ServerSettingsSiteHealthReportExtender::class, PageTreeSiteHealthReportExtender::class, PeopleSiteHealthReportExtender::class, SlowPagesSiteHealthReportExtender::class], SiteHealthReportExtender::TAG);
+        $this->app->tag([AdminScreenRequestSubject::class], NamesRequestSubject::TAG);
 
         $this->app->singletonIf(ContentHealthDataProvider::class, NullContentHealthDataProvider::class);
         $this->app->singletonIf(DashboardAnalyticsDataProvider::class, DefaultDashboardAnalyticsDataProvider::class);
@@ -1369,12 +1375,17 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
     {
         $this->callAfterResolving(AdminNotificationGroupRegistry::class, static function (AdminNotificationGroupRegistry $registry): void {
             foreach (AdminNotificationGroupEnum::cases() as $group) {
+                $recipients = match ($group) {
+                    AdminNotificationGroupEnum::PackageOperations => ResolveDefaultPackageOperationRecipientsAction::class,
+                    AdminNotificationGroupEnum::SlowPages => ResolveSlowPageRecipientsAction::class,
+                };
+
                 $registry->register(
                     key: $group,
                     label: $group->label(),
                     description: $group->description(),
-                    defaultRecipients: ResolveDefaultPackageOperationRecipientsAction::run(...),
-                    canReceive: static fn (Model $user): bool => resolve(ResolveDefaultPackageOperationRecipientsAction::class)->canReceive($user),
+                    defaultRecipients: $recipients::run(...),
+                    canReceive: static fn (Model $user): bool => resolve($recipients)->canReceive($user),
                 );
             }
         });
@@ -2091,6 +2102,14 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
             $schedule->command('capell:refresh-report-findings')
                 ->hourly()
                 ->withoutOverlapping()
+                ->onOneServer();
+
+            // A closure, not a command: nobody needs to run it by hand, and it starts no other PHP process.
+            $schedule->call(static function (): void {
+                SendSlowPagesEmailAction::run();
+            })
+                ->name('capell:slow-pages-email')
+                ->weeklyOn(1, '08:00')
                 ->onOneServer();
 
             $schedule->command('capell:purge-soft-deleted-media')

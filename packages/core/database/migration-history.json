@@ -256,6 +256,14 @@
             "de9ccecf3ee72f8a2e5cb07dbbaa826fbc07eec659029671241dd23de1ccc90c"
         ]
     },
+    "create_capell_slow_page_days_table": {
+        "names": [
+            "2026_12_29_000010_create_capell_slow_page_days_table"
+        ],
+        "sha256": [
+            "218da4a7385df78e9a2bdc4ba0cf821f0b79b15289bbb3369d0dc2671da11c8a"
+        ]
+    },
     "create_capell_upgrade_locks_table": {
         "names": [
             "2026_07_23_000001_create_capell_upgrade_locks_table"

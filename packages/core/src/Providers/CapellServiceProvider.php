@@ -181,6 +181,7 @@ use Capell\Core\Models\PropertyDefinition;
 use Capell\Core\Models\RedirectHitDay;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
+use Capell\Core\Models\SlowPageDay;
 use Capell\Core\Models\Theme;
 use Capell\Core\Models\Translation;
 use Capell\Core\Models\UpgradeLogEntry;
@@ -357,6 +358,7 @@ use Capell\Core\Support\SiteAccess\SiteAccessPolicyRegistry;
 use Capell\Core\Support\SiteSpec\SiteSpecApplierRegistry;
 use Capell\Core\Support\SiteSpec\SiteSpecExporterRegistry;
 use Capell\Core\Support\SiteSpec\SiteSpecPresetRegistry;
+use Capell\Core\Support\SlowPages\RequestMeter;
 use Capell\Core\Support\Subscriber\SubscriberManager;
 use Capell\Core\Support\Subscriber\SubscriberRegistry;
 use Capell\Core\Support\TableName;
@@ -680,6 +682,7 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
             ->registerSecurityScanSchedule()
             ->registerSchedulerHeartbeat()
             ->registerHostMonitor()
+            ->registerSlowPages()
             ->registerLinkableContentProviders()
             ->registerConfigSettings()
             ->registerComponentTypes()
@@ -1474,6 +1477,27 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
             })
                 ->name('capell:host-monitor-prune')
                 ->dailyAt('03:25');
+        });
+
+        return $this;
+    }
+
+    /** Commands and queue workers answer nobody, so only a process that serves pages is timed. */
+    private function registerSlowPages(): self
+    {
+        $this->app->singleton(RequestMeter::class);
+        $this->app->tag([RequestMeter::class], Resettable::TAG);
+
+        if (! $this->app->runningInConsole()) {
+            $this->app->make(RequestMeter::class)->listen($this->app->make(Dispatcher::class));
+        }
+
+        $this->registerSchedule(function (Schedule $schedule): void {
+            $schedule->command('model:prune', ['--model' => [SlowPageDay::class]])
+                ->dailyAt('01:40')
+                ->timezone('UTC')
+                ->withoutOverlapping()
+                ->onOneServer();
         });
 
         return $this;

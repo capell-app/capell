@@ -111,6 +111,7 @@ use Capell\Core\Support\Security\SecurityWeaknessRegistry;
 use Capell\Core\Support\Security\SiteOwnedHosts;
 use Capell\Core\Support\Settings\SettingsSchemaRegistry;
 use Capell\Core\Support\SiteAccess\SiteAccessPolicyRegistry;
+use Capell\Core\Support\SlowPages\RequestMeter;
 use Capell\Core\Support\Subscriber\SubscriberRegistry;
 use Capell\Core\Support\TableName;
 use Capell\Core\Support\Themes\LayoutViewRegistry;
@@ -213,6 +214,7 @@ final class SingletonLifetimeInventory
             PagePresentationRegistry::class => self::boot('Page presentation definitions are package boot registrations.'),
             WidgetPresentationRegistry::class => self::boot('Widget presentation definitions are package boot registrations.'),
             ThemeTokenStore::class => self::boot('Theme tokens are package boot registrations.'),
+            RequestMeter::class => self::tagged('Holds the counts of the request being answered; it forgets them as the request ends, and the Octane flush clears what is left.'),
             SchedulerRunRecorder::class => self::tagged('Holds the tallies for the current scheduler minute only inside the scheduler process; the Octane flush clears them so a worker never carries a run into a request.'),
             CapellCoreManager::class => self::tagged('Boot registrations persist while the manager selectively flushes only operation-derived default-page state.'),
             ComponentRegistry::class => self::tagged('Boot component registrations and namespaces persist while discovered components and the cache-presence memo are selectively flushed.'),
