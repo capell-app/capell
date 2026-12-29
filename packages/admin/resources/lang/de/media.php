@@ -50,7 +50,7 @@ return [
     'standard_video_help' => 'Besucher sehen es, wo ein Video fehlt, gelöscht wurde oder nicht abgespielt werden kann, und wo sie YouTube oder Vimeo abgelehnt haben.',
     'standard_video_choose' => 'Video',
     'standard_video_none' => 'Keines',
-    'standard_video_kinds' => 'Hochgeladene Videos und Links zu einer Videodatei aus der Mediathek dieser Website. Ein Video von YouTube oder Vimeo würde für jemanden, der das abgelehnt hat, nicht abgespielt. Ohne Standardvideo sehen Besucher stattdessen ein Bild mit einem Link.',
+    'standard_video_kinds' => 'Hochgeladene Videos und Links zu einer Videodatei. YouTube und Vimeo würden nach einem Nein nicht abgespielt.',
     'standard_video_languages' => 'Ein anderes Video für eine Sprache',
     'standard_video_language' => 'Sprache',
     'standard_video_add_language' => 'Sprache hinzufügen',

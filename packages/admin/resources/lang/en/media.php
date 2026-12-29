@@ -217,7 +217,7 @@ return [
     'standard_video_help' => 'Visitors see it where a video is missing, was deleted or cannot be played, and where they said no to YouTube or Vimeo.',
     'standard_video_choose' => 'Video',
     'standard_video_none' => 'None',
-    'standard_video_kinds' => 'Uploaded videos and links to a video file from this site’s library. A YouTube or Vimeo video would not play for someone who said no to it. Without a standard video, visitors see a picture with a link instead.',
+    'standard_video_kinds' => 'Uploaded videos and links to a video file. YouTube and Vimeo videos would not play for visitors who said no.',
     'standard_video_languages' => 'Another video for a language',
     'standard_video_language' => 'Language',
     'standard_video_add_language' => 'Add a language',
