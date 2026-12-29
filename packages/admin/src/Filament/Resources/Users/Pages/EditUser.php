@@ -16,6 +16,7 @@ use Capell\Admin\Filament\Resources\Users\Pages\Concerns\InteractsWithUserResour
 use Capell\Admin\Filament\Resources\Users\Schemas\UserForm;
 use Capell\Admin\Filament\Resources\Users\UserResource;
 use Capell\Admin\Support\AdminSurfaceLookup;
+use Capell\Admin\Support\Auth\AdminLoginLinks;
 use Capell\Admin\Support\Schemas\AdminSchemaExtensionPipeline;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
@@ -86,7 +87,13 @@ class EditUser extends EditRecord
 
     protected function afterSave(): void
     {
-        $this->afterUserSave($this->recordModel());
+        $record = $this->recordModel();
+
+        if ($record->wasChanged('password') && $record->is(auth()->user())) {
+            AdminLoginLinks::forgetSessionBeganWithLink();
+        }
+
+        $this->afterUserSave($record);
     }
 
     protected function getPositionedFormActions(): array

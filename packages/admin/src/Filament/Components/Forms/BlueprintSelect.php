@@ -385,7 +385,7 @@ class BlueprintSelect extends SelectWithBelongsToRelation
 
         return new HtmlString(
             '<span style="word-wrap:break-word">'
-            . AdminSurfaceLookup::configurator($configuratorType, $configurator)
+            . e(AdminSurfaceLookup::configurator($configuratorType, $configurator))
             . '</span>',
         );
     }

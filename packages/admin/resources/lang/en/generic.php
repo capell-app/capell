@@ -713,6 +713,7 @@ return [
     'use_diagnostics' => 'Use Diagnostics to create component files.',
     'user_credentials_description' => 'Set or reset the password used for local admin login.',
     'user_identity_description' => 'Manage the account name, email address, and admin language.',
+    'user_current_password_info' => 'Needed only when you change your own email address or password.',
     'user_password_confirmation_info' => 'Repeat the new password to avoid saving a mistyped credential.',
     'user_password_info' => 'Leave blank to keep the current password.',
     'user_password_info_create' => 'Choose a password and share it with them securely. To let them choose their own, use Invite someone on the Users list instead.',

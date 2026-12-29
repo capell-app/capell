@@ -110,6 +110,11 @@ final class SiteAccessQueryAllowList
                 'oldestRefresh|' . DB::class . '::table(self::slicesTable())->when($siteIds !== null, fn($query) => $query->where(fn($inner) => $inner->whereIn(\'site_id\', $siteIds)->orWhereNull(\'site_id\')))->min(\'refreshed_at\')',
                 'read|' . DB::class . '::table(self::table())',
             ],
+            // The person opens this link signed out. The query locks the one account the link was made for, by its own key,
+            // and nothing of it is shown.
+            'packages/admin/src/Actions/Auth/ConfirmAddressAction.php' => [
+                'handle|$person->newQuery()->lockForUpdate()->find($person->getKey())',
+            ],
             // The last-super-admin guard must count super admins across the whole installation:
             // scoping it to the actor's sites would miss super admins out of their reach.
             'packages/admin/src/Support/Users/SuperAdminProtection.php' => [

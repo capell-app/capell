@@ -31,6 +31,10 @@ the `Update Changelog` workflow.
 - One press of **Next** is enough in **Set up your site**, and in Capell's other step-by-step forms. The press was lost while the field you had just left was still saving.
 - Guided setup says beside the address for contact form messages that Capell filled in your own, and that you can change it.
 - Restoring an earlier version of a page says **restored** everywhere: on the button, in the notice and in the history. The notice said "rolled back".
+- When the email address of an account changes, the new address is confirmed again.
+- **Send confirmation link** on the **Users** screen, under **More actions**, emails a person a link that confirms their address. It is there while the address waits for confirmation, for you too on your own account. The link works once, for 60 minutes, and signs nobody in. An account can send three in 15 minutes and an address can receive three; after that the screen says when to try again.
+- Changing your own email address or password on the **Users** screen asks for your **Current password**. Helping another person does not.
+- The form checks the address of a page when you save it and says what an address can hold. A page whose address does not fit is asked for a new one the next time it is saved.
 - With a workspace open in preview, a page's form offers **Save to** that workspace first behind the arrow, where the installed extension can keep the page in it. **Save** asks once before visitors see the change, with both ways as buttons. Without an open workspace nothing changes.
 - A page can be saved again while an extension keeps a copy of it beside it. The copy was taken for another page with the same address. Publishing Studio has to be newer than 1.0.69 for it, so Composer updates both together.
 - A new page has one button at the top right, **Publish**, or **Save draft** for somebody whose pages are reviewed first. The rest is behind the arrow beside it, as on the edit page. It had three buttons at the bottom. Cmd or Ctrl+S saves a draft.
