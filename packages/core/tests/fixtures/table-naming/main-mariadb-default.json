@@ -179,6 +179,20 @@
             }
         ]
     },
+    "capell_admin_notification_channels": {
+        "indexes": [
+            "capell_admin_notification_channels_channel_unique",
+            "primary"
+        ],
+        "foreign_keys": []
+    },
+    "capell_admin_notification_role_defaults": {
+        "indexes": [
+            "capell_admin_notification_role_defaults_unique",
+            "primary"
+        ],
+        "foreign_keys": []
+    },
     "capell_admin_notification_subscriptions": {
         "indexes": [
             "capell_admin_notification_subscriptions_group_key_index",

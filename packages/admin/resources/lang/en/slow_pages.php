@@ -50,6 +50,6 @@ return [
         'intro' => 'This page became slow in the last 7 days, or slower than before:|These pages became slow in the last 7 days, or slower than before:',
         'more' => 'There is :count more in Site health.|There are :count more in Site health.',
         'button' => 'Open Site health',
-        'footer' => 'You get this message at most once a week. You can switch it off in your user account, under Notification preferences.',
+        'footer' => 'You get this message at most once a week. You can switch it off under Notifications, in the menu under your name.',
     ],
 ];

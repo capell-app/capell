@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Capell\Admin\Notifications;
 
 use Capell\Admin\Actions\SlowPages\DescribeSlowPageAction;
+use Capell\Admin\Enums\AdminNotificationGroupEnum;
 use Capell\Admin\Filament\Pages\SiteHealthPage;
+use Capell\Admin\Notifications\Concerns\ChoosesNotificationChannels;
 use Capell\Core\Data\Diagnostics\SlowPageData;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
@@ -14,15 +16,16 @@ use Throwable;
 /** Sent by the scheduler itself, so it also arrives where no queue worker runs. */
 final class SlowPagesNotification extends Notification
 {
+    use ChoosesNotificationChannels;
+
     private const int NAMED = 5;
 
     /** @param  list<SlowPageData>  $pages */
     public function __construct(public readonly array $pages) {}
 
-    /** @return list<string> */
-    public function via(object $notifiable): array
+    public function notificationGroup(): AdminNotificationGroupEnum
     {
-        return ['mail'];
+        return AdminNotificationGroupEnum::SlowPages;
     }
 
     public function toMail(object $notifiable): MailMessage

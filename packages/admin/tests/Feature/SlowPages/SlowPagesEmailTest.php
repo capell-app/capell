@@ -12,6 +12,8 @@ use Capell\Core\Models\Language;
 use Capell\Core\Models\SlowPageDay;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Notifications\ChannelManager;
+use Illuminate\Notifications\Channels\MailChannel;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Notification;
@@ -140,6 +142,24 @@ it('writes at most once a week, whatever became slow since', function (Closure $
     'the cache was cleared' => [fn (): Closure => Cache::flush(...)],
     'the page was mended' => [fn (): Closure => fn () => resolve(MendSlowPageAction::class)->handle(sha1('Prices'), null, true)],
 ]);
+
+it('writes the next time when no email could be sent', function (): void {
+    slowThisWeek('Prices', 3000);
+    Notification::swap(new ChannelManager(app()));
+    app()->bind(MailChannel::class, static fn (): object => new class
+    {
+        public function send(): never
+        {
+            throw new RuntimeException('No mail server');
+        }
+    });
+    SendSlowPagesEmailAction::run();
+
+    Notification::fake();
+    SendSlowPagesEmailAction::run();
+
+    Notification::assertSentToTimes($this->admin, SlowPagesNotification::class, 1);
+});
 
 it('stays quiet about a page that is as slow as before, however many weeks it takes', function (): void {
     for ($week = 1; $week <= 7; $week++) {

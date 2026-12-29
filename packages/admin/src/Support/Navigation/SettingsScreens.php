@@ -9,6 +9,7 @@ use Capell\Admin\Enums\SettingsSectionEnum;
 use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Filament\Pages\DashboardToolsPage;
 use Capell\Admin\Filament\Pages\ExtensionsPage;
+use Capell\Admin\Filament\Pages\NotificationSettingsPage;
 use Capell\Admin\Filament\Pages\PeoplePage;
 use Capell\Admin\Filament\Pages\SettingsPage;
 use Capell\Admin\Filament\Pages\SiteHealthPage;
@@ -49,6 +50,7 @@ final readonly class SettingsScreens
         TranslationBoardPage::class => SettingsSectionEnum::Languages,
         LanguageResource::class => SettingsSectionEnum::Languages,
         DashboardToolsPage::class => SettingsSectionEnum::RunningTheSite,
+        NotificationSettingsPage::class => SettingsSectionEnum::People,
     ];
 
     public function __construct(private NavigationGroupResolver $resolver) {}

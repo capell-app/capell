@@ -11,4 +11,8 @@ return [
         'label' => 'Slow pages',
         'description' => 'At most one message a week, only when pages became slow or slower. For administrators who may open Site health.',
     ],
+    'account_security' => [
+        'label' => 'Account security',
+        'description' => 'Sign-in links, invitations and changed passwords for your account.',
+    ],
 ];

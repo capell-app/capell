@@ -50,6 +50,6 @@ return [
         'intro' => 'Diese Seite ist in den letzten 7 Tagen langsam geworden oder langsamer als zuvor:|Diese Seiten sind in den letzten 7 Tagen langsam geworden oder langsamer als zuvor:',
         'more' => ':count weitere finden Sie in Site health.|:count weitere finden Sie in Site health.',
         'button' => 'Site health öffnen',
-        'footer' => 'Sie erhalten diese Nachricht höchstens einmal pro Woche. In Ihrem Benutzerkonto können Sie sie unter „Notification preferences“ ausschalten.',
+        'footer' => 'Sie erhalten diese Nachricht höchstens einmal pro Woche. Sie können sie im Menü unter Ihrem Namen bei „Benachrichtigungen“ ausschalten.',
     ],
 ];

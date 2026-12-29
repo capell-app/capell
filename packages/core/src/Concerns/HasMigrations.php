@@ -126,6 +126,9 @@ trait HasMigrations
             '2026_12_25_000010_let_the_footer_line_follow_the_business_name',
             '2026_12_26_000010_let_page_drafts_go_live_at_a_date',
             '2026_12_29_000010_create_capell_slow_page_days_table',
+            '2026_12_29_000010_add_channels_to_capell_admin_notification_subscriptions_table',
+            '2026_12_29_000020_create_capell_admin_notification_role_defaults_table',
+            '2026_12_29_000030_create_capell_admin_notification_channels_table',
         ]);
     }
 

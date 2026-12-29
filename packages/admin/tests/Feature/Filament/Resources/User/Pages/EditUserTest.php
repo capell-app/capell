@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Capell\Admin\Filament\Resources\Users\Pages\EditUser;
 use Capell\Admin\Models\AdminNotificationSubscription;
+use Capell\Admin\Support\Notifications\AdminNotificationGroupRegistry;
 use Capell\Admin\Tests\Fixtures\Models\RealSiteScopedAdminResourceUser;
 use Capell\Admin\Tests\Fixtures\Users\EditHostMember;
 use Capell\Admin\Tests\Fixtures\Users\HostMember;
@@ -15,6 +16,7 @@ use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Fixtures\Models\UserWithoutMedia;
 use Capell\Tests\Fixtures\Policies\UserPolicy;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -138,13 +140,15 @@ it('shows the admin language field only when there are two admin languages to ch
 
 it('persists notification preference overrides from the user edit form', function (): void {
     $user = UserFactory::new()->createOne(['name' => 'Operations User']);
+    // It does not say who may have it, so whoever may edit the account decides.
+    resolve(AdminNotificationGroupRegistry::class)->register('open_group', 'Open group', 'Anyone may have it.', static fn (): Collection => new Collection);
 
     Livewire::test(EditUser::class, ['record' => $user->getKey()])
         ->fillForm([
             'name' => 'Operations User',
             'email' => $user->email,
             'roles' => [],
-            'admin_notification_subscriptions' => ['package_operations'],
+            'admin_notification_subscriptions' => ['open_group'],
         ])
         ->call('save')
         ->assertHasNoFormErrors();
@@ -152,7 +156,7 @@ it('persists notification preference overrides from the user edit form', functio
     $subscription = AdminNotificationSubscription::query()
         ->where('user_type', $user::class)
         ->where('user_id', $user->getKey())
-        ->where('group_key', 'package_operations')
+        ->where('group_key', 'open_group')
         ->firstOrFail();
 
     expect($subscription->subscribed)->toBeTrue();

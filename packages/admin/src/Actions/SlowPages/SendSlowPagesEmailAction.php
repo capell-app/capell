@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Actions\SlowPages;
 
 use Capell\Admin\Actions\Notifications\ResolveAdminNotificationRecipientsAction;
+use Capell\Admin\Actions\Notifications\SendToNotificationGroupAction;
 use Capell\Admin\Enums\AdminNotificationGroupEnum;
 use Capell\Admin\Notifications\SlowPagesNotification;
 use Capell\Admin\Support\Users\AccountEmail;
@@ -14,10 +15,8 @@ use Capell\Core\Models\SlowPageDay;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Notification;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
-use Throwable;
 
 /**
  * Tells administrators by email about pages that became slow, or clearly slower than when they were last named.
@@ -82,18 +81,11 @@ final class SendSlowPagesEmailAction
         $sent = 0;
 
         foreach (ResolveAdminNotificationRecipientsAction::run(AdminNotificationGroupEnum::SlowPages) as $recipient) {
-            try {
-                $address = method_exists($recipient, 'routeNotificationFor')
-                    ? $recipient
-                    : Notification::route('mail', $recipient->getAttribute('email'));
-
-                // In the language of the one who reads it, not that of the scheduler.
-                Notification::send($address, new SlowPagesNotification($news)->locale(AccountEmail::locale($recipient)));
-                $sent++;
-            } catch (Throwable $throwable) {
-                // One address that fails must not keep the message from the others.
-                report($throwable);
-            }
+            // In the language of the one who reads it, not that of the scheduler.
+            $sent += SendToNotificationGroupAction::run(
+                new SlowPagesNotification($news)->locale(AccountEmail::locale($recipient)),
+                [$recipient],
+            );
         }
 
         return $sent;

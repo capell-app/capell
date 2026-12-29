@@ -31,6 +31,7 @@ use Capell\Admin\Support\Livewire\StoppedSave;
 use Capell\Admin\Support\LivewireRouteComponentClass;
 use Capell\Admin\Support\MarketingStudio\MarketingStudioActionRegistry;
 use Capell\Admin\Support\Notifications\AdminNotificationGroupRegistry;
+use Capell\Admin\Support\Notifications\NotificationChannelRegistry;
 use Capell\Admin\Support\Pages\ResourcePageViewRegistry;
 use Capell\Admin\Support\Panels\LatePanelRegistry;
 use Capell\Admin\Support\Panels\LatePanels;
@@ -253,6 +254,7 @@ final class SingletonLifetimeInventory
             AgentAdminToolInvocationService::class => self::stateless('The invocation service retains only readonly registries and cache-backed confirmation collaborators.'),
             ExtensionPageRegistry::class => self::boot('Extension pages are package boot registrations.'),
             AdminNotificationGroupRegistry::class => self::boot('Notification groups are package boot registrations.'),
+            NotificationChannelRegistry::class => self::boot('Notification channels are package boot registrations; whether one is connected is asked each time.'),
             ActivityResourceLinkRegistry::class => self::boot('Activity resource links are package boot registrations.'),
             AdminSurfaceContributionRegistry::class => self::boot('Admin surfaces are package boot registrations.'),
             AdminSurfaceContributionCache::class => self::boot('Admin surface contributions are derived once from boot registrations and invalidated only by explicit registration changes.'),

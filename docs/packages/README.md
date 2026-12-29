@@ -14,6 +14,7 @@ Use this section if you build or maintain a Capell package.
 | Look up every `capell.json` key               | [Manifest reference](manifest-reference.md)                                          |
 | Choose an extension point                     | [Extension point chooser](extension-point-chooser.md)                                |
 | Add admin surfaces                            | [Admin extensions](admin-extensions.md)                                              |
+| Tell people about something                   | [Notifications](notifications.md)                                                    |
 | Add anonymous-safe frontend output            | [Frontend extensions](frontend-extensions.md)                                        |
 | Look up exact contracts, tags, and tests      | [Extension point API reference](extension-point-api-reference.md)                    |
 | Browse every extension surface in one list    | [Extension surface catalogue](extension-surface-catalog.md)                          |

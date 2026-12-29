@@ -138,7 +138,7 @@ Capell times every request that PHP answers. A page for visitors counts as slow 
 
 `php artisan capell:doctor` names the three slowest as `core.pages.slow`, an advisory check that never blocks a deployment.
 
-Every Monday morning the scheduler sends an email when pages became slow, or at least a quarter slower than when they were last named, and were slow three times or more. It goes to administrators who may open Site health. Each of them can switch it off in their user account, under **Notification preferences → Slow pages**. It needs a working mailer, but no queue worker.
+Every Monday morning the scheduler sends an email when pages became slow, or at least a quarter slower than when they were last named, and were slow three times or more. It goes to administrators who may open Site health. Each of them can switch it off under **Notifications → Slow pages**, in the menu under their name. It needs a working mailer, but no queue worker.
 
 | Variable                                    | Default | Meaning                                                               |
 | ------------------------------------------- | ------- | --------------------------------------------------------------------- |

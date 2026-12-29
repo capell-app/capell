@@ -54,6 +54,9 @@
         "capell-app/publishing-studio": "<=1.0.69",
         "firebase/php-jwt": "<7.0.0"
     },
+    "suggest": {
+        "laravel/slack-notification-channel": "Lets people receive Capell's notifications in Slack (^3.7)."
+    },
     "autoload": {
         "psr-4": {
             "Capell\\Admin\\": "src"
