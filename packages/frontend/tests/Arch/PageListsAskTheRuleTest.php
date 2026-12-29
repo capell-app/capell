@@ -23,6 +23,7 @@ const PAGE_READS_THAT_LIST_NOTHING = [
         'core/src/Actions/ResolvePublicPageByUrlAction.php',
         'frontend/src/Actions/ResolvePublicPageRequestAction.php',
     ],
+    'The address of the one demo home page, for the person who runs the installer.' => ['core/src/Actions/Install/ResolveInstallDemoUrlAction.php'],
     'Fills pages that a list has already chosen.' => ['frontend/src/Support/Cache/PageModelCache.php'],
     'Goes over every page to write its own file, and asks for each file.' => ['frontend/src/Actions/GenerateStaticPageArtifactsAction.php'],
     'Only for an editor in the admin.' => ['core/src/Actions/Redirects/SuggestRedirectTargetAction.php'],
