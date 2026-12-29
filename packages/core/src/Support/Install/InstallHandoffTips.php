@@ -73,6 +73,7 @@ final class InstallHandoffTips
         bool $addedPages = true,
         ?string $applicationHomeRoute = null,
         ?string $demoUrl = null,
+        bool $homeRouteUncertain = false,
     ): array {
         return $this->buildFor(new InstallHandoffFactsData(
             completed: $completed,
@@ -88,6 +89,7 @@ final class InstallHandoffTips
             selectedPackages: $selectedPackages,
             applicationHomeRoute: $applicationHomeRoute,
             demoUrl: $demoUrl,
+            homeRouteUncertain: $homeRouteUncertain,
         ));
     }
 
@@ -184,6 +186,11 @@ final class InstallHandoffTips
                 : $this->tip(self::KEY_FIRST_PAGE, 'first_page_no_frontend', ['route' => $facts->applicationHomeRoute]);
         }
 
+        // A nested route, a file that routes/web.php loads or a panel may answer / as well, and only a visit tells.
+        if ($facts->homeRouteUncertain && ! InstallMode::isEmbedded() && in_array($facts->firstPageStatus, ['editable', 'present_unverified'], true)) {
+            return $this->tip(self::KEY_FIRST_PAGE, 'first_page_uncertain', ['url' => $facts->publicUrl]);
+        }
+
         // Demo pages with an address of their own get their own line; the home page is still the person's to write.
         if ($facts->demoContent && $facts->demoUrl === null && in_array($facts->firstPageStatus, ['editable', 'present_unverified'], true)) {
             return $this->tip(self::KEY_FIRST_PAGE, 'first_page_demo', ['url' => $facts->publicUrl]);
@@ -277,6 +284,7 @@ final class InstallHandoffTips
             'first_page_missing' => [__('capell-core::install.handoff.tips.first_page_missing.label'), __('capell-core::install.handoff.tips.first_page_missing.detail', $replace)],
             'first_page_demo' => [__('capell-core::install.handoff.tips.first_page_demo.label'), __('capell-core::install.handoff.tips.first_page_demo.detail', $replace)],
             'first_page_application_route' => [__('capell-core::install.handoff.tips.first_page_application_route.label'), __('capell-core::install.handoff.tips.first_page_application_route.detail', $replace)],
+            'first_page_uncertain' => [__('capell-core::install.handoff.tips.first_page_uncertain.label'), __('capell-core::install.handoff.tips.first_page_uncertain.detail', $replace)],
             'first_page_no_frontend' => [__('capell-core::install.handoff.tips.first_page_no_frontend.label'), __('capell-core::install.handoff.tips.first_page_no_frontend.detail', $replace)],
             'demo' => [__('capell-core::install.handoff.tips.demo.label'), __('capell-core::install.handoff.tips.demo.detail', $replace)],
             'theme' => [__('capell-core::install.handoff.tips.theme.label'), __('capell-core::install.handoff.tips.theme.detail', $replace)],

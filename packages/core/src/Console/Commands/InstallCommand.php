@@ -349,6 +349,8 @@ class InstallCommand extends Command implements InstallOrchestrationHost
             $this->configurePrompts($this->input);
         }
 
+        $homeRoutes = resolve(WelcomeRouteInstaller::class);
+        $applicationHomeRoute = $homeRoutes->applicationHomeRoute();
         $handoff = BuildInstallHandoffAction::run(
             inputData: $inputData,
             result: $result,
@@ -357,7 +359,8 @@ class InstallCommand extends Command implements InstallOrchestrationHost
             warnings: array_values(array_unique($this->manualInstallChanges)),
             adminEmail: $inputData->newUser?->email,
             addedPages: $this->countPages() > $this->pagesBeforeInstall,
-            applicationHomeRoute: resolve(WelcomeRouteInstaller::class)->applicationHomeRoute(),
+            applicationHomeRoute: $applicationHomeRoute,
+            homeRouteUncertain: $applicationHomeRoute === null && $homeRoutes->anotherRouteMayAnswerHome(),
             demoUrl: $inputData->demoContent ? ResolveInstallDemoUrlAction::run($inputData->siteUrl) : null,
         );
         // Scripts read the redacted handoff from a fixed place instead of naming a file. The

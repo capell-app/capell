@@ -29,5 +29,6 @@ final class InstallHandoffFactsData extends Data
         public readonly array $selectedPackages,
         public readonly ?string $applicationHomeRoute = null,
         public readonly ?string $demoUrl = null,
+        public readonly bool $homeRouteUncertain = false,
     ) {}
 }

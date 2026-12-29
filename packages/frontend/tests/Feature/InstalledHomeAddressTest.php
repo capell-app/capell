@@ -15,9 +15,11 @@ use Capell\Core\Tests\Feature\Commands\Fixtures\FakeRunInstallAction;
 use Capell\Tests\Support\OwnedApplicationPaths;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Foundation\Console\ClosureCommand;
+use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\Console\Output\BufferedOutput;
 
@@ -39,6 +41,17 @@ use Illuminate\Support\Facades\Route;
 Route::get('/health', fn () => 'ok');
 
 Route::get('/', fn () => 'Our own front page');
+PHP;
+
+/** What Laravel's Livewire starter kit ships: a named welcome route, and a second file of routes. */
+const STARTER_KIT_ROUTES = <<<'PHP'
+<?php
+
+use Illuminate\Support\Facades\Route;
+
+Route::view('/', 'welcome')->name('home');
+
+require __DIR__.'/settings.php';
 PHP;
 
 /**
@@ -152,4 +165,38 @@ it('does not speak of a route of the application or of a demo when there is none
     expect(($this->install)(STOCK_LARAVEL_ROUTES, false))
         ->not->toContain('routes/web.php line')
         ->not->toContain('demo content');
+});
+
+it('does not say the application answers / when a starter kit left it to Capell', function (): void {
+    $settings = dirname((string) config('capell.install.welcome_routes_web_path')) . '/settings.php';
+    File::ensureDirectoryExists(dirname($settings));
+    File::put($settings, '<?php');
+
+    expect(($this->install)(STARTER_KIT_ROUTES, false))
+        ->not->toContain('your application has its own page')
+        ->not->toContain("your application's own page")
+        ->toContain('http://localhost');
+
+    $this->get('http://localhost/')->assertOk()->assertSee('Welcome to Capell');
+});
+
+it('keeps the front page somebody wrote in the welcome view', function (string $view, bool $kept): void {
+    File::ensureDirectoryExists(resource_path('views'));
+    File::put(resource_path('views/welcome.blade.php'), $view);
+
+    $output = ($this->install)(STOCK_LARAVEL_ROUTES, false);
+
+    expect($this->routesAfterInstall === STOCK_LARAVEL_ROUTES)->toBe($kept)
+        ->and(str_contains((string) $output, 'routes/web.php line 5'))->toBe($kept);
+})->with([
+    'their own page' => ['<h1>Rose Street Bakery</h1>', true],
+    'the page Laravel ships' => ['<a href="https://laravel.com/docs">Documentation</a>', false],
+]);
+
+it('does not promise its page at / when a panel of the application answers there', function (): void {
+    Route::get('/', [Controller::class, 'dashboard'])->name('filament.shop.pages.dashboard');
+
+    expect(preg_replace('/\s+/', ' ', (string) ($this->install)(STOCK_LARAVEL_ROUTES, false)))
+        ->not->toContain('ublished at http://localhost')
+        ->toContain('another page');
 });

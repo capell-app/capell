@@ -39,6 +39,7 @@ final class BuildInstallHandoffAction
         bool $addedPages = true,
         ?string $applicationHomeRoute = null,
         ?string $demoUrl = null,
+        bool $homeRouteUncertain = false,
     ): InstallHandoffData {
         $doctorStatus = in_array($result->doctorStatus, ['passed', 'qualified_warning'], true)
             ? $result->doctorStatus
@@ -123,6 +124,7 @@ final class BuildInstallHandoffAction
                 addedPages: $addedPages,
                 applicationHomeRoute: $applicationHomeRoute,
                 demoUrl: $demoUrl,
+                homeRouteUncertain: $homeRouteUncertain,
             ),
             warningCount: $nonDoctorWarningCount + array_sum(array_column($result->doctorWarnings, 'count')),
             preset: $this->preset($inputData),

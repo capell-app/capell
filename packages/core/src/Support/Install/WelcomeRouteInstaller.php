@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Capell\Core\Support\Install;
 
 use Capell\Core\Support\Patching\RootRouteEditor;
+use Illuminate\Routing\ViewController;
+use Illuminate\Support\Facades\Route;
 use RuntimeException;
 use Throwable;
 
@@ -34,7 +36,7 @@ final class WelcomeRouteInstaller
         }
     }
 
-    /** Where the application answers `/` itself, in words for a person ("routes/web.php line 12"), or null when Capell does. */
+    /** Where the application shows its own page at `/`, for a person ("routes/web.php line 12"), or null when that is not certain. */
     public function applicationHomeRoute(): ?string
     {
         if (! $this->hasRootRoute()) {
@@ -47,7 +49,25 @@ final class WelcomeRouteInstaller
             $line = null;
         }
 
-        return $line === null ? self::ROUTES_WEB_PATH : self::ROUTES_WEB_PATH . ' line ' . $line;
+        return $line === null ? null : self::ROUTES_WEB_PATH . ' line ' . $line;
+    }
+
+    /** A nested route, a file that routes/web.php loads, or a panel or package may answer `/` before Capell does. */
+    public function anotherRouteMayAnswerHome(): bool
+    {
+        if ($this->hasRootRoute()) {
+            return true;
+        }
+
+        $route = Route::getRoutes()->getRoutesByMethod()['GET']['/'] ?? null;
+        $handler = $route?->getAction('uses');
+
+        // Laravel's welcome route, removed by this very install, is still in memory: a closure (kept as text when
+        // routes are cached) or its view controller.
+        return is_string($handler)
+            && ! str_contains($handler, 'SerializableClosure')
+            && ! str_contains($handler, ViewController::class)
+            && ! str_starts_with((string) $route->getName(), 'capell-frontend.');
     }
 
     public function hasStockWelcomeRoute(): bool
@@ -61,7 +81,7 @@ final class WelcomeRouteInstaller
         try {
             $content = file_get_contents($routesWebPath);
 
-            return $content !== false && new RootRouteEditor($content)->hasStockWelcomeRoute();
+            return $content !== false && $this->welcomeViewIsLaravels() && new RootRouteEditor($content)->hasStockWelcomeRoute();
         } catch (Throwable) {
             return false;
         }
@@ -123,6 +143,14 @@ final class WelcomeRouteInstaller
         }
 
         throw_if(file_put_contents($envPath, $content) === false, RuntimeException::class, 'Unable to write .env.');
+    }
+
+    /** Many people write their front page in the welcome view and leave its route as it was. Every page Laravel ships links to its docs. */
+    private function welcomeViewIsLaravels(): bool
+    {
+        $view = resource_path('views/welcome.blade.php');
+
+        return ! is_file($view) || str_contains((string) file_get_contents($view), 'laravel.com/docs');
     }
 
     private function routesWebPath(): string

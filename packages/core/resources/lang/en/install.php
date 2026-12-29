@@ -371,6 +371,10 @@ return [
                 'label' => 'Your site',
                 'detail' => ":route answers / with your application's own page. Take that route out to show Capell's home page at :url",
             ],
+            'first_page_uncertain' => [
+                'label' => 'Your site',
+                'detail' => 'Your home page is ready for :url. If you see another page there, another route of your application answers / first: look in routes/web.php, the files it loads, and your panels.',
+            ],
             'first_page_no_frontend' => [
                 'label' => 'Your site',
                 'detail' => ":route answers / with your application's own page. Visitors see Capell's pages once capell-app/frontend is installed.",
