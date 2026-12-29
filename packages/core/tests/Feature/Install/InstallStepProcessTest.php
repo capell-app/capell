@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Capell\Core\Actions\Install\RunInstallAction;
+use Capell\Core\Contracts\InstallStepRunner;
 use Capell\Core\Contracts\ProgressReporter;
 use Capell\Core\Data\InstallInputData;
 use Capell\Core\Data\NewUserData;
@@ -10,14 +12,21 @@ use Capell\Core\Exceptions\InstallStepCutOffException;
 use Capell\Core\Exceptions\InstallStepFailedException;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Install\FreshProcessInstallStepRunner;
+use Capell\Core\Support\Install\InstallClosingWork;
 use Capell\Core\Support\Install\InstallMemory;
+use Capell\Core\Support\Install\InstallPatchConfirmation;
+use Capell\Core\Support\Install\InstallPatchContext;
+use Capell\Core\Support\Install\InstallPatchRegistry;
 use Capell\Core\Support\Install\InstallPlan;
 use Capell\Core\Support\Install\InstallRunState;
 use Capell\Core\Support\Install\InstallStepExecutor;
 use Capell\Core\Support\Install\InstallStepMessage;
+use Capell\Core\Support\Patching\Patch;
+use Capell\Core\Support\Patching\PatchStatus;
 use Capell\Core\Support\Process\PhpMemoryLimit;
 use Capell\Core\Support\Process\ProcessFactoryInterface;
 use Capell\Core\Support\Process\RuntimeBinaryResolver;
+use Capell\Core\Tests\Feature\Commands\Fixtures\TestInstallCommand;
 use Composer\Autoload\ClassLoader;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
@@ -176,7 +185,11 @@ it('hands on the memory a person gave the installer, and leaves everything else 
         $code = 'require $argv[1]; ini_set("memory_limit", "999M"); echo json_encode(' . PhpMemoryLimit::class . '::arguments());';
         $process = new Process([PHP_BINARY, ...$given, '-r', $code, composerAutoloadFile()]);
 
-        return (array) json_decode($process->mustRun()->getOutput(), true);
+        $printed = $process->mustRun()->getOutput();
+        // PHP may print a notice of its own first; the answer is the last line.
+        $answer = json_decode((string) last(explode("\n", trim($printed))), true);
+
+        return is_array($answer) ? $answer : throw new RuntimeException('No answer in: ' . $printed . $process->getErrorOutput());
     };
 
     expect($run())->toBe([])
@@ -264,6 +277,38 @@ it('forgets what an earlier run finished when a person has everything deleted', 
     expect(InstallRunState::stepsAlreadyCompleted($input))->toBe([]);
 })->with(['cut off at a step' => false, 'cut off after the last step' => true]);
 
+it('repeats finished package work only when a person has everything deleted', function (bool $everythingDeleted): void {
+    $input = InstallInputData::from([...stepInput()->toArray(), 'freshInstall' => $everythingDeleted]);
+    InstallRunState::rememberInitialInstallation(true);
+    InstallRunState::recordCompletedStep('install-package:acme/one', $input);
+    $runner = new class implements InstallStepRunner
+    {
+        /** @var list<string> */
+        public array $ran = [];
+
+        #[Override]
+        public function run(string $stepKey, InstallRunState $state, array $plan, array $completedSteps): array
+        {
+            $this->ran[] = $stepKey;
+
+            return in_array('install-package:acme/one', array_column($plan, 'key'), true)
+                ? $plan
+                : [...$plan, ['key' => 'install-package:acme/one', 'label' => 'Install One']];
+        }
+
+        #[Override]
+        public function close(string $work, InstallInputData $inputData, ProgressReporter $reporter, array $options = []): ?array
+        {
+            return null;
+        }
+    };
+    app()->instance(InstallStepRunner::class, $runner);
+
+    resolve(RunInstallAction::class)->runWithResult($input, rememberingReporter());
+
+    expect(in_array('install-package:acme/one', $runner->ran, true))->toBe($everythingDeleted);
+})->with(['with --force' => true, 'without --force' => false]);
+
 it('lets a person start again with everything deleted after somebody else changed the database', function (): void {
     InstallRunState::rememberInitialInstallation(true);
     Site::factory()->create();
@@ -334,6 +379,29 @@ it('starts a step that can answer and knows the panel mode, whatever this proces
 
     expect($processes->environment)->toMatchArray(['SHELL_VERBOSITY' => '0', 'CAPELL_PANEL_MODE' => 'embedded']);
 });
+
+it('keeps to the answer a person gave about a change that can only be made after the steps', function (bool $answer): void {
+    // The closing work also publishes Filament's files, which this test leaves alone.
+    Artisan::registerCommand(new TestInstallCommand('filament:upgrade'));
+    $applied = false;
+    $patch = Mockery::mock(Patch::class);
+    $patch->shouldReceive('probe')->andReturn(PatchStatus::Applicable);
+    $patch->shouldReceive('label')->andReturn('Panel theme');
+    $patch->shouldReceive('apply')->andReturnUsing(function () use (&$applied): void {
+        $applied = true;
+    });
+    $registry = new InstallPatchRegistry;
+    $registry->register(static fn (InstallPatchContext $context): Patch => $patch, new InstallPatchConfirmation(label: 'Use the theme?'), key: 'test.closing-answer');
+
+    app()->instance(InstallPatchRegistry::class, $registry);
+
+    resolve(InstallClosingWork::class)->run(InstallClosingWork::APPLICATION, stepInput(), rememberingReporter(), [
+        'interactive' => true,
+        'patchAnswers' => ['Use the theme?' => $answer],
+    ]);
+
+    expect($applied)->toBe($answer);
+})->with(['accepted' => true, 'declined' => false]);
 
 it('reads what Composer has just written, also with OPcache', function (): void {
     if (! function_exists('opcache_invalidate')) {
