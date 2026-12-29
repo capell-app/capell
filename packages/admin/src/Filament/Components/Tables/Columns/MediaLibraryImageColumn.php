@@ -6,6 +6,7 @@ namespace Capell\Admin\Filament\Components\Tables\Columns;
 
 use Capell\Core\Contracts\Media\HasMediaContract;
 use Capell\Core\Contracts\Media\MediaContract;
+use Capell\Core\Enums\MediaCollectionEnum;
 use Closure;
 use Filament\Tables\Columns\ImageColumn;
 use Illuminate\Database\Eloquent\Builder;
@@ -154,6 +155,11 @@ class MediaLibraryImageColumn extends ImageColumn
 
     protected function resolveStateFromOwner(mixed $owner): mixed
     {
+        // A record answers itself which picture it has: it may come from the library and not from an upload.
+        if ($owner instanceof Model && $this->getCollectionName() === MediaCollectionEnum::Image->value && $owner->relationLoaded('image')) {
+            return $this->normaliseState($owner->getRelation('image'));
+        }
+
         if ($owner instanceof HasMediaContract || $owner instanceof HasMedia) {
             $url = $owner->getFirstMediaUrl($this->getCollectionName(), $this->getConversionName());
 

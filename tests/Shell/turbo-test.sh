@@ -5,8 +5,10 @@ export PATH="/opt/homebrew/opt/php@8.4/bin:$PATH"
 TURBO_SCRIPT="$(cd "$(dirname "$0")/../.." && pwd)/scripts/turbo-test"
 export TURBO_SCRIPT
 python3 - <<'PY'
+import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 import unittest
@@ -174,8 +176,13 @@ class TurboTest(unittest.TestCase):
     def spies(self, fail=''):
         # Observe the actual execution boundary and environment, rather than mirroring selection.
         for path in ('pest', 'pint', 'phpstan'):
-            self.write('vendor/bin/' + path, '<?php file_put_contents(getenv("SPY_LOG"), implode(" ", $argv)." DB=".getenv("DB_CONNECTION").":".getenv("DB_DATABASE")."\\n", FILE_APPEND); if (getenv("SPY_FAIL") === basename($argv[0])) { throw new RuntimeException("Fixture failure"); }')
+            self.write('vendor/bin/' + path, '<?php file_put_contents(getenv("SPY_LOG"), implode(" ", $argv)." DB=".getenv("DB_CONNECTION").":".getenv("DB_DATABASE")." LIMIT=".get_cfg_var("memory_limit")."\\n", FILE_APPEND); if (getenv("SPY_FAIL") === basename($argv[0])) { throw new RuntimeException("Fixture failure"); }')
         return {**os.environ, 'SPY_LOG': str(self.root / 'calls'), 'SPY_FAIL': fail}
+
+    def hosted_limit(self):
+        # What a test sees of PHP's starting limit has to be the same here as in the hosted database runs.
+        scripts = json.loads((Path(os.environ['TURBO_SCRIPT']).parents[1] / 'composer.json').read_text())['scripts']
+        return re.search(r'php -d memory_limit=(\w+)', scripts['test:database:ci'])[1]
 
     def test_exec_sqlite_static_callers_and_failure_propagation(self):
         env = self.spies()
@@ -183,6 +190,7 @@ class TurboTest(unittest.TestCase):
         calls = (self.root / 'calls').read_text().splitlines()
         pest, pint, phpstan = (next((call for call in calls if tool in call), '') for tool in ('bin/pest', 'bin/pint', 'bin/phpstan'))
         self.assertIn('DB=sqlite::memory:', pest)
+        self.assertIn('LIMIT=' + self.hosted_limit(), pest)
         self.assertIn('--exclude-group=filament,browser', pest)
         self.assertIn('src/Actions/Widget.php', pint)
         self.assertIn('src/Consumer.php', phpstan)
@@ -215,6 +223,7 @@ class TurboTest(unittest.TestCase):
         self.assertIn('HEAVY run -w 1 turbo-test-mysql --', calls)
         self.assertIn('CAPELL up -d app', calls)
         self.assertIn('DB_CONNECTION=mysql DB_DATABASE=testing_turbo_test_', calls)
+        self.assertIn('memory_limit=' + self.hosted_limit() + ' vendor/bin/pest', calls)
         self.assertRegex(calls, r'testing_turbo_test_[a-f0-9]{32} CREATE')
         self.assertRegex(calls, r'testing_turbo_test_[a-f0-9]{32} DROP')
         self.assertNotIn('vendor/bin/pint', calls)

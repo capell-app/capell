@@ -125,6 +125,16 @@ You can change your own account if your role opens the **Users** screen. An Auth
 2. Enter a new **Password** and **Password confirmation**.
 3. Save. (Passwords are stored hashed; you cannot read an existing password back.)
 
+## Choose notifications
+
+Everybody opens **Notifications** from the menu under their name and chooses what they hear about, and where: in Capell, by email or in Slack. The list shows only what they may receive. A message marked **Always sent**, such as one about the security of their account, cannot be switched off.
+
+A super admin sets what each role gets under **Settings > Notifications**. This counts until a person makes their own choice. Set **May people change it?** to **No** to fix it for everybody with the role. Somebody with several roles gets everything any of them sends.
+
+The same screen connects Slack. There is one connection for the whole installation, and everybody in the Slack channel can read the messages. A developer adds Laravel's Slack package first; the screen shows the command.
+
+If you may change somebody's account, their page also lets you switch a kind of message on or off for them. They choose the channels themselves.
+
 ## Manage roles
 
 - Open **Roles** to create roles and choose the permissions each role grants.

@@ -25,6 +25,8 @@ final class DiagnosticCheckData extends Data
         public readonly ?string $path = null,
         public readonly ?string $generatedAt = null,
         public readonly ?string $fixUrl = null,
+        /** What the link to $fixUrl says; “Fix it” when left out. */
+        public readonly ?string $fixLabel = null,
     ) {}
 
     /** Passes on Site health: a green check, or a page the cache answered. */

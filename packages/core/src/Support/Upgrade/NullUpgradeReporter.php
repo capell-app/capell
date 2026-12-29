@@ -6,6 +6,7 @@ namespace Capell\Core\Support\Upgrade;
 
 use Capell\Core\Contracts\UpgradeReporter;
 use Capell\Core\Enums\Upgrade\UpgradeStage;
+use Capell\Core\Support\Process\KnownArtisanCommands;
 use Illuminate\Support\Facades\Artisan;
 
 final class NullUpgradeReporter implements UpgradeReporter
@@ -34,7 +35,7 @@ final class NullUpgradeReporter implements UpgradeReporter
 
     public function commandExists(string $command): bool
     {
-        return array_key_exists($command, Artisan::all());
+        return KnownArtisanCommands::has($command);
     }
 
     public function callCommand(string $command, array $parameters = []): int

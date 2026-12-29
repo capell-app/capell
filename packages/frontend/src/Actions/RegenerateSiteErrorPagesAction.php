@@ -35,7 +35,7 @@ use Throwable;
  * package installs, deploys) keep the default `force: true`, because code,
  * theme, or translation-file changes are invisible to the fingerprint.
  *
- * @method static void run(int $siteId, bool $force = true)
+ * @method static void run(int $siteId, bool $force = true, bool $recordIsReady = false)
  */
 class RegenerateSiteErrorPagesAction
 {
@@ -45,7 +45,7 @@ class RegenerateSiteErrorPagesAction
 
     public function __construct(private readonly ErrorPageRegenerationFingerprint $fingerprint) {}
 
-    public function handle(int $siteId, bool $force = true): void
+    public function handle(int $siteId, bool $force = true, bool $recordIsReady = false): void
     {
         if (! app()->bound(StaticErrorPageStore::class)) {
             return;
@@ -87,7 +87,7 @@ class RegenerateSiteErrorPagesAction
                 return;
             }
 
-            resolve(ErrorPageRegenerationScope::class)->onlyWithStyles(static fn (): array => GenerateErrorPageCacheAction::run($site));
+            resolve(ErrorPageRegenerationScope::class)->onlyWithStyles(static fn (): array => GenerateErrorPageCacheAction::run($site, $recordIsReady));
 
             if ($currentFingerprint !== null) {
                 // Stored before the render started, so a change that lands

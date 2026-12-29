@@ -45,6 +45,7 @@ use Capell\Core\Console\Commands\ImportSiteSpecCommand;
 use Capell\Core\Console\Commands\InitializeScreenshotRecordStateFixtureCommand;
 use Capell\Core\Console\Commands\InstallCommand;
 use Capell\Core\Console\Commands\InstallExtensionCommand;
+use Capell\Core\Console\Commands\InstallStepCommand;
 use Capell\Core\Console\Commands\MakeActionCommand;
 use Capell\Core\Console\Commands\MakeBlueprintCommand;
 use Capell\Core\Console\Commands\MakeCommand;
@@ -96,6 +97,7 @@ use Capell\Core\Contracts\Extensions\RecordsExtensionContributionReceipt;
 use Capell\Core\Contracts\Health\HostBusyGate;
 use Capell\Core\Contracts\Health\HostMetricsSource;
 use Capell\Core\Contracts\Health\ServerSettingsReader;
+use Capell\Core\Contracts\InstallStepRunner;
 use Capell\Core\Contracts\Makers\MakerRegistryInterface;
 use Capell\Core\Contracts\Marketplace\ExtensionEntitlements;
 use Capell\Core\Contracts\Media\MediaUploadConfigurationFactory;
@@ -179,6 +181,7 @@ use Capell\Core\Models\PropertyDefinition;
 use Capell\Core\Models\RedirectHitDay;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
+use Capell\Core\Models\SlowPageDay;
 use Capell\Core\Models\Theme;
 use Capell\Core\Models\Translation;
 use Capell\Core\Models\UpgradeLogEntry;
@@ -208,6 +211,7 @@ use Capell\Core\Support\Capabilities\CapabilityRegistry;
 use Capell\Core\Support\CapellCoreManager;
 use Capell\Core\Support\Components\ComponentRegistry;
 use Capell\Core\Support\Config\LegacyConfigFallback;
+use Capell\Core\Support\Console\StoredCommandList;
 use Capell\Core\Support\ContentGraph\ContentGraphRegistry;
 use Capell\Core\Support\ContentGraph\Extractors\LayoutContentGraphExtractor;
 use Capell\Core\Support\ContentGraph\Extractors\MediaContentGraphExtractor;
@@ -244,7 +248,10 @@ use Capell\Core\Support\HostMonitor\LocalServerSettingsReader;
 use Capell\Core\Support\HostMonitor\SchedulerRunRecorder;
 use Capell\Core\Support\Http\ProcessHostAddressResolver;
 use Capell\Core\Support\Install\ApplicationInstallation;
+use Capell\Core\Support\Install\FreshProcessInstallStepRunner;
+use Capell\Core\Support\Install\InProcessInstallStepRunner;
 use Capell\Core\Support\Install\InstallPatchRegistry;
+use Capell\Core\Support\Install\InstallRunState;
 use Capell\Core\Support\Install\Patches\CoreInstallPatches;
 use Capell\Core\Support\Install\UnavailableAdminPanelUrlResolver;
 use Capell\Core\Support\Links\LinkableContentRegistry;
@@ -351,6 +358,7 @@ use Capell\Core\Support\SiteAccess\SiteAccessPolicyRegistry;
 use Capell\Core\Support\SiteSpec\SiteSpecApplierRegistry;
 use Capell\Core\Support\SiteSpec\SiteSpecExporterRegistry;
 use Capell\Core\Support\SiteSpec\SiteSpecPresetRegistry;
+use Capell\Core\Support\SlowPages\RequestMeter;
 use Capell\Core\Support\Subscriber\SubscriberManager;
 use Capell\Core\Support\Subscriber\SubscriberRegistry;
 use Capell\Core\Support\TableName;
@@ -376,6 +384,7 @@ use Capell\Core\ThemeStudio\Theme\ThemeRegistry;
 use Capell\Core\ThemeStudio\Theme\WidgetPresentationRegistry;
 use Composer\InstalledVersions;
 use Illuminate\Auth\Events\Login;
+use Illuminate\Console\Events\ArtisanStarting;
 use Illuminate\Console\Events\CommandFinished;
 use Illuminate\Console\Events\CommandStarting;
 use Illuminate\Console\Events\ScheduledTaskFailed;
@@ -539,6 +548,7 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
 
     public function bootingPackage(): void
     {
+        InstallRunState::listenForOwnWrites();
         $this
             ->registerPublishCommands()
             ->registerAboutInfo('capell-app/core')
@@ -606,6 +616,7 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
             ImportMarketplaceReceiptsCommand::class,
             UninstallExtensionCommand::class,
             InstallCommand::class,
+            InstallStepCommand::class,
             MakeCommand::class,
             MakeActionCommand::class,
             MakeDataCommand::class,
@@ -671,6 +682,7 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
             ->registerSecurityScanSchedule()
             ->registerSchedulerHeartbeat()
             ->registerHostMonitor()
+            ->registerSlowPages()
             ->registerLinkableContentProviders()
             ->registerConfigSettings()
             ->registerComponentTypes()
@@ -978,6 +990,10 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
         );
         $this->app->singleton(ModelInterceptorRegistry::class);
         $this->app->singletonIf(CapellPackageRegistry::class);
+        $this->app->singletonIf(StoredCommandList::class);
+        Event::listen(ArtisanStarting::class, function (): void {
+            $this->app->make(StoredCommandList::class)->apply();
+        });
         $this->app->singletonIf(InstalledRuntimeLifecycle::class);
 
         $runtime = $this->app->make(InstalledRuntimeLifecycle::class);
@@ -1104,6 +1120,9 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
         $this->app->singleton(PluginPackagesFetcher::class);
         $this->app->singleton(MigrationFilesystemInterface::class, MigrationFilesystem::class);
         $this->app->singleton(ProcessFactoryInterface::class, SymfonyProcessFactory::class);
+        $this->app->bind(InstallStepRunner::class, static fn (Application $app): InstallStepRunner => $app->make(
+            FreshProcessInstallStepRunner::isPossible() ? FreshProcessInstallStepRunner::class : InProcessInstallStepRunner::class,
+        ));
         $this->app->singleton(MetricEventRegistry::class);
         $this->app->singleton(MetricCollectorRegistry::class);
         $this->app->singleton(MetricsManager::class);
@@ -1458,6 +1477,27 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
             })
                 ->name('capell:host-monitor-prune')
                 ->dailyAt('03:25');
+        });
+
+        return $this;
+    }
+
+    /** Commands and queue workers answer nobody, so only a process that serves pages is timed. */
+    private function registerSlowPages(): self
+    {
+        $this->app->singleton(RequestMeter::class);
+        $this->app->tag([RequestMeter::class], Resettable::TAG);
+
+        if (! $this->app->runningInConsole()) {
+            $this->app->make(RequestMeter::class)->listen($this->app->make(Dispatcher::class));
+        }
+
+        $this->registerSchedule(function (Schedule $schedule): void {
+            $schedule->command('model:prune', ['--model' => [SlowPageDay::class]])
+                ->dailyAt('01:40')
+                ->timezone('UTC')
+                ->withoutOverlapping()
+                ->onOneServer();
         });
 
         return $this;

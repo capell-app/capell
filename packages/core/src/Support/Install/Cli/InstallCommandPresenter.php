@@ -8,6 +8,8 @@ use Capell\Core\Actions\Install\BuildInstallSummaryLinesAction;
 use Capell\Core\Actions\Install\DescribeInstallFirstPageStatusAction;
 use Capell\Core\Data\Install\InstallHandoffData;
 use Capell\Core\Data\Install\InstallStoppedStepData;
+use Capell\Core\Exceptions\InstallOutOfMemoryException;
+use Capell\Core\Support\Install\InstallMemory;
 use Capell\Core\Support\Install\InstallRunState;
 use Illuminate\Console\OutputStyle;
 use Illuminate\Console\View\Components\Factory;
@@ -102,7 +104,7 @@ final class InstallCommandPresenter
         }
     }
 
-    public function renderFailure(Throwable $throwable, OutputStyle $output): void
+    public function renderFailure(Throwable $throwable, OutputStyle $output, ?string $resumeCommand = null): void
     {
         $message = trim($throwable->getMessage());
 
@@ -112,6 +114,12 @@ final class InstallCommandPresenter
             ? OutputFormatter::escape($message)
             : OutputFormatter::escape(__('capell-core::install.failure.no_detail', ['exception' => $throwable::class])));
         $stopped = InstallRunState::stoppedStep();
+
+        if ($throwable instanceof InstallOutOfMemoryException || InstallMemory::ranOut($message)) {
+            $output->writeln(OutputFormatter::escape(InstallMemory::advice($resumeCommand ?? $stopped->resumeCommand ?? 'php artisan capell:install')));
+
+            return;
+        }
 
         if ($stopped instanceof InstallStoppedStepData) {
             $output->writeln(OutputFormatter::escape(__('capell-core::install.progress.stopped_at', ['step' => $stopped->label, 'key' => $stopped->key])));

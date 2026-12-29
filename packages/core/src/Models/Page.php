@@ -52,6 +52,7 @@ use Capell\Core\Observers\PageObserver;
 use Capell\Core\Support\Activity\ActivityLogCompat;
 use Capell\Core\Support\Activity\LogOptions;
 use Capell\Core\Support\Activity\LogsActivity;
+use Capell\Core\Support\Media\PagePicture;
 use Capell\Core\Support\PageTree\PageTreeLock;
 use Capell\Core\Support\TableName;
 use Carbon\CarbonImmutable;
@@ -711,8 +712,7 @@ class Page extends Model implements Blueprintable, DraftableContract, EventSourc
     /** @return MorphOne<Media, $this> */
     public function image(): MorphOne
     {
-        return $this->morphOne(Media::class, 'model')
-            ->where('collection_name', MediaCollectionEnum::Image->value);
+        return PagePicture::of($this, Media::class);
     }
 
     /** @return MorphOne<Media, $this> */

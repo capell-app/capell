@@ -13,10 +13,12 @@ use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Theme;
 use Capell\Core\Support\Dates\DisplayDate;
+use Capell\Core\Support\Media\MediaModel;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Throwable;
 
@@ -126,7 +128,7 @@ final class ChangedValue
     /** @param  class-string<Model>  $model */
     private function findRecordName(string $model, int $key): string
     {
-        $record = $this->records($model)->whereKey($key)->first();
+        $record = $model === Media::class ? $this->picture($key) : $this->records($model)->whereKey($key)->first();
 
         foreach (['name', 'title', 'file_name'] as $attribute) {
             $name = $record?->getAttribute($attribute);
@@ -138,6 +140,18 @@ final class ChangedValue
 
         // Deleted since, or of a site this person may not see. The list must not tell which.
         return (string) __('capell-admin::event-sourcing.record_not_available');
+    }
+
+    /** The number of a picture belongs to the library that is in use, which may be that of a package. */
+    private function picture(int $key): ?Model
+    {
+        if (is_a(MediaModel::class(), Media::class, true)) {
+            return $this->records(Media::class)->whereKey($key)->first();
+        }
+
+        $picture = MediaModel::query()->whereKey($key)->first();
+
+        return $picture instanceof Model && Gate::allows('view', $picture) ? $picture : null;
     }
 
     /**

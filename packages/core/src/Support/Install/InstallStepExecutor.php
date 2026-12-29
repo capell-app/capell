@@ -63,8 +63,17 @@ final class InstallStepExecutor
             resolve(ApplicationInstallation::class)->begin();
         }
 
+        $follows = $state->inputData->initialInstallation && $stepKey !== InstallPlan::STEP_PREFLIGHT_CHECKS;
+        if ($follows) {
+            InstallRunState::followOwnWrites();
+        }
+
         config(['app.url' => $state->inputData->siteUrl]);
-        InstallFilamentPanelAction::registerPanelProviders();
+        // A process of its own read bootstrap/providers.php when it started, and with it every panel there is.
+        if (! $state->stepsHaveOwnProcess) {
+            InstallFilamentPanelAction::registerPanelProviders();
+        }
+
         CapellCore::clearExtensionCache();
 
         $stepFailed = false;
@@ -76,7 +85,8 @@ final class InstallStepExecutor
             }
 
             if ($stepKey === InstallPlan::STEP_MARK_CORE_INSTALLED) {
-                InstallRunState::completeInitialInstallation();
+                // Only the install command says how to resume, and only it still builds assets and signs the person in.
+                InstallRunState::completeInitialInstallation(closingWorkFollows: $state->resumeCommand !== null);
                 InstallRunState::clearStoppedStep();
             }
 
@@ -95,6 +105,10 @@ final class InstallStepExecutor
 
             throw $throwable;
         } finally {
+            if ($follows) {
+                InstallRunState::stopFollowingOwnWrites();
+            }
+
             try {
                 CapellCore::clearExtensionCache();
             } catch (Throwable $cleanupFailure) {
@@ -107,6 +121,17 @@ final class InstallStepExecutor
                 }
             }
         }
+    }
+
+    /** A step was cut off with its process: note where, and what it left in the database, for the next run. */
+    public function recordInterruption(string $stepKey, InstallRunState $state): void
+    {
+        // Only what the installer wrote is its own; somebody else may have changed the database meanwhile.
+        if ($state->inputData->initialInstallation && $stepKey !== InstallPlan::STEP_PREFLIGHT_CHECKS && InstallRunState::hasPendingInitialInstallation()) {
+            InstallRunState::checkpointInitialInstallation();
+        }
+
+        $this->rememberStoppedStep($stepKey, $state);
     }
 
     private function rememberStoppedStep(string $stepKey, InstallRunState $state): void
@@ -237,6 +262,15 @@ final class InstallStepExecutor
 
     private function requireExtraPackage(InstallRunState $state, string $packageName): void
     {
+        if ($state->stepsHaveOwnProcess) {
+            // What the package before this one needs in the application, now that it is loaded. The step
+            // after the last download does the same for the last package.
+            $this->prepareRequiredApplicationPatches($state);
+            RequireExtraPackagesAction::run([$packageName], $state->reporter, loadHere: false);
+
+            return;
+        }
+
         RequireExtraPackagesAction::run([$packageName], $state->reporter);
 
         $this->registerComposerDiscoveredProviders();
@@ -303,6 +337,11 @@ final class InstallStepExecutor
         $manifestPath = base_path('bootstrap/cache/packages.php');
         if (! is_file($manifestPath)) {
             return;
+        }
+
+        // Composer has just written the file, and OPcache keeps what a running command read before.
+        if (function_exists('opcache_invalidate')) {
+            @opcache_invalidate($manifestPath, true);
         }
 
         $manifest = require $manifestPath;

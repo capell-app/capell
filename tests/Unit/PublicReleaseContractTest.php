@@ -383,13 +383,25 @@ it('keeps out the Navigation releases that would replace a menu somebody saved',
     }
 });
 
-it('keeps out the Theme Foundation releases that would print the stand-in for the business name', function (string $path): void {
+it('keeps out the Theme Foundation releases that print the stand-in for the business name or show no logo from the library', function (string $path): void {
     $manifest = json_decode(file_get_contents(dirname(__DIR__, 2) . $path), true, 512, JSON_THROW_ON_ERROR);
     $refused = $manifest['conflict']['capell-app/theme-foundation'] ?? '';
 
     expect($refused)->not->toBe('')
-        ->and(Semver::satisfiedBy(['1.0.1', '1.0.65', '1.0.65.1', '1.0.66', '1.1.0'], $refused))->toBe(['1.0.1', '1.0.65', '1.0.65.1']);
+        ->and(Semver::satisfiedBy(['1.0.1', '1.0.65', '1.0.66', '1.0.67', '1.1.0'], $refused))->toBe(['1.0.1', '1.0.65', '1.0.66']);
 })->with(['the package' => '/packages/core/composer.json', 'the full library' => '/composer.json']);
+
+it('keeps out the Livewire releases that let a stranger run code on the site', function (string $path): void {
+    $manifest = json_decode(file_get_contents(dirname(__DIR__, 2) . $path), true, 512, JSON_THROW_ON_ERROR);
+    $refused = $manifest['conflict']['livewire/livewire'] ?? '';
+
+    expect($refused)->not->toBe('')
+        ->and(Semver::satisfiedBy(['3.8.15', '4.0.0', '4.3.1', '4.3.2', '4.4.9', '4.4.13', '4.4.14', '4.5.0'], $refused))->toBe(['4.3.2', '4.4.9', '4.4.13']);
+})->with([
+    'Core, also without the public site' => '/packages/core/composer.json',
+    'the public site' => '/packages/frontend/composer.json',
+    'the full library' => '/composer.json',
+]);
 
 it('keeps Admin and Marketplace from staying behind when Core moves on', function (): void {
     $manifest = json_decode(file_get_contents(dirname(__DIR__, 2) . '/packages/core/composer.json'), true, 512, JSON_THROW_ON_ERROR);

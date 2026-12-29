@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Capell\Marketplace\Actions;
 
 use Capell\Admin\Actions\Notifications\ResolveAdminNotificationRecipientsAction;
+use Capell\Admin\Actions\Notifications\SendToNotificationGroupAction;
 use Capell\Admin\Enums\AdminNotificationGroupEnum;
+use Capell\Admin\Enums\NotificationChannelEnum;
 use Capell\Marketplace\Filament\Pages\MarketplacePackageOperationsPage;
 use Capell\Marketplace\Models\MarketplaceInstallAttempt;
 use Capell\Marketplace\Notifications\MarketplaceInstallOperationFailedNotification;
@@ -16,7 +18,6 @@ use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Schema;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
@@ -30,24 +31,17 @@ final class NotifyMarketplaceInstallOperationFailureAction
     public function handle(MarketplaceInstallAttempt $attempt, ?string $reason = null): void
     {
         $resolvedReason = $reason ?? $attempt->failure_reason ?? (string) __('capell-marketplace::marketplace.operations.notification_unknown_reason');
-        $recipients = ResolveAdminNotificationRecipientsAction::run(AdminNotificationGroupEnum::PackageOperations);
-        $this->sendFilamentNotifications($attempt, $resolvedReason, $recipients);
 
-        if ($recipients->isEmpty()) {
-            return;
-        }
+        $this->sendFilamentNotifications(
+            $attempt,
+            $resolvedReason,
+            ResolveAdminNotificationRecipientsAction::run(AdminNotificationGroupEnum::PackageOperations, NotificationChannelEnum::Capell),
+        );
 
-        try {
-            Notification::send(
-                $recipients,
-                new MarketplaceInstallOperationFailedNotification(
-                    attempt: $attempt,
-                    reason: $resolvedReason,
-                ),
-            );
-        } catch (Throwable $throwable) {
-            report($throwable);
-        }
+        SendToNotificationGroupAction::run(new MarketplaceInstallOperationFailedNotification(
+            attempt: $attempt,
+            reason: $resolvedReason,
+        ));
     }
 
     /**

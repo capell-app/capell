@@ -11,14 +11,18 @@ use Capell\Admin\Filament\Resources\Sites\Pages\EditSite;
 use Capell\Admin\Support\Activity\Readable\ChangedValue;
 use Capell\Admin\Support\Activity\Readable\ReadableChanges;
 use Capell\Core\Models\Language;
+use Capell\Core\Models\Media;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageRevision;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Translation;
 use Capell\Core\Support\Dates\DisplayDate;
+use Capell\Core\Tests\Support\Media\LibraryPicture;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Testing\TestAction;
+use Illuminate\Contracts\Auth\Access\Gate as GateContract;
+use Illuminate\Support\Facades\Gate;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 
@@ -305,4 +309,19 @@ it('does not call it a change when the same categories keep their order under ot
     $readable = resolve(ReadableChanges::class)->from($fields, Page::class);
 
     expect($readable->changes)->toBe([])->and($readable->technical)->toBe([]);
+});
+
+it('names the library picture a version had, only to somebody who may see it', function (): void {
+    LibraryPicture::install();
+    $page = Page::factory()->createOne();
+    Media::factory()->model($page)->createOne(['name' => 'Another picture with this number']);
+    $picture = LibraryPicture::query()->create(['id' => Media::query()->max('id'), 'path' => 'lighthouse.jpg', 'name' => 'Lighthouse']);
+
+    Gate::before(static fn (mixed $user, string $ability, array $arguments): ?bool => ($arguments[0] ?? null) instanceof LibraryPicture ? true : null);
+    expect((new ChangedValue)->text('meta.image_id', $picture->getKey()))->toBe('Lighthouse');
+
+    $this->app->forgetInstance(GateContract::class);
+    Gate::clearResolvedInstances();
+    Gate::before(static fn (mixed $user, string $ability, array $arguments): ?bool => ($arguments[0] ?? null) instanceof LibraryPicture ? false : null);
+    expect((new ChangedValue)->text('meta.image_id', $picture->getKey()))->not->toContain('Lighthouse')->not->toContain('Another picture');
 });

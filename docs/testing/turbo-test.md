@@ -10,7 +10,9 @@ scripts/turbo-test packages/core/src/Support/Media/YouTubeVideoUrl.php
 ```
 
 Run from the checkout root, with PHP 8.4, Python 3 and Composer dependencies
-installed. SQLite runs on the host, without Docker. Tests are matched by class
+installed. SQLite runs on the host, without Docker. PHP starts with the same
+`memory_limit` as in the hosted database runs, because the installer hands that
+limit to the commands it starts. Tests are matched by class
 basename and fully qualified class references across root and package test trees.
 Without a match, the corresponding `tests/Unit`, `tests/Feature` and other suite
 folders are selected. Deleted classes are read from the base revision. The tool

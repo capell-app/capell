@@ -9,11 +9,13 @@ use BezhanSalleh\FilamentShield\Support\Utils;
 use Bkwld\Cloner\ServiceProvider as ClonerServiceProvider;
 use BladeUI\Heroicons\BladeHeroiconsServiceProvider;
 use BladeUI\Icons\BladeIconsServiceProvider;
+use Capell\Core\Contracts\InstallStepRunner;
 use Capell\Core\Data\PackageData;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\Media;
 use Capell\Core\Providers\CapellServiceProvider;
 use Capell\Core\Support\Cache\CapellCacheManager;
+use Capell\Core\Support\Install\InProcessInstallStepRunner;
 use Capell\Core\Support\Migration\MigrationRootRegistry;
 use Capell\Frontend\Support\Cache\PublicRenderDataCacheDependencyRegistry;
 use Capell\Tests\Fixtures\Components\Headers\CustomHeader as FakeCustomHeader;
@@ -108,6 +110,9 @@ abstract class AbstractTestCase extends TestCase
         $this->clearTestbenchConfigCacheFile();
         $this->setUpTestbenchApplication();
         $this->snapshotSkeletonEnvironment();
+
+        // A step in a process of its own would start another application, without this test's fakes and database.
+        app()->bind(InstallStepRunner::class, InProcessInstallStepRunner::class);
 
         // Direct mounts leave back-button cache state alive across Testbench application refreshes.
         Livewire::flushState();

@@ -41,7 +41,7 @@ final class PackageAdminBridge implements AdminBridge
 }
 ```
 
-Register the bridge from the package service provider:
+Register the bridge in the `boot()` method of the package service provider, not in `register()`:
 
 ```php
 CapellAdmin::registerAdminBridge('vendor/package', PackageAdminBridge::class);
