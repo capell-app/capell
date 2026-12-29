@@ -102,7 +102,15 @@ class ListPages extends ListRecords implements HasPageResource, ValidatesDelete
     #[Override]
     public function getWidgetData(): array
     {
-        return [...$this->tableStateForWidgets(), 'resource' => static::getResource()];
+        return [...$this->tableStateForWidgets(), 'resource' => static::getResource(), 'chosenSiteId' => $this->chosenSiteId()];
+    }
+
+    /** The one site this list shows, by its tab or its filter, or null while it shows every site. */
+    public function chosenSiteId(): ?int
+    {
+        $site = is_numeric($this->activeTab) ? $this->activeTab : ($this->getTableFilterState('site_id')['value'] ?? null);
+
+        return is_numeric($site) && (int) $site > 0 ? (int) $site : null;
     }
 
     /**
@@ -252,7 +260,7 @@ class ListPages extends ListRecords implements HasPageResource, ValidatesDelete
     {
         return NewPageAction::make()
             ->pageResource(static::getResource())
-            ->siteIdUsing(fn (): mixed => is_numeric($this->activeTab) ? $this->activeTab : ($this->getTableFilterState('site_id')['value'] ?? null))
+            ->siteIdUsing($this->chosenSiteId(...))
             ->languageIdUsing(fn (): mixed => $this->getTableFilterState('filter')['language_id'] ?? null);
     }
 }

@@ -145,6 +145,32 @@ final class ListKit
     }
 
     /**
+     * The list query for the one site a list is narrowed to, or for every site this person may see. Figures above a
+     * list that shows one site count that site.
+     *
+     * @internal Used by the kit's widgets; not part of the kit's API.
+     *
+     * @param  Builder<Model>  $query
+     * @return Builder<Model>
+     */
+    public static function forSite(Builder $query, ?int $siteId): Builder
+    {
+        return $siteId === null ? $query : $query->where($query->qualifyColumn('site_id'), $siteId);
+    }
+
+    /**
+     * The filter state that keeps a tile's list on the chosen site.
+     *
+     * @internal Used by the kit's widgets; not part of the kit's API.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    public static function siteFilter(?int $siteId): array
+    {
+        return $siteId === null ? [] : ['site_id' => ['value' => (string) $siteId]];
+    }
+
+    /**
      * The cache key for one result over a list query: the actor's site scope is part of the
      * SQL, so actors with the same scope share it.
      *
