@@ -8,6 +8,7 @@ use Capell\Admin\Actions\Auth\IssueAdminLoginLinkAction;
 use Capell\Admin\Enums\AdminLoginLinkRefusal;
 use Capell\Admin\Support\Auth\AdminLoginLinks;
 use Capell\Core\Actions\Install\GrantInstallUserAdminAccessAction;
+use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Support\Install\NullProgressReporter;
 use Filament\Models\Contracts\FilamentUser;
 use Illuminate\Auth\EloquentUserProvider;
@@ -47,6 +48,14 @@ final class UserAccessCommand extends Command
 
         if (filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
             $this->components->error((string) __('capell-admin::login_links.command.invalid_email', ['email' => $email]));
+
+            return self::FAILURE;
+        }
+
+        // A panel the application already had keeps its own sign-in, so it has no page that a link could open.
+        // Checked before anything is created: an account made here would have no way in.
+        if (InstallMode::isEmbedded()) {
+            $this->components->error((string) __('capell-admin::login_links.command.own_sign_in'));
 
             return self::FAILURE;
         }
