@@ -1,0 +1,60 @@
+<?php
+
+declare(strict_types=1);
+
+return [
+    'heading' => 'Slow pages',
+    'description' => 'Pages that took longer than :visitor s for visitors, or :admin s in the admin, in the last 7 days. Copies that Cloudflare or stored files answer are not counted, because they never reach the site.',
+    'found' => ':count page was slow in the last 7 days. The slowest: :page, :seconds s.|:count pages were slow in the last 7 days. The slowest: :page, :seconds s.',
+    'found_remediation' => 'The list below says what probably makes each one slow and what to do.',
+    'show' => 'See the slow pages',
+    'more' => 'The :shown slowest of :count are shown.',
+    'open' => 'Open page',
+    'mended' => 'Mended',
+    'mended_label' => 'Mended: hide :page until it is slow again',
+    'mended_done' => ':page is hidden until it is slow again.',
+    'for_developers' => 'Details for developers',
+    'summary' => 'Took :usual s, once in the last 7 days.|Usually takes :usual s, :worst s at worst. Slow :count times in the last 7 days.',
+    'list_of' => 'The list of :many',
+    'create_of' => 'Adding: :one',
+    'edit_of' => 'Editing: :one',
+    'update_of' => 'Saving or another action on “:page”',
+    'component' => 'A part of a page that updates itself (:name)',
+    'not_found' => 'Addresses that do not exist',
+    'without_page' => 'Answers without a page, such as sending visitors on to another address',
+    'causes' => [
+        'repeated_query' => 'It asks the database :queries questions, :repeats of them the same.',
+        'database' => 'The database takes :database s of the :usual s, for :queries questions.',
+        'many_queries' => 'It asks the database :queries questions.',
+        'building' => 'The database is quick. Putting the page together takes the time.',
+    ],
+    'not_stored' => [
+        'sets_cookie' => 'This page is never stored because its answer sets a cookie, so it is built again for every visit.',
+        'marked_private' => 'This page is never stored because it is marked as private, so it is built again for every visit.',
+        'signed_in' => 'The last slow visit could not use a stored copy because somebody was signed in.',
+        'question' => 'The last slow visit could not use a stored copy because a search, a filter or a page number was in the address.',
+    ],
+    'advice' => [
+        'repeated_query' => 'Ask your developer to ask that question once and keep the answer while the page is built.',
+        'database' => 'Ask your developer to look at the database questions of this page. An index is often missing.',
+        'many_queries' => 'Ask your developer to load what this page needs with fewer questions.',
+        'building' => 'Ask your developer what this page does before it answers, such as calling another service.',
+        'sets_cookie' => 'Ask your developer whether this page needs the cookie. Without it a copy can be stored.',
+        'marked_private' => 'Ask your developer whether this page differs for each visitor. If not, a copy can be stored.',
+    ],
+    'details' => [
+        'route' => 'Name',
+        'address' => 'Address',
+        'database' => 'Database',
+        'database_share' => ':database s of :usual s, :queries queries',
+        'repeated' => 'Most repeated query',
+        'memory' => 'Memory at worst',
+    ],
+    'mail' => [
+        'subject' => ':count slow page on :site|:count slow pages on :site',
+        'intro' => 'This page is slow, or slower than before:|These pages are slow, or slower than before:',
+        'more' => 'There is :count more in Site health.|There are :count more in Site health.',
+        'button' => 'Open Site health',
+        'footer' => 'You get this message at most once a week. You can switch it off in your user account, under Notification preferences.',
+    ],
+];

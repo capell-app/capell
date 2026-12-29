@@ -80,6 +80,8 @@
                 :generated-at="now()"
             />
 
+            @include('capell-admin::filament.pages.site-health.slow-pages')
+
             <x-filament::section
                 class="mt-6"
                 data-site-health-quiet

@@ -83,6 +83,14 @@ return [
         // can tell when no worker is taking jobs from them. Each entry is a queue on the default connection
         // (default) or a connection and queue (redis:marketplace). Empty monitors the default connection's queue.
         'queues' => array_values(array_filter(array_map(trim(...), explode(',', (string) env('CAPELL_HEALTH_QUEUES', ''))))),
+        // Counts every page and admin screen that PHP takes too long to answer, once the answer has gone.
+        // Site health lists them, the doctor names the slowest and a weekly email reports new ones.
+        'slow_pages' => [
+            'enabled' => (bool) env('CAPELL_HEALTH_SLOW_PAGES_ENABLED', true),
+            // Milliseconds from which a page for visitors, or a screen of the admin, counts as slow.
+            'visitor_limit_ms' => (int) env('CAPELL_HEALTH_SLOW_PAGES_VISITOR_LIMIT_MS', 1000),
+            'admin_limit_ms' => (int) env('CAPELL_HEALTH_SLOW_PAGES_ADMIN_LIMIT_MS', 2000),
+        ],
         // Samples this server once a minute and warns when load, memory, swap or the
         // scheduler's own CPU use stays high. Notifications are off until switched on.
         'host' => [

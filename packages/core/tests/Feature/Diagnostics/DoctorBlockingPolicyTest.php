@@ -19,6 +19,7 @@ use Capell\Core\Support\Diagnostics\Checks\PageTreeCheck;
 use Capell\Core\Support\Diagnostics\Checks\QueueWorkerCheck;
 use Capell\Core\Support\Diagnostics\Checks\RuntimeToolingCheck;
 use Capell\Core\Support\Diagnostics\Checks\SharedCacheStoreCheck;
+use Capell\Core\Support\Diagnostics\Checks\SlowPagesCheck;
 use Capell\Core\Support\Diagnostics\Checks\UploadLimitCheck;
 
 /**
@@ -39,6 +40,7 @@ function deliberatelyNonBlockingDoctorChecks(): array
         HostingPlatformCheck::class => ['severity' => DoctorCheckSeverity::Warning, 'reason' => 'Hosting hazards stop background work, not page rendering, and must never block a deploy.'],
         QueueWorkerCheck::class => ['severity' => DoctorCheckSeverity::Warning, 'reason' => 'A stopped queue worker delays background work, not page rendering, and must never block a deploy.'],
         HostLoadCheck::class => ['severity' => DoctorCheckSeverity::Warning, 'reason' => 'A busy server still serves pages; sustained load is advice for the operator and must never block a deploy.'],
+        SlowPagesCheck::class => ['severity' => DoctorCheckSeverity::Warning, 'reason' => 'A slow page is still answered; the list is advice and must never block a deploy.'],
         UploadLimitCheck::class => ['severity' => DoctorCheckSeverity::Warning, 'reason' => 'A site with a small upload limit works; large photos are refused with the reason.'],
         CommandMemoryCheck::class => ['severity' => DoctorCheckSeverity::Warning, 'reason' => 'The website has a memory limit of its own, and a site with few extensions runs its commands in less.'],
         PageTreeCheck::class => ['severity' => DoctorCheckSeverity::Warning, 'reason' => 'Pages in the wrong place still open at their addresses, and no page is deleted or changed by its place; the repair is one command.'],

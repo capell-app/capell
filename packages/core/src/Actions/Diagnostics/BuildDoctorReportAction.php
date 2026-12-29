@@ -37,6 +37,7 @@ use Capell\Core\Support\Diagnostics\Checks\RuntimeToolingCheck;
 use Capell\Core\Support\Diagnostics\Checks\SecurityPostureCheck;
 use Capell\Core\Support\Diagnostics\Checks\SeedDataCheck;
 use Capell\Core\Support\Diagnostics\Checks\SharedCacheStoreCheck;
+use Capell\Core\Support\Diagnostics\Checks\SlowPagesCheck;
 use Capell\Core\Support\Diagnostics\Checks\StorageDisksWritableCheck;
 use Capell\Core\Support\Diagnostics\Checks\UploadLimitCheck;
 use Capell\Core\Support\Diagnostics\Checks\ViteInputsCheck;
@@ -82,6 +83,7 @@ final class BuildDoctorReportAction
         HostingPlatformCheck::class,
         QueueWorkerCheck::class,
         HostLoadCheck::class,
+        SlowPagesCheck::class,
         UploadLimitCheck::class,
         CommandMemoryCheck::class,
     ];

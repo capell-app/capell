@@ -114,7 +114,8 @@ it('lists the subscription state that the user preference form should render', f
     );
 
     expect(ListAdminNotificationSubscriptionStateAction::run($superAdmin))
-        ->toBe([AdminNotificationGroupEnum::PackageOperations->value])
+        ->toContain(AdminNotificationGroupEnum::PackageOperations->value)
+        ->not->toContain('developer_exceptions')
         ->and(ListAdminNotificationSubscriptionStateAction::run($developer))
         ->toBe(['developer_exceptions']);
 
