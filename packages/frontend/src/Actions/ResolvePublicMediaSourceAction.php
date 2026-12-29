@@ -57,7 +57,8 @@ final class ResolvePublicMediaSourceAction
     private function kind(MediaContract $media, string $mimeType, ?string $mediaType): PublicMediaKind
     {
         return match (true) {
-            in_array($mimeType, ['video/youtube', 'video/vimeo'], true) => PublicMediaKind::ProviderFilm,
+            in_array($mimeType, ['video/youtube', 'video/vimeo'], true),
+            $media instanceof Media && ExternalVideoUrl::service($media->externalVideo()) instanceof ExternalVideoProvider => PublicMediaKind::ProviderFilm,
             // A drawing that starts with a comment or a blank line is stored as plain text.
             str_starts_with($mimeType, 'image/') || $this->isDrawing($media, $mimeType) => PublicMediaKind::Picture,
             str_starts_with($mimeType, 'video/'), $mediaType === 'video' => PublicMediaKind::Film,
@@ -82,10 +83,9 @@ final class ResolvePublicMediaSourceAction
         $stored = $media instanceof Media ? $media->externalVideo() : null;
         $video = $stored instanceof ExternalVideoData ? ExternalVideoUrl::canonical($stored) : null;
 
-        return $video instanceof ExternalVideoData
-            && ExternalVideoProvider::fromStored($video->provider)?->isStreamingService() === true
-                ? $video->embedUrl
-                : '';
+        return $video instanceof ExternalVideoData && ExternalVideoUrl::service($video) instanceof ExternalVideoProvider
+            ? $video->embedUrl
+            : '';
     }
 
     /** The picture chosen for this place, else the video's own; both are on this site's storage. */

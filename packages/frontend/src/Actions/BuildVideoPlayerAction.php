@@ -46,6 +46,8 @@ final class BuildVideoPlayerAction
         $provider = $source->kind === PublicMediaKind::ProviderFilm
             ? (ExternalVideoProvider::fromStored($link?->provider) ?? ExternalVideoProvider::File)
             : ExternalVideoProvider::File;
+        // The service behind the film, also where the link leads straight to a file on its servers.
+        $service = ExternalVideoUrl::service($link);
         $words = $media->videoWords($language);
         [$transcript, $transcriptLanguage] = $this->transcript($media, $words, $language);
 
@@ -54,13 +56,14 @@ final class BuildVideoPlayerAction
             url: $source->url,
             watchUrl: $link instanceof ExternalVideoData ? $this->watchUrl($provider, $link, $source->url) : $source->url,
             title: $title ?? $words->title ?? $media->getName(),
-            serviceName: $provider->serviceName(),
+            serviceName: $service?->serviceName() ?? '',
             mimeType: $source->mimeType,
             poster: $source->poster,
             // A service shows its own captions; ours belong to a file.
             tracks: $provider === ExternalVideoProvider::File ? $this->tracks($media, $language) : [],
             transcript: $transcript,
             transcriptLanguage: $transcriptLanguage,
+            consentPurpose: $service?->value,
         );
     }
 

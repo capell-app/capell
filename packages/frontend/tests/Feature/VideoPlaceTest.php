@@ -120,7 +120,25 @@ it('asks nothing of YouTube or Vimeo in the page itself', function (string $link
 })->with([
     'YouTube' => ['https://youtu.be/FgalLC99jzY', 'YouTube'],
     'Vimeo' => ['https://vimeo.com/76979871', 'Vimeo'],
+    "a film file on Vimeo's own servers" => ['https://player.vimeo.com/external/76979871.hd.mp4?s=0a1b2c3d', 'Vimeo'],
 ]);
+
+it("asks nothing of Vimeo in the older media components for a film file on Vimeo's own servers", function (string $markup): void {
+    $video = placedVideo($this->site, 'https://player.vimeo.com/external/76979871.hd.mp4?s=0a1b2c3d', 'Fresh bread', withPoster: false);
+    $page = domXPath('<main>' . Blade::render($markup, ['media' => $video]) . '</main>');
+
+    foreach (domNodes($page, '//iframe/@src | //img/@src | //video/@src | //source/@src') as $address) {
+        expect((string) $address->nodeValue)->not->toContain('vimeo');
+    }
+
+    expect(domCount($page, '//a[@data-film-play]'))->toBe(1);
+})->with(['<x-capell::media :media="$media" />', '<x-capell::media.video :media="$media" />']);
+
+it("does not let a film file on Vimeo's own servers stand in for another", function (): void {
+    standardVideoIs($this->site, placedVideo($this->site, 'https://player.vimeo.com/external/76979871.hd.mp4?s=0a1b2c3d', 'Fresh bread'));
+
+    expect(BuildVideoPlaceAction::run(null, $this->site->refresh())->isEmpty())->toBeTrue();
+});
 
 it('shows the standard video where none was chosen or the chosen one was deleted', function (bool $wasChosen): void {
     standardVideoIs($this->site, placedVideo($this->site, 'https://films.example.test/morning.mp4', 'A morning in the shop'));
@@ -234,6 +252,7 @@ function placesForTheBrowser(Site $site): array
     $still = placedVideo($site, 'https://films.example.test/still.webm', 'Without a picture', withPoster: false);
     $youTube = placedVideo($site, 'https://youtu.be/FgalLC99jzY', 'How to keep bread fresh for four days', ['en' => ['transcript' => 'Keep it in paper.']]);
     $vimeo = placedVideo($site, 'https://vimeo.com/76979871', 'A film on Vimeo');
+    $vimeoFile = placedVideo($site, 'https://player.vimeo.com/external/76979871.hd.webm?s=0a1b2c3d', 'A film file on Vimeo', withPoster: false);
     $morning = placedVideo($site, 'https://films.example.test/morning.webm', 'A morning in the shop', ['en' => ['captions' => captionsSaying('Come in')]]);
     $withoutStandard = [
         'nothing' => BuildVideoPlaceAction::run(null, $site, title: 'Our bread', linkUrl: '/videos'),
@@ -241,6 +260,7 @@ function placesForTheBrowser(Site $site): array
         'still' => BuildVideoPlaceAction::run($still, $site),
         'youtube' => BuildVideoPlaceAction::run($youTube, $site),
         'vimeo' => BuildVideoPlaceAction::run($vimeo, $site),
+        'vimeo-file' => BuildVideoPlaceAction::run($vimeoFile, $site),
         'youtube-in-place' => BuildVideoPlaceAction::run($youTube, $site, opensWindow: false),
         'file-in-place' => BuildVideoPlaceAction::run($film, $site, opensWindow: false),
     ];

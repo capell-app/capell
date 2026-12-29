@@ -14,6 +14,9 @@
         href="{{ $player->watchUrl }}"
         data-film-play
         data-film-provider="{{ $player->provider }}"
+        @if ($player->consentPurpose !== null && $player->consentPurpose !== $player->provider)
+            data-film-purpose="{{ $player->consentPurpose }}"
+        @endif
         data-film-source="{{ $player->url }}"
         data-film-title="{{ $player->title }}"
         @if ($player->mimeType !== null)

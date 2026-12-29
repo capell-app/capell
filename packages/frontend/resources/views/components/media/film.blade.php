@@ -84,6 +84,8 @@
                     <div
                         class="capell-film-panel capell-film-ask"
                         data-film-panel
+                        role="group"
+                        aria-label="{{ __('capell-frontend::video.plays_from_service', $service) }}"
                     >
                         @if ($video->poster !== null)
                             <img

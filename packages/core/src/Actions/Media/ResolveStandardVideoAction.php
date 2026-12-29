@@ -32,9 +32,13 @@ final class ResolveStandardVideoAction
 
         $link = $media->externalVideo();
 
-        return $link instanceof ExternalVideoData
-            ? ExternalVideoProvider::fromStored(ExternalVideoUrl::canonical($link)?->provider) === ExternalVideoProvider::File
-            : $media->isFileBacked();
+        if (! $link instanceof ExternalVideoData) {
+            return $media->isFileBacked();
+        }
+
+        $video = ExternalVideoUrl::canonical($link);
+
+        return $video instanceof ExternalVideoData && ! ExternalVideoUrl::service($video) instanceof ExternalVideoProvider;
     }
 
     public function handle(Site $site, ?Language $language = null): ?Media

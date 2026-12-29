@@ -12,7 +12,7 @@ final class VideoPlayerData extends Data implements PublicRenderData
 {
     /** @param list<VideoTrackData> $tracks */
     public function __construct(
-        /** `file`, `youtube` or `vimeo`. The last two are also the names of the consent purposes. */
+        /** The player that shows it: `file`, `youtube` or `vimeo`. */
         public readonly string $provider,
         /** The file, or the address of the service's player. */
         public readonly string $url,
@@ -28,6 +28,8 @@ final class VideoPlayerData extends Data implements PublicRenderData
         public readonly ?string $transcript = null,
         /** The language of the transcript when it is not the page's own. */
         public readonly ?string $transcriptLanguage = null,
+        /** `youtube` or `vimeo` when a visitor is asked before it loads. */
+        public readonly ?string $consentPurpose = null,
     ) {}
 
     public function playsFromService(): bool

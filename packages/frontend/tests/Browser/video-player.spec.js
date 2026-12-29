@@ -83,6 +83,10 @@ const open = async (
         if (/youtu|ytimg|vimeo|google/.test(url.hostname)) {
             asked.push(url.href)
 
+            if (url.pathname.endsWith('.webm')) {
+                return route.fulfill({ contentType: 'video/webm', body: film })
+            }
+
             return route.fulfill({
                 contentType: 'text/html',
                 body: servicePlayer(service),
@@ -215,6 +219,27 @@ for (const [width, height] of [
                 await expect.poll(() => asked.length).toBeGreaterThan(0)
             })
         }
+
+        test("a film file on Vimeo's own servers: play asks first, and says why", async ({
+            page,
+        }) => {
+            const asked = await open(page, 'vimeo-file', {
+                consent: 'unanswered',
+            })
+            await page.waitForTimeout(300)
+            await card(page).click()
+            const allow = page.locator('[data-film-allow]')
+            await expect(allow).toBeFocused()
+            // Focus lands on the button, so a screen reader hears the reason from the group around it.
+            await expect(
+                page.getByRole('group', { name: /set cookies/ }),
+            ).toBeVisible()
+            expect(asked).toEqual([])
+
+            await allow.click()
+            await playing(page)
+            expect(asked.length).toBeGreaterThan(0)
+        })
 
         test('the visitor said no: the standard video with both ways out', async ({
             page,

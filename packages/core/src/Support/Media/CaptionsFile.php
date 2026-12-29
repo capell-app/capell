@@ -20,8 +20,8 @@ final class CaptionsFile
 
     private const string TIME = '(?:(\d{1,3}):)?([0-5]?\d):([0-5]\d)[.,](\d{3})';
 
-    /** Marks that caption editors write and that carry no address, script or style. */
-    private const string PLAIN_MARK = '~</?(?:i|b|u|ruby|rt|c(?:\.[\w.-]+)?|v(?:\.[\w.-]+)?(?:\s+[^<>"\'=]*)?|lang(?:\s+[A-Za-z0-9-]+)?|font(?:\s+color\s*=\s*"?#?\w+"?)?)\s*>|<\d{1,3}(?::\d{2}){1,2}\.\d{3}>|\{\\\\an?\d{1,2}\}~i';
+    /** Marks that caption editors write and that carry no address, script or style. Runs of spaces are read once, so a long line stays quick. */
+    private const string PLAIN_MARK = '~</?(?:i|b|u|ruby|rt|c(?:\.[\w.-]+)?|v(?:\.[\w.-]+)?(?:\s++[^<>"\'=]*+)?|lang(?:\s+[A-Za-z0-9-]+)?|font(?:\s+color\s*=\s*"?#?\w+"?)?)\s*+>|<\d{1,3}(?::\d{2}){1,2}\.\d{3}>|\{\\\\an?\d{1,2}\}~i';
 
     /**
      * @throws CaptionsFileRefusedException
@@ -59,7 +59,7 @@ final class CaptionsFile
 
         // Markup outside the captions is thrown away with the rest, but a file that carries a script is not a captions file.
         foreach ($lines as $index => $line) {
-            throw_if(preg_match('~<\s*/?\s*(?:script|iframe|object|embed|svg|html|img|link|meta|style)\b~i', $line) === 1, CaptionsFileRefusedException::unsafe($index + 1));
+            throw_if(preg_match('~<\s*+/?\s*+(?:script|iframe|object|embed|svg|html|img|link|meta|style)\b~i', $line) === 1, CaptionsFileRefusedException::unsafe($index + 1));
         }
 
         return new VideoCaptionsData(

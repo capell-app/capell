@@ -56,6 +56,10 @@
         return hasChoices() ? 'ask' : 'press'
     }
 
+    // Whose servers the film comes from. A file on a service's own servers is asked about too.
+    const purposeOf = (card) =>
+        card?.dataset.filmPurpose ?? card?.dataset.filmProvider ?? 'file'
+
     // --- One film ----------------------------------------------------------------------------
 
     const webAddress = (value) => {
@@ -543,8 +547,7 @@
         // Read once: while the film plays in its place, its card is not on the page.
         const service =
             startsWith === 'video'
-                ? (show.querySelector('[data-film-play]')?.dataset
-                      .filmProvider ?? 'file')
+                ? purposeOf(show.querySelector('[data-film-play]'))
                 : 'file'
 
         const stop = () => {
@@ -683,7 +686,7 @@
         }
 
         const press = (card) => {
-            const name = card.dataset.filmProvider
+            const name = purposeOf(card)
             const answer = permission(name)
             if (answer === 'ask') return ask()
             if (answer === 'no') return update()

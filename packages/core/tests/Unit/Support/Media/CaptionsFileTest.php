@@ -50,6 +50,23 @@ it('refuses a captions file with code in it', function (string $contents): void 
     'too much' => ["WEBVTT\n\n00:01.000 --> 00:03.000\n" . str_repeat('Bread ', 300_000)],
 ]);
 
+it('answers soon for a line made of spaces', function (): void {
+    $started = hrtime(true);
+
+    try {
+        CaptionsFile::read('bread.vtt', "WEBVTT\n\n00:01.000 --> 00:03.000\nBread\n<" . str_repeat(' ', 200_000) . "\n");
+    } catch (CaptionsFileRefusedException) {
+        // Refusing the file is as good as reading it; keeping somebody waiting is not.
+    }
+
+    expect((hrtime(true) - $started) / 1e9)->toBeLessThan(2.0);
+});
+
+it('refuses a line it cannot read rather than leaving it out', function (): void {
+    expect(fn (): VideoCaptionsData => CaptionsFile::read('bread.vtt', "WEBVTT\n\n00:01.000 --> 00:03.000\n<v " . str_repeat(' ', 2_000) . "Bread\n\n00:03.000 --> 00:04.000\nRolls\n"))
+        ->toThrow(CaptionsFileRefusedException::class);
+});
+
 it('shows signs that look like code as the signs they are', function (): void {
     $captions = CaptionsFile::read('code.vtt', "WEBVTT\n\n00:01.000 --> 00:03.000\nWrite &lt;script&gt; here, 2 < 3\n");
 
