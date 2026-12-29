@@ -6,6 +6,7 @@ use Capell\Core\Contracts\ProgressReporter;
 use Capell\Core\Data\InstallInputData;
 use Capell\Core\Data\NewUserData;
 use Capell\Core\Exceptions\InstallOutOfMemoryException;
+use Capell\Core\Exceptions\InstallStepCutOffException;
 use Capell\Core\Exceptions\InstallStepFailedException;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Install\FreshProcessInstallStepRunner;
@@ -155,6 +156,14 @@ it('does not take a step that ended without a word for a finished one', function
         ->run('clear-caches', new InstallRunState(stepInput(), rememberingReporter()), [], []))
         ->toThrow(RuntimeException::class);
 });
+
+it('notes where the installation stopped when the system stops a step', function (): void {
+    $run = fn (): array => stepRunner(standInForStepProcess('posix_kill(getmypid(), 9);'))
+        ->run('clear-caches', new InstallRunState(stepInput(), rememberingReporter()), [['key' => 'clear-caches', 'label' => 'Clear caches']], []);
+
+    expect($run)->toThrow(InstallStepCutOffException::class, 'Clear caches')
+        ->and(InstallRunState::stoppedStep()?->key)->toBe('clear-caches');
+})->skip(! function_exists('posix_kill'), 'This PHP cannot send signals.');
 
 it('offers a command that repeats the installation with more memory', function (): void {
     $command = InstallMemory::command("php artisan capell:install '--site-type=blog'");
