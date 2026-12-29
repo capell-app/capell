@@ -115,6 +115,9 @@ final class SiteAccessQueryAllowList
                 'firstRunChecklistHidden|$actor->newQuery()->whereKey($actor->getKey())->value(self::COLUMN)',
                 'merge|$actor->newQuery()->whereKey($actor->getKey())',
             ],
+            // Whether somebody looks after every site shows only against all the sites there are, the ones they may not see
+            // included. Only the keys are read, each site is then asked about for that person, and the answer is yes or no.
+            'packages/admin/src/Support/Permissions/InstallationRights.php' => ['countFor|' . Site::class . "::query()->get(['id'])"],
             // Existence only, to tell a deleted site from a site the owner may not import into; the
             // permission check then runs in that site's permission scope.
             'packages/admin/src/Actions/Transfers/EnsureImportOwnerAdmittedAction.php' => ['handle|' . Site::class . '::query()->whereKey((int) $siteId)->exists()'],

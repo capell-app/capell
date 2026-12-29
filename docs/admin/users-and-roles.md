@@ -142,6 +142,8 @@ You can also open a user and choose **Give site access** to add roles on any sit
 
 The same person can hold a different role on each site, or none.
 
+Two permissions count only for somebody who has them on every site, or for a super admin: managing extensions and running upgrades. Both change the whole installation. The role screen says so beside them.
+
 ## Change what someone can do, or take them off a site
 
 Open the person from the **Users** list. **What they can do** says it in words, such as "Editor on all 3 sites", and lists each site with their role there. You only see sites you work on yourself.

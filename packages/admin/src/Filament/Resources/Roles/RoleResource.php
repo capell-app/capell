@@ -13,6 +13,7 @@ use Capell\Admin\Filament\Resources\Roles\Pages\EditRole;
 use Capell\Admin\Filament\Resources\Roles\Pages\ListRoles;
 use Capell\Admin\Filament\Resources\Roles\Pages\ViewRole;
 use Capell\Admin\Filament\Resources\Roles\Schemas\RolePermissionPresetsSchema;
+use Capell\Admin\Support\Permissions\InstallationRights;
 use Capell\Admin\Support\Roles\HeldPermissionNames;
 use Capell\Admin\Support\Shield\RolePermissionCeiling;
 use Capell\Admin\Support\Users\HiddenRoles;
@@ -27,6 +28,7 @@ use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Facades\Filament;
+use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
@@ -247,6 +249,26 @@ class RoleResource extends ShieldRoleResource
         ])
             ->hidden(fn (?Model $record): bool => self::isDefaultRole($record))
             ->columnSpanFull();
+    }
+
+    /**
+     * Says beside a permission that acts on the whole installation for whom it counts.
+     *
+     * @param  array<string, string>  $options
+     * @param  array<string, int|string|null>|int|string|null  $columns
+     * @param  array<string, int|string|null>|int|string|null  $columnSpan
+     */
+    #[Override]
+    public static function getCheckboxListFormComponent(string $name, array $options, bool $searchable = true, array|int|string|null $columns = null, array|int|string|null $columnSpan = null): Component
+    {
+        $list = parent::getCheckboxListFormComponent($name, $options, $searchable, $columns, $columnSpan);
+
+        throw_unless($list instanceof CheckboxList, RuntimeException::class);
+
+        return $list->descriptions(array_fill_keys(
+            array_intersect(InstallationRights::names(), array_keys($options)),
+            (string) __('capell-admin::site_permissions.every_site_only'),
+        ));
     }
 
     /**
