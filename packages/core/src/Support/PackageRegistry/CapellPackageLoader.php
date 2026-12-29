@@ -65,7 +65,7 @@ final class CapellPackageLoader
     public function refreshPackage(PackageData $package, bool $replayBootedCallbacks = true): void
     {
         $this->app->make(InstalledRuntimeLifecycle::class)->duringProviderRegistration(function () use ($package, $replayBootedCallbacks): void {
-            new RegisterProviderCommandsInCurrentProcessAction()->handle(function () use ($package, $replayBootedCallbacks): void {
+            RegisterProviderCommandsInCurrentProcessAction::run(function () use ($package, $replayBootedCallbacks): void {
                 $this->registerPackageProviders($package, $replayBootedCallbacks);
             });
         }, $package->name);
@@ -110,7 +110,7 @@ final class CapellPackageLoader
                         $this->selectedProviderBuckets($manifest, $provider, $runtimeProvidersSelected),
                     );
 
-                    $this->receipts->withContexts($contexts, fn (): mixed => new RegisterProviderCommandsInCurrentProcessAction()->handle(
+                    $this->receipts->withContexts($contexts, fn (): mixed => RegisterProviderCommandsInCurrentProcessAction::run(
                         fn (): mixed => $this->app->register($provider),
                     ));
                     $loadedProviders[] = $provider;

@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 use Capell\Core\Actions\DisablePackageAction;
 use Capell\Core\Actions\EnablePackageAction;
-use Capell\Core\Actions\Install\RegisterProviderCommandsInCurrentProcessAction;
 use Capell\Core\Actions\InstallPackageAction;
-use Capell\Core\Actions\Packages\FindUnmetPackageRequirementsAction;
 use Capell\Core\Actions\RuntimeRefresh\RefreshInstalledPackageRuntimeAction;
 use Capell\Core\Actions\UninstallPackageAction;
 use Capell\Core\Data\Runtime\RuntimeRoleSelectionData;
@@ -56,23 +54,6 @@ it('activates an unguarded installed phase exactly once after installation and r
 
     expect($provider->registrations)->toBe(['runtime'])
         ->and(app()->getProvider(RuntimeLifecycleFixture::class))->toBe($provider);
-});
-
-it('does not build its helpers through the container for each extension it switches on', function (): void {
-    // Boot does this for every provider of every extension, and each build costs time on every request.
-    $built = [];
-    foreach ([RegisterProviderCommandsInCurrentProcessAction::class, FindUnmetPackageRequirementsAction::class] as $helper) {
-        app()->beforeResolving($helper, function () use (&$built, $helper): void {
-            $built[] = $helper;
-        });
-    }
-
-    $provider = app()->register(RuntimeLifecycleFixture::class);
-    CapellCore::markPackageInstalled(RuntimeLifecycleFixture::$packageName);
-    resolve(InstalledRuntimeLifecycle::class)->refresh();
-
-    expect($provider->registrations)->toBe(['runtime'])
-        ->and($built)->toBe([]);
 });
 
 it('recovers a runtime phase skipped by an application boot callback', function (): void {

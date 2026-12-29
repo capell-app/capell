@@ -366,7 +366,7 @@ final class InstalledRuntimeLifecycle
         }
 
         $data = CapellCore::getPackage($package);
-        $unmet = new FindUnmetPackageRequirementsAction()->handle($data);
+        $unmet = FindUnmetPackageRequirementsAction::run($data);
         if ($unmet !== []) {
             foreach ($unmet as $requirement) {
                 $this->recordRequirementSkip($requirement->package, $requirement->requirement);
@@ -453,7 +453,7 @@ final class InstalledRuntimeLifecycle
                         ? ExtensionContributionReceiptContext::foundation($package, $registration['bucket'], $provider)
                         : ExtensionContributionReceiptContext::forPackage($package, $registration['bucket'], $provider);
                     $receipts->withContexts([$context], static function () use ($router, $registration): void {
-                        new RegisterProviderCommandsInCurrentProcessAction()->handle(function () use ($router, $registration): void {
+                        RegisterProviderCommandsInCurrentProcessAction::run(function () use ($router, $registration): void {
                             RouteGroupIsolation::run($router, $registration['activate']);
                         });
                     });
