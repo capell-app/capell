@@ -43,6 +43,10 @@ describe('RenderContentAction', function (): void {
         expect(RenderContentAction::run($stored, ContentStructure::Html))->not->toContain('instance_id')->not->toContain('"type"');
     });
 
+    it('prints nothing for a page whose blocks were all taken away before it was switched to HTML', function (): void {
+        expect(RenderContentAction::run('[]', ContentStructure::Html))->toBe('');
+    });
+
     it('leaves text that only looks like a list alone', function (): void {
         expect(RenderContentAction::run('[{"name": "an example in a manual"}]', ContentStructure::Html))->toContain('an example in a manual');
     });

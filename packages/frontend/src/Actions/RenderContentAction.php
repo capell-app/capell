@@ -30,7 +30,7 @@ class RenderContentAction
             return $content;
         }
 
-        $blocks = is_string($content) && str_starts_with(ltrim($content), '[{') ? json_decode($content, true) : null;
+        $blocks = is_string($content) && preg_match('/^\s*\[\s*[{\]]/', $content) === 1 ? json_decode($content, true) : null;
 
         return is_array($blocks) && array_all($blocks, static fn (mixed $block): bool => is_array($block) && is_string($block['type'] ?? null)) ? $blocks : null;
     }

@@ -55,20 +55,33 @@ it('extracts selected resource groups and loading overrides from page widget met
     ]);
     $page->unsetRelation('translation');
 
-    $usages = BuildSelectedFrontendWidgetResourceUsagesAction::run(new FrontendRenderContextData(
+    $context = new FrontendRenderContextData(
         page: $page,
         site: $site,
         language: $language,
         layout: $layout,
         theme: Theme::factory()->createOne(),
         runtimeManifest: FrontendRuntimeManifestData::forRenderingStrategy(RenderingStrategyEnum::BladeOnly),
-    ));
+    );
+    $usages = BuildSelectedFrontendWidgetResourceUsagesAction::run($context);
 
     expect($usages)->toHaveCount(1)
         ->and($usages[0]['widgetKey'])->toBe('gallery')
         ->and($usages[0]['resourceGroup'])->toBe('package.gallery')
         ->and($usages[0]['publicId'])->toStartWith('resource-')
         ->and($usages[0]['loadingStrategy'])->toBe(PresentationLoadingStrategy::Idle->value);
+
+    // "Edit as HTML" leaves the blocks stored, and drawn for visitors, until somebody saves.
+    $page->forceFill(['content_structure_override' => ContentStructure::Html->value])->save();
+
+    expect(BuildSelectedFrontendWidgetResourceUsagesAction::run(new FrontendRenderContextData(
+        page: Page::query()->findOrFail($page->getKey()),
+        site: $site,
+        language: $language,
+        layout: $layout,
+        theme: $context->theme,
+        runtimeManifest: $context->runtimeManifest,
+    )))->toEqual($usages);
 });
 
 it('extracts selected resource groups from layout container widget metadata', function (): void {
