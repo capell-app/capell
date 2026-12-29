@@ -802,7 +802,7 @@ return [
     'sidebar_area' => 'Sidebar',
     'untitled_content_area' => 'Content area',
     'untitled_content_block' => 'Untitled content block',
-    'restore_content_snapshot_description' => 'Pick a snapshot to roll back to. The current content will be snapshotted first, so the restore itself is reversible.',
+    'restore_content_snapshot_description' => 'Pick a snapshot to restore. The current content is saved as a snapshot first, so you can undo this.',
     'all_languages' => 'All languages',
     'snapshot_reason_to_blocks' => 'Before convert to blocks',
     'snapshot_reason_to_html' => 'Before convert to HTML',

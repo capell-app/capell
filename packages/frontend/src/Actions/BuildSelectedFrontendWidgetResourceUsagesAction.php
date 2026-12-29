@@ -59,7 +59,10 @@ class BuildSelectedFrontendWidgetResourceUsagesAction
             ? ResolveTranslationAction::run($page, $context->language)?->translation->content
             : $page->contextTranslation()?->content;
 
-        return is_array($content) ? $this->flattenBlocks($content, 'page-content') : [];
+        // Blocks stay stored, and are drawn, after the page is switched to HTML and before it is saved.
+        $blocks = is_string($content) || is_array($content) ? RenderContentAction::storedBlocks($content) : null;
+
+        return $blocks === null ? [] : $this->flattenBlocks($blocks, 'page-content');
     }
 
     /**

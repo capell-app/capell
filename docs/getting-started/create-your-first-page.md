@@ -105,7 +105,7 @@ Upload under **Media** with **Upload files**, then add **Alt text** for each lan
 
 ## Preview and publish
 
-1. Choose **Preview**. A new tab shows the page with your changes, to you only.
+1. Choose **Preview**, beside the name of the page. A window over the form shows the page with your changes, to you only.
 2. Check the **Publish** panel for blockers and dates, then choose **Publish** at the top right, or **Send for review** where your changes need approval. Once the page is live, that button is **Save**, and saving changes the live page.
 3. Open the ordinary public URL in a private browser window. Your text should appear without signing in.
 

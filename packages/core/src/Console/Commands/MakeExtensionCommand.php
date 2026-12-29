@@ -132,6 +132,13 @@ final class MakeExtensionCommand extends Command
         $this->line($targetDirectory);
         $this->renderNextSteps($input->nextSteps());
 
+        if ($profile === PackageScaffoldProfile::Full) {
+            $this->newLine();
+            $this->line('Where to find the example: open a page, choose "Edit with blocks", then "Add content block".');
+            $this->line('It is a block of the page\'s own text, so "Add a widget" in the visual editor does not list it.');
+            $this->line('The README of the package says how to offer a widget there.');
+        }
+
         return CommandAlias::SUCCESS;
     }
 

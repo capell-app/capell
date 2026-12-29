@@ -70,6 +70,8 @@ If the new account cannot be given admin access, it is not kept.
 
 The link signs a person in for one session. Add `--remember` to keep them signed in on the browser that opens it, as the link at the end of an install on a local site does. On a local site the login page shows this command.
 
+If you [added Capell to a panel your application already had](embedded-panel.md), people keep signing in there as before. The command then creates nothing and says so: add people and reset passwords in your application.
+
 Treat the printed link like a password. It needs sign-in links to be on (`CAPELL_ADMIN_LOGIN_LINKS_ENABLED`), and it refuses someone with two-factor authentication turned on.
 
 ## Account actions

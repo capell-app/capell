@@ -291,6 +291,16 @@ it('pre-ticks the free Site Discovery package in every suite that publishes a si
         ->and($suite?->preselectedRecommended())->toBe(['capell-app/site-discovery']);
 })->with(['marketing', 'blog', 'product', 'docs', 'agency']);
 
+it('brings the preview with every site type, so an editor sees a change before visitors do', function (): void {
+    $siteTypes = (new InstallSiteTypes)->siteTypes();
+
+    expect($siteTypes)->not->toBe([]);
+    foreach ($siteTypes as $siteType) {
+        expect([...array_flip($siteType['packages'] ?? []), ...($siteType['recommended'] ?? [])])->toHaveKey('capell-app/filament-peek')
+            ->and($siteType['optional'] ?? [])->not->toHaveKey('capell-app/filament-peek');
+    }
+});
+
 it('pre-ticks the free page cache in every site type', function (): void {
     $siteTypes = (new InstallSiteTypes)->siteTypes();
 

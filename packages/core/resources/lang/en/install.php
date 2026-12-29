@@ -320,6 +320,7 @@ return [
             'first_page' => [
                 'editable' => 'Published, and you can edit it in Admin',
                 'present_unverified' => 'Published. Admin will offer its edit link from the next request',
+                'application_route' => 'Published, but your application has its own page at that address',
                 'not_served' => 'Ready to edit in Admin. Visitors do not see it yet',
                 'present_unverified_no_admin' => 'Published. No Admin panel is installed to edit it',
                 'draft' => 'Created but not published yet',
@@ -381,7 +382,23 @@ return [
             ],
             'first_page_demo' => [
                 'label' => 'Your site',
-                'detail' => 'Demo content is seeded at :url. Explore it under Admin → Pages, then replace it with your own.',
+                'detail' => 'Demo content is seeded. See every page under Admin → Pages. Your home page is :url.',
+            ],
+            'first_page_application_route' => [
+                'label' => 'Your site',
+                'detail' => ":route answers / with your application's own page. Take that route out to show Capell's home page at :url",
+            ],
+            'first_page_uncertain' => [
+                'label' => 'Your site',
+                'detail' => 'Your home page is ready for :url. If you see another page there, another route of your application answers / first: look in routes/web.php, the files it loads, and your panels.',
+            ],
+            'first_page_no_frontend' => [
+                'label' => 'Your site',
+                'detail' => ":route answers / with your application's own page. Visitors see Capell's pages once capell-app/frontend is installed.",
+            ],
+            'demo' => [
+                'label' => 'Demo',
+                'detail' => 'The demo content is at :url. Explore it, then replace it with your own.',
             ],
             'theme' => [
                 'label' => 'Theme',

@@ -54,6 +54,14 @@ If an operator can access a focused page but lacks permission for the overview, 
 
 Capell sends nothing itself and does not keep the report. Do not use it for a security fault: reports are public. Follow the [security policy](https://github.com/capell-app/capell/security/policy) instead.
 
+## Tell us how it went
+
+Once a person has put the first site live, the dashboard asks once how it went. It asks people who may manage that site, never authors or editors. Demo sites, sites with a local address only and sites that went live more than 30 days ago are left out.
+
+The person picks an answer and can add a few words. Capell writes the message with the same replacements as a problem report, and adds the versions only when something got in the way. The person reads it, changes it, and sends it on GitHub or as an email to `hello@capell.app`. Capell sends nothing itself. It keeps only the fact that the question is closed: once somebody takes the message with them or presses **Not now**, nobody on this installation is asked again.
+
+To turn the question off, set `CAPELL_ASK_HOW_IT_WENT=false`, or `capell-admin.dashboard.ask_how_it_went` to `false`.
+
 ## Status meanings
 
 | Status                                     | Meaning                                                                                                                         | Action                                                                        |
