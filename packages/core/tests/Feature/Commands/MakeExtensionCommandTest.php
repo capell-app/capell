@@ -435,3 +435,24 @@ it('prints the commands that take a new package from files to an installed exten
         ->expectsOutputToContain('php artisan capell:extension-install vendor/next-steps')
         ->assertExitCode(Command::SUCCESS);
 });
+
+it('says where the example block appears, and that the visual editor does not list it', function (string $profile, bool $says): void {
+    $packagesDirectory = makeExtensionWorkbenchDirectory();
+
+    $command = artisanCommand('capell:make:extension', [
+        'package' => 'vendor/find-the-block',
+        '--profile' => $profile,
+        '--path' => $packagesDirectory,
+        '--no-interaction' => true,
+    ]);
+
+    foreach (['Add content block', 'Add a widget'] as $button) {
+        $says ? $command->expectsOutputToContain($button) : $command->doesntExpectOutputToContain($button);
+    }
+
+    $command->assertExitCode(Command::SUCCESS)->run();
+
+    if ($says) {
+        expect((string) file_get_contents($packagesDirectory . '/find-the-block/README.md'))->toContain('Add content block', 'Add a widget');
+    }
+})->with(['full' => ['full', true], 'minimal' => ['minimal', false]]);

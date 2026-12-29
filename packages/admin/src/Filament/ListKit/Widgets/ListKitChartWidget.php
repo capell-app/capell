@@ -11,6 +11,7 @@ use Filament\Resources\Resource;
 use Filament\Widgets\ChartWidget;
 use Illuminate\Support\Facades\Cache;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\Reactive;
 use Override;
 
 /**
@@ -25,6 +26,10 @@ final class ListKitChartWidget extends ChartWidget
     /** @var class-string<resource&DeclaresListKit>|null */
     #[Locked]
     public ?string $resource = null;
+
+    /** The site the list is narrowed to. It only narrows further what this person may see. */
+    #[Reactive]
+    public ?int $chosenSiteId = null;
 
     protected static bool $isLazy = true;
 
@@ -109,7 +114,7 @@ final class ListKitChartWidget extends ChartWidget
             return $this->resolved = ['labels' => [], 'series' => []];
         }
 
-        $query = $resource::listKitQuery();
+        $query = ListKit::forSite($resource::listKitQuery(), $this->chosenSiteId);
         // Labels are translated, so each locale keeps its own copy.
         $key = ListKit::cacheKey('chart', $resource, $query, [app()->getLocale()]);
 

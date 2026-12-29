@@ -10,6 +10,9 @@ the `Update Changelog` workflow.
 - Every site type brings the free preview, Filament Peek, so **Preview** is there on a new site. An existing site adds it from **Extensions**.
 - `capell:user` says that a panel your application already had uses its own sign-in, and creates nothing there. It stopped with an error about a missing route.
 - `capell:user` gives a link where the admin has several web addresses, at the address in `APP_URL` where that is one of them. It added the person and then stopped with an error.
+- **Edit with blocks** on a finished page leaves the page as it is for visitors until somebody saves it. Its text disappeared at once. The way back to HTML no longer shows visitors the stored blocks as code. The message says how to go back, and no longer asks for a reload that is not needed.
+- The figures above the list of pages count the chosen site only. They counted every site.
+- `capell:make:extension --profile=full` says where its example block appears, and why **Add a widget** in the visual editor does not list it.
 - With a workspace open in preview, a page's form offers **Save to** that workspace first behind the arrow, where the installed extension can keep the page in it. **Save** asks once before visitors see the change, with both ways as buttons. Without an open workspace nothing changes.
 - A page can be saved again while an extension keeps a copy of it beside it. The copy was taken for another page with the same address. Publishing Studio has to be newer than 1.0.69 for it, so Composer updates both together.
 - A new page has one button at the top right, **Publish**, or **Save draft** for somebody whose pages are reviewed first. The rest is behind the arrow beside it, as on the edit page. It had three buttons at the bottom. Cmd or Ctrl+S saves a draft.
