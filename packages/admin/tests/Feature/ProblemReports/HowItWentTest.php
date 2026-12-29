@@ -16,11 +16,13 @@ use Capell\Core\Models\SiteDomain;
 use Capell\Core\Support\Publishing\PublishSentinel;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
+use Spatie\Permission\PermissionRegistrar;
 
 uses(CreatesAdminUser::class)->group('widget');
 
@@ -88,7 +90,7 @@ it('asks on the dashboard once a person has put a real site live', function (str
         ->assertDontSee('capell-admin::');
 })->with([
     'English' => ['en', 'Tell us how it went', 'It went well', 'Something got in the way'],
-    'German' => ['de', 'Erzählen Sie uns, wie es lief', 'Es lief gut', 'Etwas war im Weg'],
+    'German' => ['de', 'Erzählen Sie uns, wie es lief', 'Es lief gut', 'Es gab Schwierigkeiten'],
 ]);
 
 it('does not ask about a site that is not live yet', function (): void {
@@ -177,6 +179,18 @@ it('is not asked again once the person took the message, and keeps the message o
     expect(seesHowItWent())->toBeFalse();
 });
 
+it('keeps the answer when the upgrade has not added the setting yet', function (): void {
+    $this->actingAsAdmin();
+    publishedForHowItWent();
+    DB::table('settings')->where('group', 'admin')->where('name', 'how_it_went_closed')->delete();
+    // Read from the table, as on an installation without a settings cache.
+    AdminSettings::instance()->refresh();
+
+    Livewire::test(HowItWentFilamentWidget::class)->call('notNow')->assertRedirect();
+
+    expect(seesHowItWent())->toBeFalse();
+});
+
 it('can be turned off in the configuration', function (): void {
     $this->actingAsAdmin();
     publishedForHowItWent();
@@ -213,6 +227,50 @@ it('shows the whole message without private details and offers GitHub and an ema
     // The form the link names has to be there, with the field it fills.
     expect(file_get_contents(dirname(__DIR__, 5) . '/.github/ISSUE_TEMPLATE/' . HowItWentFilamentWidget::ISSUE_TEMPLATE))
         ->toContain('id: report');
+});
+
+it('takes the names of every site the person manages out of the message, and of everybody who works on them', function (bool $perSite): void {
+    $this->actingAsAdmin();
+    $published = publishedForHowItWent();
+    $other = Site::factory()->createOne(['name' => 'Konditorei Vogt']);
+    $person = RealSiteScopedAdminResourceUser::query()->whereKey($this->createUser(['name' => 'Petra Lindgren'])->getKey())->firstOrFail();
+    $colleague = RealSiteScopedAdminResourceUser::query()->whereKey($this->createUser(['name' => 'Jonas Albers'])->getKey())->firstOrFail();
+    $owner = RealSiteScopedAdminResourceUser::query()->whereKey($this->createUser(['name' => 'Ottilie Brandt'])->getKey())->firstOrFail();
+    config(['permission.teams' => $perSite]);
+    $registrar = resolve(PermissionRegistrar::class);
+    $registrar->teams = $perSite;
+
+    try {
+        $person->assignRoleForSite($published, 'administrator');
+        $person->assignRoleForSite($other, 'administrator');
+        $colleague->assignRoleForSite($other, 'editor');
+        $owner->assignGlobalRole('super_admin');
+        $this->actingAs($person);
+        $registrar->setPermissionsTeamId($perSite ? $published->getKey() : null);
+
+        $message = Livewire::test(HowItWentFilamentWidget::class)
+            ->call('choose', 'got-in-the-way')
+            ->set('note', 'Petra asked Jonas and Ottilie why the menu of Bäckerei Huber is the one of Konditorei Vogt')
+            ->call('prepare')
+            ->get('messageBody');
+
+        expect($message)->toContain('why the menu of');
+        foreach (['Petra', 'Jonas', 'Ottilie', 'Huber', 'Vogt'] as $private) {
+            expect(str_contains((string) $message, $private))->toBeFalse($private);
+        }
+    } finally {
+        $registrar->setPermissionsTeamId(null);
+        $registrar->teams = false;
+    }
+})->with(['one set of roles for every site' => [false], 'roles for each site' => [true]]);
+
+it('does not ask about a site whose home page has long been public without a date', function (): void {
+    $this->actingAsAdmin();
+    $site = publishedForHowItWent();
+    // The upgrade finds no date on such a page and writes down the day of the upgrade.
+    Page::query()->where('site_id', $site->id)->update(['visible_from' => null, 'created_at' => now()->subYears(2)]);
+
+    expect(seesHowItWent())->toBeFalse();
 });
 
 it('sends nothing from the installation at any step', function (): void {

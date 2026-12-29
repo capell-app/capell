@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Filament\Widgets\Dashboard;
 
 use Capell\Admin\Actions\Dashboard\ResolveFirstPublishedSiteAction;
+use Capell\Admin\Actions\PersistMissingSettingsDefaultsAction;
 use Capell\Admin\Actions\ProblemReports\PrepareHowItWentMessageAction;
 use Capell\Admin\Contracts\CapellFilamentWidgetContract;
 use Capell\Admin\Enums\HowItWentAnswerEnum;
@@ -136,6 +137,8 @@ final class HowItWentFilamentWidget extends Widget implements CapellFilamentWidg
     {
         abort_unless(self::mayAnswer(), 403);
 
+        // Saving is refused while the upgrade has not added a setting yet, and the question would come back.
+        PersistMissingSettingsDefaultsAction::run(AdminSettings::class);
         AdminSettings::instance()->fill(['how_it_went_closed' => true])->save();
     }
 }

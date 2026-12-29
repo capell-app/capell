@@ -7,7 +7,7 @@ return [
     'question' => 'Ihre Website ist online. Wie sind Sie bis hierher mit Capell zurechtgekommen?',
     'nothing_sent' => 'Das ist freiwillig. Capell schreibt aus Ihrer Antwort eine Nachricht, und nichts verlässt diese Website, bevor Sie es selbst absenden.',
     'went_well' => 'Es lief gut',
-    'got_in_the_way' => 'Etwas war im Weg',
+    'got_in_the_way' => 'Es gab Schwierigkeiten',
     'note' => 'In Ihren eigenen Worten (freiwillig)',
     'prepare' => 'Nachricht ansehen',
     'prepare_again' => 'Neu schreiben',

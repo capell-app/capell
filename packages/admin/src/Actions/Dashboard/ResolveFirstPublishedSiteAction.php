@@ -55,6 +55,7 @@ final class ResolveFirstPublishedSiteAction
         return $first instanceof Site
             && $this->publishedAt($first)->greaterThan(CarbonImmutable::now()->subDays(self::RECENT_DAYS))
             && SiteResource::canEdit($first)
+            && ! $this->publicForLongWithoutDate($access, $first)
             && $this->publishedByPerson($access, $first)
                 ? $first
                 : null;
@@ -63,6 +64,21 @@ final class ResolveFirstPublishedSiteAction
     private function publishedAt(Site $site): CarbonImmutable
     {
         return CarbonImmutable::parse((string) data_get($site->meta, SitePublicationMilestones::META_KEY));
+    }
+
+    /**
+     * A home page without a start of visibility has been public since it was made, and an upgrade records such a
+     * site as live from the day of the upgrade.
+     */
+    private function publicForLongWithoutDate(SiteAccess $access, Site $site): bool
+    {
+        return blank(data_get($site->meta, 'guided_setup.published_at'))
+            && $access->query(Page::class)
+                ->where('site_id', $site->getKey())
+                ->homePage()
+                ->whereNull('visible_from')
+                ->where('created_at', '<', CarbonImmutable::now()->subDays(self::RECENT_DAYS))
+                ->exists();
     }
 
     private function hasPublicAddress(Site $site): bool
