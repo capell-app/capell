@@ -75,7 +75,7 @@ it('CacheProgressReporter caps cached output to recent complete lines', function
     $reporter = new CacheProgressReporter('test-install-id-output-cap');
 
     for ($index = 0; $index < 400; $index++) {
-        $reporter->report(str_repeat((string) ($index % 10), 1000));
+        $reporter->report(str_repeat('x', 1000) . ' line ' . $index);
     }
 
     $raw = (string) Cache::get('capell.install.test-install-id-output-cap.output', '');
@@ -83,9 +83,10 @@ it('CacheProgressReporter caps cached output to recent complete lines', function
     expect(strlen($raw))->toBeLessThanOrEqual(262144)
         ->and($raw)->toEndWith("\n");
 
-    foreach (explode("\n", trim($raw)) as $line) {
-        expect(json_decode($line))->not->toBeNull();
-    }
+    $lines = array_map(json_decode(...), explode("\n", trim($raw)));
+
+    expect($lines)->not->toContain(null)
+        ->and(end($lines)->line)->toEndWith(' line 399');
 });
 
 it('CacheProgressReporter sets running status', function (): void {

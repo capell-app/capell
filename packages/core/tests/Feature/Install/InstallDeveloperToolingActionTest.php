@@ -71,13 +71,11 @@ function bindInstallDeveloperToolingState(bool $installed): void
 
 it('requires boost and capell agent-bridge then configures boost tooling', function (): void {
     Artisan::all();
-    $manifest = Mockery::mock(PackageManifest::class);
-    $manifest->manifestPath = '/test/discovered-packages.php';
-    $manifest->files = Mockery::mock(Filesystem::class);
-    $manifest->files->shouldReceive('getRequire')->once()->with($manifest->manifestPath)->andReturn([
+    $discoveredPackagesPath = tempnam(sys_get_temp_dir(), 'capell-discovered-');
+    file_put_contents($discoveredPackagesPath, '<?php return ' . var_export([
         'laravel/boost' => ['providers' => [MidInstallBoostTestProvider::class]],
-    ]);
-    app()->instance(PackageManifest::class, $manifest);
+    ], true) . ';');
+    app()->instance(PackageManifest::class, new PackageManifest(new Filesystem, base_path(), $discoveredPackagesPath));
     $commands = [];
     $composerJsonPath = tempnam(sys_get_temp_dir(), 'capell-composer-');
     $boostJsonPath = tempnam(sys_get_temp_dir(), 'capell-boost-');
@@ -149,7 +147,7 @@ it('requires boost and capell agent-bridge then configures boost tooling', funct
 
         return [0, ''];
     });
-    CapellCore::shouldReceive('clearExtensionCache')->once();
+    CapellCore::shouldReceive('clearExtensionCache');
 
     InstallDeveloperToolingAction::run(new NullProgressReporter, configureBoost: true, plannedToolingPackage: 'vendor/dev-tooling');
 
@@ -193,6 +191,7 @@ it('requires boost and capell agent-bridge then configures boost tooling', funct
 
     expect(json_decode((string) file_get_contents($boostJsonPath), true)['packages'])->toContain('capell-app/core');
 
+    @unlink($discoveredPackagesPath);
     @unlink($composerJsonPath);
     @unlink($boostJsonPath);
 });
@@ -232,7 +231,7 @@ it('skips boost configuration when disabled', function (): void {
 
         return [0, ''];
     });
-    CapellCore::shouldReceive('clearExtensionCache')->once();
+    CapellCore::shouldReceive('clearExtensionCache');
 
     InstallDeveloperToolingAction::run(new NullProgressReporter, configureBoost: false);
 
@@ -402,9 +401,7 @@ it('skips boost configuration for already installed developer tooling unless req
 
     InstallDeveloperToolingAction::run($reporter, configureBoost: false);
 
-    expect($reporter->messages)
-        ->toContain('✓ Laravel Boost and Capell Agent Bridge are already installed.')
-        ->toContain('✓ Boost configuration skipped. Run php artisan boost:install to configure it.');
+    expect(implode(' ', $reporter->messages))->toContain('already installed', 'php artisan boost:install');
 });
 
 it('refuses to install developer tooling when no package declares the developer-tooling role', function (): void {

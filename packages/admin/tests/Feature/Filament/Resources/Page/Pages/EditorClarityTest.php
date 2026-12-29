@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use Capell\Admin\Contracts\Media\AdminMediaFieldFactory;
-use Capell\Admin\Filament\Components\Forms\CapellSelect;
 use Capell\Admin\Filament\Components\Forms\SiteSelect;
 use Capell\Admin\Tests\Fixtures\ImageSourceUploadForm;
 use Capell\Admin\Tests\Fixtures\Livewire as LivewireFixture;
@@ -21,8 +20,8 @@ beforeEach(function (): void {
 });
 
 it('drops the screen-reader "Select an option." line from any required Select that already has a value', function (): void {
-    $requiredDescription = function (?int $value): ?string {
-        $select = Select::make('choice')->options([1 => 'One'])->native(false)->required();
+    $requiredDescription = function (Select $select, ?int $value): ?string {
+        $select->options([1 => 'One'])->native(false)->required();
         Schema::make(LivewireFixture::make())
             ->statePath('data')
             ->components([$select])
@@ -31,10 +30,9 @@ it('drops the screen-reader "Select an option." line from any required Select th
         return $select->getRequiredDescription();
     };
 
-    expect(Select::make('plain'))->toBeInstanceOf(CapellSelect::class)
-        ->and(SiteSelect::make('site_id'))->toBeInstanceOf(CapellSelect::class)
-        ->and($requiredDescription(1))->toBeNull()
-        ->and($requiredDescription(null))->toBe(__('filament-forms::components.select.required_description'));
+    expect($requiredDescription(Select::make('choice'), 1))->toBeNull()
+        ->and($requiredDescription(SiteSelect::make('choice'), 1))->toBeNull()
+        ->and($requiredDescription(Select::make('choice'), null))->toBe(__('filament-forms::components.select.required_description'));
 });
 
 it('labels an ID-based image field Image, not the raw field name', function (): void {

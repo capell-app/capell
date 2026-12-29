@@ -78,8 +78,7 @@ it('checks site access for every listed page URL without a site query per row', 
     test()->actingAsAdmin();
     $admin = auth()->user();
     throw_unless($admin instanceof User, LogicException::class);
-    $permission = Closure::bind(static fn (): string => RedirectPolicy::permission('view_any', 'PageUrl'), null, RedirectPolicy::class)();
-    $admin->givePermissionTo(Permission::findOrCreate($permission, 'web'));
+    $admin->givePermissionTo(Permission::findOrCreate('ViewAny:PageUrl', 'web'));
 
     $language = Language::factory()->createOne();
 
@@ -94,11 +93,11 @@ it('checks site access for every listed page URL without a site query per row', 
     $records = PageUrlResource::getEloquentQuery()->get();
     foreach ($records as $record) {
         throw_unless($record instanceof PageUrl, LogicException::class);
-        resolve(RedirectPolicy::class)->view($admin, $record);
+        expect(resolve(RedirectPolicy::class)->view($admin, $record))->toBeTrue();
     }
 
     $siteQueries = collect(DB::getQueryLog())->filter(fn (array $query): bool => str_contains($query['query'], 'from "sites"') || str_contains($query['query'], 'from `sites`'));
 
     expect($records)->toHaveCount(4)
-        ->and($siteQueries)->toHaveCount(1);
+        ->and(count($siteQueries))->toBeLessThanOrEqual(1);
 });

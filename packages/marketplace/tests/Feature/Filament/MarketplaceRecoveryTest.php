@@ -71,9 +71,9 @@ it('renders safe catalogue failures and a deliberate read retry', function (stri
     $catalogue->unavailable = false;
 
     $retry = expectPresent($component->instance()->getTable()->getAction('retryMarketplaceCatalogue'));
-    expect($retry->getLivewireClickHandler())->toBe('$refresh');
 
-    $component->call('$refresh')
+    // Press the button: call whatever its click handler asks Livewire to run.
+    $component->call(expectPresent($retry->getLivewireClickHandler()))
         ->assertSee(__('capell-marketplace::marketplace.filters.empty_heading'))
         ->assertDontSee(__('capell-marketplace::marketplace.filters.unavailable_heading'))
         ->assertDontSee(__('capell-marketplace::marketplace.filters.retry'));

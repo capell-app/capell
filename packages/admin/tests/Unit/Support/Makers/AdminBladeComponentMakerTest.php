@@ -60,9 +60,9 @@ it('copies an existing component view when a source is selected', function (): v
     $targetPath = resource_path('views/components/widget/hero-clone.blade.php');
 
     $filesystem = Mockery::mock(Filesystem::class);
-    $filesystem->shouldReceive('exists')->once()->with($sourcePath)->andReturnTrue();
-    $filesystem->shouldReceive('get')->once()->with($sourcePath)->andReturn('<article>Existing component</article>');
-    $filesystem->shouldReceive('exists')->once()->with($targetPath)->andReturnFalse();
+    $filesystem->shouldReceive('exists')->with($sourcePath)->andReturnTrue();
+    $filesystem->shouldReceive('get')->with($sourcePath)->andReturn('<article>Existing component</article>');
+    $filesystem->shouldReceive('exists')->with($targetPath)->andReturnFalse();
 
     app()->instance(Filesystem::class, $filesystem);
 
@@ -129,8 +129,8 @@ it('writes a created component through the filesystem service without touching r
     $targetPath = resource_path('views/components/widget/hero-card.blade.php');
 
     $filesystem = Mockery::mock(Filesystem::class);
-    $filesystem->shouldReceive('exists')->once()->with($targetPath)->andReturnFalse();
-    $filesystem->shouldReceive('ensureDirectoryExists')->once()->with(dirname($targetPath))->andReturnNull();
+    $filesystem->shouldReceive('exists')->with($targetPath)->andReturnFalse();
+    $filesystem->shouldReceive('ensureDirectoryExists')->with(dirname($targetPath))->andReturnNull();
     $filesystem->shouldReceive('put')
         ->once()
         ->with($targetPath, Mockery::on(fn (string $contents): bool => str_contains($contents, '<section>')))

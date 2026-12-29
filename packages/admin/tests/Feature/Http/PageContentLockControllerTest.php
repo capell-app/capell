@@ -80,9 +80,12 @@ it('uses the resolved content site for permission scope instead of a caller supp
     $page = Page::factory()->createOne();
     test()->actingAsRole('panel_user');
     Gate::before(fn (): bool => resolve(PermissionRegistrar::class)->getPermissionsTeamId() === $page->site_id);
-    post(route('capell-admin.api.pages.content-lock.heartbeat', [
+    $parameters = [
         'page' => $page,
         'type' => $page->getMorphClass(),
         'site_id' => $page->site_id + 1000,
-    ]))->assertSuccessful();
+    ];
+
+    post(route('capell-admin.api.pages.content-lock.heartbeat', $parameters))->assertSuccessful();
+    post(route('capell-admin.api.pages.content-lock.release', $parameters))->assertSuccessful();
 });

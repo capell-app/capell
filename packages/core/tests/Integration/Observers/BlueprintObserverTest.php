@@ -3,22 +3,27 @@
 declare(strict_types=1);
 
 use Capell\Core\Enums\BlueprintSubjectEnum;
-use Capell\Core\Enums\CacheEnum;
 use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\BlueprintSchemaSnapshot;
+use Capell\Core\Support\CapellCoreHelper;
 use Capell\Tests\Support\MySqlKeyOrder;
-use Illuminate\Support\Facades\Cache;
 
-it('flushes blueprint-related caches on save/delete/restore', function (): void {
-    $blueprint = Blueprint::factory()->page()->createOne();
+it('answers again whether a site type and a default exist once a blueprint is saved, deleted or restored', function (): void {
+    $answers = static fn (): array => [CapellCoreHelper::hasSiteType(), CapellCoreHelper::modelDefaultExists(Blueprint::class)];
 
-    Cache::driver('array')->forever(CacheEnum::ModelDefaultExists->value . '-' . Blueprint::class . '-page', true);
+    expect($answers())->toBe([false, false]);
 
-    $blueprint->name = 'Updated';
-    $blueprint->save();
+    $blueprint = Blueprint::factory()->site()->default()->createOne();
+    expect($answers())->toBe([true, true]);
 
-    $registry = Cache::driver('array')->get('capell-core-cache-keys', []);
-    expect($registry)->not()->toContain(CacheEnum::ModelDefaultExists->value . '-' . Blueprint::class . '-page');
+    $blueprint->update(['default' => false]);
+    expect($answers())->toBe([true, false]);
+
+    $blueprint->delete();
+    expect($answers())->toBe([false, false]);
+
+    $blueprint->restore();
+    expect($answers())->toBe([true, false]);
 });
 
 it('captures blueprint schema before schema metadata changes', function (): void {

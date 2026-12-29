@@ -8,13 +8,10 @@ use Capell\Core\Enums\PropertyType;
 use Capell\Core\Models\PropertyDefinition;
 use Capell\Core\Models\PropertySet;
 
-it('creates the three core built-in property sets with their definitions', function (): void {
+it('creates the core built-in property sets with their definitions', function (): void {
     SyncBuiltInPropertySetsAction::run();
 
-    expect(PropertySet::query()->count())->toBe(3)
-        ->and(PropertySet::query()->where('key', 'commerce.product')->exists())->toBeTrue()
-        ->and(PropertySet::query()->where('key', 'events.event')->exists())->toBeTrue()
-        ->and(PropertySet::query()->where('key', 'content.article')->exists())->toBeTrue();
+    expect(PropertySet::query()->pluck('key')->all())->toContain('commerce.product', 'events.event', 'content.article');
 
     $product = PropertySet::query()->where('key', 'commerce.product')->firstOrFail();
     $price = $product->definitions()->where('key', 'price')->firstOrFail();
@@ -27,10 +24,14 @@ it('creates the three core built-in property sets with their definitions', funct
 
 it('is idempotent: syncing twice creates no duplicates', function (): void {
     SyncBuiltInPropertySetsAction::run();
+    $sets = PropertySet::query()->orderBy('id')->pluck('key', 'id')->all();
+    $definitions = PropertyDefinition::query()->orderBy('id')->pluck('key', 'id')->all();
+
     SyncBuiltInPropertySetsAction::run();
 
-    expect(PropertySet::query()->count())->toBe(3)
-        ->and(PropertyDefinition::query()->count())->toBe(4 + 3 + 3);
+    expect($definitions)->not->toBeEmpty()
+        ->and(PropertySet::query()->orderBy('id')->pluck('key', 'id')->all())->toBe($sets)
+        ->and(PropertyDefinition::query()->orderBy('id')->pluck('key', 'id')->all())->toBe($definitions);
 });
 
 it('restores a deleted built-in definition on the next sync', function (): void {

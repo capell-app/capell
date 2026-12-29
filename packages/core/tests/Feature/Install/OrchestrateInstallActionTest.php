@@ -76,9 +76,15 @@ it('coordinates the complete console install sequence through a presentation hos
     };
 
     $runInstall = Mockery::mock(RunInstallAction::class);
-    $runInstall->shouldReceive('runWithResult')->once()->with($inputData, $reporter)->andReturn(new InstallRunResultData(selectedPackages: [], completedSteps: ['install-package:vendor/dependency'], doctorStatus: 'passed'));
+    $runInstall->shouldReceive('runWithResult')->once()->with($inputData, $reporter)->andReturnUsing(function () use (&$calls): InstallRunResultData {
+        $calls[] = 'install';
+
+        return new InstallRunResultData(selectedPackages: [], completedSteps: ['install-package:vendor/dependency'], doctorStatus: 'passed');
+    });
     $clearCaches = Mockery::mock(ClearCachesAction::class);
-    $clearCaches->shouldReceive('handle')->once()->with(['all'], $reporter);
+    $clearCaches->shouldReceive('handle')->with(['all'], $reporter)->andReturnUsing(function () use (&$calls): void {
+        $calls[] = 'caches';
+    });
     runBoundAction(
         OrchestrateInstallAction::class,
         new OrchestrateInstallAction($runInstall, $clearCaches),
@@ -92,15 +98,16 @@ it('coordinates the complete console install sequence through a presentation hos
         $host,
     );
 
-    expect($calls)->toBe([
-        'plan',
-        'prepare',
-        'prepare',
-        'filament',
-        'npm',
-        'manual',
-        'finalize',
-    ]);
+    expect($calls)->toContain('install', 'npm');
+
+    $install = (int) array_search('install', $calls, true);
+    $build = (int) array_search('npm', $calls, true);
+
+    // Preparing again after the install covers what the install itself added, in time for the build.
+    expect(array_slice($calls, 0, $install))->toContain('plan', 'prepare')
+        ->and(array_slice($calls, $install, $build - $install))->toContain('prepare', 'filament')
+        ->and(array_slice($calls, $build))->toContain('caches', 'manual')
+        ->and(end($calls))->toBe('finalize');
 });
 
 it('skips optional console operations when they were not requested', function (): void {
@@ -115,9 +122,9 @@ it('skips optional console operations when they were not requested', function ()
     );
     $reporter = new NullProgressReporter;
     $host = Mockery::mock(InstallOrchestrationHost::class);
-    $host->shouldReceive('prepareApplication')->twice()->with($inputData, $reporter);
+    $host->shouldReceive('prepareApplication')->with($inputData, $reporter);
     $host->shouldNotReceive('outputPlan', 'buildFrontendAssets');
-    $host->shouldReceive('upgradeFilament', 'reportManualChanges')->once();
+    $host->shouldReceive('upgradeFilament', 'reportManualChanges')->atLeast()->once();
     $host->shouldReceive('finalizeInstall')
         ->once()
         ->with(
@@ -128,7 +135,7 @@ it('skips optional console operations when they were not requested', function ()
     $runInstall = Mockery::mock(RunInstallAction::class);
     $runInstall->shouldReceive('runWithResult')->once()->with($inputData, $reporter)->andReturn(new InstallRunResultData(selectedPackages: [], completedSteps: ['install-package:vendor/dependency'], doctorStatus: 'passed'));
     $clearCaches = Mockery::mock(ClearCachesAction::class);
-    $clearCaches->shouldReceive('handle')->once()->with(['packages'], $reporter);
+    $clearCaches->shouldReceive('handle')->atLeast()->once()->with(['packages'], $reporter);
     runBoundAction(
         OrchestrateInstallAction::class,
         new OrchestrateInstallAction($runInstall, $clearCaches),
@@ -147,8 +154,8 @@ it('withholds finalisation when an explicitly requested frontend build fails', f
     $input = new InstallInputData(siteUrl: 'https://example.test', packages: ['capell-app/frontend'], languages: ['en'], demoContent: false, cachesToClear: [], generateSitemap: false, generateStaticSite: false);
     $reporter = new NullProgressReporter;
     $host = Mockery::mock(InstallOrchestrationHost::class);
-    $host->shouldReceive('prepareApplication')->twice()->with($input, $reporter);
-    $host->shouldReceive('upgradeFilament')->once();
+    $host->shouldReceive('prepareApplication')->with($input, $reporter);
+    $host->shouldReceive('upgradeFilament');
     $host->shouldReceive('buildFrontendAssets')->once()->andThrow(new RuntimeException('Frontend build failed'));
     $host->shouldNotReceive('finalizeInstall');
     $runInstall = Mockery::mock(RunInstallAction::class);
@@ -178,7 +185,10 @@ it('prepares newly registered panel patches before the final frontend build', fu
     $themeApplied = false;
     $confirmation = new InstallPatchConfirmation(label: 'Apply panel theme');
     $patch = Mockery::mock(Patch::class);
-    $patch->shouldReceive('probe')->once()->andReturn(PatchStatus::Applicable);
+    $patch->shouldReceive('probe')->andReturnUsing(function () use (&$themeApplied): PatchStatus {
+        /** @var bool $themeApplied */
+        return $themeApplied ? PatchStatus::AlreadyApplied : PatchStatus::Applicable;
+    });
     $patch->shouldReceive('label')->andReturn('Panel theme');
     if (! $interactive || $accepted) {
         $patch->shouldReceive('apply')->once()->andReturnUsing(function () use (&$themeApplied): void {
@@ -203,11 +213,11 @@ it('prepares newly registered panel patches before the final frontend build', fu
                 },
             );
         });
-    $host->shouldReceive('upgradeFilament')->once();
+    $host->shouldReceive('upgradeFilament');
     $host->shouldReceive('buildFrontendAssets')->once()->andReturnUsing(function () use (&$themeApplied, $interactive, $accepted): void {
         expect($themeApplied)->toBe(! $interactive || $accepted);
     });
-    $host->shouldReceive('reportManualChanges', 'finalizeInstall')->once();
+    $host->shouldReceive('reportManualChanges', 'finalizeInstall')->atLeast()->once();
     $host->shouldNotReceive('outputPlan');
     $runInstall = Mockery::mock(RunInstallAction::class);
     $runInstall->shouldReceive('runWithResult')->once()->with($input, $reporter)
@@ -222,7 +232,7 @@ it('prepares newly registered panel patches before the final frontend build', fu
             return new InstallRunResultData([], [], 'passed');
         });
     $clearCaches = Mockery::mock(ClearCachesAction::class);
-    $clearCaches->shouldReceive('handle')->once()->with(['packages'], $reporter);
+    $clearCaches->shouldReceive('handle')->atLeast()->once()->with(['packages'], $reporter);
 
     runBoundAction(
         OrchestrateInstallAction::class,

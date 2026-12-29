@@ -36,27 +36,16 @@ function installReadinessCheck(mixed $value): InstallReadinessCheckData
     return $value;
 }
 
-it('runs environment checks before the install mutates the application', function (): void {
-    $reporter = new RecordingInstallProgressReporter;
+it('passes every environment check on a machine that is ready', function (): void {
+    $report = RunInstallPreflightChecksAction::make()->report(runInstallPreflightInput());
+    $statuses = collect($report->checks)->pluck('status', 'key');
 
-    RunInstallPreflightChecksAction::run(
-        new InstallInputData(
-            siteUrl: 'https://example.test',
-            packages: [],
-            languages: ['en'],
-            demoContent: false,
-            cachesToClear: [],
-            generateSitemap: false,
-            generateStaticSite: false,
-        ),
-        $reporter,
-    );
+    foreach (['runtime', 'filesystem', 'database-configuration', 'site-url'] as $key) {
+        expect($statuses->get($key))->toBe(InstallReadinessStatus::Passed, $key);
+    }
 
-    expect($reporter->lines)
-        ->toContain('✓ PHP runtime and required extensions are available.')
-        ->toContain('✓ Composer, cache, storage, and database paths are ready.')
-        ->toContain('✓ Database driver configuration is available.')
-        ->toContain('Preflight checks passed.');
+    expect(fn (): mixed => RunInstallPreflightChecksAction::run(runInstallPreflightInput(), new RecordingInstallProgressReporter))
+        ->not->toThrow(RuntimeException::class);
 });
 
 it('blocks installation when the site URL is invalid', function (): void {
@@ -141,7 +130,8 @@ it('reports missing, unsupported, and extension-incomplete database configuratio
         $report = RunInstallPreflightChecksAction::make()->report(runInstallPreflightInput());
         $databaseCheck = installReadinessCheck(collect($report->checks)->firstWhere('key', 'database-configuration'));
 
-        expect($databaseCheck->message)->toBe('A default database connection and driver must be configured.');
+        expect($databaseCheck->status)->toBe(InstallReadinessStatus::Blocked)
+            ->and($databaseCheck->message)->toContain('database connection');
 
         config([
             'database.default' => 'unsupported_connection',
@@ -151,11 +141,12 @@ it('reports missing, unsupported, and extension-incomplete database configuratio
         $report = RunInstallPreflightChecksAction::make()->report(runInstallPreflightInput());
         $databaseCheck = installReadinessCheck(collect($report->checks)->firstWhere('key', 'database-configuration'));
 
-        expect($databaseCheck->message)->toBe('Database driver [sqlsrv] is not supported.');
+        expect($databaseCheck->status)->toBe(InstallReadinessStatus::Blocked)
+            ->and($databaseCheck->message)->toContain('sqlsrv');
 
         $platform = Mockery::mock(DatabasePlatform::class);
-        $platform->shouldReceive('drivers')->once()->andReturn(['mysql']);
-        $platform->shouldReceive('phpExtension')->once()->andReturn('capell_missing_extension');
+        $platform->shouldReceive('drivers')->andReturn(['mysql']);
+        $platform->shouldReceive('phpExtension')->andReturn('capell_missing_extension');
         $originalRegistry = resolve(DatabasePlatformRegistry::class);
         app()->instance(DatabasePlatformRegistry::class, new DatabasePlatformRegistry([$platform]));
         CapellDatabase::clearResolvedInstance(DatabasePlatformRegistry::class);
@@ -173,7 +164,8 @@ it('reports missing, unsupported, and extension-incomplete database configuratio
             CapellDatabase::clearResolvedInstance(DatabasePlatformRegistry::class);
         }
 
-        expect($databaseCheck->message)->toBe('Database driver [mysql] requires PHP extension [capell_missing_extension].');
+        expect($databaseCheck->status)->toBe(InstallReadinessStatus::Blocked)
+            ->and($databaseCheck->message)->toContain('mysql', 'capell_missing_extension');
     } finally {
         config([
             'database.default' => $originalDatabaseDefault,
@@ -203,7 +195,7 @@ it('freshly resolves the combined selected packages before installation', functi
         $check = installReadinessCheck($selectedCheck);
         expect($check->status)->toBe(InstallReadinessStatus::Blocked)
             ->and($check->message)->toBe('dependency conflict')
-            ->and($check->remediation)->toBe('Check package names, Composer repositories, GitHub access, and HTTPS/SSH clone configuration.');
+            ->and($check->remediation)->toContain('Composer repositories');
     }
 
     expect($factory->commands())->toHaveCount(2);

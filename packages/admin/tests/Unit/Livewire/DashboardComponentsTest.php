@@ -14,6 +14,8 @@ use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 
+require_once dirname(__DIR__, 5) . '/tests/Support/DomQuery.php';
+
 it('renders commands for local filtering and toggles or closes the global command palette', function (): void {
     Filament::setCurrentPanel(Filament::getPanel('admin'));
     $this->actingAsUser();
@@ -57,18 +59,11 @@ it('hides info banners for dismissed hints and records new dismissals', function
 it('builds site stats from the configured provider and updates the dashboard period', function (): void {
     $provider = new class implements SiteStatsDataProvider
     {
-        public string $period = '';
-
-        public int $builds = 0;
-
         public function build(string $period): SiteStatsData
         {
-            $this->builds++;
-            $this->period = $period;
-
             return new SiteStatsData(
                 workQueueCount: 2,
-                publishedCount: 15,
+                publishedCount: $period === 'last_30_days' ? 15 : 3,
                 sparklinePublished: [1, 3, 5],
                 pendingCount: 1,
                 expiredCount: 0,
@@ -78,20 +73,21 @@ it('builds site stats from the configured provider and updates the dashboard per
 
     app()->instance(SiteStatsDataProvider::class, $provider);
 
-    $widget = new SiteStatsOverviewFilamentWidget;
-    $widget->onDashboardFilterChanged('last_30_days');
+    test()->actingAsAdmin();
 
-    $method = new ReflectionMethod(SiteStatsOverviewFilamentWidget::class, 'getStats');
-    $stats = $method->invoke($widget);
-    $method->invoke($widget);
+    $page = domXPath(Livewire::test(SiteStatsOverviewFilamentWidget::class)
+        ->dispatch('dashboardFilterChanged', period: 'last_30_days')
+        ->html());
+    $stats = collect(domElements($page, '//*[contains(concat(" ", @class, " "), " fi-wi-stats-overview-stat ")]'))
+        ->mapWithKeys(static fn (DOMElement $stat): array => [
+            trim(domText(domElement($page, './/*[@class="fi-wi-stats-overview-stat-label"]', $stat))) => trim(domText(domElement($page, './/*[@class="fi-wi-stats-overview-stat-value"]', $stat))),
+        ])
+        ->all();
 
-    expect($widget->dashboardPeriod)->toBe('last_30_days')
-        ->and($stats)->toHaveCount(4)
-        ->and($stats[0]->getLabel())->toBe(__('capell-admin::dashboard.stat_work_queue'))
-        ->and($stats[0]->getValue())->toBe('2')
-        ->and($stats[0]->getColor())->toBe('warning')
-        ->and($stats[1]->getChart())->toBe([1.0, 3.0, 5.0])
-        ->and($stats[2]->getColor())->toBe('warning')
-        ->and($stats[3]->getColor())->toBe('success')
-        ->and($provider->builds)->toBe(1);
+    expect($stats)->toMatchArray([
+        __('capell-admin::dashboard.stat_work_queue') => '2',
+        __('capell-admin::dashboard.stat_published') => '15',
+        __('capell-admin::dashboard.stat_scheduled') => '1',
+        __('capell-admin::dashboard.stat_expired') => '0',
+    ]);
 });

@@ -46,28 +46,29 @@ use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Sleep;
 
-it('builds deterministic render data cache keys from page site language strategy and content version', function (): void {
+it('keeps render data of another page, site, language or strategy apart', function (): void {
     $page = Page::factory()
         ->withTranslations()
         ->createOne();
-    $language = Language::query()->findOrFail((int) $page->translations->first()->language_id);
-    $site = Site::query()->findOrFail((int) $page->site_id);
-    $layout = Layout::query()->find($page->layout_id);
-    $runtime = FrontendRuntimeManifestData::forRenderingStrategy(RenderingStrategyEnum::BladeOnly);
+    $values = [
+        'page' => $page,
+        'site' => Site::query()->findOrFail((int) $page->site_id),
+        'language' => Language::query()->findOrFail((int) $page->translations->first()->language_id),
+        'layout' => Layout::query()->find($page->layout_id),
+        'theme' => null,
+        'runtimeManifest' => FrontendRuntimeManifestData::forRenderingStrategy(RenderingStrategyEnum::BladeOnly),
+    ];
+    $keyFor = static fn (array $changes = []): ?string => resolve(PublicPageRenderDataCache::class)
+        ->keyForContext(new FrontendRenderContextData(...[...$values, ...$changes]));
 
-    $key = resolve(PublicPageRenderDataCache::class)->keyForContext(new FrontendRenderContextData(
-        page: $page,
-        site: $site,
-        language: $language,
-        layout: $layout,
-        theme: $site->theme,
-        runtimeManifest: $runtime,
-    ));
+    // Same words and dates, so only the identity tells the two apart.
+    $copyOf = static fn (Model $record): Model => (clone $record)->setAttribute('id', $record->getKey() + 1000);
 
-    expect($key)->toContain('public-render-data-' . Page::class . '-' . $page->id)
-        ->and($key)->toContain('site-' . $site->id)
-        ->and($key)->toContain('lang-' . $language->id)
-        ->and($key)->toContain('strategy-blade');
+    expect($keyFor())->toBeString()->toBe($keyFor())
+        ->and($keyFor(['page' => $copyOf($values['page'])]))->toBeString()->not->toBe($keyFor())
+        ->and($keyFor(['site' => $copyOf($values['site'])]))->toBeString()->not->toBe($keyFor())
+        ->and($keyFor(['language' => $copyOf($values['language'])]))->toBeString()->not->toBe($keyFor())
+        ->and($keyFor(['runtimeManifest' => FrontendRuntimeManifestData::forRenderingStrategy(RenderingStrategyEnum::FullLivewire)]))->toBeString()->not->toBe($keyFor());
 });
 
 it('keeps render data cache entries separate per request origin and retires every origin on invalidation', function (): void {
@@ -475,7 +476,7 @@ it('changes cache keys and entries when the optional payload schema fingerprint 
         ->and($calls)->toBe(2);
 });
 
-it('bumps the render data cache key generation when a page render entry is invalidated', function (): void {
+it('builds the render data again after a page render entry is invalidated', function (): void {
     config()->set('cache.default', 'array');
 
     $page = Page::factory()
@@ -494,22 +495,25 @@ it('bumps the render data cache key generation when a page render entry is inval
     );
     $cache = resolve(PublicPageRenderDataCache::class);
 
-    $firstKey = $cache->keyForContext($context);
+    $calls = 0;
+    $builder = static function () use (&$calls, $runtime): PublicPageRenderData {
+        $calls++;
+
+        return new PublicPageRenderData(
+            layoutGraph: null,
+            runtimeManifest: $runtime,
+            resourcePlan: new FrontendResourcePlanData([], [], [], [], [], [], [], hash('sha256', 'empty')),
+            surrogateKeys: ['build-' . $calls],
+        );
+    };
+
+    expect($cache->remember($context, $builder)->surrogateKeys)->toBe(['build-1'])
+        ->and($cache->remember($context, $builder)->surrogateKeys)->toBe(['build-1']);
 
     $cache->invalidate(Page::class, $page->id, $site->id, $language->id);
 
-    $secondKey = $cache->keyForContext($context);
-
-    expect($secondKey)->not->toBe($firstKey)
-        ->and(publicRenderDataGenerationFromKey($secondKey))->toBe(publicRenderDataGenerationFromKey($firstKey) + 1);
+    expect($cache->remember($context, $builder)->surrogateKeys)->toBe(['build-2']);
 });
-
-function publicRenderDataGenerationFromKey(string $key): int
-{
-    preg_match('/-gen-(\d+)$/', $key, $matches);
-
-    return (int) ($matches[1] ?? 0);
-}
 
 it('never reads or populates public render data entries from the preview audience', function (): void {
     config()->set('cache.default', 'array');

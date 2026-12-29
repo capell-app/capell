@@ -2,20 +2,25 @@
 
 declare(strict_types=1);
 
+use Capell\Marketplace\Actions\EvaluateMarketplaceEnvironmentReadinessAction;
+use Illuminate\Support\Facades\Cache;
+
 it('keeps every marketplace readiness remediation anchor documented', function (): void {
     $root = dirname(__DIR__, 2);
     $hosting = (string) file_get_contents($root . '/docs/operations/marketplace-hosting.md');
 
-    foreach ([
-        'process-execution',
-        'php-binary',
-        'composer-binary',
-        'release-root-writable',
-        'queue-worker',
-        'shared-cache',
-        'timeout-chain',
-        'deploy-publisher',
-    ] as $anchor) {
+    Cache::flush();
+    $checks = EvaluateMarketplaceEnvironmentReadinessAction::run(
+        processExecutionAvailable: false,
+        phpBinaryResolvable: false,
+        composerBinaryResolvable: false,
+    )->checks;
+
+    expect($checks)->not->toBeEmpty();
+
+    foreach ($checks as $check) {
+        // A check that passed here links to the same place when it fails on another host.
+        $anchor = $check->docsAnchor ?? str_replace('_', '-', $check->key);
         expect($hosting)->toContain('<a id="' . $anchor . '"></a>');
     }
 });

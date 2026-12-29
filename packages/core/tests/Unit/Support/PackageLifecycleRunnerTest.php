@@ -5,14 +5,14 @@ declare(strict_types=1);
 use Capell\Core\Data\PackageData;
 use Capell\Core\Enums\PackageTypeEnum;
 use Capell\Core\Support\Packages\PackageLifecycleRunner;
-use Capell\Core\Support\Process\ProcessFactoryInterface;
 use Capell\Core\Tests\Support\Fixtures\Autoload\InvalidLifecycleAction;
 use Capell\Core\Tests\Support\Fixtures\Autoload\LifecycleRecorderAction;
+use Capell\Tests\Support\Fakes\FakeProcess;
+use Capell\Tests\Support\Fakes\FakeProcessFactory;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Artisan;
 
 use function Orchestra\Testbench\package_path;
-
-use Symfony\Component\Process\Process;
 
 beforeEach(function (): void {
     LifecycleRecorderAction::reset();
@@ -129,215 +129,77 @@ it('falls back to legacy commands when fallback is allowed', function (): void {
     expect($legacyCommandRan)->toBeTrue();
 });
 
-it('runs a dynamically installed package command in a fresh process when the current artisan application cannot see it', function (): void {
-    $package = new PackageData(
-        name: 'vendor/dynamic-package',
-        type: PackageTypeEnum::Plugin,
-    );
-    $probeProcess = Mockery::mock(Process::class);
-    $probeProcess->shouldReceive('setTimeout')->once()->with(null)->andReturnSelf();
-    $probeProcess->shouldReceive('run')->once()->with()->andReturn(0);
-    $probeProcess->shouldReceive('isSuccessful')->once()->andReturnTrue();
-    $probeProcess->shouldReceive('getOutput')->once()->andReturn('{"commands":[{"name":"vendor:dynamic-install"}]}');
+it('runs a package command in a fresh process', function (bool $visible, bool $freshProcess): void {
+    $ranHere = false;
 
-    $process = Mockery::mock(Process::class);
-    $process->shouldReceive('setTimeout')->once()->with(null)->andReturnSelf();
-    $process->shouldReceive('run')->once()->with(Mockery::type('callable'))->andReturn(0);
-    $process->shouldReceive('isSuccessful')->once()->andReturnTrue();
+    if ($visible) {
+        Artisan::command('vendor:package-install', function () use (&$ranHere): int {
+            $ranHere = true;
 
-    $factory = Mockery::mock(ProcessFactoryInterface::class);
-    $factory->shouldReceive('make')
-        ->once()
-        ->ordered()
-        ->withArgs(function (array $command, string $workingDirectory, ?array $environment = null): bool {
-            $expectedEnvironment = expectedFreshProcessEnvironment();
+            return 0;
+        });
+    }
 
-            return $command === [
-                PHP_BINARY,
-                base_path('artisan'),
-                'list',
-                '--format=json',
-                '--no-interaction',
-            ]
-                && $workingDirectory === base_path()
-                && $environment === $expectedEnvironment;
-        })
-        ->andReturn($probeProcess);
-    $factory->shouldReceive('make')
-        ->once()
-        ->ordered()
-        ->withArgs(function (array $command, string $workingDirectory, ?array $environment = null): bool {
-            $expectedEnvironment = expectedFreshProcessEnvironment();
-
-            return $command === [
-                PHP_BINARY,
-                base_path('artisan'),
-                'vendor:dynamic-install',
-                '--no-interaction',
-                '--force',
-            ]
-                && $workingDirectory === base_path()
-                && $environment === $expectedEnvironment;
-        })
-        ->andReturn($process);
-    app()->instance(ProcessFactoryInterface::class, $factory);
+    $processes = FakeProcessFactory::bind()
+        ->push(output: '{"commands":[{"name":"vendor:package-install"}]}')
+        ->push();
     config(['capell.process.php_binary' => PHP_BINARY]);
 
     resolve(PackageLifecycleRunner::class)->run(
-        package: $package,
+        package: new PackageData(name: 'vendor/dynamic-package', type: PackageTypeEnum::Plugin),
         phase: 'install',
-        command: 'vendor:dynamic-install',
+        command: 'vendor:package-install',
         actionClass: null,
         arguments: ['--force' => true],
         allowLegacyCommand: true,
+        freshProcess: $freshProcess,
     );
-});
 
-it('runs a visible lifecycle command in a fresh process when the caller requires a clean application boot', function (): void {
-    Artisan::command('vendor:visible-install', fn (): int => 0);
+    $install = Arr::last($processes->processes);
+    assert($install instanceof FakeProcess);
 
-    $package = new PackageData(
-        name: 'vendor/application-mutating-package',
-        type: PackageTypeEnum::Plugin,
-    );
-    $probeProcess = Mockery::mock(Process::class);
-    $probeProcess->shouldReceive('setTimeout')->once()->with(null)->andReturnSelf();
-    $probeProcess->shouldReceive('run')->once()->with()->andReturn(0);
-    $probeProcess->shouldReceive('isSuccessful')->once()->andReturnTrue();
-    $probeProcess->shouldReceive('getOutput')->once()->andReturn('{"commands":[{"name":"vendor:visible-install"}]}');
-
-    $process = Mockery::mock(Process::class);
-    $process->shouldReceive('setTimeout')->once()->with(null)->andReturnSelf();
-    $process->shouldReceive('run')->once()->with(Mockery::type('callable'))->andReturn(0);
-    $process->shouldReceive('isSuccessful')->once()->andReturnTrue();
-
-    $factory = Mockery::mock(ProcessFactoryInterface::class);
-    $factory->shouldReceive('make')
-        ->once()
-        ->ordered()
-        ->withArgs(fn (array $command, string $workingDirectory): bool => $command === [
-            PHP_BINARY,
-            base_path('artisan'),
-            'list',
-            '--format=json',
-            '--no-interaction',
-        ] && $workingDirectory === base_path())
-        ->andReturn($probeProcess);
-    $factory->shouldReceive('make')
-        ->once()
-        ->ordered()
-        ->withArgs(fn (array $command, string $workingDirectory): bool => $command === [
-            PHP_BINARY,
-            base_path('artisan'),
-            'vendor:visible-install',
-            '--no-interaction',
-            '--force',
-        ] && $workingDirectory === base_path())
-        ->andReturn($process);
-    app()->instance(ProcessFactoryInterface::class, $factory);
-    config(['capell.process.php_binary' => PHP_BINARY]);
-
-    resolve(PackageLifecycleRunner::class)->run(
-        package: $package,
-        phase: 'install',
-        command: 'vendor:visible-install',
-        actionClass: null,
-        arguments: ['--force' => true],
-        allowLegacyCommand: true,
-        freshProcess: true,
-    );
-});
-
-it('runs the real command after a probe that confirms the command is registered', function (): void {
-    $package = new PackageData(
-        name: 'vendor/probed-package',
-        type: PackageTypeEnum::Plugin,
-    );
-    $probeProcess = Mockery::mock(Process::class);
-    $probeProcess->shouldReceive('setTimeout')->once()->with(null)->andReturnSelf();
-    $probeProcess->shouldReceive('run')->once()->with()->andReturn(0);
-    $probeProcess->shouldReceive('isSuccessful')->once()->andReturnTrue();
-    $probeProcess->shouldReceive('getOutput')->once()->andReturn('{"commands":[{"name":"vendor:probed-install"}]}');
-
-    $process = Mockery::mock(Process::class);
-    $process->shouldReceive('setTimeout')->once()->with(null)->andReturnSelf();
-    $process->shouldReceive('run')->once()->with(Mockery::type('callable'))->andReturn(0);
-    $process->shouldReceive('isSuccessful')->once()->andReturnTrue();
-
-    $factory = Mockery::mock(ProcessFactoryInterface::class);
-    $factory->shouldReceive('make')->once()->ordered()->andReturn($probeProcess);
-    $factory->shouldReceive('make')->once()->ordered()->andReturn($process);
-    app()->instance(ProcessFactoryInterface::class, $factory);
-    config(['capell.process.php_binary' => PHP_BINARY]);
-
-    resolve(PackageLifecycleRunner::class)->run(
-        package: $package,
-        phase: 'install',
-        command: 'vendor:probed-install',
-        actionClass: null,
-        allowLegacyCommand: true,
-        freshProcess: true,
-    );
-});
+    expect($ranHere)->toBeFalse()
+        ->and($install->command)->toBe([PHP_BINARY, base_path('artisan'), 'vendor:package-install', '--no-interaction', '--force'])
+        ->and($install->hasRun())->toBeTrue()
+        ->and($install->getTimeout())->toBeNull()
+        ->and($install->getWorkingDirectory())->toBe(base_path())
+        ->and($install->getEnv())->toEqual(expectedFreshProcessEnvironment());
+})->with([
+    'when the current artisan application cannot see it' => [false, false],
+    'when the caller requires a clean application boot' => [true, true],
+]);
 
 it('throws does-not-exist and never runs the real command when the probe output omits the command', function (): void {
-    $package = new PackageData(
-        name: 'vendor/missing-command-package',
-        type: PackageTypeEnum::Plugin,
-    );
-    $probeProcess = Mockery::mock(Process::class);
-    $probeProcess->shouldReceive('setTimeout')->once()->with(null)->andReturnSelf();
-    $probeProcess->shouldReceive('run')->once()->with()->andReturn(0);
-    $probeProcess->shouldReceive('isSuccessful')->once()->andReturnTrue();
-    $probeProcess->shouldReceive('getOutput')->once()->andReturn('{"commands":[{"name":"vendor:other-install"}]}');
+    $processes = FakeProcessFactory::bind()->byDefault(output: '{"commands":[{"name":"vendor:other-install"}]}');
 
-    $factory = Mockery::mock(ProcessFactoryInterface::class);
-    $factory->shouldReceive('make')->once()->andReturn($probeProcess);
-    app()->instance(ProcessFactoryInterface::class, $factory);
-    config(['capell.process.php_binary' => PHP_BINARY]);
-
-    resolve(PackageLifecycleRunner::class)->run(
-        package: $package,
+    expect(fn () => resolve(PackageLifecycleRunner::class)->run(
+        package: new PackageData(name: 'vendor/missing-command-package', type: PackageTypeEnum::Plugin),
         phase: 'install',
         command: 'vendor:missing-install',
         actionClass: null,
         allowLegacyCommand: true,
         freshProcess: true,
-    );
-})->throws(RuntimeException::class, "Install command 'vendor:missing-install' does not exist.");
+    ))->toThrow(RuntimeException::class, "'vendor:missing-install' does not exist");
+
+    expect(collect($processes->commands())->flatten())->not->toContain('vendor:missing-install');
+});
 
 it('runs the real command and surfaces its own failure when the probe itself fails to boot', function (): void {
-    $package = new PackageData(
-        name: 'vendor/probe-failure-package',
-        type: PackageTypeEnum::Plugin,
-    );
-    $probeProcess = Mockery::mock(Process::class);
-    $probeProcess->shouldReceive('setTimeout')->once()->with(null)->andReturnSelf();
-    $probeProcess->shouldReceive('run')->once()->with()->andReturn(1);
-    $probeProcess->shouldReceive('isSuccessful')->once()->andReturnFalse();
+    FakeProcessFactory::bind()
+        ->push(exitCode: 1)
+        ->push(exitCode: 3, errorOutput: 'boot failure');
 
-    $process = Mockery::mock(Process::class);
-    $process->shouldReceive('setTimeout')->once()->with(null)->andReturnSelf();
-    $process->shouldReceive('run')->once()->with(Mockery::type('callable'))->andReturn(0);
-    $process->shouldReceive('isSuccessful')->once()->andReturnFalse();
-    $process->shouldReceive('getErrorOutput')->once()->andReturn('boot failure');
-    $process->shouldReceive('getExitCode')->once()->andReturn(3);
-
-    $factory = Mockery::mock(ProcessFactoryInterface::class);
-    $factory->shouldReceive('make')->once()->ordered()->andReturn($probeProcess);
-    $factory->shouldReceive('make')->once()->ordered()->andReturn($process);
-    app()->instance(ProcessFactoryInterface::class, $factory);
-    config(['capell.process.php_binary' => PHP_BINARY]);
-
-    resolve(PackageLifecycleRunner::class)->run(
-        package: $package,
+    expect(fn () => resolve(PackageLifecycleRunner::class)->run(
+        package: new PackageData(name: 'vendor/probe-failure-package', type: PackageTypeEnum::Plugin),
         phase: 'install',
         command: 'vendor:boot-failure-install',
         actionClass: null,
         allowLegacyCommand: true,
         freshProcess: true,
-    );
-})->throws(RuntimeException::class, "Install command 'vendor:boot-failure-install' failed in a fresh process with exit code 3. boot failure");
+    ))->toThrow(function (RuntimeException $exception): void {
+        expect($exception->getMessage())->toContain('vendor:boot-failure-install', 'exit code 3', 'boot failure');
+    });
+});
 
 it('rejects lifecycle classes that do not implement the package lifecycle contract', function (): void {
     $package = new PackageData(

@@ -29,14 +29,16 @@ it('summarizes marketplace install operations once per request scope', function 
     });
 
     $summary = BuildMarketplaceInstallOperationsSummaryAction::run();
+    $queriesOfTheFirstCall = $queries;
     $sameSummary = BuildMarketplaceInstallOperationsSummaryAction::run();
 
-    expect($summary)->toBe($sameSummary)
+    expect($sameSummary)->toEqual($summary)
         ->and($summary->operations)->toHaveCount(4)
         ->and($summary->operationsCount)->toBe(4)
         ->and($summary->activeCount)->toBe(2)
         ->and($summary->attentionCount)->toBe(2)
-        ->and($queries)->toBe(4);
+        ->and($queriesOfTheFirstCall)->toBeGreaterThan(0)
+        ->and($queries)->toBe($queriesOfTheFirstCall);
 });
 
 it('reuses marketplace install operation summary for legacy list helpers', function (): void {

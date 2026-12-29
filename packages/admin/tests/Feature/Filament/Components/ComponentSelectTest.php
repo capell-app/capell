@@ -7,9 +7,10 @@ use Capell\Admin\Tests\Fixtures\Livewire;
 use Capell\Core\Facades\CapellCore;
 use Filament\Schemas\Schema;
 
-function mountedComponentSelect(ComponentSelect $component): ComponentSelect
+/** @param array<string, mixed> $state */
+function mountedComponentSelect(ComponentSelect $component, array $state = []): ComponentSelect
 {
-    $mountedComponent = Schema::make(Livewire::make()->data([]))
+    $mountedComponent = Schema::make(Livewire::make()->data($state))
         ->statePath('data')
         ->components([$component])
         ->getComponents()[0];
@@ -41,10 +42,17 @@ it('shows source flow hint for selected components', function (): void {
     CapellCore::shouldReceive('getComponentCachePath')
         ->andReturn(base_path('bootstrap/cache/capell-components.php'));
 
-    $component = mountedComponentSelect(
+    $selected = mountedComponentSelect(
+        ComponentSelect::make('component')
+            ->withSourceFlow(),
+        ['component' => 'capell-page.hero'],
+    );
+    $blank = mountedComponentSelect(
         ComponentSelect::make('component')
             ->withSourceFlow(),
     );
 
-    expect($component->hasHintIcon())->toBeTrue();
+    expect($selected->getHintIcon())->not->toBeNull()
+        ->and($selected->getHintIconTooltip())->toContain('hero')
+        ->and($blank->getHintIcon())->toBeNull();
 });

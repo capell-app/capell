@@ -116,7 +116,7 @@ it('points an application without Capell at the installer', function (): void {
     $result = resolve(InstallLifecycleCheck::class)->check();
 
     expect($result->passed)->toBeFalse()
-        ->and($result->remediation)->toBe('Run php artisan capell:install.')
+        ->and($result->remediation)->toContain('php artisan capell:install')
         ->and($result->message)->not->toContain('earlier install');
 });
 
@@ -145,7 +145,7 @@ it('suggests migrate only when migrations are pending', function (): void {
         expect($result->passed)->toBeFalse()
             ->and($result->id)->toBe('core.migrations')
             ->and($result->message)->toContain('2099_01_01_000000_create_pending_probe_table')
-            ->and($result->remediation)->toBe('Run php artisan migrate.');
+            ->and($result->remediation)->toContain('php artisan migrate');
     });
 });
 
@@ -183,7 +183,7 @@ it('says to run the upgrade when a package was added and its own migrations have
 
     expect($result->passed)->toBeFalse()
         ->and($result->message)->toContain('2099_01_01_000001_create_added_package_table')
-        ->and($result->remediation)->toBe('Run php artisan capell:upgrade.');
+        ->and($result->remediation)->toContain('php artisan capell:upgrade');
 })->with(['migrations', 'settings']);
 
 it('lists a migration as pending until it has run', function (): void {
@@ -203,7 +203,7 @@ it('reports pending migrations first when tables are also missing', function ():
     withPendingMigration(function (): void {
         $result = resolve(MigrationsCheck::class)->check();
 
-        expect($result->remediation)->toBe('Run php artisan migrate.')
+        expect($result->remediation)->toContain('php artisan migrate')
             ->and($result->evidence['missing_tables'])->toContain('sites');
     });
 });
@@ -222,7 +222,7 @@ it('says which leftover files to delete before a plain migrate on an embedded in
         expect($result->passed)->toBeFalse()->and($result->evidence['pending_migrations'])->toContain($leftover);
 
         if ($mode === InstallMode::Standalone) {
-            expect($result->remediation)->toBe('Run php artisan migrate.');
+            expect($result->remediation)->toContain('php artisan migrate')->not->toContain('delete');
 
             return;
         }

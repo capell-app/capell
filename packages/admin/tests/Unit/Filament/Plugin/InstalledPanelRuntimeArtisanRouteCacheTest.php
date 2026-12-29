@@ -50,7 +50,14 @@ final class InstalledPanelRuntimeArtisanRouteCacheTest extends AdminTestCase
         File::ensureDirectoryExists(dirname($file));
         $root = dirname(__DIR__, 6);
         $process = new Process([PHP_BINARY, $root . '/vendor/bin/testbench', 'route:cache'], $root, ['APP_ROUTES_CACHE' => $file]);
+        // Testbench can leave its own .env in the shared skeleton, with another address in it.
+        $environment = $root . '/vendor/orchestra/testbench-core/laravel/.env';
+        $hadEnvironment = is_file($environment);
         $process->setTimeout(300)->run();
+        if (! $hadEnvironment) {
+            File::delete($environment);
+        }
+
         $this->assertTrue($process->isSuccessful(), $process->getErrorOutput() . $process->getOutput());
 
         try {

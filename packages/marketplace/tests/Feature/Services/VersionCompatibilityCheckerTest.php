@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Capell\Marketplace\Contracts\MarketplaceInstalledPackageVersionResolver;
 use Capell\Marketplace\Data\ExtensionListingData;
 use Capell\Marketplace\Services\VersionCompatibilityChecker;
 
@@ -37,15 +38,23 @@ it('checks Capell constraints against the canonical installed Foundation version
 });
 
 it('treats missing constraints and unavailable package versions as non-blocking', function (): void {
+    app()->instance(MarketplaceInstalledPackageVersionResolver::class, new readonly class implements MarketplaceInstalledPackageVersionResolver
+    {
+        #[Override]
+        public function prettyVersion(string $composerName): ?string
+        {
+            return $composerName === 'filament/filament' ? null : '1.0.0';
+        }
+    });
     $listing = marketplaceCompatibilityListing([
-        'capell_version_constraint' => '^4.0',
+        'filament_version_constraint' => '999999.0.0',
         'livewire_version_constraint' => null,
     ]);
 
-    $details = resolve(VersionCompatibilityChecker::class)->compatibilityDetails($listing);
+    $checker = resolve(VersionCompatibilityChecker::class);
 
-    expect($details)->toHaveKeys(['capell', 'laravel', 'filament', 'livewire'])
-        ->and($details['livewire'])->toBe('ok');
+    expect($checker->isCompatible($listing))->toBeTrue()
+        ->and($checker->compatibilityDetails($listing))->toMatchArray(['filament' => 'unknown', 'livewire' => 'ok']);
 });
 
 /**

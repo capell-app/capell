@@ -8,18 +8,68 @@ use Capell\Core\Enums\PackageTypeEnum;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Support\Migration\MigrationFilesystemInterface;
 use Capell\Core\Tests\Support\Stubs\FakeMigrationFilesystem;
-use Capell\Frontend\Console\Commands\UpgradeCommand;
 use Capell\Frontend\Support\Static\StaticPageArtifactStore;
+use Capell\Frontend\Tests\Support\FrontendLifecycleHost;
 use Capell\Tests\Support\OwnedApplicationPaths;
 use Composer\InstalledVersions;
 use Illuminate\Console\Command;
-use Illuminate\Console\OutputStyle;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
-use Symfony\Component\Console\Input\ArrayInput;
-use Symfony\Component\Console\Output\NullOutput;
+use Symfony\Component\Console\Output\BufferedOutput;
+
+beforeEach(function (): void {
+    $this->host = null;
+});
+
+afterEach(function (): void {
+    $this->host?->restore();
+});
+
+/** A site that still has the built files of an earlier release. */
+function hostBeforeFrontendUpgrade(int|Throwable $schemaMigration = Command::SUCCESS): FrontendLifecycleHost
+{
+    RunPublishedDatabaseMigrationsAction::mock()
+        ->shouldReceive('handle')
+        ->andReturnUsing(static fn (): MigrationRunResult => is_int($schemaMigration)
+            ? new MigrationRunResult($schemaMigration, '')
+            : throw $schemaMigration);
+    $host = new FrontendLifecycleHost(app());
+    File::ensureDirectoryExists(public_path('vendor/capell-frontend'));
+    File::put(public_path('vendor/capell-frontend/manifest.json'), 'earlier release');
+
+    return $host;
+}
+
+it('brings the published files and settings of a site up to date, and leaves packages that are not installed alone', function (): void {
+    $this->host = hostBeforeFrontendUpgrade();
+    // A package that is present but not installed registers its migrations all the same.
+    File::ensureDirectoryExists(base_path('not-installed'));
+    File::put(base_path('not-installed/2026_01_01_000000_create_not_installed_records_table.php'), <<<'PHP'
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::create('not_installed_records', static fn ($table) => $table->id());
+    }
+};
+PHP);
+    resolve('migrator')->path(base_path('not-installed'));
+
+    expect(Artisan::call('capell:frontend-upgrade'))->toBe(Command::SUCCESS)
+        ->and(File::get(public_path('vendor/capell-frontend/manifest.json')))
+        ->toBe(File::get(dirname(__DIR__, 3) . '/publishes/build/manifest.json'))
+        ->and(config_path('paginateroute.php'))->toBeFile()
+        ->and(DB::table('settings')->where('group', 'frontend')->pluck('name')->all())
+        ->toContain('minify_html', 'scheduled_publication_invalidation_checkpoint')
+        ->and(Schema::hasTable('not_installed_records'))->toBeFalse();
+});
 
 it('runs to the end by itself and applies the new migrations of installed packages', function (): void {
     $workspace = new OwnedApplicationPaths(app());
@@ -93,14 +143,16 @@ it('withdraws stale exports during upgrade before switching and regenerating', f
         expect(Artisan::call('capell:generate-html'))->toBe(Command::FAILURE)
             ->and(Artisan::output())->toContain('stale release');
 
-        $calls = [];
         app()->instance(MigrationFilesystemInterface::class, new FakeMigrationFilesystem);
-        expect(makeFrontendUpgradeCommand($calls)->handle())->toBe(Command::SUCCESS)
+        RunPublishedDatabaseMigrationsAction::mock()
+            ->shouldReceive('handle')
+            ->andReturn(new MigrationRunResult(Command::SUCCESS, ''));
+        // The rest of the upgrade would write into the folder every test shares.
+        FrontendLifecycleHost::replaceCommand('vendor:publish {--tag=} {--force}', Command::SUCCESS);
+        FrontendLifecycleHost::replaceCommand('migrate {--path=} {--force}', Command::SUCCESS);
+        expect(Artisan::call('capell:frontend-upgrade'))->toBe(Command::SUCCESS)
             ->and(File::exists($store->root() . '/old.html'))->toBeFalse()
-            ->and($store->hasCurrentLivewireVersion())->toBeFalse()
-            ->and($calls)->toContain([
-                'vendor:publish', ['--tag' => 'capell-frontend-assets', '--force' => true],
-            ]);
+            ->and($store->hasCurrentLivewireVersion())->toBeFalse();
 
         File::delete($deploymentRoot . '/current');
         symlink($incoming, $deploymentRoot . '/current');
@@ -120,89 +172,50 @@ it('withdraws stale exports during upgrade before switching and regenerating', f
     }
 })->with(['unstamped' => [null], 'old Livewire version' => ['4.4.8.0']]);
 
-it('fails before publishing assets when frontend settings migrations fail', function (): void {
-    $calls = [];
-    app()->instance(MigrationFilesystemInterface::class, new FakeMigrationFilesystem);
+/** The command stopped with these words, and the site still has what it had. */
+function expectFrontendUpgradeToStop(string ...$words): void
+{
+    $output = new BufferedOutput;
 
-    expect(makeFrontendUpgradeCommand(
-        $calls,
-        settingsMigrationExitCode: Command::FAILURE,
-    )->handle())->toBe(Command::FAILURE)
-        ->and($calls)->not->toContain([
-            'vendor:publish', ['--tag' => 'capell-frontend-assets', '--force' => true],
-        ])
-        ->not->toContain([
-            'vendor:publish', ['--tag' => 'capell-frontend-publish'],
-        ]);
+    expect(Artisan::call('capell:frontend-upgrade', [], $output))->toBe(Command::FAILURE)
+        ->and($output->fetch())->toContain(...$words)
+        ->and(DB::table('settings')->where('group', 'frontend')->exists())->toBeFalse()
+        ->and(File::get(public_path('vendor/capell-frontend/manifest.json')))->toBe('earlier release')
+        ->and(config_path('paginateroute.php'))->not->toBeFile();
+}
+
+it('fails before publishing assets when frontend settings migrations fail', function (): void {
+    $host = hostBeforeFrontendUpgrade();
+    $this->host = $host;
+    $host->failMigrating();
+
+    expectFrontendUpgradeToStop(__('capell-frontend::messages.frontend_settings_migrations_failed'));
 });
 
-it('stops with the reason when the new migrations cannot be copied', function (): void {
+it('stops with the reason when the new migrations may not be copied', function (): void {
+    $this->host = hostBeforeFrontendUpgrade();
     config()->set('capell.release_root_mode', 'immutable');
 
-    expect(Artisan::call('capell:frontend-upgrade'))->toBe(Command::FAILURE)
-        ->and(Artisan::output())->toContain('CAPELL_RELEASE_ROOT_MODE');
+    expectFrontendUpgradeToStop('CAPELL_RELEASE_ROOT_MODE');
 });
 
-it('says which step stopped when a migration breaks', function (): void {
-    $calls = [];
-    app()->instance(MigrationFilesystemInterface::class, new FakeMigrationFilesystem);
-    // The migrate command does not answer with an exit code here: it throws what the database said. The first answer set
-    // on a mock wins, so this one comes before the helper's.
-    RunPublishedDatabaseMigrationsAction::mock()
-        ->shouldReceive('handle')
-        ->andThrow(new RuntimeException('Table "orders" is locked.'));
+it('runs no migration when copying the new ones fails', function (): void {
+    // Were the schema migrations reached, this failure would not be the one the person reads.
+    $this->host = hostBeforeFrontendUpgrade(Command::FAILURE);
+    FrontendLifecycleHost::replaceCommand('capell:publish-migrations {--type=} {--items=*} {--path=}', Command::FAILURE);
 
-    expect(makeFrontendUpgradeCommand($calls)->handle())->toBe(Command::FAILURE)
-        ->and($calls)->toBe([]);
+    expectFrontendUpgradeToStop(__('capell-frontend::messages.frontend_migration_publish_failed'));
+});
+
+it('says which step stopped, and why, when a migration breaks', function (): void {
+    // The migrate command does not answer with an exit code here: it throws what the database said.
+    $this->host = hostBeforeFrontendUpgrade(new RuntimeException('Table "orders" is locked.'));
+
+    expectFrontendUpgradeToStop(__('capell-frontend::messages.frontend_schema_migrations_failed'), 'Table "orders" is locked.');
 });
 
 it('stops before settings and assets when a schema migration fails', function (): void {
-    $calls = [];
-    app()->instance(MigrationFilesystemInterface::class, new FakeMigrationFilesystem);
+    $this->host = hostBeforeFrontendUpgrade(Command::FAILURE);
 
-    expect(makeFrontendUpgradeCommand(
-        $calls,
-        schemaMigrationExitCode: Command::FAILURE,
-    )->handle())->toBe(Command::FAILURE)
-        ->and($calls)->toBe([]);
+    expectFrontendUpgradeToStop(__('capell-frontend::messages.frontend_schema_migrations_failed'));
 });
-
-function makeFrontendUpgradeCommand(
-    array &$calls,
-    int $schemaMigrationExitCode = Command::SUCCESS,
-    int $settingsMigrationExitCode = Command::SUCCESS,
-): UpgradeCommand {
-    RunPublishedDatabaseMigrationsAction::mock()
-        ->shouldReceive('handle')
-        ->andReturn(new MigrationRunResult($schemaMigrationExitCode, ''));
-
-    $command = new class($calls, $settingsMigrationExitCode) extends UpgradeCommand
-    {
-        public function __construct(
-            public array &$calls,
-            private readonly int $settingsMigrationExitCode,
-        ) {
-            parent::__construct();
-        }
-
-        #[Override]
-        public function call(mixed $command, array $arguments = []): int
-        {
-            $this->calls[] = [$command, $arguments];
-
-            if ($command === 'migrate' && $arguments === [
-                '--path' => 'database/settings',
-                '--force' => true,
-            ]) {
-                return $this->settingsMigrationExitCode;
-            }
-
-            return self::SUCCESS;
-        }
-    };
-
-    $command->setLaravel(app());
-    $command->setOutput(new OutputStyle(new ArrayInput([]), new NullOutput));
-
-    return $command;
-}

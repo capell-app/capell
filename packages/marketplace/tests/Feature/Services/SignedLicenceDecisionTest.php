@@ -47,7 +47,7 @@ it('resolves licence decisions through the signed marketplace client when the ma
 
     Http::assertSent(fn (Request $request): bool => $request->url() === 'https://marketplace.test/api/extensions/seo-suite/licence-decision'
         && $request->header('X-Capell-Instance') === ['018f47a2-62da-7ca4-b732-bd3c715db1bf']
-        && str_starts_with($request->header('X-Capell-Signature')[0] ?? '', 'sha256=')
+        && $request->header('X-Capell-Signature') === [resolve(MarketplacePayloadSigner::class)->signature($request->data(), 'test-signing-secret')]
         && $request['action'] === 'install'
         && $request['domain'] === 'client.test');
     Http::assertSentCount(1);

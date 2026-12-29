@@ -2,12 +2,18 @@
 
 declare(strict_types=1);
 
+use Capell\Admin\Tests\Fixtures\Livewire;
 use Filament\Forms\Components\ColorPicker;
+use Filament\Schemas\Schema;
 
 it('opens a form whatever colour is stored', function (string $stored, string $format): void {
-    $picker = ColorPicker::make('colour')->autoFormat();
+    $picker = Schema::make(Livewire::make()->data(['colour' => $stored]))
+        ->statePath('data')
+        ->components([ColorPicker::make('colour')->autoFormat()])
+        ->getComponents()[0];
+    assert($picker instanceof ColorPicker);
 
-    expect((fn (): mixed => $picker->evaluate($this->format, ['state' => $stored]))->call($picker))->toBe($format);
+    expect($picker->getFormat())->toBe($format);
 })->with([
     'hex' => ['#336699', 'hex'],
     'rgb' => ['rgb(51, 102, 153)', 'rgba'],

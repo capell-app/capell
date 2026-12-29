@@ -2,14 +2,30 @@
 
 declare(strict_types=1);
 
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
-it('registers the null-or query constraint with stable bindings', function (): void {
-    $query = DB::query()
-        ->from('users')
-        ->whereNullOr('email', '=', 'owner@example.com');
+it('finds rows with no value or a matching one without widening the other constraints', function (): void {
+    Schema::create('null_or_rows', function (Blueprint $table): void {
+        $table->id();
+        $table->string('name');
+        $table->string('email')->nullable();
+        $table->boolean('active');
+    });
+    DB::table('null_or_rows')->insert([
+        ['name' => 'none', 'email' => null, 'active' => true],
+        ['name' => 'match', 'email' => 'owner@example.com', 'active' => true],
+        ['name' => 'other', 'email' => 'other@example.com', 'active' => true],
+        ['name' => 'inactive match', 'email' => 'owner@example.com', 'active' => false],
+    ]);
 
-    expect($query->toSql())
-        ->toBe('select * from "users" where ("email" is null or "email" = ?)')
-        ->and($query->getBindings())->toBe(['owner@example.com']);
+    $names = DB::table('null_or_rows')
+        ->where('active', true)
+        ->whereNullOr('email', '=', 'owner@example.com')
+        ->orderBy('id')
+        ->pluck('name')
+        ->all();
+
+    expect($names)->toBe(['none', 'match']);
 });

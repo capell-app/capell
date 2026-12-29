@@ -830,20 +830,18 @@ test('preserves a newer session draft written after the save was submitted', asy
     }
 })
 
-test('tracks Filament draft action mount and separate modal execution without retaining cancelled submissions', async () => {
+// A page editor whose session draft 'A' is still in the browser, with 'B' typed since. act() sends an
+// action to the server; markEditorSaved() is what the page does once the server says 'B' is saved.
+async function withOldSessionDraft(run) {
     const originalWindow = global.window
     const originalDocument = global.document
-    const entries = new Map([
-        [
-            'editor:tab',
-            JSON.stringify({
-                version: 1,
-                data: { name: 'A' },
-                savedAt: Date.now(),
-                revision: 'old',
-            }),
-        ],
-    ])
+    const old = JSON.stringify({
+        version: 1,
+        data: { name: 'A' },
+        savedAt: Date.now(),
+        revision: 'old',
+    })
+    const entries = new Map([['editor:tab', old]])
     const storage = {
         get length() {
             return entries.size
@@ -894,81 +892,69 @@ test('tracks Filament draft action mount and separate modal execution without re
         component.$nextTick = (callback) => callback()
         component.init()
         component.$wire.data = { name: 'B' }
-        let succeeded
-        let failed
-        hook({
-            commit: {
-                calls: [{ method: 'mountAction', params: ['saveAsDraft'] }],
+
+        await run({
+            act(method, params = [], openAction = null) {
+                const answers = {}
+                component.$wire.mountedActions =
+                    openAction === null ? [] : [{ name: openAction }]
+                hook({
+                    commit: { calls: [{ method, params }] },
+                    succeed(callback) {
+                        answers.succeed = callback
+                    },
+                    fail(callback) {
+                        answers.fail = callback
+                    },
+                })
+                return answers
             },
-            succeed(callback) {
-                succeeded = callback
-            },
-            fail(callback) {
-                failed = callback
-            },
-        })
-        assert.equal(component.saveSubmissions.length, 1)
-        succeeded()
-        assert.equal(component.saveSubmissions.length, 0)
-        component.$wire.mountedActions = [{ name: 'saveAsDraft' }]
-        hook({
-            commit: { calls: [{ method: 'callMountedAction', params: [] }] },
-            succeed(callback) {
-                succeeded = callback
-            },
-            fail(callback) {
-                failed = callback
+            async draftKeptAfterSave() {
+                await component.markEditorSaved({ name: 'B' })
+                return storage.getItem('editor:tab') === old
             },
         })
-        assert.equal(component.saveSubmissions.length, 1)
-        failed()
-        assert.equal(component.saveSubmissions.length, 0)
-        hook({
-            commit: { calls: [{ method: 'callMountedAction', params: [] }] },
-            succeed(callback) {
-                succeeded = callback
-            },
-            fail(callback) {
-                failed = callback
-            },
-        })
-        await component.markEditorSaved({ name: 'B' })
-        assert.equal(storage.getItem('editor:tab'), null)
-        succeeded()
-        assert.equal(component.saveSubmissions.length, 0)
-        component.$wire.mountedActions = [{ name: 'delete' }]
-        hook({
-            commit: { calls: [{ method: 'callMountedAction', params: [] }] },
-            succeed() {},
-            fail() {},
-        })
-        assert.equal(component.saveSubmissions.length, 0)
-        assert.equal(
-            component.isSaveCall({
-                method: 'mountAction',
-                params: ['saveAsDraftWithLocation'],
-            }),
-            true,
-        )
-        assert.equal(
-            component.isSaveCall({ method: 'mountAction', params: ['delete'] }),
-            false,
-        )
-        for (const name of [
-            'save',
-            'saveDraft',
-            'publish',
-            'submitPageForReview',
-        ]) {
-            assert.equal(
-                component.isSaveCall({ method: 'mountAction', params: [name] }),
-                true,
-            )
-        }
     } finally {
         if (originalWindow === undefined) delete global.window
         else global.window = originalWindow
         if (originalDocument === undefined) delete global.document
         else global.document = originalDocument
+    }
+}
+
+for (const name of [
+    'save',
+    'saveDraft',
+    'saveAsDraft',
+    'saveAsDraftWithLocation',
+    'publish',
+    'submitPageForReview',
+]) {
+    test(`clears the old session draft once ${name} has saved the page, with or without a dialog`, async () => {
+        await withOldSessionDraft(async ({ act, draftKeptAfterSave }) => {
+            act('mountAction', [name])
+            assert.equal(await draftKeptAfterSave(), false)
+        })
+        await withOldSessionDraft(async ({ act, draftKeptAfterSave }) => {
+            act('callMountedAction', [], name)
+            assert.equal(await draftKeptAfterSave(), false)
+        })
+    })
+}
+
+test('keeps the session draft when the action sent was no save', async () => {
+    await withOldSessionDraft(async ({ act, draftKeptAfterSave }) => {
+        act('mountAction', ['delete'])
+        act('callMountedAction', [], 'delete')
+        assert.equal(await draftKeptAfterSave(), true)
+    })
+})
+
+test('forgets a save that has ended, so a later save does not clear the draft for it', async () => {
+    for (const ending of ['succeed', 'fail']) {
+        await withOldSessionDraft(async ({ act, draftKeptAfterSave }) => {
+            act('callMountedAction', [], 'saveAsDraft')[ending]()
+            assert.equal(await draftKeptAfterSave(), true, ending)
+        })
     }
 })

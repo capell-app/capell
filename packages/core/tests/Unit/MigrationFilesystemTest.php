@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use Capell\Core\Support\Migration\MigrationFilesystem;
 
-it('perform-builder file and directory operations', function (): void {
+it('creates directories, finds files and copies them with their contents', function (): void {
     $manager = new MigrationFilesystem;
     $tmpDir = sys_get_temp_dir() . '/mfm_' . uniqid();
     $tmpFile = $tmpDir . '/test.txt';

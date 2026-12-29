@@ -10,12 +10,6 @@ use Capell\Core\Models\Site;
 
 final class DefaultSiteConfiguratorTest extends AdminTestCase
 {
-    public function test_default_site_configurator_instantiates(): void
-    {
-        $configuratorClass = new DefaultSiteConfigurator;
-        $this->assertInstanceOf(DefaultSiteConfigurator::class, $configuratorClass);
-    }
-
     public function test_default_site_configurator_has_relation_managers_method(): void
     {
         $site = Site::factory()->createOne();

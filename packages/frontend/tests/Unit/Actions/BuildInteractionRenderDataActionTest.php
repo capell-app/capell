@@ -109,12 +109,14 @@ it('drops malformed fragment interaction references', function (): void {
 });
 
 it('filters fragment interactions without warning-level noise when no owner is installed', function (): void {
-    Log::shouldReceive('debug')->once();
-    Log::shouldReceive('warning')->never();
+    $log = Log::spy();
 
     expect(BuildInteractionRenderDataAction::run([
         fragmentInteractionTrigger(publicFragmentInteractionToken()),
     ]))->toBe([]);
+
+    $log->shouldNotHaveReceived('warning');
+    $log->shouldNotHaveReceived('error');
 });
 
 it('delegates widget interaction URLs to the optional host-neutral locator resolver', function (): void {

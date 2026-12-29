@@ -33,10 +33,17 @@ it('spans the whole page width', function (): void {
     expect(Livewire::test(FixtureAlertsFilamentWidget::class)->instance()->getColumnSpan())->toBe('full');
 });
 
-it('refreshAlerts clears computed alerts cache', function (): void {
-    $widget = Livewire::test(FixtureAlertsFilamentWidget::class);
+it('works the alerts out again when they are refreshed', function (): void {
+    $widget = Livewire::test(FixtureAlertsFilamentWidget::class)
+        ->dispatch('refresh-alerts')
+        ->assertOk()
+        ->instance();
+    assert($widget instanceof FixtureAlertsFilamentWidget);
 
-    $widget->dispatch('refresh-alerts');
+    expect($widget->alerts['test']->message)->toBe('Test alert message');
 
-    $widget->assertSet('alerts', fn (Collection $alerts): bool => $alerts->has('test'));
+    $widget->alertMessage = 'Changed alert message';
+    $widget->refreshAlerts();
+
+    expect($widget->alerts['test']->message)->toBe('Changed alert message');
 });

@@ -16,11 +16,10 @@ use Capell\Admin\Tests\Fixtures\ListKit\RenderedListKitTiles;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Media;
 use Capell\Core\Models\Page;
-use Capell\Core\Models\Site;
 use Capell\Core\Models\Translation;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Spatie\Activitylog\Models\Activity;
 use Spatie\Permission\Models\Permission;
@@ -125,21 +124,33 @@ it('opens when translations of a media file, a language and a page are in the lo
         ->assertSee('Farm shop photo')
         ->assertSee('Welsh')
         ->assertSee('Opening times');
+});
 
-    $loadedBlueprints = ActivityResource::getEloquentQuery()->get()
-        ->map(fn (Model $activity): mixed => $activity->getRelationValue('subject'))
-        ->whereInstanceOf(Translation::class)
-        ->mapWithKeys(fn (Translation $translation): array => [
-            $translation->translatable::class => $translation->translatable->relationLoaded('blueprint'),
-        ]);
+it('reads the types of translated pages in the same number of queries, however many are in the log', function (): void {
+    $french = Language::factory()->createOne(['name' => 'French']);
+    $typeReads = function (int $pages) use ($french): int {
+        $translations = Page::factory()->count($pages)->create()
+            ->map(fn (Page $page): Translation => Translation::factory()->language($french)->translatable($page)->createOne());
 
-    expect($loadedBlueprints->all())->toEqual([
-        Media::class => false,
-        Language::class => false,
-        Page::class => true,
-        // Creating the page also created its site, whose translation is in the log too.
-        Site::class => true,
-    ]);
+        Activity::query()->delete();
+        $translations->each(fn (Translation $translation): mixed => activity()->performedOn($translation)->event('updated')->log('updated translation'));
+
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        Livewire::test(ListActivities::class)->assertSuccessful()->assertCountTableRecords($pages);
+        DB::disableQueryLog();
+
+        $types = 'from ' . DB::connection()->getQueryGrammar()->wrapTable('blueprints');
+
+        return collect(DB::getQueryLog())->filter(fn (array $query): bool => str_contains($query['query'], $types))->count();
+    };
+
+    // The first opening also fills what later ones find ready.
+    $typeReads(1);
+    $one = $typeReads(1);
+
+    expect($one)->toBeGreaterThan(0)
+        ->and($typeReads(4))->toBe($one);
 });
 
 it('does not expose an open resource action for activity without a linked subject', function (): void {
@@ -361,11 +372,8 @@ it('deletes activity log entries from the table for permitted users', function (
 });
 
 it('labels the activity trail as an activity log', function (): void {
-    $navigationTranslations = require __DIR__ . '/../../../../../../resources/lang/en/navigation.php';
-    $modelLabelTranslations = require __DIR__ . '/../../../../../../resources/lang/en/model_labels.php';
-
-    expect($navigationTranslations['activity_trail'])->toBe('Activity Log')
-        ->and($modelLabelTranslations['activities'])->toBe('activity log');
+    expect(ActivityResource::getNavigationLabel())->toBe('Activity Log')
+        ->and(ActivityResource::getPluralModelLabel())->toBe('activity log');
 });
 
 it('badges workspace activity in navigation', function (): void {

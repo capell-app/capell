@@ -54,19 +54,20 @@ it('resolves 404 copy through the translator on a non-default-language site', fu
         ->toContain('lang="fr"');
 
     expect($html)
-        ->not->toContain('We can’t find that page')
+        ->not->toContain(e(__('capell-frontend::errors.not_found_headline', [], 'en')))
         ->not->toContain('capell-frontend::errors.');
 });
 
 it('falls back to the English lines when the locale has no translations', function (): void {
-    app()->setLocale('en');
+    // A language that nobody has translated these lines into.
+    app()->setLocale('cy');
 
     $html = (string) renderNotFoundResponse()->getContent();
 
     expect($html)
-        ->toContain('We can’t find that page')
-        ->toContain('The page you’re looking for may have moved or no longer exists.')
-        ->toContain('lang="en"')
+        ->toContain(e(__('capell-frontend::errors.not_found_headline', [], 'en')))
+        ->toContain(e(__('capell-frontend::errors.not_found_description', [], 'en')))
+        ->toContain('lang="cy"')
         ->not->toContain('capell-frontend::errors.');
 });
 

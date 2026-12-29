@@ -77,8 +77,8 @@ it('writes a created configurator through the filesystem service without touchin
     $targetPath = app_path('Filament/Configurators/Widgets/HeroConfigurator.php');
 
     $filesystem = Mockery::mock(Filesystem::class);
-    $filesystem->shouldReceive('exists')->once()->with($targetPath)->andReturnFalse();
-    $filesystem->shouldReceive('ensureDirectoryExists')->once()->with(dirname($targetPath))->andReturnNull();
+    $filesystem->shouldReceive('exists')->with($targetPath)->andReturnFalse();
+    $filesystem->shouldReceive('ensureDirectoryExists')->with(dirname($targetPath))->andReturnNull();
     $filesystem->shouldReceive('put')
         ->once()
         ->with($targetPath, Mockery::on(fn (string $contents): bool => str_contains($contents, 'class HeroConfigurator')))

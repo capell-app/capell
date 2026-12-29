@@ -81,7 +81,7 @@ it('resolves a translation for every preflight message rather than emitting a ra
     );
 });
 
-it('reports the queue retry_after rule once, as a readiness check', function (): void {
+it('leaves the queue retry_after rule to the readiness checks', function (): void {
     fakeMarketplaceEnvironmentReadiness();
 
     $names = array_column(RunMarketplaceInstallPreflightChecksAction::run(preflightAttempt())['checks'], 'name');

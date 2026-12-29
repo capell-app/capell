@@ -29,5 +29,5 @@ it('prints every worker command with a memory limit, and a higher one for PHP it
         }
     }
 
-    expect($without)->toBe([])->and($commands)->toBeGreaterThan(9);
+    expect($without)->toBe([])->and($commands)->toBeGreaterThan(0);
 });

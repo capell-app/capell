@@ -13,14 +13,21 @@ use Capell\Core\Enums\Metrics\MetricCollectionRunStatus;
 use Capell\Core\Models\ActivityBucket;
 use Capell\Core\Models\ActivitySubjectDay;
 use Capell\Core\Models\ActivityVisitor;
+use Capell\Core\Models\Language;
 use Capell\Core\Models\MetricCollectionRun;
 use Capell\Core\Models\MetricDailyRollup;
 use Capell\Core\Models\Site;
+use Capell\Core\Models\SiteDomain;
 use Capell\Core\Support\Activity\ActivityMaintenanceUpgrade;
 use Capell\Core\Support\Metrics\ActivityVisitorsDailyMetricsCollector;
 use Carbon\CarbonImmutable;
 
 it('rolls up only the activity already recorded while collection is paused', function (): void {
+    CarbonImmutable::setTestNow('2026-08-13 04:00:00 UTC');
+    $site = Site::factory()->withTranslations()->create();
+    $quietSite = Site::factory()->withTranslations()->create();
+    resolve(RecordActivityBucketAction::class)->execute($site, $site->language->code, ActivityBucketSubjectEnum::PageView, '42', CarbonImmutable::parse('2026-08-12 10:00:00 UTC'));
+
     $settings = Mockery::mock(ActivitySettingsReader::class);
     $settings->allows('collectionEnabled')->andReturnFalse();
     $settings->allows('retentionDays')->andReturn(1);
@@ -29,8 +36,13 @@ it('rolls up only the activity already recorded while collection is paused', fun
     app()->instance(ActivitySettingsReader::class, $settings);
 
     artisanCommand('capell:activity:rollup')
-        ->expectsOutputToContain('Activity collection is paused, so only the activity already recorded is rolled up.')
+        ->expectsOutputToContain('Activity collection is paused')
         ->assertSuccessful();
+
+    $pageViews = MetricDailyRollup::query()->where('metric_key', 'page_views')->where('site_uuid', $site->uuid)->whereDate('day', '2026-08-12')->sole();
+
+    expect((int) $pageViews->value)->toBe(1)
+        ->and(MetricDailyRollup::query()->where('site_uuid', $quietSite->uuid)->exists())->toBeFalse();
 });
 
 it('settles the upgrade on an install with no site and no activity held, so the prunes can run', function (): void {
@@ -51,11 +63,12 @@ it('settles the upgrade on an install with no site and no activity held, so the 
     artisanCommand('capell:metrics:prune')->assertSuccessful();
 });
 
-it('registers the activity collector and rolls up every language of enabled sites', function (): void {
+it('rolls up page views and visitors for every language of enabled sites', function (): void {
     $site = Site::factory()->withTranslations()->create();
-    $language = $site->language;
+    $second = Language::factory()->create();
+    SiteDomain::factory()->language($second)->create(['site_id' => $site->id]);
     $settings = Mockery::mock(ActivitySettingsReader::class);
-    $settings->expects('collectionEnabled')->andReturnTrue();
+    $settings->allows('collectionEnabled')->andReturnTrue();
     $settings->allows('retentionDays')->andReturn(1);
     $settings->allows('visitorRetentionDays')->andReturn(30);
 
@@ -63,13 +76,15 @@ it('registers the activity collector and rolls up every language of enabled site
 
     artisanCommand('capell:activity:rollup', ['--day' => '2026-08-12'])->assertSuccessful();
 
-    // Page views, searches, clicks and unique visitors: the visitor collector is a
-    // sibling registered by the same command.
+    $rollups = MetricDailyRollup::query()->where('site_uuid', $site->uuid)->whereDate('day', '2026-08-12')->get();
+
+    foreach (['page_views', 'unique_visitors'] as $metric) {
+        expect($rollups->where('metric_key', $metric)->pluck('language')->all())
+            ->toEqualCanonicalizing([$site->language->code, $second->code]);
+    }
+
     // The visitor collector also keeps a site-wide count, which has no language.
-    expect(MetricDailyRollup::query()->whereDate('day', '2026-08-12')->count())->toBe(5)
-        ->and(MetricDailyRollup::query()->where('site_uuid', $site->uuid)->where('language', $language->code)->count())->toBe(4)
-        ->and(MetricDailyRollup::query()->where('metric_key', 'unique_visitors')->exists())->toBeTrue()
-        ->and(MetricDailyRollup::query()->where('metric_key', 'site_unique_visitors')->whereNull('language')->exists())->toBeTrue();
+    expect($rollups->where('metric_key', 'site_unique_visitors')->pluck('language')->all())->toBe([null]);
 });
 
 it('uses the previous UTC day when no rollup day is supplied', function (): void {

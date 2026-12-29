@@ -101,11 +101,14 @@ it('scans every production source directory and resolves returned closure target
         ->toBe([], 'Dynamic closure bindings require explicit abstract-to-concrete metadata');
 });
 
-it('characterizes singletonIf in the abstract package provider outside provider directories', function (): void {
-    $source = (string) file_get_contents(dirname(__DIR__, 4) . '/core/src/Support/Packages/AbstractPackageServiceProvider.php');
+it('finds singletonIf bindings, including those outside provider directories', function (): void {
+    $source = <<<'PHP'
+        <?php
+        $this->app->singletonIf(\Fixtures\BoundOnce::class);
+        PHP;
 
-    expect(singletonLifetimeGuard()->bindingTargetsInSource($source))
-        ->toContain(CapellPackageRegistry::class);
+    expect(singletonLifetimeGuard()->bindingTargetsInSource($source))->toContain('Fixtures\BoundOnce')
+        ->and(singletonLifetimeGuard()->singletonTargets())->toHaveKey(CapellPackageRegistry::class);
 });
 
 it('keeps known process static hazards explicit and request-safe', function (): void {

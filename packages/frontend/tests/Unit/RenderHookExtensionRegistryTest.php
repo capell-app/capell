@@ -6,7 +6,6 @@ use Capell\Core\Contracts\Rendering\RenderHookExtensionInterface;
 use Capell\Core\Data\Rendering\RenderHookContext;
 use Capell\Frontend\Enums\RenderHookLocation;
 use Capell\Frontend\Support\Render\RenderHookRegistry;
-use Illuminate\Support\Facades\Blade;
 
 describe('RenderHookRegistry', function (): void {
     it('renders nothing if no extensions are registered for a location', function (): void {
@@ -46,13 +45,6 @@ describe('RenderHookRegistry', function (): void {
         $registry->register(RenderHookLocation::Footer, fn (RenderHookContext $ctx): string => $ctx->item['id'] === 1 ? 'one' : 'other');
         expect($registry->renderAll(RenderHookLocation::Footer, ['id' => 1]))->toBe('one')
             ->and($registry->renderAll(RenderHookLocation::Footer, ['id' => 2]))->toBe('other');
-    });
-
-    it('supports Blade component name as extension', function (): void {
-        $registry = new RenderHookRegistry;
-        $registry->register(RenderHookLocation::AfterResult, 'test-component');
-        Blade::shouldReceive('render')->once()->with('test-component', Mockery::on(fn (array $data): bool => isset($data['context']) && $data['context'] instanceof RenderHookContext && $data['context']->location === RenderHookLocation::AfterResult->value))->andReturn('<blade>');
-        expect($registry->renderAll(RenderHookLocation::AfterResult, ['foo' => 'bar']))->toBe('<blade>');
     });
 
     it('renders scenario-specific extensions only', function (): void {

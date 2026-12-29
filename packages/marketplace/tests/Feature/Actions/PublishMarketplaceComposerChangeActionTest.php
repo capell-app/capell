@@ -10,8 +10,8 @@ use Capell\Marketplace\Data\MarketplaceComposerPublicationRequestData;
 use Capell\Marketplace\Data\MarketplaceComposerPublicationResultData;
 use Capell\Marketplace\Models\MarketplaceInstallAttempt;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
-use Illuminate\Support\Facades\Log;
-use Psr\Log\LoggerInterface;
+use Illuminate\Log\Events\MessageLogged;
+use Illuminate\Support\Facades\Event;
 
 function marketplacePublicationFixture(): array
 {
@@ -131,23 +131,19 @@ it('rejects a publisher result without a pull request or commit', function (): v
         }
     });
 
-    expect(publishMarketplaceFixture())->toBe([
+    $result = publishMarketplaceFixture();
+
+    expect($result)->toMatchArray([
         'status' => 'failed',
         'fallback' => 'composer_command',
-        'failure_reason' => 'Deployment publisher did not return a pull request URL or commit SHA.',
-    ]);
+    ])->and($result['failure_reason'])->toContain('did not return a pull request URL or commit');
 });
 
 it('redacts and logs publisher failures before using the composer fallback', function (): void {
-    $logger = Mockery::mock(LoggerInterface::class);
-    $logger->shouldReceive('warning')->once()->with(
-        'capell-marketplace: deployment composer publisher failed',
-        [
-            'composer_name' => 'capell-app/seo-suite',
-            'error' => 'Deployment password=[redacted] Bearer [redacted] failed.',
-        ],
-    );
-    Log::swap($logger);
+    $logged = [];
+    Event::listen(MessageLogged::class, function (MessageLogged $entry) use (&$logged): void {
+        $logged[] = $entry->level . $entry->message . json_encode($entry->context, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
+    });
 
     tagMarketplacePublicationPublisher(new class implements MarketplaceComposerChangePublisher
     {
@@ -157,11 +153,16 @@ it('redacts and logs publisher failures before using the composer fallback', fun
         }
     });
 
-    expect(publishMarketplaceFixture())->toBe([
+    $result = publishMarketplaceFixture();
+    $log = implode("\n", $logged);
+
+    expect($result)->toBe([
         'status' => 'failed',
         'fallback' => 'composer_command',
         'failure_reason' => 'Deployment password=[redacted] Bearer [redacted] failed.',
-    ]);
+    ])->and($log)->toContain('warning')->toContain('capell-app/seo-suite')
+        ->not->toContain('hunter2')
+        ->not->toContain('ghp_secret_token');
 });
 
 it('skips invalid tagged values and selects the first valid contributor deterministically', function (): void {

@@ -96,26 +96,32 @@ it('returns false when schema column probing throws', function (): void {
 
 it('throws a dedicated exception for strict table probes without repeating a memoized failure', function (): void {
     $probeFailure = new RuntimeException('database unavailable');
+    $reachable = false;
 
     Schema::shouldReceive('hasTable')
         ->with('capell_extensions')
-        ->andThrow($probeFailure);
+        ->andReturnUsing(static function () use (&$reachable, $probeFailure): bool {
+            /** @var bool $reachable */
+            throw_unless($reachable, $probeFailure);
+
+            return true;
+        });
 
     $state = new RuntimeSchemaState;
+    $failure = static fn (): Throwable => rescue(
+        static fn (): Throwable => new LogicException('The probe answered [' . json_encode($state->hasTableOrFail('capell_extensions')) . '].'),
+        static fn (Throwable $throwable): Throwable => $throwable,
+        report: false,
+    );
 
-    expect(fn (): bool => $state->hasTableOrFail('capell_extensions'))
-        ->toThrow(
-            SchemaProbeFailedException::class,
-            'Unable to determine whether database table [capell_extensions] exists.',
-        );
+    expect($failure())->toBeInstanceOf(SchemaProbeFailedException::class)
+        ->and($failure()->getMessage())->toContain('capell_extensions');
 
-    Schema::shouldReceive('hasTable')->with('capell_extensions')->andReturnTrue();
+    $reachable = true;
 
-    try {
-        $state->hasTableOrFail('capell_extensions');
-    } catch (SchemaProbeFailedException $schemaProbeFailedException) {
-        expect($schemaProbeFailedException->getPrevious())->toBe($probeFailure);
-    }
+    expect($failure())->toBeInstanceOf(SchemaProbeFailedException::class)
+        ->and($failure()->getPrevious())->toBe($probeFailure)
+        ->and($state->hasTableOrFail('capell_extensions', refresh: true))->toBeTrue();
 });
 
 it('throws a dedicated exception for strict column probes', function (): void {
@@ -130,8 +136,7 @@ it('throws a dedicated exception for strict column probes', function (): void {
     try {
         $state->hasColumnOrFail('layouts', 'containers');
     } catch (SchemaProbeFailedException $schemaProbeFailedException) {
-        expect($schemaProbeFailedException->getMessage())
-            ->toBe('Unable to determine whether database column [layouts.containers] exists.')
+        expect($schemaProbeFailedException->getMessage())->toContain('layouts.containers')
             ->and($schemaProbeFailedException->getPrevious())->toBe($probeFailure);
 
         return;
@@ -310,7 +315,7 @@ it('probes each table itself when the listing cannot be read', function (): void
 
     // The failed listing is reported once, with its cause, not swallowed and not once per table.
     expect($events)->toHaveCount(1)
-        ->and($events[0]->message)->toBe('Capell runtime schema listing failed; probing each table on its own.')
+        ->and($events[0]->message)->toContain('listing failed')
         ->and($events[0]->context)->toMatchArray(['exception' => RuntimeException::class, 'reason' => 'listing unavailable']);
 });
 
@@ -341,8 +346,9 @@ it('answers a later request from the shared listing without a schema query until
     expect($laterRequest->hasTable('runtime_shared_listing'))->toBeTrue()
         ->and($queries)->toBe(0);
 
+    resolve(RuntimeSchemaState::class);
+    Schema::drop('runtime_shared_listing');
     event(new MigrationsEnded('up'));
-    resolve(RuntimeSchemaState::class)->flush();
 
-    expect(Cache::get('capell:schema:tables:' . DB::connection()->getName() . ':' . DB::connection()->getDatabaseName() . ':' . DB::connection()->getTablePrefix()))->toBeNull();
+    expect((new RuntimeSchemaState)->hasTable('runtime_shared_listing'))->toBeFalse();
 });

@@ -8,6 +8,7 @@ use Capell\Core\Support\Manifest\CapellManifestData;
 use Capell\Core\Support\PackageRegistry\CapellPackageRegistry;
 use Capell\Core\Support\Runtime\RuntimeRoleResolver;
 use Capell\Core\Tests\Support\RuntimeLifecycleFixture;
+use Illuminate\Support\Env;
 
 it('registers a package provider that is discovered before the Core provider has bound the runtime role', function (): void {
     $manifest = CapellManifestData::fromArray(capellManifestV3Array(
@@ -20,9 +21,17 @@ it('registers a package provider that is discovered before the Core provider has
     app()->offsetUnset(RuntimeRoleResolver::class);
     app()->offsetUnset(RuntimeRoleSelectionData::class);
 
-    app()->register(RuntimeLifecycleFixture::class, force: true);
+    $originalRole = Env::get('CAPELL_RUNTIME_ROLE');
+    Env::getRepository()->set('CAPELL_RUNTIME_ROLE', RuntimeRole::Public->value);
 
-    expect(resolve(RuntimeRoleResolver::class)->role())->toBe(RuntimeRoleResolver::fromEnvironment()->role())
-        ->and(resolve(RuntimeRoleSelectionData::class))->toBe(resolve(RuntimeRoleResolver::class)->selection())
-        ->and(RuntimeRole::cases())->toContain(resolve(RuntimeRoleResolver::class)->role());
+    try {
+        app()->register(RuntimeLifecycleFixture::class, force: true);
+    } finally {
+        $originalRole === null
+            ? Env::getRepository()->clear('CAPELL_RUNTIME_ROLE')
+            : Env::getRepository()->set('CAPELL_RUNTIME_ROLE', (string) $originalRole);
+    }
+
+    expect(resolve(RuntimeRoleResolver::class)->role())->toBe(RuntimeRole::Public)
+        ->and(resolve(RuntimeRoleSelectionData::class)->role)->toBe(RuntimeRole::Public);
 });

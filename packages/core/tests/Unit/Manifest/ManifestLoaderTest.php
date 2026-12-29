@@ -7,6 +7,8 @@ use Capell\Core\Support\Manifest\Exceptions\InvalidManifestException;
 use Capell\Core\Support\Manifest\ManifestLoader;
 use Capell\Core\Support\Manifest\ManifestValidator;
 use Composer\Autoload\ClassLoader;
+use Illuminate\Support\Facades\File;
+use Symfony\Component\Process\Process;
 
 function makeManifestFile(array $data, ?array $composerJson = null): string
 {
@@ -120,67 +122,68 @@ it('throws when the manifest is invalid JSON', function (): void {
     unlink($path);
 });
 
-it('does not discover path repository packages only because their namespace is autoloaded', function (): void {
-    $loader = new ManifestLoader(new ManifestValidator);
-    $method = new ReflectionMethod($loader, 'shouldDiscoverPathRepository');
+it('discovers only the path repository packages the project requires, and none with a manifest of an earlier version', function (): void {
+    $root = sys_get_temp_dir() . '/capell-manifest-project-' . bin2hex(random_bytes(6));
+    $manifests = [
+        'required' => capellManifestV3Array(name: 'vendor/required'),
+        'required-dev' => capellManifestV3Array(name: 'vendor/required-dev'),
+        'autoloaded-only' => capellManifestV3Array(name: 'vendor/autoloaded-only'),
+        'legacy' => ['manifest-version' => 2, 'name' => 'vendor/legacy'],
+        'nameless' => capellManifestV3Array(name: 'vendor/nameless'),
+    ];
 
-    expect($method->invoke($loader, 'capell-app/login-audit', ['capell-app/admin']))
-        ->toBeFalse()
-        ->and($method->invoke($loader, 'capell-app/login-audit', ['capell-app/login-audit']))
-        ->toBeTrue()
-        ->and($method->invoke($loader, '', ['capell-app/login-audit']))
-        ->toBeFalse();
+    foreach ($manifests as $directory => $manifest) {
+        File::ensureDirectoryExists($root . '/plugins/' . $directory);
+        File::put($root . '/plugins/' . $directory . '/capell.json', json_encode($manifest, JSON_THROW_ON_ERROR));
+        File::put($root . '/plugins/' . $directory . '/composer.json', $directory === 'nameless' ? '{}' : json_encode(['name' => $manifest['name']], JSON_THROW_ON_ERROR));
+    }
+
+    File::put($root . '/composer.json', json_encode([
+        'repositories' => [['type' => 'path', 'url' => 'plugins/*']],
+        'require' => ['vendor/required' => '*', 'vendor/legacy' => '*', 'vendor/nameless' => '*'],
+        'require-dev' => ['vendor/required-dev' => '*'],
+        'autoload' => ['psr-4' => ['Vendor\\AutoloadedOnly\\' => 'plugins/autoloaded-only/src']],
+    ], JSON_THROW_ON_ERROR));
+
+    // The project folder is fixed for the life of a process, so a process of its own looks at this one.
+    $code = 'require $argv[1]; define("TESTBENCH_WORKING_PATH", $argv[2]); echo json_encode(array_keys((new $argv[3](new $argv[4]))->discover()));';
+    // Hang ceiling only.
+    $process = new Process([PHP_BINARY, '-r', $code, dirname(__DIR__, 5) . '/vendor/autoload.php', $root, ManifestLoader::class, ManifestValidator::class], timeout: 300);
+
+    try {
+        $discovered = json_decode($process->mustRun()->getOutput(), true, flags: JSON_THROW_ON_ERROR);
+    } finally {
+        File::deleteDirectory($root);
+    }
+
+    expect($discovered)->toContain('vendor/required', 'vendor/required-dev')
+        ->not->toContain('vendor/autoloaded-only')
+        ->not->toContain('vendor/legacy')
+        ->not->toContain('vendor/nameless');
 });
 
-it('normalises composer metadata used during manifest discovery', function (): void {
+it('loads provider classes from every folder a package lists for its namespace', function (): void {
     $directory = sys_get_temp_dir() . '/capell-manifest-paths-' . bin2hex(random_bytes(6));
-    mkdir($directory . '/src', recursive: true);
-    mkdir($directory . '/tests', recursive: true);
-
-    $loader = new ManifestLoader(new ManifestValidator);
-    $psr4Paths = new ReflectionMethod($loader, 'composerPsr4Paths');
-    $psr4Prefixes = new ReflectionMethod($loader, 'composerPsr4Prefixes');
-    $requiredPackages = new ReflectionMethod($loader, 'requiredPackageNames');
-
-    expect($psr4Paths->invoke($loader, $directory, 'src'))->toBe([realpath($directory . '/src')])
-        ->and($psr4Paths->invoke($loader, $directory, ['src', '', 123, 'missing']))->toBe([realpath($directory . '/src')])
-        ->and($psr4Prefixes->invoke($loader, $directory, [
-            'Vendor\\Package\\' => ['src', 'tests'],
-            '' => 'src',
-            123 => 'src',
+    $provider = 'Vendor\\SeveralFolders\\PackageServiceProvider';
+    File::ensureDirectoryExists($directory . '/src');
+    File::ensureDirectoryExists($directory . '/extra');
+    File::put($directory . '/extra/PackageServiceProvider.php', '<?php namespace Vendor\SeveralFolders; final class PackageServiceProvider extends \Illuminate\Support\ServiceProvider {}');
+    File::put($directory . '/composer.json', json_encode([
+        'name' => 'vendor/several-folders',
+        'autoload' => ['psr-4' => [
+            'Vendor\\SeveralFolders\\' => ['src', '', 'missing', 'extra'],
             'Vendor\\Missing\\' => 'missing',
-        ]))->toBe([
-            'Vendor\\Package\\' => [
-                realpath($directory . '/src'),
-                realpath($directory . '/tests'),
-            ],
-        ])
-        ->and($requiredPackages->invoke($loader, [
-            'require' => ['capell-app/admin' => '^1.0'],
-            'require-dev' => ['capell-app/frontend' => '^1.0'],
-        ]))->toBe(['capell-app/admin', 'capell-app/frontend']);
-});
+        ]],
+    ], JSON_THROW_ON_ERROR));
+    File::put($directory . '/capell.json', json_encode(capellManifestV3Array(
+        name: 'vendor/several-folders',
+        providers: ['runtime' => [$provider]],
+    ), JSON_THROW_ON_ERROR));
 
-it('skips legacy or unreadable discovered manifest payloads without treating them as current packages', function (): void {
-    $legacyPath = makeManifestFile([
-        'manifest-version' => 2,
-        'name' => 'vendor/legacy',
-        'kind' => 'package',
-        'capell-version' => '^1.0',
-        'surfaces' => ['admin'],
-    ]);
+    $manifest = new ManifestLoader(new ManifestValidator)->load($directory . '/capell.json');
 
-    $invalidJsonPath = tempnam(sys_get_temp_dir(), 'capell-legacy-check-') . '.json';
-    file_put_contents($invalidJsonPath, 'not-json');
-
-    $loader = new ManifestLoader(new ManifestValidator);
-    $legacyMethod = new ReflectionMethod($loader, 'isLegacyManifest');
-    $loadDiscoveredMethod = new ReflectionMethod($loader, 'loadDiscoveredManifest');
-
-    expect($legacyMethod->invoke($loader, '/missing/capell.json'))->toBeFalse()
-        ->and($legacyMethod->invoke($loader, $invalidJsonPath))->toBeFalse()
-        ->and($legacyMethod->invoke($loader, $legacyPath))->toBeTrue()
-        ->and($loadDiscoveredMethod->invoke($loader, $legacyPath, 'vendor/legacy', 'legacy test'))->toBeNull();
+    expect($manifest->name)->toBe('vendor/several-folders')
+        ->and(class_exists($provider))->toBeTrue();
 });
 
 it('loads package-local psr-4 classes before validating manifest classes', function (): void {

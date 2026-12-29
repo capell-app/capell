@@ -290,7 +290,7 @@ it('prefers listing card artwork before generic image urls', function (): void {
     ]);
 });
 
-it('resolves marketplace webhook URLs only from a route or explicit config', function (): void {
+it('resolves the marketplace webhook URL from explicit config and never guesses one from the site address', function (): void {
     config([
         'capell-marketplace.marketplace.webhook_url' => 'https://hooks.example.test/marketplace',
         'app.url' => 'https://app.example.test/',
@@ -308,13 +308,18 @@ it('resolves marketplace webhook URLs only from a route or explicit config', fun
 it('adds a signed nonce to marketplace payloads before signing', function (): void {
     $signer = new MarketplacePayloadSigner;
 
-    $payload = $signer->signedPayload([
+    $report = [
         'event_type' => 'extension_health_report',
         'instance_id' => '00000000-0000-4000-8000-000000000001',
-    ], 'secret');
+    ];
+    $payload = $signer->signedPayload($report, 'secret');
+    $nextPayload = $signer->signedPayload($report, 'secret');
 
-    expect($payload['signature_nonce'])->toBeString()
-        ->and($payload['signature'])->toBe($signer->signature($payload, 'secret'));
+    expect($payload['signature_nonce'])->toBeString()->not->toBe('')
+        ->and($nextPayload['signature_nonce'])->not->toBe($payload['signature_nonce'])
+        ->and($signer->verify($payload, 'secret', $payload['signature']))->toBeTrue()
+        ->and($signer->verify([...$payload, 'signature_nonce' => $nextPayload['signature_nonce']], 'secret', $payload['signature']))->toBeFalse()
+        ->and($signer->verify($payload, 'another-secret', $payload['signature']))->toBeFalse();
 });
 
 it('casts encrypted marketplace strings and returns the latest advisory snapshot', function (): void {

@@ -737,28 +737,45 @@ it('schedules transition cleanup only on a real queue and retries a failed dispa
             return $now->lessThan($this->transition) ? $this->transition : null;
         }
     });
-    $marker = PublicReadEligibilityState::EXPIRY_SCHEDULED_PREFIX . $transition->getTimestamp();
     Event::fake([PublicReadEligibilityChanged::class]);
+    $queueAnswers = false;
+    $sent = [];
+    Bus::shouldReceive('dispatch')->andReturnUsing(static function (object $job) use (&$queueAnswers, &$sent): void {
+        $sent[] = $job::class;
+        throw_unless($queueAnswers, RuntimeException::class, 'The queue is unavailable.');
+    });
+    // Each visit is a request of its own.
+    $visit = static function (): ?int {
+        app()->forgetScopedInstances();
+
+        return resolve(PublicReadEligibilityState::class)->stamp()?->validUntilTimestamp();
+    };
 
     // A synchronous queue would run the cleanup at once, before the transition.
     config()->set('queue.default', 'sync');
-    app()->forgetScopedInstances();
 
-    expect(resolve(PublicReadEligibilityState::class)->stamp()?->validUntilTimestamp())->toBe($transition->getTimestamp())
-        ->and(Cache::has($marker))->toBeFalse();
+    expect($visit())->toBe($transition->getTimestamp())
+        ->and($sent)->toBe([]);
     Event::assertNotDispatched(PublicReadEligibilityChanged::class);
 
     // A dispatch that fails holds off retries briefly, then lets a later request schedule it again.
     config()->set('queue.default', 'database');
-    Bus::shouldReceive('dispatch')->andThrow(new RuntimeException('The queue is unavailable.'));
-    app()->forgetScopedInstances();
 
-    expect(resolve(PublicReadEligibilityState::class)->stamp())->not->toBeNull()
-        ->and(Cache::has($marker))->toBeTrue();
+    expect($visit())->toBe($transition->getTimestamp())
+        ->and($visit())->toBe($transition->getTimestamp())
+        ->and($sent)->toBe([ExpirePublicReadProjectionsJob::class]);
 
     $this->travel(PublicReadEligibilityState::EXPIRY_DISPATCH_RETRY_SECONDS + 1)->seconds();
+    $queueAnswers = true;
+    $visit();
 
-    expect(Cache::has($marker))->toBeFalse();
+    expect($sent)->toBe([ExpirePublicReadProjectionsJob::class, ExpirePublicReadProjectionsJob::class]);
+
+    // Once it is scheduled, no later visit schedules it again.
+    $this->travel(PublicReadEligibilityState::EXPIRY_DISPATCH_RETRY_SECONDS + 1)->seconds();
+    $visit();
+
+    expect($sent)->toHaveCount(2);
 });
 
 it('withdraws stored output at a scheduled transition without the scheduler', function (): void {

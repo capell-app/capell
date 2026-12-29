@@ -115,9 +115,7 @@ it('rejects a prefix with unsafe characters', function (string $prefix): void {
 })->with(['dot' => ['db.'], 'space' => ['my cms_'], 'leading digit' => ['1cms_'], 'quote' => ["a'_"]]);
 
 it('accepts an empty prefix whatever the table names', function (): void {
-    ValidateTablePrefixAction::run('', [str_repeat('x', 200)]);
-
-    expect(true)->toBeTrue();
+    expect(fn (): mixed => ValidateTablePrefixAction::run('', [str_repeat('x', 200)]))->not->toThrow(RuntimeException::class);
 });
 
 it('rejects malformed base names and non-string settings when resolving a table', function (): void {
@@ -134,12 +132,17 @@ it('rejects malformed base names and non-string settings when resolving a table'
 });
 
 it('keeps every first-party table and index name unchanged when the prefix is empty', function (): void {
-    foreach (resolve(FindTableCollisionsAction::class)->planned([]) as $table) {
-        if (str_starts_with($table->configKey, 'capell.database.table_aliases.')) {
-            expect($table->table)->toBe($table->name)
-                ->and(TableName::index($table->name, 'id', 'index'))->toBe($table->name . '_id_index')
-                ->and(TableName::namedIndex($table->name, 'legacy_name'))->toBe('legacy_name');
-        }
+    $firstParty = array_filter(
+        resolve(FindTableCollisionsAction::class)->planned([]),
+        static fn (TableCollisionData $table): bool => str_starts_with($table->configKey, 'capell.database.table_aliases.'),
+    );
+
+    expect($firstParty)->not->toBeEmpty();
+
+    foreach ($firstParty as $table) {
+        expect($table->table)->toBe($table->name)
+            ->and(TableName::index($table->name, 'id', 'index'))->toBe($table->name . '_id_index')
+            ->and(TableName::namedIndex($table->name, 'legacy_name'))->toBe('legacy_name');
     }
 });
 
@@ -445,8 +448,7 @@ it('reports a conflicting table in the upgrade dry run instead of throwing', fun
         }
     };
 
-    $method = new ReflectionMethod(ReportCapellUpgradeDryRunAction::class, 'reportPendingSchemaMigrations');
-    $method->invoke(resolve(ReportCapellUpgradeDryRunAction::class), $reporter);
+    ReportCapellUpgradeDryRunAction::run($reporter);
 
     expect(implode(' ', $lines))->toContain('capell:tables:adopt pages --confirm');
 });

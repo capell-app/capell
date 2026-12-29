@@ -52,6 +52,7 @@ it('returns ordered language options locales and de-duplicated site coverage', f
         'locale' => 'fr_FR',
         'order' => 2,
         'default' => false,
+        'meta' => ['note' => 'Second'],
     ]);
 
     $primarySite = Site::factory()->language($english)->createOne();
@@ -69,10 +70,7 @@ it('returns ordered language options locales and de-duplicated site coverage', f
             $secondarySite->id,
         ])
         ->and(Language::query()->ordered('desc')->pluck('code')->all())->toBe(['fr', 'en'])
-        ->and($english->getCasts())->toMatchArray([
-            'meta' => 'json',
-            'admin' => 'json',
-            'default' => 'boolean',
-            'status' => 'boolean',
-        ]);
+        ->and($french->refresh()->meta)->toBe(['note' => 'Second'])
+        ->and($french->default)->toBeFalse()
+        ->and($french->status)->toBeTrue();
 });

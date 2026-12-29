@@ -9,8 +9,8 @@ use Capell\Core\Models\CapellExtension;
 use Capell\Marketplace\Actions\PhoneHomeAction;
 use Capell\Marketplace\Actions\RunMarketplaceHeartbeatAction;
 use Capell\Marketplace\Actions\UpdateMarketplaceSettingsAction;
-use Capell\Marketplace\Data\PhoneHomeResultData;
 use Capell\Marketplace\Models\MarketplaceInstance;
+use Capell\Marketplace\Support\MarketplacePayloadSigner;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 
@@ -102,8 +102,7 @@ it('sends signed installed package telemetry during heartbeat', function (): voi
             && $payload['instance_id'] === '00000000-0000-4000-8000-000000000001'
             && ! array_key_exists('is_local', $payload)
             && $payload['signature_algorithm'] === 'hmac-sha256'
-            && is_string($payload['signature'])
-            && str_starts_with($payload['signature'], 'sha256=')
+            && $payload['signature'] === resolve(MarketplacePayloadSigner::class)->signature($payload, 'test-signing-secret')
             && ! array_key_exists('owner_contact', $payload)
             && collect($payload['installed'])->contains(
                 fn (array $package): bool => $package['name'] === 'capell-app/capell'
@@ -453,31 +452,9 @@ it('keeps failure details isolated to the operation that produced them', functio
         ->and($failed->failureMessage)->toContain('marketplace URL is not configured');
 });
 
-it('preserves the boolean phone home action contract through the result action', function (): void {
-    RunMarketplaceHeartbeatAction::shouldRun()
-        ->once()
-        ->andReturn(new PhoneHomeResultData(successful: true));
-
-    expect(PhoneHomeAction::run())->toBeTrue();
-});
-
-it('supports the standard action fake contract for typed heartbeat results', function (): void {
-    $expected = new PhoneHomeResultData(
-        successful: false,
-        failureMessage: 'Operation-scoped failure.',
-    );
-
-    RunMarketplaceHeartbeatAction::shouldRun()
-        ->once()
-        ->andReturn($expected);
-
-    expect(RunMarketplaceHeartbeatAction::run())->toBe($expected);
-});
-
-it('preserves the standard action fake contract for boolean phone home calls', function (): void {
-    PhoneHomeAction::shouldRun()
-        ->once()
-        ->andReturn(false);
+it('answers a plain no when the heartbeat failed', function (): void {
+    Http::fake();
+    config(['capell-marketplace.marketplace.base_url' => null]);
 
     expect(PhoneHomeAction::run())->toBeFalse();
 });

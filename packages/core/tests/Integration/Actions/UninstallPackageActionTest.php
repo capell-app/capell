@@ -28,13 +28,13 @@ use Capell\Core\Tests\Support\Stubs\FakeMigrationFilesystem;
 use Capell\Core\Tests\Support\UninstallPackageActionDataDeleter;
 use Capell\Core\Tests\Support\UninstallPackageLifecycleAction;
 use Capell\Core\ThemeStudio\Settings\ThemeStudioSettings;
+use Capell\Tests\Support\Fakes\FakeProcessFactory;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Foundation\Console\ClosureCommand;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
-use Symfony\Component\Process\Process;
 
 require_once dirname(__DIR__, 5) . '/tests/Support/InstallFilesystemLock.php';
 
@@ -44,9 +44,11 @@ beforeEach(function (): void {
     preserveTestbenchPackageManifestFilesDuringPackageRemoval();
 });
 
-it('uninstalls a package', function (): void {
-    File::spy();
+afterEach(function (): void {
+    FakeProcessFactory::verifyBound();
+});
 
+it('uninstalls a package', function (): void {
     CapellCore::registerPackage('vendor/package', PackageTypeEnum::Plugin, version: '^1.0');
     CapellCore::forcePackageInstalled('vendor/package');
 
@@ -607,47 +609,12 @@ function bindSuccessfulComposerRemoveProcess(string $packageName, ?Closure $befo
 {
     preserveTestbenchPackageManifestFilesDuringPackageRemoval();
 
-    $process = Mockery::mock(Process::class);
-
-    $process
-        ->shouldReceive('setEnv')
-        ->with(Mockery::type('array'))
-        ->andReturnSelf();
-
-    $process
-        ->shouldReceive('setTimeout')
-        ->with(600)
-        ->andReturnSelf();
-
-    $process
-        ->shouldReceive('run')
-        ->andReturnUsing(function () use ($beforeRun): int {
-            $beforeRun?->__invoke();
-
-            return 0;
-        });
-
-    $process
-        ->shouldReceive('getErrorOutput')
-        ->andReturn('');
-
-    $process
-        ->shouldReceive('getOutput')
-        ->andReturn(sprintf('Package %s removed', $packageName));
-
-    $process
-        ->shouldReceive('isSuccessful')
-        ->andReturnTrue();
-
-    $factory = Mockery::mock(ProcessFactoryInterface::class);
-
-    $factory
-        ->shouldReceive('make')
-        ->with([...capellComposerArgv(), 'remove', $packageName, '--no-interaction', '--no-scripts', '--no-plugins', '--no-audit', '--no-progress'], Mockery::type('string'))
-        ->once()
-        ->andReturn($process);
-
-    app()->instance(ProcessFactoryInterface::class, $factory);
+    FakeProcessFactory::bind()
+        ->expect([...capellComposerArgv(), 'remove', $packageName, '--no-interaction', '--no-scripts', '--no-plugins', '--no-audit', '--no-progress'])
+        ->push(
+            output: sprintf('Package %s removed', $packageName),
+            onRun: $beforeRun instanceof Closure ? static fn () => $beforeRun() : null,
+        );
 }
 
 it('clears the saved routes when a package is turned off or removed', function (string $way): void {

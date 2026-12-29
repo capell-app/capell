@@ -687,30 +687,38 @@ it('collects the exact restore cascade across independent ancestor deletion oper
         ->and($grandchild->fresh()->trashed())->toBeFalse();
 });
 
-it('collects a deep restore cascade with one descendant query', function (): void {
-    $root = Page::factory()->createOne();
-    $selected = $root;
-    $ids = [$root->id];
-    for ($depth = 0; $depth < 8; $depth++) {
-        $child = Page::factory()->createOne(['site_id' => $root->site_id, 'blueprint_id' => $root->blueprint_id, 'layout_id' => $root->layout_id]);
-        $child->appendToNode($selected)->save();
-        $selected = $child;
-        $ids[] = $child->id;
-    }
+it('collects a deep restore cascade in as many queries as a shallow one', function (): void {
+    $queriesFor = function (int $levels): int {
+        $root = Page::factory()->createOne();
+        $selected = $root;
+        $ids = [$root->id];
+        for ($depth = 0; $depth < $levels; $depth++) {
+            $child = Page::factory()->createOne(['site_id' => $root->site_id, 'blueprint_id' => $root->blueprint_id, 'layout_id' => $root->layout_id]);
+            $child->appendToNode($selected)->save();
+            $selected = $child;
+            $ids[] = $child->id;
+        }
 
-    $root->refresh()->delete();
-    $selected->refresh();
-    DB::enableQueryLog();
-    DB::flushQueryLog();
-    try {
-        $collected = CollectPageRestoreCascadeIdsAction::run($selected);
-        $queries = DB::getQueryLog();
-    } finally {
-        DB::disableQueryLog();
-    }
+        $root->refresh()->delete();
+        $selected->refresh();
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+        try {
+            $collected = CollectPageRestoreCascadeIdsAction::run($selected);
+            $queries = DB::getQueryLog();
+        } finally {
+            DB::disableQueryLog();
+        }
 
-    expect($collected)->toEqualCanonicalizing($ids)
-        ->and($queries)->toHaveCount(2);
+        expect($collected)->toEqualCanonicalizing($ids);
+
+        return count($queries);
+    };
+
+    $shallow = $queriesFor(2);
+
+    expect($shallow)->toBeGreaterThan(0)
+        ->and($queriesFor(8))->toBe($shallow);
 });
 
 it('retries a deadlocked restore after rereading the selected page and propagates other query failures', function (bool $deadlock): void {

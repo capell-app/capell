@@ -6,12 +6,15 @@ use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Creator\PageCreator;
+use Capell\Core\Support\Security\LockdownStore;
 use Capell\Frontend\Actions\WarmCriticalFrontendPagesAction;
 use Capell\Frontend\Data\PublicPageResultsContentData;
 use Capell\Frontend\Http\Middleware\ServeStaticMaintenancePage;
 use Capell\Frontend\Support\Error\ErrorPageFallbackManifestStore;
 use Capell\Frontend\Support\Error\ErrorPageLanguage;
 use Capell\Frontend\Support\Locale\FrontendLocaleScope;
+use Capell\Frontend\Support\Maintenance\MaintenanceManifestStore;
+use Illuminate\Auth\GenericUser;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Http\Request;
@@ -206,12 +209,19 @@ it('takes the language of the plain error and maintenance pages from what is sto
             ->and(app()->getLocale())->toBe('en')
             ->and(DB::getQueryLog())->toBe([]);
 
-        app()->instance('request', Request::create('http://shop.example.test/de'));
-        $closed = (string) new ReflectionMethod(ServeStaticMaintenancePage::class, 'lockdownFallbackResponse')->invoke(resolve(ServeStaticMaintenancePage::class))->getContent();
+        // A site closed at once, with no page of its own stored for that.
+        config()->set('capell.lockdown.file', storage_path('framework/testing/german-visitor-lockdown.json'));
+        resolve(LockdownStore::class)->activateFor(new GenericUser(['id' => 1]));
+        $request = Request::create('http://shop.example.test/de');
+        app()->instance('request', $request);
+        $closed = resolve(ServeStaticMaintenancePage::class)->handle($request, static fn (): Response => new Response('open'));
 
-        expect($closed)->toContain('lang="de-DE"')->and(englishLeftIn($closed))->toBe([]);
+        expect($closed->getStatusCode())->toBe(503)
+            ->and($closed->getContent())->toContain('lang="de-DE"')
+            ->and(englishLeftIn((string) $closed->getContent()))->toBe([]);
     } finally {
         DB::disableQueryLog();
+        File::delete(storage_path('framework/testing/german-visitor-lockdown.json'));
         $before === null ? File::delete($manifest->path()) : File::put($manifest->path(), $before);
     }
 });
@@ -308,6 +318,8 @@ it('finds the language of the plain pages without a Host header, and reads the s
     app()->setLocale('en');
     $manifest = resolve(ErrorPageFallbackManifestStore::class);
     $before = File::exists($manifest->path()) ? File::get($manifest->path()) : null;
+    $maintenance = resolve(MaintenanceManifestStore::class);
+    $maintenanceBefore = File::exists($maintenance->path()) ? File::get($maintenance->path()) : null;
     $manifest->replaceSite(987_003, [['scheme' => 'http', 'port' => null, 'domain' => 'probe.example.test', 'path' => '/', 'site_domain_id' => 987_003, 'locale' => 'de_DE', 'logo_url' => null, 'copy' => []]]);
 
     try {
@@ -323,10 +335,13 @@ it('finds the language of the plain pages without a Host header, and reads the s
 
         expect(ErrorPageLanguage::locale())->toBe('de_DE');
 
-        $closed = ['sites' => [['active' => true, 'domains' => [['scheme' => 'http', 'port' => null, 'domain' => 'probe.example.test', 'path' => '/']]]]];
+        // The same request is told that its site is closed for maintenance.
+        $maintenance->write(['version' => 2, 'global_active' => false, 'sites' => ['987003' => ['active' => true, 'domains' => [['scheme' => 'http', 'port' => null, 'domain' => 'probe.example.test', 'path' => '/']]]]]);
+        $closed = resolve(ServeStaticMaintenancePage::class)->handle($request, static fn (): Response => new Response('open'));
 
-        expect(new ReflectionMethod(ServeStaticMaintenancePage::class, 'matchingEntry')->invoke(resolve(ServeStaticMaintenancePage::class), $request, $closed))->toHaveKey('active', true);
+        expect($closed->getStatusCode())->toBe(503)->and($closed->getContent())->toContain('lang="de-DE"');
     } finally {
         $before === null ? File::delete($manifest->path()) : File::put($manifest->path(), $before);
+        $maintenanceBefore === null ? File::delete($maintenance->path()) : File::put($maintenance->path(), $maintenanceBefore);
     }
 });

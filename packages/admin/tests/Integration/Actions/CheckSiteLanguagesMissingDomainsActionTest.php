@@ -27,13 +27,18 @@ it('detects languages missing domains', function (): void {
 
     expect($missing)->toBeInstanceOf(Collection::class);
 
-    expect($missing->pluck('id'))->toContain($langB->id);
+    expect($missing->pluck('id')->all())->toBe([$langB->id]);
 });
 
 it('returns empty when all languages have domains', function (): void {
     $site = Site::factory()->createOne();
     $langA = Language::factory()->createOne();
 
+    Translation::factory()->createOne([
+        'translatable_id' => $site->id,
+        'translatable_type' => 'site',
+        'language_id' => $langA->id,
+    ]);
     SiteDomain::factory()->createOne(['site_id' => $site->id, 'language_id' => $langA->id]);
 
     $missing = CheckSiteLanguagesMissingDomainsAction::run($site);

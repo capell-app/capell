@@ -47,12 +47,10 @@ class WithTraitUsersTest(unittest.TestCase):
         files = ['packages/core/src/Imported.php', 'packages/core/src/OnlyImports.php']
         self.assertEqual(files, self.listed(*files))
 
-    def test_the_pull_request_check_and_the_push_hook_both_use_it(self):
-        call = 'scripts/guards/with-trait-users.py "${files[@]}"'
-        for path in ('.github/workflows/code-quality-and-styling.yml', 'scripts/guards/pre-push-analysis.sh'):
-            text = (ROOT / path).read_text()
-            self.assertIn(call, text, path)
-            self.assertLess(text.index(call), text.index('composer analyze:diff -- "${files[@]}"'), path)
+    def test_the_pull_request_check_lists_the_trait_users_before_it_analyses(self):
+        # The push hook is run for real in pre-push-analysis-heavy.sh; the workflow runs only on GitHub.
+        workflow = (ROOT / '.github/workflows/code-quality-and-styling.yml').read_text()
+        self.assertRegex(workflow, r'(?s)\n[^#\n]*scripts/guards/with-trait-users\.py.*\n[^#\n]*composer analyze:diff')
 
 
 if __name__ == '__main__':

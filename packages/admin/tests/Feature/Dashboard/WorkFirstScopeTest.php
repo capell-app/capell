@@ -7,7 +7,9 @@ use Capell\Admin\Filament\Pages\CapellDashboard;
 use Capell\Admin\Support\Workspace\AdminWorkspacePreferenceStore;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Site;
+use Capell\Core\Models\SiteDomain;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Filament\Forms\Components\Select;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 
@@ -33,15 +35,17 @@ it('follows the header site rather than a saved or tampered site filter', functi
 it('offers only languages belonging to the selected site', function (): void {
     test()->actingAsAdmin();
     $english = Language::factory()->createOne(['code' => 'en', 'name' => 'English', 'status' => true]);
+    $welsh = Language::factory()->createOne(['code' => 'cy', 'name' => 'Welsh', 'status' => true]);
     $french = Language::factory()->createOne(['code' => 'fr', 'name' => 'French', 'status' => true]);
     $site = Site::factory()->createOne(['language_id' => $english->id]);
+    SiteDomain::factory()->site($site)->createOne(['language_id' => $welsh->id]);
     Site::factory()->createOne(['language_id' => $french->id]);
-    $dashboard = new CapellDashboard;
-    $dashboard->filters = ['site_id' => $site->id];
+    session()->put('capell.current_site_id', $site->id);
 
-    $options = new ReflectionMethod($dashboard, 'workFirstLanguages')->invoke($dashboard);
+    $field = Livewire::test(CapellDashboard::class)->instance()->getFiltersForm()->getFlatFields()['language'] ?? null;
+    assert($field instanceof Select);
 
-    expect($options)->toHaveKey('en')->not->toHaveKey('fr');
+    expect($field->getOptions())->toHaveKeys(['en', 'cy'])->not->toHaveKey('fr');
 });
 
 it('reads the workspace scope and pinned links with one schema lookup', function (): void {

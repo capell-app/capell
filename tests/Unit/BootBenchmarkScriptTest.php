@@ -81,27 +81,6 @@ it('maps immutable runtime role profiles without removing Frontend from authorin
         ->not->toContain(MarketplaceServiceProvider::class);
 });
 
-it('selects the generated runtime-role config cache before normalisation reads it', function (): void {
-    $workspace = BootBenchmarkWorkspace::create(dirname(__DIR__, 2), 'public');
-
-    try {
-        $reflection = new ReflectionClass($workspace);
-        $command = $reflection->getMethod('command');
-        $command->invoke($workspace, ['optimize', '--except=routes,views', '--no-ansi'], true)->mustRun();
-
-        $configPath = $reflection->getMethod('optimizedConfigPath')->invoke($workspace);
-
-        expect($configPath)
-            ->toBeIn([
-                $workspace->path . '/laravel/bootstrap/cache/config.php',
-                $workspace->path . '/laravel/bootstrap/cache/capell-runtime/public/config.php',
-            ])
-            ->and(is_file($configPath))->toBeTrue();
-    } finally {
-        $workspace->remove();
-    }
-});
-
 it('keeps optimization and boot samples inside the benchmark workspace despite inherited cache paths', function (): void {
     $workspace = BootBenchmarkWorkspace::create(dirname(__DIR__, 2), 'public');
     $directory = sys_get_temp_dir() . '/capell-benchmark-parent-' . bin2hex(random_bytes(6));

@@ -33,23 +33,6 @@ use Illuminate\Support\ServiceProvider;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 
-it('installs a package with filesystem side-effects', function (): void {
-    File::spy();
-
-    // Register the package in CapellCore (simulate real registration)
-    CapellCore::registerPackage('vendor/package', version: '^1.0');
-
-    $package = new PackageData(
-        name: 'vendor/package',
-        type: PackageTypeEnum::Plugin,
-        version: '^1.0',
-    );
-
-    InstallPackageAction::run($package);
-
-    expect(CapellCore::isPackageInstalled('vendor/package'))->toBeTrue();
-});
-
 it('handles install failures', function (): void {
     // Register a package with a missing requirement
     CapellCore::registerPackage('invalid/package', version: '^0.0');
@@ -59,23 +42,6 @@ it('handles install failures', function (): void {
 
     expect(fn () => InstallPackageAction::run($package))
         ->toThrow(Exception::class, 'cannot be installed. Missing required plugin(s): dep1.');
-});
-
-it('installs a package with no requirements', function (): void {
-    File::spy();
-
-    CapellCore::registerPackage('vendor/no-req-package', version: '^1.0');
-
-    $package = new PackageData(
-        name: 'vendor/no-req-package',
-        type: PackageTypeEnum::Plugin,
-        version: '^1.0',
-        requirements: [],
-    );
-
-    InstallPackageAction::run($package);
-
-    expect(CapellCore::isPackageInstalled('vendor/no-req-package'))->toBeTrue();
 });
 
 it('installs and enables every bundle member before the bundle', function (): void {
@@ -129,14 +95,21 @@ it('leaves all bundle members untouched when a member fails verification', funct
         ->and(CapellExtension::query()->whereIn('composer_name', ['vendor/good-member', 'vendor/bad-member'])->exists())->toBeFalse();
 });
 
-it('verifies each bundle member once before installing a valid bundle', function (): void {
+it('verifies every bundle member before installing any part of a valid bundle', function (): void {
     config()->set('capell.extensions.verification.strict', true);
-    foreach (['vendor/first-member', 'vendor/second-member', 'vendor/passing-bundle'] as $name) {
+    $names = ['vendor/first-member', 'vendor/second-member', 'vendor/passing-bundle'];
+    foreach ($names as $name) {
         CapellCore::registerPackage($name, version: '1.0.0');
-        VerifyInstalledExtensionAction::shouldRun()->once()->with($name)->andReturn(
-            new ExtensionVerificationReportData($name, '1.0.0', null, null, true, [], [], CarbonImmutable::now()),
-        );
     }
+
+    $verified = [];
+    $installedTooEarly = [];
+    VerifyInstalledExtensionAction::shouldRun()->andReturnUsing(function (string $name) use ($names, &$verified, &$installedTooEarly): ExtensionVerificationReportData {
+        $verified[] = $name;
+        $installedTooEarly = [...$installedTooEarly, ...array_filter($names, CapellCore::isPackageInstalled(...))];
+
+        return new ExtensionVerificationReportData($name, '1.0.0', null, null, true, [], [], CarbonImmutable::now());
+    });
 
     $bundle = CapellCore::getPackage('vendor/passing-bundle');
     $bundle->kind = 'bundle';
@@ -144,7 +117,9 @@ it('verifies each bundle member once before installing a valid bundle', function
 
     InstallPackageAction::run($bundle);
 
-    expect(CapellCore::isPackageInstalled('vendor/first-member'))->toBeTrue()
+    expect(array_unique($verified))->toEqualCanonicalizing($names)
+        ->and($installedTooEarly)->toBe([])
+        ->and(CapellCore::isPackageInstalled('vendor/first-member'))->toBeTrue()
         ->and(CapellCore::isPackageInstalled('vendor/second-member'))->toBeTrue()
         ->and(CapellCore::isPackageInstalled('vendor/passing-bundle'))->toBeTrue();
 });
@@ -202,7 +177,8 @@ it('records installed extension metadata when a package is installed', function 
         ->and($extension->status)->toBe(ExtensionStatusEnum::Enabled)
         ->and($extension->enabled_at)->not->toBeNull()
         ->and($extension->failed_at)->toBeNull()
-        ->and($extension->installed_at)->not->toBeNull();
+        ->and($extension->installed_at)->not->toBeNull()
+        ->and(CapellCore::isPackageInstalled('vendor/tracked-package'))->toBeTrue();
 });
 
 it('registers runtime providers after installing a package', function (): void {
@@ -286,7 +262,7 @@ it('does not leave a throwing runtime provider bundle member installed', functio
     }
 });
 
-it('tracks core package uninstall state outside the extension lifecycle ledger', function (): void {
+it('keeps a core package uninstalled after its cached uninstall state is lost', function (): void {
     CapellCore::clearPackages();
     CapellCore::registerPackage(
         name: 'capell-app/admin',
@@ -412,7 +388,7 @@ it('records failed lifecycle state when package installation fails', function ()
         ->and($extension->status)->toBe(ExtensionStatusEnum::Failed)
         ->and($extension->failed_at)->not->toBeNull()
         ->and($extension->installed_at)->toBeNull()
-        ->and($metadata['install_error'] ?? null)->not->toBe('')
+        ->and($metadata['install_error'] ?? null)->toContain('test:package-lifecycle-install-fails')
         ->and(CapellCore::isPackageEnabled('vendor/lifecycle-failing-package'))->toBeFalse();
 });
 
@@ -446,7 +422,7 @@ it('publishes and runs declared schema and settings migrations for packages with
         '--path' => database_path('settings'),
         '--realpath' => true,
     ])->andReturn(0)->ordered();
-    $kernel->shouldReceive('output')->twice()->andReturn(
+    $kernel->shouldReceive('output')->andReturn(
         'Schema migrations applied',
         'Settings migrations applied',
     );

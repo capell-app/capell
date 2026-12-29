@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use Capell\Core\Actions\Install\BuildAndAnnounceInstallSpecAction;
-use Capell\Core\Console\Commands\CloudBootstrapCommand;
 use Capell\Core\Models\Site;
 use Capell\Core\Testing\Http\FakeHostAddressResolver;
 use Capell\Tests\Fixtures\Models\User;
@@ -43,28 +42,21 @@ it('imports a securely created temporary site spec after install and removes it 
     $specPath = null;
     $specPermissions = null;
     $specContents = null;
-    config()->set('capell.cloud.install_packages', '');
-    config()->set('capell.cloud.install_theme', 'default');
-    config()->set('capell.cloud.admin_user.email', 'admin@example.com');
+    $installedBeforeImport = null;
 
-    $import = bindCloudBootstrapSpecImport(function (?string $path) use (&$specPath, &$specPermissions, &$specContents): void {
+    $import = bindCloudBootstrapSpecImport(function (?string $path) use (&$specPath, &$specPermissions, &$specContents, &$installedBeforeImport): void {
         $specPath = $path;
         $specPermissions = is_string($path) ? fileperms($path) : false;
         $specContents = is_string($path) ? json_decode((string) file_get_contents($path), true) : null;
+        $installedBeforeImport = Site::query()->exists();
 
         throw new RuntimeException('Spec import failed.');
     });
+    configureFirstCloudInstall(Command::SUCCESS);
 
-    $command = Mockery::mock(CloudBootstrapCommand::class)->makePartial()->shouldAllowMockingProtectedMethods();
-    $command->shouldReceive('call')->once()->with('capell:install', Mockery::on(
-        fn (array $arguments): bool => ! array_key_exists('--spec', $arguments),
-    ))->andReturn(Command::SUCCESS);
-
-    $method = new ReflectionMethod(CloudBootstrapCommand::class, 'installCapell');
-
-    expect(fn (): mixed => $method->invoke($command, 'https://acme.test', [
-        'name' => 'Admin', 'email' => 'admin@example.com', 'password' => 'secret', '_site_spec' => ['site' => ['name' => 'Acme']],
-    ]))->toThrow(RuntimeException::class, 'Spec import failed.')
+    expect(fn (): mixed => artisanCommand('capell:cloud-bootstrap')->run())
+        ->toThrow(RuntimeException::class, 'Spec import failed.')
+        ->and($installedBeforeImport)->toBeTrue()
         ->and($specPath)->toBeString()
         ->and($specPermissions & 0777)->toBe(0600)
         ->and($specContents)->toBe(['site' => ['name' => 'Acme']])
@@ -73,20 +65,11 @@ it('imports a securely created temporary site spec after install and removes it 
 });
 
 it('does not import the site spec when the install fails', function (): void {
-    config()->set('capell.cloud.install_packages', '');
-    config()->set('capell.cloud.install_theme', 'default');
-    config()->set('capell.cloud.admin_user.email', 'admin@example.com');
-
     $import = bindCloudBootstrapSpecImport();
+    configureFirstCloudInstall(Command::FAILURE);
 
-    $command = Mockery::mock(CloudBootstrapCommand::class)->makePartial()->shouldAllowMockingProtectedMethods();
-    $command->shouldReceive('call')->once()->with('capell:install', Mockery::type('array'))->andReturn(Command::FAILURE);
-
-    $method = new ReflectionMethod(CloudBootstrapCommand::class, 'installCapell');
-
-    expect(fn (): mixed => $method->invoke($command, 'https://acme.test', [
-        'name' => 'Admin', 'email' => 'admin@example.com', 'password' => 'secret', '_site_spec' => ['site' => ['name' => 'Acme']],
-    ]))->toThrow(RuntimeException::class, 'Capell installer failed during cloud bootstrap.')
+    expect(fn (): mixed => artisanCommand('capell:cloud-bootstrap')->run())
+        ->toThrow(RuntimeException::class, 'Capell installer failed during cloud bootstrap.')
         ->and($import->calls)->toBe(0);
 });
 
@@ -382,14 +365,40 @@ it('fails first install when bootstrap credentials are unavailable', function ()
     });
 });
 
-/** @param  array<string, mixed>|null  $bootstrap */
-function fakeCloudRegistration(?array $bootstrap): void
+/** A cloud deploy with no site yet, whose installer ends with the given exit code. */
+function configureFirstCloudInstall(int $installExitCode): void
+{
+    cloudBootstrapEnv('CAPELL_INSTALL_MODE', 'cloud');
+    cloudBootstrapEnv('CAPELL_CLOUD_REGISTRATION_URL', 'https://capell.app/api/v1/cloud-instances/1/register');
+    cloudBootstrapEnv('CAPELL_REGISTRATION_TOKEN', str_repeat('a', 64));
+    cloudBootstrapEnv('CAPELL_SITE_URL', 'https://acme.laravel.cloud');
+
+    Artisan::command('capell:install {--url=} {--theme=} {--packages=}', function () use ($installExitCode): int {
+        if ($installExitCode === Command::SUCCESS) {
+            Site::factory()->create();
+        }
+
+        return $installExitCode;
+    });
+
+    fakeCloudRegistration(
+        ['name' => 'Cloud Admin', 'email' => 'admin@acme.test', 'password' => 'generated-password'],
+        ['site' => ['name' => 'Acme']],
+    );
+}
+
+/**
+ * @param  array<string, mixed>|null  $bootstrap
+ * @param  array<string, mixed>|null  $siteSpec
+ */
+function fakeCloudRegistration(?array $bootstrap, ?array $siteSpec = null): void
 {
     Http::fake([
         'https://capell.app/api/v1/cloud-instances/1/register' => Http::response([
             'data' => [
                 'cloud_instance_id' => 1,
                 'admin_bootstrap' => $bootstrap,
+                'site_spec' => $siteSpec,
                 'site_build_compatibility' => ['required' => false],
             ],
         ], 200),

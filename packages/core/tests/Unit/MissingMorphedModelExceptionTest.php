@@ -5,32 +5,22 @@ declare(strict_types=1);
 use Capell\Core\Exceptions\MissingMorphedModelException;
 
 describe('MissingMorphedModelException', function (): void {
-    it('builds a message with the morph type only', function (): void {
-        $exception = new MissingMorphedModelException('article');
-
-        expect($exception->getMessage())->toBe('Unable to find morph model for type: article');
-    });
-
-    it('appends a suggestion when one is provided', function (): void {
-        $exception = new MissingMorphedModelException('articl', 'article');
+    it('names the morph type and suggests nothing when there is no suggestion', function (?string $suggestion): void {
+        $exception = new MissingMorphedModelException('article', $suggestion);
 
         expect($exception->getMessage())
-            ->toBe('Unable to find morph model for type: articl; did you mean: article');
-    });
+            ->toContain('article')
+            ->not->toContain('did you mean');
+    })->with([
+        'none given' => [null],
+        'empty string' => [''],
+    ]);
 
-    it('omits the suggestion when an empty string is given', function (): void {
-        $exception = new MissingMorphedModelException('post', '');
+    it('names the suggestion beside the morph type when one is provided', function (): void {
+        $exception = new MissingMorphedModelException('categry', 'category');
 
-        expect($exception->getMessage())->toBe('Unable to find morph model for type: post');
-    });
-
-    it('omits the suggestion when null is given', function (): void {
-        $exception = new MissingMorphedModelException('page');
-
-        expect($exception->getMessage())->toBe('Unable to find morph model for type: page');
-    });
-
-    it('extends Exception', function (): void {
-        expect(new MissingMorphedModelException('type'))->toBeInstanceOf(Exception::class);
+        expect($exception->getMessage())
+            ->toContain('categry')
+            ->toContain('category');
     });
 });

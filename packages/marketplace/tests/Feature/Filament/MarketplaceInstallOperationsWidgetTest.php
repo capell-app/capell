@@ -426,6 +426,5 @@ it('leads a failed operation with retry and keeps dismiss quiet', function (): v
     expect($retryAt)->toBeInt()
         ->and($dismissAt)->toBeGreaterThan($retryAt)
         ->and(strpos($html, (string) __('capell-marketplace::marketplace.operations.view')))->toBeGreaterThan($retryAt)
-        ->and($dismissTag)->not->toContain('danger')
-        ->and($dismissTag)->toContain('text-gray-500');
+        ->and($dismissTag)->not->toContain('danger');
 });

@@ -101,9 +101,18 @@ final class AdminAssetPublicationTest extends AdminTestCase
             }
 
             $this->assertFileExists(public_path('js/capell-admin/tinymce/tinymce.min.js'));
-            $this->assertCount(7, FilamentAsset::getAlpineComponents(['capell-admin']));
-            $this->assertCount(4 + count(TinyMceFiles::assets()), FilamentAsset::getScripts(['capell-admin']));
-            $this->assertCount(3, FilamentAsset::getStyles([AdminServiceProvider::$packageName]));
+
+            foreach ([
+                FilamentAsset::getAlpineComponents(['capell-admin']),
+                FilamentAsset::getScripts(['capell-admin']),
+                FilamentAsset::getStyles([AdminServiceProvider::$packageName]),
+            ] as $registeredAssets) {
+                $this->assertNotEmpty($registeredAssets);
+
+                foreach ($registeredAssets as $registeredAsset) {
+                    $this->assertFileEquals((string) $registeredAsset->getPath(), $registeredAsset->getPublicPath());
+                }
+            }
         } finally {
             File::deleteDirectory($publicPath);
             app()->usePublicPath($originalPublicPath);

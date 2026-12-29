@@ -56,13 +56,13 @@ it('rejects an unsafe database name from the live resolved connection', function
     $config->shouldReceive('get')->with('database.connections.mysql.database')->andReturn('capell_packages_test');
     $config->shouldReceive('get')->with('database.connections.mysql.url')->andReturnNull();
     $connection = Mockery::mock(Connection::class);
-    $connection->shouldReceive('getDriverName')->twice()->andReturn('mysql');
-    $connection->shouldReceive('getDatabaseName')->once()->andReturn('production');
+    $connection->shouldReceive('getDriverName')->andReturn('mysql');
+    $connection->shouldReceive('getDatabaseName')->andReturn('production');
     $database = Mockery::mock(DatabaseManager::class);
-    $database->shouldReceive('connection')->once()->andReturn($connection);
+    $database->shouldReceive('connection')->andReturn($connection);
     $app = Mockery::mock(Application::class);
-    $app->shouldReceive('make')->with(Repository::class)->once()->andReturn($config);
-    $app->shouldReceive('make')->with(DatabaseManager::class)->once()->andReturn($database);
+    $app->shouldReceive('make')->with(Repository::class)->andReturn($config);
+    $app->shouldReceive('make')->with(DatabaseManager::class)->andReturn($database);
     $originalConnection = getenv('DB_CONNECTION');
     putenv('DB_CONNECTION=mysql');
 

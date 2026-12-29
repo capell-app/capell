@@ -23,7 +23,7 @@ beforeAll(function (): void {
     }');
 });
 
-it('requires agent capability contribution classes to implement the typed contract', function (): void {
+it('accepts a public agent capability whose class implements the typed contract', function (): void {
     $manifest = capellManifestV3Array('vendor/agent-tools', ['frontend'], 'Vendor\\AgentTools');
     $manifest['contributes'] = [[
         'type' => 'agent-capability',

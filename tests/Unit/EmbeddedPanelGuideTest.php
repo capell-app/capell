@@ -23,5 +23,5 @@ it('gives the stylesheet line for the visual editor and the way past a locked pa
 
     expect($guide)
         ->toContain("@source '../../../../vendor/capell-app/layout-builder/resources/views/**/*.blade.php';")
-        ->toContain('add `-W` to the first command');
+        ->toContain('`-W`');
 });

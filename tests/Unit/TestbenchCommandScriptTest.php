@@ -72,6 +72,36 @@ CHILD);
     'coverage report' => ['coverage-report:run', 'optimize'],
 ]);
 
+it('leaves the shared skeleton with the environment it had before the command', function (?string $before, string $exit): void {
+    $fixture = testbenchCommandFixture();
+    $skeleton = 'vendor/orchestra/testbench-core/laravel/';
+    $fixture->write($skeleton . '.env.example', "APP_URL=http://left-behind.test\n");
+    $fixture->write('vendor/bin/testbench', <<<'CHILD'
+<?php
+// Testbench puts its example environment in place and does not always take it away again.
+$skeleton = dirname(__DIR__) . '/orchestra/testbench-core/laravel';
+is_file($skeleton . '/.env') || copy($skeleton . '/.env.example', $skeleton . '/.env');
+exit((int) getenv('FIXTURE_COMMAND_EXIT'));
+CHILD);
+
+    if ($before !== null) {
+        $fixture->write($skeleton . '.env', $before);
+    }
+
+    try {
+        $fixture->php('scripts/run-testbench-command.php', ['capell:doctor'], ['FIXTURE_COMMAND_EXIT' => $exit]);
+        $environment = $fixture->root . '/' . $skeleton . '.env';
+
+        expect(is_file($environment) ? file_get_contents($environment) : null)->toBe($before);
+    } finally {
+        $fixture->close();
+    }
+})->with([
+    'none before' => [null, '0'],
+    'none before, and the command fails' => [null, '23'],
+    'one of the developer' => ["APP_URL=http://mine.test\n", '0'],
+]);
+
 it('runs portable commands with an array cache and isolated cache paths', function (string $command, bool $ready): void {
     $fixture = testbenchCommandFixture();
     try {

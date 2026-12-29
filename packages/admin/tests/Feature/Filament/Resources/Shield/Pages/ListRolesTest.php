@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Capell\Admin\Filament\Resources\Roles\Pages\EditRole;
 use Capell\Admin\Filament\Resources\Roles\Pages\ListRoles;
 use Capell\Admin\Filament\Resources\Roles\RoleResource;
 use Capell\Admin\Support\Users\UserListState;
@@ -30,9 +31,11 @@ it('links roles to the permission editing form from a row action', function (): 
 });
 
 it('uses clearer copy for the built-in select all permissions toggle', function (): void {
-    $component = RoleResource::getSelectAllFormComponent();
+    $role = Role::findOrCreate('content_manager', 'web');
 
-    expect($component->getLabel())->toBe(__('capell-admin::generic.role_select_all_permissions'));
+    Livewire::test(EditRole::class, ['record' => $role->getRouteKey()])
+        ->assertSuccessful()
+        ->assertSee(__('capell-admin::generic.role_select_all_permissions'));
 });
 
 it('uses Capell empty state copy for missing roles', function (): void {
