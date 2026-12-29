@@ -6,6 +6,7 @@ namespace Capell\Core\Actions;
 
 use Capell\Core\Contracts\ProgressReporter;
 use Capell\Core\Data\PackageData;
+use Capell\Core\Support\Install\PanelProviderTargetResolver;
 use Capell\Core\Support\Packages\PackageLifecycleRunner;
 use Capell\Core\Support\Process\ArtisanProcessEnvironment;
 use Capell\Core\Support\Process\RuntimeBinaryResolver;
@@ -36,7 +37,7 @@ class SetupPackageAction
         }
 
         if ($allowLegacyCommand && ($package->getSetupAction() === null || $package->getSetupAction() === '') && $package->getSetupCommand() === 'capell:admin-setup') {
-            self::runSetupCommandInFreshProcess($package->getSetupCommand(), $arguments, $reporter);
+            self::setUpAdmin($package->getSetupCommand(), $arguments, $reporter);
 
             return;
         }
@@ -50,6 +51,24 @@ class SetupPackageAction
             reporter: $reporter,
             allowLegacyCommand: $allowLegacyCommand,
         );
+    }
+
+    /**
+     * Making the first content and editing the panel provider each load a lot of code the other has no use for, so
+     * each has a process of its own.
+     *
+     * @param  array<string, mixed>  $arguments
+     */
+    private static function setUpAdmin(string $setupCommand, array $arguments, ?ProgressReporter $reporter): void
+    {
+        $editsPanel = ($arguments['skip-panel-integration'] ?? false) !== true
+            && resolve(PanelProviderTargetResolver::class)->providerPaths() !== [];
+
+        self::runSetupCommandInFreshProcess($setupCommand, $editsPanel ? [...$arguments, 'skip-panel-integration' => true] : $arguments, $reporter);
+
+        if ($editsPanel) {
+            self::runSetupCommandInFreshProcess($setupCommand, [...$arguments, 'integration-only' => true], $reporter);
+        }
     }
 
     /**

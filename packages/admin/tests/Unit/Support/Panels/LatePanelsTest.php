@@ -186,6 +186,15 @@ it('leaves the panels out of a command that does not ask for them', function ():
         ->and($light['megabytes'])->toBeLessThan(LIGHT_COMMAND_MEGABYTES);
 });
 
+// Bug caught: an installation that drew one public page made every admin screen for the address of a script.
+it('leaves the panels out of a command that links to a page outside them', function (): void {
+    $link = json_decode(latePanelsCommand($this->site, ['site:link']), true, flags: JSON_THROW_ON_ERROR);
+
+    expect($link['home'])->toStartWith('http')
+        ->and($link['waiting'])->toBeTrue()
+        ->and($link['staff'])->toStartWith('http');
+});
+
 it('makes them at the start when the application asks for that', function (): void {
     $light = json_decode(latePanelsCommand($this->site, ['site:light'], ['CAPELL_ADMIN_PANEL_IN_EVERY_COMMAND' => 'true']), true, flags: JSON_THROW_ON_ERROR);
 

@@ -151,6 +151,15 @@ final class ProvenanceRouteCollection extends RouteCollection implements ListsRo
     #[Override]
     public function getByName($name): ?Route
     {
+        // Every route that is made later has a name of Filament's, so a page that links to any other need not wait for
+        // the admin screens to be made.
+        if ($this->complete instanceof Closure && is_string($name) && ! str_starts_with($name, 'filament.')) {
+            $route = parent::getByName($name);
+            if ($route instanceof Route) {
+                return $route;
+            }
+        }
+
         $this->complete();
 
         return parent::getByName($name);

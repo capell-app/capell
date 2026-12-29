@@ -257,7 +257,7 @@ it('uses the finished styles when the package manager is not installed, and says
     'an extension that needs a build' => [false, 'resources/js/stand-in.js', 1, 'an extension brings files that need a build: resources/js/stand-in.js'],
 ]);
 
-it('gives a new site its error pages once its styles are there, with nothing alarming in the log before', function (string $environment, bool $hasAnotherBuild): void {
+it('gives a new site its error pages once its styles are there, with nothing alarming in the log before', function (string $environment, bool $hasAnotherBuild, bool $inPieces): void {
     File::put($this->viteConfigPath, viteConfigWithCapellInputs());
     $store = new RecordingStaticErrorPageStore;
     app()->instance(StaticErrorPageStore::class, $store);
@@ -315,7 +315,13 @@ it('gives a new site its error pages once its styles are there, with nothing ala
         SiteDomain::factory()->state(['scheme' => 'https', 'domain' => 'example.test', 'path' => null, 'language_id' => $language->id])->create();
         $storedBeforeTheStyles = $store->files;
 
-        $exit = Artisan::call('capell:frontend-after-install', ['--no-interaction' => true, '--apply' => true]);
+        $exit = Artisan::call('capell:frontend-after-install', ['--no-interaction' => true, '--apply' => true, '--without-error-pages' => $inPieces]);
+        if ($inPieces) {
+            // The installer has each piece done by a process of its own.
+            $storedBeforeTheStyles = $store->files;
+            Artisan::call('capell:generate-error-pages', ['--records-only' => true]);
+            Artisan::call('capell:generate-error-pages', ['--after-build' => true]);
+        }
     } finally {
         app()->detectEnvironment(static fn (): string => $previousEnvironment);
         putenv('PATH=' . $path);
@@ -333,7 +339,7 @@ it('gives a new site its error pages once its styles are there, with nothing ala
 
         expect($page)->toBeString()->toContain('rel="stylesheet"');
     }
-})->with(['local', 'production'])->with(['no build yet' => false, 'a build from before Capell' => true]);
+})->with(['local', 'production'])->with(['no build yet' => false, 'a build from before Capell' => true])->with(['in one go' => false, 'in pieces' => true]);
 
 it('returns package-manager failure output unchanged and adds separate remediation', function (): void {
     File::put($this->viteConfigPath, viteConfigWithCapellInputs());

@@ -7,6 +7,7 @@ namespace Capell\Core\Actions\Install;
 use Capell\Core\Contracts\ProgressReporter;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Support\Process\ArtisanSubprocessRunner;
+use Capell\Core\Support\Process\KnownArtisanCommands;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Str;
 use Lorisleiva\Actions\Concerns\AsFake;
@@ -73,7 +74,16 @@ class ClearCachesAction
     ];
 
     /** @param array<string> $cachesToClear */
-    public function handle(array $cachesToClear, ProgressReporter $reporter): void
+    public static function includePackages(array $cachesToClear): bool
+    {
+        return array_intersect(['all', 'packages'], $cachesToClear) !== [];
+    }
+
+    /**
+     * @param  array<string>  $cachesToClear
+     * @param  bool  $rebuildPackages  Whether this process also makes the package list again, or another one does.
+     */
+    public function handle(array $cachesToClear, ProgressReporter $reporter, bool $rebuildPackages = true): void
     {
         if ($cachesToClear === []) {
             return;
@@ -112,7 +122,7 @@ class ClearCachesAction
             $this->callCacheCommand($cacheCommand, $reporter);
         }
 
-        if ($clearingAll || in_array('packages', $cachesToClear, true)) {
+        if ($rebuildPackages && self::includePackages($cachesToClear)) {
             $this->rebuildPackageCache($reporter);
         }
 
@@ -267,6 +277,6 @@ class ClearCachesAction
 
     private function commandExists(string $command): bool
     {
-        return array_key_exists($command, Artisan::all());
+        return KnownArtisanCommands::has($command);
     }
 }

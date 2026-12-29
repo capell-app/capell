@@ -15,11 +15,11 @@ use Capell\Core\Support\Patching\FilePatchPlan;
 use Capell\Core\Support\Patching\PatchStatus;
 use Capell\Core\Support\Patching\PhpFileEditor;
 use Capell\Core\Support\Process\ArtisanProcessEnvironment;
+use Capell\Core\Support\Process\KnownArtisanCommands;
 use Capell\Core\Support\Process\ProcessFactoryInterface;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\PanelRegistry;
-use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
@@ -202,7 +202,7 @@ CSS;
             return;
         }
 
-        if (! array_key_exists('filament:install', Artisan::all())) {
+        if (! KnownArtisanCommands::has('filament:install')) {
             $this->installFilamentInFreshProcess($reporter, null);
             $this->ensurePanelProviderWasCreated();
             self::registerPanelProviders();
