@@ -25,6 +25,7 @@ use Capell\Core\Support\Install\InstallPatchContext;
 use Capell\Core\Support\Install\InstallPatchRegistry;
 use Capell\Core\Support\Install\InstallPlan;
 use Capell\Core\Support\Install\InstallRunState;
+use Capell\Core\Support\Install\InstallSiteName;
 use Capell\Core\Support\Install\InstallSiteTypes;
 use Capell\Core\Support\Install\InstallStepExecutor;
 use Capell\Core\Support\Install\RemembersInstallPatchDecision;
@@ -2381,7 +2382,7 @@ it('installs a one-site, one-language demo when --demo is given', function (): v
         ->and($fake->capturedInput->demoContent)->toBeTrue()
         ->and($fake->capturedInput->seedDefaultData)->toBeTrue()
         ->and($fake->capturedInput->demoLanguages)->toBe(['en'])
-        ->and($fake->capturedInput->demoSites)->toBe([config('app.name', 'Capell Application')]);
+        ->and($fake->capturedInput->demoSites)->toBe([InstallSiteName::fallback()]);
 });
 
 it('builds the demo in the application language alone', function (): void {
@@ -2515,7 +2516,7 @@ it('passes freshInstall=true to InstallInputData when --force and --demo are giv
         ->and($fake->capturedInput->newUser?->email)->toBe($user->email)
         ->and($fake->capturedInput->demoContent)->toBeTrue()
         ->and($fake->capturedInput->demoLanguages)->toBe(['en'])
-        ->and($fake->capturedInput->demoSites)->toBe([config('app.name', 'Capell Application')])
+        ->and($fake->capturedInput->demoSites)->toBe([InstallSiteName::fallback()])
         ->and($fake->capturedInput->freshInstall)->toBeTrue();
 });
 

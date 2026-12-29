@@ -33,6 +33,20 @@ it('leaves custom and nested route statements untouched', function (string $sour
     'alternative block' => ["if (true): echo 'preview'; Route::view('/', 'welcome'); endif;", true],
     'nested alternative blocks' => ["switch (true): case true: if (true): echo 'preview'; endif; Route::view('/', 'welcome'); endswitch;", true],
     'function' => ["function preview() { Route::view('/', 'welcome'); }", false],
+    'note inside the welcome route' => ["Route::get('/', function () {\n    // Sam: the campaign page comes back in May\n    return view('welcome');\n});", true],
+]);
+
+it('names the line only of a route that shows visitors a page at the root', function (string $source, ?int $line): void {
+    expect(new RootRouteEditor("<?php\nuse Illuminate\\Support\\Facades\\Route;\n" . $source)->rootRouteLine())->toBe($line);
+})->with([
+    'own page' => ["Route::get('/', fn () => 'own');", 3],
+    'Inertia page' => ["Route::inertia('/', 'welcome')->name('home');", 3],
+    'form target before the page' => ["Route::post('/', fn () => 'sent');\nRoute::get('/', fn () => 'own');", 4],
+    'form target alone' => ["Route::post('/', fn () => 'sent');", null],
+    'match with a page' => ["Route::match(['get', 'post'], '/', fn () => 'own');", 3],
+    'match without a page' => ["Route::match(['put', 'post'], '/', fn () => 'sent');", null],
+    'another domain' => ["Route::get('/', fn () => 'api')->domain('api.example.test');", null],
+    'a file that may hold anything' => ["require __DIR__ . '/settings.php';", null],
 ]);
 
 it('preserves lexical context and removes multiple stock routes without reformatting', function (): void {
@@ -47,7 +61,7 @@ function preview() { return "{"; }
 PHP;
     $first = '\\' . Route::class . "::get('/', static fn () => view('welcome'));";
     $middle = "\n\n\nRoute::get('/health', fn () => 'ok');\n\n";
-    $second = "Route /* stock */ :: get('/', function () { return view('welcome'); });";
+    $second = "Route :: get('/', function () { return view('welcome'); });";
     $after = "\n// Keep this footer.\n";
     $editor = new RootRouteEditor($before . $first . $middle . $second . $after);
 

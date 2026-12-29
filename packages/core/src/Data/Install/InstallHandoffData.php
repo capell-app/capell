@@ -33,6 +33,7 @@ final class InstallHandoffData extends Data
         public readonly array $tips = [],
         public readonly ?int $warningCount = null,
         public readonly ?array $preset = null,
+        public readonly ?string $applicationHomeRoute = null,
     ) {}
 
     /**
