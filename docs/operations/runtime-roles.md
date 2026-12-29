@@ -12,7 +12,7 @@ The public role excludes Admin, Marketplace, Filament, TinyEditor, Shield, and o
 
 ## Provider ownership contract
 
-Extension providers must be declared in the `capell.json` manifest bucket that owns their work. Runtime roles select those buckets before registration, so an authoring provider is excluded from `public` even when its class name is otherwise unknown. Keep authoring-only host providers out of Laravel's `ApplicationBuilder::withProviders()` list; place them in an enabled package's `providers.admin` bucket instead. Providers supplied through `withProviders()` are preserved for compatibility and are filtered only by the documented Core authoring-provider compatibility list, so they must be safe for every role in which the host may boot.
+Extension providers must be declared in the `capell.json` manifest bucket that owns their work. Runtime roles select those buckets before registration, so an authoring provider is excluded from `public` even when its class name is otherwise unknown. The same buckets decide for providers that the package's `composer.json` offers to Laravel's package discovery. Keep authoring-only host providers out of Laravel's `ApplicationBuilder::withProviders()` list; place them in an enabled package's `providers.admin` bucket instead. Providers supplied through `withProviders()` are preserved for compatibility and are filtered only by the documented Core authoring-provider compatibility list, so they must be safe for every role in which the host may boot.
 
 ## Host bootstrap contract
 

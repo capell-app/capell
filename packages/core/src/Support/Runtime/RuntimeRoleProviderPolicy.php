@@ -81,6 +81,46 @@ final class RuntimeRoleProviderPolicy
     }
 
     /**
+     * Filter what Composer's packages offer Laravel. An extension names in capell.json which of
+     * its providers belong to the admin, so one with an ordinary class name is left out too.
+     *
+     * @param  array<array-key, mixed>  $packages
+     * @param  string|null  $vendorPath  Null for a list that was filtered when it was saved.
+     * @return array<string, mixed>
+     */
+    public function filterLaravelPackages(array $packages, RuntimeRole $role, ?string $vendorPath): array
+    {
+        $filtered = [];
+
+        foreach ($packages as $package => $configuration) {
+            if (! is_string($package)) {
+                continue;
+            }
+
+            if (! is_array($configuration)) {
+                continue;
+            }
+
+            $configuration = $this->filterLaravelPackage($package, $configuration, $role);
+
+            if ($configuration === null) {
+                continue;
+            }
+
+            if ($vendorPath !== null && ! $role->loadsAuthoringProviders() && is_array($configuration['providers'] ?? null)) {
+                $configuration['providers'] = array_values(array_diff(
+                    array_filter($configuration['providers'], is_string(...)),
+                    $this->declaredAuthoringProviders($vendorPath . '/' . $package . '/capell.json'),
+                ));
+            }
+
+            $filtered[$package] = $configuration;
+        }
+
+        return $filtered;
+    }
+
+    /**
      * @param  list<string>  $providers
      * @return list<string>
      */
@@ -153,6 +193,24 @@ final class RuntimeRoleProviderPolicy
             || str_starts_with($package, 'filament/')
             || str_contains($package, '/filament-')
             || str_contains($package, 'filament-plugin');
+    }
+
+    /** @return list<string> */
+    private function declaredAuthoringProviders(string $manifestPath): array
+    {
+        $manifest = is_file($manifestPath) ? json_decode((string) file_get_contents($manifestPath), true) : null;
+        $buckets = is_array($manifest) ? ($manifest['providers'] ?? null) : null;
+
+        if (! is_array($buckets)) {
+            return [];
+        }
+
+        $providers = ExtensionProviderData::fromArray($buckets);
+
+        return array_values(array_diff(
+            [...$providers->admin, ...$providers->install],
+            $this->extensionProviders($providers, RuntimeRole::Public),
+        ));
     }
 
     /** @param array<string, mixed> $configuration */

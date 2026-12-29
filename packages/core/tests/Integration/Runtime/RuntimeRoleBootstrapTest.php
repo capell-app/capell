@@ -2,12 +2,15 @@
 
 declare(strict_types=1);
 
+use Capell\Core\Actions\Runtime\BuildRuntimeRoleProviderManifestsAction;
 use Capell\Core\Enums\RuntimeRole;
+use Capell\Core\Support\Runtime\RuntimeRoleCachePaths;
 use Capell\Core\Support\Runtime\RuntimeRolePackageManifest;
 use Capell\Core\Support\Runtime\RuntimeRoleProviderPolicy;
 use Capell\Tests\Fixtures\RuntimeRole\Filament\AuthoringRuntimeRoleProvider;
 use Capell\Tests\Fixtures\RuntimeRole\FrontendPreviewRuntimeRoleProvider;
 use Capell\Tests\Fixtures\RuntimeRole\RuntimeRoleOrderingProvider;
+use Capell\Tests\Fixtures\RuntimeRole\Unknown\UnknownAuthoringRuntimeRoleProvider;
 use Illuminate\Filesystem\Filesystem;
 use Symfony\Component\Process\Process;
 
@@ -147,6 +150,85 @@ it('derives the package manifest in memory when a stale cache cannot be rewritte
 
         $files->deleteDirectory($base);
     }
+});
+
+it('leaves out a provider an extension declares for the admin only, whatever its class is called', function (string $role, bool $adminLoads): void {
+    $base = sys_get_temp_dir() . '/capell-declared-providers-' . bin2hex(random_bytes(6));
+    $cache = $base . '/bootstrap/cache';
+    $files = new Filesystem;
+    $files->ensureDirectoryExists($cache);
+    $files->ensureDirectoryExists($base . '/vendor/composer');
+    $files->ensureDirectoryExists($base . '/vendor/vendor/tour');
+
+    $files->put($base . '/vendor/composer/installed.json', json_encode(['packages' => [
+        ['name' => 'vendor/tour', 'extra' => ['laravel' => ['providers' => [
+            UnknownAuthoringRuntimeRoleProvider::class,
+            FrontendPreviewRuntimeRoleProvider::class,
+        ]]]],
+        ['name' => 'vendor/plain', 'extra' => ['laravel' => ['providers' => [RuntimeRoleOrderingProvider::class]]]],
+    ]], JSON_THROW_ON_ERROR));
+    // The second class is in the admin bucket and in a public one, so visitors need it.
+    $files->put($base . '/vendor/vendor/tour/capell.json', json_encode(['providers' => [
+        'admin' => [UnknownAuthoringRuntimeRoleProvider::class, FrontendPreviewRuntimeRoleProvider::class],
+        'frontend' => [FrontendPreviewRuntimeRoleProvider::class],
+    ]], JSON_THROW_ON_ERROR));
+
+    $manifest = static fn (): RuntimeRolePackageManifest => new RuntimeRolePackageManifest(
+        $files,
+        $base,
+        $cache . '/capell-runtime/' . $role . '/packages.php',
+        $cache . '/packages.php',
+        RuntimeRole::from($role),
+        new RuntimeRoleProviderPolicy,
+    );
+
+    try {
+        // Once built, then once more from the saved list.
+        foreach ([$manifest(), $manifest()] as $list) {
+            expect($list->providers())
+                ->toContain(FrontendPreviewRuntimeRoleProvider::class, RuntimeRoleOrderingProvider::class)
+                ->and(in_array(UnknownAuthoringRuntimeRoleProvider::class, $list->providers(), true))->toBe($adminLoads);
+        }
+    } finally {
+        $files->deleteDirectory($base);
+    }
+})->with([
+    'public' => ['public', false],
+    'authoring' => ['authoring', true],
+    'combined' => ['combined', true],
+]);
+
+it('leaves the same provider out of the lists a deployment builds', function (): void {
+    $application = app();
+    $originalBase = $application->basePath();
+    $base = sys_get_temp_dir() . '/capell-declared-build-' . bin2hex(random_bytes(6));
+    $files = new Filesystem;
+    $files->ensureDirectoryExists($base . '/bootstrap/cache');
+    $files->ensureDirectoryExists($base . '/vendor/composer');
+    $files->ensureDirectoryExists($base . '/vendor/vendor/tour');
+    $files->put($base . '/bootstrap/providers.php', '<?php return [];');
+    $files->put($base . '/vendor/composer/installed.json', json_encode(['packages' => [
+        ['name' => 'vendor/tour', 'extra' => ['laravel' => ['providers' => [UnknownAuthoringRuntimeRoleProvider::class]]]],
+    ]], JSON_THROW_ON_ERROR));
+    $files->put($base . '/vendor/vendor/tour/capell.json', json_encode([
+        'providers' => ['admin' => [UnknownAuthoringRuntimeRoleProvider::class]],
+    ], JSON_THROW_ON_ERROR));
+
+    $application->setBasePath($base);
+
+    try {
+        $paths = new RuntimeRoleCachePaths($application);
+        new BuildRuntimeRoleProviderManifestsAction($application, $files, $paths, new RuntimeRoleProviderPolicy)->handle();
+
+        $public = $files->getRequire($paths->services(RuntimeRole::Public));
+        $combined = $files->getRequire($paths->services(RuntimeRole::Combined));
+    } finally {
+        $application->setBasePath($originalBase);
+        $files->deleteDirectory($base);
+    }
+
+    expect($public['providers'])->not->toContain(UnknownAuthoringRuntimeRoleProvider::class)
+        ->and($combined['providers'])->toContain(UnknownAuthoringRuntimeRoleProvider::class);
 });
 
 it('preserves and filters ApplicationBuilder providers when the bootstrap manifest is empty', function (): void {
