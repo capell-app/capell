@@ -62,6 +62,16 @@ return static function (string $site): Application {
                 'megabytes' => round(memory_get_peak_usage() / 1024 / 1024, 1),
             ], JSON_THROW_ON_ERROR));
         });
+        Artisan::command('site:link', function (): void {
+            /** @var Command $this */
+            $home = route('home');
+            $waiting = resolve(LatePanels::class)->isWaiting();
+            $this->line(json_encode([
+                'home' => $home,
+                'waiting' => $waiting,
+                'staff' => route('filament.staff.pages.dashboard'),
+            ], JSON_THROW_ON_ERROR));
+        });
         Artisan::command('site:mail', function (): void {
             /** @var Command $this */
             app()->setLocale('nl');

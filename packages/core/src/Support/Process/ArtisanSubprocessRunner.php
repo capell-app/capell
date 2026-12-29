@@ -18,7 +18,7 @@ final readonly class ArtisanSubprocessRunner
     public function run(array $arguments, callable $onLine, ?float $timeout = 120, array $environment = []): int
     {
         $process = $this->processFactory->make(
-            [...new RuntimeBinaryResolver()->php(), 'artisan', ...$arguments],
+            [...new RuntimeBinaryResolver()->php(), ...PhpMemoryLimit::arguments(), 'artisan', ...$arguments],
             base_path(),
             [...ArtisanProcessEnvironment::prepare(ComposerProcessEnvironment::forInstall($_SERVER)), ...$environment],
         );

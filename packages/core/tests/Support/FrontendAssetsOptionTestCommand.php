@@ -22,7 +22,7 @@ final class FrontendAssetsOptionTestCommand extends Command
     }
 
     #[Override]
-    public function option($key = null)
+    public function option($key = null): mixed
     {
         if ($key === 'assets') {
             return $this->assets;

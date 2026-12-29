@@ -7,14 +7,17 @@ use Capell\Core\Actions\Install\OrchestrateInstallAction;
 use Capell\Core\Actions\Install\PrepareInstallApplicationAction;
 use Capell\Core\Actions\Install\RunInstallAction;
 use Capell\Core\Contracts\InstallOrchestrationHost;
+use Capell\Core\Contracts\InstallStepRunner;
 use Capell\Core\Contracts\ProgressReporter;
 use Capell\Core\Data\Install\InstallOrchestrationData;
 use Capell\Core\Data\Install\InstallRunResultData;
 use Capell\Core\Data\InstallInputData;
+use Capell\Core\Support\Install\InstallClosingWork;
 use Capell\Core\Support\Install\InstallPatchConfirmation;
 use Capell\Core\Support\Install\InstallPatchContext;
 use Capell\Core\Support\Install\InstallPatchRegistry;
 use Capell\Core\Support\Install\InstallPlan;
+use Capell\Core\Support\Install\InstallRunState;
 use Capell\Core\Support\Install\NullProgressReporter;
 use Capell\Core\Support\Patching\Patch;
 use Capell\Core\Support\Patching\PatchStatus;
@@ -247,3 +250,43 @@ it('prepares newly registered panel patches before the final frontend build', fu
     'accepted interactive patch' => [true, true],
     'declined interactive patch' => [true, false],
 ]);
+
+it('has the package list made last, after the caches, when each piece of work has its own process', function (array $caches): void {
+    $input = new InstallInputData(siteUrl: 'https://example.test', packages: [], languages: ['en'], demoContent: false, cachesToClear: [], generateSitemap: false, generateStaticSite: false);
+    $runner = new class implements InstallStepRunner
+    {
+        /** @var list<string> */
+        public array $works = [];
+
+        #[Override]
+        public function run(string $stepKey, InstallRunState $state, array $plan, array $completedSteps): array
+        {
+            return $plan;
+        }
+
+        #[Override]
+        public function close(string $work, InstallInputData $inputData, ProgressReporter $reporter, array $options = []): array
+        {
+            $this->works[] = $work;
+
+            return [];
+        }
+    };
+    $host = Mockery::mock(InstallOrchestrationHost::class)->shouldIgnoreMissing();
+    $runInstall = Mockery::mock(RunInstallAction::class);
+    $runInstall->shouldReceive('runWithResult')->andReturn(new InstallRunResultData(selectedPackages: [], completedSteps: ['install-package:vendor/dependency'], doctorStatus: 'passed'));
+    $clearCaches = Mockery::mock(ClearCachesAction::class);
+    $clearCaches->shouldNotReceive('handle');
+
+    runBoundAction(
+        OrchestrateInstallAction::class,
+        new OrchestrateInstallAction($runInstall, $clearCaches, $runner),
+        $input,
+        new InstallOrchestrationData(outputPlan: false, runNpmBuild: false, cachesToClear: $caches),
+        new NullProgressReporter,
+        $host,
+    );
+
+    expect($runner->works)->toContain(InstallClosingWork::CACHES)
+        ->and(end($runner->works))->toBe(InstallClosingWork::PACKAGE_LIST);
+})->with(['all caches' => [['all']], 'none, but with new packages' => [[]]]);

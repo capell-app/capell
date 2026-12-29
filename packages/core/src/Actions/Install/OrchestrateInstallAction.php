@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace Capell\Core\Actions\Install;
 
 use Capell\Core\Contracts\InstallOrchestrationHost;
+use Capell\Core\Contracts\InstallStepRunner;
 use Capell\Core\Contracts\ProgressReporter;
 use Capell\Core\Data\Install\InstallOrchestrationData;
 use Capell\Core\Data\Install\InstallRunResultData;
 use Capell\Core\Data\InstallInputData;
+use Capell\Core\Support\Install\InProcessInstallStepRunner;
+use Capell\Core\Support\Install\InstallClosingWork;
 use Capell\Core\Support\Install\InstallPlan;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
@@ -22,6 +25,7 @@ final class OrchestrateInstallAction
     public function __construct(
         private readonly RunInstallAction $runInstall,
         private readonly ClearCachesAction $clearCaches,
+        private readonly InstallStepRunner $stepRunner = new InProcessInstallStepRunner,
     ) {}
 
     public function handle(
@@ -66,7 +70,12 @@ final class OrchestrateInstallAction
             ? $orchestration->cachesToClear
             : array_values(array_unique([...$orchestration->cachesToClear, 'packages']));
 
-        $this->clearCaches->handle($cachesToClear, $reporter);
+        if ($this->stepRunner->close(InstallClosingWork::CACHES, $inputData, $reporter, ['caches' => $cachesToClear]) === null) {
+            $this->clearCaches->handle($cachesToClear, $reporter);
+        } elseif (ClearCachesAction::includePackages($cachesToClear)) {
+            $this->stepRunner->close(InstallClosingWork::PACKAGE_LIST, $inputData, $reporter);
+        }
+
         $host->reportManualChanges();
         $host->finalizeInstall($inputData, $result);
     }

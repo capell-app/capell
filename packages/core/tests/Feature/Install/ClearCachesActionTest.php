@@ -11,6 +11,7 @@ use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\CapellExtension;
 use Capell\Core\Support\Install\Cli\InstallCacheOptionCatalog;
 use Capell\Core\Support\Install\NullProgressReporter;
+use Capell\Core\Support\Process\PhpMemoryLimit;
 use Capell\Core\Support\Process\RuntimeBinaryResolver;
 use Capell\Tests\Support\Fakes\FakeConsoleKernel;
 use Capell\Tests\Support\Fakes\FakeProcessFactory;
@@ -75,7 +76,7 @@ function htmlCachePackageInstalled(bool $installed): void
 
 function expectFreshOptimizeClearProcess(FakeProcessFactory $processes): void
 {
-    expect($processes->commands())->toBe([[...new RuntimeBinaryResolver()->php(), 'artisan', 'optimize:clear', '--no-interaction']])
+    expect($processes->commands())->toBe([[...new RuntimeBinaryResolver()->php(), ...PhpMemoryLimit::arguments(), 'artisan', 'optimize:clear', '--no-interaction']])
         ->and($processes->processes[0]->getWorkingDirectory())->toBe(base_path())
         ->and($processes->processes[0]->getTimeout())->toBeGreaterThan(0);
 }
@@ -83,7 +84,7 @@ function expectFreshOptimizeClearProcess(FakeProcessFactory $processes): void
 function expectFreshPackageCacheProcess(FakeProcessFactory $processes): void
 {
     expect($processes->commands())->toBe([
-        [...new RuntimeBinaryResolver()->php(), 'artisan', 'capell:package-cache', '--no-interaction'],
+        [...new RuntimeBinaryResolver()->php(), ...PhpMemoryLimit::arguments(), 'artisan', 'capell:package-cache', '--no-interaction'],
     ]);
 }
 
@@ -99,6 +100,15 @@ it('skips optimize:clear when the harness opts out through configuration', funct
         ->toContain('Skipped capell:html-cache:clear; command is not available')
         ->toContain('✓ Capell package cache rebuilt');
     expectFreshPackageCacheProcess($this->processes);
+});
+
+it('leaves the package list to another process when asked to', function (): void {
+    config(['capell.install.skip_optimize_clear' => true]);
+    FakeConsoleKernel::bind();
+
+    ClearCachesAction::run(['all'], $this->reporter, false);
+
+    $this->processes->assertNothingRan();
 });
 
 it('runs the command behind each selected cache key', function (array $cacheKeys, array $available, array $expectedCalls): void {
@@ -266,8 +276,8 @@ it('retries optimize:clear in a fresh process when a hook command is undefined',
     });
 
     expect($this->processes->commands())->toBe([
-        [...new RuntimeBinaryResolver()->php(), 'artisan', 'optimize:clear', '--no-interaction'],
-        [...new RuntimeBinaryResolver()->php(), 'artisan', 'capell:package-cache', '--no-interaction'],
+        [...new RuntimeBinaryResolver()->php(), ...PhpMemoryLimit::arguments(), 'artisan', 'optimize:clear', '--no-interaction'],
+        [...new RuntimeBinaryResolver()->php(), ...PhpMemoryLimit::arguments(), 'artisan', 'capell:package-cache', '--no-interaction'],
     ]);
     expect($kernel->calls)->toBe(['optimize:clear'])
         ->and($this->reporter->reports)

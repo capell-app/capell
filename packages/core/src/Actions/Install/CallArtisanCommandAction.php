@@ -9,6 +9,8 @@ use Capell\Core\Exceptions\ArtisanCommandNotFoundException;
 use Capell\Core\Support\Composer\ComposerProcessEnvironment;
 use Capell\Core\Support\Process\ArtisanCommandList;
 use Capell\Core\Support\Process\ArtisanProcessEnvironment;
+use Capell\Core\Support\Process\KnownArtisanCommands;
+use Capell\Core\Support\Process\PhpMemoryLimit;
 use Capell\Core\Support\Process\ProcessFactoryInterface;
 use Capell\Core\Support\Process\RuntimeBinaryResolver;
 use Illuminate\Support\Facades\Artisan;
@@ -38,7 +40,7 @@ final class CallArtisanCommandAction
         bool $captureOutput = true,
         ?callable $onOutput = null,
     ): ArtisanCommandResultData {
-        if (! $freshProcess && array_key_exists($command, Artisan::all())) {
+        if (! $freshProcess && KnownArtisanCommands::has($command)) {
             $output = new BufferedOutput;
             $exitCode = Artisan::call($command, $arguments, $output);
 
@@ -47,7 +49,7 @@ final class CallArtisanCommandAction
 
         // Composer can add providers after the running console application has
         // collected its commands. A child must boot the project's updated app.
-        $prefix = [...$this->binaryResolver->php(), base_path('artisan')];
+        $prefix = [...$this->binaryResolver->php(), ...PhpMemoryLimit::arguments(), base_path('artisan')];
         $environment = ArtisanProcessEnvironment::prepare(ComposerProcessEnvironment::forInstall($_SERVER));
         $probe = $this->processFactory->make(
             [...$prefix, 'list', '--format=json', '--no-interaction'],

@@ -60,6 +60,15 @@ class PageCreator implements PageCreatable
         $this->typeCreator = resolve(BlueprintCreator::class);
     }
 
+    public function findErrorPage(Site $site): ?Page
+    {
+        return $this->pageModel::query()
+            ->where('site_id', $site->id)
+            ->where('blueprint_id', $this->getPageType(PageTypeEnum::NotFound)->id)
+            ->whereNull('parent_id')
+            ->first();
+    }
+
     /**
      * @param  Collection<int, Language>|null  $languages
      */
@@ -81,11 +90,7 @@ class PageCreator implements PageCreatable
 
         return DB::transaction(function () use ($defaults, $languages, $site, $type): Page {
             // Presentation is mutable; the site's system-page type is its identity.
-            $existing = $this->pageModel::query()
-                ->where('site_id', $site->id)
-                ->where('blueprint_id', $type->id)
-                ->whereNull('parent_id')
-                ->first();
+            $existing = $this->findErrorPage($site);
             $defaults = array_replace(
                 $defaults,
                 $existing?->only(['layout_id', 'name']) ?? [],
