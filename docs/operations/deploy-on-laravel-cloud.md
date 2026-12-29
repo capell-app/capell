@@ -21,7 +21,7 @@ Each section says how its statements were checked:
 
 ## Choices this recipe makes
 
-These choices are this recipe's, made from the Laravel Cloud documentation cited in each section below. None has yet been run together on a live Cloud project.
+These choices are this recipe's, made from the Laravel Cloud documentation cited in each section below. The immutable release root, Laravel MySQL, Laravel Valkey and the Scheduler were run together on a live Cloud project. The managed queue and the storage bucket were not part of that run, which used the database queue.
 
 | Concern | Choice | Why |
 | --- | --- | --- |
@@ -140,7 +140,7 @@ Use the same `--packages` and `--theme` you chose when you installed locally. Th
 
 The administrator gets a generated password, so no password appears in the command runner's history. The install ends with a one-time sign-in link; if it expires before you use it, run `php artisan capell:user you@example.com` from the command runner for a fresh one.
 
-**Verified on a live Cloud project:** the installer finished in about 80 seconds from the command runner on an immutable release, created the administrator, and the site still worked after a redeploy. The proof used the public skeleton, which does not commit Capell's migrations, so the installer ran its migration-publishing steps at runtime and the database changes persisted. `believed:` the published files do not survive a deploy, because Cloud discards deploy-phase filesystem changes; a redeploy would confirm it. Commit the migrations as described above.
+**Verified on a live Cloud project:** the installer finished in about 80 seconds from the command runner on an immutable release, created the administrator, and the site still worked after a redeploy. The proof used the public skeleton, which does not commit Capell's migrations, so the installer ran its migration-publishing steps at runtime and the database changes persisted. **Not yet verified:** whether the published migration files are still there after the next deploy. Do not rely on them: commit the migrations as described above.
 
 ## Queue worker
 

@@ -35,6 +35,13 @@ foreach ($markdownFiles as $markdownFile) {
         }
     }
 
+    foreach ($lines as $lineIndex => $line) {
+        // Our own mark for something nobody has checked. A reader needs that said in words.
+        if (preg_match('/\bbelieved:/i', $line) === 1) {
+            $brokenLinks[] = sprintf('%s:%d -> believed: (say what was checked and what was not)', relativeToRoot($markdownFile, $repositoryRoot), $lineIndex + 1);
+        }
+    }
+
     foreach (linesWithoutCode($lines) as $lineIndex => $lineContents) {
         if (preg_match_all('/\]\(([^)]+)\)/', $lineContents, $matches) === false) {
             continue;
