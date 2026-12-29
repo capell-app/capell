@@ -7,6 +7,12 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- The media library takes Vimeo links and keeps its own copy of the picture of a YouTube or Vimeo video. For each language a video has captions (`.vtt` or `.srt`), what is said and chapters, and it has the day it was filmed.
+- Videos open in a window over the page and go on in a small player in the corner. A video from YouTube or Vimeo asks nothing of them before the visitor's yes.
+- A site can have a standard video, and another one for a language. Visitors see it where a video is missing or cannot be played, and where they said no to YouTube or Vimeo.
+- Developers print a place for a video with `BuildVideoPlaceAction` and `<x-capell::media.film>`. Capell Frontend declares the consent purposes `youtube` and `vimeo`.
+- A film from the library plays, with or without a preview picture.
+- Media cards fit at every width and show a film's picture with a play sign and its length. **Add media** (it was **Upload files**) says how large a file can be, and **Site health** names the settings to raise for films. A missing credit is a quiet note.
 - A page picture chosen from the library shows on the page, in lists and cards, and when the page is shared, with its own alternative text. The page kept the choice, but visitors saw no picture. A picture that visitors may not see, or that is no longer in the library, is left out. An uploaded picture works as before. A page that has both shows the one chosen from the library, also where it was chosen before this update. When that one is removed from the library, the uploaded picture shows again. The list of pages and the history name the chosen picture too.
 - Capell no longer installs beside Livewire 4.3.2 to 4.4.13, which have a [critical security fault](https://github.com/livewire/livewire/security/advisories/GHSA-cj62-77f8-5j8p). Run `composer update livewire/livewire` on every site that uses one of them.
 - The other pictures chosen from the library show as well: the logos of a site, its picture for shared links, and the picture of a widget or a section. Visitors saw none of them. The short form of a landing page keeps the picture chosen there, and leaves the page's other settings as they are. The stored error pages are made again when the logo changes. A picture that visitors may not see stays hidden, and an older upload comes back when the choice is taken away.

@@ -210,6 +210,30 @@
             "notes": "Optional crop-tab capture at the real Media edit URL, backed by deterministic local zero-tracked-usage seed data."
         },
         {
+            "id": "admin-media-edit-video",
+            "title": "Video editor in the media library.",
+            "package": "admin",
+            "surface": "admin",
+            "targetType": "admin-surface",
+            "target": "MediaResource/EditMedia",
+            "scenario": "admin-index",
+            "url": "/screenshot-fixtures/record-states/video-editor",
+            "waitFor": "textarea[id$='.meta.transcript']",
+            "interactions": [
+                {
+                    "type": "scrollIntoView",
+                    "selector": "textarea[id$='.meta.transcript']"
+                }
+            ],
+            "covers": [
+                "packages/admin/src/Filament/Resources/Media/Schemas/VideoWordsSchema.php"
+            ],
+            "docsPage": "packages/admin/docs/overview.md",
+            "output": "packages/admin/docs/images/screenshots/admin-media-edit-video.png",
+            "required": false,
+            "notes": "Optional capture of a video's captions, transcript and chapters at the real Media edit URL, backed by a local linked-video record."
+        },
+        {
             "id": "admin-media-edit-localized-metadata",
             "title": "Media localized metadata editor.",
             "package": "admin",

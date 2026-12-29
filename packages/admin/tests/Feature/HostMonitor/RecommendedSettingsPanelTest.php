@@ -73,6 +73,16 @@ it('shows each recommendation with the setting, the measured value and the chang
         ->assertSee(__('capell-admin::server-settings.change_idle_queue_workers', ['measured' => '3 workers', 'recommended' => '1']));
 });
 
+it('names the settings that keep films out, as a tip', function (): void {
+    openSiteHealthAsAdmin();
+    fixtureSettingsHost([]);
+    config()->set('media-library.max_file_size', 3 * 1024 * 1024);
+
+    $page = Livewire::test(SiteHealthPage::class)->assertSee('media-library.max_file_size')->assertSee('3 MB');
+
+    expect(collect($page->instance()->findings())->pluck('title'))->not->toContain(__('capell-admin::server-settings.uploads_label'));
+});
+
 it('shows no recommendations for a healthy host', function (): void {
     openSiteHealthAsAdmin();
     fixtureSettingsHost([]);

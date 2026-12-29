@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Actions\Media;
 
+use Capell\Core\Actions\Media\FetchProvidedVideoDetailsAction;
 use Capell\Core\Data\Media\ExternalVideoData;
 use Capell\Core\Enums\Media\ExternalVideoProvider;
 use Capell\Core\Enums\MediaCollectionEnum;
@@ -20,8 +21,12 @@ final class CreateExternalVideoMediaAction
     use AsFake;
     use AsObject;
 
+    /** Without a name the video keeps the title it has on YouTube or Vimeo, else its own number. */
     public function handle(Site $site, string $name, ExternalVideoData $video): Media
     {
+        $details = FetchProvidedVideoDetailsAction::run($video);
+        $name = $name !== '' ? $name : ($details->title ?? Str::headline($video->videoId));
+
         $media = new Media;
         $media->forceFill([
             'model_type' => $site->getMorphClass(),
@@ -47,6 +52,7 @@ final class CreateExternalVideoMediaAction
             $media->size = resolve(ResolveLinkedVideoFileSize::class)->forMedia($media) ?? 0;
         }
 
+        KeepVideoPictureAction::run($media, $details);
         $media->save();
 
         return $media;

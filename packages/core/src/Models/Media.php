@@ -6,6 +6,8 @@ namespace Capell\Core\Models;
 
 use Capell\Core\Contracts\Media\MediaContract;
 use Capell\Core\Data\Media\ExternalVideoData;
+use Capell\Core\Data\Media\VideoPosterData;
+use Capell\Core\Data\Media\VideoWordsData;
 use Capell\Core\Database\Factories\MediaFactory;
 use Capell\Core\Enums\Media\ExternalVideoProvider;
 use Capell\Core\Enums\MediaCollectionEnum;
@@ -14,10 +16,13 @@ use Capell\Core\Models\Concerns\HasTranslations;
 use Capell\Core\Models\Contracts\Translatable;
 use Capell\Core\Observers\MediaPropertyReferenceObserver;
 use Capell\Core\Observers\MediaReviewObserver;
+use Capell\Core\Observers\VideoPosterObserver;
 use Capell\Core\Support\Media\ExternalVideoUrl;
 use Capell\Core\Support\Media\LocalizedMediaMetadata;
 use Capell\Core\Support\Media\LocalizedMediaMetadataResolver;
 use Capell\Core\Support\Media\MediaCropPresetRepository;
+use Capell\Core\Support\Media\VideoFileLength;
+use Capell\Core\Support\Media\VimeoVideoUrl;
 use Capell\Core\Support\Properties\PropertyMediaUsage;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
@@ -85,7 +90,7 @@ use Spatie\MediaLibrary\MediaCollections\Models\Collections\MediaCollection;
  *
  * @mixin Model
  */
-#[ObservedBy([MediaReviewObserver::class, MediaPropertyReferenceObserver::class])]
+#[ObservedBy([MediaReviewObserver::class, MediaPropertyReferenceObserver::class, VideoPosterObserver::class])]
 class Media extends \Spatie\MediaLibrary\MediaCollections\Models\Media implements MediaContract, Translatable
 {
     use HasAssets;
@@ -189,7 +194,7 @@ class Media extends \Spatie\MediaLibrary\MediaCollections\Models\Media implement
      */
     public function isFileBacked(): bool
     {
-        return ! $this->isExternalVideo() && $this->mime_type !== 'video/youtube';
+        return ! $this->isExternalVideo() && ! in_array($this->mime_type, ['video/youtube', 'video/vimeo'], true);
     }
 
     public function externalVideo(): ?ExternalVideoData
@@ -209,7 +214,7 @@ class Media extends \Spatie\MediaLibrary\MediaCollections\Models\Media implement
         $this->mime_type = $provider->mimeType($video->url);
         $this->file_name = $provider === ExternalVideoProvider::File
             ? basename((string) parse_url($video->url, PHP_URL_PATH))
-            : $video->videoId . '.youtube';
+            : $video->videoId . '.' . $provider->value;
 
         // A provider-hosted video has no bytes here; a file link keeps the size
         // resolved for it (see ResolveLinkedVideoFileSize), 0 meaning unknown.
@@ -221,6 +226,57 @@ class Media extends \Spatie\MediaLibrary\MediaCollections\Models\Media implement
     public function externalVideoProvider(): ?ExternalVideoProvider
     {
         return ExternalVideoProvider::fromStored($this->externalVideo()?->provider);
+    }
+
+    /** Whether the item is a film, uploaded or linked. */
+    public function isVideo(): bool
+    {
+        if ($this->isExternalVideo()) {
+            return true;
+        }
+
+        return is_string($this->mime_type) && str_starts_with($this->mime_type, 'video/');
+    }
+
+    /** The picture shown before the film plays, kept on our own storage. */
+    public function videoPoster(): ?VideoPosterData
+    {
+        return VideoPosterData::fromStored(data_get($this->custom_properties, 'capell.poster'));
+    }
+
+    public function setVideoPoster(?VideoPosterData $poster): self
+    {
+        return $this->setVideoProperty('poster', $poster?->toArray());
+    }
+
+    /** How long the film plays, in seconds; null when neither its file nor its service says. */
+    public function videoLength(): ?int
+    {
+        return VideoFileLength::wholeSeconds(data_get($this->custom_properties, 'capell.length'));
+    }
+
+    public function setVideoLength(?int $seconds): self
+    {
+        return $this->setVideoProperty('length', $seconds);
+    }
+
+    /** The day the film was made, not the day it was added. */
+    public function filmedOn(): ?CarbonImmutable
+    {
+        $day = data_get($this->custom_properties, 'capell.filmed_on');
+
+        return is_string($day) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $day) === 1 ? CarbonImmutable::parse($day) : null;
+    }
+
+    public function setFilmedOn(?CarbonImmutable $day): self
+    {
+        return $this->setVideoProperty('filmed_on', $day?->format('Y-m-d'));
+    }
+
+    /** What the film shows and says in one language; null when nobody has written anything in it. */
+    public function videoWords(int|string|Language|null $language = null): ?VideoWordsData
+    {
+        return resolve(LocalizedMediaMetadataResolver::class)->videoWords($this, $language);
     }
 
     public function clearExternalVideo(): self
@@ -355,6 +411,38 @@ class Media extends \Spatie\MediaLibrary\MediaCollections\Models\Media implement
     }
 
     /**
+     * A linked film has no file on our storage: its address is the link itself,
+     * read again with its provider's rules so a tampered record gets none.
+     */
+    #[Override]
+    public function getUrl(string $conversionName = ''): string
+    {
+        $stored = $conversionName === '' ? $this->externalVideo() : null;
+
+        if (! $stored instanceof ExternalVideoData) {
+            return parent::getUrl($conversionName);
+        }
+
+        $video = ExternalVideoUrl::canonical($stored);
+
+        return match (ExternalVideoProvider::fromStored($video?->provider)) {
+            ExternalVideoProvider::YouTube => 'https://www.youtube.com/watch?v=' . $video?->videoId,
+            ExternalVideoProvider::Vimeo => $video instanceof ExternalVideoData ? VimeoVideoUrl::watchUrl($video) : '',
+            ExternalVideoProvider::File => (string) $video?->url,
+            null => '',
+        };
+    }
+
+    #[Override]
+    public function getFullUrl(string $conversionName = ''): string
+    {
+        $url = $this->getUrl($conversionName);
+
+        // url('') is the home page, which is not this item's address.
+        return $url === '' ? '' : url($url);
+    }
+
+    /**
      * External videos intentionally have no file on the configured storage
      * disk. Spatie's default accessor would manufacture a `/storage/*.youtube`
      * URL from their bookkeeping filename, which an image column then requests
@@ -373,6 +461,12 @@ class Media extends \Spatie\MediaLibrary\MediaCollections\Models\Media implement
             $video = $this->externalVideo();
 
             if ($video instanceof ExternalVideoData) {
+                $picture = $this->videoPoster()?->url();
+
+                if ($picture !== null) {
+                    return $picture;
+                }
+
                 // A file link has no provider thumbnail; never manufacture a storage URL for it.
                 return ExternalVideoUrl::canonical($video)->thumbnailUrl ?? '';
             }
@@ -400,6 +494,21 @@ class Media extends \Spatie\MediaLibrary\MediaCollections\Models\Media implement
                 PagePropertyValue::query()->where('media_id', $this->getKey()),
                 TermPropertyValue::query()->where('media_id', $this->getKey()),
             ));
+    }
+
+    private function setVideoProperty(string $name, mixed $value): self
+    {
+        $properties = $this->custom_properties;
+
+        if ($value === null) {
+            data_forget($properties, 'capell.' . $name);
+        } else {
+            data_set($properties, 'capell.' . $name, $value);
+        }
+
+        $this->custom_properties = $properties;
+
+        return $this;
     }
 
     private function normalizePercentage(mixed $value): int

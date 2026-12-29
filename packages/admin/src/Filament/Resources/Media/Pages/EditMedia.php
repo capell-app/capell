@@ -9,13 +9,16 @@ use Capell\Admin\Actions\Media\UpdateMediaAction;
 use Capell\Admin\Contracts\Extenders\MediaEditActionExtender;
 use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Exceptions\MediaDerivativesFailedException;
+use Capell\Admin\Filament\Components\Forms\FileUpload;
 use Capell\Admin\Filament\Concerns\HasConfigurableFormActionPosition;
 use Capell\Admin\Filament\Concerns\HasPrimaryHeaderAction;
 use Capell\Admin\Filament\Concerns\SavesAllOrNothing;
 use Capell\Admin\Filament\Resources\Media\MediaResource;
+use Capell\Admin\Filament\Resources\Media\Schemas\VideoWordsSchema;
 use Capell\Admin\Support\AdminSurfaceLookup;
 use Capell\Admin\Support\Filament\RawState;
 use Capell\Admin\Support\Media\MediaDisplay;
+use Capell\Core\Actions\Media\StoreVideoPosterAction;
 use Capell\Core\Data\Media\ExternalVideoData;
 use Capell\Core\Enums\Media\ExternalVideoProvider;
 use Capell\Core\Models\Language;
@@ -25,8 +28,11 @@ use Capell\Core\Support\Media\BackendResolver;
 use Capell\Core\Support\Media\ExternalVideoUrl;
 use Capell\Core\Support\Media\MediaCropPresetRepository;
 use Capell\Core\Support\Permissions\SiteAccess;
+use Carbon\CarbonImmutable;
 use Closure;
+use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\CheckboxList;
+use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Slider;
@@ -37,6 +43,8 @@ use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
 use Filament\Schemas\Components\Callout;
 use Filament\Schemas\Components\Grid;
+use Filament\Schemas\Components\Group;
+use Filament\Schemas\Components\Image;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\View;
@@ -56,6 +64,9 @@ class EditMedia extends EditRecord
     use HasConfigurableFormActionPosition;
     use HasPrimaryHeaderAction;
     use SavesAllOrNothing;
+
+    /** @var list<string> What a video shows and says, beside its title and captions file. */
+    private const array VIDEO_WORDS = ['description', 'transcript', 'chapters'];
 
     /** Whether the tracked usage list shows every permitted reference instead of the first few. */
     public bool $showAllMediaUsage = false;
@@ -80,6 +91,13 @@ class EditMedia extends EditRecord
         $summaryView = 'capell-admin::filament.resources.media.edit-summary';
         /** @var view-string $usageView */
         $usageView = 'capell-admin::filament.resources.media.usage';
+
+        if ($this->record->isVideo()) {
+            return $schema
+                ->columns(1)
+                ->disabled(fn (): bool => $this->opensForReading())
+                ->components($this->videoSchema($summaryView, $usageView));
+        }
 
         return $schema
             ->columns(1)
@@ -171,6 +189,99 @@ class EditMedia extends EditRecord
     }
 
     /**
+     * A video: the player and its words on the left, when it was filmed, its picture and its uses on the right.
+     *
+     * @param  view-string  $summaryView
+     * @param  view-string  $usageView
+     * @return array<int, mixed>
+     */
+    protected function videoSchema(string $summaryView, string $usageView): array
+    {
+        $primary = Language::query()->find($this->primaryLanguageId());
+
+        return [
+            Grid::make(['default' => 1, 'lg' => 3])
+                ->schema([
+                    Group::make([
+                        Section::make()
+                            ->schema([
+                                View::make($summaryView),
+                                TextInput::make('name')
+                                    ->label(__('capell-admin::media.video_title'))
+                                    ->required()
+                                    ->maxLength(255),
+                                $this->externalVideoField(),
+                                Group::make(VideoWordsSchema::make((int) $primary?->getKey(), (string) $primary?->name, $this->opensForReading()))
+                                    ->statePath('primary.meta')
+                                    ->visible($primary instanceof Language),
+                            ]),
+                        ...$this->videoLanguageSections(),
+                    ])->columnSpan(['default' => 1, 'lg' => 2]),
+                    Group::make([
+                        Section::make(__('capell-admin::media.video_details'))
+                            ->schema([
+                                DatePicker::make('filmed_on')
+                                    ->label(__('capell-admin::media.video_filmed_on'))
+                                    ->maxDate(static fn (): CarbonImmutable => CarbonImmutable::now()->addDay()),
+                                FileUpload::make('poster_upload')
+                                    ->label(__('capell-admin::media.video_picture'))
+                                    ->helperText(__('capell-admin::media.video_picture_help'))
+                                    ->aboveContent(fn (): array => $this->videoPicture())
+                                    ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])
+                                    ->maxSize(intdiv(StoreVideoPosterAction::MaximumBytes, 1024))
+                                    ->storeFiles(false)
+                                    ->preventFilePathTampering()
+                                    ->getUploadedFileUsing(static fn (): ?array => null),
+                                Checkbox::make('poster_remove')
+                                    ->label(__('capell-admin::media.video_picture_remove'))
+                                    // The picture of a linked video comes from its service, so it would only come back.
+                                    ->visible(fn (): bool => $this->record->isFileBacked() && $this->record->videoPoster() !== null),
+                            ]),
+                        Section::make(__('capell-admin::media.usage_heading'))
+                            ->schema([View::make($usageView)]),
+                    ])->columnSpan(1),
+                ]),
+            Section::make(__('capell-admin::media.more'))
+                ->collapsible()
+                ->collapsed()
+                ->schema($this->moreSchema()),
+        ];
+    }
+
+    /** @return array<int, Section> one for each other language, open where somebody has written in it */
+    protected function videoLanguageSections(): array
+    {
+        $written = $this->translationsQuery()->pluck('language_id')->map(intval(...))->all();
+
+        return Language::query()
+            ->whereKeyNot($this->primaryLanguageId() ?? 0)
+            ->ordered()
+            ->get()
+            ->map(fn (Language $language): Section => Section::make($language->name)
+                ->statePath('words.' . $language->getKey())
+                ->collapsible()
+                ->collapsed(! in_array((int) $language->getKey(), $written, true))
+                ->description(in_array((int) $language->getKey(), $written, true) ? null : (string) __('capell-admin::media.video_language_empty'))
+                ->schema([
+                    TextInput::make('title')
+                        ->label(__('capell-admin::media.video_title'))
+                        ->maxLength(255),
+                    Group::make([
+                        ...VideoWordsSchema::make((int) $language->getKey(), $language->name, $this->opensForReading()),
+                        Grid::make(['default' => 1, 'md' => 2])->schema([
+                            TextInput::make('caption')
+                                ->label(__('capell-admin::media.caption')),
+                            TextInput::make('credit')
+                                ->label(__('capell-admin::media.credit'))
+                                ->maxLength(255),
+                        ]),
+                    ])->statePath('meta'),
+                ]))
+            ->values()
+            ->all();
+    }
+
+    /**
      * Everything other than the preview, name and alt text: the main-language title, caption and credit,
      * other languages, cropping and the impact list.
      *
@@ -186,6 +297,8 @@ class EditMedia extends EditRecord
                 ->schema([
                     TextInput::make('primary.title')
                         ->label(__('capell-admin::media.media_title'))
+                        // A video has one title, at the top of the page.
+                        ->hidden(fn (): bool => $this->record->isVideo())
                         ->maxLength(255),
                     TextInput::make('primary.meta.credit')
                         ->label(__('capell-admin::media.credit'))
@@ -204,7 +317,7 @@ class EditMedia extends EditRecord
                 ]),
             Section::make(__('capell-admin::media.localized_metadata_heading'))
                 ->description(__('capell-admin::media.localized_metadata_description'))
-                ->visible(fn (): bool => Language::query()->count() > 1)
+                ->visible(fn (): bool => ! $this->record->isVideo() && Language::query()->count() > 1)
                 ->schema([$this->otherLanguagesRepeater()]),
             ...$this->cropSchema(),
             Section::make(__('capell-admin::media.impact_preview'))
@@ -356,6 +469,10 @@ class EditMedia extends EditRecord
                     'caption' => $translation->meta['caption'] ?? null,
                     'credit' => $translation->meta['credit'] ?? null,
                     'decorative' => (bool) ($translation->meta['decorative'] ?? false),
+                    ...($this->record->isVideo() ? array_map(
+                        static fn (string $key): mixed => $translation->meta[$key] ?? null,
+                        array_combine(self::VIDEO_WORDS, self::VIDEO_WORDS),
+                    ) : []),
                 ],
             ]);
 
@@ -372,6 +489,14 @@ class EditMedia extends EditRecord
 
         $data['external_video_url'] = $this->record->externalVideo()?->url;
 
+        if ($this->record->isVideo()) {
+            $title = $data['primary']['title'];
+            $data['name'] = is_string($title) && $title !== '' ? $title : $this->record->name;
+            $data['filmed_on'] = $this->record->filmedOn()?->format('Y-m-d');
+            $data['words'] = collect($data['translations'])->keyBy('language_id')->all();
+            $data['translations'] = [];
+        }
+
         return $data;
     }
 
@@ -382,11 +507,16 @@ class EditMedia extends EditRecord
         $primary['language_id'] = $this->primaryLanguageId();
         $others = is_array($data['translations'] ?? null) ? array_values($data['translations']) : [];
 
+        if ($this->record->isVideo()) {
+            $primary['title'] = $data['name'] ?? null;
+            $others = $this->videoLanguageRows(RawState::array($data['words'] ?? []));
+        }
+
         // A main-language row nobody touched must not create a translation or block unrelated edits.
-        $data['translations'] = $primary['language_id'] !== null && $this->shouldSaveLocalizedMetadata($primary)
+        $data['translations'] = $primary['language_id'] !== null && $this->shouldSaveLocalizedMetadata($this->record->isVideo() ? [...$primary, 'title' => null] : $primary)
             ? [$primary, ...$others]
             : $others;
-        unset($data['primary']);
+        unset($data['primary'], $data['words']);
 
         return $data;
     }
@@ -457,6 +587,35 @@ class EditMedia extends EditRecord
         return DescribeMediaReviewAction::run($this->record, auth()->user()) ?? (string) __('capell-admin::media.review_body');
     }
 
+    /**
+     * @param  array<array-key, mixed>  $words
+     * @return list<array<array-key, mixed>>
+     */
+    private function videoLanguageRows(array $words): array
+    {
+        $rows = [];
+
+        foreach ($words as $languageId => $row) {
+            $row = [...RawState::array($row), 'language_id' => (int) $languageId];
+
+            if ($this->shouldSaveLocalizedMetadata($row)) {
+                $rows[] = $row;
+            }
+        }
+
+        return $rows;
+    }
+
+    /** @return array<int, mixed> the picture visitors see before the video plays */
+    private function videoPicture(): array
+    {
+        $poster = $this->record->videoPoster();
+
+        return $poster === null ? [] : [
+            Image::make($poster->url(), (string) __('capell-admin::media.video_picture_now'))->imageWidth('100%'),
+        ];
+    }
+
     /** @param array<array-key, mixed> $data */
     private function shouldSaveLocalizedMetadata(array $data): bool
     {
@@ -478,6 +637,10 @@ class EditMedia extends EditRecord
         }
 
         if (filled(data_get($data, 'meta.credit'))) {
+            return true;
+        }
+
+        if (array_any([...self::VIDEO_WORDS, 'captions_upload'], static fn (string $key): bool => filled(data_get($data, 'meta.' . $key)))) {
             return true;
         }
 

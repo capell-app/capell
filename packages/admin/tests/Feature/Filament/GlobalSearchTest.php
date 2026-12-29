@@ -336,9 +336,9 @@ it('finds actions that open their form straight away', function (): void {
 
     expect($newPage)->toHaveKey('New page')
         ->and($newPage['New page'])->toBe(PageResource::getUrl('index', ['action' => 'create']))
-        ->and($upload)->toHaveKey('Upload files')
-        ->and($upload['Upload files'])->toBe(MediaResource::getUrl('index', ['action' => 'upload-files']))
-        ->and($media)->toHaveKey('Upload files');
+        ->and($upload)->toHaveKey('Add media')
+        ->and($upload['Add media'])->toBe(MediaResource::getUrl('index', ['action' => 'upload-files']))
+        ->and($media)->toHaveKey('Add media');
 
     // The browser asks the page to open the action named in the address once it has loaded.
     Livewire::withQueryParams(['action' => 'create'])->test(ListPages::class)
@@ -369,11 +369,11 @@ it('never offers a setting or action the person cannot open', function (): void 
 });
 
 it('offers no upload until there is a site to upload to', function (): void {
-    expect(adminSearchGroup('upload', 'Actions'))->not->toHaveKey('Upload files');
+    expect(adminSearchGroup('upload', 'Actions'))->not->toHaveKey('Add media');
 
     Site::factory()->createOne();
 
-    expect(adminSearchGroup('upload', 'Actions'))->toHaveKey('Upload files');
+    expect(adminSearchGroup('upload', 'Actions'))->toHaveKey('Add media');
 });
 
 it('shows settings and actions in the search box', function (): void {

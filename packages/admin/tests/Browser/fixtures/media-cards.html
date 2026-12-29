@@ -1,0 +1,703 @@
+<!-- The list of the media library as cards: a picture, a film with a long name and a film with a length. -->
+<div class="capell-media-cards fi-ta">
+    <div class="fi-ta-ctn">
+        <div class="fi-ta-main">
+            <div class="fi-ta-content-ctn fi-fixed-positioning-context">
+                <div class="fi-sr-only">6 results</div>
+                <div class="fi-sr-only">Loading...</div>
+                <div class="fi-ta-content-header">
+                    <input
+                        aria-label="Select/deselect all items for bulk actions."
+                        type="checkbox"
+                        class="fi-ta-page-checkbox fi-checkbox-input"
+                    />
+                    <div class="fi-ta-sorting-settings">
+                        <label>
+                            <div class="fi-input-wrp">
+                                <div
+                                    class="fi-input-wrp-prefix fi-input-wrp-prefix-has-content fi-input-wrp-prefix-has-label"
+                                >
+                                    <span class="fi-input-wrp-label"
+                                        >Sort by</span
+                                    >
+                                </div>
+                                <div class="fi-input-wrp-content-ctn">
+                                    <select class="fi-select-input">
+                                        <option>-</option>
+                                        <option>Name</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </label>
+                        <label style="display: none">
+                            <span class="fi-sr-only"> Sort direction </span>
+                            <div class="fi-input-wrp">
+                                <div class="fi-input-wrp-content-ctn">
+                                    <select class="fi-select-input">
+                                        <option>Ascending</option>
+                                        <option>Descending</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+                <div
+                    aria-label="media"
+                    class="fi-grid fi-ta-content fi-ta-content-grid"
+                    style="--cols-default: repeat(1, minmax(0, 1fr))"
+                >
+                    <div
+                        class="fi-ta-record fi-ta-record-with-content-prefix capell-media-card"
+                    >
+                        <input
+                            aria-label="Select/deselect item 4 for bulk actions."
+                            type="checkbox"
+                            class="fi-ta-record-checkbox fi-checkbox-input"
+                        />
+                        <div class="fi-ta-record-content-ctn">
+                            <div>
+                                <div class="fi-ta-record-content">
+                                    <div
+                                        class="fi-grid-col fi-growable"
+                                        style="
+                                            --col-span-default: span 1 / span 1;
+                                        "
+                                    >
+                                        <div
+                                            class="fi-ta-stack fi-align-start fi-gap-md"
+                                        >
+                                            <div
+                                                class="fi-grid-col fi-growable fi-ta-col"
+                                                style="
+                                                    --col-span-default: span 1 /
+                                                        span 1;
+                                                "
+                                            >
+                                                <div
+                                                    class="capell-media-card-picture"
+                                                    data-media-card-picture=""
+                                                >
+                                                    <img
+                                                        src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
+                                                        alt=""
+                                                    />
+                                                </div>
+                                            </div>
+                                            <a
+                                                href="#open"
+                                                class="fi-grid-col fi-growable fi-ta-col fi-ta-col-has-column-url"
+                                                style="
+                                                    --col-span-default: span 1 /
+                                                        span 1;
+                                                "
+                                            >
+                                                <div
+                                                    class="fi-ta-text-item fi-size-sm fi-font-medium capell-media-card-name fi-ta-text fi-inline"
+                                                >
+                                                    counter
+                                                </div>
+                                            </a>
+                                            <div
+                                                class="fi-grid-col fi-growable fi-ta-col"
+                                                style="
+                                                    --col-span-default: span 1 /
+                                                        span 1;
+                                                "
+                                            >
+                                                <div
+                                                    class="fi-ta-text fi-ta-text-item fi-ta-text-has-badges fi-inline"
+                                                >
+                                                    <span
+                                                        class="fi-badge fi-size-sm"
+                                                        >image/jpeg</span
+                                                    >
+                                                </div>
+                                            </div>
+                                            <div
+                                                class="fi-grid-col fi-growable fi-ta-col"
+                                                style="
+                                                    --col-span-default: span 1 /
+                                                        span 1;
+                                                "
+                                            >
+                                                <div
+                                                    class="fi-ta-text-item fi-size-sm fi-color fi-color-gray fi-text-color-500 dark:fi-text-color-400 fi-ta-text fi-inline"
+                                                >
+                                                    <span>
+                                                        Not used anywhere else
+                                                    </span>
+                                                </div>
+                                            </div>
+                                            <div
+                                                class="fi-grid-col fi-growable fi-ta-col"
+                                                style="
+                                                    --col-span-default: span 1 /
+                                                        span 1;
+                                                "
+                                            >
+                                                <div
+                                                    class="fi-ta-text-item fi-ta-text fi-inline fi-ta-text-has-badges"
+                                                >
+                                                    <span
+                                                        class="fi-badge fi-size-sm fi-color fi-color-danger fi-text-color-700 dark:fi-text-color-200"
+                                                    >
+                                                        Missing alt text
+                                                    </span>
+                                                </div>
+                                            </div>
+                                            <a
+                                                href="#open"
+                                                class="fi-grid-col fi-growable fi-ta-col fi-ta-col-has-column-url"
+                                                style="
+                                                    --col-span-default: span 1 /
+                                                        span 1;
+                                                "
+                                            >
+                                                <div
+                                                    class="fi-ta-text fi-ta-text-item fi-size-sm fi-color fi-color-gray fi-text-color-500 dark:fi-text-color-400 fi-inline"
+                                                >
+                                                    Site: Laravel
+                                                </div>
+                                            </a>
+                                            <div
+                                                class="fi-grid-col fi-growable fi-ta-col"
+                                                style="
+                                                    --col-span-default: span 1 /
+                                                        span 1;
+                                                "
+                                            >
+                                                <div
+                                                    class="fi-ta-text fi-ta-text-item fi-size-sm fi-color fi-color-gray fi-text-color-500 dark:fi-text-color-400 fi-inline"
+                                                >
+                                                    93 KB
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div
+                                class="fi-ta-actions fi-wrapped sm:fi-not-wrapped fi-align-start"
+                            >
+                                <button
+                                    type="button"
+                                    class="fi-ac-link-action fi-link fi-size-sm"
+                                >
+                                    <svg
+                                        viewBox="0 0 24 24"
+                                        xmlns="http://www.w3.org/2000/svg"
+                                        class="fi-icon fi-loading-indicator fi-size-sm fi-loading-indicator-default"
+                                    ></svg
+                                    ><svg
+                                        class="fi-icon fi-size-sm"
+                                        xmlns="http://www.w3.org/2000/svg"
+                                        fill="none"
+                                        viewBox="0 0 24 24"
+                                        stroke-width="1.5"
+                                        stroke="currentColor"
+                                    >
+                                        <path
+                                            stroke-linecap="round"
+                                            stroke-linejoin="round"
+                                            d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z"
+                                        ></path>
+                                        <path
+                                            stroke-linecap="round"
+                                            stroke-linejoin="round"
+                                            d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"
+                                        ></path></svg
+                                    ><span class="fi-link-label">Preview</span>
+                                </button>
+                                <a
+                                    href="#open"
+                                    class="fi-ac-link-action fi-link fi-size-sm fi-color fi-color-primary fi-text-color-700 dark:fi-text-color-400"
+                                >
+                                    <svg
+                                        class="fi-icon fi-size-sm"
+                                        xmlns="http://www.w3.org/2000/svg"
+                                        viewBox="0 0 16 16"
+                                        fill="currentColor"
+                                    >
+                                        <path
+                                            d="M13.488 2.513a1.75 1.75 0 0 0-2.475 0L6.75 6.774a2.75 2.75 0 0 0-.596.892l-.848 2.047a.75.75 0 0 0 .98.98l2.047-.848a2.75 2.75 0 0 0 .892-.596l4.261-4.262a1.75 1.75 0 0 0 0-2.474Z"
+                                        ></path>
+                                        <path
+                                            d="M4.75 3.5c-.69 0-1.25.56-1.25 1.25v6.5c0 .69.56 1.25 1.25 1.25h6.5c.69 0 1.25-.56 1.25-1.25V9A.75.75 0 0 1 14 9v2.25A2.75 2.75 0 0 1 11.25 14h-6.5A2.75 2.75 0 0 1 2 11.25v-6.5A2.75 2.75 0 0 1 4.75 2H7a.75.75 0 0 1 0 1.5H4.75Z"
+                                        ></path>
+                                    </svg>
+                                    <span class="fi-link-label"> Edit </span>
+                                </a>
+                                <div class="fi-dropdown">
+                                    <div class="fi-dropdown-trigger">
+                                        <button
+                                            aria-label="More actions"
+                                            type="button"
+                                            class="fi-ac-icon-btn-group fi-icon-btn fi-size-md"
+                                        >
+                                            <svg
+                                                class="fi-icon fi-size-md"
+                                                xmlns="http://www.w3.org/2000/svg"
+                                                viewBox="0 0 20 20"
+                                                fill="currentColor"
+                                            >
+                                                <path
+                                                    d="M10 3a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3ZM10 8.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3ZM11.5 15.5a1.5 1.5 0 1 0-3 0 1.5 1.5 0 0 0 3 0Z"
+                                                ></path>
+                                            </svg>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div
+                        class="fi-ta-record fi-ta-record-with-content-prefix capell-media-card"
+                    >
+                        <input
+                            aria-label="Select/deselect item 3 for bulk actions."
+                            type="checkbox"
+                            class="fi-ta-record-checkbox fi-checkbox-input"
+                        />
+                        <div class="fi-ta-record-content-ctn">
+                            <div>
+                                <div class="fi-ta-record-content">
+                                    <div
+                                        class="fi-grid-col fi-growable"
+                                        style="
+                                            --col-span-default: span 1 / span 1;
+                                        "
+                                    >
+                                        <div
+                                            class="fi-ta-stack fi-align-start fi-gap-md"
+                                        >
+                                            <div
+                                                class="fi-grid-col fi-growable fi-ta-col"
+                                                style="
+                                                    --col-span-default: span 1 /
+                                                        span 1;
+                                                "
+                                            >
+                                                <div
+                                                    class="capell-media-card-picture"
+                                                    data-media-card-picture=""
+                                                >
+                                                    <span
+                                                        class="capell-media-card-play"
+                                                        data-media-card-play=""
+                                                    >
+                                                        <svg
+                                                            class="fi-icon fi-size-md"
+                                                            xmlns="http://www.w3.org/2000/svg"
+                                                            viewBox="0 0 20 20"
+                                                            fill="currentColor"
+                                                        >
+                                                            <path
+                                                                d="M6.3 2.84A1.5 1.5 0 0 0 4 4.11v11.78a1.5 1.5 0 0 0 2.3 1.27l9.344-5.891a1.5 1.5 0 0 0 0-2.538L6.3 2.841Z"
+                                                            ></path>
+                                                        </svg>
+                                                    </span>
+                                                </div>
+                                            </div>
+                                            <a
+                                                href="#open"
+                                                class="fi-grid-col fi-growable fi-ta-col fi-ta-col-has-column-url"
+                                                style="
+                                                    --col-span-default: span 1 /
+                                                        span 1;
+                                                "
+                                            >
+                                                <div
+                                                    class="fi-ta-text-item fi-size-sm fi-font-medium capell-media-card-name fi-ta-text fi-inline"
+                                                >
+                                                    Donaudampfschifffahrtsgesellschaftskapitänsfilm_ohne_Bild_final.mp4
+                                                </div>
+                                            </a>
+                                            <div
+                                                class="fi-grid-col fi-growable fi-ta-col"
+                                                style="
+                                                    --col-span-default: span 1 /
+                                                        span 1;
+                                                "
+                                            >
+                                                <div
+                                                    class="fi-ta-text fi-ta-text-item fi-ta-text-has-badges fi-inline"
+                                                >
+                                                    <span
+                                                        class="fi-badge fi-size-sm"
+                                                        >Video file link</span
+                                                    >
+                                                </div>
+                                            </div>
+                                            <div
+                                                class="fi-grid-col fi-growable fi-ta-col"
+                                                style="
+                                                    --col-span-default: span 1 /
+                                                        span 1;
+                                                "
+                                            >
+                                                <div
+                                                    class="fi-ta-text-item fi-size-sm fi-color fi-color-gray fi-text-color-500 dark:fi-text-color-400 fi-ta-text fi-inline"
+                                                >
+                                                    <span>
+                                                        Not used anywhere else
+                                                    </span>
+                                                </div>
+                                            </div>
+                                            <div
+                                                class="fi-grid-col fi-growable fi-ta-col"
+                                                style="
+                                                    --col-span-default: span 1 /
+                                                        span 1;
+                                                "
+                                            >
+                                                <div
+                                                    class="fi-ta-text-item fi-ta-text fi-inline fi-ta-text-has-badges"
+                                                >
+                                                    <span
+                                                        class="fi-badge fi-size-sm"
+                                                    >
+                                                        No credit added
+                                                    </span>
+                                                </div>
+                                            </div>
+                                            <a
+                                                href="#open"
+                                                class="fi-grid-col fi-growable fi-ta-col fi-ta-col-has-column-url"
+                                                style="
+                                                    --col-span-default: span 1 /
+                                                        span 1;
+                                                "
+                                            >
+                                                <div
+                                                    class="fi-ta-text fi-ta-text-item fi-size-sm fi-color fi-color-gray fi-text-color-500 dark:fi-text-color-400 fi-inline"
+                                                >
+                                                    Site: Laravel
+                                                </div>
+                                            </a>
+                                            <div
+                                                class="fi-grid-col fi-growable fi-ta-col"
+                                                style="
+                                                    --col-span-default: span 1 /
+                                                        span 1;
+                                                "
+                                            >
+                                                <div
+                                                    class="fi-ta-text fi-ta-text-item fi-size-sm fi-color fi-color-gray fi-text-color-500 dark:fi-text-color-400 fi-inline"
+                                                >
+                                                    —
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div
+                                class="fi-ta-actions fi-wrapped sm:fi-not-wrapped fi-align-start"
+                            >
+                                <button
+                                    type="button"
+                                    class="fi-ac-link-action fi-link fi-size-sm"
+                                >
+                                    <svg
+                                        viewBox="0 0 24 24"
+                                        xmlns="http://www.w3.org/2000/svg"
+                                        class="fi-icon fi-loading-indicator fi-size-sm fi-loading-indicator-default"
+                                    ></svg
+                                    ><svg
+                                        class="fi-icon fi-size-sm"
+                                        xmlns="http://www.w3.org/2000/svg"
+                                        fill="none"
+                                        viewBox="0 0 24 24"
+                                        stroke-width="1.5"
+                                        stroke="currentColor"
+                                    >
+                                        <path
+                                            stroke-linecap="round"
+                                            stroke-linejoin="round"
+                                            d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z"
+                                        ></path>
+                                        <path
+                                            stroke-linecap="round"
+                                            stroke-linejoin="round"
+                                            d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"
+                                        ></path></svg
+                                    ><span class="fi-link-label">Preview</span>
+                                </button>
+                                <a
+                                    href="#open"
+                                    class="fi-ac-link-action fi-link fi-size-sm fi-color fi-color-primary fi-text-color-700 dark:fi-text-color-400"
+                                >
+                                    <svg
+                                        class="fi-icon fi-size-sm"
+                                        xmlns="http://www.w3.org/2000/svg"
+                                        viewBox="0 0 16 16"
+                                        fill="currentColor"
+                                    >
+                                        <path
+                                            d="M13.488 2.513a1.75 1.75 0 0 0-2.475 0L6.75 6.774a2.75 2.75 0 0 0-.596.892l-.848 2.047a.75.75 0 0 0 .98.98l2.047-.848a2.75 2.75 0 0 0 .892-.596l4.261-4.262a1.75 1.75 0 0 0 0-2.474Z"
+                                        ></path>
+                                        <path
+                                            d="M4.75 3.5c-.69 0-1.25.56-1.25 1.25v6.5c0 .69.56 1.25 1.25 1.25h6.5c.69 0 1.25-.56 1.25-1.25V9A.75.75 0 0 1 14 9v2.25A2.75 2.75 0 0 1 11.25 14h-6.5A2.75 2.75 0 0 1 2 11.25v-6.5A2.75 2.75 0 0 1 4.75 2H7a.75.75 0 0 1 0 1.5H4.75Z"
+                                        ></path>
+                                    </svg>
+                                    <span class="fi-link-label"> Edit </span>
+                                </a>
+                                <div class="fi-dropdown">
+                                    <div class="fi-dropdown-trigger">
+                                        <button
+                                            aria-label="More actions"
+                                            type="button"
+                                            class="fi-ac-icon-btn-group fi-icon-btn fi-size-md"
+                                        >
+                                            <svg
+                                                class="fi-icon fi-size-md"
+                                                xmlns="http://www.w3.org/2000/svg"
+                                                viewBox="0 0 20 20"
+                                                fill="currentColor"
+                                            >
+                                                <path
+                                                    d="M10 3a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3ZM10 8.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3ZM11.5 15.5a1.5 1.5 0 1 0-3 0 1.5 1.5 0 0 0 3 0Z"
+                                                ></path>
+                                            </svg>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div
+                        class="fi-ta-record fi-ta-record-with-content-prefix capell-media-card"
+                    >
+                        <input
+                            aria-label="Select/deselect item 1 for bulk actions."
+                            type="checkbox"
+                            class="fi-ta-record-checkbox fi-checkbox-input"
+                        />
+                        <div class="fi-ta-record-content-ctn">
+                            <div>
+                                <div class="fi-ta-record-content">
+                                    <div
+                                        class="fi-grid-col fi-growable"
+                                        style="
+                                            --col-span-default: span 1 / span 1;
+                                        "
+                                    >
+                                        <div
+                                            class="fi-ta-stack fi-align-start fi-gap-md"
+                                        >
+                                            <div
+                                                class="fi-grid-col fi-growable fi-ta-col"
+                                                style="
+                                                    --col-span-default: span 1 /
+                                                        span 1;
+                                                "
+                                            >
+                                                <div
+                                                    class="capell-media-card-picture"
+                                                    data-media-card-picture=""
+                                                >
+                                                    <img
+                                                        src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
+                                                        alt=""
+                                                    />
+                                                    <span
+                                                        class="capell-media-card-play"
+                                                        data-media-card-play=""
+                                                    >
+                                                        <svg
+                                                            class="fi-icon fi-size-md"
+                                                            xmlns="http://www.w3.org/2000/svg"
+                                                            viewBox="0 0 20 20"
+                                                            fill="currentColor"
+                                                        >
+                                                            <path
+                                                                d="M6.3 2.84A1.5 1.5 0 0 0 4 4.11v11.78a1.5 1.5 0 0 0 2.3 1.27l9.344-5.891a1.5 1.5 0 0 0 0-2.538L6.3 2.841Z"
+                                                            ></path>
+                                                        </svg>
+                                                    </span>
+                                                    <span
+                                                        class="capell-media-card-length"
+                                                        data-media-card-length=""
+                                                    >
+                                                        <span class="sr-only"
+                                                            >Length</span
+                                                        >
+                                                        1:12
+                                                    </span>
+                                                </div>
+                                            </div>
+                                            <a
+                                                href="#open"
+                                                class="fi-grid-col fi-growable fi-ta-col fi-ta-col-has-column-url"
+                                                style="
+                                                    --col-span-default: span 1 /
+                                                        span 1;
+                                                "
+                                            >
+                                                <div
+                                                    class="fi-ta-text-item fi-size-sm fi-font-medium capell-media-card-name fi-ta-text fi-inline"
+                                                >
+                                                    Willkommen in der Bäckerei
+                                                    am Marktplatz und in unserer
+                                                    Backstube
+                                                </div>
+                                            </a>
+                                            <div
+                                                class="fi-grid-col fi-growable fi-ta-col"
+                                                style="
+                                                    --col-span-default: span 1 /
+                                                        span 1;
+                                                "
+                                            >
+                                                <div
+                                                    class="fi-ta-text fi-ta-text-item fi-ta-text-has-badges fi-inline"
+                                                >
+                                                    <span
+                                                        class="fi-badge fi-size-sm"
+                                                        >Vimeo video</span
+                                                    >
+                                                </div>
+                                            </div>
+                                            <div
+                                                class="fi-grid-col fi-growable fi-ta-col"
+                                                style="
+                                                    --col-span-default: span 1 /
+                                                        span 1;
+                                                "
+                                            >
+                                                <div
+                                                    class="fi-ta-text-item fi-size-sm fi-color fi-color-gray fi-text-color-500 dark:fi-text-color-400 fi-ta-text fi-inline"
+                                                >
+                                                    <span>
+                                                        Not used anywhere else
+                                                    </span>
+                                                </div>
+                                            </div>
+                                            <div
+                                                class="fi-grid-col fi-growable fi-ta-col"
+                                                style="
+                                                    --col-span-default: span 1 /
+                                                        span 1;
+                                                "
+                                            >
+                                                <div
+                                                    class="fi-ta-text-item fi-ta-text fi-inline fi-ta-text-has-badges"
+                                                >
+                                                    <span
+                                                        class="fi-badge fi-size-sm"
+                                                    >
+                                                        No credit added
+                                                    </span>
+                                                </div>
+                                            </div>
+                                            <a
+                                                href="#open"
+                                                class="fi-grid-col fi-growable fi-ta-col fi-ta-col-has-column-url"
+                                                style="
+                                                    --col-span-default: span 1 /
+                                                        span 1;
+                                                "
+                                            >
+                                                <div
+                                                    class="fi-ta-text fi-ta-text-item fi-size-sm fi-color fi-color-gray fi-text-color-500 dark:fi-text-color-400 fi-inline"
+                                                >
+                                                    Site: Laravel
+                                                </div>
+                                            </a>
+                                            <div
+                                                class="fi-grid-col fi-growable fi-ta-col"
+                                                style="
+                                                    --col-span-default: span 1 /
+                                                        span 1;
+                                                "
+                                            >
+                                                <div
+                                                    class="fi-ta-text fi-ta-text-item fi-size-sm fi-color fi-color-gray fi-text-color-500 dark:fi-text-color-400 fi-inline"
+                                                >
+                                                    —
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div
+                                class="fi-ta-actions fi-wrapped sm:fi-not-wrapped fi-align-start"
+                            >
+                                <button
+                                    type="button"
+                                    class="fi-ac-link-action fi-link fi-size-sm"
+                                >
+                                    <svg
+                                        viewBox="0 0 24 24"
+                                        xmlns="http://www.w3.org/2000/svg"
+                                        class="fi-icon fi-loading-indicator fi-size-sm fi-loading-indicator-default"
+                                    ></svg
+                                    ><svg
+                                        class="fi-icon fi-size-sm"
+                                        xmlns="http://www.w3.org/2000/svg"
+                                        fill="none"
+                                        viewBox="0 0 24 24"
+                                        stroke-width="1.5"
+                                        stroke="currentColor"
+                                    >
+                                        <path
+                                            stroke-linecap="round"
+                                            stroke-linejoin="round"
+                                            d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z"
+                                        ></path>
+                                        <path
+                                            stroke-linecap="round"
+                                            stroke-linejoin="round"
+                                            d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"
+                                        ></path></svg
+                                    ><span class="fi-link-label">Preview</span>
+                                </button>
+                                <a
+                                    href="#open"
+                                    class="fi-ac-link-action fi-link fi-size-sm fi-color fi-color-primary fi-text-color-700 dark:fi-text-color-400"
+                                >
+                                    <svg
+                                        class="fi-icon fi-size-sm"
+                                        xmlns="http://www.w3.org/2000/svg"
+                                        viewBox="0 0 16 16"
+                                        fill="currentColor"
+                                    >
+                                        <path
+                                            d="M13.488 2.513a1.75 1.75 0 0 0-2.475 0L6.75 6.774a2.75 2.75 0 0 0-.596.892l-.848 2.047a.75.75 0 0 0 .98.98l2.047-.848a2.75 2.75 0 0 0 .892-.596l4.261-4.262a1.75 1.75 0 0 0 0-2.474Z"
+                                        ></path>
+                                        <path
+                                            d="M4.75 3.5c-.69 0-1.25.56-1.25 1.25v6.5c0 .69.56 1.25 1.25 1.25h6.5c.69 0 1.25-.56 1.25-1.25V9A.75.75 0 0 1 14 9v2.25A2.75 2.75 0 0 1 11.25 14h-6.5A2.75 2.75 0 0 1 2 11.25v-6.5A2.75 2.75 0 0 1 4.75 2H7a.75.75 0 0 1 0 1.5H4.75Z"
+                                        ></path>
+                                    </svg>
+                                    <span class="fi-link-label"> Edit </span>
+                                </a>
+                                <div class="fi-dropdown">
+                                    <div class="fi-dropdown-trigger">
+                                        <button
+                                            aria-label="More actions"
+                                            type="button"
+                                            class="fi-ac-icon-btn-group fi-icon-btn fi-size-md"
+                                        >
+                                            <svg
+                                                class="fi-icon fi-size-md"
+                                                xmlns="http://www.w3.org/2000/svg"
+                                                viewBox="0 0 20 20"
+                                                fill="currentColor"
+                                            >
+                                                <path
+                                                    d="M10 3a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3ZM10 8.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3ZM11.5 15.5a1.5 1.5 0 1 0-3 0 1.5 1.5 0 0 0 3 0Z"
+                                                ></path>
+                                            </svg>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
