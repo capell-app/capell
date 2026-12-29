@@ -48,6 +48,8 @@ composer require capell-app/capell
 php artisan capell:install
 ```
 
+Up to Capell 1.0.100, the install needs more than PHP's default memory of 128 MB. If `php -r "echo ini_get('memory_limit');"` prints less than `256M` (`-1` means no limit), write `php -d memory_limit=256M artisan capell:install` in place of `php artisan capell:install`. If the install has already stopped, [start it again with more memory](../operations/troubleshooting.md#install-out-of-memory).
+
 The free Capell CMS packages are MIT-licensed. They install from public Packagist repositories without a Capell account or Marketplace credentials.
 
 <a id="4-read-the-result-correctly"></a>
