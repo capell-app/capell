@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Capell\Admin\Support\Extensions;
 
 use Capell\Admin\Data\Extensions\ExtensionManagementSurfaceData;
+use Illuminate\Container\Attributes\Singleton;
 
+#[Singleton]
 final class ExtensionManagementSurfaceRegistry
 {
     /** @var array<string, list<ExtensionManagementSurfaceData>> */

@@ -8,7 +8,9 @@ use Capell\Admin\Filament\Pages\ExtensionsPage;
 use Closure;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
+use Illuminate\Container\Attributes\Singleton;
 
+#[Singleton]
 final class ExtensionsPageActionRegistry
 {
     /** @var array<int|string, Action|ActionGroup|Closure(ExtensionsPage): (Action|ActionGroup)> */

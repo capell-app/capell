@@ -6,11 +6,13 @@ namespace Capell\Admin\Support\Widgets;
 
 use Capell\Admin\Contracts\Widgets\FilamentWidget;
 use Filament\Forms\Components\Builder\Block;
+use Illuminate\Container\Attributes\Singleton;
 use Illuminate\Filesystem\Filesystem;
 use InvalidArgumentException;
 use ReflectionClass;
 use Throwable;
 
+#[Singleton]
 class WidgetDiscovery
 {
     /** @var array<int, array{directory: string, namespace: string}> */

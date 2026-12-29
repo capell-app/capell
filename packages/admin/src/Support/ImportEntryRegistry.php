@@ -6,8 +6,10 @@ namespace Capell\Admin\Support;
 
 use Capell\Admin\Data\ImportEntryData;
 use Capell\Core\Support\Registries\AbstractKeyedRegistry;
+use Illuminate\Container\Attributes\Singleton;
 
 /** @extends AbstractKeyedRegistry<ImportEntryData> */
+#[Singleton]
 final class ImportEntryRegistry extends AbstractKeyedRegistry
 {
     public function register(ImportEntryData $entry): void

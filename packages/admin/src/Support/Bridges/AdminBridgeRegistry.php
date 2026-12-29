@@ -6,8 +6,10 @@ namespace Capell\Admin\Support\Bridges;
 
 use Capell\Admin\Contracts\Bridges\AdminBridge;
 use Capell\Admin\Data\Bridges\AdminBridgeContextData;
+use Illuminate\Container\Attributes\Singleton;
 use Illuminate\Support\Facades\App;
 
+#[Singleton]
 final class AdminBridgeRegistry
 {
     /** @var array<string, array<class-string<AdminBridge>, class-string<AdminBridge>>> */

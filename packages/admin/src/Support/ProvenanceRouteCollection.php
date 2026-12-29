@@ -65,6 +65,12 @@ final class ProvenanceRouteCollection extends RouteCollection implements ListsRo
         return $late instanceof WeakMap ? array_values(array_filter($routes, static fn (Route $route): bool => ! isset($late[$route]))) : $routes;
     }
 
+    /** Whether the routes of the panels are still to be made. */
+    public function waitsForPanels(): bool
+    {
+        return $this->complete instanceof Closure;
+    }
+
     /**
      * Keeps this place for routes that are made later. Until then, reading any route calls back to make them: a second
      * application, such as the one `route:cache` starts, is read while the first one answers for the container.

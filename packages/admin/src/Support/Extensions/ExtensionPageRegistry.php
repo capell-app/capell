@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Capell\Admin\Support\Extensions;
 
 use Filament\Pages\Page;
+use Illuminate\Container\Attributes\Singleton;
 
+#[Singleton]
 final class ExtensionPageRegistry
 {
     /** @var array<string, list<class-string<Page>>> */

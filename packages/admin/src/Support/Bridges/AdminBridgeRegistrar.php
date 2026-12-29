@@ -44,12 +44,14 @@ use Filament\Pages\Page;
 use Filament\Resources\Resource as FilamentResource;
 use Filament\Support\Icons\Heroicon;
 use Filament\Widgets\Widget;
+use Illuminate\Container\Attributes\Singleton;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\HtmlString;
 use Illuminate\View\View;
 use ReflectionFunction;
 
 /** @api */
+#[Singleton]
 final class AdminBridgeRegistrar
 {
     public function __construct(

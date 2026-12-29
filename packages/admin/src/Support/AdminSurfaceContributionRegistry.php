@@ -15,9 +15,11 @@ use Closure;
 use Filament\Pages\Page;
 use Filament\Resources\Resource;
 use Filament\Widgets\Widget;
+use Illuminate\Container\Attributes\Singleton;
 use LogicException;
 
 /** @experimental */
+#[Singleton]
 final class AdminSurfaceContributionRegistry
 {
     /** @var array<string, array<string, AdminSurfaceContributionData>> */

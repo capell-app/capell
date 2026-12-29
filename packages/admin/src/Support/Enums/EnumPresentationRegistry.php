@@ -7,8 +7,10 @@ namespace Capell\Admin\Support\Enums;
 use BackedEnum;
 use Capell\Admin\Contracts\EnumPresentationContributor;
 use Capell\Admin\Data\EnumPresentationData;
+use Illuminate\Container\Attributes\Singleton;
 use UnitEnum;
 
+#[Singleton]
 final class EnumPresentationRegistry
 {
     public function present(UnitEnum $enum): ?EnumPresentationData

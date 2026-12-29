@@ -8,9 +8,11 @@ use Capell\Admin\Data\AdminWorkspaceItemData;
 use Capell\Admin\Data\ResolvedAdminWorkspaceItemData;
 use Capell\Admin\Enums\AdminWorkspaceEnum;
 use Capell\Core\Contracts\Permissions\UserAccess;
+use Illuminate\Container\Attributes\Singleton;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Throwable;
 
+#[Singleton]
 final class AdminWorkspaceRegistry
 {
     /** @var array<string, AdminWorkspaceItemData> */

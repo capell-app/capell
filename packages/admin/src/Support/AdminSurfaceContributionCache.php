@@ -7,11 +7,13 @@ namespace Capell\Admin\Support;
 use Capell\Admin\Data\AdminSurfaceContributionData;
 use Capell\Admin\Enums\AdminSurfaceContributionType;
 use Capell\Core\Support\Extensions\ExtensionPosition;
+use Illuminate\Container\Attributes\Singleton;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Filesystem\Filesystem;
 use Throwable;
 use UnexpectedValueException;
 
+#[Singleton]
 final class AdminSurfaceContributionCache
 {
     private const int CACHE_SCHEMA_VERSION = 2;

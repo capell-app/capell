@@ -11,10 +11,12 @@ use Capell\Admin\Enums\DashboardWidgetSectionEnum;
 use Capell\Admin\Settings\AdminSettings;
 use Capell\Core\Support\Registries\AbstractKeyedRegistry;
 use Filament\Widgets\Widget;
+use Illuminate\Container\Attributes\Singleton;
 use ReflectionProperty;
 use Throwable;
 
 /** @extends AbstractKeyedRegistry<class-string<Widget>> */
+#[Singleton]
 class DashboardFilamentWidgetRegistry extends AbstractKeyedRegistry
 {
     /** @var array<string, DashboardRegionEnum> */

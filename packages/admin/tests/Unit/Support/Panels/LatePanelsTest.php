@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+use Capell\Admin\Tests\Fixtures\LatePanels\EarlyPackageProvider;
+use Capell\Admin\Tests\Fixtures\LatePanels\ForgetfulPackageProvider;
+use Capell\Core\Providers\CapellServiceProvider;
 use Capell\Core\Support\Manifest\ManifestLoader;
 use Capell\Core\Support\Manifest\ManifestValidator;
 use Illuminate\Filesystem\Filesystem;
@@ -51,6 +54,8 @@ function latePanelsSite(): string
         ini_set('memory_limit', '-1');
         require __DIR__ . '/vendor/autoload.php';
         $status = (require __DIR__ . '/bootstrap/app.php')->handleCommand(new Symfony\Component\Console\Input\ArgvInput);
+        // Laravel's own handler would show the failure and still end with 0.
+        set_exception_handler(null);
         $status === 0 || throw new RuntimeException('The command ended with ' . $status . '.');
         PHP);
     // Octane's own start: bin/bootstrap.php says this is no command, then the application starts as for a request.
@@ -102,6 +107,17 @@ function latePanelsCommand(string $site, array $command, array $environment = []
     expect($process->getExitCode())->toBe(0, $process->getErrorOutput() . $process->getOutput());
 
     return $process->getOutput();
+}
+
+/** Adds a package to the site, whose provider registers right after Core's and before Admin's. */
+function latePanelsPackage(string $site, string $provider): void
+{
+    /** @var array{providers: list<class-string>, packages: list<string>} $named */
+    $named = json_decode((string) file_get_contents($site . '/site.json'), true, flags: JSON_THROW_ON_ERROR);
+    $core = array_search(CapellServiceProvider::class, $named['providers'], true);
+    expect($core)->toBeInt();
+    array_splice($named['providers'], (int) $core + 1, 0, [$provider]);
+    file_put_contents($site . '/site.json', json_encode($named, JSON_THROW_ON_ERROR));
 }
 
 /** Gives the site a home page, an About page and a route of its own on the path of the admin. */
@@ -260,6 +276,29 @@ it('lists and caches the same routes in the same order as when the panels are ma
     expect($cache)->toBe(latePanelsRouteCache($this->site))
         ->and($cache)->toContain('filament.staff.help');
 })->with(['the panel of Capell' => [false], 'a panel of the application' => [true]]);
+
+// Bug caught: a package that used the admin before Admin had registered got a list of its own, with every screen of the
+// admin in it. route:cache read the other list, so Pages, Users and Settings answered "not found" once it had run.
+it('caches every screen of the admin beside a package that adds its own before the admin is there', function (): void {
+    latePanelsPackage($this->site, EarlyPackageProvider::class);
+    latePanelsCommand($this->site, ['route:cache']);
+
+    expect(latePanelsRouteCache($this->site))
+        ->toContain('filament.admin.resources.pages.create')
+        ->toContain('filament.admin.resources.users.index')
+        ->toContain('filament.admin.pages.settings')
+        ->toContain('filament.admin.pages.early-help-page');
+});
+
+it('caches no routes when screens of the admin would be missing, and names some of them', function (): void {
+    latePanelsPackage($this->site, ForgetfulPackageProvider::class);
+    $process = new Process([PHP_BINARY, $this->site . '/artisan', 'route:cache'], $this->site, latePanelsEnvironment($this->site), timeout: 300);
+    $process->run();
+
+    expect($process->getExitCode())->not->toBe(0)
+        ->and($process->getOutput() . $process->getErrorOutput())->toContain('filament.admin.')
+        ->and($this->site . '/bootstrap/cache/routes-v7.php')->not->toBeFile();
+});
 
 // Bug caught: a queue worker made the whole admin panel to look up the address of a page, which left a page little memory.
 it('draws a page in a queue worker without the panels, and makes them for an address of a panel', function (): void {

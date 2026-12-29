@@ -6,12 +6,14 @@ namespace Capell\Admin\Support\Reports;
 
 use Capell\Admin\Data\Reports\ReportDefinitionData;
 use Capell\Core\Support\Registries\AbstractKeyedRegistry;
+use Illuminate\Container\Attributes\Singleton;
 
 /**
  * Resolve report mutations through CapellAdmin so deferred declarations are prepared first.
  *
  * @extends AbstractKeyedRegistry<ReportDefinitionData>
  */
+#[Singleton]
 final class ReportRegistry extends AbstractKeyedRegistry
 {
     public function register(ReportDefinitionData $report): void

@@ -7,6 +7,7 @@ namespace Capell\Admin\Support\Pages;
 use Capell\Admin\Exceptions\ResourcePageViewReplacementException;
 use Capell\Core\Support\Registries\AbstractKeyedRegistry;
 use Filament\Pages\BasePage;
+use Illuminate\Container\Attributes\Singleton;
 use ReflectionClass;
 use ReflectionMethod;
 
@@ -20,6 +21,7 @@ use ReflectionMethod;
  *
  * @extends AbstractKeyedRegistry<array<string, string>>
  */
+#[Singleton]
 final class ResourcePageViewRegistry extends AbstractKeyedRegistry
 {
     private const string ANY_PANEL = '';

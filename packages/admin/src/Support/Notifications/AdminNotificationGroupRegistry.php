@@ -8,11 +8,13 @@ use Capell\Admin\Data\Notifications\AdminNotificationGroupData;
 use Capell\Admin\Enums\AdminNotificationGroupEnum;
 use Capell\Core\Support\Registries\AbstractKeyedRegistry;
 use Closure;
+use Illuminate\Container\Attributes\Singleton;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 
 /** @extends AbstractKeyedRegistry<AdminNotificationGroupData> */
+#[Singleton]
 final class AdminNotificationGroupRegistry extends AbstractKeyedRegistry
 {
     /**

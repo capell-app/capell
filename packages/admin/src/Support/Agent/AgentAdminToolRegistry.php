@@ -10,10 +10,12 @@ use Capell\Admin\Data\Agent\AgentAdminToolInvocationData;
 use Capell\Core\Data\Agent\AgentToolDefinitionData;
 use Capell\Core\Enums\Publishing\PublicationTransition;
 use Capell\Core\Support\Registries\AbstractKeyedRegistry;
+use Illuminate\Container\Attributes\Singleton;
 use Illuminate\Contracts\Auth\Authenticatable;
 use InvalidArgumentException;
 
 /** @extends AbstractKeyedRegistry<AgentAdminTool> */
+#[Singleton]
 final class AgentAdminToolRegistry extends AbstractKeyedRegistry
 {
     public function __construct(

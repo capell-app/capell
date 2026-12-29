@@ -9,9 +9,11 @@ use Capell\Admin\Data\Dashboard\CapellOverviewStatDefinitionData;
 use Capell\Admin\Enums\DashboardWidgetSectionEnum;
 use Capell\Admin\Settings\AdminSettings;
 use Capell\Core\Support\Registries\AbstractKeyedRegistry;
+use Illuminate\Container\Attributes\Singleton;
 use Throwable;
 
 /** @extends AbstractKeyedRegistry<CapellOverviewStatDefinitionData> */
+#[Singleton]
 class OverviewStatRegistry extends AbstractKeyedRegistry
 {
     public function register(CapellOverviewStatDefinitionData $stat): void

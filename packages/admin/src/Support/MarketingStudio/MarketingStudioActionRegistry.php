@@ -6,9 +6,11 @@ namespace Capell\Admin\Support\MarketingStudio;
 
 use Capell\Admin\Data\MarketingStudioActionData;
 use Capell\Core\Support\Registries\AbstractKeyedRegistry;
+use Illuminate\Container\Attributes\Singleton;
 use Illuminate\Support\Collection;
 
 /** @extends AbstractKeyedRegistry<MarketingStudioActionData> */
+#[Singleton]
 class MarketingStudioActionRegistry extends AbstractKeyedRegistry
 {
     public function register(MarketingStudioActionData $action): void

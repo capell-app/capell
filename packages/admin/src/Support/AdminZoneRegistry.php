@@ -23,6 +23,7 @@ use Filament\Tables\Columns\Layout\Component as LayoutColumn;
 use Filament\Tables\Filters\BaseFilter;
 use Filament\Widgets\Widget;
 use Filament\Widgets\WidgetConfiguration;
+use Illuminate\Container\Attributes\Singleton;
 use Laravel\SerializableClosure\SerializableClosure;
 use LogicException;
 use ReflectionClass;
@@ -34,6 +35,7 @@ use Throwable;
 use UnitEnum;
 
 /** @api */
+#[Singleton]
 final class AdminZoneRegistry
 {
     /** @var array<string, AdminZoneContribution> */

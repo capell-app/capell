@@ -7,10 +7,12 @@ namespace Capell\Admin\Support\UserMenu;
 use Capell\Admin\Data\UserMenu\UserMenuItemData;
 use Capell\Core\Support\Registries\AbstractKeyedRegistry;
 use Filament\Actions\Action;
+use Illuminate\Container\Attributes\Singleton;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Foundation\Application;
 
 /** @extends AbstractKeyedRegistry<UserMenuItemData> */
+#[Singleton]
 class UserMenuItemRegistry extends AbstractKeyedRegistry
 {
     private int $generation = 0;

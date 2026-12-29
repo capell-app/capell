@@ -15,6 +15,7 @@ use Capell\Admin\Console\Commands\CacheWidgetsCommand;
 use Capell\Admin\Console\Commands\ClearCacheCommand;
 use Capell\Admin\Console\Commands\ClearConfiguratorsCacheCommand;
 use Capell\Admin\Console\Commands\ClearWidgetsCacheCommand;
+use Capell\Admin\Console\Commands\CompleteRouteCacheCommand;
 use Capell\Admin\Console\Commands\InstallCommand;
 use Capell\Admin\Console\Commands\PruneAdminUploadGrantsCommand;
 use Capell\Admin\Console\Commands\PublishDuePageDraftsCommand;
@@ -417,7 +418,9 @@ use Illuminate\Database\Events\TransactionBeginning;
 use Illuminate\Database\Events\TransactionCommitted;
 use Illuminate\Database\Events\TransactionRolledBack;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Filesystem\Filesystem;
 use Illuminate\Foundation\Application;
+use Illuminate\Foundation\Console\RouteCacheCommand;
 use Illuminate\Foundation\Exceptions\Handler;
 use Illuminate\Foundation\Http\Events\RequestHandled;
 use Illuminate\Http\Request;
@@ -478,6 +481,8 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
     public static string $name = 'capell-admin';
 
     public static string $packageName = 'capell-app/admin';
+
+    private bool $replacesStandIn = false;
 
     /** The host's configured limit as an integer; env() hands back a numeric string. Null means no limit. */
     public static function hostNestingDepth(mixed $configured): ?int
@@ -621,7 +626,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         $this->app->singleton(AgentAdminAuthorization::class);
         $this->app->singleton(AgentAdminConfirmationStore::class);
         $this->app->singleton(AgentAdminPropertyValuePresenter::class);
-        $this->app->singleton(AgentAdminToolRegistry::class);
+        $this->app->singleton(AgentAdminToolRegistry::class, $this->madeEarly(AgentAdminToolRegistry::class));
         $this->app->singleton(AgentAdminToolInvocationService::class);
 
         $this->app->singleton(StaticSiteGenerationDispatcher::class, UnavailableStaticSiteGenerationDispatcher::class);
@@ -638,6 +643,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         $this->app->singleton(InstalledPanelRuntime::class);
         $this->app->singleton(LatePanels::class, static fn (Application $app): LatePanels => new LatePanels($app));
         $this->app->booting(static fn () => resolve(LatePanels::class)->arrange());
+        $this->app->extend(RouteCacheCommand::class, static fn (RouteCacheCommand $command, Application $app): CompleteRouteCacheCommand => new CompleteRouteCacheCommand($app->make(Filesystem::class)));
         // Asked for as soon as the application has started, before a request sets anybody's language.
         $this->app->singleton(SiteOwnLocale::class, static fn (): SiteOwnLocale => new SiteOwnLocale((string) config('app.locale', 'en')));
         $this->app->booted(static fn (Application $app): SiteOwnLocale => $app->make(SiteOwnLocale::class));
@@ -695,7 +701,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
                 }
             }
         });
-        $this->app->singleton(EnumPresentationRegistry::class);
+        $this->app->singleton(EnumPresentationRegistry::class, $this->madeEarly(EnumPresentationRegistry::class));
         $this->app->tag([CoreEnumPresentationContributor::class], EnumPresentationContributor::TAG);
         $this->app->bind(
             'capell.admin.create-default-pages-action',
@@ -710,12 +716,12 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
 
         // These concrete services are owned by Admin; unlike substitutable contracts above,
         // their identity must remain the one shared by the manager, facade, and container.
-        $this->app->singleton(ExtensionPageRegistry::class);
-        $this->app->singleton(AdminNotificationGroupRegistry::class);
-        $this->app->singleton(WidgetDiscovery::class);
-        $this->app->singleton(ActivityResourceLinkRegistry::class);
-        $this->app->singleton(AdminZoneRegistry::class);
-        $this->app->singleton(AdminSurfaceContributionRegistry::class);
+        $this->app->singleton(ExtensionPageRegistry::class, $this->madeEarly(ExtensionPageRegistry::class));
+        $this->app->singleton(AdminNotificationGroupRegistry::class, $this->madeEarly(AdminNotificationGroupRegistry::class));
+        $this->app->singleton(WidgetDiscovery::class, $this->madeEarly(WidgetDiscovery::class));
+        $this->app->singleton(ActivityResourceLinkRegistry::class, $this->madeEarly(ActivityResourceLinkRegistry::class));
+        $this->app->singleton(AdminZoneRegistry::class, $this->madeEarly(AdminZoneRegistry::class));
+        $this->app->singleton(AdminSurfaceContributionRegistry::class, $this->madeEarly(AdminSurfaceContributionRegistry::class));
         $this->app->scoped(SharedDeleteImpact::class);
 
         $orderingAudit = $this->app->make(ExtensionOrderingAudit::class);
@@ -746,30 +752,30 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
             });
         }
 
-        $this->app->singleton(AdminSurfaceContributionCache::class);
-        $this->app->singleton(ReportRegistry::class);
-        $this->app->singleton(DashboardFilamentWidgetRegistry::class);
-        $this->app->singleton(MarketingStudioActionRegistry::class);
-        $this->app->singleton(UserMenuItemRegistry::class);
-        $this->app->singleton(ResourcePageViewRegistry::class);
-        $this->app->singleton(AdminWorkspaceRegistry::class);
+        $this->app->singleton(AdminSurfaceContributionCache::class, $this->madeEarly(AdminSurfaceContributionCache::class));
+        $this->app->singleton(ReportRegistry::class, $this->madeEarly(ReportRegistry::class));
+        $this->app->singleton(DashboardFilamentWidgetRegistry::class, $this->madeEarly(DashboardFilamentWidgetRegistry::class));
+        $this->app->singleton(MarketingStudioActionRegistry::class, $this->madeEarly(MarketingStudioActionRegistry::class));
+        $this->app->singleton(UserMenuItemRegistry::class, $this->madeEarly(UserMenuItemRegistry::class));
+        $this->app->singleton(ResourcePageViewRegistry::class, $this->madeEarly(ResourcePageViewRegistry::class));
+        $this->app->singleton(AdminWorkspaceRegistry::class, $this->madeEarly(AdminWorkspaceRegistry::class));
         $this->app->singleton(AdminWorkspacePreferenceStore::class);
         $this->app->scoped(AdminWorkspaceNavigator::class);
         $this->app->scoped(PageUrlRewritePromptState::class);
         $this->app->scoped(UserMenuItemResolver::class);
         $this->app->scoped(PageOpeningPreference::class);
-        $this->app->singleton(OverviewStatRegistry::class);
-        $this->app->singleton(AdminBridgeRegistry::class);
-        $this->app->singleton(AdminBridgeRegistrar::class);
-        $this->app->singleton(CapellAdminManager::class);
+        $this->app->singleton(OverviewStatRegistry::class, $this->madeEarly(OverviewStatRegistry::class));
+        $this->app->singleton(AdminBridgeRegistry::class, $this->madeEarly(AdminBridgeRegistry::class));
+        $this->app->singleton(AdminBridgeRegistrar::class, $this->madeEarly(AdminBridgeRegistrar::class));
+        $this->app->singleton(CapellAdminManager::class, $this->madeEarly(CapellAdminManager::class));
         $this->app->singleton(AdminFrontendRouteReservationContributor::class);
         $this->app->tag(PageFormDraftPart::class, PageDraftPart::TAG);
         $this->app->tag(AdminFrontendRouteReservationContributor::class, FrontendRouteReservationContributor::TAG);
         $this->app->singleton(AdminResourceResolverContract::class, AdminResourceResolver::class);
         $this->app->singleton(AdminPermissionSynchronizerContract::class, AdminPermissionSynchronizer::class);
         $this->app->bind(AdminExtensionFiles::class, FilamentExtensionFiles::class);
-        $this->app->singleton(AdminSchemaExtensionPipeline::class);
-        $this->app->singleton(ImportEntryRegistry::class);
+        $this->app->singleton(AdminSchemaExtensionPipeline::class, $this->madeEarly(AdminSchemaExtensionPipeline::class));
+        $this->app->singleton(ImportEntryRegistry::class, $this->madeEarly(ImportEntryRegistry::class));
 
         $this->app->tag([HealthDashboardAlertContributor::class, UpdatesDashboardAlertContributor::class, ContentDashboardAlertContributor::class], DashboardAlertContributor::TAG);
         $this->app->tag([], DashboardKpiContributor::TAG);
@@ -802,9 +808,9 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         $this->app->singletonIf(PageExporter::class, NullPageExporter::class);
         $this->app->singletonIf(RedirectUrlRecorder::class, PageUrlRedirectUrlRecorder::class);
         $this->app->singleton(RegistryInspectorInterface::class, RegistryInspector::class);
-        $this->app->singleton(ExtensionManagementSurfaceRegistry::class);
+        $this->app->singleton(ExtensionManagementSurfaceRegistry::class, $this->madeEarly(ExtensionManagementSurfaceRegistry::class));
         $this->app->scoped(ExtensionOperationsRequestCache::class);
-        $this->app->singleton(ExtensionsPageActionRegistry::class);
+        $this->app->singleton(ExtensionsPageActionRegistry::class, $this->madeEarly(ExtensionsPageActionRegistry::class));
         // Bound rather than resolved by class name so an installed Marketplace
         // can replace it. Admin never names the replacement; the bridge does.
         $this->app->bind(ExtensionRemovalCoordinator::class, InRequestExtensionRemovalCoordinator::class);
@@ -1127,6 +1133,21 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         }
 
         return str_starts_with($class, 'Filament\\') || str_starts_with($class, 'Capell\\Admin\\');
+    }
+
+    /**
+     * The object a package that registers before Admin has used already, for example through the facade. The class's
+     * Singleton attribute shares it until here. A new one beside it would leave the facade with one list of screens and
+     * the panels with another. A stand-in of another class is not kept, nor is anything after it, which may hold it.
+     *
+     * @param  class-string  $class
+     */
+    private function madeEarly(string $class): ?Closure
+    {
+        $object = $this->app->resolved($class) ? $this->app->make($class) : null;
+        $this->replacesStandIn = $this->replacesStandIn || ($object !== null && ! $object instanceof $class);
+
+        return $object === null || $this->replacesStandIn ? null : static fn (): object => $object;
     }
 
     /**

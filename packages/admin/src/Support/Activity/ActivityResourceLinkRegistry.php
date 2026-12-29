@@ -11,9 +11,11 @@ use Capell\Core\Contracts\Pageable;
 use Capell\Core\Models\Translation;
 use Closure;
 use Filament\Resources\Resource as FilamentResource;
+use Illuminate\Container\Attributes\Singleton;
 use Illuminate\Database\Eloquent\Model;
 use Throwable;
 
+#[Singleton]
 final class ActivityResourceLinkRegistry
 {
     /**

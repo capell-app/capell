@@ -24,9 +24,11 @@ use Filament\Resources\Pages\EditRecord;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\FusedGroup;
 use Filament\Schemas\Schema;
+use Illuminate\Container\Attributes\Singleton;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Model;
 
+#[Singleton]
 final class AdminSchemaExtensionPipeline
 {
     public function __construct(
