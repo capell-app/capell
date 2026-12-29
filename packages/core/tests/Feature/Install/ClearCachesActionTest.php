@@ -11,6 +11,7 @@ use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\CapellExtension;
 use Capell\Core\Support\Install\Cli\InstallCacheOptionCatalog;
 use Capell\Core\Support\Install\NullProgressReporter;
+use Capell\Core\Support\Process\PhpMemoryLimit;
 use Capell\Core\Support\Process\RuntimeBinaryResolver;
 use Capell\Tests\Support\Fakes\FakeConsoleKernel;
 use Capell\Tests\Support\Fakes\FakeProcessFactory;
@@ -75,7 +76,7 @@ function htmlCachePackageInstalled(bool $installed): void
 
 function expectFreshOptimizeClearProcess(FakeProcessFactory $processes): void
 {
-    expect($processes->commands())->toBe([[...new RuntimeBinaryResolver()->php(), 'artisan', 'optimize:clear', '--no-interaction']])
+    expect($processes->commands())->toBe([[...new RuntimeBinaryResolver()->php(), ...PhpMemoryLimit::arguments(), 'artisan', 'optimize:clear', '--no-interaction']])
         ->and($processes->processes[0]->getWorkingDirectory())->toBe(base_path())
         ->and($processes->processes[0]->getTimeout())->toBeGreaterThan(0);
 }
@@ -83,7 +84,7 @@ function expectFreshOptimizeClearProcess(FakeProcessFactory $processes): void
 function expectFreshPackageCacheProcess(FakeProcessFactory $processes): void
 {
     expect($processes->commands())->toBe([
-        [...new RuntimeBinaryResolver()->php(), 'artisan', 'capell:package-cache', '--no-interaction'],
+        [...new RuntimeBinaryResolver()->php(), ...PhpMemoryLimit::arguments(), 'artisan', 'capell:package-cache', '--no-interaction'],
     ]);
 }
 
@@ -275,8 +276,8 @@ it('retries optimize:clear in a fresh process when a hook command is undefined',
     });
 
     expect($this->processes->commands())->toBe([
-        [...new RuntimeBinaryResolver()->php(), 'artisan', 'optimize:clear', '--no-interaction'],
-        [...new RuntimeBinaryResolver()->php(), 'artisan', 'capell:package-cache', '--no-interaction'],
+        [...new RuntimeBinaryResolver()->php(), ...PhpMemoryLimit::arguments(), 'artisan', 'optimize:clear', '--no-interaction'],
+        [...new RuntimeBinaryResolver()->php(), ...PhpMemoryLimit::arguments(), 'artisan', 'capell:package-cache', '--no-interaction'],
     ]);
     expect($kernel->calls)->toBe(['optimize:clear'])
         ->and($this->reporter->reports)
