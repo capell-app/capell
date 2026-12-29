@@ -6,7 +6,6 @@ namespace Capell\Core\Support\Install;
 
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Foundation\Bootstrap\HandleExceptions;
-use Symfony\Component\ErrorHandler\Error\FatalError;
 
 /**
  * Has the installer end with the command to run when PHP stops it for want of memory.
@@ -35,8 +34,6 @@ final class OutOfMemoryAdvice
             return;
         }
 
-        // Whatever is loaded now needs no memory later.
-        class_exists(FatalError::class);
         app()->beforeResolving(ExceptionHandler::class, static function (): void {
             $error = error_get_last();
 
