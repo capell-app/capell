@@ -45,6 +45,8 @@ rm -r storage/framework/capell-install-origin
 php -d memory_limit=256M artisan capell:install --force
 ```
 
+Where `.env` says `APP_ENV=production`, `--force` is refused. Empty the database yourself there, remove the same folder, and run the second command without `--force`.
+
 ### Health summary reports missing sites, languages, theme and admin access
 
 If Composer installed the theme and its dependencies but the health summary says `No sites found; No languages found`, check the detailed install output (`php artisan capell:install -v`) for `Install Capell Admin`, `Set up Capell Admin`, and `Install Capell Frontend`. Composer availability alone does not establish that these lifecycles ran. The installer expands downloaded theme dependencies into the remaining plan, prepares their required host patches, and creates the Filament panel before Admin setup.
