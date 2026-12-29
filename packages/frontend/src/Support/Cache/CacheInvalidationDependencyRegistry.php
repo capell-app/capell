@@ -7,11 +7,13 @@ namespace Capell\Frontend\Support\Cache;
 use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Layout;
+use Capell\Core\Models\Media;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
 use Capell\Core\Models\Theme;
 use Capell\Core\Support\Cache\CacheDependencyRegistry;
+use Capell\Core\Support\Media\MediaModel;
 
 /**
  * Frontend's built-in cache dependencies for Core models, combined with the
@@ -49,6 +51,12 @@ final class CacheInvalidationDependencyRegistry
         Blueprint::class => ['site-*', 'page-*', 'homepage-*', 'system-page-*'],
     ];
 
+    /**
+     * A picture from the library of a package belongs to no page, so nothing says which cached pages it is kept
+     * inside. All of them are built again when it changes, as for a theme.
+     */
+    private const array LIBRARY_PICTURE_DEPENDENCIES = ['site-*', 'page-*', 'homepage-*', 'system-page-*'];
+
     public function __construct(
         private readonly CacheDependencyRegistry $declarations,
     ) {}
@@ -75,6 +83,7 @@ final class CacheInvalidationDependencyRegistry
     {
         return array_values(array_unique([
             ...self::BUILT_IN_DEPENDENCIES[$modelClass] ?? [],
+            ...$this->isLibraryPicture($modelClass) ? self::LIBRARY_PICTURE_DEPENDENCIES : [],
             ...$this->declarations->patternsFor($modelClass),
         ]));
     }
@@ -86,5 +95,11 @@ final class CacheInvalidationDependencyRegistry
             ...array_values(self::BUILT_IN_DEPENDENCIES),
             ...array_values($this->declarations->all()),
         )));
+    }
+
+    /** Core's own uploads are found by the page they belong to. */
+    private function isLibraryPicture(string $modelClass): bool
+    {
+        return $modelClass === MediaModel::class() && ! is_a($modelClass, Media::class, true);
     }
 }

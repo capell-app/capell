@@ -72,7 +72,22 @@ return [
         'last_output' => 'Last output before the failure:',
         'stopped_at' => 'Installation stopped at ":step" (:key).',
     ],
+    'memory' => [
+        'ran_out' => 'PHP ran out of memory at ":step". It may use :limit.',
+        'advice' => 'Run this to go on where the installation stopped, with more memory: :command',
+    ],
+    'closing' => [
+        'application' => 'Finish the application files',
+        'assets' => 'Build the styles and scripts',
+        'error_page_records' => 'Make the error page',
+        'error_pages' => 'Store the error pages',
+        'caches' => 'Clear caches',
+        'package_list' => 'Make the package list',
+    ],
+    'step_stopped' => 'The step ":step" was cut off (exit code :code).',
+    'step_not_for_people' => 'php artisan capell:install runs this command itself, once for each step. Run that one instead.',
     'recovery' => [
+        'goes_on' => 'Going on where the installation stopped: :count finished package steps are not repeated.',
         'failed' => 'Installation stopped at :step.',
         'completed' => ':count steps completed: :steps',
         'assets' => 'Package setup is complete. Retry only frontend preparation and assets: :command. This does not repeat demo content setup.',
@@ -179,6 +194,8 @@ return [
         'needs_admin' => 'A new administrator signs in with a one-time link from Capell Admin. Add capell-app/admin to --packages, or pass --admin-email for an existing account.',
     ],
     'existing' => [
+        'changed' => 'The installation database changed since the installation stopped, and not by the installer, so it cannot safely go on. To delete all tables and data and start again, run php artisan capell:install --force.',
+        'running' => 'Another capell:install is open in this application, at work or waiting for an answer. Finish it or stop it, then run the command again.',
         'refused' => 'Capell is already installed here. Pass --force to delete all tables and data and install again.',
         'next' => 'To update an installed site instead, run php artisan capell:upgrade.',
     ],

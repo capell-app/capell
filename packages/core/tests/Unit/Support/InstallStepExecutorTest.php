@@ -37,6 +37,7 @@ use Capell\Core\Support\Manifest\CapellManifestData;
 use Capell\Core\Support\Migration\MigrationFilesystemInterface;
 use Capell\Core\Support\Patching\Patch;
 use Capell\Core\Support\Patching\PatchStatus;
+use Capell\Core\Support\Process\PhpMemoryLimit;
 use Capell\Core\Tests\Feature\Commands\Fixtures\FakeMigrationFilesystem;
 use Capell\Core\Tests\Support\Install\RecordingConsoleKernel;
 use Capell\Tests\Fixtures\Filament\RuntimePermissionPage;
@@ -235,7 +236,7 @@ function expectInstallArtisanSubprocess(FakeProcessFactory $processes, int $inde
 {
     $process = $processes->processes[$index];
 
-    expect(array_slice($process->command, 1))->toBe(['artisan', ...$artisanArguments])
+    expect(array_slice($process->command, 1))->toBe([...PhpMemoryLimit::arguments(), 'artisan', ...$artisanArguments])
         ->and($process->command[0])->toBeString()->not->toBe('')
         ->and($process->getWorkingDirectory())->toBeString()->not->toBe('')
         ->and($process->getEnv())->toHaveKey('GIT_CONFIG_COUNT', '3')
@@ -495,7 +496,7 @@ it('fails the install step when the doctor summary finds release-blocking issues
         ->toContain(['type' => 'error', 'line' => '⚠ Capell health summary found issues.'])
         ->toContain(['type' => 'error', 'line' => 'Installation stopped because the required health checks did not pass.'])
         ->and($processes->processes)->toHaveCount(1)
-        ->and($processes->processes[0]->command[2] ?? null)->toBe('capell:doctor')
+        ->and($processes->processes[0]->command)->toContain('capell:doctor')
         ->and($processes->processes[0]->getTimeout())->toEqual(120)
         ->and($processes->processes[0]->hasRun())->toBeTrue();
 });
@@ -547,7 +548,7 @@ it('runs the final doctor summary in a fresh process even when the command is vi
         $state,
     );
 
-    $reportArgument = $processes->processes[0]->command[6] ?? '';
+    $reportArgument = collect($processes->processes[0]->command)->first(fn (string $argument): bool => str_starts_with($argument, '--report-json='), '');
     expect($reportArgument)->toStartWith('--report-json=');
     expectInstallArtisanSubprocess($processes, 0, ['capell:doctor', '--install-summary', '--skip-package-doctors', '--no-interaction', $reportArgument], 120);
 

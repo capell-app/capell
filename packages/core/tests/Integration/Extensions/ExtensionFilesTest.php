@@ -11,6 +11,7 @@ use Capell\Core\Enums\Health\HealthStatus;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Support\Assets\FinishedStylesheetRegistry;
 use Capell\Core\Support\Health\ExtensionFilesHealthCheck;
+use Capell\Core\Support\Process\PhpMemoryLimit;
 use Capell\Core\Support\Upgrade\PutExtensionFilesInPlaceUpgradeTask;
 use Capell\Tests\Support\Fakes\FakeProcessFactory;
 use Illuminate\Support\Facades\Artisan;
@@ -87,7 +88,7 @@ it('puts the public files of an extension in place when the command installs it'
 
     expect($script)->toBeFile()
         ->and(File::get($script))->toBe('version 2')
-        ->and(array_slice($processes->commands()[0], 1))->toBe(['artisan', 'capell:extension-files', '--no-interaction']);
+        ->and(array_slice($processes->commands()[0], 1))->toBe([...PhpMemoryLimit::arguments(), 'artisan', 'capell:extension-files', '--no-interaction']);
 });
 
 it('keeps the extension installed and names the command that mends it when the files cannot be put in place', function (): void {

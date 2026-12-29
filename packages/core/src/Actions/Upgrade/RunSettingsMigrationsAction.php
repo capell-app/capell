@@ -6,6 +6,7 @@ namespace Capell\Core\Actions\Upgrade;
 
 use Capell\Core\Data\MigrationRunResult;
 use Capell\Core\Support\Migration\MigrateParameters;
+use Capell\Core\Support\Process\KnownArtisanCommands;
 use Illuminate\Support\Facades\Artisan;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
@@ -26,7 +27,7 @@ class RunSettingsMigrationsAction
             return new MigrationRunResult(0, '[dry-run] would run the pending settings migrations');
         }
 
-        if (array_key_exists('settings:migrate', Artisan::all())) {
+        if (KnownArtisanCommands::has('settings:migrate')) {
             $exit = Artisan::call('settings:migrate', ['--force' => true]);
 
             return new MigrationRunResult($exit, Artisan::output());

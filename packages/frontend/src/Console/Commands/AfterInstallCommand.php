@@ -24,7 +24,8 @@ final class AfterInstallCommand extends Command
 
     protected $signature = 'capell:frontend-after-install
         {--apply : Apply the printed plan without asking for confirmation}
-        {--dev : Run the Vite development build instead of the production build}';
+        {--dev : Run the Vite development build instead of the production build}
+        {--without-error-pages : Leave the stored error pages to capell:generate-error-pages --after-build}';
 
     protected $description = 'Plan or apply Capell frontend dependencies, Vite inputs, generated assets, and build';
 
@@ -63,7 +64,7 @@ final class AfterInstallCommand extends Command
         }
 
         try {
-            ApplyFrontendInstallationAction::run($dependencyPlan, (bool) $this->option('dev'), new ConsoleProgressReporter($this));
+            ApplyFrontendInstallationAction::run($dependencyPlan, (bool) $this->option('dev'), new ConsoleProgressReporter($this), ! (bool) $this->option('without-error-pages'));
         } catch (FrontendResourcePlanException $frontendResourcePlanException) {
             $this->error($frontendResourcePlanException->getMessage());
 

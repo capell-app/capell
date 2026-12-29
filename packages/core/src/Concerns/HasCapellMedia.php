@@ -6,8 +6,11 @@ namespace Capell\Core\Concerns;
 
 use Capell\Core\Actions\Media\RestoreMediaWithOwnerAction;
 use Capell\Core\Contracts\Media\MediaContract;
+use Capell\Core\Contracts\Pageable;
+use Capell\Core\Enums\MediaCollectionEnum;
 use Capell\Core\Enums\MediaConversionEnum;
 use Capell\Core\Support\Media\MediaCropPresetRepository;
+use Capell\Core\Support\Media\PagePicture;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphOne;
 use Illuminate\Http\UploadedFile;
@@ -101,6 +104,10 @@ trait HasCapellMedia
         $model = config('media-library.media_model', Media::class);
 
         /** @var class-string<Media> $model */
+        if ($collection === MediaCollectionEnum::Image->value && is_subclass_of(static::class, Pageable::class)) {
+            return PagePicture::of($this, $model)->latestOfMany('order_column');
+        }
+
         return $this->morphOne($model, 'model')
             ->where('collection_name', $collection)
             ->latestOfMany('order_column');

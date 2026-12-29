@@ -448,7 +448,7 @@ final class InstallPlan
         return '';
     }
 
-    private static function isPackageLifecycleStep(string $stepKey): bool
+    public static function isPackageLifecycleStep(string $stepKey): bool
     {
         if (self::isPackageInstallStep($stepKey)) {
             return true;

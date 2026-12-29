@@ -107,7 +107,7 @@ function bindRunInstallTestConsoleKernel(array $commands = ['capell:doctor' => t
 
     $factory = Mockery::mock(ProcessFactoryInterface::class);
     $factory->shouldReceive('make')
-        ->withArgs(fn (array $command): bool => in_array($command[2] ?? null, ['capell:admin-install', 'capell:doctor', 'list'], true))
+        ->withArgs(fn (array $command): bool => array_intersect(['capell:admin-install', 'capell:doctor', 'list'], $command) !== [])
         ->andReturn($process);
     app()->instance(ProcessFactoryInterface::class, $factory);
 
