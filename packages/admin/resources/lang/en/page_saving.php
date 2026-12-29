@@ -11,6 +11,12 @@ return [
     'save_as_draft' => 'Save as draft',
     'schedule' => 'Schedule',
     'unpublish' => 'Unpublish',
+    'save_to' => 'Save to :name',
+
+    // Asked by Save while a workspace is open.
+    'save_live_title' => 'Save the live page?',
+    'save_to_instead' => 'Visitors see this at once. Save to :name instead?',
+    'workspace_not_open' => 'The workspace is not open any more, so nothing was saved. Your changes are still in the form.',
 
     // The badge beside the name.
     'standing_live' => 'Live',

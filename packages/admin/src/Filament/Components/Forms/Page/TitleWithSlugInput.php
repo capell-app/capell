@@ -212,6 +212,9 @@ class TitleWithSlugInput
                                 ? ($page?->getKey() ?? $baseRecord?->getKey())
                                 : null;
 
+                            // A copy of this page that an extension keeps beside it has the same address and is no other page.
+                            $uuid = $id !== null ? (($page instanceof Model ? $page : $baseRecord)?->getAttributes()['uuid'] ?? null) : null;
+
                             /** @var list<int> $pageIds */
                             $pageIds = SiteAccess::current()->query($model)
                                 ->select($modelId)
@@ -236,6 +239,12 @@ class TitleWithSlugInput
                                 ->when(
                                     $id,
                                     fn (Builder $query): Builder => $query->where($modelId, '!=', $id),
+                                )
+                                ->when(
+                                    $uuid,
+                                    fn (Builder $query): Builder => $query->where(
+                                        fn (Builder $query): Builder => $query->whereNull(resolve($model)->qualifyColumn('uuid'))->orWhere(resolve($model)->qualifyColumn('uuid'), '!=', $uuid),
+                                    ),
                                 )
                                 ->pluck($modelId)
                                 ->all();

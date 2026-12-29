@@ -14,8 +14,9 @@ use Capell\Admin\Data\Pages\PageAuthoringInputData;
 use Capell\Admin\Enums\ConfiguratorTypeEnum;
 use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Enums\SaveButtonEnum;
+use Capell\Admin\Enums\SaveMenuEnum;
 use Capell\Admin\Filament\Components\Forms\Page\TranslationsRepeater;
-use Capell\Admin\Filament\Concerns\HasConfigurableFormActionPosition;
+use Capell\Admin\Filament\Concerns\HoldsSavesDuringUploads;
 use Capell\Admin\Filament\Concerns\KeepsImagesInDrafts;
 use Capell\Admin\Filament\Concerns\KeepsUploadsInDrafts;
 use Capell\Admin\Filament\Concerns\RestoresRecoveredFormState;
@@ -36,6 +37,7 @@ use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\CreateRecord;
 use Filament\Schemas\Components\View;
@@ -55,7 +57,7 @@ use Override;
  */
 class CreatePage extends CreateRecord implements HasPageResource
 {
-    use HasConfigurableFormActionPosition;
+    use HoldsSavesDuringUploads;
     use KeepsImagesInDrafts;
     use KeepsUploadsInDrafts;
     use RestoresRecoveredFormState;
@@ -82,6 +84,9 @@ class CreatePage extends CreateRecord implements HasPageResource
     protected static bool $canCreateAnother = false;
 
     protected bool $createdAsDraft = false;
+
+    /** Whether the buttons were arranged for somebody whose new page goes to review first. */
+    private bool $arrangedForReview = false;
 
     /** @return class-string<PageResource> */
     #[Override]
@@ -240,35 +245,71 @@ class CreatePage extends CreateRecord implements HasPageResource
         ));
     }
 
-    protected function getPositionedFormActions(): array
+    /** The same one button at the top right as on the page's edit screen, which a phone keeps at the bottom. */
+    #[Override]
+    public function getPageClasses(): array
     {
-        return [
-            $this->getCreateFormAction(),
-            $this->getCreateAsDraftFormAction(),
-            $this->getCancelFormAction(),
-        ];
+        return [...parent::getPageClasses(), 'capell-record-editor', 'capell-page-editor'];
     }
 
-    /** @return list<Action> */
-    protected function getPositionedHeaderFormActions(): array
+    public function rendering(): void
     {
-        return [
-            $this->getCreateFormAction()
-                ->submit(null)
-                ->action(function (): void {
-                    $this->create();
-                }),
-            $this->getCreateAsDraftFormAction(),
-            $this->getCancelFormAction(),
-        ];
+        // The site or page type chosen in this request can decide who may publish, and then the main button changes.
+        if ($this->arrangedForReview !== $this->newPageNeedsReview()) {
+            $this->cachedHeaderActions = [];
+            $this->cacheInteractsWithHeaderActions();
+        }
+    }
+
+    /**
+     * Saving is in the header, whichever position the admin settings choose for other forms.
+     *
+     * @return array<Action | ActionGroup>
+     */
+    #[Override]
+    protected function getFormActions(): array
+    {
+        return [];
+    }
+
+    /**
+     * One main button, and the rest behind the arrow joined to it.
+     *
+     * @return array<Action | ActionGroup>
+     */
+    #[Override]
+    protected function getHeaderActions(): array
+    {
+        $this->arrangedForReview = $this->newPageNeedsReview();
+        $menuLabel = (string) __('capell-admin::button.more');
+        $ways = $this->arrangedForReview ? [] : [$this->getCreateAsDraftFormAction()];
+
+        return $this->holdSavesDuringUploads([
+            $this->arrangedForReview ? $this->getCreateAsDraftFormAction() : $this->getCreateFormAction(),
+            ActionGroup::make(array_map(
+                static fn (array $group): ActionGroup => ActionGroup::make($group)->dropdown(false),
+                array_values(array_filter([$ways, [$this->getCancelFormAction()]])),
+            ))
+                ->label($menuLabel)
+                ->tooltip($menuLabel)
+                ->icon('heroicon-m-chevron-down')
+                ->button()
+                ->hiddenLabel()
+                ->color('primary')
+                ->dropdownPlacement('bottom-end')
+                ->extraAttributes(['data-publish-menu' => true]),
+        ]);
     }
 
     protected function getCreateAsDraftFormAction(): Action
     {
         return Action::make('createAsDraft')
             ->label(SaveButtonEnum::SaveDraft->getLabel())
-            ->color(fn (): string => $this->newPageNeedsReview() ? 'primary' : 'gray')
-            ->action('createAsDraft');
+            ->icon($this->arrangedForReview ? null : SaveMenuEnum::SaveDraft->getIcon())
+            ->color($this->arrangedForReview ? 'primary' : 'gray')
+            // Cmd/Ctrl+S never puts a page live.
+            ->keyBindings(['mod+s'])
+            ->action(fn () => $this->createAsDraft());
     }
 
     #[Override]
@@ -276,7 +317,13 @@ class CreatePage extends CreateRecord implements HasPageResource
     {
         return parent::getCreateFormAction()
             ->label(SaveButtonEnum::Publish->getLabel())
-            ->hidden(fn (): bool => $this->newPageNeedsReview());
+            ->keyBindings(null)
+            ->hidden(fn (): bool => $this->newPageNeedsReview())
+            // It stands outside the form, so it calls the save itself.
+            ->submit(null)
+            ->action(function (): void {
+                $this->create();
+            });
     }
 
     /**

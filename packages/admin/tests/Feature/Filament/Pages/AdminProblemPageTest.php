@@ -64,6 +64,15 @@ it('keeps the sidebar when a record no longer exists', function (): void {
         ->assertSee(__('capell-admin::problem.missing_title'));
 });
 
+it('brings the scripts without which nobody sees the page', function (): void {
+    // Bug caught: the words were in the page, but the admin's layout stays invisible until its scripts run.
+    test()->actingAsAdmin();
+
+    $html = (string) test()->get(PageResource::getUrl('edit', ['record' => 999_999]))->assertNotFound()->getContent();
+
+    expect(preg_match_all('~<script[^>]+src="[^"]*livewire[^"]*\.js~', $html))->toBe(1);
+});
+
 it('leaves JSON requests to the stock error response', function (): void {
     actingAsPagesOnlyEditor();
 
