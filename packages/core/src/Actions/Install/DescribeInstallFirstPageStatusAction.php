@@ -16,18 +16,22 @@ use Lorisleiva\Actions\Concerns\AsObject;
  *
  * Translation keys stay literal so the language-key drift check can see every one.
  *
- * @method static string run(string $status, bool $hasAdmin = true)
+ * @method static string run(string $status, bool $hasAdmin = true, bool $applicationAnswersHome = false)
  */
 final class DescribeInstallFirstPageStatusAction
 {
     use AsFake;
     use AsObject;
 
-    public function handle(string $status, bool $hasAdmin = true): string
+    public function handle(string $status, bool $hasAdmin = true, bool $applicationAnswersHome = false): string
     {
         // Core and Admin alone show no pages: the host keeps its own home page until Frontend is added.
         if (InstallMode::isEmbedded() && in_array($status, ['editable', 'present_unverified'], true)) {
             return __('capell-core::install.handoff.summary.first_page.not_served');
+        }
+
+        if ($applicationAnswersHome && in_array($status, ['editable', 'present_unverified'], true)) {
+            return __('capell-core::install.handoff.summary.first_page.application_route');
         }
 
         return match ($status) {

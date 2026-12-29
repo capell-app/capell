@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Support\Install\InstallInputFactory;
+use Capell\Core\Support\Install\InstallSiteName;
 use Capell\Core\Support\Install\PackageWorkflowPlanner;
 
 it('preserves selected theme key from console input', function (): void {
@@ -192,7 +193,7 @@ it('matches console demo defaults for web installer input', function (): void {
     expect($inputData->demoContent)->toBeTrue()
         ->and($inputData->seedDefaultData)->toBeTrue()
         ->and($inputData->demoLanguages)->toBe(['en'])
-        ->and($inputData->demoSites)->toBe([config('app.name', 'Capell Application')])
+        ->and($inputData->demoSites)->toBe([InstallSiteName::fallback()])
         ->and($inputData->packages)->toContain('capell-app/layout-builder')
         ->and($inputData->packages)->toContain('capell-app/navigation')
         ->and($inputData->packages)->toContain('vendor/demo-package');

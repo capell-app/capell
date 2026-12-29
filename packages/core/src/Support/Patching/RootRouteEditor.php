@@ -28,6 +28,12 @@ final class RootRouteEditor
         return new RootRouteDetector($this->source->tokens)->hasRootRoute();
     }
 
+    /** The line a person finds the root route on, or null when it is nested where only its presence is known. */
+    public function rootRouteLine(): ?int
+    {
+        return $this->routes === [] ? null : $this->routes[0][0]->line;
+    }
+
     public function hasStockWelcomeRoute(): bool
     {
         return array_any($this->routes, $this->isStockWelcomeRoute(...));

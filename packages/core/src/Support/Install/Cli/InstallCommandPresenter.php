@@ -71,7 +71,7 @@ final class InstallCommandPresenter
         $components->twoColumnDetail('Doctor', $handoff->outcomes['doctor']);
         $components->twoColumnDetail('Admin URL', $handoff->urls['admin'] ?? 'Unavailable');
         $components->twoColumnDetail('Public URL', $handoff->urls['public']);
-        $components->twoColumnDetail('First page', DescribeInstallFirstPageStatusAction::run($handoff->firstPage['status'], $handoff->urls['admin'] !== null));
+        $components->twoColumnDetail('First page', DescribeInstallFirstPageStatusAction::run($handoff->firstPage['status'], $handoff->urls['admin'] !== null, $handoff->applicationHomeRoute !== null));
         $components->twoColumnDetail('Warnings', (string) ($handoff->warningCount ?? count($handoff->warnings)));
 
         if ($handoff->warnings !== []) {

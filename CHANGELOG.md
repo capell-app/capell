@@ -7,6 +7,8 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- A new site with demo content is called Capell until you name it, as a site without it already was. It took Laravel's own name, so its home page said "Welcome to Laravel" and looked as if Capell was not there.
+- `capell:install` ends with the address where the demo is, which is not that of the home page. When `routes/web.php` has a route of your own for `/`, the installer still leaves it alone, and now says that this page stays, on which line it is, and that Capell's home page shows once you take it out.
 - With a workspace open in preview, a page's form offers **Save to** that workspace first behind the arrow, where the installed extension can keep the page in it. **Save** asks once before visitors see the change, with both ways as buttons. Without an open workspace nothing changes.
 - A page can be saved again while an extension keeps a copy of it beside it. The copy was taken for another page with the same address. Publishing Studio has to be newer than 1.0.69 for it, so Composer updates both together.
 - A new page has one button at the top right, **Publish**, or **Save draft** for somebody whose pages are reviewed first. The rest is behind the arrow beside it, as on the edit page. It had three buttons at the bottom. Cmd or Ctrl+S saves a draft.

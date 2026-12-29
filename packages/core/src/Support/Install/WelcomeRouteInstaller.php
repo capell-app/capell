@@ -34,6 +34,22 @@ final class WelcomeRouteInstaller
         }
     }
 
+    /** Where the application answers `/` itself, in words for a person ("routes/web.php line 12"), or null when Capell does. */
+    public function applicationHomeRoute(): ?string
+    {
+        if (! $this->hasRootRoute()) {
+            return null;
+        }
+
+        try {
+            $line = new RootRouteEditor((string) file_get_contents($this->routesWebPath()))->rootRouteLine();
+        } catch (Throwable) {
+            $line = null;
+        }
+
+        return $line === null ? self::ROUTES_WEB_PATH : self::ROUTES_WEB_PATH . ' line ' . $line;
+    }
+
     public function hasStockWelcomeRoute(): bool
     {
         $routesWebPath = $this->routesWebPath();
