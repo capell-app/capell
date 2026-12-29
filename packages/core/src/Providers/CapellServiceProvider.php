@@ -154,6 +154,7 @@ use Capell\Core\Listeners\RecordInstallationAfterPackageDiscovery;
 use Capell\Core\Listeners\RecordLastSignIn;
 use Capell\Core\Listeners\RecordSitePublishedOnHomePagePublication;
 use Capell\Core\Listeners\RecordSitePublishedOnHomePageSave;
+use Capell\Core\Listeners\RefuseRoleMigrationsOnPublicServer;
 use Capell\Core\Listeners\ReindexPropertyReferencesOnCascadeListener;
 use Capell\Core\Listeners\SyncPromotedPropertyFieldsOnPageSaved;
 use Capell\Core\Listeners\WithdrawPublicReadProjectionsOnEligibilityChanged;
@@ -396,6 +397,7 @@ use Illuminate\Database\DatabaseManager;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Events\MigrationsEnded;
+use Illuminate\Database\Events\MigrationStarted;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\Events\TransactionCommitted;
 use Illuminate\Database\Schema\Blueprint as SchemaBlueprint;
@@ -756,6 +758,8 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
             RuntimeRoleCachePaths::class,
             fn (): RuntimeRoleCachePaths => new RuntimeRoleCachePaths($this->app),
         );
+
+        Event::listen(MigrationStarted::class, RefuseRoleMigrationsOnPublicServer::class);
     }
 
     /**
