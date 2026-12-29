@@ -48,6 +48,8 @@ composer require capell-app/capell
 php artisan capell:install
 ```
 
+Up to Capell 1.0.100, the install needs more than PHP's default memory of 128 MB. If `php -r "echo ini_get('memory_limit');"` prints less than `256M` (`-1` means no limit), write `php -d memory_limit=256M artisan capell:install` in place of `php artisan capell:install`. If the install has already stopped, [start it again with more memory](../operations/troubleshooting.md#install-out-of-memory).
+
 The free Capell CMS packages are MIT-licensed. They install from public Packagist repositories without a Capell account or Marketplace credentials.
 
 <a id="4-read-the-result-correctly"></a>
@@ -86,8 +88,6 @@ Installation complete
 _A healthy install reaches the styled Pages resource with the expected records, state, and actions; this is separate from command success alone._
 
 `doctor passed` means no health check failed. The summary adds a `Warnings` line when a check reports one. Warnings do not stop the site working: `php artisan capell:doctor --warnings` lists each one with its fix.
-
-Up to Capell 1.0.100, the install needs more than PHP's default memory of 128 MB. If `php -r "echo ini_get('memory_limit');"` prints less than `256M`, install with `php -d memory_limit=256M artisan capell:install`. If it has already stopped, [start it again with more memory](../operations/troubleshooting.md#install-out-of-memory).
 
 If the install stops, it names the step and prints what to do. Fix that, then run `php artisan capell:install` again. [Install and hosting problems](../operations/troubleshooting.md#install-and-hosting) covers the common causes.
 
