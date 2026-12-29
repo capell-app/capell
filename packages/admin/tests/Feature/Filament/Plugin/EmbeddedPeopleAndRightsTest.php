@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Tests\Feature\Filament\Plugin;
 
 use Acme\HostPanel\Models\HostMember;
+use Capell\Admin\Actions\ProblemReports\ResolveSiteWordsAction;
 use Capell\Admin\Support\AdminPanelEntrypoint;
 use Capell\Admin\Support\Embedded\CapellPeople;
 use Capell\Admin\Support\Permissions\CapellAbility;
@@ -38,6 +39,22 @@ final class EmbeddedPeopleAndRightsTest extends HostPanelTestCase
         $this->assertSame($this->keys($owner, $editor, $author), $this->keys(...CapellPeople::holding(siteId: (int) $site->getKey())));
         $this->assertSame($this->keys($owner), $this->keys(...CapellPeople::owners()));
         $this->assertSame([], $this->keys(...CapellPeople::holding(['super_admin'])));
+    }
+
+    public function test_a_message_that_may_become_public_names_nobody_who_works_on_the_persons_sites(): void
+    {
+        [$site, $other] = $this->twoSites();
+        $person = $this->withCapellRole(RoleTemplate::Administrator, $site, 'Petra Lindgren');
+        $this->withCapellRole(RoleTemplate::Editor, $site, 'Jonas Albers');
+        $this->withCapellRole(RoleTemplate::Editor, $other, 'Ottilie Brandt');
+        $this->actingAs($person);
+
+        $words = ResolveSiteWordsAction::run('Petra asked Jonas and Ottilie');
+
+        $this->assertContains('Petra', $words);
+        $this->assertContains('Jonas', $words);
+        // Somebody on a site the person has no part in: saying so would tell them the account exists.
+        $this->assertNotContains('Ottilie', $words);
     }
 
     public function test_a_permission_is_answered_for_the_site_it_is_asked_about(): void

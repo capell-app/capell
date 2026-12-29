@@ -128,6 +128,7 @@ use Capell\Admin\Filament\Widgets\Dashboard\DashboardTopPagesTable;
 use Capell\Admin\Filament\Widgets\Dashboard\DashboardTrafficChart;
 use Capell\Admin\Filament\Widgets\Dashboard\FirstRunChecklistFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\HostLoadAttentionFilamentWidget;
+use Capell\Admin\Filament\Widgets\Dashboard\HowItWentFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\ListPagesFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\NeedsAttentionFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\RecentActivityFilamentWidget;
@@ -1578,6 +1579,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
                 CapellAccountFilamentWidget::class,
                 CapellInfoFilamentWidget::class,
                 FirstRunChecklistFilamentWidget::class,
+                HowItWentFilamentWidget::class,
                 NeedsAttentionFilamentWidget::class,
                 ListPagesFilamentWidget::class,
                 RecentActivityFilamentWidget::class,

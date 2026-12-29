@@ -169,6 +169,12 @@ final class SiteAccessQueryAllowList
                 'handle|$model::query()->findMany($this->candidateIds((new $model())->getMorphClass(), $siteId))',
                 'holders|' . DB::class . '::table(config()->string(\'permission.table_names.\' . $table, $table))->where(\'model_type\', $morphClass)',
             ],
+            // Accounts have no site. The words a person typed are compared with the names of whoever works on their own sites,
+            // or on every site, to take those names out of a message that may become public. No name is shown.
+            'packages/admin/src/Actions/ProblemReports/ResolveSiteWordsAction.php' => [
+                'peopleNamedIn|$actor->newQuery()',
+                'holders|' . DB::class . '::table($pivot)',
+            ],
             // In an application's own panel Capell keeps who holds which role in one table of its own. The lookup by role
             // takes the site as an argument, and is asked by jobs and notifications that act for nobody.
             'packages/admin/src/Support/Embedded/CapellPeople.php' => [
