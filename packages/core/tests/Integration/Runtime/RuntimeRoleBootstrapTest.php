@@ -218,7 +218,7 @@ it('leaves the same provider out of the lists a deployment builds', function ():
 
     try {
         $paths = new RuntimeRoleCachePaths($application);
-        new BuildRuntimeRoleProviderManifestsAction($application, $files, $paths, new RuntimeRoleProviderPolicy)->handle();
+        BuildRuntimeRoleProviderManifestsAction::run();
 
         $public = $files->getRequire($paths->services(RuntimeRole::Public));
         $combined = $files->getRequire($paths->services(RuntimeRole::Combined));
