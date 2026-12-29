@@ -172,3 +172,34 @@ it('saves an applied permalink after cancelling a later edit', function (string 
     expect(data_get($translation->refresh()->meta, 'slug'))->toBe('applied-url')
         ->and($page->pageUrl()->where('language_id', $language->getKey())->whereNull('type')->value('url'))->toBe('/applied-url');
 })->with(['cancel', 'escape']);
+
+it('takes the addresses people use and says what an address can hold', function (string $slug, bool $taken): void {
+    test()->actingAsAdmin();
+    $language = Language::factory()->createOne();
+    $page = Page::factory()->recycle($language)->withTranslations(slug: 'original-url')->createOne();
+    $translation = $page->translation;
+    $field = sprintf('translations.record-%s.meta.slug', $translation->getKey());
+
+    $form = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->update(calls: [['method' => 'save', 'params' => []]], updates: ['data.' . $field => $slug]);
+
+    $taken
+        ? $form->assertHasNoFormErrors()
+        : $form->assertHasFormErrors([$field => 'regex'])->assertSee(__('capell-admin::form.page_address_format'));
+
+    expect(data_get($translation->refresh()->meta, 'slug'))->toBe($taken ? $slug : 'original-url');
+})->with([
+    'plain' => ['about-us_2', true],
+    'the home page' => ['/', true],
+    'any address below' => ['*', true],
+    'nested' => ['about/our-team', true],
+    'a file' => ['old-page.html', true],
+    'capital letters' => ['About', true],
+    'accents and other alphabets' => ['über-uns/日本語', true],
+    'encoded' => ['caf%C3%A9', true],
+    'a space' => ['about us', false],
+    'a sign an address cannot hold' => ['about<us', false],
+    'a quote' => ["about'us", false],
+    'a double quote' => ['about"us', false],
+    'a question mark' => ['about?us', false],
+]);

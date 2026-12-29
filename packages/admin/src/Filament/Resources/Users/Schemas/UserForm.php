@@ -13,6 +13,7 @@ use Capell\Admin\Filament\Components\Forms\MediaLibraryFileUpload;
 use Capell\Admin\Filament\Contracts\FormConfigurator;
 use Capell\Admin\Filament\Resources\Users\Actions\GiveSiteAccessAction;
 use Capell\Admin\Filament\Resources\Users\Actions\SiteRoleActions;
+use Capell\Admin\Support\Auth\AdminLoginLinks;
 use Capell\Admin\Support\Schemas\AdminSchemaExtensionPipeline;
 use Capell\Admin\Support\Users\AccountWideRoles;
 use Capell\Admin\Support\Users\HiddenRoles;
@@ -28,6 +29,7 @@ use Capell\Core\Support\Permissions\DeveloperTools;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Capell\Core\Support\TableName;
 use Closure;
+use Filament\Facades\Filament;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -39,10 +41,12 @@ use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
+use Illuminate\Contracts\Auth\Authenticatable as AuthenticatableContract;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Support\Facades\Schema as DatabaseSchema;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\Permission\Models\Role;
@@ -102,6 +106,16 @@ class UserForm implements FormConfigurator
                 ->required(fn (string $operation): bool => self::isCreating($operation))
                 ->requiredWith('password')
                 ->same('password'),
+
+            TextInput::make('current_password')
+                ->label(__('capell-admin::form.current_password'))
+                ->helperText(__('capell-admin::generic.user_current_password_info'))
+                ->password()
+                ->autocomplete('current-password')
+                ->dehydrated(false)
+                ->visible(fn (?Model $record): bool => self::isOwnAccount($record) && self::hasPassword($record))
+                ->required(fn (Get $get, ?Model $record): bool => self::changesSignIn($get, $record))
+                ->rule(fn (): string => 'current_password:' . Filament::getAuthGuard()),
 
             ...$pipeline->userComponentsForHook($schema, UserSchemaHookEnum::AfterCredentials, $context),
         ];
@@ -319,6 +333,23 @@ class UserForm implements FormConfigurator
         }
 
         return SuperAdminProtection::roleChangeRefusal($person, $roleIds);
+    }
+
+    /** Someone who signs in another way, such as through a provider, has no password to give. */
+    private static function hasPassword(?Model $person): bool
+    {
+        return $person instanceof AuthenticatableContract && filled($person->getAuthPassword());
+    }
+
+    private static function changesSignIn(Get $get, ?Model $person): bool
+    {
+        $address = static fn (mixed $value): string => is_scalar($value) ? Str::lower(trim((string) $value)) : '';
+
+        // Somebody who signed in with a link was never told a password, so they choose their first one without it.
+        $beganWithLink = $person instanceof AuthenticatableContract && AdminLoginLinks::sessionBeganWithLink($person);
+        $choosesPassword = filled($get('password')) && ! $beganWithLink;
+
+        return $choosesPassword || $address($get('email')) !== $address($person?->getAttribute('email'));
     }
 
     private static function isOwnAccount(?Model $person): bool

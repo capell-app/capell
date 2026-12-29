@@ -140,6 +140,7 @@ use Capell\Core\Http\Middleware\CapPublicReadResponseCaching;
 use Capell\Core\Http\Middleware\DeprecatedHttpSurface;
 use Capell\Core\Http\Middleware\EnsureMultiNodeUploadsUseSharedStorage;
 use Capell\Core\Listeners\ApproveReviewOnPublication;
+use Capell\Core\Listeners\AskAgainForChangedAddress;
 use Capell\Core\Listeners\CreateRedirectsForChangedPageUrls;
 use Capell\Core\Listeners\DeletePublicFilesAfterPackageRemoval;
 use Capell\Core\Listeners\FailHealthRouteWhenPackageCacheIsStale;
@@ -718,6 +719,8 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
         Event::listen(PageSaved::class, RecordSitePublishedOnHomePageSave::class);
         Event::listen(Login::class, RecordFirstSignIn::class);
         Event::listen(Login::class, RecordLastSignIn::class);
+        // An application may name its people's model in a provider of its own, so ask once every provider has started.
+        $this->app->booted(fn () => $this->registerChangedAddresses());
         // Sites that were live before go-live dates were recorded.
         $this->app->tag([RecordPublishedSitesUpgradeStep::class, LiftGuidedSetupHiddenMarksUpgradeStep::class], 'capell.upgrade-steps');
         $this->app->tag([RenameStoredPeopleUpgradeTask::class], 'capell.upgrade-tasks');
@@ -727,6 +730,18 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
         $this->app->tag([AiProvenancePageStateContributor::class], PageStateContributor::TAG);
 
         return $this;
+    }
+
+    /** Every kind of person who can sign in. */
+    private function registerChangedAddresses(): void
+    {
+        $models = collect((array) config('auth.providers'))->pluck('model')
+            ->filter(static fn (mixed $model): bool => is_string($model) && $model !== '')
+            ->unique();
+
+        foreach ($models as $model) {
+            Event::listen('eloquent.updating: ' . $model, [AskAgainForChangedAddress::class, 'handle']);
+        }
     }
 
     private function registerRuntimeRole(): void

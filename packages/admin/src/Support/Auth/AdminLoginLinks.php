@@ -26,6 +26,26 @@ final class AdminLoginLinks
 {
     public const int DEFAULT_EXPIRES_IN_MINUTES = 15;
 
+    private const string SESSION_BEGAN_WITH_LINK = 'capell-admin.login_links.session_began_with_link';
+
+    /** The link stood in for the password, so this person may not know one yet. */
+    public static function rememberSessionBeganWithLink(Authenticatable $person): void
+    {
+        session()->put(self::SESSION_BEGAN_WITH_LINK, self::sessionPerson($person));
+    }
+
+    /** Whether this very person signed in with a link. */
+    public static function sessionBeganWithLink(Authenticatable $person): bool
+    {
+        return session()->get(self::SESSION_BEGAN_WITH_LINK) === self::sessionPerson($person);
+    }
+
+    /** Once the person has chosen a password, they are asked for it like everybody else. */
+    public static function forgetSessionBeganWithLink(): void
+    {
+        session()->forget(self::SESSION_BEGAN_WITH_LINK);
+    }
+
     public static function enabled(): bool
     {
         return (bool) config('capell-admin.login_links.enabled', true);
@@ -109,6 +129,13 @@ final class AdminLoginLinks
     public static function hashToken(#[SensitiveParameter] string $token): string
     {
         return hash_hmac('sha256', $token, self::key());
+    }
+
+    private static function sessionPerson(Authenticatable $person): string
+    {
+        $id = $person->getAuthIdentifier();
+
+        return $person::class . '|' . (is_scalar($id) ? (string) $id : '');
     }
 
     private static function key(): string
