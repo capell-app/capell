@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Enums;
 
-use BezhanSalleh\FilamentShield\Facades\FilamentShield;
-use BezhanSalleh\FilamentShield\Support\Utils;
+use Capell\Admin\Support\Permissions\ShieldPermissionName;
 
 enum CapellPermission
 {
@@ -104,13 +103,6 @@ enum CapellPermission
 
     private static function shieldPermission(string $affix, string $subject): string
     {
-        $shieldConfig = Utils::getConfig();
-
-        return FilamentShield::defaultPermissionKeyBuilder(
-            affix: $affix,
-            separator: (string) data_get($shieldConfig, 'permissions.separator'),
-            subject: $subject,
-            case: (string) data_get($shieldConfig, 'permissions.case'),
-        );
+        return ShieldPermissionName::for($affix, $subject);
     }
 }

@@ -117,7 +117,7 @@ final readonly class RoleChangeHistory
         ];
 
         foreach (array_filter($actions, is_string(...)) as $action) {
-            if (str_starts_with($permission, FilamentShield::defaultPermissionKeyBuilder($action, (string) data_get($shield, 'permissions.separator'), '', (string) data_get($shield, 'permissions.case')))) {
+            if (str_starts_with($permission, ShieldPermissionName::for($action, ''))) {
                 return true;
             }
         }
