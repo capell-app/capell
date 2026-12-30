@@ -2,7 +2,7 @@
 
 The list kit gives an admin list the same summary and controls as every other list: stat tiles that filter the table, an optional chart, filters collapsed until opened and one primary header action. A resource declares what to count; the kit renders it. Redirects is the first list that uses it.
 
-The tiles and chart follow the **Show resource statistics** admin setting (`AdminSettings::$show_resource_statistics`). When it is off, neither appears.
+The tiles and chart follow the **Show resource statistics** admin setting (`AdminSettings::$show_resource_statistics`). When it is off, neither appears. Charts also wait for **Show charts above lists** (`AdminSettings::$show_list_charts`), which is off until somebody wants them.
 
 ## Declare tiles
 
@@ -98,10 +98,17 @@ final class UnreadMessagesTile implements ListTileExtender
             ? [Stat::make('Unread messages', '3')->description('2 today')->color('warning')->url('/admin/messages')]
             : [];
     }
+
+    public function filters(string $resource): array
+    {
+        return [];
+    }
 }
 ```
 
 Tag it in your service provider with `$this->app->tag([UnreadMessagesTile::class], ListTileExtender::TAG)`.
+
+When the tile links to the list itself, narrowed, answer `filters()` with the filter it uses. A list with a table of its own takes them in with `...ListKit::addedFilters(ArticleResource::class)` among its filters.
 
 The admin service provider registers both widgets once, so the resource does not list them in `getWidgets()`. The widgets load lazily, check the actor can view the resource, and keep the resource class locked, so a request cannot point them at another list.
 

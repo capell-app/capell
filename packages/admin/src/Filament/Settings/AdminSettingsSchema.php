@@ -68,6 +68,9 @@ class AdminSettingsSchema implements HasSchema
                 Toggle::make('show_resource_statistics')
                     ->label(__('capell-admin::form.show_resource_statistics'))
                     ->helperText(__('capell-admin::form.show_resource_statistics_helper')),
+                Toggle::make('show_list_charts')
+                    ->label(__('capell-admin::form.show_list_charts'))
+                    ->helperText(__('capell-admin::form.show_list_charts_helper')),
                 Toggle::make('show_page_list_urls')
                     ->label(__('capell-admin::form.show_page_list_urls'))
                     ->helperText(__('capell-admin::form.show_page_list_urls_helper')),

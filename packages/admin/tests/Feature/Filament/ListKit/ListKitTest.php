@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Capell\Admin\Contracts\Extenders\ListTileExtender;
+use Capell\Admin\Filament\ListKit\ListKit;
 use Capell\Admin\Filament\ListKit\Widgets\ListKitChartWidget;
 use Capell\Admin\Filament\ListKit\Widgets\ListKitStatsWidget;
 use Capell\Admin\Filament\Resources\Media\Pages\ListMedia;
@@ -20,6 +21,8 @@ use Capell\Core\Models\Site;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
+use Filament\Tables\Filters\BaseFilter;
+use Filament\Tables\Filters\Filter;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
@@ -42,6 +45,10 @@ beforeEach(function (): void {
 });
 
 it('renders the tiles, chart, collapsed filters and one header menu on a list that adopts the kit', function (): void {
+    $settings = resolve(AdminSettings::class);
+    $settings->show_list_charts = true;
+    $settings->save();
+
     Livewire::test(ListKitFixturePage::class)
         ->assertSuccessful()
         ->assertSeeLivewire(ListKitStatsWidget::class)
@@ -127,6 +134,10 @@ it('renders no tiles for a class that does not declare the kit or for an actor w
 });
 
 it('draws the declared chart once per cache window', function (): void {
+    $settings = resolve(AdminSettings::class);
+    $settings->show_list_charts = true;
+    $settings->save();
+
     PageUrl::factory()->redirect()->count(3)->create();
 
     Livewire::test(ListKitChartWidget::class, ['resource' => ListKitFixtureResource::class])
@@ -178,6 +189,10 @@ it('shows every filter of a list that has five or fewer', function (): void {
 });
 
 it('shows the chart open', function (): void {
+    $settings = resolve(AdminSettings::class);
+    $settings->show_list_charts = true;
+    $settings->save();
+
     PageUrl::factory()->redirect()->count(3)->create();
 
     $html = Livewire::test(ListKitChartWidget::class, ['resource' => ListKitFixtureResource::class])->html();
@@ -186,6 +201,10 @@ it('shows the chart open', function (): void {
 });
 
 it('leaves out a chart whose bars are all zero', function (): void {
+    $settings = resolve(AdminSettings::class);
+    $settings->show_list_charts = true;
+    $settings->save();
+
     ListKitFixtureResource::$chartValues = [0, 0.0];
 
     Livewire::test(ListKitChartWidget::class, ['resource' => ListKitFixtureResource::class])
@@ -199,6 +218,11 @@ it('adds the tiles of packages to the row, for the site the list shows', functio
         {
             return $resource === ListKitFixtureResource::class ? [Stat::make('Unread messages', '3')->description('2 on site ' . $siteId)->url('/messages')] : [];
         }
+
+        public function filters(string $resource): array
+        {
+            return $resource === ListKitFixtureResource::class ? [Filter::make('unread')] : [];
+        }
     });
     app()->tag(['tests.list-tile'], ListTileExtender::TAG);
 
@@ -206,4 +230,15 @@ it('adds the tiles of packages to the row, for the site the list shows', functio
         ->assertSeeInOrder(['Unread messages', '3', '2 on site 7'])
         ->assertSeeHtml('href="/messages"');
     Livewire::test(ListKitStatsWidget::class, ['resource' => PageResource::class])->assertDontSeeText('Unread messages');
+
+    expect(array_map(static fn (BaseFilter $filter): string => $filter->getName(), ListKit::addedFilters(ListKitFixtureResource::class)))->toBe(['unread'])
+        ->and(ListKit::addedFilters(PageResource::class))->toBe([]);
+});
+
+it('leaves the chart away until it is wanted', function (): void {
+    test()->actingAsAdmin();
+
+    Livewire::test(ListKitFixturePage::class)
+        ->assertSeeLivewire(ListKitStatsWidget::class)
+        ->assertDontSeeLivewire(ListKitChartWidget::class);
 });

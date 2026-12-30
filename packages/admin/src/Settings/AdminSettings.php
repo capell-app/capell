@@ -30,6 +30,9 @@ class AdminSettings extends Settings implements SettingsContract, SettingsSchema
 
     public bool $show_resource_statistics = true;
 
+    /** Charts above the lists of the admin. Off until somebody wants them. */
+    public bool $show_list_charts = false;
+
     public bool $show_page_list_urls = true;
 
     public bool $enable_header_navigation_tree = true;

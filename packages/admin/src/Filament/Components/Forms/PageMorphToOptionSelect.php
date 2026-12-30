@@ -7,6 +7,7 @@ namespace Capell\Admin\Filament\Components\Forms;
 use Capell\Admin\Actions\Pages\BuildPageRelationshipCountsAction;
 use Capell\Admin\Actions\Pages\ResolvePageAvailabilityStateAction;
 use Capell\Admin\Filament\Concerns\HasCustomSelectOption;
+use Capell\Admin\Support\Pages\PageAddressReasons;
 use Capell\Core\Data\Database\SqlFragment;
 use Capell\Core\Data\PageVariationData;
 use Capell\Core\Facades\CapellCore;
@@ -107,7 +108,7 @@ class PageMorphToOptionSelect extends OptionMorphToSelect
 
                 /** @var ?Page $page */
                 $page = $query
-                    ->with(['pageUrls', 'ancestors'])
+                    ->with(['pageUrls', 'site.siteDomains', 'ancestors'])
                     ->withCount(['children' => fn (Builder $query): Builder => SiteAccess::current()->scope($query), 'pageUrls'])
                     ->where($keyName, $value)
                     ->first();
@@ -157,8 +158,9 @@ class PageMorphToOptionSelect extends OptionMorphToSelect
 
         /** @var array<int|string, string> $options */
         $options = $query
-            ->with(['pageUrls', 'ancestors'])
+            ->with(['pageUrls', 'site.siteDomains', 'ancestors'])
             ->withCount(['children' => fn (Builder $query): Builder => SiteAccess::current()->scope($query), 'pageUrls'])
+            ->tap(PageAddressReasons::readWith(...))
             ->get()
             ->mapWithKeys(fn (Model $record): array => [$record->getAttribute($keyName) => $this->pageOption($record, $titleAttribute)])
             ->all();

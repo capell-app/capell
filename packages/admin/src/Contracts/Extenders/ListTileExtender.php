@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Contracts\Extenders;
 
 use Capell\Admin\Filament\ListKit\Contracts\DeclaresListKit;
+use Filament\Tables\Filters\BaseFilter;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 
 /**
@@ -23,4 +24,13 @@ interface ListTileExtender
      * @return list<Stat>
      */
     public function tiles(string $resource, ?int $siteId): array;
+
+    /**
+     * The filters your tiles narrow this list to, where the list does not have them already. Answer with none for
+     * another list.
+     *
+     * @param  class-string<DeclaresListKit>  $resource
+     * @return list<BaseFilter>
+     */
+    public function filters(string $resource): array;
 }

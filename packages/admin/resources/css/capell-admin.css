@@ -54,6 +54,13 @@
     color: var(--color-400);
 }
 
+/* A list without a tile to show keeps no room for the row. */
+.fi-wi-stats-overview:has(.capell-list-kit-tiles):not(
+        :has(.capell-list-kit-tile)
+    ) {
+    display: none;
+}
+
 /* What a tile counts by kind: small words under it. */
 .capell-list-kit-tile .fi-wi-stats-overview-stat-content {
     flex-wrap: wrap;
