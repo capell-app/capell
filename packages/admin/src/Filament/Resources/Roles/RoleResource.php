@@ -15,6 +15,7 @@ use Capell\Admin\Filament\Resources\Roles\Pages\ViewRole;
 use Capell\Admin\Filament\Resources\Roles\Schemas\RolePermissionPresetsSchema;
 use Capell\Admin\Support\Permissions\InstallationRights;
 use Capell\Admin\Support\Roles\HeldPermissionNames;
+use Capell\Admin\Support\Roles\PageTypesKeptForRoles;
 use Capell\Admin\Support\Shield\RolePermissionCeiling;
 use Capell\Admin\Support\Users\HiddenRoles;
 use Capell\Admin\Support\Users\RoleLabel;
@@ -192,7 +193,10 @@ class RoleResource extends ShieldRoleResource
                 ActionGroup::make([
                     self::updatePermissionsAction(),
                     DeleteAction::make()
-                        ->hidden(fn (Role $record): bool => ! self::canBeDeletedBySignedInPerson($record)),
+                        ->hidden(fn (Role $record): bool => ! self::canBeDeletedBySignedInPerson($record))
+                        ->before(static function (DeleteAction $action, Role $record): void {
+                            PageTypesKeptForRoles::refuseDeleting($action, [$record]);
+                        }),
                 ])->color('gray'),
             ])
             ->toolbarActions([
@@ -220,6 +224,8 @@ class RoleResource extends ShieldRoleResource
 
                             $action->cancel();
                         }
+
+                        PageTypesKeptForRoles::refuseDeleting($action, $records);
                     }),
             ])
             ->emptyStateHeading(__('capell-admin::generic.no_roles'))
