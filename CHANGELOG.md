@@ -7,6 +7,9 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- **A site's page is laid out like a page.** **Content**, **Contact** and **Brand** are tabs, and the settings of the site stand beside them. The logo stands beside the inverted one and the icon beside the favicon. **Label** is called **Short name**. **Related sites** shows once there is another site.
+- A tab that an extension adds with `SiteSchemaExtender::extendTabs()` shows on the site's page and is saved with it. The form never asked for these tabs.
+- The picture of a theme stands on one line with its name where you choose the theme.
 - A page picture chosen from the library shows on the page, in lists and cards, and when the page is shared, with its own alternative text. The page kept the choice, but visitors saw no picture. A picture that visitors may not see, or that is no longer in the library, is left out. An uploaded picture works as before. A page that has both shows the one chosen from the library, also where it was chosen before this update. When that one is removed from the library, the uploaded picture shows again. The list of pages and the history name the chosen picture too.
 - Capell no longer installs beside Livewire 4.3.2 to 4.4.13, which have a [critical security fault](https://github.com/livewire/livewire/security/advisories/GHSA-cj62-77f8-5j8p). Run `composer update livewire/livewire` on every site that uses one of them.
 - The other pictures chosen from the library show as well: the logos of a site, its picture for shared links, and the picture of a widget or a section. Visitors saw none of them. The short form of a landing page keeps the picture chosen there, and leaves the page's other settings as they are. The stored error pages are made again when the logo changes. A picture that visitors may not see stays hidden, and an older upload comes back when the choice is taken away.
