@@ -7,8 +7,12 @@ use Capell\Admin\Filament\Pages\ExtensionsPage;
 use Capell\Admin\Filament\Resources\Roles\Pages\CreateRole;
 use Capell\Admin\Support\Permissions\CapellAbility;
 use Capell\Admin\Tests\Fixtures\Models\RealSiteScopedAdminResourceUser;
+use Capell\Core\Models\Language;
 use Capell\Core\Models\Site;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Illuminate\Http\Request;
+use Illuminate\Routing\Route;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Spatie\Permission\Contracts\Permission as PermissionContract;
 use Spatie\Permission\Models\Permission;
@@ -75,6 +79,31 @@ it('counts the right on the only site there is, until there is a second one', fu
     expect(ExtensionsPage::canManageExtensions())->toBeTrue();
 
     Site::factory()->createOne();
+    expect(ExtensionsPage::canManageExtensions())->toBeFalse();
+});
+
+it('looks at the sites once for a whole table, also after something was written, and again after a role is taken away', function (): void {
+    [$first, $second] = Site::factory()->count(2)->create()->all();
+    $right = ExtensionsPage::MANAGE_PERMISSION;
+    $user = personWorkingOn([[$first, [$right]], [$second, [$right]]]);
+
+    $request = Request::create('/admin/extensions', Symfony\Component\HttpFoundation\Request::METHOD_POST);
+    $request->setRouteResolver(static fn (): Route => new Route('POST', '/admin/extensions', []));
+
+    app()->instance('request', $request);
+    Language::factory()->createOne();
+
+    DB::enableQueryLog();
+
+    foreach (range(1, 5) as $row) {
+        expect(ExtensionsPage::canManageExtensions())->toBeTrue('row ' . $row);
+    }
+
+    $readsOfSites = array_filter(DB::getQueryLog(), static fn (array $query): bool => preg_match('/from ["`]sites["`]/', $query['query']) === 1);
+    DB::disableQueryLog();
+    expect(count($readsOfSites))->toBe(1);
+
+    $user->removeRoleForSite($second, $user->getRolesForSite($second)->sole());
     expect(ExtensionsPage::canManageExtensions())->toBeFalse();
 });
 

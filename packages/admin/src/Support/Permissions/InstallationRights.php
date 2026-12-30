@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace Capell\Admin\Support\Permissions;
 
 use Capell\Admin\Enums\CapellPermission;
+use Capell\Core\Models\RoleAssignment;
 use Capell\Core\Models\Site;
-use Capell\Core\Support\Permissions\RequestReadMemo;
+use Capell\Core\Support\Permissions\AccessReadMemo;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Database\Eloquent\Model;
 
 /**
  * Extensions and upgrades belong to the whole installation and to no site. The right to manage them
@@ -37,9 +39,16 @@ final class InstallationRights
             return false;
         }
 
-        // A table of extensions asks once per row and button.
-        return RequestReadMemo::remember(
+        $tables = [(new Site)->getTable(), (new RoleAssignment)->getTable()];
+
+        if ($user instanceof Model) {
+            $tables[] = $user->getTable();
+        }
+
+        // A table of extensions asks once per row and button, also after a press on one of them has written something.
+        return resolve(AccessReadMemo::class)->remember(
             self::class . serialize([$user::class, $user->getAuthIdentifier(), $permission]),
+            $tables,
             static function () use ($user, $permission): bool {
                 $access = SiteAccess::forActor($user, acrossAssignedSites: true);
 

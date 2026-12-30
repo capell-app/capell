@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Testing\Filament;
 
+use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Str;
-use Symfony\Component\Finder\Finder;
 
 /**
  * Finds the places where something can fail in front of a person without telling them why.
@@ -27,7 +27,13 @@ final class SilentFailures
     {
         $found = [];
 
-        foreach (Finder::create()->files()->in($folders)->name('*.php')->sortByName() as $file) {
+        $files = array_merge(...array_map(new Filesystem()->allFiles(...), $folders));
+
+        foreach ($files as $file) {
+            if ($file->getExtension() !== 'php') {
+                continue;
+            }
+
             if (Str::endsWith($file->getPathname(), array_keys($except))) {
                 continue;
             }

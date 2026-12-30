@@ -64,7 +64,8 @@ return new class extends Migration
     /** @param list<string> $columns */
     private function name(string $table, array $columns): string
     {
-        $name = strtolower(Schema::getConnection()->getTablePrefix() . $table . '_' . implode('_', $columns) . '_lookup');
+        // A site can name these tables with their schema, and the name of an index cannot have one.
+        $name = str_replace(['-', '.'], '_', strtolower(Schema::getConnection()->getTablePrefix() . $table . '_' . implode('_', $columns) . '_lookup'));
 
         return strlen($name) <= TableName::MAX_IDENTIFIER_LENGTH ? $name : substr($name, 0, 54) . '_' . substr(hash('sha256', $name), 0, 8);
     }

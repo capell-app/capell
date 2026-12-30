@@ -5336,6 +5336,7 @@ html.fi{min-height:100dvh}
 .inset-4{inset:calc(var(--spacing) * 4)}
 .inset-x-0{inset-inline:0}
 .inset-y-0{inset-block:0}
+.-start-1{inset-inline-start:calc(var(--spacing) * -1)}
 .-start-1\.5{inset-inline-start:calc(var(--spacing) * -1.5)}
 .top-0{top:0}
 .top-1\.5{top:calc(var(--spacing) * 1.5)}
@@ -5377,6 +5378,7 @@ html.fi{min-height:100dvh}
 .-mx-1{margin-inline:calc(var(--spacing) * -1)}
 .mx-auto{margin-inline:auto}
 .-my-1{margin-block:calc(var(--spacing) * -1)}
+.ms-1{margin-inline-start:var(--spacing)}
 .ms-3{margin-inline-start:calc(var(--spacing) * 3)}
 .ms-auto{margin-inline-start:auto}
 .mt-0\.5{margin-top:calc(var(--spacing) * .5)}
@@ -5429,6 +5431,7 @@ html.fi{min-height:100dvh}
 .aspect-square{aspect-ratio:1}
 .aspect-video{aspect-ratio:var(--aspect-video)}
 .size-1\.5{width:calc(var(--spacing) * 1.5);height:calc(var(--spacing) * 1.5)}
+.size-2{width:calc(var(--spacing) * 2);height:calc(var(--spacing) * 2)}
 .size-3{width:calc(var(--spacing) * 3);height:calc(var(--spacing) * 3)}
 .size-3\.5{width:calc(var(--spacing) * 3.5);height:calc(var(--spacing) * 3.5)}
 .size-4{width:calc(var(--spacing) * 4);height:calc(var(--spacing) * 4)}
@@ -5711,6 +5714,7 @@ html.fi{min-height:100dvh}
 .bg-gray-100{background-color:var(--gray-100)}
 .bg-gray-200{background-color:var(--gray-200)}
 .bg-gray-300{background-color:var(--gray-300)}
+.bg-gray-400{background-color:var(--gray-400)}
 .bg-gray-950,.bg-gray-950\/5{background-color:var(--gray-950)}
 @supports (color:color-mix(in lab, red, red)){.bg-gray-950\/5{background-color:color-mix(in oklab, var(--gray-950) 5%, transparent)}
 }
@@ -6484,6 +6488,7 @@ html.fi{min-height:100dvh}
 .dark\:bg-gray-400\/10:where(.dark,.dark *){background-color:var(--gray-400)}
 @supports (color:color-mix(in lab, red, red)){.dark\:bg-gray-400\/10:where(.dark,.dark *){background-color:color-mix(in oklab, var(--gray-400) 10%, transparent)}
 }
+.dark\:bg-gray-500:where(.dark,.dark *){background-color:var(--gray-500)}
 .dark\:bg-gray-600:where(.dark,.dark *){background-color:var(--gray-600)}
 .dark\:bg-gray-700:where(.dark,.dark *){background-color:var(--gray-700)}
 .dark\:bg-gray-800:where(.dark,.dark *){background-color:var(--gray-800)}

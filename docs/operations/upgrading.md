@@ -169,9 +169,9 @@ The other limits of **Act as owner** apply too: see [who can act as whom](../adm
 
 ## Extensions and upgrades need a role on every site
 
-From this release the permissions to manage extensions (`Manage:ExtensionsPage`) and to run upgrades (`upgrade.run`) count only for a super admin, or for somebody who has the permission on every site you have. Both change the whole installation. An installation with one site needs no change.
+From this release the permissions to manage extensions (`Manage:ExtensionsPage`) and to run upgrades (`upgrade.run`) count only for a super admin, or for somebody who has the permission on every site you have. Both change the whole installation. With one site, the person needs their role on that site. A role without a site is not enough.
 
-Somebody who has one of these permissions on some of your sites can still open the screens, but can no longer add, change or remove extensions, connect the Marketplace account or run upgrades. To give it back, give them the role on the other sites too. When you add a site, give them the role there as well.
+Somebody who has one of these permissions on some of your sites can open the screens. To add, change or remove extensions, connect the Marketplace account or run upgrades, they need the role on the other sites too. When you add a site, give them the role there as well.
 
 They can still put a theme that is already installed on their own sites.
 
