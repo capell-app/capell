@@ -30,7 +30,6 @@ $allowedExternalVariables = [
     'CACHE_STORE' => 'Laravel framework',
     'QUEUE_CONNECTION' => 'Laravel framework',
     'SESSION_DRIVER' => 'Laravel framework',
-    'DEBUG_SKIP_CACHE' => 'read by the external capell-app/html-cache package',
     'CAPELL_RUNTIME_ROLE' => 'read during the pre-configuration runtime-role bootstrap via Illuminate\Support\Env',
 ];
 

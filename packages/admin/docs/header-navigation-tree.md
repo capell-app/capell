@@ -1,8 +1,8 @@
 # Header Navigation Tree
 
-The header navigation tree is a dedicated Livewire dropdown in the Filament
-topbar. It is separate from the admin tools menu because it owns its own
-stateful loading, search, and pagination behaviour.
+The header navigation tree opens from its own row in the **Tools** menu of the
+top bar. It is a Livewire component of its own, because it loads, searches and
+pages by itself.
 
 It is enabled by default. Admins can hide it from the header by disabling
 `enable_header_navigation_tree` in Admin settings.
@@ -42,4 +42,4 @@ Package developers should not register header navigation items via
 `AdminToolItem`. That registry is for simple actions in the tools dropdown. The
 navigation tree is a first-party Livewire component registered as
 `capell-admin::header.navigation-tree` and rendered by
-`capell-admin::components.header.actions`.
+`capell-admin::livewire.header.admin-tools`.

@@ -17,7 +17,7 @@ secondary_cta:
 
 Capell records every upgrade in the database: its status, a timeline of its steps, and why it failed if it did. You start one on the **Upgrade** page, which you open from the account menu with **Tools → Upgrade Capell**, or with `php artisan capell:upgrade`.
 
-The Upgrade page never runs Composer. Update the packages in your normal deployment first. After that, an upgrade from the admin goes like this:
+If the server can run Composer, **Update everything** on that page brings the packages up to date as well: see [Upgrading](../operations/upgrading.md). Otherwise update the packages in your normal deployment first. After that, an upgrade from the admin goes like this:
 
 1. You preview it or start it.
 2. Capell checks whether the server can safely run it as a background job.

@@ -97,15 +97,15 @@ Check the selected site, then click **New page**. Enter a title and keep the **D
 
 Check the **Title** and **Slug**; keep the slug short, because changing it later changes the public URL. Then write a short paragraph in **Content** and choose **Save draft**. The other fields depend on the page type; [Build a page](building-pages.md) covers blocks, Layout Builder and Blade layouts.
 
-To put one word of the big heading in italics or in the accent colour, or to break its line, click **Edit as HTML** beside **Title**. Write the heading with the tags the window names, for example `Kitchens <em>for life</em>` or `Kitchens <span class="accent">for life</span>`, look at the preview and click **Use this heading**. **Title** then says **Formatted**. Only the big heading on the page changes: menus, lists, the browser tab and search engines keep the plain title. If you change the title later, Capell says that the words differ and offers **Use the new title without formatting**.
+In the release after Capell 1.0.100, you can put one word of the big heading in italics or in the accent colour, or break its line: click **Edit as HTML** beside **Title**. Write the heading with the tags the window names, for example `Kitchens <em>for life</em>` or `Kitchens <span class="accent">for life</span>`, look at the preview and click **Use this heading**. **Title** then says **Formatted**. Only the big heading on the page changes: menus, lists, the browser tab and search engines keep the plain title. If you change the title later, Capell says that the words differ and offers **Use the new title without formatting**.
 
 ## Add an image (optional)
 
-Upload under **Media** with **Add media**, then add **Alt text** for each language under **Manage media**, and select the item in your page's image field. A file in Media alone does not appear on the page: the page type and theme must render it. See [Media management](../admin/media-management.md#upload-a-file).
+Upload under **Media** with **Add media** (**Upload files** up to Capell 1.0.100), then add **Alt text** for each language under **Manage media**, and select the item in your page's image field. A file in Media alone does not appear on the page: the page type and theme must render it. See [Media management](../admin/media-management.md#upload-a-file).
 
 ## Preview and publish
 
-1. Choose **Preview**, beside the name of the page. A window over the form shows the page with your changes, to you only.
+1. Choose **Preview**, beside the name of the page. A window over the form shows the page with your changes, to you only. Up to Capell 1.0.100, the button is there only with the free Filament Peek extension.
 2. Check the **Publish** panel for blockers and dates, then choose **Publish** at the top right, or **Send for review** where your changes need approval. Once the page is live, that button is **Save**, and saving changes the live page.
 3. Open the ordinary public URL in a private browser window. Your text should appear without signing in.
 
@@ -129,7 +129,7 @@ On edit screens, Capell shows additional page settings and package-provided fiel
 
 [Light](../images/generated/admin/first-page-edit-settings-tab.png) · [Dark](../images/generated/admin/first-page-edit-settings-tab-dark.png)
 
-The **URLs** relation lists the page's public paths and aliases. Use **New page URL** to add a path, or the row's edit action to update an existing one.
+The **SEO settings** tab lists the page's addresses under **Web address**. Use **New page URL** to add one, or the edit action of a row to change it.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../images/generated/admin/page-url-relation-actions-dark.png"><img src="../images/generated/admin/page-url-relation-actions.png" alt="Page URLs relation with create and edit actions"></picture>
 

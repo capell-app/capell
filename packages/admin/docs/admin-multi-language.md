@@ -56,15 +56,15 @@ The create and edit form is grouped into three sections:
 
 **Details** — `Name`, `Code`, `Locale`, `Flag` and `Order`. `Code` and `Locale` are both unique across non-deleted records, and `Locale` is capped at 12 characters.
 
-**Language availability** — the `Default` toggle, the `Status` toggle, and the right-to-left toggle described below. Exactly one language is the default; setting a new one clears the previous.
+**Availability** — the `Default` toggle, the `Status` toggle, and the right-to-left toggle described below. Exactly one language is the default; setting a new one clears the previous.
 
-**Language site setup** — only shown when creating or replicating. See [Site setup fan-out](#site-setup-fan-out).
+**Site setup** — only shown when creating or replicating. See [Site setup fan-out](#site-setup-fan-out).
 
 Deletion is guarded: the resource validates a delete before it runs and cancels it if the language is still in use. The list also carries a `LanguagesAlertsWidget` that surfaces language configuration problems above the table.
 
 ### The right-to-left toggle
 
-The **Right to left** toggle in **Language availability** writes to the language record's `meta.rtl` field, and `Capell\Core\Models\Language::direction()` consumes it to produce the `dir` attribute on public pages.
+The **Right to left** toggle in **Availability** writes to the language record's `meta.rtl` field, and `Capell\Core\Models\Language::direction()` consumes it to produce the `dir` attribute on public pages.
 
 You usually do not need it. When `meta.rtl` has never been set, Capell falls back to a built-in list of right-to-left root subtags (`ar`, `fa`, `he`, `ur`, `ku`, `ps`, `dv`, `yi` and others), matched on the root subtag so `ar-EG` resolves like `ar`.
 
@@ -74,7 +74,7 @@ The toggle affects the **public frontend** direction. The Filament admin panel's
 
 ### Site setup fan-out
 
-When creating or replicating a language, ticking **Set up this language** and selecting sites runs `SetupSiteLanguageAction` once per selected site. For each site it:
+When creating or replicating a language, ticking **Create default site languages automatically** and selecting sites runs `SetupSiteLanguageAction` once per selected site. For each site it:
 
 1. Creates the site's translation row for the new language — **as a copy of the default-language row**, not as a blank row.
 2. Creates a site domain row for the new language, duplicating the site's existing domain with `path` set to `/{code}`, unless a domain for that language already exists.
