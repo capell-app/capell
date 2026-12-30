@@ -33,6 +33,7 @@ use Capell\Admin\Filament\Resources\Redirects\RedirectResource;
 use Capell\Admin\Filament\Resources\Themes\Tables\ThemesTable;
 use Capell\Admin\Filament\Resources\Themes\ThemeResource;
 use Capell\Admin\Support\AdminSurfaceLookup;
+use Capell\Admin\Support\Blueprints\BlueprintFormHeading;
 use Capell\Admin\Support\Media\LibraryUploadRule;
 use Capell\Admin\Support\Media\MediaDisplay;
 use Capell\Admin\Support\Media\MediaOwnerUsage;
@@ -860,19 +861,10 @@ class MediaTable implements TableConfigurator
             ->fillForm(fn (Media $record): array => $record->model instanceof Blueprint
                 ? [...$record->model->attributesToArray(), 'type' => BlueprintsTable::recordTypeName($record->model)]
                 : [])
-            ->modalHeading(fn (Media $record): string => $record->model instanceof Blueprint ? $record->model->name : '')
+            ->modalHeading(fn (Media $record): string => BlueprintFormHeading::edit($record->model instanceof Blueprint ? $record->model : null))
             ->slideOver()
             ->modalWidth(Width::ScreenLarge)
             ->hidden(fn (Media $record): bool => ! $record->model instanceof Blueprint || $record->model->trashed())
-            ->mutateDataUsing(function (array $data, Media $record): array {
-                if (! $record->model instanceof Blueprint) {
-                    return $data;
-                }
-
-                $data['type'] = BlueprintsTable::recordTypeName($record->model);
-
-                return $data;
-            })
             ->action(function (Media $media, array $data): void {
                 if (! $media->model instanceof Blueprint) {
                     return;

@@ -3,10 +3,12 @@
 declare(strict_types=1);
 
 return [
+    'key_change_warning' => 'Templates, settings and extensions can find this by its key. If one of them uses it, change it there too.',
     'shared_role_permissions_notice' => 'Choose a role to edit its shared permissions. Changes affect everyone with that role; use Edit user to change only this user’s assignments.',
     'role_scope_global' => 'Shared across sites',
     'role_scope_site' => 'Site :site',
 
+    'type_details_edit_description' => 'The name and description people see when they choose this blueprint.',
     'unavailable_subject' => 'Unavailable subject (:key)',
     '2xl' => '2 extra large',
     '3xl' => '3 extra large',
@@ -636,7 +638,7 @@ return [
     'type_behaviour_description' => 'Controls which pages are accessible via URL, listed in archives, included in sitemaps, and linked in prev/next pagination.',
     'type_creation_mode_basic_description' => 'Create an active blueprint with default settings. You can configure advanced options later.',
     'type_creation_mode_custom_description' => 'Set the admin options, status, and grouping now. Frontend rendering can be refined after the blueprint is saved.',
-    'type_definition_description' => 'Name the blueprint and choose the content it manages. The key is used internally for URLs, templates, and configuration.',
+    'type_definition_description' => 'Name the blueprint and choose what it is for. What it is for cannot be changed later.',
     'type_description_info' => 'A short editor-facing explanation shown under the blueprint name in admin lists.',
     'type_group_info' => 'Group related blueprints in the admin.',
     'type_admin_setup_description' => 'These settings only affect the admin editing experience. Frontend rendering is configured separately.',

@@ -8,6 +8,7 @@ use Capell\Admin\Enums\BlueprintCreationModeEnum;
 use Capell\Admin\Enums\ConfiguratorTypeEnum;
 use Capell\Admin\Filament\Actions\CreateAction;
 use Capell\Admin\Support\AdminSurfaceLookup;
+use Capell\Admin\Support\Blueprints\BlueprintFormHeading;
 use Capell\Core\Data\PageTypeData;
 use Capell\Core\Facades\CapellCore;
 use Filament\Support\Enums\Width;
@@ -21,6 +22,7 @@ class CreateBlueprintAction extends CreateAction
         parent::setUp();
 
         $this->label(__('capell-admin::generic.create_type'))
+            ->modalHeading(fn (self $action): string => BlueprintFormHeading::create($action->getRawFormData()['type'] ?? null))
             ->slideOver()
             ->modalWidth(Width::ScreenLarge)
             ->mutateDataUsing(fn (array $data): array => $this->mutateFormData($data));

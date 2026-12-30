@@ -15,6 +15,7 @@ it('keeps the parent placeholder and does not reject icons from sets the host ha
 
     expect($component->getLabel())->toBe(__('capell-admin::form.icon'))
         ->and($component->getPlaceholder())->toBe(__('filament-icon-picker::icon-picker.placeholder'))
+        ->and($component->shouldCloseOnSelect())->toBeTrue()
         ->and(Validator::make(['icon' => 'heroicon-o-home'], ['icon' => $component->getValidationRules()])->passes())->toBeTrue()
         ->and(Validator::make(['icon' => 'fab-facebook-f'], ['icon' => $component->getValidationRules()])->passes())->toBeTrue();
 });

@@ -47,6 +47,7 @@ use Capell\Admin\Filament\Resources\Pages\Actions\ExportPagesBulkAction;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Support\AdminSurfaceLookup;
 use Capell\Admin\Support\AdminZoneRegistry;
+use Capell\Admin\Support\Blueprints\BlueprintFormHeading;
 use Capell\Admin\Support\DatabaseUrlExpression;
 use Capell\Admin\Support\Loader\SiteLoader;
 use Capell\Admin\Support\Notifications\DeletedRecordsMessage;
@@ -57,7 +58,6 @@ use Capell\Admin\Support\Permissions\CapellAbility;
 use Capell\Core\Actions\GetEditPageResourceUrlAction;
 use Capell\Core\Actions\PageDeletedAction;
 use Capell\Core\Data\Database\SqlFragment;
-use Capell\Core\Data\PageTypeData;
 use Capell\Core\Enums\PublishVisibilityStateEnum;
 use Capell\Core\Facades\CapellDatabase;
 use Capell\Core\Models\Blueprint;
@@ -147,14 +147,7 @@ class PagesTable implements TableConfigurator
                         ->modalWidth(Width::ScreenLarge)
                         ->slideOver()
                         ->hidden(fn (PageModel $record): bool => ! $record->blueprint instanceof Blueprint || $record->blueprint->trashed())
-                        ->modalHeading(
-                            fn (PageModel $record): string => $record->blueprint->name,
-                        )
-                        ->mutateDataUsing(function (array $data, PageModel $record): array {
-                            $data['type'] = self::blueprintTypeName($record->blueprint);
-
-                            return $data;
-                        })
+                        ->modalHeading(fn (PageModel $record): string => BlueprintFormHeading::edit($record->blueprint))
                         ->action(function (PageModel $record, array $data): void {
                             $blueprint = $record->blueprint;
 
@@ -843,19 +836,6 @@ class PagesTable implements TableConfigurator
         return $record->parent !== null
             ? GetEditPageResourceUrlAction::run($record->parent)
             : null;
-    }
-
-    protected static function blueprintTypeName(Blueprint $record): string
-    {
-        $type = $record->getRawOriginal('type');
-
-        if (is_string($type) && $type !== '') {
-            return $type;
-        }
-
-        $type = $record->getAttribute('type');
-
-        return $type instanceof PageTypeData ? $type->name : '';
     }
 
     /** Where a package's own editor for this page opens, for a page and a person it is offered to. */

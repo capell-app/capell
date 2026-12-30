@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 return [
+    'add_icon' => 'Symbol hinzufügen',
     'add_sub_page' => 'Unterseite hinzufügen',
     'edit' => 'Bearbeiten',
     'edit_as_html' => 'Als HTML bearbeiten',

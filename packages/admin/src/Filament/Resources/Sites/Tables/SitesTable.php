@@ -27,6 +27,7 @@ use Capell\Admin\Filament\Resources\Sites\Actions\ExportSitesBulkAction;
 use Capell\Admin\Filament\Resources\Sites\Pages\ListSites;
 use Capell\Admin\Filament\Resources\Themes\Tables\ThemesTable;
 use Capell\Admin\Filament\Resources\Themes\ThemeResource;
+use Capell\Admin\Support\Blueprints\BlueprintFormHeading;
 use Capell\Admin\Support\Media\RestoredPhotosMessage;
 use Capell\Admin\Support\Notifications\DeletedRecordsMessage;
 use Capell\Admin\Support\Notifications\SelectionOutcome;
@@ -129,11 +130,7 @@ class SitesTable implements TableConfigurator
                         })
                         ->modalWidth(Width::ScreenLarge)
                         ->slideOver()
-                        ->mutateDataUsing(function (array $data, Site $record): array {
-                            $data['type'] = BlueprintsTable::recordTypeName($record->blueprint);
-
-                            return $data;
-                        })
+                        ->modalHeading(fn (Site $record): string => BlueprintFormHeading::edit($record->blueprint))
                         ->action(fn (Site $record, array $data): Blueprint => BlueprintsTable::updateBlueprint($record->blueprint, $data))
                         ->hidden(fn (Site $record): bool => ! $record->blueprint instanceof Blueprint || $record->blueprint->trashed()),
                     ReplicateSiteAction::make(),

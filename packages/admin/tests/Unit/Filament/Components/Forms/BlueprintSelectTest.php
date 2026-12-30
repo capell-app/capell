@@ -235,8 +235,8 @@ it('configures nested create and edit actions for blueprint management', functio
         ]);
 
     expect($createAction->isVisible())->toBeFalse()
-        ->and($createAction->getModalHeading())->toBe('Create blueprint')
-        ->and(filamentText($editAction->getModalHeading()))->toContain('Client type');
+        ->and($createAction->getModalHeading())->toBe('New Site Blueprint')
+        ->and(filamentText($editAction->getModalHeading()))->toContain('Edit Site Blueprint: Client type');
 
     $createAction->callAfter();
     $editAction->callAfter();

@@ -572,8 +572,9 @@ it('groups related page record actions', function (): void {
         ->assertSuccessful()
         ->assertTableActionHasUrl('edit-layout', LayoutResource::getUrl('edit', ['record' => $page->layout]), record: $page)
         ->mountTableAction('edit-blueprint', $page)
-        ->assertMountedActionModalSee($page->blueprint->name)
+        ->assertMountedActionModalSee('Edit Page Blueprint')
         ->assertSchemaStateSet([
+            'name' => $page->blueprint->name,
             'type' => BlueprintSubjectEnum::Page->value,
         ])
         ->setTableActionData(['name' => $blueprintName])
