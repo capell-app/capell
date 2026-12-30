@@ -53,3 +53,23 @@ it('keeps every section address the install guide has had, on a line that links 
         expect($installGuide)->toContain('<a id="' . $anchor . '"></a>');
     }
 });
+
+it('leaves room for the headers of a signed-in answer in every nginx example', function (): void {
+    $root = dirname(__DIR__, 2);
+    $examples = 0;
+
+    foreach ([...glob($root . '/docs/*/*.md') ?: [], ...glob($root . '/packages/*/docs/*.md') ?: []] as $guide) {
+        preg_match_all('/^```nginx\n(.*?)^```/ms', (string) file_get_contents($guide), $blocks);
+
+        foreach ($blocks[1] as $block) {
+            if (! str_contains($block, 'fastcgi_pass')) {
+                continue;
+            }
+
+            $examples++;
+            expect($block)->toContain('fastcgi_buffer_size 32k;', 'fastcgi_buffers 16 16k;');
+        }
+    }
+
+    expect($examples)->toBeGreaterThan(0);
+});

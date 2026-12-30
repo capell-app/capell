@@ -7,6 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- The nginx examples in the guides leave room for the headers of a signed-in answer. With nginx's own setting, signing in with "Remember me" could end in "502 Bad Gateway". On a site that is up already, add `fastcgi_buffer_size 32k;` and `fastcgi_buffers 16 16k;` beside `fastcgi_pass` and reload nginx.
 - The dashboard loads also where the site's own `config/livewire.php` still has Livewire's old limit of 20 parts in one request. It showed "Error while loading page" as soon as it had more cards than that. A limit you chose yourself stays.
 - The dashboard opens at once on a site with a long history. **Team activity** and the list of recent activity find the newest changes with a new index on the activity log, and read no further than they show. Run your migrations; on a large activity log the index can take a minute.
 - The cards at the top of the dashboard show the last result of the health checks at once, for up to an hour, and check again after the page was sent. When there is no result yet, the cards come by themselves, so the other panels do not wait for them.

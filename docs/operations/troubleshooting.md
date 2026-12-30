@@ -168,6 +168,25 @@ Replace `you@example.com` with the owner's email address and `<id>` with the ID 
 
 **You should see:** The user can open `/admin` and reach the dashboard.
 
+### Signing in ends in "502 Bad Gateway"
+
+**Why:** The answer after signing in sets several cookies and carries more headers than nginx takes by default. It shows up most with **Remember me** ticked, and other pages work.
+
+**Check:** the nginx error log says `upstream sent too big header while reading response header from upstream`.
+
+**Fix:** add these lines beside `fastcgi_pass` in the site's server block, then test and reload nginx:
+
+```nginx
+fastcgi_buffer_size 32k;
+fastcgi_buffers 16 16k;
+```
+
+```bash
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+**You should see:** the dashboard opens after signing in, and the log line no longer appears.
+
 ### A package is missing after `composer install`, or every page fails after a removal
 
 **Why:** Production boots from the Capell package cache and never rediscovers packages. A cache built before Composer changed the vendor tree (for example `composer install --no-scripts`, or a vendor directory unpacked after `capell:package-cache`) hides new packages and still loads the providers of removed ones. When the automatic rebuild after `composer install` fails, Capell leaves `bootstrap/cache/capell-package-cache.stale` naming the exception. If Composer was stopped before it finished, files are missing as well, and rebuilding the cache cannot help until `composer install` has put them back.
