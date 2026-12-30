@@ -78,6 +78,8 @@ return [
     'site_spec_export_omitted_properties' => 'Left out of page properties because a SiteSpec holds one plain value per property: :items. They are unchanged wherever the export is applied.',
     'site_spec_export_omitted_media' => 'Left out of the media because an import could not download them: :items. Serve them over HTTPS from one address, or add them on the other site.',
     'site_spec_export_omitted_block_media' => 'Block images are not exported: :items. The blocks travel without their images; add the images to those blocks on the other site.',
+    'site_spec_export_omitted_other_languages' => 'Only the words in the site language are exported. These pages also have words in other languages, which stay on this site: :items.',
+    'site_spec_export_omitted_waiting_drafts' => 'Changes that are saved and not live yet are not exported: :items. Publish them first, or they stay on this site.',
     'site_spec_import_ignored_fields' => 'The import does not use these fields, so they change nothing: :fields. Remove them, or check the SiteSpec schema for the field you meant.',
     'site_spec_export_omitted_part' => 'Left out of :part: :items.',
     'site_spec_export_media_item' => ':item (:reason)',
