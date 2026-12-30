@@ -5,7 +5,11 @@ declare(strict_types=1);
 use Capell\Admin\Actions\Users\GrantPanelAccessAction;
 use Capell\Admin\Support\Filament\FilamentPanels;
 use Capell\Core\Actions\Install\CreateAdditionalInstallUsersAction;
+use Capell\Core\Data\InstallInputData;
 use Capell\Core\Data\NewUserData;
+use Capell\Core\Support\Install\InstallPlan;
+use Capell\Core\Support\Install\InstallRunState;
+use Capell\Core\Support\Install\InstallStepExecutor;
 use Capell\Core\Support\Install\NullProgressReporter;
 use Capell\Tests\Fixtures\Models\User;
 use Illuminate\Support\Facades\Artisan;
@@ -48,4 +52,29 @@ it('lets in the people the installation makes', function (): void {
     foreach (['super-admin@example.test', 'editor@example.test'] as $email) {
         expect(User::query()->where('email', $email)->firstOrFail()->canAccessPanel(FilamentPanels::get('admin')))->toBeTrue();
     }
+});
+
+it('opens the admin for the first administrator of a new installation, and changes nobody else', function (): void {
+    $bystander = $this->createUser();
+    $bystander->assignRole(Role::findOrCreate('panel_user', 'web'));
+
+    $rolesBefore = $bystander->roles()->pluck('roles.id')->all();
+
+    resolve(InstallStepExecutor::class)->execute(InstallPlan::STEP_RESOLVE_USER, new InstallRunState(new InstallInputData(
+        siteUrl: 'https://example.com',
+        packages: ['capell-app/admin'],
+        languages: ['en'],
+        demoContent: false,
+        cachesToClear: [],
+        generateSitemap: false,
+        generateStaticSite: false,
+        newUser: new NewUserData('Owner', 'owner@example.test', 'password123'),
+    ), new NullProgressReporter));
+
+    $owner = User::query()->where('email', 'owner@example.test')->firstOrFail();
+
+    expect($owner->canAccessPanel(FilamentPanels::get('admin')))->toBeTrue()
+        ->and($bystander->roles()->pluck('roles.id')->all())->toBe($rolesBefore);
+
+    $this->actingAs($owner, 'staff')->get((string) FilamentPanels::get('admin')->getUrl())->assertOk();
 });
