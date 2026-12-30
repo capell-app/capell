@@ -13,6 +13,7 @@ return [
     'step' => 'Step',
     'error' => 'Error',
     'error_left_out' => '(left out, because it can hold details of this site)',
+    'no_error' => '(no reason was given)',
     'other_package' => '(a package from another maker)',
     'development_version' => '(development version)',
     'unknown' => '(not known)',

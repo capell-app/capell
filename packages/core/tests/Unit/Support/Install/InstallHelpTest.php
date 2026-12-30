@@ -119,6 +119,10 @@ it('says so when nothing of the error may be shown, in the language of the perso
         ->not->toContain('capell-core::')->not->toContain('Huber')->not->toContain('Marktplatz');
 })->with(['en', 'de']);
 
+it('does not claim that something was left out when there was no error text', function (): void {
+    expect(InstallHelp::for(InstallHelp::BEFORE_FIRST_STEP, " \n")->report)->not->toContain((string) __('capell-core::install_help.error_left_out'));
+});
+
 it('leads to a form that takes the text and asks for nothing private', function (): void {
     $fields = installHelpFormFields(InstallHelp::for(InstallPlan::STEP_RUN_MIGRATIONS_PRE, ''));
     $form = (string) file_get_contents(dirname(__DIR__, 6) . '/.github/ISSUE_TEMPLATE/' . $fields['template']);

@@ -141,6 +141,10 @@ final readonly class InstallHelp
 
     private static function error(string $error): string
     {
+        if (trim($error) === '') {
+            return (string) __('capell-core::install_help.no_error');
+        }
+
         $cleaner = new ErrorMessageCleaner(preg_split('~\s+~', trim(self::INSTALL_WORDS)) ?: []);
         // A database message repeats the statement with its values, over several lines; a trace holds what
         // functions were called with. The rest of the text is left out from there on.

@@ -13,6 +13,7 @@ return [
     'step' => 'Schritt',
     'error' => 'Fehlermeldung',
     'error_left_out' => '(weggelassen, weil sie Angaben zu dieser Website enthalten kann)',
+    'no_error' => '(es wurde kein Grund genannt)',
     'other_package' => '(ein Paket eines anderen Herstellers)',
     'development_version' => '(Entwicklungsversion)',
     'unknown' => '(nicht bekannt)',
