@@ -75,7 +75,7 @@ class BulkMovePagesBulkAction extends BulkAction
                         ->title(__('capell-admin::bulk_actions.move_pages_failed'))
                         ->body(__('capell-admin::bulk_actions.move_pages_failed_body', [
                             'page' => $failedRecord instanceof Page && Gate::allows('view', $failedRecord) ? e($failedRecord->name) : __('capell-admin::page_moves.batch'),
-                            'reason' => __('capell-admin::page_moves.failed_rollback'),
+                            'reason' => __('capell-admin::page_moves.failed_rollback') . ' ' . e($result['failed_at']['reason']),
                         ]))
                         ->danger()
                         ->send();

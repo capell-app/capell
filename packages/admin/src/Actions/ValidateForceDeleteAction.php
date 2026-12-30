@@ -31,6 +31,13 @@ final class ValidateForceDeleteAction
         return resolve(SharedDeleteImpact::class)->during($record, fn (): bool => $this->validateRecord($record, $validator));
     }
 
+    private function nameOf(Model $record): string
+    {
+        $name = $record->getAttributes()['name'] ?? null;
+
+        return e(is_string($name) ? $name : class_basename($record) . ' ' . $record->getKey());
+    }
+
     private function validateRecord(Model $record, ?ValidatesDelete $validator): bool
     {
         Gate::authorize('forceDelete', $record);
@@ -38,7 +45,7 @@ final class ValidateForceDeleteAction
         if ($record instanceof Page && resolve(HasRetainedDeletionDependenciesAction::class)->hasPageDescendants($record)) {
             Notification::make('page_descendants_not_deletable')
                 ->warning()
-                ->title(__('capell-admin::message.page_not_deletable'))
+                ->title(__('capell-admin::message.page_not_deletable', ['name' => e($record->name)]))
                 ->body(__('capell-admin::message.page_descendants_not_deletable_info'))
                 ->send();
 
@@ -67,7 +74,7 @@ final class ValidateForceDeleteAction
             Notification::make('record_graph_dependencies_not_deletable')
                 ->warning()
                 ->title(__('capell-admin::message.content_graph_delete_blocked'))
-                ->body(trans_choice('capell-admin::message.content_graph_delete_blocked_info', $impact->blockingCount))
+                ->body(trans_choice('capell-admin::message.content_graph_delete_blocked_info', $impact->blockingCount, ['name' => $this->nameOf($record)]))
                 ->send();
 
             return false;

@@ -15,6 +15,7 @@ use Capell\Admin\Filament\ListKit\ListKit;
 use Capell\Admin\Filament\Resources\Users\Actions\UserAccountActions;
 use Capell\Admin\Filament\Resources\Users\UserResource;
 use Capell\Admin\Support\Bridges\UserResourceBridgeResolver;
+use Capell\Admin\Support\Notifications\SelectionOutcome;
 use Capell\Admin\Support\Users\ListedRoles;
 use Capell\Admin\Support\Users\OutrankingRoles;
 use Capell\Admin\Support\Users\RoleLabel;
@@ -45,8 +46,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Support\Facades\Schema;
 use Override;
-use RuntimeException;
-use Throwable;
 
 class UsersTable implements TableConfigurator
 {
@@ -237,35 +236,13 @@ class UsersTable implements TableConfigurator
 
     /**
      * Deletes each person together with what follows from it. When a listener fails or refuses, that person stays as
-     * they were and the message after the action counts them as not deleted; the others are still deleted.
+     * they were and the message after the action names them; the others are still deleted.
      *
      * @param  Collection<int, Model>  $records
      */
     private static function deletePeople(DeleteBulkAction $action, Collection $records): void
     {
-        foreach ($records as $record) {
-            try {
-                $record->getConnection()->transaction(static function () use ($record): void {
-                    // A refusal without an error is undone too: the person's roles may be gone by then.
-                    throw_unless($record->delete(), RuntimeException::class, 'Something refused the deletion of a user.');
-                });
-            } catch (Throwable $exception) {
-                report($exception);
-
-                // Work that waits for the commit, such as a queued job, can fail when the person is already gone.
-                if (self::isStillThere($record)) {
-                    $action->reportBulkProcessingFailure(
-                        'deletion-undone',
-                        static fn (int $count): string => trans_choice('capell-admin::users_list.deletion_undone', $count, ['count' => $count]),
-                    );
-                }
-            }
-        }
-    }
-
-    private static function isStillThere(Model $record): bool
-    {
-        return $record->newQuery()->whereKey($record->getKey())->exists();
+        SelectionOutcome::of($action)->each($records, static fn (Model $record): ?bool => $record->delete());
     }
 
     /** @return list<Model> the people on the page being shown */

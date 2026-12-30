@@ -6,6 +6,7 @@ namespace Capell\Admin\Actions;
 
 use Capell\Admin\Data\MediaReplacementFileData;
 use Capell\Admin\Data\MediaReplacementResultData;
+use Capell\Core\Exceptions\RefusedWithReasonException;
 use Capell\Core\Exceptions\UploadContentRefusedException;
 use Capell\Core\Models\Media as CapellMedia;
 use Capell\Core\Support\Media\UploadContentPolicy;
@@ -66,7 +67,7 @@ class ReplaceMediaFileAction
             $transactionStarted = true;
             $original = $media->newQuery()->whereKey($media->getKey())->lockForUpdate()->firstOrFail();
             $replacement = $this->validateReplacement($original, $absoluteFilePath);
-            throw_unless(LocalFiles::makeDirectory($workspacePath, 0o700, true), RuntimeException::class, __('capell-admin::media.replacement_workspace_failed'));
+            throw_unless(LocalFiles::makeDirectory($workspacePath, 0o700, true), RefusedWithReasonException::class, __('capell-admin::media.replacement_workspace_failed'));
             $this->assertPrivateWorkspace($original, $workspacePath);
             $diskConfiguration = [
                 'driver' => 'local',
@@ -97,11 +98,11 @@ class ReplaceMediaFileAction
                 }
             }
 
-            throw_unless($staged->saveQuietly(), RuntimeException::class, __('capell-admin::media.replacement_metadata_failed'));
+            throw_unless($staged->saveQuietly(), RefusedWithReasonException::class, __('capell-admin::media.replacement_metadata_failed'));
             $library->copyToMediaLibrary($absoluteFilePath, $staged, targetFileName: $original->file_name);
             $sourceChecksum = hash_file('sha256', $absoluteFilePath);
             $stagedChecksum = Storage::disk($staged->disk)->checksum($this->mediaDirectory($staged, $library, null) . $staged->file_name, ['checksum_algo' => 'sha256']);
-            throw_if($sourceChecksum === false || $stagedChecksum === false || ! hash_equals($sourceChecksum, $stagedChecksum), RuntimeException::class, __('capell-admin::media.replacement_integrity_failed'));
+            throw_if($sourceChecksum === false || $stagedChecksum === false || ! hash_equals($sourceChecksum, $stagedChecksum), RefusedWithReasonException::class, __('capell-admin::media.replacement_integrity_failed'));
 
             if (ImageGeneratorFactory::forMedia($staged) instanceof ImageGenerator) {
                 $conversions = ConversionCollection::createForMedia($staged)
@@ -119,11 +120,11 @@ class ReplaceMediaFileAction
             throw_unless($privateDisk->put('recovery.json', json_encode(
                 array_map(static fn (MediaReplacementFileData $file): array => $file->toArray(), $files),
                 JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR,
-            )), RuntimeException::class, __('capell-admin::media.replacement_backup_failed'));
+            )), RefusedWithReasonException::class, __('capell-admin::media.replacement_backup_failed'));
 
             foreach ($files as $file) {
                 if ($file->backupPath !== null) {
-                    throw_unless($this->transfer(Storage::disk($file->disk), $file->path, $privateDisk, $file->backupPath), RuntimeException::class, __('capell-admin::media.replacement_backup_failed'));
+                    throw_unless($this->transfer(Storage::disk($file->disk), $file->path, $privateDisk, $file->backupPath), RefusedWithReasonException::class, __('capell-admin::media.replacement_backup_failed'));
                 }
             }
 
@@ -131,7 +132,7 @@ class ReplaceMediaFileAction
                 $file->changed = true;
                 $disk = Storage::disk($file->disk);
                 $written = $file->stagedPath === null ? $disk->delete($file->path) : $this->transfer($privateDisk, $file->stagedPath, $disk, $file->path);
-                throw_unless($written, RuntimeException::class, __('capell-admin::media.replacement_write_failed'));
+                throw_unless($written, RefusedWithReasonException::class, __('capell-admin::media.replacement_write_failed'));
             }
 
             $original->size = $staged->size;
@@ -140,8 +141,8 @@ class ReplaceMediaFileAction
             $original->responsive_images = $staged->responsive_images;
             $original->custom_properties = $staged->custom_properties;
             $original->setCustomProperty('replaced_at', now()->toIso8601String());
-            throw_unless($original->save(), RuntimeException::class, __('capell-admin::media.replacement_metadata_failed'));
-            throw_unless($staged->newQuery()->whereKey($staged->getKey())->forceDelete() === 1, RuntimeException::class, __('capell-admin::media.replacement_metadata_failed'));
+            throw_unless($original->save(), RefusedWithReasonException::class, __('capell-admin::media.replacement_metadata_failed'));
+            throw_unless($staged->newQuery()->whereKey($staged->getKey())->forceDelete() === 1, RefusedWithReasonException::class, __('capell-admin::media.replacement_metadata_failed'));
             $connection->commit();
         } catch (Throwable $throwable) {
             $failure = $throwable;
@@ -193,7 +194,7 @@ class ReplaceMediaFileAction
         } finally {
             try {
                 if (! $retainRecoveryFiles && LocalFiles::isDirectory($workspacePath)) {
-                    throw_unless(LocalFiles::deleteDirectory($workspacePath), RuntimeException::class, __('capell-admin::media.replacement_cleanup_failed', ['paths' => $workspacePath]));
+                    throw_unless(LocalFiles::deleteDirectory($workspacePath), RefusedWithReasonException::class, __('capell-admin::media.replacement_cleanup_failed', ['paths' => $workspacePath]));
                 }
             } catch (Throwable $cleanupFailure) {
                 // Cleanup cannot undo a committed replacement or replace the
@@ -217,27 +218,27 @@ class ReplaceMediaFileAction
 
     private function validateReplacement(Media $media, string $path): File
     {
-        throw_unless(is_file($path) && is_readable($path), RuntimeException::class, __('capell-admin::media.replacement_unreadable'));
+        throw_unless(is_file($path) && is_readable($path), RefusedWithReasonException::class, __('capell-admin::media.replacement_unreadable'));
         $mime = mime_content_type($path);
         $size = filesize($path);
-        throw_if($mime === false || $size === false || $size === 0, RuntimeException::class, __('capell-admin::media.replacement_unreadable'));
+        throw_if($mime === false || $size === false || $size === 0, RefusedWithReasonException::class, __('capell-admin::media.replacement_unreadable'));
         // Static servers infer Content-Type from the stable filename. A type
         // change needs a new asset instead of silently changing that URL contract.
-        throw_if($media->mime_type !== null && $media->mime_type !== $mime, RuntimeException::class, __('capell-admin::media.replacement_type_mismatch'));
+        throw_if($media->mime_type !== null && $media->mime_type !== $mime, RefusedWithReasonException::class, __('capell-admin::media.replacement_type_mismatch'));
         // The stored name fixes the served type, so judge the new content under it.
         $refusal = resolve(UploadContentPolicy::class)->refusal((string) $media->file_name, $path);
         // The caller shows this message as notification HTML, and it names the stored file.
-        throw_if($refusal instanceof UploadContentRefusedException, RuntimeException::class, e((string) $refusal?->getMessage()));
+        throw_if($refusal instanceof UploadContentRefusedException, RefusedWithReasonException::class, (string) $refusal?->getMessage());
         $maximumSize = config('media-library.max_file_size');
-        throw_if(is_int($maximumSize) && $size > $maximumSize, RuntimeException::class, __('capell-admin::media.replacement_too_large'));
+        throw_if(is_int($maximumSize) && $size > $maximumSize, RefusedWithReasonException::class, __('capell-admin::media.replacement_too_large'));
         $file = new File(basename($path), $size, $mime);
         $owner = $media->model;
-        throw_unless($owner instanceof HasMedia, RuntimeException::class, __('capell-admin::media.replacement_owner_missing'));
+        throw_unless($owner instanceof HasMedia, RefusedWithReasonException::class, __('capell-admin::media.replacement_owner_missing'));
         $collection = $owner->getMediaCollection($media->collection_name);
 
         if ($collection instanceof MediaCollection) {
             throw_if(! ($collection->acceptsFile)($file, $owner)
-                || ($collection->acceptsMimeTypes !== [] && ! in_array($mime, $collection->acceptsMimeTypes, true)), RuntimeException::class, __('capell-admin::media.replacement_not_accepted'));
+                || ($collection->acceptsMimeTypes !== [] && ! in_array($mime, $collection->acceptsMimeTypes, true)), RefusedWithReasonException::class, __('capell-admin::media.replacement_not_accepted'));
         }
 
         return $file;
@@ -255,11 +256,11 @@ class ReplaceMediaFileAction
         }
 
         $workspace = realpath($workspacePath);
-        throw_if($workspace === false, RuntimeException::class, __('capell-admin::media.replacement_workspace_failed'));
+        throw_if($workspace === false, RefusedWithReasonException::class, __('capell-admin::media.replacement_workspace_failed'));
 
         foreach ($roots as $root) {
             $resolved = realpath($root);
-            throw_if($resolved !== false && ($workspace === $resolved || str_starts_with($workspace, $resolved . DIRECTORY_SEPARATOR)), RuntimeException::class, __('capell-admin::media.replacement_shared_path'));
+            throw_if($resolved !== false && ($workspace === $resolved || str_starts_with($workspace, $resolved . DIRECTORY_SEPARATOR)), RefusedWithReasonException::class, __('capell-admin::media.replacement_shared_path'));
         }
     }
 

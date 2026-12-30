@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Core\Exceptions;
 
+use Capell\Core\Contracts\TellsPeopleWhy;
 use Capell\Core\Models\Page;
 use RuntimeException;
 
@@ -12,7 +13,7 @@ use RuntimeException;
  * would collide with a slug now owned by a live page. The admin layer
  * catches this and prompts the editor to pick a new slug.
  */
-final class PageRestoreSlugConflictException extends RuntimeException
+final class PageRestoreSlugConflictException extends RuntimeException implements TellsPeopleWhy
 {
     /**
      * @param  array<string, int>  $collisions  map of slug → live-page-id
@@ -27,5 +28,10 @@ final class PageRestoreSlugConflictException extends RuntimeException
             count($collisions),
             implode(', ', array_keys($collisions)),
         ));
+    }
+
+    public function whyForPeople(): string
+    {
+        return (string) __('capell::message.restore_address_taken', ['addresses' => implode(', ', array_keys($this->collisions))]);
     }
 }

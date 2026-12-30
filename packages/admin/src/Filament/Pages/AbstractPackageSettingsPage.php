@@ -12,6 +12,7 @@ use Capell\Admin\Data\Extensions\ExtensionUninstallAvailabilityData;
 use Capell\Admin\Enums\NavigationGroupEnum;
 use Capell\Admin\Support\Extensions\ExtensionDataDeletionReport;
 use Capell\Admin\Support\Navigation\NavigationGroupResolver;
+use Capell\Admin\Support\Notifications\FailureReason;
 use Capell\Core\Actions\DisablePackageAction;
 use Capell\Core\Actions\UninstallPackageAction;
 use Capell\Core\Data\PackageData;
@@ -306,7 +307,7 @@ abstract class AbstractPackageSettingsPage extends AbstractAdminSettingsPage
                         ->title(__('capell-admin::message.extension_uninstall_failed', [
                             'extension' => $package->getShortName(),
                         ]))
-                        ->body($dataReport->before($throwable->getMessage()))
+                        ->body($dataReport->before(FailureReason::of($throwable)->sentence))
                         ->danger()
                         ->send();
 

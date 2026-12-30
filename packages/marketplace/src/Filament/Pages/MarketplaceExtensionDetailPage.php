@@ -10,6 +10,7 @@ use Capell\Admin\Actions\Extensions\PrepareInstalledExtensionReloadAction;
 use Capell\Admin\Actions\Extensions\PutExtensionFilesInPlaceForOwnerAction;
 use Capell\Admin\Filament\Concerns\HasCapellPageShield;
 use Capell\Admin\Filament\Pages\ExtensionsPage;
+use Capell\Admin\Support\Notifications\FailureReason;
 use Capell\Admin\Support\Permissions\CapellAbility;
 use Capell\Core\Actions\Extensions\InstallAndSetUpExtensionAction;
 use Capell\Core\Actions\Permissions\SyncAdminPermissionsAfterExtensionInstallAction;
@@ -662,12 +663,10 @@ final class MarketplaceExtensionDetailPage extends Page
             $sync = SyncAdminPermissionsAfterExtensionInstallAction::run($added);
             PrepareInstalledExtensionReloadAction::run();
         } catch (Throwable $throwable) {
-            report($throwable);
-
             Notification::make('marketplace-finish-install-failed')
                 ->danger()
                 ->title((string) __('capell-marketplace::marketplace.detail.finish_install_failed', ['name' => $name]))
-                ->body($throwable->getMessage())
+                ->body(FailureReason::of($throwable)->toHtml())
                 ->send();
 
             return;

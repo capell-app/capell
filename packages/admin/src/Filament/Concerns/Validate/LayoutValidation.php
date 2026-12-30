@@ -58,6 +58,7 @@ trait LayoutValidation
                 ->title(__('capell-admin::message.content_graph_delete_blocked'))
                 ->body(trans_choice('capell-admin::message.content_graph_delete_blocked_info', $deleteImpact->blockingCount, [
                     'count' => $deleteImpact->blockingCount,
+                    'name' => e($record->name),
                 ]))
                 ->send();
 

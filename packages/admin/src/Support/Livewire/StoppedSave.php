@@ -191,6 +191,12 @@ final class StoppedSave
         return self::$storedBefore;
     }
 
+    /** Whether a form is asked again, or told, about this error here. */
+    public static function handles(mixed $component, Throwable $throwable): bool
+    {
+        return self::isStopped($throwable) && self::isForm($component);
+    }
+
     private static function isStopped(Throwable $throwable): bool
     {
         return $throwable instanceof SavedMeanwhileException || ConcurrencyErrors::caused($throwable);

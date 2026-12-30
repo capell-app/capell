@@ -13,7 +13,6 @@ use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\Testing\TestAction;
 use Filament\Forms\Components\Select;
-use Filament\Notifications\Notification;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Factories\Sequence;
@@ -130,7 +129,7 @@ it('leaves a person as they were when something that follows from the deletion f
     Livewire::test(ListUsers::class)
         ->selectTableRecords($users)
         ->callAction(TestAction::make(DeleteBulkAction::class)->table()->bulk())
-        ->assertNotified(trans_choice('filament-actions::delete.multiple.notifications.deleted_partial.title', 1, ['count' => '1', 'total' => '2']));
+        ->assertNotified(__('capell-admin::outcome.deleted.some', ['count' => '1', 'total' => '2']));
 
     assertModelExists($kept);
     assertModelMissing($deleted);
@@ -146,13 +145,7 @@ it('says that nobody was deleted when the only deletion fails', function (): voi
     Livewire::test(ListUsers::class)
         ->selectTableRecords([$person->getKey()])
         ->callAction(TestAction::make(DeleteBulkAction::class)->table()->bulk())
-        ->assertNotified(
-            Notification::make()
-                ->danger()
-                ->title(trans_choice('filament-actions::delete.multiple.notifications.deleted_none.title', 1, ['count' => '1', 'total' => '1']))
-                ->body('<p>' . trans_choice('capell-admin::users_list.deletion_undone', 1, ['count' => 1]) . '</p>')
-                ->persistent(),
-        );
+        ->assertNotified(__('capell-admin::outcome.deleted.not', ['name' => e($person->name)]));
 
     assertModelExists($person);
 });
@@ -170,7 +163,7 @@ it('gives a person their roles back when a listener refuses the deletion without
     Livewire::test(ListUsers::class)
         ->selectTableRecords([$person->getKey()])
         ->callAction(TestAction::make(DeleteBulkAction::class)->table()->bulk())
-        ->assertNotified(trans_choice('filament-actions::delete.multiple.notifications.deleted_none.title', 1, ['count' => '1', 'total' => '1']));
+        ->assertNotified(__('capell-admin::outcome.deleted.not', ['name' => e($person->name)]));
 
     assertModelExists($person);
     expect($person->roles()->count())->toBe(1);

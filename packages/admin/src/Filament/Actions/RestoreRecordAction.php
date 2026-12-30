@@ -20,7 +20,7 @@ final class RestoreRecordAction extends RestoreAction
         parent::setUp();
 
         $this->successNotification(RestoredPhotosMessage::addTo(...))
-            ->failureNotificationTitle(__('capell-admin::message.restore_cascade_denied'))
+            ->failureNotificationBody('<p>' . e(__('capell::message.restore_cancelled')) . '</p>')
             ->using(self::restore(...));
     }
 

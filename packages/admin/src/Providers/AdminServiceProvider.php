@@ -284,6 +284,7 @@ use Capell\Admin\Support\Livewire\FilesOfOneSave;
 use Capell\Admin\Support\Livewire\LivewireSiteScope;
 use Capell\Admin\Support\Livewire\ReplaceResourcePageView;
 use Capell\Admin\Support\Livewire\SayPagesAreBusy;
+use Capell\Admin\Support\Livewire\SayWhyItFailed;
 use Capell\Admin\Support\Livewire\ShortCircuitingPersistentMiddleware;
 use Capell\Admin\Support\Livewire\ShowUnplacedMessages;
 use Capell\Admin\Support\Livewire\StoppedSave;
@@ -303,6 +304,7 @@ use Capell\Admin\Support\Notifications\AdminNotificationGroupRegistry;
 use Capell\Admin\Support\Notifications\Channels\SlackChannel;
 use Capell\Admin\Support\Notifications\NotificationBell;
 use Capell\Admin\Support\Notifications\NotificationChannelRegistry;
+use Capell\Admin\Support\Notifications\SelectionOutcome;
 use Capell\Admin\Support\Notifications\SlackConnection;
 use Capell\Admin\Support\PageDrafts\PageFormDraftPart;
 use Capell\Admin\Support\Pages\DefaultPageTableStatusResolver;
@@ -959,14 +961,16 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         }
 
         on('call', static fn (mixed $component, mixed $method): ?Closure => ContainWidgetRenderFailure::calling($component, $method));
+        on('call', static fn (mixed $component, mixed $method): ?Closure => SayWhyItFailed::calling($component, $method));
         // Text put into an open form is typed text, whether it lands in a text box or in anything above one.
         on('update', TypedText::arriving(...));
         on('flush-state', ContainWidgetRenderFailure::flush(...));
+        on('flush-state', SayWhyItFailed::flush(...));
         on('exception', static function (mixed $component, Throwable $throwable, callable $stopPropagation): void {
             StoppedSave::note($component, $throwable);
             ShowUnplacedMessages::handle($component, $throwable);
 
-            if (! SayPagesAreBusy::handle($component, $throwable, $stopPropagation)) {
+            if (! SayPagesAreBusy::handle($component, $throwable, $stopPropagation) && ! SayWhyItFailed::handle($component, $throwable, $stopPropagation)) {
                 ContainWidgetRenderFailure::contain($component, $throwable, $stopPropagation);
             }
         });
@@ -984,6 +988,10 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         on('call', static fn (mixed $component): Closure => static function () use ($component): void {
             ReplaceResourcePageView::apply($component);
         });
+
+        // Every delete, restore and delete for good says what was not done and why, in every list of every package.
+        SelectionOutcome::register(ComponentManager::resolve());
+        SayWhyItFailed::register(ComponentManager::resolve());
 
         // Every Capell table, including those of installed packages and those inside a host's
         // own panel, gets the one-sentence, one-button empty state. Registered here rather than

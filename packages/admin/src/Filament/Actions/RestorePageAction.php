@@ -27,7 +27,7 @@ final class RestorePageAction extends RestoreAction
     {
         parent::setUp();
         $this->successNotification(RestoredPhotosMessage::addTo(...));
-        $this->failureNotificationTitle(__('capell-admin::message.restore_cascade_denied'));
+        $this->failureNotificationBody('<p>' . e(__('capell::message.restore_cancelled')) . '</p>');
 
         $this->modalDescription(static fn (Model $record): string => self::question($record));
         $this->using(fn (Model $record): bool => $record instanceof Page ? $this->restorePage($record) : RestoreRecordAction::restore($record));

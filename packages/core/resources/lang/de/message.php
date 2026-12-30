@@ -13,4 +13,7 @@ return [
     'stored_people_none' => 'Capell findet alles, was es zu Personen gespeichert hat.',
     'site_has_retained_records' => 'Diese Website kann nicht endgültig gelöscht werden, weil sie Einträge enthält, die aufbewahrt werden müssen: :records. Gib sie frei oder verschiebe sie zuerst auf eine andere Website.',
     'page_tree_busy' => 'Jemand anderes fügt gerade etwas hinzu, verschiebt oder löscht etwas. Deshalb wurde dies nicht gespeichert. Warten Sie einige Sekunden und versuchen Sie es dann noch einmal.',
+    'restore_cancelled' => 'Etwas, das dazugehört, lässt sich nicht mehr wiederherstellen oder wurde inzwischen geändert. Laden Sie die Liste neu und versuchen Sie es noch einmal. Bleibt es dabei, fragen Sie einen Administrator.',
+    'restore_address_taken' => 'Eine andere Seite verwendet diese Adresse jetzt: :addresses. Ändern Sie die Adresse dieser Seite und stellen Sie dann die gelöschte wieder her.',
+    'page_address_taken' => 'Eine andere Seite derselben Website und Sprache verwendet die Adresse :address. Ändern Sie eine der beiden Adressen und versuchen Sie es dann noch einmal.',
 ];

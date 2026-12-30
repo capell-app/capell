@@ -37,6 +37,7 @@ use Capell\Admin\Support\Media\LibraryUploadRule;
 use Capell\Admin\Support\Media\MediaDisplay;
 use Capell\Admin\Support\Media\MediaOwnerUsage;
 use Capell\Admin\Support\Media\RestoredPhotosMessage;
+use Capell\Admin\Support\Notifications\FailureReason;
 use Capell\Admin\Support\Permissions\CapellAbility;
 use Capell\Admin\Support\Users\AccountQuestionMemo;
 use Capell\Core\Contracts\Pageable;
@@ -757,7 +758,7 @@ class MediaTable implements TableConfigurator
                 } catch (Throwable $throwable) {
                     Notification::make()
                         ->title(__('capell-admin::media.replace_file_failed'))
-                        ->body($throwable->getMessage())
+                        ->body(FailureReason::of($throwable)->toHtml())
                         ->danger()
                         ->send();
 

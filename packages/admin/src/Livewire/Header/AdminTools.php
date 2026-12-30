@@ -14,6 +14,7 @@ use Capell\Admin\Enums\ListenerEnum;
 use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Support\AdminTools\AdminToolRegistry;
 use Capell\Admin\Support\Loader\SiteLoader;
+use Capell\Admin\Support\Notifications\FailureReason;
 use Capell\Core\Actions\PageTree\RepairPageTreeAction;
 use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Exceptions\QueueConnectionNotReadyException;
@@ -127,12 +128,10 @@ class AdminTools extends Component
         try {
             ActivateLockdownAction::run($user, Filament::getCurrentOrDefaultPanel()?->getAuthGuard());
         } catch (Throwable $throwable) {
-            report($throwable);
-
             $this->successResponse(
                 name: 'lockdown_failed',
                 title: __('capell-admin::message.lockdown_failed'),
-                body: $throwable->getMessage(),
+                body: FailureReason::of($throwable)->sentence,
                 type: 'danger',
             );
 

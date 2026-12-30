@@ -204,7 +204,6 @@ final class SiteAccessQueryAllowList
             // install's own administrators are the people the error page exists to name.
             'packages/admin/src/Filament/Pages/AdminProblemPage.php' => ['administratorNames|$user->newQuery()'],
             // Asks whether the one account the actor was just allowed to delete is still there.
-            'packages/admin/src/Filament/Resources/Users/Tables/UsersTable.php' => ['isStillThere|$record->newQuery()->whereKey($record->getKey())->exists()'],
             'packages/admin/src/Filament/Components/Forms/UserSelect.php' => ['setUp|$this->userModel()::query()->whereKey($value)->value(\'name\')', 'userQuery|$this->userModel()::query()->limit(10)'],
             // Role and permission definitions are installation-wide provisioning for
             // the acting guard; they hold no site content.

@@ -333,7 +333,7 @@ it('does not delete a page the site needs, on a new or an existing site', functi
     $page = Page::factory()->withTranslations()->type($blueprint)->createOne();
 
     Livewire::test(ListPages::class)->filterTable('system_pages', true)->callAction(TestAction::make('delete')->table($page))
-        ->assertNotified(__('capell-admin::message.page_not_deletable'));
+        ->assertNotified(__('capell-admin::message.page_not_deletable', ['name' => e($page->name)]));
     expect($page->fresh()->trashed())->toBeFalse();
 })->with(['notFoundPageType', 'maintenancePageType']);
 
@@ -569,7 +569,7 @@ it('refuses the whole restore cascade when a related page is denied', function (
     $component = restoreInList($selected);
 
     expect(Page::onlyTrashed()->whereKey([$parent->id, $child->id, $sibling->id])->count())->toBe(3);
-    $component->assertNotified(__('capell-admin::message.restore_cascade_denied'));
+    $component->assertNotified(__('capell-admin::outcome.restored.not', ['name' => e($selected->name)]));
 })->with(['child', 'ancestor', 'sibling']);
 
 it('restores an authorised cascade without requiring permission for independent trash in the same second', function (): void {

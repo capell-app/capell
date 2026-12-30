@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Filament\Actions\Makers;
 
+use Capell\Admin\Support\Notifications\FailureReason;
 use Capell\Core\Actions\Makers\RunMakerAction;
 use Capell\Core\Contracts\Makers\MakerRegistryInterface;
 use Capell\Core\Data\Makers\MakerInputData;
@@ -12,8 +13,7 @@ use Filament\Actions\Action;
 use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
-use Illuminate\Support\Facades\Log;
-use RuntimeException;
+use Filament\Support\Exceptions\Halt;
 use Throwable;
 
 class RunMakerFilamentAction
@@ -54,15 +54,14 @@ class RunMakerFilamentAction
                         ->status($result->successful ? 'success' : 'danger')
                         ->send();
                 } catch (Throwable $throwable) {
-                    Log::warning('capell-admin: maker failed', ['exception' => $throwable]);
-
                     Notification::make()
                         ->title(__('capell-admin::generic.maker_failed'))
-                        ->body(__('capell-admin::generic.maker_failed_body'))
+                        ->body(FailureReason::of($throwable)->toHtml())
                         ->danger()
                         ->send();
 
-                    throw new RuntimeException($throwable->getMessage(), $throwable->getCode(), previous: $throwable);
+                    // The window stays open with what was typed.
+                    throw new Halt(message: $throwable->getMessage(), code: (int) $throwable->getCode(), previous: $throwable);
                 }
             });
     }

@@ -9,6 +9,7 @@ use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Filament\Resources\Sites\SiteResource;
 use Capell\Admin\Support\EventSourcing\EventSourcedRestoreAccess;
+use Capell\Admin\Support\Notifications\FailureReason;
 use Capell\Core\Actions\FirstRun\AttachGuidedSetupLogoAction;
 use Capell\Core\Actions\FirstRun\BuildGuidedSetupSpecAction;
 use Capell\Core\Actions\FirstRun\CloseGuidedSetupTryItAction;
@@ -605,8 +606,7 @@ class GuidedSetup extends FilamentPage
 
             return;
         } catch (Throwable $throwable) {
-            report($throwable);
-            Notification::make()->danger()->title((string) __('capell-admin::setup.publish_error'))->persistent()->send();
+            Notification::make()->danger()->title((string) __('capell-admin::setup.publish_error'))->body(FailureReason::of($throwable)->toHtml())->persistent()->send();
 
             return;
         }
@@ -637,8 +637,7 @@ class GuidedSetup extends FilamentPage
         try {
             AttachGuidedSetupLogoAction::run($site);
         } catch (Throwable $throwable) {
-            report($throwable);
-            Notification::make()->warning()->title((string) __('capell-admin::setup.logo_not_attached'))->persistent()->send();
+            Notification::make()->warning()->title((string) __('capell-admin::setup.logo_not_attached'))->body(FailureReason::of($throwable)->toHtml())->persistent()->send();
 
             return;
         }
@@ -898,12 +897,10 @@ class GuidedSetup extends FilamentPage
 
             return;
         } catch (Throwable $throwable) {
-            // The detail can hold internal text, so it goes to the log and the person gets what to do next.
-            report($throwable);
             GuidedSetupLogo::discard($logo);
             Notification::make()
                 ->danger()
-                ->title((string) __('capell-admin::setup.create_failed', ['reason' => (string) __('capell-admin::setup.create_failed_unknown')]))
+                ->title((string) __('capell-admin::setup.create_failed', ['reason' => FailureReason::of($throwable)->toHtml()]))
                 ->persistent()
                 ->send();
 

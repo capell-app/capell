@@ -71,7 +71,7 @@ it('returns the failed package and message after preserving completed uninstalls
     expect($result->successful)->toBeFalse()
         ->and($result->uninstalledPackageNames)->toBe(['vendor/completed-extension'])
         ->and($result->failedPackageName)->toBe('vendor/failing-extension')
-        ->and($result->failureMessage)->toContain('Unable to uninstall failing extension.')
+        ->and($result->failureMessage)->not->toContain('Unable to uninstall failing extension.')
         // What is gone, and what may be gone, by name: the error does not say it.
         ->and($result->failureMessage)->toContain(__('capell-admin::message.extension_data_deleted', ['extensions' => 'vendor/completed-extension']))
         ->and($result->failureMessage)->toContain(__('capell-admin::message.extension_data_part_way', ['extensions' => 'vendor/failing-extension']))

@@ -116,8 +116,7 @@ class EditSite extends EditRecord
             ...$extenderActions,
             RestoreAction::make()
                 ->successNotification(RestoredPhotosMessage::addTo(...))
-                ->failureNotificationTitle(__('capell-admin::message.restore_cascade_denied'))
-                ->using(fn (Site $record): bool => RestoreSiteAction::run($record)),
+                ->using(fn (Site $record): bool => RestoreSiteAction::make()->restoreOrSayWhy($record)),
             DeleteAction::make()
                 ->modalDescription(fn (Site $record): string => BuildSiteDeletionImpactDescriptionAction::run(
                     PreviewSiteDeletionImpactAction::run($record),

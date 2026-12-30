@@ -114,4 +114,7 @@ return [
     'partial_version' => 'This version may hold only part of the page, or words that were never published. Open History on the page to see what it brings back, and restore it there.',
     'copy_out_of_reach' => 'A version of this copy can only be restored by someone who can use its workspace.',
     'page_tree_busy' => 'Someone else is adding, moving or deleting something at the moment, so this was not saved. Wait a few seconds, then try again.',
+    'restore_cancelled' => 'Something that belongs to it can no longer be brought back, or it was changed in the meantime. Reload the list and try again. If it stays like this, ask an administrator.',
+    'restore_address_taken' => 'Another page uses this address now: :addresses. Change the address of that page, then restore this one again.',
+    'page_address_taken' => 'Another page of the same site and language uses the address :address. Change one of the two addresses, then try again.',
 ];

@@ -11,6 +11,7 @@ use Capell\Admin\Actions\Users\ResendUserInvitationAction;
 use Capell\Admin\Filament\Actions\Users\ImpersonateAction;
 use Capell\Admin\Filament\Resources\Roles\RoleResource;
 use Capell\Admin\Support\Auth\AdminLoginLinks;
+use Capell\Admin\Support\Notifications\FailureReason;
 use Capell\Admin\Support\Users\RoleLabel;
 use Capell\Admin\Support\Users\UserAccountActionGuard;
 use Closure;
@@ -148,8 +149,7 @@ final class UserAccountActions
                 try {
                     RequireUserPasswordResetAction::run($record, $actor);
                 } catch (Throwable $throwable) {
-                    report($throwable);
-                    Notification::make()->title(__('capell-admin::users_list.account_actions.reset_password.failed'))->danger()->send();
+                    Notification::make()->title(__('capell-admin::users_list.account_actions.reset_password.failed'))->body(FailureReason::of($throwable)->toHtml())->danger()->send();
 
                     return;
                 }
