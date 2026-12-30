@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Filament\Resources\Pages\Pages;
 
-use BackedEnum;
 use Capell\Admin\Actions\EditorImpact\BuildRecordImpactPreviewAction;
 use Capell\Admin\Actions\MutateContentPresenterAction;
 use Capell\Admin\Actions\Pages\BuildPageDeletionImpactAction;
@@ -84,6 +83,7 @@ use Capell\Admin\Support\AdminSurfaceLookup;
 use Capell\Admin\Support\AdminZoneRegistry;
 use Capell\Admin\Support\Filament\RenderedStateBindings;
 use Capell\Admin\Support\HeaderActions\ArrangeHeaderActions;
+use Capell\Admin\Support\Livewire\FormContent;
 use Capell\Admin\Support\Livewire\StoppedSave;
 use Capell\Admin\Support\Livewire\StoredRecord;
 use Capell\Admin\Support\Notifications\DeletedRecordsMessage;
@@ -167,7 +167,6 @@ use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
-use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 
 use function Livewire\store;
 
@@ -1390,7 +1389,13 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
      */
     protected function readForm(?array $form): string
     {
-        return hash('xxh128', json_encode($this->contentOf($form), JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE));
+        return hash('xxh128', json_encode(FormContent::of($form), JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE));
+    }
+
+    /** The page editor keeps what is typed as a draft, and has its own way to choose between two versions. */
+    protected function keepsNewerSaves(): bool
+    {
+        return false;
     }
 
     /**
@@ -2427,46 +2432,6 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         }
 
         return $this->hashedForm[1];
-    }
-
-    /**
-     * The form without what the text editors and the open tab add to it by themselves. Unlike in withoutEmptySettings the
-     * order of blocks counts here: two blocks that changed places are a change. The browser compares in the same way.
-     */
-    private function contentOf(mixed $value): mixed
-    {
-        if ($value instanceof TemporaryUploadedFile) {
-            return $value->getFilename();
-        }
-
-        if (! is_array($value)) {
-            return $value instanceof BackedEnum ? $value->value : (is_object($value) ? json_encode($value) : $value);
-        }
-
-        $kept = [];
-
-        foreach ($value as $key => $item) {
-            $content = $key === 'activeTab' || Str::endsWith((string) $key, '_choosing') ? null : $this->contentOf($item);
-
-            if ($content !== null) {
-                $kept[$key] = $content;
-            }
-        }
-
-        if (in_array($value['type'] ?? null, ['doc', 'paragraph'], true) && blank($kept['content'] ?? null)) {
-            return null;
-        }
-
-        if (($kept['attrs'] ?? null) === []) {
-            unset($kept['attrs']);
-        }
-
-        // Blocks, rows and files are kept under a key each, in their order. The settings of one block have no order.
-        if (! array_all($value, static fn (mixed $item, int|string $key): bool => is_array($item) || Str::isUuid($key))) {
-            ksort($kept);
-        }
-
-        return $kept;
     }
 
     /** Remembers where the form is kept once that is certain: a save around it can still be undone. */

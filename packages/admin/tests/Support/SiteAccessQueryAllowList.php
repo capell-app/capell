@@ -21,6 +21,7 @@ use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
 use Capell\Core\Models\SlowPageDay;
 use Capell\Core\Models\Translation;
+use Capell\Core\Support\Activity\ActivityLogCompat;
 use Capell\Core\Support\Json\JsonCodec;
 use Capell\Core\Support\Permissions\DeveloperTools;
 use Capell\Core\Support\Permissions\HostUserType;
@@ -93,6 +94,12 @@ final class SiteAccessQueryAllowList
             'packages/admin/src/Support/Livewire/StoredRecord.php' => [
                 'state|$record->newQueryWithoutScopes()->whereKey($record->getKey())->toBase()->first()',
                 'lock|$record->newQueryWithoutScopes()->whereKey($record->getKey())->toBase()->lockForUpdate()->first([$record->getKeyName()])',
+                // Compared with the record in hand, which gives yes or no.
+                'isNewest|$record->newQueryWithoutScopes()->whereKey($record->getKey())->toBase()->first()',
+            ],
+            // Settings belong to the whole installation. Whoever sees their form reads who changed them, and when.
+            'packages/admin/src/Support/Settings/SettingsSaves.php' => [
+                'notes|' . ActivityLogCompat::class . '::activityModelClass()::query()',
             ],
             // Workspace preferences belong to an authenticatable actor, not site content.
             // Keep the host model's connection and global scopes, and restrict every

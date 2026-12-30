@@ -19,7 +19,7 @@ const FAILED_CHECKS_BEFORE_LOCK = 2
 // The form without what is no change of the person's: empty settings the text editors fill in, the
 // open tab, and the times the page and its languages were last saved. The order of blocks and
 // files counts, the order of the settings of one block does not. The page editor compares its form in the same
-// way before it autosaves (page-editor-autosave.blade.php, EditPage::contentOf).
+// way before it autosaves (page-editor-autosave.blade.php, FormContent on the server).
 function contentOf(value, path = []) {
     if (value === null || typeof value !== 'object') return value ?? null
     if (Array.isArray(value))

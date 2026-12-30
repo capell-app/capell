@@ -10,7 +10,7 @@
     something to keep when the server says that its own form is not kept as it stands (EditPage::$isFormKept), or when
     the form here differs from that one. Nothing about earlier answers is remembered here: a button, a save that is undone
     and a save in the same request as an autosave each made such a memory wrong. A tab that is opened and the empty
-    settings a text editor fills in are no change, as on the server (EditPage::contentOf).
+    settings a text editor fills in are no change, as on the server (FormContent).
 
     When a busy database refuses the words, they are only in this window. The server says so in a message, and they are
     tried again a little later. "Saved" is only true for what was typed before it, so that message goes once something

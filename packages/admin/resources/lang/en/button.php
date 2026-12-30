@@ -111,6 +111,8 @@ return [
     'take_over_content_lock' => 'Take over editing',
     'copy_my_text' => 'Copy my text',
     'reload_page' => 'Reload the page',
+    'save_mine_anyway' => 'Save mine anyway',
+    'see_newer_save' => 'See the newer one',
     'unpublish' => 'Unpublish',
     'uninstall_confirmed_extensions' => 'Uninstall confirmed extensions',
     'uninstall_extension' => 'Uninstall',
