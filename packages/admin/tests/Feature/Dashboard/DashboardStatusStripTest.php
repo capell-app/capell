@@ -96,7 +96,9 @@ function statusStripSnapshot(array $advisories, array $updates = []): void
 function statusStripHealth(int $failing, int $critical = 0, int $warnings = 0): void
 {
     $siteId = Site::query()->orderBy('name')->value('id');
-    Cache::put(HealthDashboardAlertContributor::checksCacheKey(is_numeric($siteId) ? (int) $siteId : null), ['failing' => $failing, 'warnings' => $warnings, 'critical' => $critical, 'total' => 6], 300);
+    $key = HealthDashboardAlertContributor::checksCacheKey(is_numeric($siteId) ? (int) $siteId : null);
+    Cache::forget($key);
+    Cache::flexible($key, [300, 3600], static fn (): array => ['failing' => $failing, 'warnings' => $warnings, 'critical' => $critical, 'total' => 6]);
 }
 
 it('leads an administrator dashboard with the status strip, and the KPI row once added', function (): void {

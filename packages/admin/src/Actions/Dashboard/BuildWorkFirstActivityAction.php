@@ -10,7 +10,6 @@ use Capell\Admin\Contracts\DashboardReports\ActivityTrailQueryProvider;
 use Capell\Admin\Data\Dashboard\DashboardActivityItemData;
 use Capell\Admin\Support\Activity\ActivityPageAccess;
 use Capell\Admin\Support\Dashboard\DashboardSiteEvaluator;
-use Capell\Core\Actions\GetEditPageResourceUrlAction;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Translation;
 use Capell\Core\Support\Permissions\SiteAccess;
@@ -46,6 +45,12 @@ final class BuildWorkFirstActivityAction
         return array_values(array_filter($items, static fn (DashboardActivityItemData $item, int $index): bool => $index < max(0, $limit) || in_array($item->key, $retainedKeys, true), ARRAY_FILTER_USE_BOTH));
     }
 
+    /** The half hour an activity key names, or null for a key of a contributor. */
+    private function periodOf(string $key): ?int
+    {
+        return preg_match('/^activity-(\d+)-[0-9a-f]{64}$/', $key, $matches) === 1 ? (int) $matches[1] : null;
+    }
+
     /**
      * @param  list<string>  $retainedKeys
      * @return list<DashboardActivityItemData>
@@ -79,9 +84,11 @@ final class BuildWorkFirstActivityAction
             ->latest('created_at')->latest('id');
         $items = [];
         $pages = [];
-        $missingKeys = array_flip(array_filter($retainedKeys, static fn (string $key): bool => str_starts_with($key, 'activity-')));
+        $retainedPeriods = array_filter(array_map($this->periodOf(...), $retainedKeys), is_int(...));
+        $readBackTo = $retainedPeriods === [] ? PHP_INT_MAX : min($retainedPeriods);
         $oldestPeriod = null;
-        foreach ($query->lazy(200) as $activity) {
+        // A handful of rows fills the list, and each brings its page along.
+        foreach ($query->lazy(50) as $activity) {
             if (! $activity instanceof Activity) {
                 continue;
             }
@@ -112,31 +119,32 @@ final class BuildWorkFirstActivityAction
 
             $period = intdiv($activity->created_at->getTimestamp(), 1800);
 
-            // Newest first: once enough is found, only changes in the same half hour can still add to it.
-            if ($period !== $oldestPeriod && $missingKeys === [] && count($items) >= max(0, $limit)) {
+            // Newest first: once enough is found, only changes in the same half hour can still add to it, and rows on
+            // the screen are no older than the half hour in their key, whether they are still there or not.
+            if ($period !== $oldestPeriod && $period < $readBackTo && count($items) >= max(0, $limit)) {
                 break;
             }
 
             $oldestPeriod = $period;
             $page->loadMissing('site');
             $key = $page->getKey() . ':' . $activity->causer_type . ':' . $activity->causer_id . ':' . $activity->event . ':' . $period;
-            unset($missingKeys['activity-' . hash('sha256', $key)]);
+            $itemKey = 'activity-' . $period . '-' . hash('sha256', $key);
             if (isset($items[$key])) {
                 $items[$key]->changes++;
 
                 continue;
             }
 
-            $pages['activity-' . hash('sha256', $key)] = $page;
+            $pages[$itemKey] = $page;
             $items[$key] = new DashboardActivityItemData(
-                key: 'activity-' . hash('sha256', $key),
+                key: $itemKey,
                 siteId: (int) $page->site_id,
                 siteName: $page->site->name,
                 title: $page->name,
                 actor: (string) ($activity->causer?->getAttribute('name') ?? __('capell-admin::work-first.former_teammate')),
                 event: (string) $activity->event,
                 occurredAt: CarbonImmutable::instance($activity->created_at)->toIso8601String(),
-                url: Gate::forUser($actor)->allows('update', $page) ? GetEditPageResourceUrlAction::run($page) : null,
+                url: Gate::forUser($actor)->allows('update', $page) ? '' : null, // Filled in below for the rows that are shown.
                 pageId: (int) $page->getKey(),
             );
         }

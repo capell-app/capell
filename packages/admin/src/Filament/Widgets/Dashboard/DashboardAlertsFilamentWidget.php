@@ -10,6 +10,7 @@ use Capell\Admin\Data\Dashboard\DashboardAlertData;
 use Capell\Admin\Filament\Concerns\GatedByRoleAndSettings;
 use Capell\Admin\Filament\Concerns\HasDashboardSkeleton;
 use Capell\Admin\Settings\AdminSettings;
+use Capell\Admin\Support\Dashboard\Alerts\HealthDashboardAlertContributor;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 use Livewire\Attributes\Computed;
@@ -37,6 +38,12 @@ final class DashboardAlertsFilamentWidget extends StatsOverviewWidget implements
     public static function canView(): bool
     {
         return self::canViewCheck();
+    }
+
+    /** The health checks start other programs and take seconds, so a dashboard without a kept result fetches this strip by itself. */
+    public static function loadsAlone(): bool
+    {
+        return self::canView() && ! resolve(HealthDashboardAlertContributor::class)->hasKeptChecks(auth()->user());
     }
 
     /** @return list<DashboardAlertData> */
