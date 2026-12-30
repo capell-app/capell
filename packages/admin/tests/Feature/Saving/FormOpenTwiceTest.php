@@ -295,6 +295,18 @@ it('does not save the same password again with the next change', function (): vo
         ->and(Hash::check('Their-new-password-1', $user->getAuthPassword()))->toBeTrue();
 });
 
+it('saves another change after a person changed their own password', function (): void {
+    $me = test()->authenticatedUser();
+    $me->forceFill(['password' => Hash::make('Old-password-1')])->save();
+    $form = Livewire::test(EditUser::class, ['record' => $me->getRouteKey()]);
+
+    typeAndSave($form, ['current_password' => 'Old-password-1', 'password' => 'My-new-password-1', 'password_confirmation' => 'My-new-password-1'])->assertHasNoErrors();
+    typeAndSave($form, ['name' => 'Another name'])->assertHasNoErrors();
+
+    expect($me->refresh()->name)->toBe('Another name')
+        ->and(Hash::check('My-new-password-1', $me->getAuthPassword()))->toBeTrue();
+});
+
 it('holds the record of a role or a person until its save is stored', function (string $form): void {
     // The panel's own setting is off, and a lock outside a transaction is gone at once.
     $levels = [];

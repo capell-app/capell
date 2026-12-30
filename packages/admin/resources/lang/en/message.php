@@ -324,7 +324,7 @@ return [
     'content_lock_read_only' => 'Another editor is editing this page. Take over to make changes here.',
     'content_lock_permission' => 'Your editing permission is unavailable. Editing remains paused while Capell retries the content lock.',
     'content_lock_unavailable' => 'You are offline. Your text is kept here. We will reconnect.',
-    'content_lock_signed_out' => 'You are no longer signed in here, so changes can no longer be saved. Copy what you still need, then reload the page to sign in again.',
+    'content_lock_signed_out' => 'You are no longer signed in here, so changes can no longer be saved. Sign in again in another tab and this page carries on, or copy your text and reload the page.',
     'content_lock_page_gone' => 'This page has been deleted, so changes here can no longer be saved. Your text is still on this page: copy it before you leave.',
     'content_lock_outdated' => 'This page did not load fully. Reload it to carry on editing.',
     'content_lock_not_saved' => 'Not saved: :name is editing now',
