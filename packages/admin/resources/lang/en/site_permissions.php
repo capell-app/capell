@@ -27,6 +27,7 @@ return [
     'nothing_given' => 'Nothing changed',
     'roles_held_already' => ':name already had these roles on these sites.',
     'own_role_added' => 'You cannot give yourself a role. Ask somebody who looks after every site.',
+    'every_site_only' => 'Counts only for somebody who looks after every site and has this permission on each of them, because it changes all sites.',
     'access_refused' => 'Site access was not changed',
     'no_site_yet_description' => ':name has a role but no site, so they see no pages when they sign in. Choose the sites they can work on.',
     'none' => 'No changes.',

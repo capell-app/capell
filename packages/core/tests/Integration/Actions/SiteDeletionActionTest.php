@@ -19,6 +19,7 @@ use Capell\Core\Models\SiteDomain;
 use Capell\Core\Models\Translation;
 use Capell\Core\Support\Media\MediaRestoredWithOwner;
 use Capell\Tests\Fixtures\Models\User;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Validation\ValidationException;
 
@@ -136,6 +137,24 @@ it('restores only records deleted by the site deletion batch', function (): void
     );
 });
 
+it('deletes and brings back a site that holds one address several times for the same page', function (): void {
+    $site = Site::factory()->withTranslations()->create();
+    $page = Page::factory()->site($site)->withTranslations()->create();
+    $own = $page->pageUrls()->whereNull('type')->firstOrFail();
+    $alias = ['site_id' => $site->getKey(), 'language_id' => $own->language_id, 'pageable_type' => $own->pageable_type, 'pageable_id' => $own->pageable_id, 'url' => '/sitemap-xml', 'type' => 'alias', 'status' => true];
+    // Written past the model, as earlier versions did: the table itself takes them.
+    PageUrl::query()->insert([$alias, $alias, $alias, [...$alias, 'url' => $own->url, 'type' => 'redirect']]);
+    $first = PageUrl::query()->where('url', '/sitemap-xml')->orderBy('id')->firstOrFail();
+
+    $this->freezeSecond();
+
+    expect(DeleteSiteAction::run($site))->toBeTrue()
+        ->and(PageUrl::query()->whereBelongsTo($site)->count())->toBe(0)
+        ->and(RestoreSiteAction::run(Site::withTrashed()->findOrFail($site->getKey())))->toBeTrue()
+        ->and(PageUrl::query()->where('url', '/sitemap-xml')->pluck('id')->all())->toBe([$first->getKey()])
+        ->and(PageUrl::query()->where('url', $own->url)->whereBelongsTo($site)->pluck('id')->all())->toBe([$own->getKey()]);
+});
+
 it('brings back the logo and layout photos that went to the trash while the site was in the bin', function (): void {
     $site = Site::factory()->withTranslations()->create();
     $layout = Layout::factory()->createOne(['site_id' => $site->getKey()]);
@@ -152,6 +171,25 @@ it('brings back the logo and layout photos that went to the trash while the site
         ->and($removedBefore->refresh()->trashed())->toBeTrue()
         ->and($libraryFile->refresh()->trashed())->toBeTrue()
         ->and(resolve(MediaRestoredWithOwner::class)->take())->toBe(3);
+});
+
+it('counts no photos for a restore that is undone', function (): void {
+    $layout = Layout::factory()->createOne();
+    $photo = Media::factory()->model($layout)->create();
+    $layout->delete();
+    $photo->delete();
+
+    try {
+        DB::transaction(static function () use ($layout): void {
+            DB::transaction(static fn () => $layout->restore());
+
+            throw new RuntimeException('Undone');
+        });
+    } catch (RuntimeException) {
+    }
+
+    expect($photo->refresh()->trashed())->toBeTrue()
+        ->and(resolve(MediaRestoredWithOwner::class)->take())->toBe(0);
 });
 
 it('cleans site-owned records on force delete', function (): void {

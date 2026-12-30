@@ -99,7 +99,8 @@ it('requires bulk restore and force delete permissions for sites and layouts', f
 it('authorises each record in a mixed bulk selection', function (string $subject, string $component, string $ability): void {
     config(['permission.teams' => false, 'auth.providers.users.model' => User::class]);
     resolve(PermissionRegistrar::class)->teams = false;
-    $site = Site::factory()->createOne();
+    // The default site is kept while there are others, whatever the person may do.
+    $site = Site::factory()->createOne(['default' => false]);
     $allowed = $subject === 'Site' ? $site : Layout::factory()->site($site)->createOne();
     $denied = $subject === 'Site' ? Site::factory()->createOne() : Layout::factory()->site($site)->createOne();
     if ($ability === 'restore') {

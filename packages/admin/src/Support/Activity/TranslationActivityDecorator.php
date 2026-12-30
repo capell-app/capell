@@ -38,7 +38,7 @@ final class TranslationActivityDecorator implements ActivityDecorator
 
     private function summary(Activity $activity, Translation $translation): string
     {
-        $language = $translation->language->name;
+        $language = $translation->language?->name;
         $description = filled($activity->description) ? $activity->description : __('capell-admin::activity.translation_updated');
 
         return filled($language)

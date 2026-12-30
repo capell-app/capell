@@ -6,8 +6,11 @@ namespace Capell\Admin\Filament\Components\Forms;
 
 use Override;
 
+/** Without an icon only a link to add one stands in the form; the box appears once there is something in it. */
 class IconPicker extends \Guava\IconPicker\Forms\Components\IconPicker
 {
+    protected string $view = 'capell-admin::components.forms.icon-picker';
+
     #[Override]
     protected function setUp(): void
     {
@@ -19,5 +22,6 @@ class IconPicker extends \Guava\IconPicker\Forms\Components\IconPicker
         $this->rules = [];
 
         $this->label(__('capell-admin::form.icon'));
+        $this->closeOnSelect();
     }
 }

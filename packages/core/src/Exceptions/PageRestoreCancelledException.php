@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace Capell\Core\Exceptions;
 
+use Capell\Core\Contracts\TellsPeopleWhy;
 use RuntimeException;
 
 /** Roll back the complete cascade when a model restoring listener refuses a member. */
-final class PageRestoreCancelledException extends RuntimeException
+final class PageRestoreCancelledException extends RuntimeException implements TellsPeopleWhy
 {
     public static function membersNotRestorable(): self
     {
@@ -22,5 +23,10 @@ final class PageRestoreCancelledException extends RuntimeException
     public static function membersChanged(): self
     {
         return new self('The page restore was cancelled because the pages to restore changed while it was running. Review the deleted pages and try again.');
+    }
+
+    public function whyForPeople(): string
+    {
+        return (string) __('capell::message.restore_cancelled');
     }
 }

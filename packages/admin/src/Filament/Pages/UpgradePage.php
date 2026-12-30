@@ -14,6 +14,7 @@ use Capell\Admin\Data\Upgrade\UpgradeNoticeData;
 use Capell\Admin\Enums\CapellPermission;
 use Capell\Admin\Enums\NavigationGroupEnum;
 use Capell\Admin\Filament\Concerns\HasCapellPageShield;
+use Capell\Admin\Support\Notifications\FailureReason;
 use Capell\Admin\Support\Permissions\CapellAbility;
 use Capell\Admin\Support\Upgrade\ComposerUpdateCommand;
 use Capell\Admin\Support\Upgrade\UpgradePageHook;
@@ -334,7 +335,7 @@ class UpgradePage extends Page
             Notification::make('update-check-failed')
                 ->danger()
                 ->title(__('capell-admin::message.update_check_failed'))
-                ->body($throwable->getMessage())
+                ->body(FailureReason::of($throwable)->toHtml())
                 ->send();
 
             return null;
@@ -385,7 +386,7 @@ class UpgradePage extends Page
             Notification::make('update-notice-dismiss-failed')
                 ->danger()
                 ->title(__('capell-admin::message.update_notice_dismiss_failed'))
-                ->body($throwable->getMessage())
+                ->body(FailureReason::of($throwable)->toHtml())
                 ->send();
 
             return null;

@@ -28,14 +28,8 @@ final class CapellAbility
 
     public static function allowsFor(mixed $user, string $permission): bool
     {
-        if (! InstallMode::isEmbedded()) {
-            return match (true) {
-                is_object($user) && method_exists($user, 'can') => $user->can($permission) === true,
-                default => $user instanceof Authenticatable && Gate::forUser($user)->allows($permission),
-            };
-        }
-
-        return $user instanceof Authenticatable && resolve(UserAccess::class)->hasPermission($user, $permission);
+        return self::holds($user, $permission)
+            && (! InstallationRights::includes($permission) || InstallationRights::countFor($user, $permission));
     }
 
     /** Whether the person holds the permission on this site, whichever site they are working on. */
@@ -68,5 +62,18 @@ final class CapellAbility
             static fn (): bool => $access->hasPermission($user, $permission),
             $user instanceof Model ? $user : null,
         );
+    }
+
+    /** Whether the person holds the permission where they work, also one that counts only on every site. */
+    public static function holds(mixed $user, string $permission): bool
+    {
+        if (! InstallMode::isEmbedded()) {
+            return match (true) {
+                is_object($user) && method_exists($user, 'can') => $user->can($permission) === true,
+                default => $user instanceof Authenticatable && Gate::forUser($user)->allows($permission),
+            };
+        }
+
+        return $user instanceof Authenticatable && resolve(UserAccess::class)->hasPermission($user, $permission);
     }
 }

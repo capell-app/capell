@@ -10,6 +10,7 @@ use Capell\Admin\Actions\Extensions\PrepareInstalledExtensionReloadAction;
 use Capell\Admin\Actions\Extensions\PutExtensionFilesInPlaceForOwnerAction;
 use Capell\Admin\Filament\Concerns\HasCapellPageShield;
 use Capell\Admin\Filament\Pages\ExtensionsPage;
+use Capell\Admin\Support\Notifications\FailureReason;
 use Capell\Admin\Support\Permissions\CapellAbility;
 use Capell\Core\Actions\Extensions\InstallAndSetUpExtensionAction;
 use Capell\Core\Actions\Permissions\SyncAdminPermissionsAfterExtensionInstallAction;
@@ -448,6 +449,11 @@ final class MarketplaceExtensionDetailPage extends Page
 
     public function canSubmitFeedback(): bool
     {
+        // It goes out in the name of the connected account.
+        if (! ExtensionsPage::canManageExtensions()) {
+            return false;
+        }
+
         if ($this->canComment()) {
             return true;
         }
@@ -471,6 +477,8 @@ final class MarketplaceExtensionDetailPage extends Page
 
     public function submitFeedback(): void
     {
+        abort_unless(ExtensionsPage::canManageExtensions(), 403);
+
         $feedbackComment = $this->canComment() ? $this->blankStringToNull($this->feedbackComment) : null;
         $feedbackTip = $this->canComment() ? $this->blankStringToNull($this->feedbackTip) : null;
 
@@ -662,12 +670,10 @@ final class MarketplaceExtensionDetailPage extends Page
             $sync = SyncAdminPermissionsAfterExtensionInstallAction::run($added);
             PrepareInstalledExtensionReloadAction::run();
         } catch (Throwable $throwable) {
-            report($throwable);
-
             Notification::make('marketplace-finish-install-failed')
                 ->danger()
                 ->title((string) __('capell-marketplace::marketplace.detail.finish_install_failed', ['name' => $name]))
-                ->body($throwable->getMessage())
+                ->body(FailureReason::of($throwable)->toHtml())
                 ->send();
 
             return;

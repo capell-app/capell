@@ -9,6 +9,7 @@ use Capell\Admin\Contracts\Activity\ActivityChangeSetBuilder;
 use Capell\Admin\Data\Activity\ActivityChangedFieldData;
 use Capell\Admin\Data\Activity\ActivityChangedResourceData;
 use Capell\Admin\Data\Activity\ActivityChangeSetData;
+use Capell\Admin\Data\Activity\ActivityPresentationData;
 use Capell\Admin\Data\Activity\ActivityResourceLinkData;
 use Capell\Core\Support\Activity\ActivityLogCompat;
 use Illuminate\Database\Eloquent\Model;
@@ -28,7 +29,17 @@ final class DefaultActivityChangeSetBuilder implements ActivityChangeSetBuilder
 
     public function build(Activity $activity): ActivityChangeSetData
     {
-        $presentation = DescribeActivityAction::run($activity);
+        return $this->from($activity, DescribeActivityAction::run($activity));
+    }
+
+    /** For a list that was read through SiteAccess: asking again for every line takes two more queries each. */
+    public function buildScoped(Activity $activity): ActivityChangeSetData
+    {
+        return $this->from($activity, DescribeActivityAction::run($activity, isScoped: true));
+    }
+
+    private function from(Activity $activity, ActivityPresentationData $presentation): ActivityChangeSetData
+    {
         $oldValues = ActivityLogCompat::attributeValues($activity, 'old');
         $newValues = ActivityLogCompat::attributeValues($activity, 'attributes');
         $fieldPaths = array_values(array_unique(array_merge(array_keys($oldValues), array_keys($newValues))));

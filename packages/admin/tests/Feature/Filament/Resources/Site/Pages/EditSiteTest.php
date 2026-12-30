@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
+use Capell\Admin\Contracts\Extenders\SiteSchemaExtender;
 use Capell\Admin\Filament\Actions\Page\ReplicateSiteAction;
 use Capell\Admin\Filament\Resources\Sites\Pages\EditSite;
+use Capell\Admin\Support\Schemas\AbstractSiteSchemaExtender;
 use Capell\Admin\Tests\Feature\Filament\Resources\Site\Pages\Fixtures\ApiTranslatorContract;
 use Capell\Core\Enums\PackageRole;
 use Capell\Core\Facades\CapellCore;
@@ -18,6 +20,10 @@ use Capell\Core\Models\Translation;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\Testing\TestAction;
+use Filament\Forms\Components\TextInput;
+use Filament\Schemas\Components\Tabs\Tab;
+use Filament\Schemas\Schema;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
@@ -41,15 +47,58 @@ it('can retrieve data', function (): void {
         'record' => $site->getRouteKey(),
     ])
         ->assertSuccessful()
-        ->assertSee(__('capell-admin::generic.site_content_description'))
-        ->assertSee(__('capell-admin::generic.related_sites_description'))
-        ->assertSee(__('capell-admin::generic.site_contact_description'))
-        ->assertSee(__('capell-admin::generic.site_brand_description'))
-        ->assertSee(__('capell-admin::generic.site_media_description'))
         ->assertSchemaStateSet([
             'name' => $site->name,
             'language_id' => $site->language_id,
         ]);
+});
+
+it('shows the tab an extension adds, and saves it with the rest', function (): void {
+    app()->bind('tests.site-tab', fn (): AbstractSiteSchemaExtender => new class extends AbstractSiteSchemaExtender
+    {
+        #[Override]
+        public function extendTabs(Schema $schema, array $tabs): array
+        {
+            return [...$tabs, Tab::make('Opening times')->statePath('meta')->schema([TextInput::make('opening')])];
+        }
+    });
+    app()->tag('tests.site-tab', SiteSchemaExtender::TAG);
+
+    $site = Site::factory()->createOne(['meta' => ['phone' => '123']]);
+
+    Livewire::test(EditSite::class, ['record' => $site->getRouteKey()])
+        ->assertSee('Opening times')
+        ->fillForm(['meta.opening' => 'Nine to five'])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect($site->refresh()->meta)->toMatchArray(['opening' => 'Nine to five', 'phone' => '123']);
+});
+
+it('leaves the values of a tab that has a place of its own to its extension, and saves the site', function (): void {
+    app()->bind('tests.site-tab', fn (): AbstractSiteSchemaExtender => new class extends AbstractSiteSchemaExtender
+    {
+        #[Override]
+        public function extendTabs(Schema $schema, array $tabs): array
+        {
+            return [...$tabs, Tab::make('Opening times')->statePath('opening_times')->schema([TextInput::make('monday')])];
+        }
+    });
+    app()->tag('tests.site-tab', SiteSchemaExtender::TAG);
+
+    $site = Site::factory()->createOne();
+    Model::preventSilentlyDiscardingAttributes();
+
+    try {
+        Livewire::test(EditSite::class, ['record' => $site->getRouteKey()])
+            ->fillForm(['name' => 'Saved all the same', 'opening_times.monday' => 'Nine to five'])
+            ->call('save')
+            ->assertHasNoFormErrors();
+    } finally {
+        Model::preventSilentlyDiscardingAttributes(false);
+    }
+
+    expect($site->refresh()->name)->toBe('Saved all the same');
 });
 
 it('can save', function (): void {
@@ -220,7 +269,8 @@ it('can edit database-backed site fields from the admin form', function (): void
         ->theme_id->toBe($newTheme->getKey())
         ->language_id->toBe($newLanguage->getKey())
         ->order->toBe(8)
-        ->default->toBeFalse()
+        // The default moves to another site; it is not switched off here.
+        ->default->toBeTrue()
         ->status->toBeFalse()
         ->meta->toMatchArray([
             'business_name' => 'Example Site Studio',
@@ -262,6 +312,15 @@ it('can save with the default language marked as a required translation', functi
     expect($site->refresh()->admin)
         ->toHaveKey('require_translations', [$language->code]);
 });
+
+it('keeps the logo in the emails of a site that never chose, when something else is saved', function (?bool $chosen, bool $isShown): void {
+    // Bug caught: a missing choice counts as on, but the form showed it as off and saved that.
+    $site = Site::factory()->withTranslations()->create(['meta' => $chosen === null ? ['phone' => '0123'] : ['mail' => ['use_site_logo' => $chosen]]]);
+
+    Livewire::test(EditSite::class, ['record' => $site->getRouteKey()])->call('save')->assertHasNoFormErrors();
+
+    expect(data_get($site->refresh()->meta, 'mail.use_site_logo', true))->toBe($isShown);
+})->with(['never chosen' => [null, true], 'off' => [false, false], 'on' => [true, true]]);
 
 it('validates edit site', function (): void {
     $site = Site::factory()->createOne();

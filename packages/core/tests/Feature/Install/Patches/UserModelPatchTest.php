@@ -47,6 +47,19 @@ function conventionalUserForPatchTest(string $declaration): string
     return '<?php declare(strict_types=1); namespace App\\Models; use Illuminate\\Foundation\\Auth\\User as Authenticatable; ' . $declaration;
 }
 
+it('keeps an application that has not downloaded the admin package yet able to load its User model', function (string $admin, string $outcome): void {
+    writeSetupUserModelForPatchTest(conventionalUserForPatchTest('class User extends Authenticatable {}'));
+    $root = dirname(__DIR__, 6);
+
+    $process = new Process([PHP_BINARY, $root . '/packages/core/tests/Feature/Install/Fixtures/prepare-application.php', $root . '/vendor/autoload.php', base_path(), $admin]);
+    $process->run();
+
+    expect([$process->getExitCode(), $process->getOutput()])->toBe([0, $outcome], $process->getErrorOutput());
+})->with([
+    'before the download' => ['missing', 'unchanged'],
+    'after the download' => ['downloaded', 'ready for admin'],
+]);
+
 it('patches only conventional users without activity logging and executes the result', function (string $declaration): void {
     $path = writeSetupUserModelForPatchTest(conventionalUserForPatchTest($declaration));
     $patch = new UserModelPatch;

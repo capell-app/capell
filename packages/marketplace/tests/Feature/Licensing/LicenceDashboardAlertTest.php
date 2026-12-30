@@ -32,7 +32,7 @@ function actingAsUpgradeViewer(): void
 function storeLicenceAnswer(SiteLicenceState $state): void
 {
     Cache::forever(CheckSiteLicenceAction::CACHE_KEY, ['state' => $state->value, 'unlicensed_packages' => [], 'sites_used' => null, 'site_limit' => null, 'checked_at' => now()->toIso8601String()]);
-    Cache::put(HealthDashboardAlertContributor::checksCacheKey(null), ['failing' => 0, 'warnings' => 0, 'critical' => 0, 'total' => 1], 300);
+    Cache::flexible(HealthDashboardAlertContributor::checksCacheKey(null), [300, 3600], static fn (): array => ['failing' => 0, 'warnings' => 0, 'critical' => 0, 'total' => 1]);
 }
 
 it('turns the Updates and security card red when the licence has expired', function (): void {

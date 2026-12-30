@@ -10,6 +10,7 @@ use Capell\Marketplace\Filament\Pages\MarketplaceExtensionDetailPage;
 use Capell\Marketplace\Filament\Support\MarketplaceCatalogueTable;
 use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Spatie\Permission\Models\Permission;
@@ -61,6 +62,38 @@ it('refuses licence activation to a view-only user before validating or acquirin
 
     Http::assertNothingSent();
     Queue::assertNothingPushed();
+});
+
+it('sends a rating or comment only for somebody who may manage extensions', function (): void {
+    config(['capell-marketplace.marketplace.base_url' => 'https://marketplace.test/api']);
+    Http::fake([
+        'https://marketplace.test/api/extensions/package' => Http::response([
+            'data' => [
+                'slug' => 'package',
+                'composer_name' => 'vendor/package',
+                'licence' => ['licence_status' => 'active', 'can_rate' => true, 'can_comment' => true],
+            ],
+        ]),
+    ]);
+    $page = new MarketplaceExtensionDetailPage;
+    $page->extensionSlug = 'package';
+    $page->feedbackRating = 5;
+
+    expect($page->canRate())->toBeTrue()
+        ->and($page->canSubmitFeedback())->toBeFalse();
+
+    try {
+        $page->submitFeedback();
+        test()->fail('View access must not send a rating.');
+    } catch (HttpException $httpException) {
+        expect($httpException->getStatusCode())->toBe(403);
+    }
+
+    Http::assertNotSent(static fn (Request $request): bool => str_ends_with($request->url(), '/feedback'));
+
+    test()->authenticatedUser()->givePermissionTo(Permission::findOrCreate(ExtensionsPage::MANAGE_PERMISSION, 'web'));
+
+    expect($page->canSubmitFeedback())->toBeTrue();
 });
 
 it('refuses every install entry point to a view-only user before any remote or queue operation', function (string $entry): void {

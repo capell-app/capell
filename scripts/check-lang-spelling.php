@@ -178,7 +178,8 @@ function isTitleCaseLabel(string $value): bool
     }
 
     array_shift($words);
-    $properNouns = ['Capell', 'Marketplace', 'Laravel', 'Filament', 'Livewire', 'Vite', 'Studio', 'Publishing', 'Slack'];
+    // "Blueprint" names the record in the titles of its form: "Edit Site Blueprint".
+    $properNouns = ['Blueprint', 'Capell', 'Marketplace', 'Laravel', 'Filament', 'Livewire', 'Vite', 'Studio', 'Publishing', 'Slack'];
     $significant = array_filter($words, static fn (string $word): bool => strlen($word) > 3 && ! in_array($word, $properNouns, true) && preg_match('/^[A-Za-z]+$/', $word) === 1 && $word !== strtoupper($word));
 
     if ($significant === []) {

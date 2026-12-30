@@ -7,28 +7,20 @@ namespace Capell\Admin\Actions\Pages;
 use Capell\Admin\Contracts\Pages\PageEditorProvider;
 use Capell\Admin\Contracts\Pages\PageWordsEditor;
 use Capell\Admin\Data\Pages\OfferedPageEditorData;
-use Capell\Admin\Enums\PageOpeningChoice;
-use Capell\Admin\Support\Pages\NarrowScreen;
-use Capell\Admin\Support\Pages\PageOpeningPreference;
 use Capell\Core\Actions\GetEditPageResourceUrlAction;
 use Capell\Core\Actions\GetResourceFromBlueprintAction;
 use Capell\Core\Enums\PageEditingMode;
 use Capell\Core\Models\Page;
-use Filament\Facades\Filament;
 use Illuminate\Database\Eloquent\Collection;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 
 /**
- * Where a click on a page takes the signed-in person: the one place that decides it. A page whose
- * words a package's editor holds opens in that editor when the person may use it. Everything else
- * opens in the page form: a plain text page, a page in the bin, a page with a screen of its own,
- * such as an article, and any page on a window as narrow as a phone. Somebody who chose one of the two
- * for every page gets that one, wherever the editor is offered; see {@see PageOpeningPreference}.
+ * The editor of its own that a package offers for a page, such as a visual one. It is an extra way in: a click on a page
+ * always opens the page form. A page in the bin and a page with a screen of its own, such as an article, have none.
  *
- * Call it only for a page the person may edit. A link that is about the form itself, such as one
- * that opens a page's history, keeps using GetEditPageResourceUrlAction.
+ * Call it only for a page the person may edit.
  */
 final class ResolvePageEditorProviderAction
 {
@@ -41,19 +33,15 @@ final class ResolvePageEditorProviderAction
         $offer = $this->offer($page);
 
         return [
-            'url' => $offer instanceof OfferedPageEditorData && ! NarrowScreen::isCurrent() && $this->opensInEditor($offer->provider, $page)
-                ? $offer->url
-                : GetEditPageResourceUrlAction::run($page),
+            'url' => GetEditPageResourceUrlAction::run($page),
             'edited' => $offer instanceof OfferedPageEditorData && $offer->provider->editedByPerson($page),
         ];
     }
 
-    /** A page just made still needs its details, so it opens in the page form unless the person chose the editor for every page. */
-    public function urlAfterCreating(Page $page): ?string
+    /** The address of a package's editor for this page, or null where none is offered to this person. */
+    public function editorUrl(Page $page): ?string
     {
-        return $this->choice() === PageOpeningChoice::Editor
-            ? $this->handle($page)['url']
-            : GetEditPageResourceUrlAction::run($page);
+        return $this->offer($page)?->url;
     }
 
     /**
@@ -124,28 +112,6 @@ final class ResolvePageEditorProviderAction
         $this->prepare([$page]);
 
         return $this->isListedUnderPages($page);
-    }
-
-    private function opensInEditor(PageEditorProvider $provider, Page $page): bool
-    {
-        return match ($this->choice()) {
-            PageOpeningChoice::Editor => true,
-            PageOpeningChoice::Form => false,
-            null => $this->opensFirst($provider, $page),
-        };
-    }
-
-    private function choice(): ?PageOpeningChoice
-    {
-        return resolve(PageOpeningPreference::class)->of(Filament::auth()->user());
-    }
-
-    /** An editor that cannot say where the words are opens first for the home page only, as it did before it could be asked. */
-    private function opensFirst(PageEditorProvider $provider, Page $page): bool
-    {
-        return $provider instanceof PageWordsEditor
-            ? $provider->holdsWordsOf($page)
-            : $page->blueprint?->key === 'home';
     }
 
     /** Articles, events and other pages with a resource of their own keep that resource's screen. */

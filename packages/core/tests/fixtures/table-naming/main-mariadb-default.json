@@ -1,6 +1,7 @@
 {
     "activity_buckets": {
         "indexes": [
+            "activity_buckets_bucket_started_at_lookup",
             "activity_buckets_identity_unique",
             "activity_buckets_site_language_time_index",
             "activity_buckets_subject_time_index",
@@ -20,6 +21,7 @@
             "activity_source_days_day_index",
             "activity_source_days_identity_unique",
             "activity_source_days_site_day_index",
+            "activity_source_days_source_key_lookup",
             "primary"
         ],
         "foreign_keys": [
@@ -98,6 +100,7 @@
         "indexes": [
             "block_templates_enabled_index",
             "block_templates_key_unique",
+            "block_templates_name_lookup",
             "primary"
         ],
         "foreign_keys": []
@@ -151,6 +154,9 @@
             "blueprints_component_item_index",
             "blueprints_created_by_foreign",
             "blueprints_deleted_by_foreign",
+            "blueprints_group_lookup",
+            "blueprints_key_lookup",
+            "blueprints_name_lookup",
             "blueprints_order_index",
             "blueprints_type_default_index",
             "blueprints_type_key_unique",
@@ -188,6 +194,7 @@
     },
     "capell_admin_notification_role_defaults": {
         "indexes": [
+            "capell_admin_notification_role_defaults_group_key_lookup",
             "capell_admin_notification_role_defaults_unique",
             "primary"
         ],
@@ -320,6 +327,7 @@
     },
     "capell_security_remediation_approvals": {
         "indexes": [
+            "capell_security_remediation_approvals_superseded_at_lookup",
             "capell_security_remediation_approvals_weakness_id_unique",
             "primary"
         ],
@@ -328,6 +336,8 @@
     "capell_security_remediation_runs": {
         "indexes": [
             "capell_security_remediation_runs_finding_id_foreign",
+            "capell_security_remediation_runs_outcome_lookup",
+            "capell_security_remediation_runs_started_at_lookup",
             "capell_security_remediation_runs_weakness_id_index",
             "primary"
         ],
@@ -356,6 +366,7 @@
     "capell_slow_page_days": {
         "indexes": [
             "capell_slow_page_days_day_index",
+            "capell_slow_page_days_reported_at_lookup",
             "capell_slow_page_days_subject_day_unique",
             "primary"
         ],
@@ -466,6 +477,7 @@
     },
     "editor_scratch_drafts": {
         "indexes": [
+            "editor_scratch_drafts_expires_at_lookup",
             "editor_scratch_drafts_identity_unique",
             "editor_scratch_drafts_record_index",
             "editor_scratch_drafts_site_id_foreign",
@@ -495,6 +507,8 @@
             "languages_default_order_name_index",
             "languages_deleted_by_foreign",
             "languages_fallback_language_id_foreign",
+            "languages_locale_lookup",
+            "languages_name_lookup",
             "languages_one_default_unique",
             "languages_order_index",
             "languages_status_index",
@@ -569,7 +583,9 @@
             "layouts_created_by_foreign",
             "layouts_default_index",
             "layouts_deleted_by_foreign",
+            "layouts_group_lookup",
             "layouts_key_deleted_at_unique",
+            "layouts_name_lookup",
             "layouts_order_index",
             "layouts_site_id_foreign",
             "layouts_status_index",
@@ -613,6 +629,7 @@
     "metric_collection_runs": {
         "indexes": [
             "metric_collection_runs_collector_day_idx",
+            "metric_collection_runs_owner_package_collector_key_day_lookup",
             "metric_collection_runs_status_started_idx",
             "primary"
         ],
@@ -621,6 +638,7 @@
     "metric_daily_rollups": {
         "indexes": [
             "metric_daily_rollups_identity_unique",
+            "metric_daily_rollups_owner_package_collector_key_day_lookup",
             "metric_daily_rollups_run_metric_idx",
             "metric_daily_rollups_site_day_idx",
             "metric_daily_rollups_site_id_foreign",
@@ -833,6 +851,7 @@
     },
     "page_urls": {
         "indexes": [
+            "page_urls_created_at_lookup",
             "page_urls_created_by_foreign",
             "page_urls_deleted_by_foreign",
             "page_urls_language_id_foreign",
@@ -899,14 +918,17 @@
             "pages__lft__rgt_index",
             "pages__rgt_index",
             "pages_blueprint_id_foreign",
+            "pages_created_at_lookup",
             "pages_created_by_foreign",
             "pages_deleted_by_foreign",
             "pages_layout_id_foreign",
+            "pages_name_lookup",
             "pages_parent_id__lft_index",
             "pages_site_id_blueprint_id_index",
             "pages_site_id_order_index",
             "pages_site_id_visible_from_index",
             "pages_site_id_visible_until_index",
+            "pages_updated_at_lookup",
             "pages_updated_by_foreign",
             "pages_uuid_index",
             "pages_visible_from_index",
@@ -976,7 +998,11 @@
         "foreign_keys": []
     },
     "public_read_owed_withdrawals": {
-        "indexes": ["primary", "public_read_owed_withdrawals_unique"],
+        "indexes": [
+            "primary",
+            "public_read_owed_withdrawals_step_created_at_lookup",
+            "public_read_owed_withdrawals_unique"
+        ],
         "foreign_keys": []
     },
     "public_read_projection_watermarks": {
@@ -1100,6 +1126,7 @@
             "sites_default_index",
             "sites_deleted_by_foreign",
             "sites_language_id_foreign",
+            "sites_name_lookup",
             "sites_order_index",
             "sites_status_index",
             "sites_theme_id_foreign",
@@ -1247,6 +1274,7 @@
             "themes_default_index",
             "themes_deleted_by_foreign",
             "themes_key_deleted_at_unique",
+            "themes_name_lookup",
             "themes_order_index",
             "themes_status_index",
             "themes_updated_by_foreign"

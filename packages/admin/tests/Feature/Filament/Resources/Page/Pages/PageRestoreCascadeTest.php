@@ -124,13 +124,11 @@ it('counts overlapping bulk restore selections as successes while retaining casc
     if ($includeRefused) {
         expect($refused->fresh()->trashed())->toBeTrue()
             ->and($restrictedChild->fresh()->trashed())->toBeTrue();
-        $component->assertNotified(Notification::make()->warning()->persistent()
-            ->title(trans_choice(
-                'filament-actions::restore.multiple.notifications.restored_partial.title',
-                2,
-                ['count' => 2, 'total' => 3],
-            ))
-            ->body('<p>' . __('capell-admin::message.restore_cascade_failed_selection') . '</p>'));
+        $notification = expectPresent(FilamentNotificationSnapshots::pull()->last());
+        $body = html_entity_decode(strip_tags((string) $notification->getBody()));
+        expect($notification->getTitle())->toBe(__('capell-admin::outcome.restored.some', ['count' => 2, 'total' => 3]))
+            ->and($body)->toContain($parent->name, $child->name)
+            ->toContain(__('capell-admin::outcome.restored.left', ['names' => sprintf('“%s”', $refused->name)]) . ' ' . __('capell::message.restore_cancelled'));
     } else {
         $component->assertNotified(Notification::make()->success()->title(__('filament-actions::restore.multiple.notifications.restored.title')));
     }

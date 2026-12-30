@@ -11,6 +11,7 @@ use Capell\Admin\Filament\Pages\Extensions\Tables\ExtensionRecord;
 use Capell\Admin\Filament\Pages\ExtensionsPage;
 use Capell\Admin\Support\Extensions\ExtensionDataDeletionReport;
 use Capell\Admin\Support\Extensions\ExtensionRemovalRouter;
+use Capell\Admin\Support\Notifications\FailureReason;
 use Capell\Core\Actions\DeleteExtensionDataAction;
 use Capell\Core\Actions\RemovePackageAction;
 use Capell\Core\Data\PackageData;
@@ -93,7 +94,7 @@ final class DeleteExtensionAction
                     try {
                         DeleteExtensionDataAction::run($package, $dataReport->recorderFor($package->name));
                     } catch (Throwable $throwable) {
-                        self::sendRemovalFailedNotification($package, $dataReport->before($throwable->getMessage()), $record);
+                        self::sendRemovalFailedNotification($package, $dataReport->before(FailureReason::of($throwable)->sentence), $record);
 
                         return;
                     }
@@ -105,7 +106,7 @@ final class DeleteExtensionAction
                     // web-triggered install is.
                     RemovePackageAction::run($package->name, requiresServerSideTooling: true);
                 } catch (Throwable $throwable) {
-                    self::sendRemovalFailedNotification($package, $dataReport->before($throwable->getMessage()), $record);
+                    self::sendRemovalFailedNotification($package, $dataReport->before(FailureReason::of($throwable)->sentence), $record);
 
                     return;
                 }

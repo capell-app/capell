@@ -134,7 +134,7 @@ it('explains that descendants must be removed before permanently deleting their 
     Livewire::test(ListPages::class)->filterTable('trashed', false)
         ->callAction(TestAction::make('forceDelete')->table($parent))
         ->assertNotified(Notification::make('page_descendants_not_deletable')->warning()
-            ->title(__('capell-admin::message.page_not_deletable'))
+            ->title(__('capell-admin::message.page_not_deletable', ['name' => e($parent->name)]))
             ->body(__('capell-admin::message.page_descendants_not_deletable_info')));
 
     expect(Page::onlyTrashed()->whereKey([$parent->id, $child->id])->count())->toBe(2)

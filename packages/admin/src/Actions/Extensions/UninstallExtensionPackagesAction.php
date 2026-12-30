@@ -6,6 +6,7 @@ namespace Capell\Admin\Actions\Extensions;
 
 use Capell\Admin\Data\Extensions\ExtensionPackageUninstallResultData;
 use Capell\Admin\Support\Extensions\ExtensionDataDeletionReport;
+use Capell\Admin\Support\Notifications\FailureReason;
 use Capell\Core\Actions\UninstallPackageAction;
 use Capell\Core\Facades\CapellCore;
 use Lorisleiva\Actions\Concerns\AsFake;
@@ -53,7 +54,7 @@ final class UninstallExtensionPackagesAction
             } catch (Throwable $throwable) {
                 return ExtensionPackageUninstallResultData::failed(
                     packageName: $packageName,
-                    failureMessage: $dataReport->before($throwable->getMessage()),
+                    failureMessage: $dataReport->before(FailureReason::of($throwable)->sentence),
                     uninstalledPackageNames: $uninstalledPackageNames,
                 );
             }

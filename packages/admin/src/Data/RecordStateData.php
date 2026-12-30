@@ -19,5 +19,7 @@ final class RecordStateData extends Data
         public readonly BackedEnum|string|Htmlable|null $icon = null,
         public readonly int $priority = 100,
         public readonly bool $isExceptional = true,
+        /** Where the record leads that the label names. */
+        public readonly ?string $url = null,
     ) {}
 }

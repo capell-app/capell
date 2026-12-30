@@ -530,6 +530,11 @@ class CapellDashboard extends Dashboard
             return [];
         }
 
+        // A widget says so while it has nothing kept to show and has to work it out first. The others do not wait for it.
+        if (method_exists($widgetClass, 'loadsAlone') && $widgetClass::loadsAlone() === true) {
+            return ['lazy' => 'on-load'];
+        }
+
         return ['lazy' => 'on-load', 'lazy.bundle' => 'on-load'];
     }
 

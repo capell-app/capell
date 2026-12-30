@@ -27,6 +27,7 @@ trait HasMigrations
             '2026_12_10_000001_grant_recently_deleted_where_restore_page_is_granted',
             '2026_12_10_000030_move_standalone_roles_to_the_three_default_roles',
             '2026_12_11_000001_create_admin_permission_default_role_grants_table',
+            '2026_12_30_000010_index_the_columns_admin_looks_up',
         ]);
     }
 
@@ -46,6 +47,7 @@ trait HasMigrations
             '2026_12_10_000001_01_delete_single_value_admin_settings',
             '2026_12_25_000001_01_add_check_for_updates_admin_setting',
             '2026_12_29_000001_01_add_how_it_went_closed_admin_setting',
+            '2026_12_30_000001_01_add_show_list_charts_admin_setting',
         ];
     }
 }

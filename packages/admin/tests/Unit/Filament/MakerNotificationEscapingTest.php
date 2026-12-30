@@ -13,6 +13,8 @@ use Capell\Core\Data\Makers\MakerResultData;
 use Capell\Tests\Support\FilamentNotificationSnapshots;
 use Filament\Actions\Action;
 use Filament\Schemas\Schema;
+use Filament\Support\Exceptions\Halt;
+use Illuminate\Support\Facades\Exceptions;
 
 it('renders every generated maker path as plain text', function (string $kind, bool $successful): void {
     $paths = [
@@ -46,7 +48,7 @@ it('renders every generated maker path as plain text', function (string $kind, b
     'maker unsuccessful result' => ['maker', false],
 ]);
 
-it('shows editors a fixed failure message, keeps the raw exception out of the notification and preserves the failure', function (string $kind): void {
+it('gives editors a reference, keeps the raw exception out of the notification and puts it in the log', function (string $kind): void {
     $message = 'Cannot create <b>oops</b>: <em>second & "quoted"</em>';
     app()->bind(RunMakerAction::class, fn (): object => new readonly class($message)
     {
@@ -58,15 +60,17 @@ it('shows editors a fixed failure message, keeps the raw exception out of the no
         }
     });
 
+    Exceptions::fake();
     $action = makerNotificationAction($kind);
 
     expect(fn (): mixed => $action->call(['data' => ['name' => '<b>oops</b>']]))
-        ->toThrow(RuntimeException::class, $message);
+        ->toThrow(Halt::class);
+    Exceptions::assertReported(fn (RuntimeException $exception): bool => $exception->getMessage() === $message);
 
     $notification = FilamentNotificationSnapshots::pull()->sole();
 
     expect($notification->getStatus())->toBe('danger')
-        ->and($notification->getBody())->toBe(__('capell-admin::generic.maker_failed_body'))
+        ->and($notification->getBody())->toMatch('/\b[2-9A-HJ-NP-Z]{4}\b/')
         ->and($notification->toHtml())->not->toContain('oops');
 })->with(['component', 'configurator', 'maker']);
 

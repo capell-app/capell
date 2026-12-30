@@ -167,6 +167,16 @@ The other limits of **Act as owner** apply too: see [who can act as whom](../adm
 
 **A model with the trait** keeps its own answers. If you replaced `canBeImpersonated()` with a rule that favours some people who ask, it is now given the person who is signed in. It used to be given nobody, so check that it says what you want.
 
+## Extensions and upgrades need a role on every site
+
+From this release the permissions to manage extensions (`Manage:ExtensionsPage`) and to run upgrades (`upgrade.run`) count only for a super admin, or for somebody who has the permission on every site you have. Both change the whole installation. With one site, the person needs their role on that site. A role without a site is not enough.
+
+Somebody who has one of these permissions on some of your sites can open the screens. To add, change or remove extensions, connect the Marketplace account or run upgrades, they need the role on the other sites too. When you add a site, give them the role there as well.
+
+They can still put a theme that is already installed on their own sites.
+
+Sending a rating or a comment about an extension needs the permission to manage extensions too.
+
 ## Upgrading to 1.0.92
 
 This release removes options, screens and roles that overlapped, so people have fewer choices to make. Run `php artisan capell:upgrade`. It is the only upgrade command and it carries out the role changes below. Take a backup first.
@@ -686,6 +696,7 @@ Before you run `php artisan migrate` yourself, run `php artisan capell:doctor`. 
 - `2026_12_10_000001_grant_recently_deleted_where_restore_page_is_granted.php`
 - `2026_12_10_000030_move_standalone_roles_to_the_three_default_roles.php`
 - `2026_12_21_000010_drop_stale_permission_pivot_primary_keys.php`
+- `2026_12_30_000020_index_the_columns_the_permission_library_looks_up.php`
 
 Keep these files on a standalone install, where Capell needs them.
 

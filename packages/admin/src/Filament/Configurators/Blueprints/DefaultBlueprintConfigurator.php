@@ -31,6 +31,7 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\Rules\Unique;
 use RuntimeException;
 
@@ -97,7 +98,9 @@ class DefaultBlueprintConfigurator implements ConfiguratorInterface
                 ->visible(fn (string $operation): bool => in_array($operation, ['create', 'createOption'], true)),
 
             Section::make(__('capell-admin::form.type_details'))
-                ->description(__('capell-admin::generic.type_definition_description'))
+                ->description(fn (string $operation, ?Model $record): string => NameKeyGroup::makesNew($operation, $record)
+                    ? __('capell-admin::generic.type_definition_description')
+                    : __('capell-admin::generic.type_details_edit_description'))
                 ->compact()
                 ->columnSpanFull()
                 ->columns()
@@ -115,8 +118,13 @@ class DefaultBlueprintConfigurator implements ConfiguratorInterface
                         ),
                     ),
 
+                    // The type is chosen once, when the blueprint is made; after that the title of the form says it.
+                    // Where a blueprint is made from a field, that field has already chosen.
                     Select::make('type')
                         ->label(__('capell-admin::form.type'))
+                        ->visible(fn (string $operation, ?Model $record): bool => NameKeyGroup::makesNew($operation, $record)
+                            && blank($this->context?->typeKey))
+                        ->dehydratedWhenHidden(filled($this->context?->typeKey))
                         ->required()
                         ->reactive()
                         ->afterStateUpdated(function (?string $state, Get $get, Set $set): void {
@@ -201,7 +209,7 @@ class DefaultBlueprintConfigurator implements ConfiguratorInterface
         return ConfiguratorSelect::make('type_configurator')
             ->label(__('capell-admin::form.type_configurator'))
             ->helperText(__('capell-admin::generic.type_configurator_info'))
-            ->default(fn (Get $get): string => $default ?? $this->defaultBlueprintConfiguratorFor($get('../type')))
+            ->default(fn (Get $get): string => $default ?? $this->defaultBlueprintConfiguratorFor($this->context->typeKey ?? $get('../type')))
             ->live()
             ->setupOptions(ConfiguratorTypeEnum::Blueprint);
     }

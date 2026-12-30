@@ -13,6 +13,7 @@ use Capell\Core\Support\Install\InstallPatchContext;
 use Capell\Core\Support\Install\InstallPatchRegistry;
 use Capell\Core\Support\Install\PackageWorkflowPlanner;
 use Capell\Core\Support\Install\Patches\EmbeddedPanelPluginPatch;
+use Capell\Core\Support\Install\Patches\UserModelPatch;
 use Capell\Core\Support\Install\RegisteredInstallPatch;
 use Capell\Core\Support\Install\RemembersInstallPatchDecision;
 use Capell\Core\Support\Patching\PatchStatus;
@@ -66,6 +67,12 @@ final class PrepareInstallApplicationAction
             }
 
             $patch = $registeredPatch->patch;
+            // The lines name classes of the admin package. Written before its download, they stop the application, and
+            // with it every step of the installation. The step after the download adds them.
+            if ($patch instanceof UserModelPatch && ! $patch->canLoadWhatItAdds()) {
+                continue;
+            }
+
             $status = $patch->probe();
 
             if ($status === PatchStatus::AlreadyApplied) {

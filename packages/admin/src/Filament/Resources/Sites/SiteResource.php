@@ -10,7 +10,6 @@ use Capell\Admin\Enums\NavigationGroupEnum;
 use Capell\Admin\Filament\Concerns\HasConfiguredForm;
 use Capell\Admin\Filament\Concerns\HasConfiguredTable;
 use Capell\Admin\Filament\Concerns\HasNavigationBadge;
-use Capell\Admin\Filament\RelationManagers\ActivityHistoryRelationManager;
 use Capell\Admin\Filament\Resources\Sites\Pages\CreateSite;
 use Capell\Admin\Filament\Resources\Sites\Pages\EditSite;
 use Capell\Admin\Filament\Resources\Sites\Pages\ListSites;
@@ -158,7 +157,6 @@ class SiteResource extends SiteScopedResource
     public static function getRelations(): array
     {
         return [
-            ActivityHistoryRelationManager::class,
             SiteDomainsRelationManager::class,
         ];
     }

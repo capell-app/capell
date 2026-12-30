@@ -27,6 +27,7 @@ return [
     'nothing_given' => 'Es wurde nichts geändert',
     'roles_held_already' => ':name hatte diese Rollen auf diesen Websites bereits.',
     'own_role_added' => 'Sie können sich selbst keine Rolle geben. Fragen Sie jemanden, der alle Websites betreut.',
+    'every_site_only' => 'Zählt nur für Personen, die alle Websites betreuen und dieses Recht auf jeder davon haben, weil es alle Websites ändert.',
     'access_refused' => 'Der Zugriff wurde nicht geändert',
     'no_site_yet_description' => ':name hat eine Rolle, aber keine Website, und sieht deshalb nach der Anmeldung keine Seiten. Wählen Sie die Websites, an denen die Person arbeiten kann.',
     'none' => 'Keine Änderungen.',

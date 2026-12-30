@@ -51,7 +51,7 @@ class Notice extends Model implements Pageable, Publishable
             $table->id();
             $table->string('name');
             $table->foreignId('site_id');
-            $table->foreignId('layout_id');
+            $table->foreignId('layout_id')->index();
             $table->foreignId('blueprint_id');
             $table->dateTime('visible_from')->nullable();
             $table->dateTime('visible_until')->nullable();

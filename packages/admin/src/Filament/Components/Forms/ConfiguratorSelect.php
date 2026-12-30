@@ -7,6 +7,7 @@ namespace Capell\Admin\Filament\Components\Forms;
 use BackedEnum;
 use Capell\Admin\Support\AdminSurfaceLookup;
 use Capell\Admin\Support\Makers\ConfiguratorSourceResolver;
+use Capell\Admin\Support\Notifications\FailureReason;
 use Capell\Core\Actions\Makers\RunMakerAction;
 use Capell\Core\Data\Makers\MakerInputData;
 use Capell\Core\Support\Makers\MakerSafety;
@@ -15,8 +16,8 @@ use Filament\Forms\Components\Select as SelectField;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Utilities\Set;
+use Filament\Support\Exceptions\Halt;
 use Illuminate\Contracts\Support\Arrayable;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Override;
 use RuntimeException;
@@ -128,15 +129,14 @@ class ConfiguratorSelect extends SelectField
                             ->success()
                             ->send();
                     } catch (Throwable $throwable) {
-                        Log::warning('capell-admin: maker failed', ['exception' => $throwable]);
-
                         Notification::make()
                             ->title(__('capell-admin::generic.maker_failed'))
-                            ->body(__('capell-admin::generic.maker_failed_body'))
+                            ->body(FailureReason::of($throwable)->toHtml())
                             ->danger()
                             ->send();
 
-                        throw $throwable;
+                        // The window stays open with what was typed.
+                        throw new Halt(message: $throwable->getMessage(), code: (int) $throwable->getCode(), previous: $throwable);
                     }
                 })
                 ->visible(fn (): bool => resolve(MakerSafety::class)->current()->phpWritesAllowed),

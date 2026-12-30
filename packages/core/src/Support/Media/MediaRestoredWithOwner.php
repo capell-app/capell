@@ -24,7 +24,7 @@ final class MediaRestoredWithOwner
     /** The files not yet told about. */
     public function take(): int
     {
-        $count = $this->count;
+        $count = max(0, $this->count);
         $this->count = 0;
 
         return $count;

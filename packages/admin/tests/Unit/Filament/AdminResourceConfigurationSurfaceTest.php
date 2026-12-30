@@ -280,7 +280,7 @@ it('deletes and restores the other selected sites when one fails, and says how m
     LivewireFacade::test(ListSites::class)
         ->selectTableRecords([$failingSite->getKey(), $otherSite->getKey()])
         ->callAction(TestAction::make('delete')->table()->bulk())
-        ->assertNotified(trans_choice('filament-actions::delete.multiple.notifications.deleted_partial.title', 1, ['count' => 1, 'total' => 2]));
+        ->assertNotified(__('capell-admin::outcome.deleted.some', ['count' => 1, 'total' => 2]));
 
     expect(Site::query()->find($failingSite->getKey()))->not->toBeNull()
         ->and(Site::query()->find($otherSite->getKey()))->toBeNull();
@@ -293,7 +293,7 @@ it('deletes and restores the other selected sites when one fails, and says how m
         ->filterTable('trashed', false)
         ->selectTableRecords([$failingSite->getKey(), $otherSite->getKey()])
         ->callAction(TestAction::make('restore')->table()->bulk())
-        ->assertNotified(trans_choice('filament-actions::restore.multiple.notifications.restored_partial.title', 1, ['count' => 1, 'total' => 2]));
+        ->assertNotified(__('capell-admin::outcome.restored.some', ['count' => 1, 'total' => 2]));
 
     expect(Site::query()->find($failingSite->getKey()))->toBeNull()
         ->and(Site::query()->find($otherSite->getKey()))->not->toBeNull();

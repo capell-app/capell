@@ -30,7 +30,7 @@ Setup first asks **How are you building this site?** Choose **I am building this
 
 This is the first thing to do on a new site. You change the page by clicking what you see on it.
 
-1. On setup's last step, select **Publish site** and confirm. Your home page goes live and opens in the visual editor. To come back to it later, open the page from **Pages** and select **Change in visual editor** in its **Layout** tab. If you told setup that you are building the site in code, **Publish site** does not open the visual editor: open your home page from **Pages** instead.
+1. On setup's last step, select **Publish site** and confirm. Your home page goes live and opens in the visual editor. To come back to it later, select **Visual editor** beside the page in **Pages**. If you told setup that you are building the site in code, **Publish site** does not open the visual editor: open your home page from **Pages** instead.
 2. Click the headline. Its settings open beside the page. Type your own words in **Title**.
 3. Open **Picture** in the same panel, select **Change** and choose a photo of your own in place of the sample.
 4. Select **Save** at the top right. It saves everything you typed, and visitors see it at once: open your site's address to check. If the button says **Publish** instead, the page is not live yet, and **Publish** puts it live with your words.

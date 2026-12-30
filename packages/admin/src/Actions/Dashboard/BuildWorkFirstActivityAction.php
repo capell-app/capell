@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Actions\Dashboard;
 
-use Capell\Admin\Actions\Pages\ResolvePageEditorProviderAction;
 use Capell\Admin\Contracts\Dashboard\DashboardActivityContributor;
 use Capell\Admin\Contracts\DashboardReports\ActivityTrailQueryProvider;
 use Capell\Admin\Data\Dashboard\DashboardActivityItemData;
@@ -46,6 +45,12 @@ final class BuildWorkFirstActivityAction
         return array_values(array_filter($items, static fn (DashboardActivityItemData $item, int $index): bool => $index < max(0, $limit) || in_array($item->key, $retainedKeys, true), ARRAY_FILTER_USE_BOTH));
     }
 
+    /** The half hour an activity key names, or null for a key of a contributor. */
+    private function periodOf(string $key): ?int
+    {
+        return preg_match('/^activity-(\d+)-[0-9a-f]{64}$/', $key, $matches) === 1 ? (int) $matches[1] : null;
+    }
+
     /**
      * @param  list<string>  $retainedKeys
      * @return list<DashboardActivityItemData>
@@ -73,13 +78,16 @@ final class BuildWorkFirstActivityAction
             })
             ->with(['causer', 'subject' => function (Relation $subject): void {
                 if ($subject instanceof MorphTo) {
-                    $subject->morphWith([Page::class => ['site'], Translation::class => ['translatable']]);
+                    $subject->morphWith([Page::class => ['site', 'blueprint'], Translation::class => ['translatable.site', 'translatable.blueprint']]);
                 }
             }])
             ->latest('created_at')->latest('id');
         $items = [];
-        $pages = [];
-        foreach ($query->lazy() as $activity) {
+        $retainedPeriods = array_filter(array_map($this->periodOf(...), $retainedKeys), is_int(...));
+        $readBackTo = $retainedPeriods === [] ? PHP_INT_MAX : min($retainedPeriods);
+        $oldestPeriod = null;
+        // A handful of rows fills the list, and each brings its page along.
+        foreach ($query->lazy(50) as $activity) {
             if (! $activity instanceof Activity) {
                 continue;
             }
@@ -108,17 +116,26 @@ final class BuildWorkFirstActivityAction
                 continue;
             }
 
+            $period = intdiv($activity->created_at->getTimestamp(), 1800);
+
+            // Newest first: once enough is found, only changes in the same half hour can still add to it, and rows on
+            // the screen are no older than the half hour in their key, whether they are still there or not.
+            if ($period !== $oldestPeriod && $period < $readBackTo && count($items) >= max(0, $limit)) {
+                break;
+            }
+
+            $oldestPeriod = $period;
             $page->loadMissing('site');
-            $key = $page->getKey() . ':' . $activity->causer_type . ':' . $activity->causer_id . ':' . $activity->event . ':' . intdiv($activity->created_at->getTimestamp(), 1800);
+            $key = $page->getKey() . ':' . $activity->causer_type . ':' . $activity->causer_id . ':' . $activity->event . ':' . $period;
+            $itemKey = 'activity-' . $period . '-' . hash('sha256', $key);
             if (isset($items[$key])) {
                 $items[$key]->changes++;
 
                 continue;
             }
 
-            $pages['activity-' . hash('sha256', $key)] = $page;
             $items[$key] = new DashboardActivityItemData(
-                key: 'activity-' . hash('sha256', $key),
+                key: $itemKey,
                 siteId: (int) $page->site_id,
                 siteName: $page->site->name,
                 title: $page->name,
@@ -143,29 +160,6 @@ final class BuildWorkFirstActivityAction
 
         usort($items, static fn (DashboardActivityItemData $left, DashboardActivityItemData $right): int => CarbonImmutable::parse($right->occurredAt)->getTimestamp() <=> CarbonImmutable::parse($left->occurredAt)->getTimestamp());
 
-        $shown = array_values(array_filter($items, static fn (DashboardActivityItemData $item, int $index): bool => $index < max(0, $limit) || in_array($item->key, $retainedKeys, true), ARRAY_FILTER_USE_BOTH));
-
-        return $this->openWhereEachPageIsEdited($shown, $pages);
-    }
-
-    /**
-     * Only for the items shown, so the pages of a long history are not all read for their editor.
-     *
-     * @param  list<DashboardActivityItemData>  $items
-     * @param  array<string, Page>  $pages
-     * @return list<DashboardActivityItemData>
-     */
-    private function openWhereEachPageIsEdited(array $items, array $pages): array
-    {
-        $editors = resolve(ResolvePageEditorProviderAction::class);
-        $editors->prepare(array_intersect_key($pages, array_flip(array_column($items, 'key'))));
-
-        foreach ($items as $item) {
-            if ($item->url !== null && isset($pages[$item->key])) {
-                $item->url = $editors->handle($pages[$item->key])['url'];
-            }
-        }
-
-        return $items;
+        return array_values(array_filter($items, static fn (DashboardActivityItemData $item, int $index): bool => $index < max(0, $limit) || in_array($item->key, $retainedKeys, true), ARRAY_FILTER_USE_BOTH));
     }
 }

@@ -8,6 +8,7 @@ use BackedEnum;
 use Capell\Admin\Actions\Themes\CreateThemePreviewUrlAction;
 use Capell\Admin\Filament\Concerns\HasCapellPageShield;
 use Capell\Admin\Filament\Pages\ExtensionsPage;
+use Capell\Admin\Support\Permissions\CapellAbility;
 use Capell\Core\Actions\CreateThemeAction;
 use Capell\Core\Models\Page as PageModel;
 use Capell\Core\Models\Site;
@@ -50,7 +51,8 @@ final class ThemeExtensionPage extends Page
     #[Override]
     public static function canAccess(): bool
     {
-        return ExtensionsPage::canManageExtensions();
+        // A theme that is installed already goes only onto the person's own sites here.
+        return CapellAbility::holds(auth()->user(), ExtensionsPage::MANAGE_PERMISSION);
     }
 
     #[Override]

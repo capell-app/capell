@@ -146,3 +146,10 @@
         max-height: calc(100dvh - 4.5rem);
     }
 }
+
+/* A list without a tile to show keeps no room for the row. */
+.fi-wi-stats-overview:has(.capell-list-kit-tiles):not(
+        :has(.capell-list-kit-tile)
+    ) {
+    display: none;
+}

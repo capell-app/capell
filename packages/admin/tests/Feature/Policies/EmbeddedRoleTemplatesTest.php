@@ -381,6 +381,23 @@ it('opens security, upgrades and every report to someone with developer tools on
         ->and(ReportsPage::canAccess())->toBeFalse();
 });
 
+it('counts the extensions and the upgrade right with developer tools on only for somebody who works on every site', function (CapellPermission $right): void {
+    Site::factory()->createOne();
+    $person = templateUser(RoleTemplate::Administrator, $this->site);
+    $person->forceFill([DeveloperTools::COLUMN => true])->save();
+    $this->actingAs($person);
+
+    expect(onPageSite($this->site, fn (): bool => CapellAbility::allows($right->name())))->toBeFalse()
+        ->and(UpgradePage::canAccess())->toBeTrue();
+
+    resolve(UserAccess::class)->assignGlobally($person, RoleTemplate::Author->value);
+
+    expect(onPageSite($this->site, fn (): bool => CapellAbility::allows($right->name())))->toBeTrue();
+})->with([
+    'extensions' => [CapellPermission::ManageExtensions],
+    'upgrades' => [CapellPermission::RunUpgrades],
+]);
+
 it('refuses Capell policy abilities to a host super admin that a host hook lets through everything', function (): void {
     $gate = resolve(Gate::class);
     // A host hook that grants its own super admins everything, such as Shield's

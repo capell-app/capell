@@ -6,6 +6,8 @@ namespace Capell\Core\Actions;
 
 use Capell\Core\Concerns\RestoresSoftDeletedRelations;
 use Capell\Core\Models\Page;
+use Capell\Core\Models\PageUrl;
+use Capell\Core\Support\Url\RepeatedPageUrls;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
@@ -23,7 +25,13 @@ final class RestorePageCascadeRelationsAction
     /** @param list<int> $ids */
     public function handle(Page $page, array $ids): void
     {
-        $this->restoreRelation(Relation::noConstraints(fn (): MorphMany => $page->pageUrls()), $ids);
+        $pageUrls = RepeatedPageUrls::leaveOut(PageUrl::on($page->getConnectionName())->onlyTrashed()
+            ->where('pageable_type', $page->getMorphClass())
+            ->whereIn('pageable_id', $ids)
+            ->get());
+        PageUrl::on($page->getConnectionName())->onlyTrashed()
+            ->whereKey($pageUrls->map(fn (PageUrl $pageUrl): int|string => $pageUrl->getKey())->all())
+            ->restore();
         $this->restoreRelation(Relation::noConstraints(fn (): HasMany|MorphMany => $page->translations()), $ids);
     }
 

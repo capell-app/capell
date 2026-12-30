@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Tests\Fixtures;
 
+use Capell\Admin\Filament\Configurators\Pages\DefaultPageConfigurator;
 use Capell\Admin\Filament\Configurators\Pages\LandingPageConfigurator;
 use Capell\Core\Models\Page;
 use Filament\Actions\Concerns\InteractsWithActions;
@@ -14,7 +15,7 @@ use Filament\Schemas\Schema;
 use Livewire\Component;
 
 /**
- * The short form of a landing page, as a page field opens it with its pencil.
+ * The short form of a page, a landing page unless told otherwise, as a page field opens it with its pencil.
  *
  * @property Schema $form
  */
@@ -24,6 +25,9 @@ final class QuickPageForm extends Component implements HasActions, HasSchemas
     use InteractsWithSchemas;
 
     public Page $record;
+
+    /** @var class-string<DefaultPageConfigurator> */
+    public string $configurator = LandingPageConfigurator::class;
 
     /** @var array<string, mixed> */
     public array $data = [];
@@ -38,7 +42,7 @@ final class QuickPageForm extends Component implements HasActions, HasSchemas
     {
         $schema->model($this->record)->operation('editOption')->statePath('data');
 
-        return $schema->components(resolve(LandingPageConfigurator::class)->make($schema));
+        return $schema->components(resolve($this->configurator)->make($schema));
     }
 
     public function save(): void

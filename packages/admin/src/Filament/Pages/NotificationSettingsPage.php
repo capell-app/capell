@@ -13,6 +13,7 @@ use Capell\Admin\Models\AdminNotificationRoleDefault;
 use Capell\Admin\Notifications\ChannelTestNotification;
 use Capell\Admin\Support\Notifications\AdminNotificationGroupRegistry;
 use Capell\Admin\Support\Notifications\Channels\SlackChannel;
+use Capell\Admin\Support\Notifications\FailureReason;
 use Capell\Admin\Support\Notifications\NotificationChannelRegistry;
 use Capell\Admin\Support\Notifications\NotificationRoles;
 use Capell\Admin\Support\Notifications\NotificationRules;
@@ -205,8 +206,7 @@ final class NotificationSettingsPage extends Page
                 try {
                     Notifications::sendNow(new AnonymousNotifiable, new ChannelTestNotification, [SlackChannel::class]);
                 } catch (Throwable $throwable) {
-                    report($throwable);
-                    Notification::make()->danger()->title(__('capell-admin::notification_settings.slack_test_failed'))->body(__('capell-admin::notification_settings.slack_test_failed_body'))->send();
+                    Notification::make()->danger()->title(__('capell-admin::notification_settings.slack_test_failed'))->body(e(__('capell-admin::notification_settings.slack_test_failed_body')) . ' ' . FailureReason::of($throwable)->toHtml())->send();
 
                     return;
                 }

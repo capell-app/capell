@@ -11,7 +11,9 @@ use Capell\Admin\Filament\Components\Forms\NameInput;
 use Capell\Admin\Filament\Components\Forms\StatusToggle;
 use Capell\Admin\Filament\Components\Forms\ThemeSelect;
 use Capell\Admin\Support\Configurators\ConfiguratorResolver;
+use Capell\Core\Actions\MoveDefaultSiteAction;
 use Capell\Core\Models\Site;
+use Capell\Core\Support\CapellCoreHelper;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\TextInput;
@@ -49,11 +51,29 @@ class SettingsSchema
                 ),
             ...$components,
             ...($withOrderAndStatus ? [static::orderInput()] : []),
-            DefaultToggle::make('default')
-                ->label(__('capell-admin::form.default_site'))
-                ->helperText(__('capell-admin::form.default_site_helper')),
+            static::defaultToggle(),
             ...($withOrderAndStatus ? [static::statusToggle()] : []),
         ];
+    }
+
+    /** Turning it on moves the default here. It is never turned off, because one site has to answer for every other address. */
+    public static function defaultToggle(): DefaultToggle
+    {
+        return DefaultToggle::make('default')
+            ->label(__('capell-admin::form.default_site'))
+            ->helperText(fn (?Site $record): string => (string) ($record?->isDefault() === true
+                ? __('capell-admin::form.default_site_is_here_helper')
+                : __('capell-admin::form.default_site_helper')))
+            // Whoever may not open the default site does not take the default from it.
+            ->visible(fn (?Site $record): bool => $record?->isDefault() === true
+                || ! CapellCoreHelper::modelDefaultExists(Site::class)
+                || SiteAccess::current()->query(Site::class)->default()->exists())
+            ->disabled(fn (?Site $record): bool => $record?->isDefault() === true)
+            ->saveRelationshipsUsing(static function (Site $record, mixed $state): void {
+                if ((bool) $state) {
+                    MoveDefaultSiteAction::run($record);
+                }
+            });
     }
 
     public static function orderInput(): TextInput

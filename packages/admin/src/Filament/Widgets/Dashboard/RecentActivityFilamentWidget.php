@@ -62,6 +62,8 @@ final class RecentActivityFilamentWidget extends BaseWidget implements CapellFil
             ->queryStringIdentifier('recent-activity')
             ->heading(__('capell-admin::dashboard.widget_activity_log'))
             ->paginated(false)
+            // The query has its order. Filament's own second order goes the other way, and the database then sorts everything.
+            ->defaultKeySort(false)
             ->searchable(false)
             ->headerActions([
                 Action::make('view-all')
@@ -264,6 +266,7 @@ final class RecentActivityFilamentWidget extends BaseWidget implements CapellFil
                 },
             ])
             ->latest('created_at')
+            ->latest('id')
             ->limit(5);
     }
 }

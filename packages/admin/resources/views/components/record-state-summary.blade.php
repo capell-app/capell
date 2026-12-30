@@ -1,11 +1,26 @@
 @props([
     'states' => [],
     'relationships' => [],
+    'explains' => false,
 ])
 
 <div {{ $attributes->class('flex flex-wrap items-center gap-1.5') }}>
     @foreach ($states as $state)
-        @include('capell-admin::components.record-state-chip', ['state' => $state])
+        @include('capell-admin::components.record-state-chip', ['state' => $state, 'isExplained' => $explains])
+
+        @if ($explains && $state->description)
+            <span class="text-sm text-gray-600 dark:text-gray-400">
+                {{ $state->description }}
+                @if ($state->url)
+                    <a
+                        href="{{ $state->url }}"
+                        class="text-primary-600 dark:text-primary-400 font-medium underline"
+                    >
+                        {{ __('capell-admin::table.page_address_open_other') }}
+                    </a>
+                @endif
+            </span>
+        @endif
     @endforeach
 
     @foreach ($relationships as $relationship)

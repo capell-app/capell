@@ -6,6 +6,7 @@ use Capell\Admin\Actions\Pages\ResolvePageAvailabilityStateAction;
 use Capell\Admin\Tests\Unit\Support\Pages\Fixtures\NonPageablePageForResolverTest;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
+use Capell\Core\Models\Site;
 use Illuminate\Database\Eloquent\Collection;
 
 it('resolves no active url when every page url is disabled', function (): void {
@@ -22,7 +23,7 @@ it('resolves no active url when every page url is disabled', function (): void {
 });
 
 it('resolves partial url availability', function (): void {
-    $page = Page::factory()->create();
+    $page = Page::factory()->site(Site::factory()->withTranslations()->createOne())->create();
     PageUrl::factory()->page($page)->site($page->site)->language($page->site->language)->create(['status' => true]);
     PageUrl::factory()->page($page)->site($page->site)->language($page->site->language)->create(['status' => false]);
 

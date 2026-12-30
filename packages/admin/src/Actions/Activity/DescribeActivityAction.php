@@ -15,16 +15,17 @@ use Lorisleiva\Actions\Concerns\AsObject;
 use Spatie\Activitylog\Models\Activity;
 
 /**
- * @method static ActivityPresentationData run(Activity $activity)
+ * @method static ActivityPresentationData run(Activity $activity, bool $isScoped = false)
  */
 final class DescribeActivityAction
 {
     use AsFake;
     use AsObject;
 
-    public function handle(Activity $activity): ActivityPresentationData
+    /** @param  bool  $isScoped  it was read through SiteAccess, or belongs to a record that was, so it is not asked again */
+    public function handle(Activity $activity, bool $isScoped = false): ActivityPresentationData
     {
-        throw_unless(SiteAccess::current()->canUseRecord($activity), AuthorizationException::class);
+        throw_unless($isScoped || SiteAccess::current()->canUseRecord($activity), AuthorizationException::class);
 
         foreach ($this->decorators() as $decorator) {
             if ($decorator->supports($activity)) {

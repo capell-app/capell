@@ -32,6 +32,7 @@ use Illuminate\Foundation\Auth\User;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\On;
 
 /**
  * Opens the page form on the page's one draft, which everybody who may edit the page shares, and saves it there when
@@ -86,6 +87,9 @@ trait SharesPageDraft
     /** @var list<string> */
     private array $acceptedLiveChanges = [];
 
+    /** The draft that this request put live, so that the editor in the form knows it as its own. */
+    private ?string $publishedDraftRevision = null;
+
     private ?PageDraft $shownPageDraft = null;
 
     private bool $hasLookedForPageDraft = false;
@@ -109,6 +113,30 @@ trait SharesPageDraft
         parent::save(shouldRedirect: false, shouldSendSavedNotification: false);
 
         throw_unless($this->wasSavedInThisRequest, PageDraftNotPublishedException::class, (string) __('capell-admin::page_drafts.form_not_ready'));
+    }
+
+    /**
+     * An editor that stands in this form saved its own part of the draft. The form goes on from that draft, so its one Save
+     * takes both. Whatever else changed in it is not this person's, and stays for the save to ask about.
+     */
+    #[On('page-draft-saved-in-editor')]
+    public function goOnFromDraftOfEditor(int $pageId, string $revision): void
+    {
+        if (! $this->usesPageDraft() || (int) $this->record->getKey() !== $pageId) {
+            return;
+        }
+
+        $draft = PageDraft::of($this->record);
+        $actor = auth()->user();
+
+        if (! $draft instanceof PageDraft || ! $actor instanceof User || $draft->revision !== $revision
+            || (string) $draft->saved_by !== (string) $actor->getAuthIdentifier()
+            || $this->hashOfForm($draft) !== $this->pageDraftFormHash) {
+            return;
+        }
+
+        $this->rememberUnseenParts($draft, $actor);
+        $this->showPageDraft($draft);
     }
 
     /** Whether what this form saves goes to the page itself: not to a staged copy, and not to a review. */
@@ -306,6 +334,8 @@ trait SharesPageDraft
                     $this->pageDraftRevision,
                     $accepted,
                     [PageFormDraftPart::KEY => function (): void {
+                        // The form says that it saved while it is being written.
+                        $this->publishedDraftRevision = $this->pageDraftRevision;
                         parent::save(shouldRedirect: false, shouldSendSavedNotification: false);
                         throw_unless($this->wasSavedInThisRequest, Halt::class);
                     }],

@@ -8,7 +8,7 @@ use Capell\Admin\Enums\PageOpeningChoice;
 use Capell\Admin\Support\Preferences\AdminUserPreferenceStore;
 use Illuminate\Contracts\Auth\Authenticatable;
 
-/** Each person's own choice of where pages open. Read once for a request, because a list of pages asks for every row. */
+/** Nothing in Capell asks this any more: a click on a page always opens its details. It stays for released versions of extensions that name it. */
 final class PageOpeningPreference
 {
     public const string KEY = 'pages.open-in';

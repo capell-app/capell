@@ -38,7 +38,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 0.75rem;
+    gap: 0 0.75rem;
 }
 
 .capell-list-kit-tile .fi-wi-stats-overview-stat-value {
@@ -54,34 +54,64 @@
     color: var(--color-400);
 }
 
-/* The chart keeps its own heading inside "Figures", but not a second frame. */
-.capell-list-kit-figures .fi-wi-chart .fi-section {
-    background: transparent;
-    box-shadow: none;
+/* What a tile counts by kind: small words under it. */
+.capell-list-kit-tile .fi-wi-stats-overview-stat-content {
+    flex-wrap: wrap;
 }
 
-/* On a phone the row scrolls sideways, each tile snapping into place, instead of a stack that
-   pushes the list below the fold. */
-@media (max-width: 39.99rem) {
-    .capell-list-kit-tiles .fi-section-content {
-        display: flex;
-        gap: 0.5rem;
-        overflow-x: auto;
-        overscroll-behavior-x: contain;
-        scroll-snap-type: x mandatory;
-        scrollbar-width: none;
-    }
+.capell-list-kit-tile .fi-wi-stats-overview-stat-description {
+    flex-basis: 100%;
+    font-size: 0.75rem;
+    line-height: 1rem;
+}
 
+/* One row, however many tiles packages add: each is as wide as its words. The one with small words under it
+   gives way first. Where the row is still too long it scrolls sideways, each tile snapping into place,
+   instead of a stack that pushes the list below the fold. */
+.capell-list-kit-tiles .fi-section-content {
+    display: flex;
+    gap: 0.5rem;
+    /* Room for the thin line around a tile, which the scrolling row would cut off. */
+    margin: -2px;
+    padding: 2px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+}
+
+.capell-list-kit-tiles .fi-section-content > * {
+    flex: 1 0 auto;
+    width: auto;
+    scroll-snap-align: start;
+}
+
+.capell-list-kit-tiles
+    .fi-section-content
+    > :has(.fi-wi-stats-overview-stat-description) {
+    flex: 1 1 13rem;
+    min-width: 11rem;
+}
+
+.capell-list-kit-tile .fi-wi-stats-overview-stat-label {
+    white-space: nowrap;
+}
+
+/* The icons go before the words have to. */
+@media (max-width: 89.99rem) {
+    .capell-list-kit-tile .fi-wi-stats-overview-stat-label-ctn > .fi-icon {
+        display: none;
+    }
+}
+
+@media (max-width: 39.99rem) {
     .capell-list-kit-tiles .fi-section-content > * {
-        flex: 0 0 auto;
-        width: auto;
-        scroll-snap-align: start;
+        flex-grow: 0;
     }
 
     .capell-list-kit-tile .fi-wi-stats-overview-stat-label {
         font-size: 0.75rem;
         line-height: 1rem;
-        white-space: nowrap;
     }
 }
 

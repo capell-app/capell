@@ -36,6 +36,7 @@ use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Spatie\Activitylog\Models\Activity;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
 
@@ -46,12 +47,22 @@ final class SiteAccessQueryAllowList
     public static function entries(): array
     {
         return [
+            // The default answers for every address of the install, so sites the person cannot open count as well.
+            'packages/admin/src/Actions/Sites/DeleteSiteFromAdminAction.php' => [
+                'handle|' . Site::class . '::query()->whereKeyNot($site->getKey())->exists()',
+                'handle|' . Site::class . '::query()->whereKeyNot($site->getKey())->default()->exists()',
+            ],
             // The scheduler has nobody signed in. The weekly message about slow pages covers every site and goes only to
             // administrators of every site, which SlowPagesEmailTest proves. Site health itself lists one chosen site.
             'packages/admin/src/Actions/SlowPages/SendSlowPagesEmailAction.php' => [
                 'sentThisWeek|' . SlowPageDay::class . "::query()->where('reported_at', '>', " . CarbonImmutable::class . '::now()->getTimestamp() - self::PAUSE_SECONDS)->exists()',
                 'lastReported|' . SlowPageDay::class . '::query()->whereIn(\'subject_key\', $keys)->whereNotNull(\'reported_ms\')->orderBy(\'id\')->pluck(\'reported_ms\', \'subject_key\')',
                 'remember|' . SlowPageDay::class . '::query()->where(\'subject_key\', $page->key)->where(\'day\', \'>=\', ' . SlowPageDay::class . '::windowStart())->update([\'reported_ms\' => $milliseconds, ...$reportedAt === null ? [] : [\'reported_at\' => $reportedAt]])',
+            ],
+            // The words were read through SiteAccess in the lines before, for one record of the person's own site. What is recorded
+            // on a language that was taken away is asked for by their numbers. ActivityHistoryRelationManagerTest proves it.
+            'packages/admin/src/Filament/RelationManagers/ActivityHistoryRelationManager.php' => [
+                'newest|' . Activity::class . "::query()->where('subject_type', (new " . Translation::class . "())->getMorphClass())->whereIn('subject_id', \$words->keys())",
             ],
             // An upgrade has nobody signed in. It needs to know whether the install has, or had, more than one site, and who holds a role that names none.
             'packages/admin/src/Support/Upgrade/GiveSiteToRolesStoredWithoutOneStep.php' => [
@@ -129,6 +140,9 @@ final class SiteAccessQueryAllowList
                 'firstRunChecklistHidden|$actor->newQuery()->whereKey($actor->getKey())->value(self::COLUMN)',
                 'merge|$actor->newQuery()->whereKey($actor->getKey())',
             ],
+            // Whether somebody looks after every site shows only against all the sites there are, the ones they may not see
+            // included. Only the keys are read, each site is then asked about for that person, and the answer is yes or no.
+            'packages/admin/src/Support/Permissions/InstallationRights.php' => ['countFor|' . Site::class . "::query()->get(['id'])"],
             // Existence only, to tell a deleted site from a site the owner may not import into; the
             // permission check then runs in that site's permission scope.
             'packages/admin/src/Actions/Transfers/EnsureImportOwnerAdmittedAction.php' => ['handle|' . Site::class . '::query()->whereKey((int) $siteId)->exists()'],
@@ -215,7 +229,6 @@ final class SiteAccessQueryAllowList
             // install's own administrators are the people the error page exists to name.
             'packages/admin/src/Filament/Pages/AdminProblemPage.php' => ['administratorNames|$user->newQuery()'],
             // Asks whether the one account the actor was just allowed to delete is still there.
-            'packages/admin/src/Filament/Resources/Users/Tables/UsersTable.php' => ['isStillThere|$record->newQuery()->whereKey($record->getKey())->exists()'],
             'packages/admin/src/Filament/Components/Forms/UserSelect.php' => ['setUp|$this->userModel()::query()->whereKey($value)->value(\'name\')', 'userQuery|$this->userModel()::query()->limit(10)'],
             // Role and permission definitions are installation-wide provisioning for
             // the acting guard; they hold no site content.

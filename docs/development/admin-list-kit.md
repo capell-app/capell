@@ -2,7 +2,7 @@
 
 The list kit gives an admin list the same summary and controls as every other list: stat tiles that filter the table, an optional chart, filters collapsed until opened and one primary header action. A resource declares what to count; the kit renders it. Redirects is the first list that uses it.
 
-The tiles and chart follow the **Show resource statistics** admin setting (`AdminSettings::$show_resource_statistics`). When it is off, neither appears.
+The tiles and chart follow the **Show resource statistics** admin setting (`AdminSettings::$show_resource_statistics`). When it is off, neither appears. Charts also wait for **Show charts above lists** (`AdminSettings::$show_list_charts`), which is off until somebody wants them.
 
 ## Declare tiles
 
@@ -64,7 +64,7 @@ return ListKitChart::make()
     ]);
 ```
 
-The chart waits closed behind **Figures**, so the list starts near the top of the screen, and it is left out while every value is zero. It is a bar chart across the full width of the page. The data closure receives a clone of `listKitQuery()` and must return plain arrays, because the result is cached for 60 seconds per site scope and locale, so translated labels never leak between languages. A rolling window that moves at midnight can show the previous day's labels for up to 60 seconds after it.
+The chart stands between the tiles and the list, so declare one only where it helps to read the list. It is left out while every value is zero. It is a bar chart across the full width of the page. The data closure receives a clone of `listKitQuery()` and must return plain arrays, because the result is cached for 60 seconds per site scope and locale, so translated labels never leak between languages. A rolling window that moves at midnight can show the previous day's labels for up to 60 seconds after it.
 
 ## Show them on the list page
 
@@ -85,7 +85,30 @@ public function getHeaderWidgetsColumns(): int|array
 
 On a phone the row of tiles scrolls sideways, so the list stays near the top of the screen.
 
-On the Pages list, and on lists that extend it, setup alerts and the list's own tiles stay in view. Charts and the panels that packages add through `PageResourceWidgetExtender` go into one closed **Figures** section.
+On the Pages list, and on lists that extend it, setup alerts stand first, then the tiles, then the panels that packages add. Nothing is folded away, so a panel costs everybody the rows it pushes down: prefer a tile.
+
+A package adds a tile to the row of any list with `ListTileExtender`. Answer with an empty list for other lists, for somebody who may not see the figure and when there is nothing to act on:
+
+```php
+final class UnreadMessagesTile implements ListTileExtender
+{
+    public function tiles(string $resource, ?int $siteId): array
+    {
+        return is_a($resource, PageResource::class, true)
+            ? [Stat::make('Unread messages', '3')->description('2 today')->color('warning')->url('/admin/messages')]
+            : [];
+    }
+
+    public function filters(string $resource): array
+    {
+        return [];
+    }
+}
+```
+
+Tag it in your service provider with `$this->app->tag([UnreadMessagesTile::class], ListTileExtender::TAG)`.
+
+When the tile links to the list itself, narrowed, answer `filters()` with the filter it uses. A list with a table of its own takes them in with `...ListKit::addedFilters(ArticleResource::class)` among its filters.
 
 The admin service provider registers both widgets once, so the resource does not list them in `getWidgets()`. The widgets load lazily, check the actor can view the resource, and keep the resource class locked, so a request cannot point them at another list.
 

@@ -196,7 +196,7 @@ it('constrains page blueprints and builds global search details with breadcrumbs
         ->and($systemOnlyQuery->pluck('id')->all())->not->toContain($defaultBlueprint->getKey())->not->toContain($marketingBlueprint->getKey())->not->toContain($ungroupedBlueprint->getKey())
         ->and($details[0] ?? null)->toBe('Translated search title')
         ->and($details[1] ?? null)->toContain('Regional Site', 'Parent section')
-        ->and(implode(' ', $details))->toContain(__('capell-admin::table.page_availability_no_active_url'));
+        ->and(implode(' ', $details))->toContain(__('capell-admin::table.page_address_off'));
 });
 
 it('uses a site-compatible creation fallback without replacing explicit choices', function (): void {

@@ -7,6 +7,7 @@ namespace Capell\Core\Actions\Marketplace;
 use Capell\Core\Contracts\Marketplace\ExtensionEntitlements;
 use Capell\Core\Enums\ExtensionLicenceStatus;
 use Capell\Core\Enums\ExtensionStatusEnum;
+use Capell\Core\Exceptions\RefusedWithReasonException;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\CapellExtension;
 use Capell\Core\Support\Database\RuntimeSchemaState;
@@ -16,7 +17,6 @@ use Capell\Core\Support\Marketplace\NullExtensionEntitlements;
 use Capell\Core\Support\TableName;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
-use RuntimeException;
 use Throwable;
 
 final class EnforceExtensionAuthorisationAction
@@ -63,7 +63,7 @@ final class EnforceExtensionAuthorisationAction
     private function enforce(string $name): void
     {
         if ($this->policy->hasInvalidLicenceManifest($name)) {
-            throw new RuntimeException(__('capell-core::extensions.authorisation.required', ['package' => $name]));
+            throw new RefusedWithReasonException((string) __('capell-core::extensions.authorisation.required', ['package' => $name]));
         }
 
         $requiresAuthorisation = $this->policy->requiresAuthorisation($name);
@@ -74,7 +74,7 @@ final class EnforceExtensionAuthorisationAction
             }
         } catch (Throwable $throwable) {
             if ($requiresAuthorisation) {
-                throw new RuntimeException(__('capell-core::extensions.authorisation.required', ['package' => $name]), $throwable->getCode(), previous: $throwable);
+                throw new RefusedWithReasonException((string) __('capell-core::extensions.authorisation.required', ['package' => $name]), $throwable->getCode(), previous: $throwable);
             }
         }
 
@@ -85,7 +85,7 @@ final class EnforceExtensionAuthorisationAction
         if ($extension instanceof CapellExtension
             && (in_array($extension->marketplace_runtime_status, ['revoked', 'invalid', 'unapproved', 'domain_mismatch', 'unverified'], true)
                 || (($extension->is_paid_marketplace_extension || $extension->marketplace_runtime_status !== null) && ! $extension->marketplace_runtime_allowed))) {
-            throw new RuntimeException(__('capell-core::extensions.authorisation.required', ['package' => $name]));
+            throw new RefusedWithReasonException((string) __('capell-core::extensions.authorisation.required', ['package' => $name]));
         }
 
         if ($this->policy->isLocalDevelopment($name, $extension)) {
@@ -125,10 +125,10 @@ final class EnforceExtensionAuthorisationAction
                 }
             }
         } catch (Throwable $throwable) {
-            throw new RuntimeException(__('capell-core::extensions.authorisation.required', ['package' => $name]), $throwable->getCode(), previous: $throwable);
+            throw new RefusedWithReasonException((string) __('capell-core::extensions.authorisation.required', ['package' => $name]), $throwable->getCode(), previous: $throwable);
         }
 
-        throw new RuntimeException(__('capell-core::extensions.authorisation.required', ['package' => $name]));
+        throw new RefusedWithReasonException((string) __('capell-core::extensions.authorisation.required', ['package' => $name]));
     }
 
     /**

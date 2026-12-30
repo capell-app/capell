@@ -693,7 +693,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
 
         return $states === []
             ? null
-            : new HtmlString(view('capell-admin::components.record-state-summary', ['states' => $states])->render());
+            : new HtmlString(view('capell-admin::components.record-state-summary', ['states' => $states, 'explains' => true])->render());
     }
 
     #[On('page-layout-changed')]
@@ -1298,7 +1298,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         $this->publishedMessageId = $notification->getId();
 
         $this->dispatch('page-publish-state-changed', pageId: (int) $this->record->getKey());
-        $this->dispatch('page-editor-saved', pageId: (int) $this->record->getKey(), recordClass: $this->record::class);
+        $this->dispatch('page-editor-saved', pageId: (int) $this->record->getKey(), recordClass: $this->record::class, publishedRevision: $this->publishedDraftRevision);
         $this->dispatch('refresh-alerts');
     }
 
@@ -3563,7 +3563,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     private function notifyEditorSaved(): void
     {
         $this->rememberStoredForm();
-        $this->dispatch('page-editor-saved', pageId: (int) $this->record->getKey(), recordClass: $this->record::class);
+        $this->dispatch('page-editor-saved', pageId: (int) $this->record->getKey(), recordClass: $this->record::class, publishedRevision: $this->publishedDraftRevision);
         $this->dispatch('page-editor-save-acknowledged', pageId: (int) $this->record->getKey(), data: is_array($this->data) ? $this->data : null);
     }
 

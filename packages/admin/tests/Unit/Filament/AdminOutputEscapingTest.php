@@ -42,7 +42,7 @@ function seedAdminHeadingLines(): void
 
     foreach ($locales as $locale) {
         Lang::addLines([
-            'heading.edit_type_record' => 'Edit blueprint: :type',
+            'heading.edit_blueprint_of_type' => 'Edit :type Blueprint',
             'heading.edit_page_record' => 'Edit page: :name',
             'heading.edit_layout_record' => 'Edit layout: :name',
             'heading.edit_site_record' => 'Edit site: :name',

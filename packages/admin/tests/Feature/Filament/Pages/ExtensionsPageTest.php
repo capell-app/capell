@@ -1641,7 +1641,7 @@ it('says on Delete what became of the data, and deletes it only once', function 
         $body = (string) expectPresent(FilamentNotificationSnapshots::pull()->first(fn (Notification $notification): bool => $notification->getId() === 'extension-uninstall-failed'))->getBody();
 
         expect($body)->toContain(__('capell-admin::message.extension_data_deleted', ['extensions' => 'vendor/local-extension']))
-            ->and($body)->toContain('The disk is full.')
+            ->and($body)->not->toContain('The disk is full.')
             ->and(UninstallPackageActionDataDeleter::$deletedPackages)->toBe(['vendor/local-extension']);
     }
 });

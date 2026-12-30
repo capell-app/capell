@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Testing\Filament;
 
+use Capell\Admin\Enums\ActionOutcomeEnum;
 use Closure;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
@@ -35,8 +36,8 @@ use Throwable;
  * Uses an admin list as a person would and reports every step that ends in an error.
  *
  * It opens the list with every column shown, sorts by each column offered as sortable, tries each
- * filter, searches, changes page and tab, saves each row action's form as it opens, and opens the
- * edit screen of the records listed. Sign in and create the records first: a step that needs a
+ * filter, searches, changes page and tab, saves each row action's form as it opens, checks that a
+ * delete or restore that fails says why, and opens the edit screen of the records listed. Sign in and create the records first: a step that needs a
  * record is only tried on the records there are.
  *
  * Changes are sent as a browser sends them, with the widgets above the list in the same request.
@@ -126,6 +127,7 @@ final class AdminListSweep
         self::tryQueries($page, $try);
         self::tryBrowserChanges($open, $try);
         self::tryRowActions($page, $open, $try);
+        self::tryRefusals($page, $try);
         self::tryEditScreens($page, $try);
 
         return $problems;
@@ -300,6 +302,39 @@ final class AdminListSweep
                     return self::edits($action) && $opensFilled && $errors->isNotEmpty() ? 'refused: ' . implode(' ', $errors->all()) : null;
                 });
             }
+        }
+    }
+
+    /**
+     * A delete, restore or delete for good that does not go through must say why; Filament's own sentences only count.
+     *
+     * @param  Closure(string, Closure(): mixed): void  $try
+     */
+    private static function tryRefusals(Testable $page, Closure $try): void
+    {
+        $list = $page->instance();
+        throw_unless($list instanceof Component && $list instanceof HasTable, LogicException::class, 'Expected a page with a table.');
+        $table = $list->getTable();
+
+        foreach ([...array_values($table->getFlatBulkActions()), ...array_values($table->getFlatRecordActions())] as $action) {
+            if (in_array(ActionOutcomeEnum::of($action), [ActionOutcomeEnum::Changed, ActionOutcomeEnum::Copied], true)) {
+                continue;
+            }
+
+            $try(sprintf('say why %s failed', $action->getName()), static function () use ($action): ?string {
+                $refused = clone $action;
+
+                if ($refused->hasCanAccessSelectedRecords()) {
+                    $refused->reportBulkProcessingFailure();
+                }
+
+                return match (true) {
+                    blank($refused->getFailureNotificationTitle()) => 'says nothing',
+                    blank(strip_tags((string) $refused->getFailureNotificationBody())),
+                    str_contains((string) $refused->getFailureNotificationBody(), trans_choice('filament-actions::delete.multiple.notifications.deleted_none.missing_processing_failure_message', 1, ['count' => 1])) => 'gives no reason',
+                    default => null,
+                };
+            });
         }
     }
 

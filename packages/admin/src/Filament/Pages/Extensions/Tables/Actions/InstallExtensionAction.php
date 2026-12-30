@@ -9,6 +9,7 @@ use Capell\Admin\Actions\Extensions\PrepareInstalledExtensionReloadAction;
 use Capell\Admin\Actions\Extensions\PutExtensionFilesInPlaceForOwnerAction;
 use Capell\Admin\Filament\Pages\Extensions\Tables\ExtensionRecord;
 use Capell\Admin\Filament\Pages\ExtensionsPage;
+use Capell\Admin\Support\Notifications\FailureReason;
 use Capell\Core\Actions\Extensions\InstallAndSetUpExtensionAction;
 use Capell\Core\Actions\Permissions\SyncAdminPermissionsAfterExtensionInstallAction;
 use Capell\Core\Data\PackageData;
@@ -54,7 +55,7 @@ final class InstallExtensionAction
                         ->title(__('capell-admin::message.extension_install_failed', [
                             'extension' => ExtensionRecord::label($record),
                         ]))
-                        ->body($throwable->getMessage())
+                        ->body(FailureReason::of($throwable)->toHtml())
                         ->danger()
                         ->send();
 

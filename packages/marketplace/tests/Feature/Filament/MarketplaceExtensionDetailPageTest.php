@@ -34,7 +34,7 @@ uses(CreatesAdminUser::class);
 it('renders marketplace extension details with health alerts and accessible feedback controls', function (): void {
     Permission::findOrCreate(MarketplacePermission::ViewMarketplacePage->value, 'web');
     test()->actingAsAdmin();
-    test()->authenticatedUser()->givePermissionTo(MarketplacePermission::ViewMarketplacePage->value);
+    test()->authenticatedUser()->givePermissionTo(MarketplacePermission::ViewMarketplacePage->value, Permission::findOrCreate(ExtensionsPage::MANAGE_PERMISSION, 'web'));
 
     config([
         'capell-marketplace.marketplace.base_url' => 'https://marketplace.test/api',
@@ -223,7 +223,7 @@ it('leads on from a blocked licence activation on the page of the extension', fu
 it('marks rating-only feedback as required in the rendered controls', function (): void {
     Permission::findOrCreate(MarketplacePermission::ViewMarketplacePage->value, 'web');
     test()->actingAsAdmin();
-    test()->authenticatedUser()->givePermissionTo(MarketplacePermission::ViewMarketplacePage->value);
+    test()->authenticatedUser()->givePermissionTo(MarketplacePermission::ViewMarketplacePage->value, Permission::findOrCreate(ExtensionsPage::MANAGE_PERMISSION, 'web'));
 
     config(['capell-marketplace.marketplace.base_url' => 'https://marketplace.test/api']);
 
@@ -241,7 +241,7 @@ it('marks rating-only feedback as required in the rendered controls', function (
 it('requires comment feedback when rating is unavailable', function (): void {
     Permission::findOrCreate(MarketplacePermission::ViewMarketplacePage->value, 'web');
     test()->actingAsAdmin();
-    test()->authenticatedUser()->givePermissionTo(MarketplacePermission::ViewMarketplacePage->value);
+    test()->authenticatedUser()->givePermissionTo(MarketplacePermission::ViewMarketplacePage->value, Permission::findOrCreate(ExtensionsPage::MANAGE_PERMISSION, 'web'));
 
     config(['capell-marketplace.marketplace.base_url' => 'https://marketplace.test/api']);
 
@@ -260,7 +260,7 @@ it('requires comment feedback when rating is unavailable', function (): void {
 it('submits permitted feedback and records the marketplace response status', function (): void {
     Permission::findOrCreate(MarketplacePermission::ViewMarketplacePage->value, 'web');
     test()->actingAsAdmin();
-    test()->authenticatedUser()->givePermissionTo(MarketplacePermission::ViewMarketplacePage->value);
+    test()->authenticatedUser()->givePermissionTo(MarketplacePermission::ViewMarketplacePage->value, Permission::findOrCreate(ExtensionsPage::MANAGE_PERMISSION, 'web'));
 
     config([
         'app.url' => 'https://client.test',
