@@ -252,21 +252,22 @@ class RoleResource extends ShieldRoleResource
     }
 
     /**
-     * Says beside a permission that acts on the whole installation for whom it counts.
+     * Says beside a permission that acts on the whole installation for whom it counts. Shield gives the options as a
+     * closure from 4.4 on, and as an array before.
      *
-     * @param  array<string, string>  $options
+     * @param  array<string, string>|Closure  $options
      * @param  array<string, int|string|null>|int|string|null  $columns
      * @param  array<string, int|string|null>|int|string|null  $columnSpan
      */
     #[Override]
-    public static function getCheckboxListFormComponent(string $name, array $options, bool $searchable = true, array|int|string|null $columns = null, array|int|string|null $columnSpan = null): Component
+    public static function getCheckboxListFormComponent(string $name, Closure|array $options, bool $searchable = true, array|int|string|null $columns = null, array|int|string|null $columnSpan = null): Component
     {
-        $list = parent::getCheckboxListFormComponent($name, $options, $searchable, $columns, $columnSpan);
+        $list = parent::getCheckboxListFormComponent(...func_get_args());
 
         throw_unless($list instanceof CheckboxList, RuntimeException::class);
 
         return $list->descriptions(array_fill_keys(
-            array_intersect(InstallationRights::names(), array_keys($options)),
+            InstallationRights::names(),
             (string) __('capell-admin::site_permissions.every_site_only'),
         ));
     }

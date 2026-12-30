@@ -133,14 +133,14 @@ it('says a draft page is a draft once', function (): void {
         ->and($text)->not->toContain('Set date');
 });
 
-it('says a page has an active URL instead of leaving the availability column blank', function (): void {
+it('says a page has an address instead of leaving the availability column blank', function (): void {
     $site = pageFormClarityStore();
     $page = Page::factory()->site($site)->withTranslations()->createOne();
     PageUrl::factory()->site($site)->page($page)->language($site->language)->createOne(['url' => '/healthy', 'status' => true]);
 
     Livewire::test(ListPages::class)
         ->set('activeTab', 'all')
-        ->assertTableColumnStateSet('availability', 'Has active URL', $page);
+        ->assertTableColumnStateSet('availability', 'Has an address', $page);
 });
 
 it('does not repeat the page type under the page title', function (): void {

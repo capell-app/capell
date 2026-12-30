@@ -113,7 +113,9 @@ return new class extends Migration
     /** @param list<string> $columns */
     private function name(string $table, array $columns): string
     {
-        $name = strtolower(Schema::getConnection()->getTablePrefix() . $table . '_' . implode('_', $columns) . '_lookup');
+        // Both columns would make the name too long to keep on a table with its usual name.
+        $named = $columns === ['superseded_at', 'revoked_at'] ? ['superseded_at'] : $columns;
+        $name = strtolower(Schema::getConnection()->getTablePrefix() . $table . '_' . implode('_', $named) . '_lookup');
 
         return strlen($name) <= TableName::MAX_IDENTIFIER_LENGTH ? $name : substr($name, 0, 54) . '_' . substr(hash('sha256', $name), 0, 8);
     }
