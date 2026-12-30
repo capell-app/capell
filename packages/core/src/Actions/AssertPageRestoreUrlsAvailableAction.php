@@ -28,9 +28,8 @@ final class AssertPageRestoreUrlsAvailableAction
         $previousUrls = PageUrl::on($page->getConnectionName())->onlyTrashed()
             ->where('pageable_type', $page->getMorphClass())
             ->whereIn('pageable_id', $pages->modelKeys())
-            ->enabled()->lockForUpdate()->get();
-        $urls = $previousUrls->pluck('url')->unique()->all();
-        if ($urls === []) {
+            ->lockForUpdate()->get();
+        if ($previousUrls->isEmpty()) {
             return;
         }
 

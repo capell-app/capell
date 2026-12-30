@@ -30,4 +30,5 @@ return [
     'theme_description' => 'Beschreibung des Themes',
     'theme_description_helper' => 'Beschreiben Sie, für welche Websites sich das Theme eignet und wie es wirkt.',
     'theme_identity' => 'Name des Themes',
+    'default_site_is_here_helper' => 'Diese Website ist es jetzt. Um das zu ändern, schalten Sie es bei einer anderen Website ein.',
 ];

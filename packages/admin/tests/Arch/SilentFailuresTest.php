@@ -31,5 +31,6 @@ it('finds a delete whose work does not answer', function (string $work, bool $re
     expect(SilentFailures::inSource($source) !== [])->toBe($reported);
 })->with([
     'nothing' => ['function (Rule $record): void { $record->delete(); }', true],
+    'nothing, and it does not say so' => ['function (Rule $record) { $record->delete(); }', true],
     'true' => ['function (Rule $record): bool { $record->delete(); return true; }', false],
 ]);

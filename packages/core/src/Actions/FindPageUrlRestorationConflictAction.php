@@ -21,7 +21,7 @@ final class FindPageUrlRestorationConflictAction
     /** @param Collection<int, PageUrl> $urlsToRestore */
     public function handle(Collection $urlsToRestore): ?PageUrl
     {
-        $urlsToRestore = RepeatedPageUrls::leaveOut($urlsToRestore->filter(fn (PageUrl $candidate): bool => $candidate->status));
+        $urlsToRestore = RepeatedPageUrls::leaveOut($urlsToRestore)->filter(fn (PageUrl $candidate): bool => $candidate->status)->values();
         $url = $urlsToRestore->first();
         if (! $url instanceof PageUrl) {
             return null;

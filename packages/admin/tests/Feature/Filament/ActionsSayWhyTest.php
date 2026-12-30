@@ -2,12 +2,15 @@
 
 declare(strict_types=1);
 
+use Capell\Admin\Filament\Resources\Languages\Pages\ManageLanguages;
 use Capell\Admin\Filament\Resources\Sites\Pages\EditSite;
 use Capell\Admin\Filament\Resources\Sites\Pages\ListSites;
 use Capell\Admin\Support\Notifications\FailureReason;
 use Capell\Admin\Tests\Fixtures\Pages\SystemHealthFixturePage;
 use Capell\Core\Exceptions\PageUrlCollisionException;
+use Capell\Core\Models\Language;
 use Capell\Core\Models\Site;
+use Capell\Core\Models\SiteDomain;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Capell\Tests\Support\FilamentNotificationSnapshots;
 use Filament\Actions\Action;
@@ -257,3 +260,42 @@ it('keeps the default site while there are others and says what to do', function
     expect($default->fresh()?->trashed())->toBeFalse()
         ->and(whatThePersonReads()['text'])->toContain((string) __('capell-admin::form.default_site'));
 })->with(['its own page' => false, 'the list' => true]);
+
+/* Bug caught: a language was made for the first site only, the window closed, and the person read nothing. */
+it('says that part may be done when an action without a transaction breaks after it made something', function (): void {
+    Language::factory()->createOne();
+    $sites = [Site::factory()->withTranslations()->createOne(), Site::factory()->withTranslations()->createOne()];
+    $made = 0;
+    Event::listen('eloquent.creating: ' . SiteDomain::class, static function () use (&$made): void {
+        throw_if(++$made === 2, RuntimeException::class, 'The second site broke');
+    });
+    Filament::setCurrentPanel(Filament::getCurrentOrDefaultPanel());
+
+    Livewire::test(ManageLanguages::class)
+        ->mountAction('create')
+        ->fillForm(['name' => 'Probe', 'code' => 'xp', 'locale' => 'xp', 'flag' => 'gb', 'order' => 9, 'setup' => true, 'setup_sites' => array_map(static fn (Site $site): mixed => $site->getKey(), $sites)])
+        ->callMountedAction();
+
+    expect(Language::query()->where('code', 'xp')->exists())->toBeTrue()
+        ->and(whatThePersonReads()['text'])->toContain((string) __('capell-admin::outcome.maybe_changed'));
+});
+
+it('moves the default to another site, after which the earlier one can be deleted', function (): void {
+    $default = Site::query()->default()->first() ?? Site::factory()->default()->withTranslations()->createOne();
+    $other = Site::factory()->withTranslations()->createOne(['default' => false]);
+    Filament::setCurrentPanel(Filament::getCurrentOrDefaultPanel());
+
+    Livewire::test(EditSite::class, ['record' => $default->getRouteKey()])->assertFormFieldDisabled('default');
+    Livewire::test(EditSite::class, ['record' => $other->getRouteKey()])
+        ->assertFormFieldVisible('default')
+        ->fillForm(['default' => true])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect($other->fresh()?->isDefault())->toBeTrue()
+        ->and($default->fresh()?->isDefault())->toBeFalse();
+
+    Livewire::test(EditSite::class, ['record' => $default->getRouteKey()])->callAction(DeleteAction::class)->assertSuccessful();
+
+    expect(Site::onlyTrashed()->whereKey($default->getKey())->exists())->toBeTrue();
+});

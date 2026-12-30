@@ -47,6 +47,11 @@ final class SiteAccessQueryAllowList
     public static function entries(): array
     {
         return [
+            // The default answers for every address of the install, so sites the person cannot open count as well.
+            'packages/admin/src/Actions/Sites/DeleteSiteFromAdminAction.php' => [
+                'handle|' . Site::class . '::query()->whereKeyNot($site->getKey())->exists()',
+                'handle|' . Site::class . '::query()->whereKeyNot($site->getKey())->default()->exists()',
+            ],
             // The scheduler has nobody signed in. The weekly message about slow pages covers every site and goes only to
             // administrators of every site, which SlowPagesEmailTest proves. Site health itself lists one chosen site.
             'packages/admin/src/Actions/SlowPages/SendSlowPagesEmailAction.php' => [

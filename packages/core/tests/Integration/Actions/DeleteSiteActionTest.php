@@ -108,3 +108,21 @@ it('brings back the address that was deleted last', function (): void {
 
     expect(PageUrl::query()->where('url', '/moved')->pluck('id')->map(intval(...))->all())->toBe([$redirectId]);
 });
+
+/* Bug caught: a page stayed deleted because of an address that its restore would not have brought back. */
+it('restores a page whose last address was off, although another page has that address now', function (): void {
+    $site = Site::factory()->withTranslations()->create();
+    $page = Page::factory()->site($site)->withTranslations()->create();
+    $other = Page::factory()->site($site)->withTranslations()->create();
+    $page->delete();
+    $row = static fn (Page $owner, bool $isOn, mixed $deletedAt): array => [
+        'site_id' => $site->getKey(), 'language_id' => $site->language_id, 'pageable_type' => $owner->getMorphClass(),
+        'pageable_id' => $owner->getKey(), 'url' => '/moved', 'status' => $isOn, 'type' => null, 'deleted_at' => $deletedAt,
+    ];
+    $table = (new PageUrl)->getTable();
+    DB::table($table)->insert($row($page, true, now()->subDay()));
+    DB::table($table)->insert($row($page, false, now()));
+    DB::table($table)->insert($row($other, true, null));
+
+    expect(Page::withTrashed()->whereKey($page->getKey())->sole()->restore())->toBeTrue();
+});

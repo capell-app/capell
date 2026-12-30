@@ -269,7 +269,8 @@ it('can edit database-backed site fields from the admin form', function (): void
         ->theme_id->toBe($newTheme->getKey())
         ->language_id->toBe($newLanguage->getKey())
         ->order->toBe(8)
-        ->default->toBeFalse()
+        // The default moves to another site; it is not switched off here.
+        ->default->toBeTrue()
         ->status->toBeFalse()
         ->meta->toMatchArray([
             'business_name' => 'Example Site Studio',

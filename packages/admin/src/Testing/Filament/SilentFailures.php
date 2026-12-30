@@ -54,7 +54,7 @@ final class SilentFailures
             }
         }
 
-        preg_match_all('/(?:Delete|Restore)Action::make\((?:(?!Action::make\()[\s\S])*?->using\((?:static )?function \([^)]*\)(?: use \([^)]*\))?: void/', $source, $unanswered, PREG_OFFSET_CAPTURE);
+        preg_match_all('/(?:Delete|Restore)Action::make\((?:(?!Action::make\()[\s\S])*?->using\((?:static )?function \([^)]*\)(?: use \([^)]*\))?(?:: void| \{)/', $source, $unanswered, PREG_OFFSET_CAPTURE);
 
         foreach ($unanswered[0] as [, $offset]) {
             $found[self::line($source, $offset)] = 'deletes or restores without answering true, so Filament says it failed';

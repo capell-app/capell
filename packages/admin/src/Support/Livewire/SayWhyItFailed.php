@@ -146,8 +146,8 @@ final class SayWhyItFailed
 
         $action = in_array($method, ['callMountedAction', 'mountAction'], true) && method_exists($component, 'getMountedAction') ? $component->getMountedAction() : null;
 
-        // The person has already read that it is done, and so it is.
-        if (self::$isCommitted && $action instanceof Action && $action->getStatus() === ActionStatus::Success) {
+        // The message of an action in a transaction is written before the commit: the person reads that it is done, and so it is.
+        if (self::$isCommitted && $action instanceof Action && $action->hasDatabaseTransactions() && $action->getStatus() === ActionStatus::Success) {
             report($throwable);
             self::close($component);
 

@@ -152,6 +152,7 @@ return [
     'default_status_code' => 'Default status code',
     'default_toggle' => 'Default domain',
     'default_site' => 'Default site',
+    'default_site_is_here_helper' => 'This site has it now. To move it, turn it on at another site.',
     'default_site_helper' => "Used when a request does not match another site's domain.",
     'default_toggle_label' => 'Default :label?',
     'description' => 'Description',

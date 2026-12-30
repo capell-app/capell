@@ -208,7 +208,8 @@ class MediaTable implements TableConfigurator
                             ? (string) __('capell-admin::media_links.private_help')
                             : null),
                     self::replaceFileAction(),
-                    ForceDeleteAction::make(),
+                    // The file is gone from the disk with the record, so a transaction could only bring back a record without its file.
+                    ForceDeleteAction::make()->databaseTransaction(false),
                 ])
                     ->label(__('capell-admin::media.more_actions'))
                     ->iconButton()

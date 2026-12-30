@@ -19,7 +19,9 @@ final class DeleteSiteFromAdminAction
     public function handle(Site $site): bool
     {
         throw_if(
-            ! $site->trashed() && $site->default && Site::query()->whereKeyNot($site->getKey())->exists(),
+            ! $site->trashed() && $site->isDefault()
+                && Site::query()->whereKeyNot($site->getKey())->exists()
+                && ! Site::query()->whereKeyNot($site->getKey())->default()->exists(),
             RefusedWithReasonException::class,
             (string) __('capell-admin::message.default_site_not_deleted', ['field' => __('capell-admin::form.default_site')]),
         );
