@@ -10,6 +10,8 @@ use Capell\Core\Contracts\SiteSpec\SiteSpecApplier;
 use Capell\Core\Data\SiteSpec\CapellSiteSpecData;
 use Capell\Core\Enums\PropertyType;
 use Capell\Core\Enums\SiteSpecPlanAction;
+use Capell\Core\EventSourcing\Actions\RecordPageChangeAction;
+use Capell\Core\EventSourcing\Rollback\RollbackService;
 use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\BlueprintPropertySet;
 use Capell\Core\Models\Page;
@@ -285,6 +287,23 @@ it('finds a page by the slug its spec stores it under, so a changed spec never d
 
     expect($site->pages()->count())->toBe(2)
         ->and(applyPage($site, 'our-story')->translations->first()?->content)->toContain('Reworded.');
+});
+
+it('records the page as a changed spec left it, so History can go back to the words before', function (): void {
+    $site = BuildCapellSiteFromSpecAction::run(applySpec(applySpecPayload(basePages())));
+    $about = applyPage($site, 'about');
+    $history = resolve(RollbackService::class);
+    // Somebody rewrites the page in the admin, which records a version.
+    RecordPageChangeAction::run($about, fn (): bool => $about->translations->firstOrFail()->update(['content' => '<p>Our own words.</p>']));
+    $ownWords = $history->currentVersion($about->aggregateUuid());
+    $pages = basePages();
+    $pages[1]['content'] = '<p>Reworded.</p>';
+
+    ApplySiteSpecToSiteAction::run(applySpec(applySpecPayload($pages)), $site->refresh());
+
+    expect(applyPage($site, 'about')->translations->first()?->content)->toContain('Reworded.')
+        ->and($history->isRecorded($about->refresh()))->toBeTrue()
+        ->and($history->currentVersion($about->aggregateUuid()))->toBeGreaterThan($ownWords);
 });
 
 it('keeps the original import hash and records the applied hash beside it', function (): void {

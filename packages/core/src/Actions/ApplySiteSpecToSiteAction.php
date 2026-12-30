@@ -9,7 +9,10 @@ use Capell\Core\Data\SiteSpec\CapellSiteSpecPageData;
 use Capell\Core\Data\SiteSpec\SiteSpecPlanData;
 use Capell\Core\Data\SiteSpec\SiteSpecPlanItemData;
 use Capell\Core\Enums\SiteSpecPlanAction;
+use Capell\Core\EventSourcing\Actions\RecordPageVersionAction;
 use Capell\Core\EventSourcing\Enums\PageVersionSource;
+use Capell\Core\EventSourcing\Rollback\RollbackService;
+use Capell\Core\EventSourcing\Support\EventSourcedRegistry;
 use Capell\Core\EventSourcing\Support\PageVersionContext;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
@@ -205,6 +208,12 @@ final class ApplySiteSpecToSiteAction
 
         if ($translationChanges !== []) {
             $translation->update($translationChanges);
+        }
+
+        // The words are a row of their own, so writing them records no version. One here keeps the version before in reach:
+        // History offers a way back to every version but the newest.
+        if (resolve(EventSourcedRegistry::class)->isRegistered($page) && ! resolve(RollbackService::class)->isRecorded($page)) {
+            RecordPageVersionAction::run($page, PageVersionSource::Import);
         }
     }
 }
