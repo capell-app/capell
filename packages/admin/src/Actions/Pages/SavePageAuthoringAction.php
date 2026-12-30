@@ -21,6 +21,9 @@ final class SavePageAuthoringAction
     {
         $formData = $inputData->formData;
 
+        // The form's data comes from the browser. Only the caller says which addresses the page had.
+        unset($formData['_previous_urls']);
+
         if ($inputData->previousUrls !== []) {
             $formData['_previous_urls'] = $inputData->previousUrls;
         }

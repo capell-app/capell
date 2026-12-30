@@ -74,6 +74,12 @@ it('emails a one-time sign-in link to the person and to no one else', function (
     Notification::assertCount(1);
 });
 
+it('writes the name of whoever sent a sign-in link as words, never as a link of their own', function (): void {
+    $mail = new AdminLoginLinkNotification('https://example.test/sign-in-link', '[Confirm here](https://other.example)')->toMail(adminPanelUser());
+
+    expect(implode(' ', array_map(strval(...), $mail->introLines)))->not->toContain('](');
+});
+
 it('shows a sign-in link to copy and records that it was made', function (): void {
     $user = adminPanelUser();
 
