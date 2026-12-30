@@ -5,6 +5,11 @@ declare(strict_types=1);
 namespace Capell\Core\EventSourcing\Rollback\Support;
 
 use Capell\Core\EventSourcing\Rollback\RollbackIssueData;
+use Capell\Core\Models\Layout;
+use Capell\Core\Models\Media;
+use Capell\Core\Models\Page;
+use Capell\Core\Models\PropertyDefinition;
+use Capell\Core\Models\Term;
 use Capell\Core\Models\Translation;
 use Capell\Core\Support\Publishing\PageReviewGuard;
 use Illuminate\Support\Arr;
@@ -70,6 +75,22 @@ final readonly class RestorableState
             $notes[] = RollbackIssueData::warning('version_without_addresses', (string) __('capell::message.version_without_addresses'), 'pageUrls');
         }
 
+        $attributes = (array) ($state['attributes'] ?? []);
+        $ownAttributes = (array) ($current['attributes'] ?? []);
+
+        // In the bin or deleted for good: the words still come back, and the record stays where it is.
+        if (self::namesMissing(Layout::class, $attributes['layout_id'] ?? null, $ownAttributes['layout_id'] ?? null)) {
+            $state['attributes'] = [...$attributes, 'layout_id' => $ownAttributes['layout_id'] ?? null];
+            $notes[] = RollbackIssueData::warning('version_layout_stays', (string) __('capell::message.version_layout_stays'), 'attributes.layout_id');
+        }
+
+        if (! $isPartial && self::namesMissing(Page::class, $attributes['parent_id'] ?? null, $ownAttributes['parent_id'] ?? null)) {
+            $state['attributes'] = [...(array) $state['attributes'], ...Arr::only($ownAttributes, ['parent_id', 'order'])];
+            $state['translations'] = self::wordsAtOwnAddress((array) ($state['translations'] ?? []), (array) ($current['translations'] ?? []));
+            unset($state['pageUrls']);
+            $notes[] = RollbackIssueData::warning('version_place_stays', (string) __('capell::message.version_place_stays'), 'attributes.parent_id');
+        }
+
         if ($isPartial ? self::hasValuesForOneLanguage($recorded, $current) : self::namesLostTranslation($recorded)) {
             unset($state['propertyValues']);
             $values = $recorded['propertyValues'] ?? [];
@@ -77,6 +98,10 @@ final readonly class RestorableState
             if ($values !== [] && $values !== ($current['propertyValues'] ?? [])) {
                 $notes[] = RollbackIssueData::warning('version_property_values_stay', (string) __('capell::message.version_property_values_stay'), 'propertyValues');
             }
+        } elseif (self::namesLostReference($recorded)) {
+            // The database refuses such a value, and with it everything else the version brings back.
+            unset($state['propertyValues']);
+            $notes[] = RollbackIssueData::warning('version_property_values_gone', (string) __('capell::message.version_property_values_gone'), 'propertyValues');
         }
 
         return new self($state, $notes, $isPartial, $mayBeOfStagedCopy);
@@ -137,6 +162,12 @@ final readonly class RestorableState
         return [...array_values($words), ...array_values($own)];
     }
 
+    /** @param  class-string<Layout|Page>  $model */
+    private static function namesMissing(string $model, mixed $id, mixed $ownId): bool
+    {
+        return $id !== null && $id !== $ownId && ! $model::query()->whereKey($id)->exists();
+    }
+
     /**
      * Whether the record has something the version does not.
      *
@@ -173,6 +204,31 @@ final readonly class RestorableState
         $ids = self::translationIds($recorded);
 
         return $ids !== [] && Translation::query()->withoutGlobalScopes()->whereKey($ids)->count() < count($ids);
+    }
+
+    /**
+     * A property, term, page or picture that was deleted for good cannot be named again. One in the bin still has its row.
+     *
+     * @param  array<string, mixed>  $recorded
+     */
+    private static function namesLostReference(array $recorded): bool
+    {
+        $values = (array) ($recorded['propertyValues'] ?? []);
+
+        foreach ([
+            'property_definition_id' => PropertyDefinition::class,
+            'term_id' => Term::class,
+            'referenced_page_id' => Page::class,
+            'media_id' => Media::class,
+        ] as $column => $model) {
+            $ids = array_values(array_unique(array_filter(array_column($values, $column))));
+
+            if ($ids !== [] && $model::query()->withoutGlobalScopes()->whereKey($ids)->count() < count($ids)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
