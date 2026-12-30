@@ -1,5 +1,7 @@
 # Notifications
 
+_Not in Capell 1.0.100: it comes with the release after it._
+
 Use this when your extension tells people who work in Capell about something, such as a new enquiry. People choose on their own **Notifications** screen what they hear about and where, and a super admin sets the defaults for each role under **Settings > Notifications**. Your notification asks them; it does not name its own channels.
 
 A message to a visitor or a customer does not belong here. Write it as an ordinary Laravel notification with its own `via()`.

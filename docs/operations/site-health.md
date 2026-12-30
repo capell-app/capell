@@ -56,6 +56,8 @@ Capell sends nothing itself and does not keep the report. Do not use it for a se
 
 ## Tell us how it went
 
+_Not in Capell 1.0.100: it comes with the release after it._
+
 Once a person has put the first site live, the dashboard asks once how it went. It asks people who may manage that site, never authors or editors. Demo sites, sites with a local address only and sites that went live more than 30 days ago are left out.
 
 The person picks an answer and can add a few words. Capell writes the message with the same replacements as a problem report, and adds the versions only when something got in the way. The person reads it, changes it, and sends it on GitHub or as an email to `hello@capell.app`. Capell sends nothing itself. It keeps only the fact that the question is closed: once somebody takes the message with them or presses **Not now**, nobody on this installation is asked again.
@@ -134,6 +136,8 @@ _Healthy looks like deliberate global and per-site maintenance state, with gener
 **Page tree** says whether every page is under its own parent. Pages created at the same moment could once end up in the wrong place. Lists can then show a page under the wrong parent. The pages themselves and their addresses are not changed. In earlier releases, deleting a page while the tree was wrong could delete others with it: if a page is missing, open **Pages** and use the **Deleted records** filter. The section gives the command that puts it right, `php artisan capell:repair-page-tree`. See [Checking and repairing the page tree](../../packages/core/docs/page-management.md#checking-and-repairing-the-page-tree).
 
 ## Slow pages
+
+_Not in Capell 1.0.100: it comes with the release after it._
 
 Capell times every request that PHP answers. A page for visitors counts as slow from 1 second, a screen of the admin from 2 seconds. **Site health → Slow pages** lists the pages of the last seven days, slowest first. Each has one line of times, such as "Usually 2.0 s, at worst 4.1 s, 38 times", and one line that says why and what to do. Pages that were slow only once come after the others, because the first visit after an update is slow everywhere, and Site health gives no warning about them. Without slow pages there is no such section.
 

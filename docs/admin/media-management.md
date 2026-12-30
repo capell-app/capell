@@ -12,7 +12,7 @@ Manage images and files for your sites from **Media** in the admin sidebar.
 ## Upload a file
 
 1. Open **Media**.
-2. Choose **Add media**, select a file, and choose its site in **Attach to site**.
+2. Choose **Add media** (**Upload files** up to Capell 1.0.100), select a file, and choose its site in **Attach to site**.
 3. Submit the action and wait for the upload success notification. The file is now available to attach to pages and components; uploading alone does not place it on a public page.
 
 Uploaded files are served from your site's own address, so Capell refuses types a browser would run as a page: HTML, XML and script files, and any file type not on the allowed list. An SVG is stored only when it is a plain drawing. If an SVG is refused, export it again from your design tool without scripts, embedded HTML or interactivity. To allow another file type, a developer adds its extension to [`capell.media.uploads.allowed_extensions`](../development/configuration.md#core-config).
@@ -33,6 +33,8 @@ Uploaded files are served from your site's own address, so Capell refuses types 
 [Light](../../packages/admin/docs/images/screenshots/admin-media-edit-localized-metadata.png) · [Dark](../../packages/admin/docs/images/screenshots/admin-media-edit-localized-metadata-dark.png)
 
 ## Videos
+
+_Not in Capell 1.0.100: it comes with the release after it._
 
 Upload a video or paste a link from YouTube, Vimeo or to a video file. The title and picture of a YouTube or Vimeo video are copied when you add it. The library shows how long an uploaded or Vimeo video plays. An uploaded video can be opened by anyone who has its address, also before a page shows it.
 

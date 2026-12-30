@@ -269,7 +269,7 @@ php artisan capell:extension-uninstall vendor/example --dry-run
 php artisan capell:extension-uninstall vendor/example
 ```
 
-If the admin intentionally wants to remove extension-owned data, pass `--delete-data`. If the Composer package should also be removed, pass `--delete-package`; this deletes extension-owned data before running Composer removal. In the admin the two are separate choices: removing the package keeps the data unless the person also ticks the box to delete it.
+If the admin intentionally wants to remove extension-owned data, pass `--delete-data`. If the Composer package should also be removed, pass `--delete-package`; this deletes extension-owned data before running Composer removal. In the admin the two are separate choices: removing the package keeps the data unless the person also ticks the box to delete it. Up to Capell 1.0.100, removing the package always deletes its data too.
 
 Packages that own tables or other persistent state can implement `Capell\Core\Contracts\Extensions\DeletesExtensionData` on their service provider or a manifest provider class. Capell calls `deleteExtensionData(PackageData $package)` only when the admin chooses data deletion, chooses **Delete** for an uninstalled extension, or runs the command with `--delete-package`. It is called while the package's code is still there, and not a second time until the extension is installed again. When a package has no such step, Capell says that its data was not deleted.
 
