@@ -9,6 +9,7 @@ use Capell\Core\Support\ProblemReports\PublicCode;
 use Composer\InstalledVersions;
 use Illuminate\Support\ConfigurationUrlParser;
 use Illuminate\Support\Str;
+use InvalidArgumentException;
 
 /**
  * What a person can take with them when an installation stops: a short text for a public form on GitHub and the
@@ -41,16 +42,17 @@ final readonly class InstallHelp
 
     /** Words of Composer, npm and the installer. Never add a word a site, person, server or database could be called. */
     private const string INSTALL_WORDS = <<<'WORDS'
-        * -> artisan authentication build check code command composer composer.json configure conflict conflicts
-        constraints curl cut dependencies dependency do download downloaded enable error exit ext-bcmath
-        ext-ctype ext-curl ext-dom ext-exif ext-fileinfo ext-gd ext-iconv ext-imagick ext-intl ext-json
-        ext-libxml ext-mbstring ext-openssl ext-pcntl ext-pdo ext-pdo_mysql ext-pdo_pgsql ext-pdo_sqlite
-        ext-simplexml ext-sodium ext-sqlite3 ext-tokenizer ext-xml ext-xmlreader ext-xmlwriter ext-zip ext-zlib
-        extension extra failure find frontend getaddrinfo http install installable installation installed
-        installer its known migration migrations network nodename nor npm off output package packages
-        php_network_getaddresses problem provided refused repository request require requirement requirements
-        requires resolution satisfiable satisfy selected servname set step stopped system temporary that tree
-        uncaught unsuccessful update versions writing your
+        * -> artisan authentication build Capell check code command composer composer.json configure
+        conflict conflicts constraints curl cut dependencies dependency do download downloaded enable error
+        exit ext-bcmath ext-ctype ext-curl ext-dom ext-exif ext-fileinfo ext-gd ext-iconv ext-imagick
+        ext-intl ext-json ext-libxml ext-mbstring ext-openssl ext-pcntl ext-pdo ext-pdo_mysql ext-pdo_pgsql
+        ext-pdo_sqlite ext-simplexml ext-sodium ext-sqlite3 ext-tokenizer ext-xml ext-xmlreader
+        ext-xmlwriter ext-zip ext-zlib extension extra failure Filament find frontend getaddrinfo http
+        install installable installation installed installer its known Laravel Livewire matches migration
+        migrations network nodename nor npm off output package packages panel panels
+        php_network_getaddresses preset problem provided provider refused repository request require
+        requirement requirements requires resolution satisfiable satisfy selected servname set single step
+        stopped system temporary that tree uncaught unsuccessful update versions writing your
         WORDS;
 
     private function __construct(public string $title, public string $report) {}
@@ -127,7 +129,13 @@ final readonly class InstallHelp
     {
         $name = config('database.default');
         $connection = is_string($name) ? config('database.connections.' . $name) : null;
-        $driver = is_array($connection) ? (new ConfigurationUrlParser)->parseConfiguration($connection)['driver'] ?? null : null;
+
+        try {
+            $driver = is_array($connection) ? (new ConfigurationUrlParser)->parseConfiguration($connection)['driver'] ?? null : null;
+        } catch (InvalidArgumentException) {
+            // An address that cannot be read may be just what stopped the installation.
+            $driver = null;
+        }
 
         return match ($driver) {
             'mysql' => 'MySQL',
@@ -148,14 +156,19 @@ final readonly class InstallHelp
         $cleaner = new ErrorMessageCleaner(preg_split('~\s+~', trim(self::INSTALL_WORDS)) ?: []);
         // A database message repeats the statement with its values, over several lines; a trace holds what
         // functions were called with. The rest of the text is left out from there on.
-        $error = preg_split('~\s\((?:Connection|SQL|Host|Database)\s?:|\R\s*(?:#\d+\s|Stack trace:|\[stacktrace\])~i', mb_substr(mb_convert_encoding($error, 'UTF-8', 'UTF-8'), 0, 8000))[0] ?? '';
+        $error = preg_split('~\s\((?:Connection|SQL|Host|Database)\s?:|\R\s*(?:#\d+\s|Stack trace:|\[stacktrace\])~iu', mb_substr(mb_convert_encoding($error, 'UTF-8', 'UTF-8'), 0, 8000))[0] ?? '';
         $lines = [];
 
-        foreach (preg_split('~\R~', $error) ?: [] as $line) {
-            $line = $cleaner->clean((string) preg_replace('~^[\s*-]+~', '', $line));
+        foreach (preg_split('~\R~u', $error) ?: [] as $line) {
+            $cleaned = $cleaner->clean((string) preg_replace('~^[\s*-]+~u', '', $line));
 
-            if (self::says($line)) {
-                $lines[] = $line;
+            if (self::says($cleaned)) {
+                $lines[] = $cleaned;
+            }
+
+            // The next line would hold the rest of the value, with nothing left to show that it is one.
+            if ($cleaner->valueMayGoOn($line)) {
+                break;
             }
         }
 

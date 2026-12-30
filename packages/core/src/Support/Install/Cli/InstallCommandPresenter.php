@@ -105,7 +105,8 @@ final class InstallCommandPresenter
         }
     }
 
-    public function renderFailure(Throwable $throwable, OutputStyle $output, ?string $resumeCommand = null): void
+    /** @param bool $namesStep Whether this run was at its steps. If not, the step that is noted belongs to an earlier run. */
+    public function renderFailure(Throwable $throwable, OutputStyle $output, ?string $resumeCommand = null, bool $namesStep = true): void
     {
         $message = trim($throwable->getMessage());
 
@@ -122,7 +123,7 @@ final class InstallCommandPresenter
             return;
         }
 
-        if ($stopped instanceof InstallStoppedStepData) {
+        if ($namesStep && $stopped instanceof InstallStoppedStepData) {
             $output->writeln(OutputFormatter::escape(__('capell-core::install.progress.stopped_at', ['step' => $stopped->label, 'key' => $stopped->key])));
             $output->writeln(OutputFormatter::escape($stopped->remediation()));
         }

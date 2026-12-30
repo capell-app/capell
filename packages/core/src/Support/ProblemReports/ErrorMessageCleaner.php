@@ -39,8 +39,11 @@ final class ErrorMessageCleaner
 
     private const string QUOTES = '"\'`„“”‚‘’«»‹›';
 
-    /** What stands after "password:" or "user =" is never kept, not even when it is made of technical words. */
-    private const string NAMES_A_PRIVATE_VALUE = '~(?:passwor[dt]|passwd|pwd|secret|token|key|credentials|user|username|login|e?mail|host|database|authorization)["\']?\)?[:=]+$~i';
+    /** What stands after "password:", "user =" or "[token] =>" is never kept, not even when it is made of technical words. */
+    private const string NAMES_A_PRIVATE_VALUE = '~((?:passwor[dt]|passphrase|passwd|pwd|secret|token|key|credentials|user|username|login|e?mail|host|port|database|authorization)[' . self::QUOTES . '\])]*\s*(?!::)[:=]+>?).*$~isu';
+
+    /** The code of the database itself: "[1045]" right after the state, or the number after the first words. */
+    private const string DATABASE_CODE = '~^SQLSTATE\[\w{5}\](?::?\s+\[\d{1,4}\]|:[^:\d]*:\s+\d{1,4})(?![^\s:])~u';
 
     private const string VERSION = '~^[\^\~<>=v]{0,3}\d{1,3}(?:\.(?:\d{1,4}|\*)){0,2}$~';
 
@@ -57,36 +60,43 @@ final class ErrorMessageCleaner
         // From here on a database message repeats the statement with the values in it.
         $message = preg_split('~\s\((?:Connection|SQL|Host|Database)\s?:|[\r\n]|\s\{"~i', $message)[0] ?? '';
 
-        $message = $this->withoutQuotedText($message);
+        $message = (string) preg_replace(self::NAMES_A_PRIVATE_VALUE, '$1 ' . self::REMOVED, $message);
+        $message = $this->withoutTextInBrackets($this->withoutQuotedText($message));
 
-        $isDatabaseError = str_starts_with($message, 'SQLSTATE[');
+        // Every other number can be a value.
+        $databaseCode = preg_match(self::DATABASE_CODE, $message, $match) === 1 ? count(preg_split('~\s+~u', $match[0]) ?: []) - 1 : null;
         $words = [];
         $last = '';
         $beforeLast = '';
 
-        foreach (preg_split('~\s+~u', trim($message)) ?: [] as $word) {
-            if ($isDatabaseError && preg_match('~^\d{1,4}$~', $word) === 1) {
-                // Only the first number is the database's error code; later ones can be values.
-                $isDatabaseError = false;
-                $words[] = $word;
-
-                continue;
-            }
-
-            $isCode = $isDatabaseError && preg_match('~^\[\d{1,4}\]:?$~', $word) === 1;
-            $words[] = $isCode || $this->isTechnical($word) || $this->isKnownNumber($word, $last, $beforeLast) ? $word : self::REMOVED;
-
-            if (preg_match(self::NAMES_A_PRIVATE_VALUE, $word) === 1) {
-                $words[] = self::REMOVED;
-
-                break;
-            }
-
+        foreach (preg_split('~\s+~u', trim($message)) ?: [] as $position => $word) {
+            $isKept = $position === $databaseCode || $this->isTechnical($word) || $this->isKnownNumber($word, $last, $beforeLast);
+            $words[] = $isKept ? $word : self::REMOVED;
             $beforeLast = $last;
             $last = trim($word, '()[],.:;');
         }
 
         return trim((string) preg_replace('~(?:' . preg_quote(self::REMOVED, '~') . '\s*){2,}~u', self::REMOVED . ' ', implode(' ', $words)));
+    }
+
+    /** Whether a value that begins on this line may go on in the next one: after a label, an open quote or an open bracket. */
+    public function valueMayGoOn(string $line): bool
+    {
+        return preg_match(self::NAMES_A_PRIVATE_VALUE, $line) === 1
+            || preg_match('~(?<![\p{L}\p{N}])[' . self::QUOTES . '](?!.*[' . self::QUOTES . '](?![\p{L}\p{N}]))~u', $line) === 1
+            || preg_match_all('~(?<![\p{L}\p{N}])[' . self::QUOTES . ']|[' . self::QUOTES . '](?![\p{L}\p{N}])~u', $line) % 2 === 1
+            || mb_substr_count($line, '[') > mb_substr_count($line, ']');
+    }
+
+    /** A value can stand in brackets instead of quotes: "at [value]", or several words between the two brackets. */
+    private function withoutTextInBrackets(string $message): string
+    {
+        $inside = '(?:' . preg_quote(self::REMOVED, '~') . '|[^\[\]])*';
+
+        return (string) preg_replace([
+            '~(?<=\bat )\[(?:.*\]|.*$)~iu',
+            '~\[' . $inside . '\s' . $inside . '(?:\]|$)~u',
+        ], self::REMOVED, $message);
     }
 
     /** Takes out everything from the first opening quote to the last closing one, as a value can hold quotes itself. */

@@ -249,8 +249,8 @@ class InstallCommand extends Command implements InstallOrchestrationHost
 
         // A run without memory ends inside PHP, where nothing below can explain it any more.
         $resumeCommand = resolve(BuildInstallResumeCommandAction::class)->fromOptions($this->options());
-        OutOfMemoryAdvice::arm($resumeCommand, InstallHelp::for(InstallHelp::OUT_OF_MEMORY, 'Allowed memory size exhausted'));
         try {
+            OutOfMemoryAdvice::arm($resumeCommand, InstallHelp::for(InstallHelp::OUT_OF_MEMORY, 'Allowed memory size exhausted'));
             $install = fn (): int => $this->option('panel') !== null ? $this->runEmbeddedInstall() : $this->runWizard();
             // Already the questions leave notes for the steps, so a second installation stays out from the start.
             $result = $this->option('plan') ? $install() : InstallRunState::alone($install);
@@ -264,18 +264,21 @@ class InstallCommand extends Command implements InstallOrchestrationHost
             $result = CommandAlias::FAILURE;
         } catch (Throwable $throwable) {
             // The questions already need the database, so an error can come before the first step.
-            report($throwable);
             $this->failureExplained = true;
             $this->lastError = $throwable->getMessage();
-            resolve(InstallCommandPresenter::class)->renderFailure($throwable, $this->getOutput(), $resumeCommand);
+            resolve(InstallCommandPresenter::class)->renderFailure($throwable, $this->getOutput(), $resumeCommand, namesStep: $this->stage === null);
+            $this->reportShown($throwable);
             $result = CommandAlias::FAILURE;
         } finally {
             OutOfMemoryAdvice::disarm();
         }
 
         if ($result !== CommandAlias::SUCCESS && ! $this->failureExplained) {
+            $reason = $this->lastError;
             $this->newLine();
             $this->error(__('capell-core::install.failure.unexplained'));
+            // What was refused helps whoever reads the form; that something was refused does not.
+            $this->lastError = $reason !== '' ? $reason : $this->lastError;
             $this->line(__('capell-core::install.failure.next_action'));
         }
 
@@ -1284,7 +1287,17 @@ class InstallCommand extends Command implements InstallOrchestrationHost
             resolve(InstallCommandPresenter::class)->outputHelp(InstallHelp::for($step, $this->lastError), $this->getOutput());
         } catch (Throwable $throwable) {
             // What stopped the installation is on the screen already, and that is what counts.
+            $this->reportShown($throwable);
+        }
+    }
+
+    /** For an error that is on the screen already: a log that cannot be written must not take its place. */
+    private function reportShown(Throwable $throwable): void
+    {
+        try {
             report($throwable);
+        } catch (Throwable) {
+            // The person has read what stopped the installation, and that is what counts.
         }
     }
 
@@ -1321,14 +1334,14 @@ class InstallCommand extends Command implements InstallOrchestrationHost
             InstallRunState::completeClosingWork();
             $this->logInstallDebug('install orchestration finished');
         } catch (Throwable $throwable) {
-            report($throwable);
             $this->failureExplained = true;
             $this->lastError = $throwable->getMessage();
             if ($reporter instanceof StepProgressReporter) {
                 $reporter->abandon();
             }
 
-            resolve(InstallCommandPresenter::class)->renderFailure($throwable, $this->getOutput(), BuildInstallResumeCommandAction::run($inputData, $this->options()));
+            resolve(InstallCommandPresenter::class)->renderFailure($throwable, $this->getOutput(), BuildInstallResumeCommandAction::run($inputData, $this->options()), namesStep: $this->stage === null);
+            $this->reportShown($throwable);
             $this->logInstallDebug('install action failed', [
                 'exception' => $throwable::class,
                 'message' => $throwable->getMessage(),

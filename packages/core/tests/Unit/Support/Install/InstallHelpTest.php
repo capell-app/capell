@@ -71,6 +71,48 @@ it('puts nothing private in the text or the link', function (string $error, arra
     ],
 ]);
 
+it('keeps values out that are made of technical words, wherever the line breaks or the sign stands', function (string $error, array $private, array $useful): void {
+    $report = InstallHelp::for(InstallPlan::STEP_RUN_MIGRATIONS_PRE, $error)->report;
+
+    foreach ($private as $value) {
+        expect($report)->not->toContain($value);
+    }
+
+    foreach ($useful as $value) {
+        expect($report)->toContain($value);
+    }
+})->with([
+    'a port after a code in brackets' => ['SQLSTATE[08006] [7] connection to server at "10.0.4.7" (10.0.4.7), port 6543 failed: Connection refused', ['6543'], ['SQLSTATE[08006] [7] connection to server', 'Connection refused']],
+    'a port without a code' => ['SQLSTATE[08006]: connection to server on port 6543 failed', ['6543'], ['connection to server']],
+    'a space before the equals sign' => ['could not connect with password = open table server', ['open table'], ['could not connect']],
+    'a space before the colon' => ['could not connect with password : open table server', ['open table'], ['could not connect']],
+    'a passphrase' => ['could not connect with passphrase: open table server', ['open table'], ['could not connect']],
+    'an arrow' => ['could not connect with password => open table server', ['open table'], ['could not connect']],
+    'a label in brackets' => ['could not connect with [password] => open table server', ['open table'], ['could not connect']],
+    'an arrow without a space' => ['could not connect with password=> open table server', ['open table'], ['could not connect']],
+    'a value in brackets' => ['Failed to parse file. Encountered unexpected value at [open table server].', ['open table'], ['Failed to parse file']],
+    'a value in brackets over two lines' => ["Failed to parse file at [open\ntable server].", ['table server'], ['Failed to parse file']],
+    'a letter that holds the byte of a line break' => ['could not connect with password: Å open table server could not connect', ['open table'], ['could not connect']],
+    'a Russian letter that holds it too' => ['could not connect with password: х open table server could not connect', ['open table'], ['could not connect']],
+    'a value on the line after its label' => ["could not connect with password:\nopen table server", ['open table'], ['could not connect']],
+    'a quoted value over two lines' => ["could not open file 'Summer\nopen table server' in directory\ncould not find driver", ['open table'], ['could not open file']],
+    'a quoted value that never ends' => ["could not open file 'Summer\nopen table server\ndatabase connection", ['open table', 'database connection'], ['could not open file']],
+]);
+
+it('still helps when the address of the database cannot be read', function (): void {
+    $used = config('database.default');
+    config(['database.default' => 'shop', 'database.connections.shop' => ['driver' => 'mysql', 'url' => 'mysql://petra:winter#/?2026@db.huber.de:x/huber']]);
+
+    try {
+        $report = InstallHelp::for(InstallHelp::BEFORE_FIRST_STEP, 'Connection refused')->report;
+    } finally {
+        config(['database.default' => $used]);
+    }
+
+    expect($report)->toContain('Database: ' . __('capell-core::install_help.unknown'))->toContain('Connection refused')
+        ->not->toContain('petra')->not->toContain('winter')->not->toContain('huber');
+});
+
 it('keeps a long trace out and the link short enough to open', function (): void {
     $trace = implode("\n", array_map(
         static fn (int $frame): string => sprintf('#%d /srv/www/huber/app/Shop.php(%d): Huber\Shop->open(\'Petra\', \'could not open file\')', $frame, $frame),

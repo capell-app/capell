@@ -50,10 +50,12 @@ use Capell\Tests\Support\GeneratedPhpFixture;
 use Capell\Tests\Support\OwnedApplicationPaths;
 use Illuminate\Console\Command as LaravelCommand;
 use Illuminate\Contracts\Console\Kernel;
+use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Contracts\Process\ProcessResult;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Foundation\Console\ClosureCommand;
+use Illuminate\Foundation\Exceptions\Handler;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -3557,11 +3559,11 @@ it('offers help for an error that comes before the first step', function (): voi
         ->toContain(InstallHelp::formUrl());
 });
 
-it('names the step that stopped now, not one an earlier run stopped at', function (): void {
+it('names the step that stopped now, not one an earlier run stopped at', function (string $action): void {
     setupInstallTest();
     InstallRunState::recordStoppedStep(new InstallStoppedStepData(InstallPlan::STEP_GENERATE_SITEMAP, 'Generate sitemap', 'php artisan capell:install'));
     createTestUser();
-    app()->bind(PrepareInstallApplicationAction::class, static fn (): object => new class
+    app()->bind($action, static fn (): object => new class
     {
         public function handle(): never
         {
@@ -3573,20 +3575,67 @@ it('names the step that stopped now, not one an earlier run stopped at', functio
     [$exitCode, $output] = runInstallForHelp(['--packages' => 'test', '--url' => 'https://example.test', '--admin-email' => 'test@example.com', '--theme' => 'foundation', '--no-interaction' => true]);
 
     expect($exitCode)->toBe(Command::FAILURE)
-        ->and($output)->toContain('Step: ' . InstallHelp::BEFORE_FIRST_STEP);
+        ->and($output)->toContain('Step: ' . InstallHelp::BEFORE_FIRST_STEP)
+        // The words for the person name no other step than the form does.
+        ->not->toContain('Generate sitemap');
     InstallRunState::clearStoppedStep();
-});
+})->with([
+    'before the questions' => [EnsureDatabaseExistsAction::class],
+    'while the application is prepared' => [PrepareInstallApplicationAction::class],
+]);
 
-it('offers help when it refuses the options it was given', function (array $options): void {
+it('offers help when it refuses the options it was given', function (array $options, string $reason): void {
     setupInstallTest();
 
     [$exitCode, $output] = runInstallForHelp([...$options, '--no-interaction' => true]);
 
     expect($exitCode)->toBe(Command::FAILURE)
-        ->and($output)->toContain(InstallHelp::formUrl());
+        ->and($output)->toContain(InstallHelp::formUrl())
+        // Whoever reads the form learns what was refused, not only that something was.
+        ->toContain('Error: ' . $reason);
 })->with([
-    'an unknown site type' => [['--site-type' => 'huber']],
-    'an unknown panel' => [['--panel' => 'huber', '--admin-email' => 'owner@example.test']],
+    'an unknown site type' => [['--site-type' => 'huber'], 'Unknown install preset'],
+    'an unknown panel' => [['--panel' => 'huber', '--admin-email' => 'owner@example.test'], 'No single Filament panel provider'],
+]);
+
+it('goes on as before when the address of the database cannot be read', function (): void {
+    setupInstallTest();
+    config(['database.connections.' . config('database.default') . '.url' => 'mysql://petra:winter#/?2026@db.huber.de:x/huber']);
+
+    [$exitCode] = runInstallForHelp(['--plan' => true, '--packages' => 'test', '--url' => 'https://example.test', '--no-interaction' => true]);
+
+    expect($exitCode)->toBe(Command::SUCCESS);
+});
+
+it('says what stopped it even when nothing can be written to the log', function (string $action): void {
+    setupInstallTest();
+    createTestUser();
+    bindFakeRunInstallAction();
+    app()->bind($action, static fn (): object => new class
+    {
+        public function handle(mixed ...$given): never
+        {
+            throw new RuntimeException('Permission denied');
+        }
+    });
+    app()->instance(ExceptionHandler::class, new class(app()) extends Handler
+    {
+        #[Override]
+        public function report(Throwable $e): never
+        {
+            throw new UnexpectedValueException('The log could not be opened');
+        }
+    });
+
+    [$exitCode, $output] = runInstallForHelp(['--packages' => 'test', '--url' => 'https://example.test', '--admin-email' => 'test@example.com', '--theme' => 'foundation', '--no-interaction' => true]);
+
+    expect($exitCode)->toBe(Command::FAILURE)
+        ->and($output)->toContain((string) __('capell-core::install.failure.title'))
+        ->toContain('Permission denied')
+        ->toContain(InstallHelp::formUrl());
+})->with([
+    'before the first step' => [EnsureDatabaseExistsAction::class],
+    'while the application is prepared' => [PrepareInstallApplicationAction::class],
 ]);
 
 it('offers no help to a person who stopped the installation themselves', function (): void {
