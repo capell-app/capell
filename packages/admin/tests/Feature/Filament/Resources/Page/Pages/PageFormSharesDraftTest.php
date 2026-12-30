@@ -111,10 +111,16 @@ it('goes on from what an editor in the form saved, and asks when it was not this
     $parts = ['meta' => $this->layoutPart, ...($changesWords ? [PageFormDraftPart::KEY => [...$draft?->part(PageFormDraftPart::KEY) ?? [], 'name' => 'Words from elsewhere']] : [])];
     SavePageDraftAction::run($this->page, $this->{$who}, $parts, $draft?->revision);
 
+    $revision = (string) PageDraft::of($this->page)?->revision;
     $form->set('data.name', 'Winter hours')
-        ->dispatch('page-draft-saved-in-editor', pageId: $this->page->id, revision: (string) PageDraft::of($this->page)?->revision)
+        ->dispatch('page-draft-saved-in-editor', pageId: $this->page->id, revision: $revision)
         ->assertSet('data.name', 'Winter hours')
         ->call('save');
+
+    if ($publishes) {
+        // The editor in the form knows by this that its own draft went live, and not a colleague's.
+        $form->assertDispatched('page-editor-saved', pageId: (int) $this->page->id, publishedRevision: $revision);
+    }
 
     expect($this->page->refresh()->name)->toBe($publishes ? 'Winter hours' : 'Opening hours')
         ->and($this->page->meta['note'] ?? null)->toBe($publishes ? 'draft' : 'live');

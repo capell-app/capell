@@ -87,6 +87,9 @@ trait SharesPageDraft
     /** @var list<string> */
     private array $acceptedLiveChanges = [];
 
+    /** The draft that this request put live, so that the editor in the form knows it as its own. */
+    private ?string $publishedDraftRevision = null;
+
     private ?PageDraft $shownPageDraft = null;
 
     private bool $hasLookedForPageDraft = false;
@@ -331,6 +334,8 @@ trait SharesPageDraft
                     $this->pageDraftRevision,
                     $accepted,
                     [PageFormDraftPart::KEY => function (): void {
+                        // The form says that it saved while it is being written.
+                        $this->publishedDraftRevision = $this->pageDraftRevision;
                         parent::save(shouldRedirect: false, shouldSendSavedNotification: false);
                         throw_unless($this->wasSavedInThisRequest, Halt::class);
                     }],

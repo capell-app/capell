@@ -90,7 +90,7 @@ final class PublishPageDraftAction
                 if ($draft->exists) {
                     $draft->delete();
                 }
-            }));
+            }), array_keys($openParts));
         }), self::ATTEMPTS);
     }
 
