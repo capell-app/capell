@@ -8,14 +8,16 @@ use BackedEnum;
 use Capell\Admin\Data\Activity\ActivityTimelineEntryData;
 use Capell\Admin\Data\Activity\ReadableChangesData;
 use Capell\Admin\Filament\Resources\Activities\Tables\ActivitiesTable;
+use Capell\Admin\Support\Activity\ActivityChangeSetBuilderResolver;
 use Capell\Admin\Support\Activity\ActivityPageAccess;
+use Capell\Admin\Support\Activity\DefaultActivityChangeSetBuilder;
 use Capell\Admin\Support\Activity\Readable\ReadableChanges;
 use Capell\Admin\Support\EventSourcing\PageVersionChangeSummary;
 use Capell\Core\Models\Translation;
 use Capell\Core\Support\Dates\DisplayDate;
 use Capell\Core\Support\Permissions\SiteAccess;
-use Filament\Actions\Action;
 use Filament\Resources\RelationManagers\RelationManager;
+use Filament\Support\Facades\FilamentTimezone;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -30,15 +32,13 @@ final class ActivityHistoryRelationManager extends RelationManager
 {
     private const int STEP = 20;
 
-    /** Set by the page editor's History drawer, where the versions list above does the restoring. */
-    #[Locked]
-    public bool $inEditorDrawer = false;
-
     /** People first: what Capell did by itself stays out until asked for. */
     public bool $withSystem = false;
 
     #[Locked]
     public int $shown = self::STEP;
+
+    protected bool $hasSeveralLanguages = false;
 
     protected static string $relationship = 'activities';
 
@@ -63,24 +63,6 @@ final class ActivityHistoryRelationManager extends RelationManager
         $this->shown += self::STEP;
     }
 
-    public function revertActivityAction(): Action
-    {
-        return ActivitiesTable::revertAction(function (array $arguments): Activity {
-            abort_if($this->inEditorDrawer, 403);
-
-            // Only a change of this record: the number comes from the browser.
-            foreach ($this->sources() as $activities) {
-                $activity = $activities->whereKey($arguments['activity'] ?? null)->first();
-
-                if ($activity instanceof Activity) {
-                    return $this->withSubjects(new Collection([$activity]))->sole();
-                }
-            }
-
-            abort(404);
-        });
-    }
-
     /** @return array<string, mixed> */
     #[Override]
     protected function getViewData(): array
@@ -90,11 +72,9 @@ final class ActivityHistoryRelationManager extends RelationManager
         $found = $this->newest($this->shown + 1);
         $readable = resolve(ReadableChanges::class);
         $days = [];
-        // Asked once: the answer is the same for every change of this record.
-        $mayRevert = ! $this->inEditorDrawer && $found->isNotEmpty() && ActivitiesTable::mayRevert($found->firstOrFail());
 
         foreach ($found->take($this->shown) as $activity) {
-            $entry = $this->entry($activity, $readable, $mayRevert);
+            $entry = $this->entry($activity, $readable);
             $days[$entry->day][] = $entry;
         }
 
@@ -107,20 +87,36 @@ final class ActivityHistoryRelationManager extends RelationManager
     /** @return Collection<int, Activity> */
     private function newest(int $count): Collection
     {
-        $found = new Collection;
+        $access = SiteAccess::current();
+        $type = $this->ownerRecord->getMorphClass();
+        // Its words in each language, also of a language that was taken away.
+        $words = $access->query(Translation::class)
+            ->withTrashed()
+            ->with('language')
+            ->where('translatable_type', $type)
+            ->where('translatable_id', $this->ownerRecord->getKey())
+            ->get()
+            ->keyBy('id');
+        $this->hasSeveralLanguages = $words->count() > 1;
 
         // One query for the record and one for its words, so each reads straight from the index on
         // the subject. The numbers rise with time, and the index is already in their order.
-        foreach ($this->sources() as $activities) {
-            $found = $found->concat($activities
-                ->unless($this->withSystem, ActivitiesTable::wherePeople(...))
-                ->with('causer')
-                ->orderByDesc('id')
-                ->limit($count)
-                ->get());
+        $found = $this->read($access->query(Activity::class)->where('subject_type', $type)->where('subject_id', $this->ownerRecord->getKey()), $count);
+
+        if ($words->isNotEmpty()) {
+            // These words were read through SiteAccess just now, which leaves out what is recorded on deleted ones.
+            $found = $found->concat($this->read(Activity::query()->where('subject_type', (new Translation)->getMorphClass())->whereIn('subject_id', $words->keys()), $count));
         }
 
-        $found = $this->withSubjects($found->sortByDesc('id')->take($count)->values());
+        $found = $found->sortByDesc('id')->take($count)->values();
+
+        // The record is at hand, so it is not read again for each entry.
+        foreach ($found as $activity) {
+            $word = $activity->subject_type === $type ? null : $words->get($activity->subject_id);
+            $word?->setRelation('translatable', $this->ownerRecord);
+            $activity->setRelation('subject', $word ?? $this->ownerRecord);
+        }
+
         $first = $found->first();
 
         // Every entry belongs to this one record, so one answer counts for all of them.
@@ -128,68 +124,26 @@ final class ActivityHistoryRelationManager extends RelationManager
     }
 
     /**
-     * What is recorded on the record itself, and on its words in each language.
-     *
-     * @return list<Builder<Activity>>
-     */
-    private function sources(): array
-    {
-        $access = SiteAccess::current();
-        $type = $this->ownerRecord->getMorphClass();
-        $words = $access->query(Translation::class)
-            ->withTrashed()
-            ->where('translatable_type', $type)
-            ->where('translatable_id', $this->ownerRecord->getKey())
-            ->pluck('id');
-
-        $own = $access->query(Activity::class)->where('subject_type', $type)->where('subject_id', $this->ownerRecord->getKey());
-
-        return $words->isEmpty() ? [$own] : [
-            $own,
-            $access->query(Activity::class)->where('subject_type', (new Translation)->getMorphClass())->whereIn('subject_id', $words),
-        ];
-    }
-
-    /**
-     * The record is at hand, so it is not read again for each entry.
-     *
-     * @param  Collection<int, Activity>  $activities
+     * @param  Builder<Activity>  $activities
      * @return Collection<int, Activity>
      */
-    private function withSubjects(Collection $activities): Collection
+    private function read(Builder $activities, int $count): Collection
     {
-        $isOwn = fn (Activity $activity): bool => $activity->subject_type === $this->ownerRecord->getMorphClass();
-        $activities->reject($isOwn)->loadMissing(['subject.language']);
-
-        foreach ($activities as $activity) {
-            if ($isOwn($activity)) {
-                $activity->setRelation('subject', $this->ownerRecord);
-            } elseif ($activity->subject instanceof Translation) {
-                $activity->subject->setRelation('translatable', $this->ownerRecord);
-            }
-        }
-
-        return $activities;
+        return $activities
+            ->unless($this->withSystem, ActivitiesTable::wherePeople(...))
+            ->with('causer')
+            ->orderByDesc('id')
+            ->limit($count)
+            ->get();
     }
 
-    /** In the same words as the versions of a page. */
-    private function sentence(ReadableChangesData $changes, string $otherwise): string
+    private function entry(Activity $activity, ReadableChanges $readable): ActivityTimelineEntryData
     {
-        if ($changes->changes === []) {
-            return Str::ucfirst($otherwise);
-        }
-
-        $summary = resolve(PageVersionChangeSummary::class);
-        ['fields' => $fields, 'sentences' => $sentences] = $summary->of($changes);
-
-        return $summary->summary($fields, $sentences);
-    }
-
-    private function entry(Activity $activity, ReadableChanges $readable, bool $mayRevert): ActivityTimelineEntryData
-    {
-        $changeSet = ActivitiesTable::changeSet($activity);
-        $changes = $readable->from($changeSet->fields, ActivitiesTable::subjectClass($activity));
-        $at = $activity->created_at;
+        $builder = resolve(ActivityChangeSetBuilderResolver::class)->resolve($activity);
+        $changeSet = $builder instanceof DefaultActivityChangeSetBuilder ? $builder->buildScoped($activity) : $builder->build($activity);
+        $changes = $readable->from($changeSet->fields, ($activity->subject ?? $this->ownerRecord)::class);
+        // In the time zone of the panel, as the versions beside it.
+        $at = $activity->created_at?->setTimezone(FilamentTimezone::get());
 
         return new ActivityTimelineEntryData(
             id: (int) $activity->getKey(),
@@ -199,11 +153,32 @@ final class ActivityHistoryRelationManager extends RelationManager
                 default => DisplayDate::date($at, weekday: true),
             },
             time: DisplayDate::write($at, 'H:i'),
-            sentence: $activity->event === 'updated' ? $this->sentence($changes, $changeSet->summary) : Str::ucfirst($changeSet->summary),
+            sentence: $this->sentence($activity, $changes, $changeSet->summary),
             person: $changeSet->actorLabel,
             changes: $changes,
             isNew: $activity->event === 'created',
-            canRevert: $mayRevert && ActivitiesTable::hasSomethingToRevert($activity),
         );
+    }
+
+    private function sentence(Activity $activity, ReadableChangesData $changes, string $summary): string
+    {
+        $language = $activity->subject instanceof Translation ? $activity->subject->language?->name : null;
+
+        if (filled($language) && in_array($activity->event, ['created', 'deleted', 'restored'], true)) {
+            return $activity->event === 'deleted'
+                ? (string) __('capell-admin::activity.language_removed', ['language' => $language])
+                : (string) __('capell-admin::activity.language_added', ['language' => $language]);
+        }
+
+        if ($activity->event !== 'updated' || $changes->changes === []) {
+            return Str::ucfirst($summary);
+        }
+
+        // In the same words as the versions of a page.
+        $words = resolve(PageVersionChangeSummary::class);
+        ['fields' => $fields, 'sentences' => $sentences] = $words->of($changes);
+        $sentence = $words->summary($fields, $sentences);
+
+        return filled($language) && $this->hasSeveralLanguages ? sprintf('%s (%s)', $sentence, $language) : $sentence;
     }
 }

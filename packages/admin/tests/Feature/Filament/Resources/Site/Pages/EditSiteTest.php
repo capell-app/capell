@@ -23,6 +23,7 @@ use Filament\Actions\Testing\TestAction;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Schema;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
@@ -72,6 +73,32 @@ it('shows the tab an extension adds, and saves it with the rest', function (): v
         ->assertHasNoFormErrors();
 
     expect($site->refresh()->meta)->toMatchArray(['opening' => 'Nine to five', 'phone' => '123']);
+});
+
+it('leaves the values of a tab that has a place of its own to its extension, and saves the site', function (): void {
+    app()->bind('tests.site-tab', fn (): AbstractSiteSchemaExtender => new class extends AbstractSiteSchemaExtender
+    {
+        #[Override]
+        public function extendTabs(Schema $schema, array $tabs): array
+        {
+            return [...$tabs, Tab::make('Opening times')->statePath('opening_times')->schema([TextInput::make('monday')])];
+        }
+    });
+    app()->tag('tests.site-tab', SiteSchemaExtender::TAG);
+
+    $site = Site::factory()->createOne();
+    Model::preventSilentlyDiscardingAttributes();
+
+    try {
+        Livewire::test(EditSite::class, ['record' => $site->getRouteKey()])
+            ->fillForm(['name' => 'Saved all the same', 'opening_times.monday' => 'Nine to five'])
+            ->call('save')
+            ->assertHasNoFormErrors();
+    } finally {
+        Model::preventSilentlyDiscardingAttributes(false);
+    }
+
+    expect($site->refresh()->name)->toBe('Saved all the same');
 });
 
 it('can save', function (): void {

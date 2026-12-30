@@ -70,12 +70,6 @@
                                         'onlyAfter' => $entry->isNew,
                                     ]
                                 )
-
-                                @if ($entry->canRevert)
-                                    <div class="mt-3">
-                                        {{ ($this->revertActivityAction)(['activity' => $entry->id]) }}
-                                    </div>
-                                @endif
                             </details>
                         @endif
                     </li>
@@ -96,6 +90,4 @@
             {{ __('capell-admin::activity.show_older') }}
         </x-filament::button>
     @endif
-
-    <x-filament-actions::modals />
 </div>

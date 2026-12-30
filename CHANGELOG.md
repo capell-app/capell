@@ -7,9 +7,9 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
-- **Activity is a timeline.** On a site, a layout and in the page editor's **History** it says by day what changed, who did it and when, and **Changes** opens the old and new words in place. It now includes changes to the title and words of a site, layout or page. **Everything** adds what the system did.
+- **Activity is a timeline.** On a site, a layout and in the page editor's **History** it says by day what changed, who did it and when, and **Changes** opens the old and new words in place. It now includes changes to the title and words of a site, layout or page. **Everything** adds what the system did. Where a site has several languages, it names the language, also of one that was taken away.
 - **A site's page is laid out like a page.** **Content**, **Contact** and **Brand** are tabs, and the settings of the site stand beside them. The logo stands beside the inverted one and the icon beside the favicon. **Label** is called **Short name**. **Related sites** shows once there is another site.
-- A tab that an extension adds with `SiteSchemaExtender::extendTabs()` shows on the site's page and is saved with it. The form never asked for these tabs.
+- A tab that an extension adds with `SiteSchemaExtender::extendTabs()` shows on the site's page and is saved with it. The form never asked for these tabs. What a tab keeps in a place of its own is left to the extension, and the site is saved all the same.
 - The picture of a theme stands on one line with its name where you choose the theme.
 - A page picture chosen from the library shows on the page, in lists and cards, and when the page is shared, with its own alternative text. The page kept the choice, but visitors saw no picture. A picture that visitors may not see, or that is no longer in the library, is left out. An uploaded picture works as before. A page that has both shows the one chosen from the library, also where it was chosen before this update. When that one is removed from the library, the uploaded picture shows again. The list of pages and the history name the chosen picture too.
 - Capell no longer installs beside Livewire 4.3.2 to 4.4.13, which have a [critical security fault](https://github.com/livewire/livewire/security/advisories/GHSA-cj62-77f8-5j8p). Run `composer update livewire/livewire` on every site that uses one of them.

@@ -67,6 +67,8 @@ return [
     'source_all' => 'People and system',
     'source_people' => 'People',
     'source_everything' => 'Everything',
+    'language_added' => ':language added',
+    'language_removed' => ':language removed',
     'nobody_yet' => 'Nobody has changed anything here yet.',
     'show_older' => 'Show older',
     'tiles' => [

@@ -17,6 +17,5 @@ final class ActivityTimelineEntryData extends Data
         public readonly string $person,
         public readonly ReadableChangesData $changes,
         public readonly bool $isNew,
-        public readonly bool $canRevert,
     ) {}
 }

@@ -10,12 +10,15 @@ use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Filament\Resources\Sites\Pages\EditSite;
 use Capell\Admin\Filament\Resources\Sites\SiteResource;
+use Capell\Core\Models\Language;
 use Capell\Core\Models\Layout;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
-use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
+use Filament\Support\Facades\FilamentTimezone;
+use Illuminate\Http\Request;
+use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\DB;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
@@ -123,59 +126,22 @@ it('names the two history tabs differently and explains an empty activity tab', 
         ->assertSee(__('capell-admin::activity.relation_empty_heading'));
 });
 
-/** A page name change that the Activity screen would offer to revert. */
-function revertablePageActivity(Page $page): Activity
+function siteEditorWhoSeesActivity(Site $site): void
 {
-    Permission::findOrCreate('activity_log.revert');
-    test()->authenticatedUser()->givePermissionTo('activity_log.revert');
+    Permission::findOrCreate('ViewAny:Activity');
+    $editor = test()->createUserWithPermission(['ViewAny:Activity']);
+    $editor->assignedSiteIds = collect([$site->id]);
 
-    $activity = activity()
-        ->performedOn($page)
-        ->event('updated')
-        ->withProperties([
-            'old' => ['name' => 'Old tracked page'],
-            'attributes' => ['name' => 'Tracked page'],
-        ])
-        ->log('updated tracked page');
-    throw_unless($activity instanceof Activity, RuntimeException::class, 'Expected the activity to be logged.');
-
-    return $activity;
+    test()->actingAs($editor);
 }
 
-function activityTimeline(Page|Site $record, bool $inEditorDrawer = false): Testable
+function activityTimeline(Page|Site $record): Testable
 {
-    return Livewire::test(ActivityHistoryRelationManager::class, ['ownerRecord' => $record, 'pageClass' => $record instanceof Page ? EditPage::class : EditSite::class, 'inEditorDrawer' => $inEditorDrawer]);
+    return Livewire::test(ActivityHistoryRelationManager::class, ['ownerRecord' => $record, 'pageClass' => $record instanceof Page ? EditPage::class : EditSite::class]);
 }
 
-it('offers no revert from the page editor History drawer, where the versions list restores', function (): void {
-    $page = Page::factory()->createOne(['name' => 'Tracked page']);
-    $activity = revertablePageActivity($page);
-    $label = __('capell-admin::activity.revert_selected');
-
-    // The same timeline outside the drawer still offers it, so the drawer is what removes it.
-    activityTimeline($page)->assertSee($label);
-    activityTimeline($page, inEditorDrawer: true)->assertDontSee($label)
-        ->call('mountAction', 'revertActivity', ['activity' => $activity->id])
-        ->assertForbidden();
-});
-
-it('puts a chosen field back from the timeline, and only for a change of this record', function (): void {
-    Permission::findOrCreate('activity_log.revert');
-    test()->authenticatedUser()->givePermissionTo('activity_log.revert');
-    $site = Site::factory()->createOne(['name' => 'First name']);
-    $site->update(['name' => 'Second name']);
-
-    $activity = Activity::query()->whereMorphedTo('subject', $site)->where('event', 'updated')->latest('id')->firstOrFail();
-
-    activityTimeline(Site::factory()->createOne())
-        ->call('mountAction', 'revertActivity', ['activity' => $activity->id])
-        ->assertNotFound();
-    expect($site->refresh()->name)->toBe('Second name');
-
-    activityTimeline($site)
-        ->callAction(TestAction::make('revertActivity')->arguments(['activity' => $activity->id]), ['selectedPaths' => ['name']])
-        ->assertHasNoActionErrors();
-    expect($site->refresh()->name)->toBe('First name');
+afterEach(function (): void {
+    FilamentTimezone::set();
 });
 
 it('groups what happened by day, newest first, with who did it and when', function (): void {
@@ -215,17 +181,28 @@ it('leaves out what the system did until asked for everything', function (): voi
         ->assertSee(__('capell-admin::dashboard.activity_system'));
 });
 
-it('shows older changes on request, with the same number of questions to the database however many there are', function (): void {
+it('shows older changes on request, with the same number of questions to the database however many there are', function (bool $isAdministrator): void {
     $site = Site::factory()->withTranslations()->createOne();
     Activity::query()->delete();
+
+    if (! $isAdministrator) {
+        siteEditorWhoSeesActivity($site);
+    }
+
     $questions = function () use ($site): int {
+        // A request of its own, which remembers what it asked about this person until something is written.
+        DB::connection()->forgetRecordModificationState();
+        $request = Request::create('/livewire/update', Symfony\Component\HttpFoundation\Request::METHOD_POST);
+        $request->headers->set('X-Livewire', 'true');
+        $request->setRouteResolver(static fn (): Route => new Route('POST', '/livewire/update', []));
+
+        app()->instance('request', $request);
         DB::flushQueryLog();
         DB::enableQueryLog();
         activityTimeline(Site::query()->whereKey($site->id)->sole());
         DB::disableQueryLog();
 
-        // The role of a person is asked once in a request, but again after every write, as here (RequestReadMemo).
-        return count(array_filter(DB::getQueryLog(), static fn (array $question): bool => preg_match('/roles|sqlite_master/', (string) $question['query']) !== 1));
+        return count(DB::getQueryLog());
     };
     $rename = function (int $from, int $to) use ($site): void {
         foreach (range($from, $to) as $number) {
@@ -235,6 +212,8 @@ it('shows older changes on request, with the same number of questions to the dat
     };
 
     $rename(1, 2);
+    // The first request also fills what is remembered between requests.
+    $questions();
     $few = $questions();
     $rename(3, 15);
 
@@ -246,6 +225,31 @@ it('shows older changes on request, with the same number of questions to the dat
         ->call('showMore')
         ->assertSee('Name001')
         ->assertDontSee(__('capell-admin::activity.show_older'));
+})->with(['an administrator' => true, 'an editor of the site' => false]);
+
+it('names the language of words, also of a language that was taken away', function (): void {
+    [$german, $french] = [Language::factory()->createOne(['name' => 'German']), Language::factory()->createOne(['name' => 'French'])];
+    $site = Site::factory()->withTranslations([$german, $french])->createOne();
+    Activity::query()->delete();
+    $site->translations()->where('language_id', $french->id)->sole()->update(['title' => 'Bonjour']);
+    $site->translations()->where('language_id', $german->id)->sole()->update(['title' => 'Moin']);
+    $site->translations()->where('language_id', $german->id)->sole()->delete();
+    siteEditorWhoSeesActivity($site);
+
+    activityTimeline($site)->assertSeeInOrder([
+        __('capell-admin::activity.language_removed', ['language' => 'German']), '(German)', 'Moin', '(French)', 'Bonjour',
+    ]);
+});
+
+it('tells the day and the time in the time zone of the panel', function (): void {
+    FilamentTimezone::set('America/New_York');
+    $this->travelTo('2027-03-10 02:00:00');
+    $site = Site::factory()->createOne();
+    Activity::query()->delete();
+    $site->update(['name' => 'Late in the evening']);
+    $this->travelTo('2027-03-10 12:00:00');
+
+    activityTimeline($site)->assertSeeInOrder([__('capell-admin::generic.yesterday'), '21:00']);
 });
 
 it('closes the timeline to somebody who may no longer see activity', function (): void {

@@ -18,7 +18,6 @@ use Capell\Admin\Support\Activity\DefaultActivityDecorator;
 use Capell\Admin\Support\Activity\Readable\ReadableChanges;
 use Capell\Admin\Support\Permissions\CapellAbility;
 use Capell\Core\Support\Permissions\SiteAccess;
-use Closure;
 use Filament\Actions\Action;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Notifications\Notification;
@@ -190,65 +189,6 @@ final class ActivitiesTable
             ->modalFooterActions(fn (Activity $record): array => self::modalFooterActions($record));
     }
 
-    /**
-     * Puts chosen fields back to what they were before one change.
-     *
-     * @param  Closure(array<string, mixed>): Activity  $find  The change, from the arguments of the action.
-     */
-    public static function revertAction(Closure $find): Action
-    {
-        return Action::make('revertActivity')
-            ->label(__('capell-admin::activity.revert_selected'))
-            ->icon('heroicon-o-arrow-uturn-left')
-            ->color('danger')
-            ->requiresConfirmation()
-            ->modalHeading(__('capell-admin::activity.revert_heading'))
-            ->modalDescription(__('capell-admin::activity.revert_description'))
-            ->schema(static fn (array $arguments): array => [
-                CheckboxList::make('selectedPaths')
-                    ->label(__('capell-admin::activity.revert_fields'))
-                    ->helperText(__('capell-admin::activity.revert_fields_help'))
-                    ->options(self::revertableFieldOptions(self::changeSet($find($arguments))))
-                    ->required()
-                    ->columns(1),
-            ])
-            ->action(static function (array $data, array $arguments) use ($find): void {
-                $result = RevertActivityAction::run($find($arguments), self::selectedPaths($data));
-                $notification = Notification::make('activity-reverted')
-                    ->title(__($result->messageKey));
-
-                $skippedFieldsSummary = self::skippedFieldsSummary($result);
-
-                if ($skippedFieldsSummary !== null) {
-                    $notification->body($skippedFieldsSummary);
-                }
-
-                if ($result->successful) {
-                    $notification->success();
-                } else {
-                    $notification->danger();
-                }
-
-                $notification->send();
-            });
-    }
-
-    public static function canRevert(Activity $record): bool
-    {
-        return self::mayRevert($record) && self::hasSomethingToRevert($record);
-    }
-
-    /** Whether this person may, which is the same for every change of one record. */
-    public static function mayRevert(Activity $record): bool
-    {
-        return self::canRevertActivity() && resolve(ActivityPageAccess::class)->canUpdate($record);
-    }
-
-    public static function hasSomethingToRevert(Activity $record): bool
-    {
-        return self::revertableFieldPaths(self::changeSet($record)) !== [];
-    }
-
     public static function deleteActivityAction(): Action
     {
         return Action::make('deleteActivity')
@@ -267,43 +207,6 @@ final class ActivitiesTable
                     ->success()
                     ->send();
             });
-    }
-
-    public static function changeSet(Activity $activity): ActivityChangeSetData
-    {
-        $relation = 'capellActivityChangeSet';
-        $cachedChangeSet = $activity->relationLoaded($relation) ? $activity->getRelation($relation) : null;
-
-        if ($cachedChangeSet instanceof ActivityChangeSetData) {
-            return $cachedChangeSet;
-        }
-
-        $cacheKey = 'capell.activity_change_sets';
-        $activityKey = self::activityCacheKey($activity);
-        $cachedChangeSets = request()->attributes->get($cacheKey, []);
-        $requestCachedChangeSet = is_array($cachedChangeSets) ? ($cachedChangeSets[$activityKey] ?? null) : null;
-
-        if ($requestCachedChangeSet instanceof ActivityChangeSetData) {
-            $activity->setRelation($relation, $requestCachedChangeSet);
-
-            return $requestCachedChangeSet;
-        }
-
-        $changeSet = BuildActivityChangeSetAction::run($activity);
-        $activity->setRelation($relation, $changeSet);
-        $cachedChangeSets = is_array($cachedChangeSets) ? $cachedChangeSets : [];
-        $cachedChangeSets[$activityKey] = $changeSet;
-        request()->attributes->set($cacheKey, $cachedChangeSets);
-
-        return $changeSet;
-    }
-
-    /** The class of the record that changed, also when the record itself has been deleted since. */
-    public static function subjectClass(Activity $activity): string
-    {
-        $type = (string) $activity->subject_type;
-
-        return Relation::getMorphedModel($type) ?? $type;
     }
 
     /** @return array<string, string> */
@@ -350,11 +253,81 @@ final class ActivitiesTable
                 ->url($changeSet->resource->url, shouldOpenInNewTab: true);
         }
 
-        if (self::canRevert($record)) {
-            $actions[] = self::revertAction(static fn (): Activity => $record);
+        if (self::canRevertActivity() && resolve(ActivityPageAccess::class)->canUpdate($record) && self::revertableFieldPaths($changeSet) !== []) {
+            $actions[] = Action::make('revertActivity')
+                ->label(__('capell-admin::activity.revert_selected'))
+                ->icon('heroicon-o-arrow-uturn-left')
+                ->color('danger')
+                ->requiresConfirmation()
+                ->modalHeading(__('capell-admin::activity.revert_heading'))
+                ->modalDescription(__('capell-admin::activity.revert_description'))
+                ->schema([
+                    CheckboxList::make('selectedPaths')
+                        ->label(__('capell-admin::activity.revert_fields'))
+                        ->helperText(__('capell-admin::activity.revert_fields_help'))
+                        ->options(self::revertableFieldOptions($changeSet))
+                        ->required()
+                        ->columns(1),
+                ])
+                ->action(function (array $data) use ($record): void {
+                    $result = RevertActivityAction::run($record, self::selectedPaths($data));
+                    $notification = Notification::make('activity-reverted')
+                        ->title(__($result->messageKey));
+
+                    $skippedFieldsSummary = self::skippedFieldsSummary($result);
+
+                    if ($skippedFieldsSummary !== null) {
+                        $notification->body($skippedFieldsSummary);
+                    }
+
+                    if ($result->successful) {
+                        $notification->success();
+                    } else {
+                        $notification->danger();
+                    }
+
+                    $notification->send();
+                });
         }
 
         return $actions;
+    }
+
+    private static function changeSet(Activity $activity): ActivityChangeSetData
+    {
+        $relation = 'capellActivityChangeSet';
+        $cachedChangeSet = $activity->relationLoaded($relation) ? $activity->getRelation($relation) : null;
+
+        if ($cachedChangeSet instanceof ActivityChangeSetData) {
+            return $cachedChangeSet;
+        }
+
+        $cacheKey = 'capell.activity_change_sets';
+        $activityKey = self::activityCacheKey($activity);
+        $cachedChangeSets = request()->attributes->get($cacheKey, []);
+        $requestCachedChangeSet = is_array($cachedChangeSets) ? ($cachedChangeSets[$activityKey] ?? null) : null;
+
+        if ($requestCachedChangeSet instanceof ActivityChangeSetData) {
+            $activity->setRelation($relation, $requestCachedChangeSet);
+
+            return $requestCachedChangeSet;
+        }
+
+        $changeSet = BuildActivityChangeSetAction::run($activity);
+        $activity->setRelation($relation, $changeSet);
+        $cachedChangeSets = is_array($cachedChangeSets) ? $cachedChangeSets : [];
+        $cachedChangeSets[$activityKey] = $changeSet;
+        request()->attributes->set($cacheKey, $cachedChangeSets);
+
+        return $changeSet;
+    }
+
+    /** The class of the record that changed, also when the record itself has been deleted since. */
+    private static function subjectClass(Activity $activity): string
+    {
+        $type = (string) $activity->subject_type;
+
+        return Relation::getMorphedModel($type) ?? $type;
     }
 
     private static function activityCacheKey(Activity $activity): string

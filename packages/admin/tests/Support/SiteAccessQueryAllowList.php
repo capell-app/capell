@@ -36,6 +36,7 @@ use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Spatie\Activitylog\Models\Activity;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
 
@@ -52,6 +53,11 @@ final class SiteAccessQueryAllowList
                 'sentThisWeek|' . SlowPageDay::class . "::query()->where('reported_at', '>', " . CarbonImmutable::class . '::now()->getTimestamp() - self::PAUSE_SECONDS)->exists()',
                 'lastReported|' . SlowPageDay::class . '::query()->whereIn(\'subject_key\', $keys)->whereNotNull(\'reported_ms\')->orderBy(\'id\')->pluck(\'reported_ms\', \'subject_key\')',
                 'remember|' . SlowPageDay::class . '::query()->where(\'subject_key\', $page->key)->where(\'day\', \'>=\', ' . SlowPageDay::class . '::windowStart())->update([\'reported_ms\' => $milliseconds, ...$reportedAt === null ? [] : [\'reported_at\' => $reportedAt]])',
+            ],
+            // The words were read through SiteAccess in the lines before, for one record of the person's own site. What is recorded
+            // on a language that was taken away is asked for by their numbers. ActivityHistoryRelationManagerTest proves it.
+            'packages/admin/src/Filament/RelationManagers/ActivityHistoryRelationManager.php' => [
+                'newest|' . Activity::class . "::query()->where('subject_type', (new " . Translation::class . "())->getMorphClass())->whereIn('subject_id', \$words->keys())",
             ],
             // An upgrade has nobody signed in. It needs to know whether the install has, or had, more than one site, and who holds a role that names none.
             'packages/admin/src/Support/Upgrade/GiveSiteToRolesStoredWithoutOneStep.php' => [

@@ -186,7 +186,12 @@ class EditSite extends EditRecord
     #[Override]
     protected function mutateFormDataBeforeSave(array $data): array
     {
-        return $this->fixFormDataWithMediaInsideState($data);
+        // A tab of an extension may keep its values in a place of its own, which the extension stores itself.
+        return array_filter(
+            $this->fixFormDataWithMediaInsideState($data),
+            fn (int|string $key): bool => $this->getRecord()->isFillable((string) $key),
+            ARRAY_FILTER_USE_KEY,
+        );
     }
 
     protected function afterSave(): void
