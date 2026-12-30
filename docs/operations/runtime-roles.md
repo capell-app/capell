@@ -65,6 +65,21 @@ Run `php artisan capell:doctor` in each role. Restart PHP-FPM, queue workers, sc
 
 Use an authoring or combined scheduler and worker pool for jobs that need Admin or Marketplace services. A public worker may run only jobs whose dependencies are in the public provider graph.
 
+## Run migrations with the admin
+
+Run `php artisan migrate` and `php artisan capell:upgrade` once per release, in the `authoring` or `combined` role. On a server set to `public`, name the role for that command:
+
+```bash
+CAPELL_RUNTIME_ROLE=combined php artisan capell:upgrade --force --no-interaction
+```
+
+Three migrations that carry role permissions over need the admin. In the public role they would do nothing and still be recorded as run, so `migrate` stops before them, with this command in the message. A new site, where no role holds a permission yet, is not stopped.
+
+A release before this check may already have recorded them on a public server. Then a role from before that release can change pages but no longer publish them. Capell cannot tell this from a role that somebody took **Publish** from on purpose, so it changes nothing. Open **Roles** and look at the roles whose people should publish:
+
+- In a role of your own, and in the older Client editor role, tick **Publish** for pages.
+- For Editor and Administrator, choose **Reset permissions**. It also puts the rest of the role back to Capell's defaults.
+
 ## Shared state
 
 Runtime roles are composition boundaries, not separate installations. They use the same database, application key, package lifecycle state, queue backend, shared cache store, sessions where applicable, media, and other persistent storage. Keep those resources consistent across roles and use the existing multi-node shared-cache checks. Only generated framework cache files are role-local.
