@@ -298,6 +298,30 @@ it('preserves persisted null values and ignores non-pattern invalidations', func
         ->and($callbackRuns)->toBe(0);
 });
 
+it('reads the keys that are not stored from a line in the environment', function (): void {
+    $_SERVER['CAPELL_DISABLE_CACHE_SAVE_KEYS'] = 'page-*, my-key';
+
+    try {
+        $config = require dirname(__DIR__, 3) . '/config/capell.php';
+    } finally {
+        unset($_SERVER['CAPELL_DISABLE_CACHE_SAVE_KEYS']);
+    }
+
+    config(['cache.default' => 'array', 'capell.disable_cache_save_keys' => $config['disable_cache_save_keys']]);
+
+    $manager = new CapellCoreManager;
+
+    foreach (['page-1', 'my-key', 'other-key'] as $key) {
+        $manager->rememberCache($key, fn (): string => 'made again');
+    }
+
+    $manager->flushLocalCache();
+
+    expect($manager->cacheExists('page-1'))->toBeFalse()
+        ->and($manager->cacheExists('my-key'))->toBeFalse()
+        ->and($manager->cacheExists('other-key'))->toBeTrue();
+});
+
 it('caches values, null sentinels, disabled saves, and cache increments through the core manager', function (): void {
     config([
         'cache.default' => 'array',

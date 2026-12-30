@@ -346,8 +346,9 @@ return [
      *   - Regex: e.g. '/^user-\\d+$/' matches 'user-123', 'user-456', etc.
      * Example:
      *   'disable_cache_save_keys' => ['page-*', '/^user-\\d+$/', 'my-key'],
+     * In the environment they are separated by commas.
      */
-    'disable_cache_save_keys' => env('CAPELL_DISABLE_CACHE_SAVE_KEYS', []),
+    'disable_cache_save_keys' => array_values(array_filter(array_map(trim(...), explode(',', (string) env('CAPELL_DISABLE_CACHE_SAVE_KEYS', ''))))),
 
     'publishing-studio' => [
         // When true, Capell registers a nightly schedule that runs

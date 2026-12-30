@@ -123,6 +123,8 @@ Or in `.env`:
 CAPELL_DISABLE_CACHE_SAVE_KEYS=page-*,/user-.*$/,my-key
 ```
 
+Commas separate the keys, so write a pattern that holds a comma in `config/capell.php`. Up to Capell 1.0.100, only `config/capell.php` is read: the line in `.env` changes nothing.
+
 ---
 
 ## Example: Using and Bypassing HasCache
@@ -164,13 +166,11 @@ test('HasCache respects disable_cache_save_keys', function () {
     $included = ['allowed-key'];
 
     foreach ($excluded as $key) {
-        $value = $service->get($key);
-        expect($this->app['cache']->get($key))->toBeNull();
-        expect($value)->not()->toBeNull();
+        // Made again each time, because nothing was stored.
+        expect($service->get($key))->not->toBe($service->get($key));
     }
     foreach ($included as $key) {
-        $value = $service->get($key);
-        expect($this->app['cache']->get($key))->toBe($value);
+        expect($service->get($key))->toBe($service->get($key));
     }
 });
 ```
