@@ -27,11 +27,13 @@ use Capell\Admin\Support\ImportEntryRegistry;
 use Capell\Admin\Support\Install\AdminPermissionSynchronizer;
 use Capell\Admin\Support\InstalledPanelRuntime;
 use Capell\Admin\Support\Livewire\ContainWidgetRenderFailure;
+use Capell\Admin\Support\Livewire\SayWhyItFailed;
 use Capell\Admin\Support\Livewire\StoppedSave;
 use Capell\Admin\Support\LivewireRouteComponentClass;
 use Capell\Admin\Support\MarketingStudio\MarketingStudioActionRegistry;
 use Capell\Admin\Support\Notifications\AdminNotificationGroupRegistry;
 use Capell\Admin\Support\Notifications\NotificationChannelRegistry;
+use Capell\Admin\Support\Notifications\SelectionOutcome;
 use Capell\Admin\Support\Pages\ResourcePageViewRegistry;
 use Capell\Admin\Support\Panels\LatePanelRegistry;
 use Capell\Admin\Support\Panels\LatePanels;
@@ -50,6 +52,7 @@ use Capell\Core\EventSourcing\Rollback\RollbackValidatorRegistry;
 use Capell\Core\EventSourcing\Support\EventSourcedRegistry;
 use Capell\Core\Models\Concerns\ExtensibleModel;
 use Capell\Core\Models\ExtensionQuarantine;
+use Capell\Core\Observers\VideoPosterObserver;
 use Capell\Core\Support\Activity\ActivityMaintenanceLock;
 use Capell\Core\Support\Activity\RootZoneTopLevelDomains;
 use Capell\Core\Support\Assets\FinishedStylesheetRegistry;
@@ -321,6 +324,9 @@ final class SingletonLifetimeInventory
         return [
             SiteOwnedHosts::class => 'Site-domain answers live in a WeakMap keyed by the request object and are dropped by the tagged per-operation reset, which also runs before every queued job because a worker keeps one request object for all of them.',
             StoppedSave::class => 'The component whose save the database stopped is held only while handle() runs and cleared in finally before every return, retry and throw, so nothing outlives a form update or crosses requests.',
+            SayWhyItFailed::class => 'The method a component runs is held in a WeakMap keyed by that component and dropped when the call ends. How deep each connection was and whether something was committed start empty with every call, so nothing answers for another request.',
+            SelectionOutcome::class => 'What became of each record of a selection, in a WeakMap keyed by the action object of the request, so an entry goes with that action.',
+            VideoPosterObserver::class => 'A flag raised only around one delete inside purge() and lowered in finally. It names no request, person or record.',
             ConcurrencyErrors::class => 'A nesting counter, raised only inside whileTriedAgain() and lowered in finally. It names no request, person or record.',
             AccountQuestionMemo::class => 'The only static is a counter that goes up at every database write, commit, rollback and queued job, and holds no answer. Answers are kept on the request object under the ids of the people asked about, so the next request starts empty; a counter carried over can only make an answer be asked again, never reused.',
             PageReviewGuard::class => 'The record whose dates an authorised publication change is writing, set only inside duringTransition(), which restores the previous value in finally, so nothing outlives the write or crosses requests.',

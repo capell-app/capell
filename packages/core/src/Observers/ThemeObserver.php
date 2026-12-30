@@ -43,6 +43,9 @@ class ThemeObserver
 
     public function saved(Theme $theme): void
     {
+        // What a theme does not say itself comes from its type, and a selection of themes comes here without it.
+        $theme->loadMissing('blueprint');
+
         CapellCoreHelper::flushCache([
             CacheEnum::HasFoundationTheme,
             CacheEnum::Site,

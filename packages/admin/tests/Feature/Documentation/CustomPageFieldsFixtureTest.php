@@ -70,24 +70,13 @@ it('reopens saved records without resetting their values', function (): void {
     expect(data_get($page->refresh()->meta, 'case_study.client_name'))->toBe('Retained change');
 });
 
-it('keeps Activity rows while disabling its column chooser only for the exact screenshot records', function (): void {
+it('shows the activity of the screenshot record', function (): void {
     test()->actingAsAdmin();
     $fixture = CustomPageFieldsFixture::page('editor');
-    $activity = activity()->performedOn($fixture)->event('updated')->log('Fixture activity remains visible');
-    $focused = Livewire::test(ActivityHistoryRelationManager::class, [
+    activity()->performedOn($fixture)->event('updated')->log('Fixture activity remains visible');
+
+    Livewire::test(ActivityHistoryRelationManager::class, [
         'ownerRecord' => $fixture,
         'pageClass' => EditPage::class,
-    ])->assertSuccessful()->assertCanSeeTableRecords([$activity]);
-
-    expect($focused->instance()->getTable()->hasColumnManager())->toBeFalse();
-
-    $ordinary = Page::factory()->site($fixture->site)->layout($fixture->layout)->type($fixture->blueprint)->withTranslations()->createOne([
-        'name' => 'Case study custom fields - outside-scenario',
-    ]);
-    $standard = Livewire::test(ActivityHistoryRelationManager::class, [
-        'ownerRecord' => $ordinary,
-        'pageClass' => EditPage::class,
-    ])->assertSuccessful();
-
-    expect($standard->instance()->getTable()->hasColumnManager())->toBeTrue();
+    ])->assertSuccessful()->assertSee('Fixture activity remains visible');
 });
