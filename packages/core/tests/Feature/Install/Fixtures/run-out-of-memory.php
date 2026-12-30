@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Capell\Core\Support\Install\InstallHelp;
 use Capell\Core\Support\Install\OutOfMemoryAdvice;
 use Illuminate\Config\Repository;
 use Illuminate\Contracts\Debug\ExceptionHandler;
@@ -30,7 +31,7 @@ $loader->addMessages('en', 'install', ['memory' => ['advice' => 'Go on with: :co
 $app->instance('translator', new Translator($loader, 'en'));
 new HandleExceptions()->bootstrap($app);
 
-OutOfMemoryAdvice::arm($argv[2] === 'step' ? null : "php artisan capell:install '--site-type=blog'");
+OutOfMemoryAdvice::arm($argv[2] === 'step' ? null : "php artisan capell:install '--site-type=blog'", InstallHelp::for(InstallHelp::OUT_OF_MEMORY, 'Allowed memory size exhausted'));
 
 if ($argv[2] === 'finish') {
     return;

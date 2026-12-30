@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Support\ProblemReports;
 
 use Capell\Core\Facades\CapellCore;
+use Capell\Core\Support\ProblemReports\PublicCode;
 use Composer\InstalledVersions;
 
 /** The versions of PHP, Laravel, Capell and its extensions, as a message that may become public can name them. */
@@ -17,7 +18,7 @@ final class VersionList
         $lines = [
             'PHP ' . PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION . '.' . PHP_RELEASE_VERSION,
             'Laravel ' . $this->version(app()->version()),
-            'Capell ' . $this->version(CapellCore::getInstalledPrettyVersion('capell-app/core')),
+            'Capell ' . $this->version(PublicCode::capellVersion()),
         ];
 
         $extensions = array_unique([
@@ -52,8 +53,6 @@ final class VersionList
     /** A development version is named after a branch, which can be called anything. */
     private function version(?string $version): string
     {
-        return $version !== null && preg_match('~^v?\d+(?:\.\w+)*(?:-(?:alpha|beta|rc)[.\d]*)?$~i', $version) === 1
-            ? $version
-            : (string) __('capell-admin::report_problem.body_development_version');
+        return PublicCode::version($version) ?? (string) __('capell-admin::report_problem.body_development_version');
     }
 }

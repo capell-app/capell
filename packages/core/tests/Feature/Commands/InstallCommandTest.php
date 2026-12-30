@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Capell\Core\Actions\GetPluginsAction;
 use Capell\Core\Actions\Install\BuildInstallRunResultAction;
 use Capell\Core\Actions\Install\ClearCachesAction;
+use Capell\Core\Actions\Install\EnsureDatabaseExistsAction;
 use Capell\Core\Actions\Install\GenerateSitemapAction;
 use Capell\Core\Actions\Install\InstallFilamentPanelAction;
 use Capell\Core\Actions\Install\ResolveInstallFirstPageStatusAction;
@@ -21,6 +22,7 @@ use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Install\DeveloperToolingInstallationState;
+use Capell\Core\Support\Install\InstallHelp;
 use Capell\Core\Support\Install\InstallPatchContext;
 use Capell\Core\Support\Install\InstallPatchRegistry;
 use Capell\Core\Support\Install\InstallPlan;
@@ -2125,10 +2127,12 @@ it('refuses an unattended install outside local when APP_URL is empty', function
     config()->set('app.url', '');
     $fake = bindFakeRunInstallAction();
 
-    expect(fn () => artisanCommand('capell:install', [
+    artisanCommand('capell:install', [
         '--packages' => 'capell-app/frontend',
         '--no-interaction' => true,
-    ])->run())->toThrow(NonInteractiveInputRequiredException::class, 'APP_URL');
+    ])
+        ->expectsOutputToContain('APP_URL')
+        ->assertExitCode(Command::FAILURE);
 
     expect($fake->callCount)->toBe(0);
 });
@@ -3499,3 +3503,77 @@ it('holds the receipt bundle for the packages it installs, and refuses one for a
     'this installation' => ['ddda8b4c-3850-4d20-9cf4-460c9364c413', Command::SUCCESS],
     'another installation' => ['another-instance', Command::FAILURE],
 ]);
+
+/** @return array{int, string} */
+function runInstallForHelp(array $options): array
+{
+    $output = new BufferedOutput;
+    $exitCode = resolve(Kernel::class)->call('capell:install', $options, $output);
+
+    return [$exitCode, $output->fetch()];
+}
+
+it('ends a failed installation with a text to ask for help with, without anything private', function (): void {
+    setupInstallTest();
+    createTestUser();
+    $fake = bindFakeRunInstallAction();
+    $fake->throwable = new PDOException("SQLSTATE[HY000] [1045] Access denied for user 'huber_live'@'10.0.4.7' (using password: YES) in /home/petra/huber/config/database.php (Connection: mysql, Host: db.huber.de, Database: huber_live, SQL: select 1)");
+
+    [$exitCode, $output] = runInstallForHelp([
+        '--packages' => 'test',
+        '--url' => 'https://shop.huber.test',
+        '--admin-email' => 'test@example.com',
+        '--theme' => 'foundation',
+        '--no-interaction' => true,
+    ]);
+    [$forThePerson, $help] = explode((string) __('capell-core::install_help.heading'), $output, 2);
+
+    // The person still reads the whole error on their own screen, and what to do next.
+    expect($exitCode)->toBe(Command::FAILURE)
+        ->and($forThePerson)->toContain('huber_live')->toContain('php artisan capell:install')
+        ->and($help)->toContain('SQLSTATE[HY000] [1045] Access denied')
+        ->toContain(InstallHelp::formUrl())
+        ->not->toContain('huber')->not->toContain('petra')->not->toContain('10.0.4.7')->not->toContain('test@example.com');
+});
+
+it('offers help for an error that comes before the first step', function (): void {
+    setupInstallTest();
+    app()->bind(EnsureDatabaseExistsAction::class, static fn (): object => new class
+    {
+        public function handle(): never
+        {
+            throw new PDOException('SQLSTATE[HY000] [2002] Connection refused');
+        }
+    });
+
+    [$exitCode, $output] = runInstallForHelp(['--packages' => 'test', '--url' => 'https://example.test', '--no-interaction' => true]);
+
+    expect($exitCode)->toBe(Command::FAILURE)
+        ->and($output)->toContain((string) __('capell-core::install.failure.title'))
+        ->toContain(InstallHelp::BEFORE_FIRST_STEP)
+        ->toContain('Error: SQLSTATE[HY000] [2002] Connection refused')
+        ->toContain(InstallHelp::formUrl());
+});
+
+it('offers help when it refuses the options it was given', function (array $options): void {
+    setupInstallTest();
+
+    [$exitCode, $output] = runInstallForHelp([...$options, '--no-interaction' => true]);
+
+    expect($exitCode)->toBe(Command::FAILURE)
+        ->and($output)->toContain(InstallHelp::formUrl());
+})->with([
+    'an unknown site type' => [['--site-type' => 'huber']],
+    'an unknown panel' => [['--panel' => 'huber', '--admin-email' => 'owner@example.test']],
+]);
+
+it('offers no help to a person who stopped the installation themselves', function (): void {
+    setupInstallTest(['capell-app/admin']);
+    unlink(base_path('app/Providers/Filament/AdminPanelProvider.php'));
+    bindFakeRunInstallAction();
+
+    artisanCommand('capell:install', ['--packages' => 'capell-app/admin', '--url' => 'https://example.test', '--theme' => 'foundation'])
+        ->expectsConfirmation('Create the required Filament admin panel during installation?', 'no')
+        ->doesntExpectOutputToContain(InstallHelp::ISSUE_URL)
+        ->assertExitCode(Command::FAILURE);
+});

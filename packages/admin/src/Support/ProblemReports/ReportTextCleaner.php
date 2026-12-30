@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Support\ProblemReports;
 
+use Capell\Core\Support\ProblemReports\ErrorMessageCleaner;
+
 /**
  * Takes out of a person's own sentences what should not stand on a public page: addresses, keys, mail
  * addresses, numbers to call, places on the server, and the words they are told belong to the site.
@@ -11,8 +13,7 @@ namespace Capell\Admin\Support\ProblemReports;
  */
 final class ReportTextCleaner
 {
-    /** The same mark in every language, so the report reads the same for whoever opens it. */
-    public const string REMOVED = '[…]';
+    public const string REMOVED = ErrorMessageCleaner::REMOVED;
 
     /** What a password or key is called, in both languages. */
     private const string SECRET = '(?:[\w-]*(?:passwords?|passw[oö]rt(?:er)?|passwd|kennw[oö]rt(?:er)?|secrets?|tokens?|credentials?)|passcodes?|passphrase|zugangsdaten|geheimnis|(?:api|app|access|private|licen[cs]e|activation)[ _-]?keys?|[\w-]*schlüssel|lizenz(?:nummer|code)?|pass|pwd|pw|pin)';

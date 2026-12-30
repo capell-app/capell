@@ -50,6 +50,7 @@ use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Enums\InstallSkipReason;
 use Capell\Core\Exceptions\InstallAlreadyRunningException;
 use Capell\Core\Exceptions\InstallOutOfMemoryException;
+use Capell\Core\Exceptions\NonInteractiveInputRequiredException;
 use Capell\Core\Exceptions\UnknownInstallPreset;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\Page;
@@ -65,6 +66,7 @@ use Capell\Core\Support\Install\Cli\InstallSuitePrompter;
 use Capell\Core\Support\Install\Cli\InstallUserPrompter;
 use Capell\Core\Support\Install\DeveloperToolingInstallationState;
 use Capell\Core\Support\Install\InstallClosingWork;
+use Capell\Core\Support\Install\InstallHelp;
 use Capell\Core\Support\Install\InstallInputFactory;
 use Capell\Core\Support\Install\InstallPatchConfirmation;
 use Capell\Core\Support\Install\InstallPatchContext;
@@ -188,6 +190,15 @@ class InstallCommand extends Command implements InstallOrchestrationHost
 
     private bool $failureExplained = false;
 
+    /** Whether the person stopped the installation themselves, which is no error. */
+    private bool $cancelled = false;
+
+    /** What the installation said last about why it stopped, before anything private is taken out. */
+    private string $lastError = '';
+
+    /** Where the installation is, when it is not at a step of the plan. */
+    private ?string $stage = InstallHelp::BEFORE_FIRST_STEP;
+
     private ?ProgressReporter $installReporter = null;
 
     /** The new administrator whose password the install generated, so the summary ends with a one-time sign-in link. */
@@ -211,6 +222,9 @@ class InstallCommand extends Command implements InstallOrchestrationHost
     public function handle(): int
     {
         $this->failureExplained = false;
+        $this->cancelled = false;
+        $this->lastError = '';
+        $this->stage = InstallHelp::BEFORE_FIRST_STEP;
         $this->installReporter = null;
         $this->toolingChoice = null;
         $this->homepageChoice = null;
@@ -234,15 +248,27 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         $this->closedElsewhere = null;
 
         // A run without memory ends inside PHP, where nothing below can explain it any more.
-        OutOfMemoryAdvice::arm(resolve(BuildInstallResumeCommandAction::class)->fromOptions($this->options()));
+        $resumeCommand = resolve(BuildInstallResumeCommandAction::class)->fromOptions($this->options());
+        OutOfMemoryAdvice::arm($resumeCommand, InstallHelp::for(InstallHelp::OUT_OF_MEMORY, 'Allowed memory size exhausted'));
         try {
             $install = fn (): int => $this->option('panel') !== null ? $this->runEmbeddedInstall() : $this->runWizard();
             // Already the questions leave notes for the steps, so a second installation stays out from the start.
             $result = $this->option('plan') ? $install() : InstallRunState::alone($install);
         } catch (InstallAlreadyRunningException $installAlreadyRunningException) {
+            $this->failureExplained = true;
             $this->error($installAlreadyRunningException->getMessage());
-
-            return CommandAlias::FAILURE;
+            $result = CommandAlias::FAILURE;
+        } catch (NonInteractiveInputRequiredException $nonInteractiveInputRequiredException) {
+            $this->failureExplained = true;
+            $this->error($nonInteractiveInputRequiredException->getMessage());
+            $result = CommandAlias::FAILURE;
+        } catch (Throwable $throwable) {
+            // The questions already need the database, so an error can come before the first step.
+            report($throwable);
+            $this->failureExplained = true;
+            $this->lastError = $throwable->getMessage();
+            resolve(InstallCommandPresenter::class)->renderFailure($throwable, $this->getOutput(), $resumeCommand);
+            $result = CommandAlias::FAILURE;
         } finally {
             OutOfMemoryAdvice::disarm();
         }
@@ -253,11 +279,24 @@ class InstallCommand extends Command implements InstallOrchestrationHost
             $this->line(__('capell-core::install.failure.next_action'));
         }
 
+        if ($result !== CommandAlias::SUCCESS && ! $this->cancelled) {
+            $this->offerHelp();
+        }
+
         if ($result === CommandAlias::SUCCESS && $this->openAfterInstall !== null) {
             return $this->serveAndOpen($this->openAfterInstall);
         }
 
         return $result;
+    }
+
+    /** Keeps the last error for the text a person can ask for help with. */
+    #[Override]
+    public function error($string, $verbosity = null): void
+    {
+        $this->lastError = (string) $string;
+
+        parent::error($string, $verbosity);
     }
 
     /**
@@ -291,6 +330,7 @@ class InstallCommand extends Command implements InstallOrchestrationHost
     #[Override]
     public function buildFrontendAssets(): void
     {
+        $this->stage = InstallPlan::STEP_REBUILD_RESOURCES;
         $this->line(__('capell-core::install.review.build_assets'));
 
         try {
@@ -355,6 +395,7 @@ class InstallCommand extends Command implements InstallOrchestrationHost
     #[Override]
     public function reportManualChanges(): void
     {
+        $this->stage = InstallHelp::AFTER_LAST_STEP;
         $changes = array_values(array_unique($this->manualInstallChanges));
 
         if ($changes === []) {
@@ -374,6 +415,9 @@ class InstallCommand extends Command implements InstallOrchestrationHost
     #[Override]
     public function upgradeFilament(): void
     {
+        // Every step of the plan is behind it from here on.
+        $this->stage = InstallHelp::AFTER_LAST_STEP;
+
         // filament:upgrade republishes Filament's assets into the host's public folder; an embedded install leaves them to the host.
         if ($this->closedElsewhere instanceof InstallInputData || InstallMode::isEmbedded() || ! $this->getApplication()?->has('filament:upgrade')) {
             return;
@@ -549,6 +593,7 @@ class InstallCommand extends Command implements InstallOrchestrationHost
 
             if (! confirm(__('capell-core::install.review.reinstall_label'), false)) {
                 $this->failureExplained = true;
+                $this->cancelled = true;
                 $this->line((string) __('capell-core::install.existing.next'));
 
                 return CommandAlias::FAILURE;
@@ -601,6 +646,7 @@ class InstallCommand extends Command implements InstallOrchestrationHost
             && $this->promptsForExtras() && ! $this->shouldUseFreshDemoDefaults()
             && ! confirm(label: __('capell-core::install.review.panel_label'), default: true, hint: __('capell-core::install.review.panel_hint'))
         ) {
+            $this->cancelled = true;
             $this->error('Filament must be installed before installing the Capell admin package.');
             $this->line(__('capell-core::install.failure.panel_declined_next'));
 
@@ -1222,6 +1268,18 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         return CommandAlias::SUCCESS;
     }
 
+    /** Shows the person a text they can ask for help with, and the address of the form it goes into. */
+    private function offerHelp(): void
+    {
+        try {
+            $step = $this->stage ?? InstallRunState::stoppedStep()->key ?? InstallPlan::STEP_PREFLIGHT_CHECKS;
+            resolve(InstallCommandPresenter::class)->outputHelp(InstallHelp::for($step, $this->lastError), $this->getOutput());
+        } catch (Throwable $throwable) {
+            // What stopped the installation is on the screen already, and that is what counts.
+            report($throwable);
+        }
+    }
+
     private function installReporter(): ProgressReporter
     {
         return $this->installReporter ??= MakeInstallProgressReporterAction::run($this, $this->input->isInteractive());
@@ -1239,6 +1297,7 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         $this->orchestratedFrontendExpected = in_array('capell-app/frontend', [...$inputData->packages, ...$inputData->extraPackages], true);
 
         try {
+            $this->stage = null;
             $this->logInstallDebug('running install orchestration');
             OrchestrateInstallAction::run(
                 $inputData,
@@ -1257,6 +1316,7 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         } catch (Throwable $throwable) {
             report($throwable);
             $this->failureExplained = true;
+            $this->lastError = $throwable->getMessage();
             if ($reporter instanceof StepProgressReporter) {
                 $reporter->abandon();
             }
@@ -1474,6 +1534,7 @@ class InstallCommand extends Command implements InstallOrchestrationHost
             return true;
         }
 
+        $this->cancelled = true;
         $this->warn('Fresh install cancelled.');
         $this->line(__('capell-core::install.failure.cancelled'));
         $this->line(__('capell-core::install.failure.cancelled_next'));

@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-use Capell\Admin\Support\ProblemReports\ErrorMessageCleaner;
 use Capell\Core\Models\Translation;
+use Capell\Core\Support\ProblemReports\ErrorMessageCleaner;
 
 it('keeps the technical part of a real error message and nothing the site was working on', function (string $message, string $expected): void {
     expect(new ErrorMessageCleaner()->clean($message))->toBe($expected);
@@ -18,7 +18,7 @@ it('keeps the technical part of a real error message and nothing the site was wo
     ],
     'a refused database password' => [
         "SQLSTATE[HY000] [1045] Access denied for user 'huber_live'@'10.0.4.7' (using password: YES) (Connection: mysql, SQL: select * from `sites`)",
-        'SQLSTATE[HY000] […] Access denied for […] (using […]',
+        'SQLSTATE[HY000] [1045] Access denied for […] (using […]',
     ],
     'a page that is not there, by its address' => [
         'No query results for model [Capell\Core\Models\Page] unsere-speisekarte',

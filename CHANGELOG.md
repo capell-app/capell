@@ -7,6 +7,8 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- When `capell:install` stops, it ends with a short text to ask for help with and the address of a form on GitHub that is filled in with it. The text holds the versions, the kind of database, the step and the technical words of the error, without paths, names, addresses, keys or passwords. You read it first and decide whether to send it. An error before the first step, such as a database that does not answer, now says what to do next too. **Set up your site** shows the same text when it stops, to read, change and copy.
+- **Report a problem** names the version of Capell where `capell-app/capell` is installed. Before, it said “development version” there.
 - The README, the package pages and the guides name one package to start with: `capell-app/capell`. Core, Admin, Frontend and Marketplace are parts of it and installed with it.
 - The installer says at the start that Capell needs whole numbers as the keys of users, where an application uses UUID or ULID keys, and so does `capell:install --panel`, before it changes the panel or `.env`.
 - The Site screen shows **Brand colour** only for a site that has one: buttons and links take their colour from the theme. **Redirects**, **Page URLs** and **Layouts** offer a site filter only where there is a second site, and the first two a language filter only where a site has a second language, as **Pages** does.

@@ -32,6 +32,24 @@ Start with the symptom you can see:
 
 ## Install and hosting
 
+### Ask for help with an install
+
+_Not in Capell 1.0.100: it comes with the release after it._
+
+When `php artisan capell:install` or **Set up your site** stops on an error, it ends with a short text and the address of a form on GitHub that is filled in with that text:
+
+```text
+- Capell: 1.0.101
+- PHP: 8.4.20
+- Laravel: 13.49.0
+- Filament: v5.12.7
+- Database: MySQL
+- Step: run-migrations-pre
+- Error: SQLSTATE[HY000] [1045] Access denied for […] (using […]
+```
+
+The text holds nothing else. From the error only words that are known to be technical are kept, and `[…]` stands for the rest, so paths, names, addresses, keys and passwords stay out. Read it before you open the address, because everything on GitHub is public. Capell sends nothing itself: you see the filled-in form and decide whether to send it. For a security fault, follow the [security policy](https://github.com/capell-app/capell/security/policy) instead.
+
 <a id="install-out-of-memory"></a>
 
 ### The install runs out of memory

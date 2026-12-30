@@ -9,6 +9,7 @@ use Capell\Core\Actions\Install\DescribeInstallFirstPageStatusAction;
 use Capell\Core\Data\Install\InstallHandoffData;
 use Capell\Core\Data\Install\InstallStoppedStepData;
 use Capell\Core\Exceptions\InstallOutOfMemoryException;
+use Capell\Core\Support\Install\InstallHelp;
 use Capell\Core\Support\Install\InstallMemory;
 use Capell\Core\Support\Install\InstallRunState;
 use Illuminate\Console\OutputStyle;
@@ -127,6 +128,12 @@ final class InstallCommandPresenter
         }
 
         $output->writeln(OutputFormatter::escape(__('capell-core::install.failure.next_action')));
+    }
+
+    public function outputHelp(InstallHelp $help, OutputStyle $output): void
+    {
+        $output->newLine();
+        $output->writeln(OutputFormatter::escape($help->toText()));
     }
 
     private function outputTips(InstallHandoffData $handoff, OutputStyle $output): void
