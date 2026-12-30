@@ -22,7 +22,8 @@ beforeEach(function (): void {
 });
 
 it('blocks permanent layout deletion while pages still use it', function (bool $bulk, bool $trashed): void {
-    $layout = Layout::factory()->createOne();
+    // A name with an apostrophe: notices show names as typed, so the message holds it escaped.
+    $layout = Layout::factory()->createOne(['name' => "Editor's layout"]);
     $page = Page::factory()->createOne(['layout_id' => $layout->id]);
     if ($trashed) {
         $page->delete();
@@ -35,11 +36,11 @@ it('blocks permanent layout deletion while pages still use it', function (bool $
             ->filterTable('trashed', true)
             ->selectTableRecords([$layout])
             ->callAction(TestAction::make(ForceDeleteBulkAction::class)->table()->bulk())
-            ->assertNotified($trashed ? __('capell-admin::message.content_graph_delete_blocked') : __('capell-admin::message.layout_not_deletable', ['name' => $layout->name]));
+            ->assertNotified($trashed ? __('capell-admin::message.content_graph_delete_blocked') : __('capell-admin::message.layout_not_deletable', ['name' => e($layout->name)]));
     } else {
         Livewire::test(EditLayout::class, ['record' => $layout->getRouteKey()])
             ->callAction(ForceDeleteAction::class)
-            ->assertNotified($trashed ? __('capell-admin::message.content_graph_delete_blocked') : __('capell-admin::message.layout_not_deletable', ['name' => $layout->name]));
+            ->assertNotified($trashed ? __('capell-admin::message.content_graph_delete_blocked') : __('capell-admin::message.layout_not_deletable', ['name' => e($layout->name)]));
     }
 
     expect(Layout::withTrashed()->find($layout->id))->not->toBeNull();
