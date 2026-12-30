@@ -1,0 +1,36 @@
+<?php
+
+declare(strict_types=1);
+
+return [
+    'stats_total' => 'Alle Weiterleitungen',
+    'stats_active' => 'Aktiv',
+    'stats_inactive' => 'Inaktiv',
+    'stats_unused' => 'Nie genutzt',
+    'hits_chart_heading' => 'Aufrufe von Weiterleitungen, letzte 30 Tage',
+    'hits_chart_dataset' => 'Aufrufe',
+    'open' => 'Offen',
+    'open_tooltip' => 'Alte Adresse in neuem Tab öffnen und sehen, wohin sie führt',
+    'test' => 'Testen',
+    'test_tooltip' => 'Alte Adresse aufrufen und verfolgen, wohin sie weiterleitet',
+    'test_result_works' => 'Weiterleitung funktioniert',
+    'test_result_error_page' => 'Weiterleitung endet auf einer Fehlerseite',
+    'test_result_not_redirecting' => 'Die alte Adresse leitet nicht weiter',
+    'test_result_loop' => 'Weiterleitungsschleife erkannt',
+    'test_result_too_many_hops' => 'Zu viele Weiterleitungen',
+    'test_result_blocked' => 'Test für diese Adresse abgelehnt',
+    'test_result_unreachable' => 'Die Website war nicht erreichbar',
+    'test_result_no_domain' => 'Die Website dieser Weiterleitung hat keine Domain zum Testen',
+    'test_line_tested' => 'Getestet: :url',
+    'test_line_status' => 'Erste Antwort: :status',
+    'test_line_location' => 'Leitet weiter nach: :location',
+    'test_line_final' => 'Endet bei: :url (:status)',
+    'test_line_final_unknown' => 'Endet bei: :url',
+    'test_line_hops' => 'Gefolgte Weiterleitungen: :count',
+    'test_line_loop' => 'Die Weiterleitungen führen zurück zu :url, sodass Besucher nie ankommen. Ändern Sie das Ziel einer Weiterleitung in der Schleife.',
+    'test_line_too_many_hops' => 'Nach :count Weiterleitungen abgebrochen. Leiten Sie direkt auf die Zielseite weiter.',
+    'test_line_blocked' => 'Der Test darf :host nicht aufrufen: Der Host verweist auf eine private oder interne Adresse oder nutzt einen Port oder ein Schema, das nicht erlaubt ist. Es wurde nichts dorthin gesendet.',
+    'test_line_unreachable' => 'Keine Antwort innerhalb von :seconds Sekunden. Prüfen Sie, ob die Website online und ihre Domain richtig ist.',
+    'test_line_no_domain' => 'Fügen Sie der Website eine Domain hinzu und testen Sie erneut.',
+    'test_line_not_redirecting' => 'Prüfen Sie, ob die Weiterleitung aktiv ist und keine Seite dieselbe Adresse verwendet.',
+];

@@ -233,12 +233,12 @@ final class BuildDemoInstallHealthReportAction implements BuildsReportSnapshot
         $passed = is_string($connection) && $connection !== '' && is_string($driver) && $driver !== '';
 
         return new DoctorCheckResultData(
-            label: 'Queue connection is configured',
+            label: __('capell-admin::reports.demo_install_health_queue_label'),
             passed: $passed,
             message: $passed
-                ? sprintf('The [%s] queue connection uses the [%s] driver.', $connection, $driver)
-                : 'The default queue connection does not resolve to a configured driver.',
-            remediation: $passed ? null : 'Set QUEUE_CONNECTION to a configured queue connection, then restart workers.',
+                ? __('capell-admin::reports.demo_install_health_queue_passed', ['connection' => $connection, 'driver' => $driver])
+                : __('capell-admin::reports.demo_install_health_queue_failed'),
+            remediation: $passed ? null : (string) __('capell-admin::reports.demo_install_health_queue_remediation'),
             id: 'core.queue.connection-configured',
             severity: DoctorCheckSeverity::Critical,
             evidence: [
@@ -255,12 +255,12 @@ final class BuildDemoInstallHealthReportAction implements BuildsReportSnapshot
         $passed = is_string($store) && $store !== '' && is_string($driver) && $driver !== '';
 
         return new DoctorCheckResultData(
-            label: 'Cache store is configured',
+            label: __('capell-admin::reports.demo_install_health_cache_label'),
             passed: $passed,
             message: $passed
-                ? sprintf('The [%s] cache store uses the [%s] driver.', $store, $driver)
-                : 'The default cache store does not resolve to a configured driver.',
-            remediation: $passed ? null : 'Set CACHE_STORE to a configured cache store, then clear configuration cache.',
+                ? __('capell-admin::reports.demo_install_health_cache_passed', ['store' => $store, 'driver' => $driver])
+                : __('capell-admin::reports.demo_install_health_cache_failed'),
+            remediation: $passed ? null : (string) __('capell-admin::reports.demo_install_health_cache_remediation'),
             id: 'core.cache.store-configured',
             severity: DoctorCheckSeverity::Critical,
             evidence: [

@@ -48,8 +48,8 @@ return [
     'mail' => [
         'subject' => ':count langsame Seite auf :site|:count langsame Seiten auf :site',
         'intro' => 'Diese Seite ist in den letzten 7 Tagen langsam geworden oder langsamer als zuvor:|Diese Seiten sind in den letzten 7 Tagen langsam geworden oder langsamer als zuvor:',
-        'more' => ':count weitere finden Sie in Site health.|:count weitere finden Sie in Site health.',
-        'button' => 'Site health öffnen',
+        'more' => ':count weitere finden Sie im Website-Zustand.|:count weitere finden Sie im Website-Zustand.',
+        'button' => 'Website-Zustand öffnen',
         'footer' => 'Sie erhalten diese Nachricht höchstens einmal pro Woche. Sie können sie im Menü unter Ihrem Namen bei „Benachrichtigungen“ ausschalten.',
     ],
 ];

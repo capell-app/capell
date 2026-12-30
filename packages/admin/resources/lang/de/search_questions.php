@@ -42,8 +42,8 @@ return [
             'words' => 'ändern url link slug umbenennen bearbeiten weiterleitung',
         ],
         'restore_version' => [
-            'question' => 'Wie hole ich eine frühere Version einer Seite zurück?',
-            'answer' => 'Öffnen Sie die Seite, wählen Sie im Bereich „:publish_panel“ den Eintrag „:history“ und dann „:restore“ neben der gewünschten Version. Der jetzige Stand bleibt ebenfalls in der Liste.',
+            'question' => 'Wie hole ich eine frühere Fassung einer Seite zurück?',
+            'answer' => 'Öffnen Sie die Seite, wählen Sie im Bereich „:publish_panel“ den Eintrag „:history“ und dann „:restore“ neben der gewünschten Fassung. Der jetzige Stand bleibt ebenfalls in der Liste.',
             'words' => 'zurückholen rückgängig alte ältere vorherige revision revisionen verlauf wiederherstellen fehler änderungen',
         ],
     ],

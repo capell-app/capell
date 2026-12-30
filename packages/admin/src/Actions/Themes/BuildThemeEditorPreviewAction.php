@@ -142,13 +142,13 @@ final class BuildThemeEditorPreviewAction
             ->map(fn (string $value, string $key): string => sprintf('%s="%s"', $key, e($value)))
             ->implode(' ');
         $customCss = $this->sanitizeCustomCss((string) ($state->advanced['customCss'] ?? ''));
-        $headline = e($sampleContent['headline'] ?? 'Shape the site system before saving');
-        $body = e($sampleContent['body'] ?? 'Preview brand, surface, header, footer, and advanced CSS changes from the current editor state.');
+        $headline = e($sampleContent['headline'] ?? __('capell-admin::theme-editor.preview.sample_headline'));
+        $body = e($sampleContent['body'] ?? __('capell-admin::theme-editor.preview.sample_body'));
         $headerPosition = $this->headerPosition((string) ($state->header['position'] ?? 'sticky'));
         $header = (bool) ($state->header['enabled'] ?? true)
-            ? '<header class="theme-preview__header"><div class="theme-preview__brand">Theme preview</div></header>'
+            ? '<header class="theme-preview__header"><div class="theme-preview__brand">' . e(__('capell-admin::theme-editor.preview.sample_brand')) . '</div></header>'
             : '';
-        $footerCopy = e((string) ($state->footer['copy'] ?? 'Sandboxed theme editor preview'));
+        $footerCopy = e((string) ($state->footer['copy'] ?? __('capell-admin::theme-editor.preview.sample_footer')));
         $footer = (bool) ($state->footer['enabled'] ?? true)
             ? '<footer class="theme-preview__footer">' . $footerCopy . '</footer>'
             : '';

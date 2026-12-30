@@ -1,0 +1,71 @@
+<?php
+
+declare(strict_types=1);
+
+use Illuminate\Support\Arr;
+
+/** @return array<string, string> */
+function textsOf(string $file): array
+{
+    return is_file($file) ? array_filter(Arr::dot(require $file), is_string(...)) : [];
+}
+
+/** @return list<string> */
+function blanksToFill(string $text): array
+{
+    // Laravel fills `:count` in `:countd` and `:counth` too, so the letter behind it is a word of its own.
+    preg_match_all('/:count(?=[dh]\b)|:[a-z_]+/i', $text, $blanks);
+    $blanks = array_values(array_unique($blanks[0]));
+    sort($blanks);
+
+    return $blanks;
+}
+
+/** @return array<string, array{string, string}> */
+function germanTextFiles(): array
+{
+    $files = [];
+
+    foreach (glob(dirname(__DIR__, 2) . '/packages/*/resources/lang/en/*.php') ?: [] as $english) {
+        $files[basename(dirname($english, 4)) . '/' . basename($english)] = [$english, dirname($english, 2) . '/de/' . basename($english)];
+    }
+
+    return $files;
+}
+
+it('fills in the same values and forms in German as in English', function (string $english, string $german): void {
+    $texts = textsOf($english);
+    $wrong = [];
+
+    foreach (array_intersect_key(textsOf($german), $texts) as $key => $translated) {
+        $sameForms = substr_count($translated, '|') === substr_count($texts[$key], '|');
+        $empty = trim($translated) === '' && trim($texts[$key]) !== '';
+
+        if ($empty || ! $sameForms || blanksToFill($translated) !== blanksToFill($texts[$key])) {
+            $wrong[$key] = $translated;
+        }
+    }
+
+    expect($wrong)->toBe([]);
+})->with(germanTextFiles());
+
+/*
+ * A text may be added in English first: this names what still shows in English and lets the change through.
+ * The Coverage workflow runs on main every night and before a release. It sets CAPELL_GERMAN_MUST_BE_COMPLETE, and
+ * there a missing text fails.
+ */
+it('gives a person who works in German every text in German', function (): void {
+    $missing = [];
+
+    foreach (germanTextFiles() as $name => [$english, $german]) {
+        foreach (array_keys(array_diff_key(textsOf($english), textsOf($german))) as $key) {
+            $missing[] = $name . ' ' . $key;
+        }
+    }
+
+    if ($missing !== [] && getenv('CAPELL_GERMAN_MUST_BE_COMPLETE') !== '1') {
+        $this->markTestIncomplete("Not written in German yet:\n" . implode("\n", $missing));
+    }
+
+    expect($missing)->toBe([], 'These still show in English');
+});

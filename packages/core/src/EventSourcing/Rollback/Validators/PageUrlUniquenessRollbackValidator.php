@@ -48,7 +48,7 @@ final class PageUrlUniquenessRollbackValidator implements RollbackValidator
             if ($conflicts) {
                 $issues[] = RollbackIssueData::blocking(
                     code: 'page_url_conflict',
-                    message: sprintf("The URL '%s' is already in use by another page.", $url),
+                    message: __('capell::message.rollback_url_in_use', ['url' => $url]),
                     path: 'pageUrls.' . $url,
                 );
             }

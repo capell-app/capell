@@ -187,6 +187,14 @@ it('reports invalid queue and cache configuration as critical operational findin
         ->toBe(ReportFindingSeverity::Critical)
         ->and($findings['core.cache.store-configured']->evidence)
         ->toMatchArray(['store' => 'missing', 'driver' => null]);
+
+    app()->setLocale('de');
+    $german = collect(BuildDemoInstallHealthReportAction::run()->findings)->keyBy('id');
+
+    foreach (['core.queue.connection-configured', 'core.cache.store-configured'] as $check) {
+        expect($german[$check]->title)->not->toBe($findings[$check]->title)
+            ->and($german[$check]->description)->not->toBe($findings[$check]->description);
+    }
 });
 
 it('reports missing event sourcing and settings data after installation is recorded', function (): void {

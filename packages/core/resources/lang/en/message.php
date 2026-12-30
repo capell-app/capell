@@ -128,4 +128,9 @@ return [
     'restore_cancelled' => 'Something that belongs to it can no longer be brought back, or it was changed in the meantime. Reload the list and try again. If it stays like this, ask an administrator.',
     'restore_address_taken' => 'Another page uses this address now: :addresses. Change the address of that page, then restore this one again.',
     'page_address_taken' => 'Another page of the same site and language uses the address :address. Change one of the two addresses, then try again.',
+    'rollback_blueprint_missing' => 'The blueprint this revision used no longer exists.',
+    'rollback_layout_missing' => 'The layout this revision used no longer exists.',
+    'rollback_parent_missing' => 'The parent page this revision sat under no longer exists.',
+    'rollback_terms_missing' => 'Some taxonomy terms this revision used no longer exist, so the page will not be assigned to them.',
+    'rollback_url_in_use' => "The URL ':url' is already in use by another page.",
 ];
