@@ -146,6 +146,22 @@ it('shows the built-in social fields unless an installed package declares the si
     'a package declares the role' => [true, false],
 ]);
 
+it('asks for a brand colour only where a site has one, because themes paint with their own', function (): void {
+    $site = Site::factory()->disabled()->hasSiteDomains()->create();
+    $siteWithColour = Site::factory()->disabled()->hasSiteDomains()->create(['meta' => ['brand_color' => '#123456']]);
+
+    Livewire::test(EditSite::class, ['record' => $site->getRouteKey()])
+        ->assertSuccessful()
+        ->assertFormFieldIsHidden('meta.brand_color');
+
+    Livewire::test(EditSite::class, ['record' => $siteWithColour->getRouteKey()])
+        ->assertFormFieldIsVisible('meta.brand_color')
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect($siteWithColour->refresh()->getMeta('brand_color'))->toBe('#123456');
+});
+
 it('adds an empty social link, and one of a kind of its own, without an error', function (): void {
     $site = Site::factory()
         ->language(Language::factory()->english()->create())

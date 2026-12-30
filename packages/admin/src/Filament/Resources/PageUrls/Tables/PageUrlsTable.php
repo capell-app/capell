@@ -14,6 +14,7 @@ use Capell\Admin\Filament\Components\Tables\Columns\LanguageColumn;
 use Capell\Admin\Filament\Components\Tables\Columns\StatusIconColumn;
 use Capell\Admin\Filament\Components\Tables\Filters\PageSelectFilter;
 use Capell\Admin\Filament\Contracts\TableConfigurator;
+use Capell\Admin\Filament\Resources\Pages\Tables\PagesTable;
 use Capell\Admin\Filament\Resources\PageUrls\Schemas\PageUrlForm;
 use Capell\Admin\Support\AdminSurfaceLookup;
 use Capell\Admin\Support\DatabaseUrlExpression;
@@ -99,10 +100,12 @@ class PageUrlsTable implements TableConfigurator
                         name: 'site',
                         titleAttribute: 'name',
                         modifyQueryUsing: fn (Builder $query): Builder => SiteAccess::current()->scope($query, 'id'),
-                    ),
+                    )
+                    ->hidden(PagesTable::hasOneSite(...)),
                 SelectFilter::make('language_id')
                     ->label(__('capell-admin::form.language'))
-                    ->relationship(name: 'language', titleAttribute: 'name'),
+                    ->relationship(name: 'language', titleAttribute: 'name')
+                    ->hidden(PagesTable::hasOneLanguagePerSite(...)),
                 TrashedFilter::make(),
             ])
             ->filtersFormColumns(4)

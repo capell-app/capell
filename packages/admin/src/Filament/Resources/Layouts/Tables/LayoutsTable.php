@@ -21,6 +21,7 @@ use Capell\Admin\Filament\Components\Tables\Columns\SiteColumn;
 use Capell\Admin\Filament\Components\Tables\Columns\StatusIconColumn;
 use Capell\Admin\Filament\Contracts\TableConfigurator;
 use Capell\Admin\Filament\Resources\Layouts\Pages\ListLayouts;
+use Capell\Admin\Filament\Resources\Pages\Tables\PagesTable;
 use Capell\Admin\Filament\Resources\Sites\SiteResource;
 use Capell\Admin\Filament\Resources\Themes\Tables\ThemesTable;
 use Capell\Admin\Filament\Resources\Themes\ThemeResource;
@@ -279,7 +280,8 @@ class LayoutsTable implements TableConfigurator
                     name: 'site',
                     titleAttribute: 'name',
                     modifyQueryUsing: fn (Builder $query): Builder => SiteAccess::current()->scope($query, 'id')->ordered(),
-                ),
+                )
+                ->hidden(PagesTable::hasOneSite(...)),
             SelectFilter::make('theme_id')
                 ->label(__('capell-admin::form.theme'))
                 ->relationship(name: 'theme', titleAttribute: 'name'),

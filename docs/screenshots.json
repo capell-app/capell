@@ -568,13 +568,8 @@
             "waitFor": "form",
             "interactions": [
                 {
-                    "type": "waitFor",
-                    "selector": "[wire\\:partial=\"schema-component::form.meta.brand_color\"]"
-                },
-                {
-                    "type": "scrollIntoView",
-                    "selector": "[wire\\:partial=\"schema-component::form.meta.brand_color\"]",
-                    "block": "start"
+                    "type": "click",
+                    "selector": "button[role='tab']:has-text('Brand')"
                 }
             ],
             "docsPage": "docs/getting-started/create-your-first-page.md",

@@ -7,6 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- The Site screen shows **Brand colour** only for a site that has one: buttons and links take their colour from the theme. **Redirects**, **Page URLs** and **Layouts** offer a site filter only where there is a second site, and the first two a language filter only where a site has a second language, as **Pages** does.
 - Opened signed out, admin addresses lead to the sign-in of the panel. They also work where the panel has a sign-in guard of its own.
 - Capell works with Filament Shield 4.4 and with 4.3. The role screen counts every change as you tick, and shows beside each resource what a saved role may do there. People who are let into an admin panel with a guard of its own get the sign-in role under that guard, which Shield 4.4 asks for. The first administrator of a new installation gets it too.
 - Updating one extension writes its old and new version to the upgrade log, as **Update everything** does. Before, only the list of installs knew about it.
