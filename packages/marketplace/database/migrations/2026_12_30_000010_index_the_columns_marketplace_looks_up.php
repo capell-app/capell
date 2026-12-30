@@ -8,16 +8,18 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Lists, clean-ups and links look rows up by these columns. Without an index the database reads the whole table for
- * each of them. A table that already has an index beginning with the same columns keeps the one it has: MySQL and
- * MariaDB make one for every foreign key, PostgreSQL and SQLite do not.
+ * Lists, clean-ups and links look rows up by these columns, or show the first rows in their order. Without an index the
+ * database reads the whole table for each of them. A table that already has an index beginning with the same columns
+ * keeps the one it has: MySQL and MariaDB make one for every foreign key, PostgreSQL and SQLite do not.
  */
 return new class extends Migration
 {
+    /** PostgreSQL holds up every write to a table until the transaction ends, so each index is a step of its own. */
+    public $withinTransaction = false;
+
     public function up(): void
     {
         foreach ($this->indexes() as [$table, $columns]) {
-
             if (! Schema::hasColumns($table, $columns) || $this->isIndexed($table, $columns)) {
                 continue;
             }
@@ -43,7 +45,9 @@ return new class extends Migration
     private function indexes(): array
     {
         return [
+            [TableName::resolve('marketplace_install_attempts'), ['created_at']],
             [TableName::resolve('marketplace_install_attempts'), ['retry_of_id']],
+            [TableName::resolve('marketplace_install_intents'), ['created_at']],
         ];
     }
 

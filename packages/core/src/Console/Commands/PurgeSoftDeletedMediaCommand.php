@@ -67,13 +67,13 @@ final class PurgeSoftDeletedMediaCommand extends Command
             return self::SUCCESS;
         }
 
-        VideoPosterObserver::askOnceFor(static function () use ($media): void {
-            $media->each(static function (Media $media): void {
-                $media->forceDelete();
-            });
-        });
+        $left = VideoPosterObserver::purge($media);
 
-        $this->info(sprintf('Purged %d media row(s).', $count));
+        if ($left > 0) {
+            $this->warn(sprintf('%d media row(s) stay, because the picture of the video could not be removed from storage. The next run tries again.', $left));
+        }
+
+        $this->info(sprintf('Purged %d media row(s).', $count - $left));
 
         return self::SUCCESS;
     }

@@ -17,7 +17,7 @@ enum InstallMode: string
     case Standalone = 'standalone';
     case Embedded = 'embedded';
 
-    /** Migrations that add site teams to Spatie's tables, change their keys or grant permissions in them. */
+    /** Migrations that add site teams to Spatie's tables, change their keys and indexes or grant permissions in them. */
     public const array HOST_PERMISSION_MIGRATIONS = [
         '2026_05_10_190832_19_add_team_id_to_permission_tables',
         '2026_07_23_000002_enforce_global_permission_team_uniqueness',
@@ -27,6 +27,7 @@ enum InstallMode: string
         '2026_12_10_000001_grant_recently_deleted_where_restore_page_is_granted',
         '2026_12_10_000030_move_standalone_roles_to_the_three_default_roles',
         '2026_12_21_000010_drop_stale_permission_pivot_primary_keys',
+        '2026_12_30_000020_index_the_columns_the_permission_library_looks_up',
     ];
 
     /**

@@ -686,6 +686,7 @@ Before you run `php artisan migrate` yourself, run `php artisan capell:doctor`. 
 - `2026_12_10_000001_grant_recently_deleted_where_restore_page_is_granted.php`
 - `2026_12_10_000030_move_standalone_roles_to_the_three_default_roles.php`
 - `2026_12_21_000010_drop_stale_permission_pivot_primary_keys.php`
+- `2026_12_30_000020_index_the_columns_the_permission_library_looks_up.php`
 
 Keep these files on a standalone install, where Capell needs them.
 
