@@ -11,7 +11,7 @@ use Filament\Resources\Pages\EditRecord;
 
 /*
  * Two people can have the same form open. A form that saves a whole record, or a page of settings, keeps what the
- * other one saved: it uses SavesAllOrNothing, KeepsNewerSavesStepByStep or Capell's own EditAction.
+ * other one saved: it uses SavesAllOrNothing, KeepsNewerSavesStepByStep, or Capell's own EditAction or EditOptionAction.
  */
 it('keeps a newer save in every form that edits a record or settings', function (): void {
     $source = dirname(__DIR__, 2) . '/src/';
@@ -43,7 +43,11 @@ it('opens no record in a window that forgets the other person', function (): voi
         if (str_contains($code, 'use Filament\Actions\EditAction;') && preg_match('/\bEditAction::make\(/', $code) === 1 || str_contains($code, Filament\Actions\EditAction::class . '::make(')) {
             $windows[] = (string) $file;
         }
+
+        if (str_contains($code, '->editOptionForm(') && ! str_contains($code, 'EditOptionAction::of(')) {
+            $windows[] = (string) $file;
+        }
     }
 
-    expect($windows)->toBe([], 'Use Capell\Admin\Filament\Actions\EditAction.');
+    expect($windows)->toBe([], 'Use EditAction or EditOptionAction of Capell\Admin\Filament\Actions.');
 });

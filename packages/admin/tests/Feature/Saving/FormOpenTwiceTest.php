@@ -6,15 +6,19 @@ use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Filament\Pages\SettingsPage;
 use Capell\Admin\Filament\Resources\Layouts\Pages\EditLayout;
 use Capell\Admin\Filament\Resources\Media\Pages\EditMedia;
+use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Filament\Resources\Roles\Pages\EditRole;
 use Capell\Admin\Filament\Resources\Sites\Pages\EditSite;
 use Capell\Admin\Filament\Resources\Users\Pages\EditUser;
 use Capell\Admin\Support\AdminSurfaceLookup;
+use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Layout;
 use Capell\Core\Models\Media;
+use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
+use Capell\Core\Models\Theme;
 use Capell\Core\Settings\CoreSettings;
 use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
@@ -130,6 +134,26 @@ function openTwice(string $form): array
                 'stored' => static fn (): array => ['name' => $language->fresh()->name, 'order' => $language->fresh()->order],
             ];
         })(),
+        'pencil' => (static function () use ($page): array {
+            $theme = Theme::factory()->createOne(['name' => 'Before', 'custom_css' => null]);
+            $site = Site::factory()->hasSiteDomains()->createOne(['theme_id' => $theme->getKey()]);
+
+            return [
+                'open' => static fn (): Testable => $page(EditSite::class, $site)()->mountAction(TestAction::make('editOption')->schemaComponent('theme_id', schema: 'form')),
+                'mine' => ['name' => 'Mine'], 'theirs' => ['key' => 'theirs'], 'same' => 'name',
+                'stored' => static fn (): array => ['name' => $theme->refresh()->name, 'key' => $theme->key],
+            ];
+        })(),
+        'type pencil' => (static function () use ($page): array {
+            $type = Blueprint::factory()->page()->createOne(['admin' => ['notes' => 'Before'], 'meta' => ['disable_visit_logs' => false]]);
+            $record = Page::factory()->type($type)->createOne();
+
+            return [
+                'open' => static fn (): Testable => $page(EditPage::class, $record)()->mountAction(TestAction::make('editOption')->schemaComponent('blueprint_id', schema: 'form')),
+                'mine' => ['admin.notes' => 'Mine'], 'theirs' => ['meta.disable_visit_logs' => true], 'same' => 'admin.notes',
+                'stored' => static fn (): array => ['admin.notes' => $type->refresh()->admin['notes'] ?? null, 'meta.disable_visit_logs' => $type->getMeta('disable_visit_logs')],
+            ];
+        })(),
         default => throw new InvalidArgumentException($form),
     };
 }
@@ -168,7 +192,7 @@ function saveMineAnyway(Testable $form): Testable
         : $form->dispatch('capell-save-mine-anyway', form: $form->id());
 }
 
-dataset('forms', ['site', 'layout', 'media', 'user', 'role', 'settings', 'window']);
+dataset('forms', ['site', 'layout', 'media', 'user', 'role', 'settings', 'window', 'pencil', 'type pencil']);
 
 it('keeps what somebody else saved, and saves what this person changed', function (string $name): void {
     $form = openTwice($name);

@@ -7,6 +7,7 @@ namespace Capell\Admin\Filament\Components\Forms;
 use Capell\Admin\Actions\Blueprints\SaveInlineBlueprintAction;
 use Capell\Admin\Data\Configurators\ConfiguratorContextData;
 use Capell\Admin\Enums\ConfiguratorTypeEnum;
+use Capell\Admin\Filament\Actions\EditOptionAction;
 use Capell\Admin\Filament\Concerns\HasCustomSelectOption;
 use Capell\Admin\Filament\Resources\Blueprints\Schemas\BlueprintForm;
 use Capell\Admin\Filament\Support\HelperText;
@@ -202,9 +203,7 @@ class BlueprintSelect extends SelectWithBelongsToRelation
             $this->embeddedSelectEditContext(),
         ))
             ->editOptionAction(
-                // The oldest Filament 5 that Capell allows does not tie this action to its field by itself.
-                fn (Action $action, self $component): Action => $action
-                    ->schemaComponent($component)
+                fn (self $component): Action => EditOptionAction::of($component)
                     ->authorize(fn (): bool => ($blueprint = $this->resolveSelectedBlueprintForEdit()) instanceof Blueprint && Gate::allows('update', $blueprint))
                     ->modalHeading(function (self $component, ?int $state): ?HtmlString {
                         if ($state === null || $state === 0) {

@@ -9,6 +9,7 @@ use Capell\Admin\Actions\Pages\BuildPageRelationshipCountsAction;
 use Capell\Admin\Actions\Pages\ResolvePageAvailabilityStateAction;
 use Capell\Admin\Contracts\Extenders\PageTableExtender;
 use Capell\Admin\Facades\CapellAdmin;
+use Capell\Admin\Filament\Actions\EditOptionAction;
 use Capell\Admin\Filament\Actions\HintEditAction;
 use Capell\Admin\Filament\Concerns\HasCustomSelectOption;
 use Capell\Admin\Filament\Resources\Pages\Schemas\PageForm;
@@ -188,9 +189,7 @@ class PageSelect extends CapellSelect
             return PageForm::configure($schema->operation('editOption'));
         })
             ->editOptionAction(
-                // The oldest Filament 5 that Capell allows does not tie this action to its field by itself.
-                fn (Action $action, self $component): Action => $action
-                    ->schemaComponent($component)
+                fn (self $component): Action => EditOptionAction::of($component)
                     ->modalHeading(function (self $component, ?int $state): ?HtmlString {
                         if ($state === null || $state === 0) {
                             return null;
