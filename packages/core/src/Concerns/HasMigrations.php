@@ -131,6 +131,7 @@ trait HasMigrations
             '2026_12_29_000030_create_capell_admin_notification_channels_table',
             '2026_12_29_000010_index_the_activity_log_by_date',
             '2026_12_30_000010_index_the_columns_core_looks_up',
+            '2026_12_30_000020_index_the_columns_the_permission_library_looks_up',
         ]);
     }
 

@@ -6,9 +6,10 @@ namespace Capell\Core\Observers;
 
 use Capell\Core\Data\Media\VideoPosterData;
 use Capell\Core\Models\Media;
-use Closure;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Throwable;
 
 /**
  * Removes the picture of a video from storage once no library item shows it: after another
@@ -16,21 +17,47 @@ use Illuminate\Support\Facades\Storage;
  */
 final class VideoPosterObserver
 {
-    /** @var list<VideoPosterData>|null The pictures of a purge, asked about in one question at its end. */
-    private static ?array $collected = null;
+    private const int GROUP = 500;
 
-    /** Runs a purge of many videos and asks the library once for all their pictures, instead of once for each. */
-    public static function askOnceFor(Closure $purge): void
+    /** While a purge runs, it removes the pictures itself. */
+    private static bool $isPurging = false;
+
+    /**
+     * Deletes library items for good, each after its picture, and asks once for each group which pictures are still shown.
+     *
+     * The picture goes first because its row is all that names it: a purge that is stopped halfway finds the rest again the
+     * next time. For the same reason an item stays while storage refuses to remove its picture.
+     *
+     * @param  Collection<int, Media>  $media
+     * @return int How many items stay.
+     */
+    public static function purge(Collection $media): int
     {
-        self::$collected = [];
+        $left = 0;
 
-        try {
-            $purge();
-        } finally {
-            $posters = self::$collected;
-            self::$collected = null;
-            self::removeUnlessShown($posters);
+        foreach ($media->chunk(self::GROUP) as $group) {
+            $shown = self::shown($group->map(static fn (Media $item): ?string => $item->videoPoster()?->path)->filter()->all(), $group->modelKeys());
+
+            foreach ($group as $item) {
+                $poster = $item->videoPoster();
+
+                if ($poster instanceof VideoPosterData && ! in_array($poster->path, $shown, true) && ! self::isRemoved($poster)) {
+                    $left++;
+
+                    continue;
+                }
+
+                self::$isPurging = true;
+
+                try {
+                    $item->forceDelete();
+                } finally {
+                    self::$isPurging = false;
+                }
+            }
         }
+
+        return $left;
     }
 
     public function updated(Media $media): void
@@ -42,7 +69,7 @@ final class VideoPosterObserver
         $before = VideoPosterData::fromStored(data_get($media->getOriginal('custom_properties'), 'capell.poster'));
 
         if ($before instanceof VideoPosterData && $before->path !== $media->videoPoster()?->path) {
-            $this->remove($before);
+            $this->removeUnlessShown($before);
         }
     }
 
@@ -50,40 +77,49 @@ final class VideoPosterObserver
     {
         $poster = $media->videoPoster();
 
-        if ($poster instanceof VideoPosterData && $media->isForceDeleting()) {
-            $this->remove($poster);
+        if ($poster instanceof VideoPosterData && $media->isForceDeleting() && ! self::$isPurging) {
+            $this->removeUnlessShown($poster);
         }
     }
 
-    /** @param  list<VideoPosterData>  $posters */
-    private static function removeUnlessShown(array $posters): void
+    /**
+     * @param  array<array-key, string>  $paths
+     * @param  array<array-key, mixed>  $except  Keys of items that are about to go.
+     * @return list<string> The pictures among these that another library item shows.
+     */
+    private static function shown(array $paths, array $except): array
+    {
+        if ($paths === []) {
+            return [];
+        }
+
+        return array_values(Media::query()->withoutGlobalScopes()
+            ->whereIn('custom_properties->capell->poster->path', array_values(array_unique($paths)))
+            ->whereKeyNot($except)
+            ->get(['id', 'custom_properties'])
+            ->map(static fn (Media $media): ?string => $media->videoPoster()?->path)
+            ->filter()
+            ->all());
+    }
+
+    private static function isRemoved(VideoPosterData $poster): bool
+    {
+        try {
+            return Storage::disk($poster->disk)->delete($poster->path);
+        } catch (Throwable $throwable) {
+            report($throwable);
+
+            return false;
+        }
+    }
+
+    private function removeUnlessShown(VideoPosterData $poster): void
     {
         // After the commit: a change that is taken back still needs its picture.
-        DB::afterCommit(static function () use ($posters): void {
-            foreach (array_chunk($posters, 500) as $some) {
-                $shown = Media::query()->withoutGlobalScopes()
-                    ->whereIn('custom_properties->capell->poster->path', array_map(static fn (VideoPosterData $poster): string => $poster->path, $some))
-                    ->get(['id', 'custom_properties'])
-                    ->map(static fn (Media $media): ?string => $media->videoPoster()?->path)
-                    ->all();
-
-                foreach ($some as $poster) {
-                    if (! in_array($poster->path, $shown, true)) {
-                        Storage::disk($poster->disk)->delete($poster->path);
-                    }
-                }
+        DB::afterCommit(static function () use ($poster): void {
+            if (self::shown([$poster->path], []) === []) {
+                Storage::disk($poster->disk)->delete($poster->path);
             }
         });
-    }
-
-    private function remove(VideoPosterData $poster): void
-    {
-        if (self::$collected !== null) {
-            self::$collected[] = $poster;
-
-            return;
-        }
-
-        self::removeUnlessShown([$poster]);
     }
 }

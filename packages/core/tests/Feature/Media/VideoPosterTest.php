@@ -143,3 +143,41 @@ it('asks once for the pictures of all videos that a purge removes', function ():
     Storage::disk('public')->assertExists($paths[0]);
     Storage::disk('public')->assertMissing([$paths[1], $paths[2]]);
 });
+
+it('leaves no picture without a row when a purge is stopped halfway, and keeps the row of a picture that cannot be removed', function (): void {
+    $media = collect(range(1, 3))->map(static function (): Media {
+        $video = videoOnService();
+        StoreVideoPosterAction::run($video, pictureBytes());
+        $video->save();
+        $video->delete();
+
+        return $video;
+    });
+    $paths = $media->map(static fn (Media $video): string => expectPresent($video->videoPoster())->path);
+    Media::onlyTrashed()->toBase()->update(['deleted_at' => now()->subDays(40)]);
+
+    // Storage cannot remove a file where a folder with something in it stands.
+    Storage::disk('public')->delete($paths[1]);
+    Storage::disk('public')->put($paths[1] . '/held', 'x');
+
+    // The process can end after any row, so at that moment nothing may be left that only the row named.
+    $lost = [];
+    Media::forceDeleted(static function (Media $gone) use (&$lost): void {
+        $path = expectPresent($gone->videoPoster())->path;
+
+        if (Storage::disk('public')->exists($path)) {
+            $lost[] = $path;
+        }
+    });
+
+    expect(Artisan::call('capell:purge-soft-deleted-media'))->toBe(0)
+        ->and($lost)->toBe([])
+        ->and(Artisan::output())->toContain('1 media row(s) stay')->toContain('Purged 2 media row(s).')
+        ->and(Media::onlyTrashed()->pluck('id')->all())->toBe([expectPresent($media[1])->getKey()]);
+    Storage::disk('public')->assertMissing([$paths[0], $paths[2]]);
+
+    // Once storage lets go of it, the next purge takes the rest.
+    Storage::disk('public')->deleteDirectory($paths[1]);
+    Artisan::call('capell:purge-soft-deleted-media');
+    expect(Media::onlyTrashed()->count())->toBe(0);
+});

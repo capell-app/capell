@@ -19,6 +19,8 @@ use Capell\Core\Testing\Assertions\QueryPlans;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Resources\Pages\ListRecords;
 use Illuminate\Support\Facades\DB;
+use Livewire\Features\SupportTesting\Testable;
+use Livewire\Livewire;
 
 uses(CreatesAdminUser::class);
 
@@ -70,10 +72,12 @@ it('opens, sorts, searches, filters and saves on every admin list without an err
     $problems = [];
     $empty = [];
     $lookups = [];
+    $orders = [];
     // MySQL and MariaDB ended this test's transaction when the table above was made.
     $inTransaction = DB::getPdo()->inTransaction();
 
     foreach (AdminListSweep::registeredLists() as $list) {
+        $orders += QueryPlans::ordersWithoutIndexWhile(static fn (): Testable => Livewire::withoutLazyLoading()->test($list));
         $lookups += QueryPlans::lookupsWithoutIndexWhile(static function () use ($list, &$problems): void {
             foreach (AdminListSweep::problems($list) as $step => $problem) {
                 $problems[] = class_basename($list) . ', ' . $step . ': ' . $problem;
@@ -91,23 +95,18 @@ it('opens, sorts, searches, filters and saves on every admin list without an err
         // A list that reads a whole table to find a few rows gets slower with every row, so its columns need an index.
         ->and(array_diff_key($lookups, array_flip([
             // The names of the permission library, read whole and kept in the cache.
-            'role_has_permissions (role_id)',
             'roles (guard_name, name)',
-            // A site has few of these, and their names are looked up only while somebody saves or copies one.
-            'blueprints (name)',
-            'languages (locale)',
-            'languages (name)',
-            'themes (name)',
+            'permissions (guard_name)',
+        ])))->toBe([])
+        // A list opens with the first rows in its own order, which without an index means sorting the whole table.
+        ->and(array_diff_key($orders, array_flip([
+            // Its index comes with an update of its own, because the log can be kept in another database.
+            'activity_log (created_at)',
         ])))->toBe([])
         // The sweep leaves the connection as it found it, so a test's own tidying after it is not undone.
         ->and(DB::getPdo()->inTransaction())->toBe($inTransaction);
 });
 
 it('has an index for every link between tables', function (): void {
-    // The tables of the permission library are read whole and kept in the cache.
-    expect(array_values(array_diff(QueryPlans::foreignKeysWithoutIndex(), [
-        'model_has_permissions.permission_id',
-        'model_has_roles.role_id',
-        'role_has_permissions.role_id',
-    ])))->toBe([]);
+    expect(QueryPlans::foreignKeysWithoutIndex())->toBe([]);
 });

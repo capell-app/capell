@@ -8,16 +8,18 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Lists, clean-ups and links look rows up by these columns. Without an index the database reads the whole table for
- * each of them. A table that already has an index beginning with the same columns keeps the one it has: MySQL and
- * MariaDB make one for every foreign key, PostgreSQL and SQLite do not.
+ * Lists, clean-ups and links look rows up by these columns, or show the first rows in their order. Without an index the
+ * database reads the whole table for each of them. A table that already has an index beginning with the same columns
+ * keeps the one it has: MySQL and MariaDB make one for every foreign key, PostgreSQL and SQLite do not.
  */
 return new class extends Migration
 {
+    /** PostgreSQL holds up every write to a table until the transaction ends, so each index is a step of its own. */
+    public $withinTransaction = false;
+
     public function up(): void
     {
         foreach ($this->indexes() as [$table, $columns]) {
-
             if (! Schema::hasColumns($table, $columns) || $this->isIndexed($table, $columns)) {
                 continue;
             }
@@ -45,20 +47,25 @@ return new class extends Migration
         return [
             [TableName::resolve('activity_buckets'), ['bucket_started_at']],
             [TableName::resolve('activity_source_days'), ['source_key']],
+            [TableName::resolve('block_templates'), ['name']],
             [TableName::resolve('blueprint_property_sets'), ['property_set_id']],
             [TableName::resolve('blueprints'), ['key']],
             [TableName::resolve('blueprints'), ['group']],
+            [TableName::resolve('blueprints'), ['name']],
             [TableName::resolve('capell_admin_notification_role_defaults'), ['group_key']],
             [TableName::resolve('capell_role_assignments'), ['site_id']],
             [TableName::resolve('capell_security_remediation_approvals'), ['superseded_at', 'revoked_at']],
             [TableName::resolve('capell_security_remediation_runs'), ['outcome']],
             [TableName::resolve('capell_security_remediation_runs'), ['finding_id']],
+            [TableName::resolve('capell_security_remediation_runs'), ['started_at']],
             [TableName::resolve('capell_slow_page_days'), ['reported_at']],
             [TableName::resolve('content_graph_edges'), ['language_id']],
             [TableName::resolve('deletion_batch_records'), ['deletion_batch_id']],
             [TableName::resolve('editor_scratch_drafts'), ['expires_at']],
             [TableName::resolve('editor_scratch_drafts'), ['site_id']],
             [TableName::resolve('languages'), ['fallback_language_id']],
+            [TableName::resolve('languages'), ['locale']],
+            [TableName::resolve('languages'), ['name']],
             [TableName::resolve('layout_content_snapshots'), ['theme_id']],
             [TableName::resolve('layout_content_snapshots'), ['site_id']],
             [TableName::resolve('layouts'), ['group']],
@@ -81,13 +88,16 @@ return new class extends Migration
             [TableName::resolve('page_role_restrictions'), ['role_id']],
             [TableName::resolve('page_term'), ['term_id']],
             [TableName::resolve('page_urls'), ['language_id']],
+            [TableName::resolve('page_urls'), ['created_at']],
             [TableName::resolve('pages'), ['name']],
             [TableName::resolve('pages'), ['updated_at']],
+            [TableName::resolve('pages'), ['created_at']],
             [TableName::resolve('pages'), ['blueprint_id']],
             [TableName::resolve('pages'), ['layout_id']],
             [TableName::resolve('public_read_owed_withdrawals'), ['step', 'created_at']],
             [TableName::resolve('site_domains'), ['language_id']],
             [TableName::resolve('sites'), ['blueprint_id']],
+            [TableName::resolve('sites'), ['name']],
             [TableName::resolve('sites'), ['theme_id']],
             [TableName::resolve('sites'), ['language_id']],
             [TableName::resolve('taxonomies'), ['property_set_id']],
@@ -95,6 +105,7 @@ return new class extends Migration
             [TableName::resolve('term_property_values'), ['referenced_page_id']],
             [TableName::resolve('terms'), ['parent_id']],
             [TableName::resolve('themes'), ['blueprint_id']],
+            [TableName::resolve('themes'), ['name']],
             [TableName::external('users'), ['preferred_admin_language_id']],
         ];
     }
