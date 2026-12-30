@@ -506,3 +506,20 @@
     line-height: 1rem;
     font-variant-numeric: tabular-nums;
 }
+
+/* Over a window with a form too, so whoever is signed out while it is open sees why it was not saved. */
+.capell-signed-out-notice {
+    position: fixed;
+    inset-block-start: 1rem;
+    inset-inline: 1rem;
+    z-index: 60;
+    max-width: 36rem;
+    margin-inline: auto;
+    border-radius: 0.75rem;
+    background: #fff;
+    box-shadow: 0 10px 30px rgb(0 0 0 / 0.25);
+}
+
+.dark .capell-signed-out-notice {
+    background: #18181b;
+}

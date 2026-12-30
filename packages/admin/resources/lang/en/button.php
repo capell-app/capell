@@ -113,6 +113,7 @@ return [
     'reload_page' => 'Reload the page',
     'save_mine_anyway' => 'Save mine anyway',
     'see_newer_save' => 'See the newer one',
+    'sign_in_new_tab' => 'Sign in in a new tab',
     'unpublish' => 'Unpublish',
     'uninstall_confirmed_extensions' => 'Uninstall confirmed extensions',
     'uninstall_extension' => 'Uninstall',

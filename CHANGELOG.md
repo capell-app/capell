@@ -7,6 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- When your sign-in has ended while a form is open, **Save** keeps what you typed and says what happened. Sign in in a new tab, come back and save again. This works in every form of the admin, an extension's too. Before, the page wanted to load again, and the words were gone.
 - Two people can have the same form open and nobody's change is lost. **Save** keeps what the other one saved and adds the fields you changed: on a site, a layout, a file, a user, a role, the settings, and the edit windows over a list. When both of you changed the same field, nothing is saved: Capell says who saved it and when, your words stay in the form, and you choose **See the newer one** or **Save mine anyway**. A setting that Capell or an extension stores by itself asks nobody.
 - The activity log says who changed which setting. It names the setting and never its value.
 - For extensions: an edit page with `SavesAllOrNothing` keeps newer saves by itself, and so does Capell's `EditAction`. Name relations that only your form saves in `savedWithRecord()`. Save a setting that a person chose with `SaveSettingsAction` or `SettingsSaves::chosen()`.

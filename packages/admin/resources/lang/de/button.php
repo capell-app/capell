@@ -11,6 +11,7 @@ return [
     'reload_page' => 'Seite neu laden',
     'save_mine_anyway' => 'Meine trotzdem speichern',
     'see_newer_save' => 'Neuere Fassung ansehen',
+    'sign_in_new_tab' => 'In neuem Tab anmelden',
     'remove' => 'Entfernen',
     'use_heading' => 'Diese Überschrift verwenden',
     'use_new_title' => 'Neuen Titel ohne Formatierung verwenden',
