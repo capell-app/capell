@@ -6,15 +6,20 @@ namespace Capell\Admin\Console\Commands;
 
 use Capell\Admin\Actions\Auth\IssueAdminLoginLinkAction;
 use Capell\Admin\Enums\AdminLoginLinkRefusal;
+use Capell\Admin\Filament\Pages\Auth\SignInWithLink;
 use Capell\Admin\Support\Auth\AdminLoginLinks;
 use Capell\Core\Actions\Install\GrantInstallUserAdminAccessAction;
+use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Support\Install\NullProgressReporter;
+use Filament\Facades\Filament;
 use Filament\Models\Contracts\FilamentUser;
+use Filament\Panel;
 use Illuminate\Auth\EloquentUserProvider;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use LogicException;
 
@@ -51,7 +56,22 @@ final class UserAccessCommand extends Command
             return self::FAILURE;
         }
 
+        // A panel the application already had keeps its own sign-in, so it has no page that a link could open.
+        // Checked before anything is created: an account made here would have no way in.
+        if (InstallMode::isEmbedded()) {
+            $this->components->error((string) __('capell-admin::login_links.command.own_sign_in'));
+
+            return self::FAILURE;
+        }
+
         $panel = AdminLoginLinks::panel();
+
+        if (! $this->hasPageForLinks($panel)) {
+            $this->components->error((string) __('capell-admin::login_links.command.own_sign_in'));
+
+            return self::FAILURE;
+        }
+
         $provider = AdminLoginLinks::userProvider($panel);
         $user = $provider->retrieveByCredentials(['email' => $email]);
 
@@ -104,6 +124,22 @@ final class UserAccessCommand extends Command
         $this->line($url);
 
         return self::SUCCESS;
+    }
+
+    /**
+     * Whether the panel has the page that a link opens. A panel with several addresses needs one chosen first:
+     * outside a request Filament cannot tell which is meant, so the site's own address is used where it is one of them.
+     */
+    private function hasPageForLinks(Panel $panel): bool
+    {
+        $domains = array_values($panel->getDomains());
+
+        if (count($domains) > 1) {
+            $host = parse_url((string) config('app.url'), PHP_URL_HOST);
+            Filament::setCurrentDomain(is_string($host) && in_array($host, $domains, true) ? $host : $domains[0]);
+        }
+
+        return Route::has($panel->generateRouteName(SignInWithLink::ROUTE_NAME));
     }
 
     /**

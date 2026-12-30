@@ -6,6 +6,7 @@ namespace Capell\Admin\Filament\Components\Forms\Site\Tab;
 
 use Capell\Admin\Filament\Components\Forms\ImageIconUpload;
 use Capell\Admin\Filament\Components\Forms\MediaLibraryFileUpload;
+use Capell\Admin\Filament\Components\Forms\Site\StandardVideoSchema;
 use Filament\Schemas\Components\Fieldset;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Tabs\Tab;
@@ -43,6 +44,8 @@ class MediaTab
                             ->disk('public')
                             ->directory('site'),
                     ]),
+
+                StandardVideoSchema::make(),
             ]);
     }
 }

@@ -38,3 +38,9 @@ it('does not call a page published when the host application answers visitors it
         ->toBe(__('capell-core::install.handoff.summary.first_page.not_served'))
         ->not->toContain('Published');
 })->with(['editable', 'present_unverified']);
+
+it('says that the application answers the home address itself when it does', function (string $status): void {
+    expect(DescribeInstallFirstPageStatusAction::run($status, applicationAnswersHome: true))
+        ->not->toBe(DescribeInstallFirstPageStatusAction::run($status))
+        ->toContain('your application');
+})->with(['editable', 'present_unverified']);

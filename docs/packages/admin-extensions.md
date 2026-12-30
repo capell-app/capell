@@ -95,7 +95,7 @@ final class ExampleAdminBridge implements AdminBridge
 }
 ```
 
-Register the bridge from the package admin provider:
+Register the bridge in the `boot()` method of the package admin provider, not in `register()`:
 
 ```php
 CapellAdmin::registerAdminBridge('capell-app/example', ExampleAdminBridge::class);

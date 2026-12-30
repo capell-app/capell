@@ -9,6 +9,8 @@ use Capell\Admin\Enums\PageEnum;
 use Capell\Admin\Enums\PermissionSyncMode;
 use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Facades\CapellAdmin;
+use Capell\Admin\Filament\Pages\MyNotificationsPage;
+use Capell\Admin\Filament\Pages\NotificationSettingsPage;
 use Capell\Admin\Filament\Pages\ReportProblemPage;
 use Capell\Admin\Filament\Pages\SettingsListPage;
 use Capell\Admin\Filament\Resources\Roles\RoleResource;
@@ -105,13 +107,14 @@ class SyncCapellPermissionsAction
     }
 
     /**
-     * The Settings list only links to screens the person may already open, so there is no permission to give for it.
+     * The Settings list only links to screens the person may already open, everybody has their own notifications, and
+     * those of a role take a super admin, so there is no permission to give for them.
      *
      * @param  array<array-key, PageEnum|class-string>  $pages
      * @return list<PageEnum|class-string>
      */
     private function pagesWithPermission(array $pages): array
     {
-        return array_values(array_filter($pages, static fn (PageEnum|string $page): bool => ! in_array($page, [SettingsListPage::class, ReportProblemPage::class], true)));
+        return array_values(array_filter($pages, static fn (PageEnum|string $page): bool => ! in_array($page, [SettingsListPage::class, ReportProblemPage::class, MyNotificationsPage::class, NotificationSettingsPage::class], true)));
     }
 }

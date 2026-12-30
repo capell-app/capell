@@ -63,9 +63,9 @@ A successful install prints this summary, then your next steps. Your packages an
 Installation complete
 
   Preset     Brochure
-  Installed  capell-app/admin, capell-app/frontend, capell-app/html-cache,
-             capell-app/navigation, capell-app/site-discovery,
-             capell-app/theme-foundation
+  Installed  capell-app/admin, capell-app/filament-peek, capell-app/frontend,
+             capell-app/html-cache, capell-app/navigation,
+             capell-app/site-discovery, capell-app/theme-foundation
   Site       http://localhost:8000/
   Sign in    http://localhost:8000/admin/sign-in-link?...
              The link works once. For a new one, run php artisan capell:user owner@example.test

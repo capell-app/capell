@@ -114,7 +114,8 @@ it('lists the subscription state that the user preference form should render', f
     );
 
     expect(ListAdminNotificationSubscriptionStateAction::run($superAdmin))
-        ->toBe([AdminNotificationGroupEnum::PackageOperations->value])
+        ->toContain(AdminNotificationGroupEnum::PackageOperations->value)
+        ->not->toContain('developer_exceptions')
         ->and(ListAdminNotificationSubscriptionStateAction::run($developer))
         ->toBe(['developer_exceptions']);
 
@@ -124,8 +125,14 @@ it('lists the subscription state that the user preference form should render', f
         'missing_group',
     ]);
 
+    // A yes for package operations gives the developer nothing: only super admins may receive them.
     expect(ListAdminNotificationSubscriptionStateAction::run($superAdmin))
         ->toBe(['developer_exceptions'])
         ->and(ListAdminNotificationSubscriptionStateAction::run($developer))
+        ->toBe([]);
+
+    $developer->assignRole('super_admin');
+
+    expect(ListAdminNotificationSubscriptionStateAction::run($developer->fresh()))
         ->toBe([AdminNotificationGroupEnum::PackageOperations->value]);
 });

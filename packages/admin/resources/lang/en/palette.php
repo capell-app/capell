@@ -22,6 +22,6 @@ return [
     'search_screens' => 'Screens',
     'search_settings' => 'Settings',
     'search_actions' => 'Actions',
-    'search_media_keyword' => 'media images',
+    'search_media_keyword' => 'media images upload files',
     'search_users_keyword' => 'users people team',
 ];

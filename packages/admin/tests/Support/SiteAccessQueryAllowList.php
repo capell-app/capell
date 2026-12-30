@@ -19,6 +19,7 @@ use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\RoleAssignment;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
+use Capell\Core\Models\SlowPageDay;
 use Capell\Core\Models\Translation;
 use Capell\Core\Support\Json\JsonCodec;
 use Capell\Core\Support\Permissions\DeveloperTools;
@@ -26,6 +27,7 @@ use Capell\Core\Support\Permissions\HostUserType;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Capell\Core\Support\TableName;
 use Capell\Marketplace\Support\MarketplaceQueueWorkerCommand;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
@@ -44,6 +46,13 @@ final class SiteAccessQueryAllowList
     public static function entries(): array
     {
         return [
+            // The scheduler has nobody signed in. The weekly message about slow pages covers every site and goes only to
+            // administrators of every site, which SlowPagesEmailTest proves. Site health itself lists one chosen site.
+            'packages/admin/src/Actions/SlowPages/SendSlowPagesEmailAction.php' => [
+                'sentThisWeek|' . SlowPageDay::class . "::query()->where('reported_at', '>', " . CarbonImmutable::class . '::now()->getTimestamp() - self::PAUSE_SECONDS)->exists()',
+                'lastReported|' . SlowPageDay::class . '::query()->whereIn(\'subject_key\', $keys)->whereNotNull(\'reported_ms\')->orderBy(\'id\')->pluck(\'reported_ms\', \'subject_key\')',
+                'remember|' . SlowPageDay::class . '::query()->where(\'subject_key\', $page->key)->where(\'day\', \'>=\', ' . SlowPageDay::class . '::windowStart())->update([\'reported_ms\' => $milliseconds, ...$reportedAt === null ? [] : [\'reported_at\' => $reportedAt]])',
+            ],
             // An upgrade has nobody signed in. It needs to know whether the install has, or had, more than one site, and who holds a role that names none.
             'packages/admin/src/Support/Upgrade/GiveSiteToRolesStoredWithoutOneStep.php' => [
                 'onlySite|' . Site::class . '::query()->withTrashed()->limit(2)->get()',
@@ -101,6 +110,11 @@ final class SiteAccessQueryAllowList
                 'oldestRefresh|' . DB::class . '::table(self::slicesTable())->when($siteIds !== null, fn($query) => $query->where(fn($inner) => $inner->whereIn(\'site_id\', $siteIds)->orWhereNull(\'site_id\')))->min(\'refreshed_at\')',
                 'read|' . DB::class . '::table(self::table())',
             ],
+            // The person opens this link signed out. The query locks the one account the link was made for, by its own key,
+            // and nothing of it is shown.
+            'packages/admin/src/Actions/Auth/ConfirmAddressAction.php' => [
+                'handle|$person->newQuery()->lockForUpdate()->find($person->getKey())',
+            ],
             // The last-super-admin guard must count super admins across the whole installation:
             // scoping it to the actor's sites would miss super admins out of their reach.
             'packages/admin/src/Support/Users/SuperAdminProtection.php' => [
@@ -118,7 +132,7 @@ final class SiteAccessQueryAllowList
             // Existence only, to tell a deleted site from a site the owner may not import into; the
             // permission check then runs in that site's permission scope.
             'packages/admin/src/Actions/Transfers/EnsureImportOwnerAdmittedAction.php' => ['handle|' . Site::class . '::query()->whereKey((int) $siteId)->exists()'],
-            // The Rights credit needed tile and filter narrow a media query the caller has already scoped with
+            // The No credit added tile and filter narrow a media query the caller has already scoped with
             // SiteAccess; the translations relation only reads that file's own credit.
             'packages/admin/src/Filament/Resources/Media/Tables/MediaTable.php' => [
                 'whereMissingCredit|$query->whereDoesntHave(\'translations\', fn(Illuminate\\Database\\Eloquent\\Builder $translations): Illuminate\\Database\\Eloquent\\Builder => $translations->whereNotNull(\'meta->credit\')->where(\'meta->credit\', \'!=\', \'\'))',
@@ -168,6 +182,12 @@ final class SiteAccessQueryAllowList
             'packages/admin/src/Actions/Publishing/FindPagePublishersAction.php' => [
                 'handle|$model::query()->findMany($this->candidateIds((new $model())->getMorphClass(), $siteId))',
                 'holders|' . DB::class . '::table(config()->string(\'permission.table_names.\' . $table, $table))->where(\'model_type\', $morphClass)',
+            ],
+            // Accounts have no site. The words a person typed are compared with the names of whoever works on their own sites,
+            // or on every site, to take those names out of a message that may become public. No name is shown.
+            'packages/admin/src/Actions/ProblemReports/ResolveSiteWordsAction.php' => [
+                'peopleNamedIn|$actor->newQuery()',
+                'holders|' . DB::class . '::table($pivot)',
             ],
             // In an application's own panel Capell keeps who holds which role in one table of its own. The lookup by role
             // takes the site as an argument, and is asked by jobs and notifications that act for nobody.
@@ -369,7 +389,7 @@ final class SiteAccessQueryAllowList
             ],
             'packages/admin/src/Filament/Resources/Pages/PageResource.php' => [
                 // Filament's parent global-search query is already SiteAccess-scoped; these relations only hydrate the pages it returns.
-                'getGlobalSearchEloquentQuery|parent::getGlobalSearchEloquentQuery()->with([\'site:id,name,default,language_id\', \'translations\', \'blueprint\', \'layout\', \'pageUrls\'])->withCount(\'pageUrls\')->when(static::hasPageHierarchy(), fn(Illuminate\Database\Eloquent\Builder $query): Illuminate\Database\Eloquent\Builder => $query->with(\'ancestors\')->withCount([\'children\' => fn(Illuminate\Database\Eloquent\Builder $query): Illuminate\Database\Eloquent\Builder => ' . SiteAccess::class . '::current()->scope($query)]))',
+                'getGlobalSearchEloquentQuery|parent::getGlobalSearchEloquentQuery()->with([\'site:id,uuid,name,default,language_id,admin\', \'translations\', \'blueprint\', \'layout\', \'pageUrls\'])->withCount(\'pageUrls\')->when(static::hasPageHierarchy(), fn(Illuminate\Database\Eloquent\Builder $query): Illuminate\Database\Eloquent\Builder => $query->with(\'ancestors\')->withCount([\'children\' => fn(Illuminate\Database\Eloquent\Builder $query): Illuminate\Database\Eloquent\Builder => ' . SiteAccess::class . '::current()->scope($query)]))',
             ],
             'packages/admin/src/Filament/Resources/Sites/SiteResource.php' => [
                 // Filament's parent global-search query is already SiteAccess-scoped; the translations only hydrate the sites it returns.
@@ -466,6 +486,15 @@ final class SiteAccessQueryAllowList
                 // someone with a site the viewer cannot see siteless; the Users list has already chosen whom to show.
                 'assignmentsOf|' . DB::class . '::connection($model->getConnectionName())->table((string) config(\'permission.table_names.model_has_roles\', \'model_has_roles\'))->whereIn(\'model_type\', array_values(array_unique([$model::class, $model->getMorphClass()])))->select(\'model_id\')',
                 'noSiteUserIdsQuery|' . Site::class . "::query()->select('id')",
+            ],
+            'packages/admin/src/Support/Notifications/NotificationRoles.php' => [
+                // Which roles one person holds on any site: a notification leaves the queue with no site selected. Role assignments only, never site content.
+                'heldBy|' . RoleAssignment::class . "::query()->whereIn('assignable_type', " . HostUserType::class . '::namesFor($person))->where(\'assignable_id\', (string) $person->getKey())->toBase()->distinct()->pluck(\'template\')->map(static fn(mixed $template): string => (string) $template)->all()',
+                // Who holds a role that sends a notification. The accounts found are the recipients and are never shown; each one's own right is asked before anything is sent.
+                'holders|' . RoleAssignment::class . "::query()->whereIn('assignable_type', " . HostUserType::class . '::namesFor($person))->whereIn(\'template\', $roleKeys)->distinct()->pluck(\'assignable_id\')',
+                'holders|$person->newQuery()->whereKey($ids->all())->orderBy($person->getQualifiedKeyName())->get()',
+                // The same two questions where roles are stored as records.
+                'assignments|' . DB::class . '::connection($person->getConnectionName())->table((string) config(\'permission.table_names.model_has_roles\', \'model_has_roles\'))->whereIn(\'model_type\', array_values(array_unique([$person::class, $person->getMorphClass()])))',
             ],
             'packages/admin/src/Support/Users/HiddenRoles.php' => [
                 // Whether the sign-in role lets one person in: role assignments only, never site content.

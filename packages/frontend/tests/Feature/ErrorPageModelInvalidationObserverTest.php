@@ -13,10 +13,12 @@ use Capell\Core\Models\Theme;
 use Capell\Core\Models\Translation;
 use Capell\Core\Support\Creator\PageCreator;
 use Capell\Core\Support\Install\InstallRunState;
+use Capell\Core\Tests\Support\Media\LibraryPicture;
 use Capell\Frontend\Contracts\StaticErrorPageStore;
 use Capell\Frontend\Observers\ErrorPageModelInvalidationObserver;
 use Capell\Frontend\Support\Error\ErrorPageFallbackManifestStore;
 use Capell\Frontend\Support\Error\ErrorPageManifestStore;
+use Capell\Frontend\Support\Error\ErrorPageRegenerationScope;
 use Capell\Frontend\Tests\Support\ParentPageUpdateObserver;
 use Capell\Frontend\Tests\Support\RecordingStaticErrorPageStore;
 use Capell\Frontend\Tests\Support\ThirdPartyErrorPage;
@@ -24,6 +26,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Log;
 use Lorisleiva\Actions\Decorators\JobDecorator;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -263,4 +266,29 @@ it('leaves the error pages alone for a timestamp-only update', function (): void
     ['site' => $site] = makeErrorPageSite();
 
     expect(errorPagesStoredAgainBy(fn (): bool => $site->touch()))->toBe([]);
+});
+
+it('stores the error pages again when a picture that the site takes from the library changes', function (string $setting, Closure $change): void {
+    LibraryPicture::install();
+    $chosen = LibraryPicture::query()->create(['path' => 'chosen.png']);
+    $other = LibraryPicture::query()->create(['path' => 'other.png']);
+    ['site' => $site] = makeErrorPageSite();
+    $site->update(['meta' => [...($site->meta ?? []), $setting => $chosen->id]]);
+
+    expect(errorPagesStoredAgainBy(fn () => $change($chosen->refresh())))->not->toBe([])
+        // A picture that no site shows costs nothing.
+        ->and(errorPagesStoredAgainBy(fn () => $change($other->refresh())))->toBe([]);
+})->with(['logo' => 'logo_id', 'logo for dark backgrounds' => 'logo_inverted_id', 'picture for shared links' => 'image_id'])->with([
+    'renamed' => static fn (LibraryPicture $picture): bool => $picture->update(['path' => 'renamed-' . $picture->path]),
+    'no longer for visitors' => static fn (LibraryPicture $picture): bool => $picture->update(['visibility' => 'private']),
+    'removed' => static fn (LibraryPicture $picture): ?bool => $picture->delete(),
+]);
+
+it('saves the change and says so in the log when the error pages cannot be looked at', function (): void {
+    ['site' => $site] = makeErrorPageSite();
+    app()->bind(ErrorPageRegenerationScope::class, static fn (): never => throw new RuntimeException('Out of order.'));
+    $log = Log::spy();
+
+    expect($site->update(['name' => 'Renamed site']))->toBeTrue();
+    $log->shouldHaveReceived('warning')->withArgs(static fn (string $message, array $context): bool => ($context['exception'] ?? null) instanceof RuntimeException)->atLeast()->once();
 });

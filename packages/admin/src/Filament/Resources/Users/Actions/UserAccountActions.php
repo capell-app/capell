@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace Capell\Admin\Filament\Resources\Users\Actions;
 
 use Capell\Admin\Actions\Auth\IssueAdminLoginLinkAction;
+use Capell\Admin\Actions\Auth\SendAddressConfirmationLinkAction;
 use Capell\Admin\Actions\Users\EmailUserSignInLinkAction;
 use Capell\Admin\Actions\Users\RequireUserPasswordResetAction;
 use Capell\Admin\Actions\Users\ResendUserInvitationAction;
 use Capell\Admin\Filament\Actions\Users\ImpersonateAction;
 use Capell\Admin\Filament\Resources\Roles\RoleResource;
+use Capell\Admin\Support\Auth\AddressConfirmation;
 use Capell\Admin\Support\Auth\AdminLoginLinks;
 use Capell\Admin\Support\Users\RoleLabel;
 use Capell\Admin\Support\Users\UserAccountActionGuard;
@@ -58,6 +60,7 @@ final class UserAccountActions
             self::copySignInLink(),
             self::requirePasswordReset(),
             self::resendInvitation(),
+            self::sendConfirmationLink(),
             self::editRole(function () use (&$scopedRoleIds): array {
                 return $scopedRoleIds ??= array_values(RoleResource::getEloquentQuery()->pluck('id')
                     ->filter(fn (mixed $id): bool => is_int($id) || is_string($id))
@@ -180,6 +183,46 @@ final class UserAccountActions
                 ResendUserInvitationAction::run($record, $actor);
 
                 Notification::make()->title(__('capell-admin::invitations.resend.sent_title'))->success()->send();
+            });
+    }
+
+    /** For a person whose address waits for confirmation, on their own account too. */
+    public static function sendConfirmationLink(): Action
+    {
+        return Action::make('send-confirmation-link')
+            ->label(__('capell-admin::address_confirmation.send.label'))
+            ->icon(Heroicon::OutlinedCheckBadge)
+            ->visible(fn (?Model $record): bool => AddressConfirmation::maySend(auth()->user(), $record))
+            ->requiresConfirmation()
+            ->modalHeading(__('capell-admin::address_confirmation.send.heading'))
+            ->modalDescription(fn (?Model $record): string => (string) __('capell-admin::address_confirmation.send.description', [
+                'email' => (string) $record?->getAttribute('email'),
+                'minutes' => AddressConfirmation::EXPIRES_IN_MINUTES,
+            ]))
+            ->modalSubmitActionLabel(__('capell-admin::address_confirmation.send.submit'))
+            ->action(function (Model $record): void {
+                $actor = auth()->user();
+                abort_unless($actor instanceof Authenticatable && AddressConfirmation::maySend($actor, $record), 403);
+
+                try {
+                    $waitSeconds = SendAddressConfirmationLinkAction::run($record, $actor);
+                } catch (Throwable $throwable) {
+                    report($throwable);
+                    Notification::make()->title(__('capell-admin::address_confirmation.send.failed'))->danger()->send();
+
+                    return;
+                }
+
+                if ($waitSeconds !== null) {
+                    Notification::make()
+                        ->title(trans_choice('capell-admin::address_confirmation.send.wait', (int) ceil($waitSeconds / 60)))
+                        ->danger()
+                        ->send();
+
+                    return;
+                }
+
+                Notification::make()->title(__('capell-admin::address_confirmation.send.sent'))->success()->send();
             });
     }
 

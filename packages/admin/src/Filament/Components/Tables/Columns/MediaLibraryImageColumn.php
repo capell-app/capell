@@ -6,7 +6,6 @@ namespace Capell\Admin\Filament\Components\Tables\Columns;
 
 use Capell\Core\Contracts\Media\HasMediaContract;
 use Capell\Core\Contracts\Media\MediaContract;
-use Capell\Core\Contracts\Pageable;
 use Capell\Core\Enums\MediaCollectionEnum;
 use Closure;
 use Filament\Tables\Columns\ImageColumn;
@@ -156,8 +155,8 @@ class MediaLibraryImageColumn extends ImageColumn
 
     protected function resolveStateFromOwner(mixed $owner): mixed
     {
-        // A page answers itself which picture it has: it may come from the library and not from an upload.
-        if ($owner instanceof Pageable && $owner instanceof Model && $this->getCollectionName() === MediaCollectionEnum::Image->value && $owner->relationLoaded('image')) {
+        // A record answers itself which picture it has: it may come from the library and not from an upload.
+        if ($owner instanceof Model && $this->getCollectionName() === MediaCollectionEnum::Image->value && $owner->relationLoaded('image')) {
             return $this->normaliseState($owner->getRelation('image'));
         }
 

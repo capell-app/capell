@@ -47,6 +47,8 @@ final class ArticleResource extends SiteScopedResource implements DeclaresListKi
 
 `listKitQuery()` must return exactly the records the table lists, or a tile's count will not match the rows its click shows. Watch for scopes the resource changes: Redirects removes the soft-delete scope from `getEloquentQuery()` so trashed rows can be restored, and its table hides them by default, so its `listKitQuery()` adds `whereNull('deleted_at')`.
 
+On the Pages list the tiles and the chart follow the site that is chosen, by its tab or its filter, and a tile's link keeps that site. The site only narrows `listKitQuery()`, so a count never includes records the actor may not see.
+
 Counts are cached for 60 seconds. The cache key includes the SQL of `listKitQuery()`, so actors with the same site scope share a result and actors with different scopes never do.
 
 ## Declare a chart

@@ -55,7 +55,7 @@ Do not leave the host's own `php artisan migrate --force` or `php artisan optimi
 
 ## Laravel Cloud
 
-The Laravel Cloud guide was run on a real Laravel Cloud project. Its build and deploy commands, managed database, queue, scheduler and storage differ from the recipes above, so follow [Deploy Capell on Laravel Cloud](deploy-on-laravel-cloud.md) from creating the application to the checks after each deploy. Do not paste the Deployer, Forge or Ploi commands into Laravel Cloud.
+Most of the Laravel Cloud guide was run on a real Laravel Cloud project. Its managed queue, storage bucket and `php artisan optimize` build step were not, and the guide marks each step that nobody has run there yet. Its build and deploy commands, managed database, queue, scheduler and storage differ from the recipes above, so follow [Deploy Capell on Laravel Cloud](deploy-on-laravel-cloud.md) from creating the application to the checks after each deploy. Do not paste the Deployer, Forge or Ploi commands into Laravel Cloud.
 
 ## Check the deploy
 

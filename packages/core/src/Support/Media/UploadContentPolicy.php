@@ -6,6 +6,7 @@ namespace Capell\Core\Support\Media;
 
 use Capell\Core\Exceptions\UploadContentRefusedException;
 use Closure;
+use finfo;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 
@@ -108,7 +109,13 @@ final class UploadContentPolicy
             if (is_string($path) && is_file($path)) {
                 $this->assertStorable($fileName, $path);
             } else {
-                $this->assertStorableContents($fileName, (string) ($upload instanceof TemporaryUploadedFile ? $upload->get() : $upload->getContent()));
+                $contents = (string) ($upload instanceof TemporaryUploadedFile ? $upload->get() : $upload->getContent());
+                $this->assertStorableContents($fileName, $contents);
+
+                // A drawing is read as a drawing under any name, wherever the upload waits.
+                if ($this->contentsLookLikeSvg($contents) && ! $this->svg->isStatic($contents)) {
+                    throw UploadContentRefusedException::activeSvg(basename($fileName));
+                }
             }
 
             if ($this->isUnreadablePhoto($upload)) {
@@ -185,6 +192,14 @@ final class UploadContentPolicy
         }
 
         return @getimagesizefromstring($upload->getContent()) === false;
+    }
+
+    /** The same question as looksLikeSvg(), for content that has no local path. */
+    private function contentsLookLikeSvg(string $contents): bool
+    {
+        $mime = $contents === '' ? false : new finfo(FILEINFO_MIME_TYPE)->buffer($contents);
+
+        return is_string($mime) && str_contains(strtolower($mime), 'svg');
     }
 
     /**

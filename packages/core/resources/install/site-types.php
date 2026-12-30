@@ -16,6 +16,7 @@ $base = ['capell-app/admin', 'capell-app/frontend', 'capell-app/layout-builder']
 
 $everySite = [
     'capell-app/site-discovery' => 'Serve an XML sitemap so search engines find every published page.',
+    'capell-app/filament-peek' => 'Preview a page with its unsaved changes before visitors see them.',
     'capell-app/html-cache' => 'Serve visitors a stored copy of each public page, so the site loads fast.',
 ];
 

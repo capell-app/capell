@@ -21,6 +21,7 @@ use Capell\Admin\Filament\GlobalSearch\CapellGlobalSearchProvider;
 use Capell\Admin\Filament\Pages\AbstractPackageSettingsPage;
 use Capell\Admin\Filament\Pages\Auth\AcceptInvitation;
 use Capell\Admin\Filament\Pages\Auth\ChangeTemporaryPassword;
+use Capell\Admin\Filament\Pages\Auth\ConfirmAddress;
 use Capell\Admin\Filament\Pages\Auth\RequestLoginLink;
 use Capell\Admin\Filament\Pages\Auth\SignInWithLink;
 use Capell\Admin\Filament\Pages\CapellDashboard;
@@ -281,6 +282,8 @@ class CapellAdminPlugin implements Plugin
         // One-time sign-in links: asking for one by email, and the page each link opens.
         $panel->routes(RequestLoginLink::registerRoute(...));
         $panel->routes(SignInWithLink::registerRoute(...));
+        // Where a link that confirms an email address lands. The person may be signed out, or on another device.
+        $panel->routes(ConfirmAddress::registerRoute(...));
         // A bookmark to the old page of deleted records opens the deleted pages.
         $panel->authenticatedRoutes(RedirectToDeletedPagesController::registerRoute(...));
         // Someone who signed in with a temporary password chooses their own here before anything else.

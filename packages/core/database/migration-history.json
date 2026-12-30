@@ -136,6 +136,22 @@
             "df12449701661e153960328114a872d4fb3a838ef9c5be358a0b257d208fa6dc"
         ]
     },
+    "create_capell_admin_notification_channels_table": {
+        "names": [
+            "2026_12_29_000030_create_capell_admin_notification_channels_table"
+        ],
+        "sha256": [
+            "1297b62def6f3e5c35ffbb195123cbdab24d5d988c63e4147eb8536013821856"
+        ]
+    },
+    "create_capell_admin_notification_role_defaults_table": {
+        "names": [
+            "2026_12_29_000020_create_capell_admin_notification_role_defaults_table"
+        ],
+        "sha256": [
+            "38a21373b802fd69733700e7ab09a32df243d94d5b25a59e4ea09cecb5669e38"
+        ]
+    },
     "create_capell_admin_notification_subscriptions_table": {
         "names": [
             "2026_05_10_190832_28_create_capell_admin_notification_subscriptions_table"
@@ -254,6 +270,14 @@
         ],
         "sha256": [
             "de9ccecf3ee72f8a2e5cb07dbbaa826fbc07eec659029671241dd23de1ccc90c"
+        ]
+    },
+    "create_capell_slow_page_days_table": {
+        "names": [
+            "2026_12_29_000010_create_capell_slow_page_days_table"
+        ],
+        "sha256": [
+            "218da4a7385df78e9a2bdc4ba0cf821f0b79b15289bbb3369d0dc2671da11c8a"
         ]
     },
     "create_capell_upgrade_locks_table": {

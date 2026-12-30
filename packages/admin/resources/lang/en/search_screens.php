@@ -23,6 +23,7 @@ return [
     'roles' => ['about' => 'Choose what people are allowed to do', 'words' => 'permissions allowed access rights'],
     'activity' => ['about' => 'See who changed what, and when', 'words' => 'who changed what history audit'],
     'settings' => ['about' => 'Choose how the site and the admin work', 'words' => 'options preferences configuration'],
+    'notification_settings' => ['about' => 'Choose which messages each role gets, and connect Slack', 'words' => 'email alerts messages slack bell inform'],
     'sites' => ['about' => 'Your websites and their web addresses', 'words' => 'websites domains web address trash bin deleted restore'],
     'languages' => ['about' => 'The languages your sites are published in', 'words' => 'translate locale multilingual'],
     'site_health' => ['about' => 'Check the site for problems', 'words' => 'problems errors broken status security'],

@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Capell\Marketplace\Providers;
 
 use Capell\Admin\Contracts\Dashboard\DashboardAlertContributor;
-use Capell\Admin\Filament\Pages\UpgradePage;
 use Capell\Admin\Support\AdminRuntimeActivator;
 use Capell\Admin\Support\Bridges\AdminBridgeRegistry;
+use Capell\Admin\Support\Upgrade\UpgradePageHook;
 use Capell\Core\Contracts\Marketplace\ExtensionEntitlements;
 use Capell\Core\Events\CapellDoctorPassed;
 use Capell\Core\Support\Packages\AbstractPackageServiceProvider;
@@ -165,7 +165,7 @@ class MarketplaceServiceProvider extends AbstractPackageServiceProvider
     private function offerUpdateEverything(): void
     {
         FilamentView::registerRenderHook(
-            UpgradePage::UPDATE_EVERYTHING_HOOK,
+            UpgradePageHook::UPDATE_EVERYTHING,
             static fn (array $data): string => UpdateEverythingCard::canView()
                 && (($data['hasUpdates'] ?? false) === true || resolve(UpdateEverythingStore::class)->read() !== null)
                 ? Blade::render('@livewire($name, $properties)', [

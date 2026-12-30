@@ -12,7 +12,7 @@ Manage images and files for your sites from **Media** in the admin sidebar.
 ## Upload a file
 
 1. Open **Media**.
-2. Choose **Upload files**, select a file, and choose its site in **Attach to site**.
+2. Choose **Add media**, select a file, and choose its site in **Attach to site**.
 3. Submit the action and wait for the upload success notification. The file is now available to attach to pages and components; uploading alone does not place it on a public page.
 
 Uploaded files are served from your site's own address, so Capell refuses types a browser would run as a page: HTML, XML and script files, and any file type not on the allowed list. An SVG is stored only when it is a plain drawing. If an SVG is refused, export it again from your design tool without scripts, embedded HTML or interactivity. To allow another file type, a developer adds its extension to [`capell.media.uploads.allowed_extensions`](../development/configuration.md#core-config).
@@ -31,6 +31,16 @@ Uploaded files are served from your site's own address, so Capell refuses types 
 </picture>
 
 [Light](../../packages/admin/docs/images/screenshots/admin-media-edit-localized-metadata.png) · [Dark](../../packages/admin/docs/images/screenshots/admin-media-edit-localized-metadata-dark.png)
+
+## Videos
+
+Upload a video or paste a link from YouTube, Vimeo or to a video file. The title and picture of a YouTube or Vimeo video are copied when you add it. The library shows how long an uploaded or Vimeo video plays. An uploaded video can be opened by anyone who has its address, also before a page shows it.
+
+Open a video to write, for each language, its title, what it shows, what is said and its chapters, and to add captions as a `.vtt` or `.srt` file of up to 1 MB. A captions file with anything but text in it is refused. **Fill in from the captions** writes the transcript for you. The picture and the day it was filmed are the same in every language.
+
+### The standard video of a site
+
+Under **Sites**, open a site and choose a **Standard video**. Visitors see it where a video is missing, was deleted or cannot be played, and where they said no to YouTube or Vimeo. You can choose another one for a language. Only uploaded videos and links to a video file from the site's own library can be chosen, and not a file on YouTube's or Vimeo's own servers. A chosen video that is deleted counts as none, and the site's form says so.
 
 ## Set a focal point or crop
 
@@ -80,6 +90,7 @@ original exception from a failed replacement.
 ## Limits
 
 - Allowed file types and size limits come from your media configuration and host upload limits (`upload_max_filesize`, `post_max_size`). Ask your developer if an upload is rejected.
+- Most films need 50 MB or more. While the site takes less, **Add media** says so. In **Settings → Site health**, open **Nothing to do** at the end: **Upload size** names each setting to raise, with its value now: `upload_max_filesize` and `post_max_size` in `php.ini`, or `media-library.max_file_size`, `livewire.temporary_file_upload.rules` and `files.max_upload_mb` in the configuration. A pasted link needs none of them.
 - The picture field on a page and **Replace file** say how large a file can be. Every upload box refuses a JPG, PNG, GIF or WebP file that does not open as a picture, and says so.
 - A photo added to a page's text, with **Add image** or by pasting or dropping it, is checked before it is sent. One that is too big is refused with its size and the site's limit. The limit is the smallest of the host upload limits, Livewire's temporary upload rule (12 MB unless changed) and `files.max_upload_mb`.
 

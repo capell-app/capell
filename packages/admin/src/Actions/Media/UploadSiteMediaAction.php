@@ -14,6 +14,7 @@ use Capell\Core\Models\Media;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Media\CustomPathGenerator;
 use Capell\Core\Support\Media\UploadContentPolicy;
+use Capell\Core\Support\Media\VideoFileLength;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Closure;
 use Illuminate\Contracts\Filesystem\Factory;
@@ -334,13 +335,17 @@ final class UploadSiteMediaAction
         /** @var FileAdder<Media> $adder */
         $adder = app()->makeWith(FileAdder::class, ['filesystem' => $filesystem]);
 
+        $path = Storage::disk('local')->path($file->path);
+        $length = VideoFileLength::read($path);
+
         return $adder->setSubject($site)
-            ->setFile(Storage::disk('local')->path($file->path))
+            ->setFile($path)
             ->preservingOriginal()
             ->usingName(pathinfo($file->name, PATHINFO_FILENAME))
             ->withCustomProperties([
                 'upload_batch' => $batch->id,
                 'upload_file' => hash('sha256', $file->path),
+                ...($length === null ? [] : ['capell' => ['length' => $length]]),
             ])
             ->toMediaCollection('uploads', config('media-library.disk_name', 'public'));
     }
