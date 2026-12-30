@@ -1,13 +1,16 @@
+import { personOfPage } from './person-of-page.js'
+
 // When a sign-in has ended, Livewire asks to reload the page, or goes to the sign-in screen, and what was
 // typed is gone. Here the form stays as it is. A message says what happened, the person signs in in another
 // tab, and this page then carries on with the token of the new session. The page editor has its own message.
 export function keepWordsWhenSignedOut(livewire, page = document) {
     if (typeof livewire?.interceptRequest !== 'function') return
 
+    const isPageEditor = () =>
+        page.querySelector('[data-capell-content-lock-notices]') !== null
+
     const notice = () =>
-        page.querySelector('[data-capell-content-lock-notices]')
-            ? null
-            : page.querySelector('[data-capell-signed-out]')
+        isPageEditor() ? null : page.querySelector('[data-capell-signed-out]')
 
     const show = (state) => {
         const element = notice()
@@ -71,19 +74,8 @@ export function keepWordsWhenSignedOut(livewire, page = document) {
         )
     }
 
-    // Whom this page was drawn for. The server saves nothing from it in the name of somebody else, who may have
-    // signed in in another tab before this page could notice.
-    const person = () => {
-        const check = page.querySelector('[data-capell-signed-out]')?.dataset
-            .check
-
-        return check
-            ? new URL(check, 'https://page.invalid').searchParams.get('person')
-            : null
-    }
-
     livewire.interceptRequest(({ request, onError, onRedirect, onSuccess }) => {
-        const mark = person()
+        const mark = personOfPage(page)
         if (mark && request.options?.headers)
             request.options.headers['X-Capell-Person'] = mark
 
@@ -97,8 +89,11 @@ export function keepWordsWhenSignedOut(livewire, page = document) {
         }
 
         onError(({ response, preventDefault }) => {
-            if (response.status === 401 || response.status === 419)
-                signedOut(preventDefault)
+            if (response.status !== 401 && response.status !== 419) return
+            // The page editor says it itself. Its words stay too, to be copied, instead of a question to load the
+            // page again.
+            if (isPageEditor()) preventDefault()
+            else signedOut(preventDefault)
         })
         onRedirect(({ url, preventDefault }) => {
             // Livewire takes this for the end of the page, so its buttons would stay busy for good.

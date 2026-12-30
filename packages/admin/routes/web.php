@@ -13,6 +13,7 @@ use Capell\Admin\Http\Controllers\PageTreeController;
 use Capell\Admin\Http\Controllers\Themes\ThemePreviewController;
 use Capell\Admin\Http\Controllers\UpdateAuthenticatedAdminLanguageController;
 use Capell\Admin\Http\Middleware\EnforceLockdownAdminAccess;
+use Capell\Admin\Http\Middleware\RequireSamePersonAsPage;
 use Capell\Admin\Http\Middleware\SetSitePermissionScope;
 use Capell\Admin\Support\AdminRouteProvenance;
 use Filament\Http\Middleware\Authenticate;
@@ -54,9 +55,11 @@ AdminRouteProvenance::entrypoint(static function (): void {
                 ->name('frontend-resource-debug-overlay-script');
 
             Route::post('pages/{page}/content-lock/heartbeat', [PageContentLockController::class, 'heartbeat'])
+                ->middleware(RequireSamePersonAsPage::class)
                 ->name('pages.content-lock.heartbeat');
 
             Route::post('pages/{page}/content-lock/release', [PageContentLockController::class, 'release'])
+                ->middleware(RequireSamePersonAsPage::class)
                 ->name('pages.content-lock.release');
         });
 

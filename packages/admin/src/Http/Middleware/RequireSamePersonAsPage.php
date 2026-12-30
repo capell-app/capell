@@ -16,15 +16,18 @@ use Illuminate\Http\Request;
  */
 final class RequireSamePersonAsPage
 {
-    /** Sent by keep-words-when-signed-out.js. */
+    /** Sent by keep-words-when-signed-out.js and by the page editor's lock. */
     public const string HEADER = 'X-Capell-Person';
+
+    /** The same in the form that is sent while the page closes, which can carry no header. */
+    public const string FIELD = '_capell_person';
 
     public function handle(Request $request, Closure $next): mixed
     {
-        $mark = $request->headers->get(self::HEADER);
+        $mark = $request->headers->get(self::HEADER) ?? $request->request->get(self::FIELD);
         $person = Filament::auth()->user();
 
-        abort_if($mark !== null && $person instanceof Authenticatable && ! SignedInAgainController::isMarkOf($person, $mark), 419);
+        abort_if(is_string($mark) && $person instanceof Authenticatable && ! SignedInAgainController::isMarkOf($person, $mark), 419);
 
         return $next($request);
     }

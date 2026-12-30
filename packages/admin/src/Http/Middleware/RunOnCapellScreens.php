@@ -18,6 +18,7 @@ final class RunOnCapellScreens
 {
     /** @var list<class-string> */
     public const array MIDDLEWARE = [
+        RequireSamePersonAsPage::class,
         SetSitePermissionScope::class,
         RequireCapellRole::class,
         EnforceLockdownAdminAccess::class,

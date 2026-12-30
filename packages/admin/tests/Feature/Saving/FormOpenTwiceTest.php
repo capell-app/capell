@@ -280,6 +280,21 @@ it('asks before it replaces a password somebody else has just set', function ():
     expect(Hash::check('My-new-password-1', $user->refresh()->getAuthPassword()))->toBeTrue();
 });
 
+it('does not save the same password again with the next change', function (): void {
+    $user = User::factory()->createOne();
+    $open = static fn (): Testable => Livewire::test(EditUser::class, ['record' => $user->getRouteKey()]);
+    $words = static fn (string $password): array => ['password' => $password, 'password_confirmation' => $password];
+    $mine = typeAndSave($open(), $words('My-new-password-1'))->assertHasNoErrors();
+    asPerson($this->anna, static fn (): Testable => typeAndSave($open(), $words('Their-new-password-1'))->assertHasNoErrors());
+    messagesOfForm();
+
+    typeAndSave($mine, ['name' => 'Mine'])->assertHasNoErrors();
+
+    expect(array_column(messagesOfForm(), 'status'))->toBe(['success'])
+        ->and($user->refresh()->name)->toBe('Mine')
+        ->and(Hash::check('Their-new-password-1', $user->getAuthPassword()))->toBeTrue();
+});
+
 it('holds the record of a role or a person until its save is stored', function (string $form): void {
     // The panel's own setting is off, and a lock outside a transaction is gone at once.
     $levels = [];

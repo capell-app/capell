@@ -143,7 +143,7 @@ test('says with every request whom the page was drawn for, in the page editor to
     }
 })
 
-test('leaves every other failure and the page editor alone', async () => {
+test('leaves every other failure alone, and lets the page editor say it itself', async () => {
     const page = form()
     assert.equal(await page.send('error', { response: { status: 500 } }), false)
     await page.comeBack()
@@ -152,7 +152,7 @@ test('leaves every other failure and the page editor alone', async () => {
     const editor = form({ isPageEditor: true })
     assert.equal(
         await editor.send('error', { response: { status: 419 } }),
-        false,
+        true,
     )
     assert.equal(editor.shown(), null)
 })

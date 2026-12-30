@@ -96,6 +96,10 @@ class EditUser extends EditRecord
         }
 
         $this->afterUserSave($record);
+
+        // A saved password is not saved a second time with the next change.
+        $this->data['password'] = null;
+        $this->data['password_confirmation'] = null;
     }
 
     protected function getPositionedFormActions(): array
