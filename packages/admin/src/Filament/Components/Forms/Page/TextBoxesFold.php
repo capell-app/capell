@@ -18,7 +18,7 @@ use Filament\Schemas\Components\Section;
 
 /**
  * The text boxes of a page whose words are in a package's editor: one line that says where the
- * words are, with the button that goes there, and the boxes closed below it. The button is left
+ * words are, with the button that goes there when the editor names one, and the boxes closed below it. The button is left
  * out where the editor does not open, on a copy that waits in a workspace for example. A box that holds
  * words is never closed away: while any of them does, all of them show.
  */
@@ -80,7 +80,7 @@ final class TextBoxesFold
             ->columnSpanFull()
             ->collapsible()
             ->collapsed(static fn (Section $component): bool => ! self::holdsWords($component))
-            ->headerActions($editorUrl === null ? [] : [
+            ->headerActions($editorUrl === null || $editor->buttonLabel() === '' ? [] : [
                 Action::make('openWordsEditor')
                     ->label($editor->buttonLabel())
                     ->color('gray')

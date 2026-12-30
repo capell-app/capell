@@ -7,6 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- An editor of a package can stand in the page form itself. What it saves in the page's draft goes live with the form's own **Publish**, and the form does not ask about it as if somebody else had changed the page.
 - The media library takes Vimeo links and keeps its own copy of the picture of a YouTube or Vimeo video. For each language a video has captions (`.vtt` or `.srt`), what is said and chapters, and it has the day it was filmed.
 - Videos open in a window over the page and go on in a small player in the corner. A video from YouTube or Vimeo asks nothing of them before the visitor's yes.
 - A site can have a standard video, and another one for a language. Visitors see it where a video is missing or cannot be played, and where they said no to YouTube or Vimeo.
