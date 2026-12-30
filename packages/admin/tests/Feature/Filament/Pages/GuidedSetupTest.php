@@ -1208,6 +1208,20 @@ it('refuses a main colour that is hard to read on the page', function (string $c
         : $page->assertHasNoFormErrors();
 })->with(['pale yellow' => ['#fff3a0', true], 'dark teal' => ['#0f766e', false]]);
 
+it('says when the main colour also changes another site with the same theme', function (): void {
+    $this->actingAsAdmin();
+    $site = guidedSetupSite();
+    $shared = __('capell-admin::setup.colour_shared');
+    $theme = Theme::factory()->create();
+    $site->update(['theme_id' => $theme->getKey()]);
+
+    Livewire::test(GuidedSetup::class)->assertDontSee($shared);
+
+    Site::factory()->create(['theme_id' => $theme->getKey()]);
+
+    Livewire::test(GuidedSetup::class)->assertSee($shared);
+});
+
 it('names the fonts and logo in the summary, and says when the theme decides', function (): void {
     $this->actingAsAdmin();
     guidedSetupSite();

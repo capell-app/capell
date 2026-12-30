@@ -20,6 +20,7 @@ return [
     'theme_help' => 'Themes change the look, not the words. Switch any time.',
     'colour' => 'Main colour',
     'colour_help' => 'Used for buttons and links. Leave it empty to keep the theme colour.',
+    'colour_shared' => 'Other sites use this theme too, and their colour changes with it.',
     'colour_hard_to_read' => 'This colour is hard to read on the page. Choose a stronger one.',
     'logo' => 'Logo',
     'preset' => 'Style',

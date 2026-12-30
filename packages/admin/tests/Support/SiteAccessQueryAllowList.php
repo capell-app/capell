@@ -173,6 +173,8 @@ final class SiteAccessQueryAllowList
             'packages/admin/src/Support/ProvenanceRouteCollection.php' => ['get|parent::get($method)'],
             // Installation readiness is global; an actor with no site grants
             // must not be offered installation for an already installed CMS.
+            // Says only that a colour reaches another site as well, never which; a site the person cannot open changes too.
+            'packages/admin/src/Filament/Pages/GuidedSetup.php' => ['colourHelp|' . Site::class . '::query()->whereKeyNot($this->site()->getKey())->whereRelation(\'theme\', \'key\', $themeKey)->exists()'],
             'packages/admin/src/Filament/Pages/CapellDashboard.php' => ['getWidgets|' . Site::class . '::query()->exists()', 'dashboardEnum|' . Site::class . '::query()->exists()'],
             'packages/admin/src/Filament/Resources/Pages/Pages/CreatePage.php' => [
                 'mount|' . Site::class . '::query()->exists()',
