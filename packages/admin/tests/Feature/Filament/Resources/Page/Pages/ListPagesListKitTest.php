@@ -17,6 +17,7 @@ use Filament\Actions\ActionGroup;
 use Filament\Tables\Enums\FiltersLayout;
 use Illuminate\Support\Facades\Cache;
 use Livewire\Livewire;
+use Spatie\Permission\Models\Permission;
 
 uses(CreatesAdminUser::class)->group('page');
 
@@ -139,4 +140,41 @@ it('collapses the Pages filters above the list', function (): void {
     $table = Livewire::test(ListPages::class)->assertSuccessful()->instance()->getTable();
 
     expect($table->getFiltersLayout())->toBe(FiltersLayout::AboveContentCollapsible);
+});
+
+it('counts only the chosen site above the list, and keeps that site when a tile is followed', function (string $choose): void {
+    $here = healthyListKitPage(['visible_from' => PublishSentinel::draftValue()]);
+    $elsewhere = healthyListKitPage(['visible_from' => PublishSentinel::draftValue()]);
+    $site = $here->site_id;
+    expect($elsewhere->site_id)->not->toBe($site);
+
+    $list = Livewire::test(ListPages::class);
+    $list = $choose === 'tab' ? $list->set('activeTab', (string) $site) : $list->filterTable('site_id', $site);
+
+    $html = Livewire::test(ListKitStatsWidget::class, $list->instance()->getWidgetData())->html();
+
+    expect(RenderedListKitTiles::counts($html)['Draft'])->toBe('1');
+
+    Livewire::withQueryParams(RenderedListKitTiles::linkQuery($html, 'Draft'))
+        ->test(ListPages::class)
+        ->assertCanSeeTableRecords([$here])
+        ->assertCanNotSeeTableRecords([$elsewhere]);
+})->with(['by its tab' => 'tab', 'by the filter' => 'filter']);
+
+it('counts nothing of a site the person may not see, even when that site is chosen', function (): void {
+    $own = healthyListKitPage(['visible_from' => PublishSentinel::draftValue()]);
+    $hidden = healthyListKitPage(['visible_from' => PublishSentinel::draftValue()]);
+    $permissions = ['ViewAny:Page', 'View:Page'];
+    array_map(static fn (string $name): mixed => Permission::findOrCreate($name, 'web'), $permissions);
+    $user = test()->createUserWithPermission($permissions);
+    $user->assignedSiteIds = collect([$own->site_id]);
+
+    test()->actingAs($user);
+
+    $count = static fn (?int $site): string => RenderedListKitTiles::counts(Livewire::test(ListKitStatsWidget::class, [
+        'resource' => AdminSurfaceLookup::resource(ResourceEnum::Page),
+        'chosenSiteId' => $site,
+    ])->html())['Draft'];
+
+    expect([$count(null), $count($own->site_id), $count($hidden->site_id)])->toBe(['1', '1', '0']);
 });

@@ -71,6 +71,7 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\Layout\Stack;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Columns\ViewColumn;
 use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TrashedFilter;
@@ -92,8 +93,6 @@ use Throwable;
 
 class MediaTable implements TableConfigurator
 {
-    private const string UnknownSize = '—';
-
     #[Override]
     public static function configure(Table $table): Table
     {
@@ -238,7 +237,15 @@ class MediaTable implements TableConfigurator
             ])
             ->defaultSort('id', 'desc');
 
-        return $grid ? $table->contentGrid(['md' => 2, 'lg' => 3, 'xl' => 4]) : $table;
+        // capell-admin.css puts as many cards in a row as the list has room for.
+        return $grid
+            ? $table
+                ->contentGrid(['default' => 1])
+                ->extraAttributes(['class' => 'capell-media-cards'], merge: true)
+                ->recordClasses('capell-media-card')
+                // The name is the link, and covers the picture: a card that is a link itself cannot hold others.
+                ->recordUrl(null)
+            : $table;
     }
 
     /** Pages that do not remember a layout keep the full list of columns. */
@@ -326,7 +333,7 @@ class MediaTable implements TableConfigurator
     }
 
     /**
-     * Files with no rights credit in any language, found in SQL so the Rights credit needed tile and filter never
+     * Files with no rights credit in any language, found in SQL so the No credit added tile and filter never
      * load the whole library. The health badge on a card judges the default language only, so a file credited
      * in a non-default language only is not counted here.
      *
@@ -375,15 +382,14 @@ class MediaTable implements TableConfigurator
     {
         return [
             Stack::make([
-                ImageColumn::make('preview')
+                ViewColumn::make('preview')
                     ->label(__('capell-admin::media.preview'))
                     ->state(fn (Media $record): ?string => self::isVideo($record) || $record->isImage() ? self::previewUrl($record) : null)
-                    ->imageHeight('10rem')
-                    ->imageWidth('100%')
-                    ->extraImgAttributes(['loading' => 'lazy', 'alt' => '']),
+                    ->view('capell-admin::filament.resources.media.card-picture'),
                 TextColumn::make('name')
                     ->label(__('capell-admin::table.name'))
                     ->state(MediaDisplay::name(...))
+                    ->extraAttributes(['class' => 'capell-media-card-name'])
                     ->weight(FontWeight::Medium)
                     ->searchable(['name', 'file_name'])
                     ->sortable()
@@ -405,7 +411,7 @@ class MediaTable implements TableConfigurator
                     ->label(__('capell-admin::table.health_state'))
                     ->state(fn (Media $record): ?string => self::healthIssue($record)?->label())
                     ->badge()
-                    ->color('danger')
+                    ->color(fn (Media $record): string => self::healthColor($record, 'danger'))
                     ->tooltip(fn (Media $record): string => self::healthTooltip($record)),
                 TextColumn::make('card_owner')
                     ->label(__('capell-admin::media.attached_to'))
@@ -414,7 +420,7 @@ class MediaTable implements TableConfigurator
                     ->color('gray'),
                 TextColumn::make('card_size')
                     ->label(__('capell-admin::table.size'))
-                    ->state(fn (Media $record): string => ($size = self::knownSize($record)) === null ? self::UnknownSize : Number::fileSize($size))
+                    ->state(fn (Media $record): ?string => ($size = self::knownSize($record)) === null ? null : Number::fileSize($size))
                     ->color('gray'),
             ])->space(2),
         ];
@@ -459,9 +465,7 @@ class MediaTable implements TableConfigurator
                 ->numeric()
                 ->sortable()
                 ->getStateUsing(fn (Media $record): ?int => self::knownSize($record))
-                ->formatStateUsing(fn (?int $state): string => $state === null ? self::UnknownSize : Number::fileSize($state))
-                ->placeholder(self::UnknownSize)
-                ->tooltip(fn (Media $record): ?string => self::knownSize($record) === null ? (string) __('capell-admin::media.size_unknown_linked') : null)
+                ->formatStateUsing(fn (?int $state): ?string => $state === null ? null : Number::fileSize($state))
                 ->toggleable(),
             TextColumn::make('model_type')
                 ->label(__('capell-admin::table.type'))
@@ -497,7 +501,7 @@ class MediaTable implements TableConfigurator
                 ->badge()
                 ->getStateUsing(fn (Media $record): ?string => self::healthIssue($record)?->value)
                 ->formatStateUsing(fn (string $state): string => MediaHealthIssueEnum::tryFrom($state)?->label() ?? $state)
-                ->color('warning')
+                ->color(fn (Media $record): string => self::healthColor($record, 'warning'))
                 ->tooltip(fn (Media $record): ?string => self::healthIssue($record) instanceof MediaHealthIssueEnum ? self::healthTooltip($record) : null)
                 ->toggleable(),
             DateColumn::make('created_at'),
@@ -697,6 +701,12 @@ class MediaTable implements TableConfigurator
             : MediaHealthIssueEnum::tryFrom($health);
     }
 
+    /** Every new file starts without a credit, and somebody's own file needs none, so that is a quiet note. */
+    private static function healthColor(Media $media, string $colour): string
+    {
+        return self::healthIssue($media) === MediaHealthIssueEnum::MissingRights ? 'gray' : $colour;
+    }
+
     /** Who can change a file visitors see, for somebody who may look at it but not publish there. */
     private static function reviewNotice(Media $media): ?string
     {
@@ -802,14 +812,15 @@ class MediaTable implements TableConfigurator
         $video = $media->externalVideo();
 
         if ($video instanceof ExternalVideoData) {
-            // Only a provider thumbnail rebuilt from the canonical link is shown;
+            // Our own copy of the picture, else only a provider thumbnail rebuilt from the canonical link;
             // a file link has none, so it never manufactures a storage URL.
-            $thumbnail = ExternalVideoUrl::canonical($video)?->thumbnailUrl;
+            $thumbnail = $media->videoPoster()?->url() ?? ExternalVideoUrl::canonical($video)?->thumbnailUrl;
 
             return $thumbnail === null || $thumbnail === '' ? null : $thumbnail;
         }
 
-        return $media->original_url;
+        // The file of a film is no picture, so a film without one shows none.
+        return self::isVideo($media) ? $media->videoPoster()?->url() : $media->original_url;
     }
 
     /** Linked videos record no size of their own unless a file link's size was resolved. */

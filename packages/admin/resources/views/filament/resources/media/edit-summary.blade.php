@@ -1,4 +1,5 @@
 @php
+    use Capell\Admin\Actions\Media\ResolvePublicMediaLinkAction;
     use Capell\Admin\Support\Media\MediaDisplay;
     use Capell\Core\Models\Media;
     use Capell\Core\Support\Dates\DisplayDate;
@@ -7,6 +8,10 @@
     /** @var Media|null $record */
     $summaryMedia = $record instanceof Media ? $record : null;
     $previewUrl = $summaryMedia?->isImage() ? $summaryMedia->getFullUrl() : null;
+    $film = $summaryMedia?->isVideo() ? $summaryMedia : null;
+    $filmAddress = $film === null ? null : ResolvePublicMediaLinkAction::run($film);
+    $filmPlaysHere = $filmAddress !== null && $film?->externalVideoProvider()?->isStreamingService() !== true;
+    $filmPicture = $film?->videoPoster()?->url();
     $width = $summaryMedia?->getCustomProperty('width');
     $height = $summaryMedia?->getCustomProperty('height');
     $facts = $summaryMedia === null
@@ -30,6 +35,36 @@
             alt=""
             class="max-h-80 w-full rounded-lg border border-gray-200 bg-gray-50 object-contain dark:border-white/10 dark:bg-white/5"
         />
+    @endif
+
+    @if ($filmPlaysHere)
+        <video
+            src="{{ $filmAddress }}"
+            @if ($filmPicture) poster="{{ $filmPicture }}" @endif
+            controls
+            playsinline
+            preload="metadata"
+            aria-label="{{ MediaDisplay::name($film) }}"
+            class="aspect-video w-full rounded-lg bg-black"
+        ></video>
+    @elseif ($filmPicture)
+        <img
+            src="{{ $filmPicture }}"
+            alt=""
+            class="aspect-video w-full rounded-lg bg-black object-cover"
+        />
+    @endif
+
+    @if ($film !== null && ! $filmPlaysHere && $filmAddress !== null)
+        <p class="text-sm">
+            <a
+                href="{{ $filmAddress }}"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="text-primary-600 hover:text-primary-500 dark:text-primary-400 font-medium"
+                >{{ __('capell-admin::media.video_watch_on', ['service' => $film->externalVideoProvider()?->serviceName()]) }}</a
+            >
+        </p>
     @endif
 
     @if ($facts !== [])

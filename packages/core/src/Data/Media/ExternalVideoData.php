@@ -33,8 +33,8 @@ final readonly class ExternalVideoData
             || ! is_string($url) || $url === ''
             || ! is_string($embedUrl) || $embedUrl === ''
             || ! is_string($thumbnailUrl)
-            // A direct video file link has no provider thumbnail.
-            || ($thumbnailUrl === '' && ExternalVideoProvider::fromStored($provider) !== ExternalVideoProvider::File)
+            // Only YouTube's picture has an address that follows from the link.
+            || ($thumbnailUrl === '' && ! in_array(ExternalVideoProvider::fromStored($provider), [ExternalVideoProvider::File, ExternalVideoProvider::Vimeo], true))
         ) {
             return null;
         }

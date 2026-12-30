@@ -1,0 +1,483 @@
+/* Capell's video player: the picture before a film plays, what stands in for a film that cannot
+   play, the window over the page and the small player in its corner. Loaded only by pages with a
+   video. A theme changes the look with the --capell-film-* properties. */
+
+.capell-film {
+    --_radius: var(--capell-film-radius, 0.5rem);
+    --_dark: var(--capell-film-dark, #071121);
+    display: grid;
+    gap: 0.75rem;
+    width: 100%;
+}
+
+.capell-film[hidden],
+.capell-film [hidden] {
+    display: none;
+}
+
+.capell-film [data-film-note]:empty {
+    display: none;
+}
+
+.capell-film [data-film-show] {
+    display: grid;
+    gap: 0.75rem;
+}
+
+.capell-film-card,
+.capell-film-panel,
+.capell-film-frame > :is(video, iframe) {
+    position: relative;
+    box-sizing: border-box;
+    display: flex;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    border: 0;
+    border-radius: var(--_radius);
+    background: var(--_dark);
+    color: #fff;
+}
+
+.capell-film-frame > :is(video, iframe) {
+    display: block;
+    background: #000;
+}
+
+.capell-film-card {
+    align-items: flex-end;
+    text-decoration: none;
+}
+
+/* The words may need more room than a narrow picture has. */
+.capell-film-panel {
+    height: auto;
+    min-height: 100%;
+    align-items: flex-end;
+}
+
+.capell-film-card > :is(img, video),
+.capell-film-panel > img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    margin: 0;
+    object-fit: cover;
+}
+
+.capell-film-caption,
+.capell-film-panel > div {
+    position: relative;
+    display: flex;
+    box-sizing: border-box;
+    width: 100%;
+    align-items: center;
+    gap: 0.875rem;
+    padding: 3.5rem 1.125rem 1rem;
+    background: linear-gradient(
+        to top,
+        rgb(0 0 0 / 0.86),
+        rgb(0 0 0 / 0.62) 60%,
+        rgb(0 0 0 / 0)
+    );
+    color: #fff;
+}
+
+.capell-film-panel > div {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.25rem;
+}
+
+.capell-film-panel p,
+.capell-film [data-film-note] p {
+    margin: 0;
+    color: inherit;
+}
+
+.capell-film-ask > div {
+    min-height: 100%;
+    align-self: stretch;
+    justify-content: center;
+    gap: 0.875rem;
+    padding-top: 1rem;
+    background: rgb(0 0 0 / 0.82);
+}
+
+.capell-film-ask p + p {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.capell-film-mark {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 3.25rem;
+    height: 3.25rem;
+    border-radius: 50%;
+    background: #fff;
+    color: #111827;
+    transition: transform 150ms ease;
+}
+
+.capell-film-card:hover .capell-film-mark {
+    transform: scale(1.06);
+}
+
+.capell-film-mark svg {
+    width: 1.625rem;
+    height: 1.625rem;
+}
+
+.capell-film-text {
+    display: grid;
+    min-width: 0;
+    gap: 0.125rem;
+}
+
+.capell-film-title {
+    font-weight: 600;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+
+.capell-film-line {
+    font-size: 0.875rem;
+    line-height: 1.4;
+}
+
+.capell-film-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.capell-film :is(.capell-film-panel, [data-film-note]) :is(a, button) {
+    display: inline-block;
+    min-height: 1.5rem;
+    border: 0;
+    padding: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+    cursor: pointer;
+}
+
+.capell-film .capell-film-ask :is(a, button) {
+    border-radius: 0.375rem;
+    padding: 0.625rem 0.875rem;
+    background: rgb(255 255 255 / 0.18);
+    color: #fff;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.capell-film .capell-film-ask button {
+    background: #fff;
+    color: #111827;
+}
+
+.capell-film-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.25rem;
+}
+
+.capell-film-transcript summary {
+    cursor: pointer;
+}
+
+.capell-film-transcript > div {
+    max-width: 70ch;
+    padding-top: 0.5rem;
+}
+
+.capell-film-card:focus-visible,
+.capell-film-panel :is(a, button):focus-visible {
+    outline: 3px solid #fff;
+    outline-offset: -6px;
+    box-shadow: inset 0 0 0 3px #111827;
+}
+
+.capell-film-panel :is(a, button):focus-visible {
+    outline-offset: 2px;
+    box-shadow: none;
+}
+
+/* --- The window --------------------------------------------------------------------------- */
+
+html[data-film-window-open] {
+    overflow: hidden;
+}
+
+[data-film-dock] {
+    position: fixed;
+    inset: 0;
+    z-index: var(--capell-film-layer, 2147483000);
+    display: none;
+    box-sizing: border-box;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    border: 0;
+    padding: 0;
+    background: transparent;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+}
+
+[data-film-dock] * {
+    box-sizing: border-box;
+}
+
+[data-film-dock][open] {
+    display: flex;
+}
+
+[data-film-dock] [hidden] {
+    display: none !important;
+}
+
+/* A browser sizes a <dialog> to its content, whatever `inset` says. Without a size of its own
+   the dimmed page ends below the film in a tall window. */
+[data-film-dock='window'] {
+    width: 100%;
+    height: 100%;
+}
+
+[data-film-dock]::backdrop {
+    background: transparent;
+}
+
+[data-film-dock-backdrop] {
+    position: absolute;
+    inset: 0;
+    background: rgb(7 17 33 / 0.82);
+    backdrop-filter: blur(4px);
+}
+
+[data-film-dock-shell] {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    margin: 1rem;
+    overflow: hidden;
+    border: 1px solid rgb(255 255 255 / 0.16);
+    border-radius: 0.5rem;
+    background: #071121;
+    box-shadow: 0 32px 110px rgb(0 0 0 / 0.42);
+    transition:
+        width 240ms ease,
+        margin 240ms ease;
+}
+
+/* In a short window (a laptop, a phone on its side, a zoomed page) the film gets smaller, so its
+   top and the buttons below it stay in view. The 6rem are the row of buttons and the margins. */
+[data-film-dock='window'] [data-film-dock-shell] {
+    width: min(100%, 72rem, calc((100vh - 6rem) * 16 / 9));
+    width: min(100%, 72rem, calc((100dvh - 6rem) * 16 / 9));
+}
+
+[data-film-dock-stage] {
+    width: 100%;
+    background: #000;
+}
+
+[data-film-dock-stage] > :is(video, iframe) {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    border: 0;
+}
+
+/* The browser's captions grow with the film and cover what it shows. The corner player keeps the
+   browser's own size, which fits it. */
+[data-film-dock='window'] video::cue {
+    font-size: 1.125rem;
+    line-height: 1.4;
+}
+
+@media (max-width: 640px), (max-height: 480px) {
+    [data-film-dock='window'] video::cue {
+        font-size: 0.8125rem;
+    }
+}
+
+[data-film-dock='window'] video:fullscreen::cue {
+    font-size: max(1.125rem, 3vh);
+}
+
+/* Only for the corner player on a phone; the window shows the film itself. */
+[data-film-dock-still] {
+    display: none;
+}
+
+[data-film-dock-bar] {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem;
+}
+
+[data-film-dock-title] {
+    min-width: 0;
+    flex: 1 1 auto;
+    margin: 0;
+    overflow: hidden;
+    color: inherit;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+[data-film-dock] button {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 1px solid rgb(255 255 255 / 0.18);
+    border-radius: 0.375rem;
+    padding: 0;
+    background: rgb(255 255 255 / 0.12);
+    color: inherit;
+    cursor: pointer;
+}
+
+[data-film-dock] button:hover {
+    background: rgb(255 255 255 / 0.22);
+}
+
+[data-film-dock] :is(button, input):focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+}
+
+[data-film-dock] button svg {
+    width: 1.125rem;
+    height: 1.125rem;
+}
+
+/* The film's own controls do the work in the window. */
+[data-film-dock='window']
+    :is([data-film-dock-expand], [data-film-dock-controls]),
+[data-film-dock='corner'] [data-film-dock-minimise] {
+    display: none;
+}
+
+[data-film-dock-controls] {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    padding: 0 0.75rem 0.75rem;
+}
+
+[data-film-dock-seek] {
+    min-width: 0;
+    flex: 1 1 auto;
+    height: 1.5rem;
+    margin: 0;
+    accent-color: #fff;
+    cursor: pointer;
+}
+
+[data-film-dock-time] {
+    flex: none;
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+}
+
+/* --- The corner --------------------------------------------------------------------------- */
+
+[data-film-dock='corner'] {
+    inset: auto 0 0 auto;
+    width: auto;
+    height: auto;
+    pointer-events: none;
+}
+
+[data-film-dock='corner'] [data-film-dock-backdrop] {
+    display: none;
+}
+
+[data-film-dock='corner'] [data-film-dock-shell] {
+    width: 22rem;
+    max-width: calc(100vw - 2rem);
+    margin: 0 1rem 1rem 0;
+    pointer-events: auto;
+}
+
+/* On a phone the corner is a bar along the bottom: people listen there rather than watch, so a
+   film of ours gives way to its picture and plays on. A frame has no picture to give way to. */
+@media (max-width: 640px) {
+    [data-film-dock='corner'] {
+        inset: auto 0 0 0;
+        width: 100%;
+    }
+
+    [data-film-dock='corner'] [data-film-dock-shell] {
+        display: grid;
+        width: 100%;
+        max-width: none;
+        grid-template-columns: auto 1fr;
+        align-items: center;
+        gap: 0.25rem 0.625rem;
+        margin: 0;
+        border-width: 1px 0 0;
+        border-radius: 0;
+        padding: 0.5rem 0.75rem calc(0.5rem + env(safe-area-inset-bottom));
+    }
+
+    [data-film-dock='corner'] [data-film-dock-stage] {
+        grid-row: span 2;
+        width: 7rem;
+    }
+
+    [data-film-dock='corner']:not([data-film-dock-service])
+        [data-film-dock-still]:not([hidden]) {
+        display: block;
+        grid-row: span 2;
+        width: 3.5rem;
+        height: 3.5rem;
+        border-radius: 0.375rem;
+        object-fit: cover;
+    }
+
+    /* Hidden from sight but still playing; without a picture the film itself stays. */
+    [data-film-dock='corner']:not([data-film-dock-service])
+        [data-film-dock-stage]:has(+ [data-film-dock-still]:not([hidden])) {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        opacity: 0;
+        pointer-events: none;
+    }
+
+    [data-film-dock='corner']
+        :is([data-film-dock-bar], [data-film-dock-controls]) {
+        min-width: 0;
+        padding: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    [data-film-dock-shell],
+    .capell-film-mark {
+        transition: none;
+    }
+}

@@ -52,12 +52,15 @@ final class BuildPublicContentDataAction
             ->map(fn (mixed $value): string => (string) $value)
             ->all();
 
-        if (is_string($content)) {
+        // A page keeps its content as it was written until somebody saves it, also after the way to edit it was changed.
+        $blocks = RenderContentAction::storedBlocks($content);
+
+        if ($blocks === null && is_string($content)) {
             $content = __($content, $translationVariables);
         }
 
-        $bodyHtml = $contentType === ContentStructure::Blocks
-            ? RenderContentAction::run($content, ContentStructure::Blocks, ['layout' => $layout, 'page' => $page])
+        $bodyHtml = $blocks !== null
+            ? RenderContentAction::run($blocks, ContentStructure::Blocks, ['layout' => $layout, 'page' => $page])
             : e(RenderHtmlContentAction::run($content, $pageVariables));
 
         $title = $this->translatedTitle($title, $translationVariables);

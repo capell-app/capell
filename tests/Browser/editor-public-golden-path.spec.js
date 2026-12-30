@@ -441,7 +441,7 @@ test.describe('editor to anonymous golden path', () => {
                 .click()
             await expect(
                 adminPage
-                    .getByText('The page was rolled back.', { exact: true })
+                    .getByText('The page was restored.', { exact: true })
                     .last(),
             ).toBeVisible()
             await expect(

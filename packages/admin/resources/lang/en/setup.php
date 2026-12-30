@@ -53,6 +53,7 @@ return [
     'contact_form_preview' => 'The contact form will ask visitors for: :fields.',
     'contact_email' => 'Send contact form messages to',
     'contact_email_help' => 'Contact form messages go here and are kept in Form submissions.',
+    'contact_email_filled_in' => 'Capell filled in your own address. You can change it. Messages go here and are kept in Form submissions.',
     'create_pages' => 'Create pages',
     'creating' => 'Creating pages… keep this tab open. This takes under a minute. Any error appears here with what to do next.',
     'create_failed' => 'The pages were not created. Nothing was changed. :reason',

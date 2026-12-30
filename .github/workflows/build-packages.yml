@@ -69,5 +69,5 @@ jobs:
         run: npx playwright install --with-deps chromium firefox webkit
 
       # Self-contained: the spec serves the component source itself, so it needs no app stack.
-      - name: Test the content lock, the menu groups and the page title in a browser
-        run: npx playwright test packages/admin/tests/Browser/content-lock-heartbeat-drafts.spec.js packages/admin/tests/Browser/own-menu-groups.spec.js packages/admin/tests/Browser/name-fills-title.spec.js --project=chromium
+      - name: Test the content lock, the menu groups, the page title and the media cards in a browser
+        run: npx playwright test packages/admin/tests/Browser/content-lock-heartbeat-drafts.spec.js packages/admin/tests/Browser/own-menu-groups.spec.js packages/admin/tests/Browser/name-fills-title.spec.js packages/admin/tests/Browser/media-cards.spec.js --project=chromium

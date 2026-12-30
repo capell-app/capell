@@ -87,7 +87,7 @@ final class InstallInputFactory
             cachesToClear: [],
             generateSitemap: (bool) ($validated['generate_sitemap'] ?? false),
             generateStaticSite: false,
-            demoSites: $demoContent ? [$siteName ?? config('app.name', 'Capell Application')] : null,
+            demoSites: $demoContent ? [$siteName ?? InstallSiteName::fallback()] : null,
             demoLanguages: $demoContent ? [(string) $validated['language']] : null,
             userId: $existingUserId,
             newUser: $newUser,

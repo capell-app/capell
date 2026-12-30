@@ -288,7 +288,7 @@ class GuidedSetup extends FilamentPage
             'lookPreset' => null,
             'pageSlugs' => [],
             // The person setting up the site is the safest first guess for where enquiries should go.
-            'contactEmail' => is_string(data_get($actor, 'email')) ? data_get($actor, 'email') : null,
+            'contactEmail' => $this->ownEmail(),
         ]);
         $this->selectAllPages();
     }
@@ -396,7 +396,8 @@ class GuidedSetup extends FilamentPage
                                 ->visible(fn (): bool => $this->contactFormPreview() !== ''),
                             TextInput::make('contactEmail')
                                 ->label(__('capell-admin::setup.contact_email'))
-                                ->helperText(__('capell-admin::setup.contact_email_help'))
+                                // It starts as the person's own address, and says so: messages from visitors would go there.
+                                ->helperText(fn (): string => (string) ($this->ownEmail() === null ? __('capell-admin::setup.contact_email_help') : __('capell-admin::setup.contact_email_filled_in')))
                                 ->email()
                                 ->maxLength(255)
                                 ->visible(fn (): bool => $this->createsContactForm())
@@ -857,6 +858,13 @@ class GuidedSetup extends FilamentPage
             'importer' => $importer,
             'links' => $this->developerLinks(),
         ]];
+    }
+
+    private function ownEmail(): ?string
+    {
+        $email = data_get(auth()->user(), 'email');
+
+        return is_string($email) && $email !== '' ? $email : null;
     }
 
     /** @return array{state: GuidedSetupTryItStateData, editUrl: string|null, historyUrl: string|null, canRestore: bool, pageName: string} */

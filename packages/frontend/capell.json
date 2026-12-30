@@ -27,6 +27,12 @@
         "frontend": []
     },
     "contributes": [],
+    "privacy": {
+        "purposes": {
+            "vimeo": "marketing",
+            "youtube": "marketing"
+        }
+    },
     "database": {
         "migrations": false,
         "settings": true,

@@ -70,6 +70,8 @@ If the new account cannot be given admin access, it is not kept.
 
 The link signs a person in for one session. Add `--remember` to keep them signed in on the browser that opens it, as the link at the end of an install on a local site does. On a local site the login page shows this command.
 
+If you [added Capell to a panel your application already had](embedded-panel.md), people keep signing in there as before. The command then creates nothing and says so: add people and reset passwords in your application.
+
 Treat the printed link like a password. It needs sign-in links to be on (`CAPELL_ADMIN_LOGIN_LINKS_ENABLED`), and it refuses someone with two-factor authentication turned on.
 
 ## Account actions
@@ -80,9 +82,10 @@ Every row on the Users list has a **More actions** menu, and the same menu sits 
 - **Email a sign-in link**: emails them a one-time link that signs them in without a password. It stops working when it is used, when a newer one is sent or when their password changes.
 - **Copy a sign-in link**: shows the link so you can hand it over yourself. Anyone holding it can sign in as that person once, so it needs the impersonation permission, is recorded in the activity log and is never offered for a super admin.
 - **Force a password reset**: their current password stops working at once and they are emailed a link to choose a new one.
+- **Send confirmation link**: emails the person a link that confirms the address they have now. It is there only while the address waits for confirmation, for example after it changed. The link works once, for 60 minutes, and signs nobody in. A newer link replaces it. You can send three links in 15 minutes, and one address can receive three; after that the screen says when you can try again.
 - **Resend invitation** and **Edit role permissions**, where they apply.
 
-You cannot use these on your own account, and you need to be able to edit the person and sit at or above them: someone who can only edit users cannot reach a super admin this way. Someone who has signed in before is emailed whenever their password changes, whether they, an administrator or a reset link changed it, so a change they did not expect is noticed. Choosing a first password after an invitation sends no email.
+Apart from **Send confirmation link**, you cannot use these on your own account, and you need to be able to edit the person and sit at or above them: someone who can only edit users cannot reach a super admin this way. Someone who has signed in before is emailed whenever their password changes, whether they, an administrator or a reset link changed it, so a change they did not expect is noticed. Choosing a first password after an invitation sends no email.
 
 ## Who can act as whom
 

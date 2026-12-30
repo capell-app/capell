@@ -22,6 +22,6 @@ interface PageWordsEditor extends PageEditorProvider
     /** One line for the page form that says where the words are. */
     public function wordsNotice(): string;
 
-    /** The name of the button beside that line, which opens this editor. */
+    /** The name of the button beside that line, which opens this editor. Empty: no button, for an editor that stands in the page form. */
     public function buttonLabel(): string;
 }

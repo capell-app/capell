@@ -40,6 +40,8 @@ use Capell\Tests\Support\ClipboardScriptRunner;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Capell\Tests\Support\FilamentNotificationSnapshots;
 use Carbon\CarbonImmutable;
+use Dom\Element;
+use Dom\HTMLDocument;
 use Filament\Actions\Action;
 use Filament\Auth\Pages\Login;
 use Filament\Facades\Filament;
@@ -63,6 +65,7 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
 use Spatie\Permission\Contracts\Permission as PermissionContract;
 use Spatie\Permission\Models\Permission;
 use Symfony\Component\HttpKernel\Exception\HttpException;
+use Symfony\Component\Process\Process;
 
 uses(CreatesAdminUser::class);
 
@@ -342,6 +345,74 @@ function guidedSetupFormsApplier(): ArrayObject
     return $received;
 }
 
+/**
+ * Presses Next as a browser does while another request of the page runs: Livewire has marked what waits for any request,
+ * and the press goes down from the wizard to the button and back up.
+ *
+ * @return int how often the wizard was asked for the next step
+ */
+function guidedSetupPressNextWhileSaving(string $html): int
+{
+    $page = HTMLDocument::createFromString($html, LIBXML_NOERROR);
+    $button = $page->querySelector('[x-on\\:click*="requestNextStep"] button');
+    throw_unless($button instanceof Element, RuntimeException::class, 'The setup page has no Next button.');
+
+    $path = [];
+
+    for ($element = $button; $element instanceof Element; $element = $element->parentElement) {
+        $marked = $element->getAttribute('wire:loading.attr');
+
+        if ($marked !== null && ! $element->hasAttribute('wire:target')) {
+            $element->setAttribute($marked, 'true');
+        }
+
+        $path[] = $element;
+    }
+
+    $elements = array_map(static function (Element $element) use ($button, $path): array {
+        $down = $element->getAttribute('x-on:click.capture');
+        preg_match_all("/closest\('([^']+)'\)/", (string) $down, $selectors);
+
+        return [
+            'attributes' => $element->getAttributeNames(),
+            'down' => $down,
+            'up' => $element->getAttribute('x-on:click'),
+            'closest' => array_map(static fn (string $selector): int|false => array_search($button->closest($selector), $path, true), array_combine($selectors[1], $selectors[1])),
+        ];
+    }, $path);
+
+    $script = <<<'JS_WRAP'
+    const path = JSON.parse(process.argv[1])
+    const elements = path.map(({ attributes }) => {
+        const held = new Set(attributes)
+        return { hasAttribute: (name) => held.has(name), removeAttribute: (name) => held.delete(name) }
+    })
+    let asked = 0
+    let stopped = elements[0].hasAttribute('disabled')
+    const hear = (index, listener) => {
+        if (stopped || !listener) return
+        const $event = {
+            target: { closest: (selector) => elements[path[index].closest[selector]] ?? null },
+            preventDefault() {},
+            stopImmediatePropagation: () => (stopped = true),
+            stopPropagation: () => (stopped = true),
+        }
+        const read = (body) => new Function('$el', '$event', 'requestNextStep', body)
+        let handler
+        try { handler = read('return (' + listener + ')') } catch { handler = read(listener) }
+        handler(elements[index], $event, () => (asked += 1))
+    }
+    for (let index = path.length - 1; index >= 0; index -= 1) hear(index, path[index].down)
+    for (let index = 0; index < path.length; index += 1) hear(index, path[index].up)
+    console.log(asked)
+    JS_WRAP;
+
+    $process = new Process(['node', '--input-type=module', '-e', $script, json_encode($elements, JSON_THROW_ON_ERROR)]);
+    $process->mustRun();
+
+    return (int) trim($process->getOutput());
+}
+
 it('shows the contact form preview and address only while Contact is selected', function (): void {
     $this->actingAsAdmin();
     guidedSetupSite();
@@ -375,6 +446,24 @@ it('shows the contact form preview and address only while Contact is selected', 
         ->assertSet('created', true);
 
     expect(array_filter($received->getArrayCopy()))->toBeEmpty();
+});
+
+it('says beside the address for form messages that it is the own one of the person, and that it can be changed', function (): void {
+    $this->actingAsAdmin();
+    guidedSetupSite();
+    guidedSetupFormsApplier();
+
+    $html = Livewire::test(GuidedSetup::class)->assertFormFieldVisible('contactEmail')->html();
+    $field = ClipboardScriptRunner::element($html, "//*[contains(concat(' ', normalize-space(@class), ' '), ' fi-fo-field ')][.//input[contains(@id, 'contactEmail')]]");
+
+    expect($field->textContent)->toContain('your own address')->toContain('change it');
+});
+
+it('moves on at the first press of Next while the field just left is still saving', function (): void {
+    $this->actingAsAdmin();
+    guidedSetupSite();
+
+    expect(guidedSetupPressNextWhileSaving(Livewire::test(GuidedSetup::class)->html()))->toBe(1);
 });
 
 it('validates the contact address before creating pages and passes the corrected address to Form Builder', function (): void {

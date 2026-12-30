@@ -24,6 +24,7 @@ use Capell\Admin\Filament\Components\Forms\Site\LanguageSelect;
 use Capell\Admin\Filament\Components\Forms\Site\LanguagesSchema;
 use Capell\Admin\Filament\Components\Forms\Site\SettingsSchema;
 use Capell\Admin\Filament\Components\Forms\Site\SiteTranslationsRepeater;
+use Capell\Admin\Filament\Components\Forms\Site\StandardVideoSchema;
 use Capell\Admin\Filament\Components\Forms\Site\Wizard\DetailsStep;
 use Capell\Admin\Filament\Components\Forms\SiteSelect;
 use Capell\Admin\Filament\Components\Forms\SocialIcons;
@@ -394,7 +395,7 @@ class DefaultSiteConfigurator implements ConfiguratorInterface
                     ->dehydrated(static fn (): bool => ! self::siteSocialFieldsOwnedByPackage())
                     ->visible(static fn (): bool => ! self::siteSocialFieldsOwnedByPackage())
                     ->columnSpanFull(),
-            ])]);
+            ]), Group::make([StandardVideoSchema::make()])->columnSpanFull()->statePath('meta')]);
     }
 
     /** Left empty, the site keeps following the configuration and the admin. */

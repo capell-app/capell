@@ -99,7 +99,7 @@ return [
     'content_graph_delete_blocked' => 'This record is still in use.',
     'content_graph_delete_blocked_info' => '{1} :count other item links to “:name”. Remove that link before deleting it.|[2,*] :count other items link to “:name”. Remove those links before deleting it.',
     'content_structure_updated' => 'Content structure updated.',
-    'content_structure_updated_body' => 'Refresh the page to see the changes in the content editor before saving.',
+    'content_structure_updated_body' => 'Visitors see the page as it was until you save it. To go back, open History and restore the version before this change.',
     'copy_layout_confirmation' => 'Are you sure you want to copy this layout?',
     'draft_deleted_notification' => 'Draft deleted.',
     'drag_to_resize_container' => 'Drag to resize container',

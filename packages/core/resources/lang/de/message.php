@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 return [
     'formatted_heading_too_long' => 'Die formatierte Überschrift ist mit ihren Tags länger als :max Zeichen. Kürzen Sie sie.',
+    'captions_too_large' => 'Diese Untertiteldatei ist größer als 1 MB. Untertitel sind reiner Text. Prüfen Sie, ob Sie die richtige Datei gewählt haben.',
+    'captions_unreadable' => 'In dieser Datei wurden keine Untertitel gefunden. Wählen Sie eine .vtt- oder .srt-Datei mit Zeiten und Text.',
+    'captions_unsafe' => 'Zeile :line dieser Datei enthält Code, deshalb wurde sie nicht gespeichert. Entfernen Sie den Code oder exportieren Sie die Untertitel noch einmal.',
+    'video_picture_refused' => 'Dieses Bild können wir nicht verwenden. Wählen Sie ein JPG, PNG oder WebP mit höchstens 5 MB.',
     'media_change_needs_review' => 'Diese Datei ist auf einer Seite oder an einer anderen Stelle der Website, die Besucher sehen. Deshalb muss die Änderung geprüft werden. Fragen Sie jemanden, der dort veröffentlichen darf.',
     'stored_people_label' => 'Gespeichertes zu Personen unter dem Namen finden, den Ihre Anwendung verwendet',
     'stored_people_renamed' => 'Capell hat Personen in einigen eigenen Tabellen als „User“ gespeichert, während ein früheres Release installiert war. Sie sind jetzt als „:name“ gespeichert: :columns.',

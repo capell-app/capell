@@ -26,6 +26,8 @@ return [
         'guided_setup' => [
             'redirect' => env('CAPELL_GUIDED_SETUP_REDIRECT', true),
         ],
+        // After the first publish the dashboard asks once how it went. It sends nothing itself. Turn it off here.
+        'ask_how_it_went' => env('CAPELL_ASK_HOW_IT_WENT', true),
         'work_first' => [
             // Keys may be a built-in widget key or a registered widget class.
             'widgets' => [],

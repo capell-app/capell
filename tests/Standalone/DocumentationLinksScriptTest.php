@@ -58,6 +58,24 @@ it('reports a missing heading link target', function (): void {
     }
 });
 
+it('refuses a guide that prints our own mark for an unchecked statement', function (): void {
+    $root = documentationLinksFixture([
+        'README.md' => '# Top',
+        'docs/guide.md' => "# Guide\n\n`believed:` the files are kept after a deploy.",
+    ]);
+
+    try {
+        $process = documentationLinksProcess($root);
+
+        $process->run();
+
+        expect($process->getExitCode())->toBe(1)
+            ->and($process->getErrorOutput())->toContain('docs/guide.md:3 -> believed:');
+    } finally {
+        documentationLinksDeleteDirectory($root);
+    }
+});
+
 it('ignores bracket-paren text inside inline code but still reports a broken link beside it', function (): void {
     $root = documentationLinksFixture([
         'README.md' => <<<'MARKDOWN'

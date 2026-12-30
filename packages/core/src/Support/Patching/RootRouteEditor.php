@@ -28,6 +28,17 @@ final class RootRouteEditor
         return new RootRouteDetector($this->source->tokens)->hasRootRoute();
     }
 
+    /**
+     * The line of the application's own page at the root. Null when that is not certain: a nested route, a file
+     * loaded here, a route that only receives forms, one for another address, or Capell's own page.
+     */
+    public function rootRouteLine(): ?int
+    {
+        $route = array_find($this->routes, $this->showsOwnPage(...));
+
+        return $route === null ? null : $route[0]->line;
+    }
+
     public function hasStockWelcomeRoute(): bool
     {
         return array_any($this->routes, $this->isStockWelcomeRoute(...));
@@ -65,6 +76,26 @@ final class RootRouteEditor
         $facade = rtrim(substr($this->content, $tokens[0]->pos, $tokens[1]->pos - $tokens[0]->pos));
 
         return $named ? $facade . "::redirect('/home', '/')->name('home');" : '';
+    }
+
+    /** @param non-empty-list<PhpToken> $tokens */
+    private function showsOwnPage(array $tokens): bool
+    {
+        $method = strtolower($tokens[2]->text);
+        $words = array_map(static fn (PhpToken $token): string => strtolower(trim($token->text, '\'"\\')), $tokens);
+
+        if (in_array($method, ['post', 'put', 'patch', 'delete', 'options'], true) || ($method === 'match' && ! in_array('get', $words, true))) {
+            return false;
+        }
+
+        foreach ($words as $index => $word) {
+            // These move the route to another address after it is registered.
+            if (in_array($word, ['domain', 'prefix', 'seturi'], true) && $tokens[$index - 1]->id === T_OBJECT_OPERATOR) {
+                return false;
+            }
+        }
+
+        return ! in_array('capell\\frontend\\http\\controllers\\pagecontroller', $words, true);
     }
 
     /** @return list<non-empty-list<PhpToken>> */
@@ -163,7 +194,7 @@ final class RootRouteEditor
         }
 
         $method = strtolower($tokens[2]->text);
-        if (! in_array($method, ['get', 'post', 'put', 'patch', 'delete', 'options', 'any', 'match', 'view', 'redirect', 'permanentredirect'], true)) {
+        if (! in_array($method, ['get', 'post', 'put', 'patch', 'delete', 'options', 'any', 'match', 'view', 'inertia', 'livewire', 'redirect', 'permanentredirect'], true)) {
             return false;
         }
 
@@ -196,6 +227,11 @@ final class RootRouteEditor
         $parts[0] = 'Route';
         $statement = implode(' ', $parts);
 
+        // Laravel ships no note inside this route, so one means that somebody edited it.
+        if ($this->containsComment($tokens)) {
+            return false;
+        }
+
         return preg_match(<<<'REGEX'
 ~\A Route \s* :: \s*
 (?:
@@ -210,5 +246,17 @@ final class RootRouteEditor
     (?: \s* -> \s* name \s* \( \s* (?:'home'|"home") \s* \) )?
 ) \s* ; \z~x
 REGEX, $statement) === 1;
+    }
+
+    /** @param non-empty-list<PhpToken> $tokens */
+    private function containsComment(array $tokens): bool
+    {
+        $start = $tokens[0]->pos;
+        $statement = substr($this->content, $start, $tokens[array_key_last($tokens)]->pos - $start);
+
+        return array_any(
+            PhpToken::tokenize('<?php ' . $statement),
+            static fn (PhpToken $token): bool => $token->is([T_COMMENT, T_DOC_COMMENT]),
+        );
     }
 }
