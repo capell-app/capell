@@ -353,7 +353,7 @@ it('notes who changed which setting, without the value', function (): void {
     typeAndSave(openTwice('settings')['open'](), ['core.allowed_remote_image_domains' => ['secret.example']]);
 
     $entries = Activity::query()->with('causer')->where('log_name', 'settings')->get();
-    $entry = $entries->sole(static fn (Activity $entry): bool => $entry->getExtraProperty('settings') === ['core.allowed_remote_image_domains']);
+    $entry = $entries->sole(static fn (Activity $entry): bool => data_get($entry->properties, 'settings') === ['core.allowed_remote_image_domains']);
 
     expect($this->me->is($entry->causer))->toBeTrue()
         ->and(json_encode(Activity::query()->get()->toArray()))->not->toContain('secret.example');
