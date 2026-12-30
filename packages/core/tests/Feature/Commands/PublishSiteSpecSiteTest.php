@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Capell\Core\Actions\ApplySiteSpecToSiteAction;
 use Capell\Core\Actions\BuildCapellSiteFromSpecAction;
 use Capell\Core\Actions\CreateDefaultLanguagesAction;
 use Capell\Core\Actions\PublishSiteSpecSiteAction;
@@ -119,6 +120,19 @@ it('makes all five private pages public in one call and clears the caches once',
     expect($home?->title)->toBe('Home title')
         ->and($home?->content)->toContain('Home copy.')
         ->and($home?->title)->not->toBe('Coming soon');
+});
+
+it('updates a home page it published itself when the spec changes after that', function (): void {
+    denyPublishingOf();
+    $spec = privateFivePageSpec();
+    $site = BuildCapellSiteFromSpecAction::run($spec);
+    PublishSiteSpecSiteAction::run($spec, $site, new User);
+
+    $changed = [...$spec->toArray(), 'initialVisibility' => 'public', 'acknowledgePublic' => true];
+    $changed['pages'][0]['sections'] = [['type' => 'content', 'content' => '<p>New home copy.</p>']];
+    ApplySiteSpecToSiteAction::run(CapellSiteSpecData::validateAndCreate($changed), $site->refresh());
+
+    expect(specPage($site->refresh(), 'home')->translations->first()?->content)->toContain('New home copy.');
 });
 
 it('names the page that cannot be published and leaves every page as it was', function (): void {

@@ -8,6 +8,7 @@ use Capell\Core\Actions\ExportSiteSpecAction;
 use Capell\Core\Actions\PlanSiteSpecAction;
 use Capell\Core\Data\SiteSpec\CapellSiteSpecData;
 use Capell\Core\Data\SiteSpec\SiteSpecExportData;
+use Capell\Core\Data\SiteSpec\SiteSpecPlanData;
 use Capell\Core\Data\SiteSpec\SiteSpecPlanItemData;
 use Capell\Core\Enums\SiteSpecPlanAction;
 use Capell\Core\Models\Language;
@@ -16,6 +17,7 @@ use Capell\Core\Models\PageDraft;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Translation;
 use Capell\Core\Support\Publishing\PublishSentinel;
+use Capell\Core\Support\SiteSpec\SiteSpecWrites;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Queue;
@@ -239,7 +241,7 @@ it('exports editor HTML as an import would store it, and writes a missing title 
     $about->translations->first()?->update(['content' => '<p onclick="alert(1)">Family run.</p><script>alert(2)</script>', 'title' => null]);
 
     $export = ExportSiteSpecAction::run($site, true);
-    $plan = PlanSiteSpecAction::run($export->spec, $site);
+    $plan = SiteSpecWrites::overChanges(static fn (): SiteSpecPlanData => PlanSiteSpecAction::run($export->spec, $site));
     $aboutSpec = collect($export->spec->pages)->firstWhere('slug', 'about');
 
     $changed = array_values(array_filter($plan->items, static fn (SiteSpecPlanItemData $item): bool => $item->action !== SiteSpecPlanAction::Skip));

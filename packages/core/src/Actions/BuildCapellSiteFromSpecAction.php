@@ -165,6 +165,8 @@ final class BuildCapellSiteFromSpecAction
                     resolve(SiteSpecApplierRegistry::class)->apply($key, $spec, $site, $pagesBySlug);
                 }
 
+                RememberSiteSpecWritesAction::run($spec, $site, $pagesBySlug, null, RememberSiteSpecWritesAction::mediaPlaces($site, $pagesBySlug, $downloads));
+                $site->save();
                 AttachSiteSpecMediaAction::run($site, $pagesBySlug, $downloads);
 
                 return $site->refresh();

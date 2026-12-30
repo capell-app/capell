@@ -19,11 +19,30 @@ final class MergeSiteSpecThemeSettingsAction
     use AsFake;
     use AsObject;
 
-    public function handle(Theme $theme, CapellSiteSpecData $spec): Theme
+    private const string CUSTOM_CSS = 'custom_css';
+
+    /** @param  list<string>|null  $only  the settings to merge, named as {@see self::differences()} names them; null merges all */
+    public function handle(Theme $theme, CapellSiteSpecData $spec, ?array $only = null): Theme
     {
         [$meta, $customCss] = $this->merged($theme, $spec);
+
+        if ($only !== null) {
+            $wanted = Arr::dot($meta);
+            $meta = is_array($theme->meta) ? $theme->meta : [];
+
+            foreach ($only as $field) {
+                if ($field !== self::CUSTOM_CSS) {
+                    data_set($meta, $field, $wanted[$field] ?? null);
+                }
+            }
+        }
+
         $theme->meta = $meta;
-        $theme->custom_css = $customCss;
+
+        if ($only === null || in_array(self::CUSTOM_CSS, $only, true)) {
+            $theme->custom_css = $customCss;
+        }
+
         $theme->save();
 
         return $theme->refresh();
@@ -49,10 +68,28 @@ final class MergeSiteSpecThemeSettingsAction
         }
 
         if ($customCss !== $theme->custom_css) {
-            $differences[] = new SiteSpecPlanChangeData('custom_css', $theme->custom_css, $customCss);
+            $differences[] = new SiteSpecPlanChangeData(self::CUSTOM_CSS, $theme->custom_css, $customCss);
         }
 
         return $differences;
+    }
+
+    /**
+     * What the theme stores for each setting the spec states, named as {@see self::differences()} names them.
+     *
+     * @return array<string, string|null>
+     */
+    public function stored(Theme $theme, CapellSiteSpecData $spec): array
+    {
+        [$meta, $customCss] = $this->merged(new Theme, $spec);
+        $current = Arr::dot(is_array($theme->meta) ? $theme->meta : []);
+        $stored = [];
+
+        foreach (array_keys(Arr::dot($meta)) as $field) {
+            $stored[(string) $field] = $this->stringValue($current[$field] ?? null);
+        }
+
+        return $customCss === null ? $stored : [...$stored, self::CUSTOM_CSS => $theme->custom_css];
     }
 
     /**

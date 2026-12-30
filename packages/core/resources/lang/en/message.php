@@ -97,6 +97,8 @@ return [
     'site_spec_export_written' => '{1} Exported site ":name" (#:id) with :pages page to :path.|[0,*] Exported site ":name" (#:id) with :pages pages to :path.',
     'site_spec_export_not_written' => 'Could not write the SiteSpec to :path. Check that the folder exists and can be written to.',
     'site_spec_plan_appliers' => 'These parts are applied by their own packages and are not previewed here: :appliers.',
+    'site_spec_plan_kept' => 'Left as they are, because they were changed or made on the site and not by a site spec: :items. To replace them with the spec, run this again with --overwrite-edited.',
+    'site_spec_plan_note_edited_here_kept' => 'left alone: changed or made on the site',
     'site_spec_plan_note_live_page_held' => 'live page left alone: a private spec cannot change it',
     'site_spec_plan_parts_held' => 'Package-owned parts and media are left out, as this private spec would change live pages. Publish the site or use a public, acknowledged spec to apply them.',
     'site_spec_plan_nothing' => 'Nothing to change: the site already matches this SiteSpec.',

@@ -46,7 +46,7 @@ The install runs unattended with `--no-interaction` or when `APP_ENV` is `produc
 Steps that are not install options:
 
 - Application seeders: run `php artisan db:seed --force` after the install.
-- Site specs: run `php artisan capell:site-spec-import <path> --overwrite-shared` after the install (the install has already created the default language and theme, which the spec may change), adding `--site=<id> --publish` to apply a spec to an existing site and publish it.
+- Site specs: run `php artisan capell:site-spec-import <path> --overwrite-shared` after the install (the install has already created the default language and theme, which the spec may change), adding `--site=<id> --publish` to apply a spec to an existing site and publish it. What somebody changed on the site stays unless you add `--overwrite-edited`.
 - Developer tooling: run `composer require --dev laravel/boost capell-app/agent-bridge`, then `php artisan boost:install`.
 - Table prefixes and aliases: set them in the `capell.database` configuration before installing.
 

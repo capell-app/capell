@@ -14,6 +14,7 @@ use Capell\Core\Data\SiteSpec\CapellSiteSpecData;
 use Capell\Core\Data\SiteSpec\CapellSiteSpecNavigationData;
 use Capell\Core\Data\SiteSpec\SiteSpecExportData;
 use Capell\Core\Data\SiteSpec\SiteSpecExportPartData;
+use Capell\Core\Data\SiteSpec\SiteSpecPlanData;
 use Capell\Core\Enums\PropertyType;
 use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\BlueprintPropertySet;
@@ -23,6 +24,7 @@ use Capell\Core\Models\PropertyDefinition;
 use Capell\Core\Models\PropertySet;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\SiteSpec\SiteSpecExporterRegistry;
+use Capell\Core\Support\SiteSpec\SiteSpecWrites;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
@@ -90,7 +92,8 @@ it('exports page properties and applying them back plans nothing, then plans and
     $payload = $export->spec->toArray();
     $payload['pages'][1]['properties'] = ['garage.details.sku' => 'GAR-2'];
     $changed = CapellSiteSpecData::validateAndCreate($payload);
-    $plan = PlanSiteSpecAction::run($changed, $site);
+    // The value was set on the site by hand, so writing over it has to be asked for.
+    $plan = SiteSpecWrites::overChanges(static fn (): SiteSpecPlanData => PlanSiteSpecAction::run($changed, $site));
     $item = collect($plan->items)->firstWhere('key', 'about');
 
     expect($item?->changes)->toBe(['properties.garage.details.sku'])
@@ -98,7 +101,7 @@ it('exports page properties and applying them back plans nothing, then plans and
         ->and($item?->differences[0]->after)->toBe('GAR-2')
         ->and(PagePropertyValue::query()->value('value_text'))->toBe('GAR-1');
 
-    ApplySiteSpecToSiteAction::run($changed, $site->refresh());
+    SiteSpecWrites::overChanges(static fn (): SiteSpecPlanData => ApplySiteSpecToSiteAction::run($changed, $site->refresh()));
 
     expect(PagePropertyValue::query()->count())->toBe(1)
         ->and(PagePropertyValue::query()->value('value_text'))->toBe('GAR-2')

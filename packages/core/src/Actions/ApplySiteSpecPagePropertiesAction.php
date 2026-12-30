@@ -71,16 +71,39 @@ final class ApplySiteSpecPagePropertiesAction
      * is an error, exactly as it is when applying.
      *
      * @param  array<string, mixed>  $properties
-     * @return array<string, array{before: ?string, after: ?string}> Keyed by the spec's property key.
+     * @return array<string, array{before: ?string, after: ?string, stored: array<string, mixed>|null}> Keyed by the spec's property key.
      */
     public function differences(Page $page, string $slug, array $properties, ?int $languageId = null): array
+    {
+        return array_map(
+            static fn (array $value): array => ['before' => $value['before'], 'after' => $value['after'], 'stored' => $value['stored']],
+            array_filter($this->compared($page, $slug, $properties, $languageId), static fn (array $value): bool => $value['differs']),
+        );
+    }
+
+    /**
+     * What the page stores for each of the spec's property keys, null where it stores nothing.
+     *
+     * @param  array<string, mixed>  $properties
+     * @return array<string, array<string, mixed>|null>
+     */
+    public function stored(Page $page, string $slug, array $properties, ?int $languageId = null): array
+    {
+        return array_map(static fn (array $value): ?array => $value['stored'], $this->compared($page, $slug, $properties, $languageId));
+    }
+
+    /**
+     * @param  array<string, mixed>  $properties
+     * @return array<string, array{differs: bool, before: ?string, after: ?string, stored: array<string, mixed>|null}>
+     */
+    private function compared(Page $page, string $slug, array $properties, ?int $languageId): array
     {
         if ($properties === []) {
             return [];
         }
 
         [$values, $errorKeys] = $this->values($page, $slug, $properties, $languageId);
-        $changed = [];
+        $compared = [];
         $definitions = ResolveEffectiveDefinitionsAction::run($page);
 
         // Planning refuses what applying refuses, so a plan that succeeds can be applied.
@@ -113,12 +136,15 @@ final class ApplySiteSpecPagePropertiesAction
                 ? PropertyValueData::fromPageValue($stored, $value['data']->propertyKey, $value['data']->type)
                 : null;
 
-            if (! $current instanceof PropertyValueData || ! PropertyValueEquality::sameColumns($current->toColumns(), $value['data']->toColumns())) {
-                $changed[(string) $key] = ['before' => $current instanceof PropertyValueData ? $this->display($current->value, $current->currency, $current->unit) : null, 'after' => $this->display($value['data']->value, $value['data']->currency, $value['data']->unit)];
-            }
+            $compared[(string) $key] = [
+                'differs' => ! $current instanceof PropertyValueData || ! PropertyValueEquality::sameColumns($current->toColumns(), $value['data']->toColumns()),
+                'before' => $current instanceof PropertyValueData ? $this->display($current->value, $current->currency, $current->unit) : null,
+                'after' => $this->display($value['data']->value, $value['data']->currency, $value['data']->unit),
+                'stored' => $current?->toColumns(),
+            ];
         }
 
-        return $changed;
+        return $compared;
     }
 
     private function display(mixed $value, ?string $currency = null, ?string $unit = null): ?string
