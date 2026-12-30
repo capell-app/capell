@@ -52,6 +52,7 @@ return [
         'workspace_context' => 'Workspace changes must be reverted through Publishing Studio',
         'write_failed' => 'Write failed',
     ],
+    'settings_changed' => 'Settings changed: :settings',
     'statuses' => [
         'created' => 'Created',
         'deleted' => 'Deleted',

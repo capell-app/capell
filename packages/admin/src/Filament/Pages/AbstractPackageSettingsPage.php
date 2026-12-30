@@ -13,6 +13,7 @@ use Capell\Admin\Enums\NavigationGroupEnum;
 use Capell\Admin\Support\Extensions\ExtensionDataDeletionReport;
 use Capell\Admin\Support\Navigation\NavigationGroupResolver;
 use Capell\Admin\Support\Notifications\FailureReason;
+use Capell\Admin\Support\Settings\SettingsSaves;
 use Capell\Core\Actions\DisablePackageAction;
 use Capell\Core\Actions\UninstallPackageAction;
 use Capell\Core\Data\PackageData;
@@ -29,6 +30,7 @@ use Filament\Support\Exceptions\Halt;
 use Filament\Support\Facades\FilamentView;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Support\Str;
 use Override;
 use RuntimeException;
 use Throwable;
@@ -181,6 +183,12 @@ abstract class AbstractPackageSettingsPage extends AbstractAdminSettingsPage
     protected function mutateFormDataBeforeFill(array $data): array
     {
         return resolve($this->settingsClass())->toArray();
+    }
+
+    #[Override]
+    protected function settingsBehind(array $fields): array
+    {
+        return SettingsSaves::behind($this->settingsClass(), array_map(static fn (string $field): string => Str::before($field, '.'), $fields));
     }
 
     /**

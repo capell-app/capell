@@ -30,6 +30,7 @@ journeys=(
     tests/Browser/admin-phone-width.spec.js
     packages/admin/tests/Browser/rich-editor-stored-html.spec.js
     packages/admin/tests/Browser/changes-without-typing.spec.js
+    packages/admin/tests/Browser/signed-out-form.spec.js
     packages/frontend/tests/Browser/default-demo-smoke.spec.js
 )
 

@@ -14,6 +14,7 @@ use Capell\Admin\Actions\Shield\ResolvePackagePermissionsHeldByRoleAction;
 use Capell\Admin\Data\Shield\RolePermissionChangeSetData;
 use Capell\Admin\Enums\RolePreset;
 use Capell\Admin\Filament\Concerns\HasPrimaryHeaderAction;
+use Capell\Admin\Filament\Concerns\KeepsNewerSavesStepByStep;
 use Capell\Admin\Filament\Resources\Roles\Pages\Concerns\HasTopFormActions;
 use Capell\Admin\Filament\Resources\Roles\Pages\Concerns\RefusesPermissionsBeyondTheEditors;
 use Capell\Admin\Filament\Resources\Roles\RoleResource;
@@ -38,6 +39,7 @@ class EditRole extends ShieldEditRole
 {
     use HasPrimaryHeaderAction;
     use HasTopFormActions;
+    use KeepsNewerSavesStepByStep;
     use RefusesPermissionsBeyondTheEditors;
 
     protected static string $resource = RoleResource::class;

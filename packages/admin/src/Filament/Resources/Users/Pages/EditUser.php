@@ -9,6 +9,7 @@ use Capell\Admin\Data\Schemas\UserSchemaContextData;
 use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Filament\Concerns\HasConfigurableFormActionPosition;
 use Capell\Admin\Filament\Concerns\HasPrimaryHeaderAction;
+use Capell\Admin\Filament\Concerns\KeepsNewerSavesStepByStep;
 use Capell\Admin\Filament\Resources\Users\Actions\GiveRoleTemplateAction;
 use Capell\Admin\Filament\Resources\Users\Actions\GiveSiteAccessAction;
 use Capell\Admin\Filament\Resources\Users\Actions\UserAccountActions;
@@ -31,6 +32,7 @@ class EditUser extends EditRecord
     use HasConfigurableFormActionPosition;
     use HasPrimaryHeaderAction;
     use InteractsWithUserResourceBridges;
+    use KeepsNewerSavesStepByStep;
 
     /** @return class-string<UserResource> */
     #[Override]

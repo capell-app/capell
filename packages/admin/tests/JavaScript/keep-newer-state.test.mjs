@@ -18,8 +18,9 @@ const snapshot = (id, data) => JSON.stringify({ data, memo: { id } })
 
 /** Livewire as this script meets it: a page editor with one request on its way. */
 function editor(install, { isAsync = true, effects = {} } = {}) {
-    let intercept
-    let answered = () => {}
+    // The published script listens in more than one way, and each way gets the answer.
+    const intercepts = []
+    const answered = []
     const component = {
         id: 'editor',
         snapshotEncoded: snapshot('editor', { mountedActions: [] }),
@@ -29,23 +30,26 @@ function editor(install, { isAsync = true, effects = {} } = {}) {
         updates: { 'data.name': 'Typed' },
         isAsync: () => isAsync,
     }
-    install({ interceptRequest: (callback) => (intercept = callback) })
+    install({ interceptRequest: (callback) => intercepts.push(callback) })
     const answer = {
         components: [
             { snapshot: component.snapshotEncoded, effects },
             { snapshot: snapshot('another', {}), effects: {} },
         ],
     }
-    intercept({
-        request: { messages: new Set([message]) },
-        onSuccess: (callback) => (answered = callback),
-    })
+    for (const intercept of intercepts)
+        intercept({
+            request: { messages: new Set([message]) },
+            onSuccess: (callback) => answered.push(callback),
+            onError() {},
+            onRedirect() {},
+        })
 
     return {
         component,
         message,
         arrive() {
-            answered({ json: answer })
+            for (const callback of answered) callback({ json: answer })
             return JSON.parse(answer.components[0].snapshot).data
         },
     }
@@ -54,7 +58,7 @@ function editor(install, { isAsync = true, effects = {} } = {}) {
 const fromBundle = (Livewire) =>
     vm.runInNewContext(published, {
         window: { Livewire },
-        document: { addEventListener() {} },
+        document: { addEventListener() {}, querySelector: () => null },
     })
 
 for (const [name, install] of [
@@ -194,7 +198,9 @@ test('the script waits for Livewire when it is loaded first', () => {
     vm.runInNewContext(published, context)
     let installed = 0
     context.window.Livewire = { interceptRequest: () => installed++ }
+    assert.equal(installed, 0)
     listeners['livewire:init']()
 
-    assert.equal(installed, 1)
+    // One for answers that come late, one for a sign-in that has ended.
+    assert.equal(installed, 2)
 })

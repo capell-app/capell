@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Actions\Themes;
 
 use Capell\Admin\Actions\PersistMissingSettingsDefaultsAction;
+use Capell\Admin\Support\Settings\SettingsSaves;
 use Capell\Core\Events\FrontendSurrogateKeysInvalidated;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Theme;
@@ -40,8 +41,9 @@ final class SaveChosenThemeLookAction
             return;
         }
 
-        $settings->themeOverrides = array_filter([...$overrides, $theme->key => $after]);
-        $settings->save();
+        SettingsSaves::chosen($settings, static fn (): mixed => $settings
+            ->fill(['themeOverrides' => array_filter([...$overrides, $theme->key => $after])])
+            ->save());
 
         event(new FrontendSurrogateKeysInvalidated($this->allSiteSurrogateKeys()));
     }
