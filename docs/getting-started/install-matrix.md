@@ -40,7 +40,7 @@ Capell installs into an existing Laravel 13 application. Upgrade an older applic
 
 1. Back up the database and media, confirm that the backup can be read and record the restore command. Capell page history is not a substitute for that backup.
 2. Identify routes that must remain ahead of Capell's public routes, especially `/`.
-3. Identify the existing user model, authentication, Filament panels, roles, and policies.
+3. Identify the existing user model, authentication, Filament panels, roles, and policies. The `id` of the `users` table must be a whole number: Capell does not work with UUID or ULID keys for users, and the installer stops when it finds them.
 4. Decide whether Capell Frontend should own public page delivery or whether the app will integrate Core/Admin only.
 5. Run the install plan, which prints the changes without making them. It says whether your own home page is kept, and which lines your User model needs if Capell cannot add them itself.
 

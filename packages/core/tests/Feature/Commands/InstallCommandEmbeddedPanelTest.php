@@ -10,9 +10,11 @@ use Capell\Core\Models\Site;
 use Capell\Core\Support\Install\InstallRunState;
 use Capell\Core\Support\Install\Patches\EmbeddedPanelPluginPatch;
 use Capell\Core\Support\Patching\PatchStatus;
+use Capell\Core\Tests\Support\Install\HostUsersTable;
 use Capell\Core\Tests\Support\Install\RecordingInstallProgressReporter;
 use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\OwnedApplicationPaths;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
 use Symfony\Component\Console\Output\BufferedOutput;
@@ -130,6 +132,24 @@ it('refuses without an existing account to give the Administrator role', functio
 })->with([
     'missing' => [[], 'capell-core::install.embedded.admin_email_required'],
     'unknown' => [['--admin-email' => 'nobody@acme.test'], 'capell-core::install.embedded.admin_email_unknown'],
+]);
+
+it('refuses where the accounts of the host have UUID keys, also when only the plan is asked for', function (array $options): void {
+    $provider = embeddedHostProvider();
+    $before = File::get($provider);
+
+    [$exit, $output] = HostUsersTable::keyedBy(
+        static fn (Blueprint $table): mixed => $table->uuid('id')->primary(),
+        static fn (): array => runEmbeddedInstall(['--panel' => 'backoffice', '--admin-email' => 'owner@acme.test', ...$options]),
+    );
+
+    expect($exit)->toBe(1)
+        ->and($output)->toContain((string) __('capell-core::install.user_key.not_a_number'))
+        ->and(File::get($provider))->toBe($before)
+        ->and(File::get(base_path('.env')))->toBe("APP_NAME=Acme\n");
+})->with([
+    'install' => [[]],
+    'plan' => [['--plan' => true]],
 ]);
 
 it('refuses a provider that already adds the standalone plugin', function (): void {
