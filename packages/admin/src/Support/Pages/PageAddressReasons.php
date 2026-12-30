@@ -73,7 +73,8 @@ final class PageAddressReasons
             }
 
             $addresses = $this->addressesOf($page);
-            $site = $page->getRelationValue('site');
+            // Another model that is a page may have no site to ask for.
+            $site = $page instanceof Page || $page->relationLoaded('site') ? $page->getRelationValue('site') : null;
 
             if ($site instanceof Site && ! array_key_exists($site->id, $this->hasDomain)) {
                 $sites[$site->id] = $site;

@@ -68,6 +68,9 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
     /** The tab row below the page's content. */
     public const string SECTIONS_TABS_KEY = 'page-sections';
 
+    /** The word in a page form's address that names the tab to open below the content. */
+    public const string SECTION_QUERY_KEY = 'part';
+
     /** Shared with extensions that add their own SEO settings tab. */
     public const string SEO_SETTINGS_TAB_KEY = 'seo-settings';
 
@@ -283,6 +286,9 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
                     Tabs::make()
                         // Not inherited, so field keys and hint action paths stay the same.
                         ->key(self::SECTIONS_TABS_KEY, isInheritable: false)
+                        // An address can open one of them: ?part=seo-settings#page-sections.
+                        ->id(self::SECTIONS_TABS_KEY)
+                        ->persistTabInQueryString(self::SECTION_QUERY_KEY)
                         ->columnSpanFull()
                         ->tabs($this->sectionTabs($schema, $tabs, $searchAndSharing)),
                 ])
