@@ -58,6 +58,28 @@ it('undoes a change only for somebody who may change that record', function (): 
         ->and($language->refresh()->name)->toBe('French');
 });
 
+it('undoes the words of a site for whoever may change that site', function (bool $maySaveSites): void {
+    $user = createActivityLogPermittedUser(CapellPermission::RevertActivityLog, maySaveLanguages: false);
+    test()->actingAs($user);
+
+    if ($maySaveSites) {
+        assert($user instanceof GlobalAuditUser);
+        $user->givePermissionTo(Permission::findOrCreate('Update:Site'));
+    }
+
+    $words = Site::factory()->withTranslations()->createOne()->translations()->firstOrFail();
+    $words->update(['title' => 'Acme Gardens']);
+
+    $activity = loggedActivity(activity()
+        ->performedOn($words)
+        ->event('updated')
+        ->withProperties(['old' => ['title' => 'Acme'], 'attributes' => ['title' => 'Acme Gardens']])
+        ->log('updated translation'));
+
+    expect(RevertActivityAction::run($activity)->successful)->toBe($maySaveSites)
+        ->and($words->refresh()->title)->toBe($maySaveSites ? 'Acme' : 'Acme Gardens');
+})->with(['with the right' => [true], 'without it' => [false]]);
+
 it('only restores selected old activity values', function (): void {
     test()->actingAs(createActivityLogPermittedUser(CapellPermission::RevertActivityLog));
 

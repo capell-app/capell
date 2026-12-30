@@ -46,6 +46,7 @@ it('leaves out a page that is kept out of search', function (mixed $pageSetting,
 })->with([
     'switched on for the page' => [['noindex' => true], null],
     'written out' => ['noindex,nofollow', null],
+    'written as none' => ['none', null],
     'only for this language' => [null, ['noindex']],
 ]);
 

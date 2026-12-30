@@ -166,7 +166,10 @@ final class ActivityPageAccess
             return true;
         }
 
-        return $actor instanceof Authenticatable && Gate::forUser($actor)->allows('update', $subject);
+        // An article is published like a page, so its words follow the same review.
+        return $actor instanceof Authenticatable
+            && Gate::forUser($actor)->allows('update', $subject)
+            && ! PageReviewGuard::refusesPublicationChange($actor, $subject);
     }
 
     private function pageByUuid(string $uuid): ?Page

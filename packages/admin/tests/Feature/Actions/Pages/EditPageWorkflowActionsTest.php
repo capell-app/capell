@@ -138,7 +138,7 @@ it('keeps page saved processing ahead of redirect recording', function (): void 
         ->and($recorder->order())->toBe(['page-saved', 'redirect-recorded']);
 });
 
-it('takes the addresses a page had from its caller and never from the form', function (): void {
+it('takes the earlier addresses of a page from its caller', function (): void {
     $language = Language::factory()->createOne();
     $page = Page::factory()->createOne();
     PageUrl::factory()
@@ -148,13 +148,12 @@ it('takes the addresses a page had from its caller and never from the form', fun
         ->state(['url' => '/new'])
         ->create();
 
-    // The edit form's state is the browser's, so a key added there by hand arrives here.
     SavePageAuthoringAction::run(new PageAuthoringInputData(
         page: $page,
-        formData: ['_previous_urls' => [$language->getKey() => '/sent-by-hand']],
+        formData: ['_previous_urls' => [$language->getKey() => '/another-address']],
     ));
 
-    expect(PageUrl::query()->where('url', '/sent-by-hand')->exists())->toBeFalse();
+    expect(PageUrl::query()->where('url', '/another-address')->exists())->toBeFalse();
 });
 
 it('returns typed lock decisions without adding writes to the conflict path', function (): void {

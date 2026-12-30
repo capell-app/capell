@@ -13,6 +13,7 @@ use Capell\Admin\Enums\CapellPermission;
 use Capell\Admin\Enums\PageEnum;
 use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Enums\RolePreset;
+use Capell\Admin\Support\Activity\ActivityPageAccess;
 use Capell\Admin\Support\Pages\PagePublishSentinel;
 use Capell\Admin\Support\Publishing\PagesWaitingForReview;
 use Capell\Admin\Tests\Fixtures\Models\ReviewableStory;
@@ -38,6 +39,7 @@ use Illuminate\Foundation\Auth\User;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
+use Spatie\Activitylog\Models\Activity;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
 
@@ -205,4 +207,17 @@ it('holds a changed copy of a page only, so a live page-like record opens for re
     $this->story->forceFill(['visible_until' => now()->subHour()])->saveQuietly();
 
     expect(PageReviewGuard::requiresReview($this->author, $this->story))->toBeFalse();
+});
+
+it('undoes a change to a live page-like record only for people who may publish it', function (): void {
+    $this->story->forceFill(['visible_from' => now()->subDay()])->save();
+    $change = activity()->performedOn($this->story)->event('updated')
+        ->withProperties(['old' => ['name' => 'The shop'], 'attributes' => ['name' => 'The village shop']])
+        ->log('updated story');
+    assert($change instanceof Activity);
+
+    expect(resolve(ActivityPageAccess::class)->canUpdate($change, $this->author))->toBeFalse();
+
+    signInStoryPerson($this->editor);
+    expect(resolve(ActivityPageAccess::class)->canUpdate($change, $this->editor))->toBeTrue();
 });
