@@ -102,8 +102,8 @@ Deletion and retention:
 
 ## Quick Start
 
-1. Install the package with `composer require capell-app/core`.
-2. Run setup with `php artisan migrate` and the Capell install or upgrade command used by the host app.
+1. Install with `composer require capell-app/capell`, which brings Core with Admin, Frontend and Marketplace.
+2. Run `php artisan capell:install` on a new application, or `php artisan capell:upgrade` on one that already has Capell.
 3. Verify the result with `php artisan capell:doctor` and open the Admin package surfaces that read Core records.
 
 ## Next Steps

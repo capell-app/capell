@@ -13,6 +13,7 @@ use Capell\Core\Exceptions\InstallStepFailedException;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Install\FreshProcessInstallStepRunner;
 use Capell\Core\Support\Install\InstallClosingWork;
+use Capell\Core\Support\Install\InstallHelp;
 use Capell\Core\Support\Install\InstallMemory;
 use Capell\Core\Support\Install\InstallPatchConfirmation;
 use Capell\Core\Support\Install\InstallPatchContext;
@@ -209,6 +210,7 @@ it('ends with what to do when PHP stops the installer itself', function (): void
 
     expect($stopped->getExitCode())->not->toBe(0)
         ->and(end($lines))->toContain('php -d memory_limit=')->toContain('--site-type=blog')
+        ->and($stopped->getErrorOutput())->toContain(InstallHelp::formUrl())
         ->and($run('finish')->getErrorOutput())->not->toContain('memory_limit');
 });
 

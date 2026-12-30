@@ -1,6 +1,6 @@
 {
     "name": "capell-app/capell",
-    "description": "The supported, version-aligned Capell foundation aggregate for Core, Admin, Frontend and Marketplace.",
+    "description": "The Laravel CMS built to last: open source and built on Filament. The one package to require; it brings Core, Admin, Frontend and Marketplace.",
     "keywords": [
         "laravel",
         "cms",

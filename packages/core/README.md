@@ -32,12 +32,14 @@ Core does not own:
 
 ## Install
 
-Require `capell-app/core` and run `php artisan capell:install`. The command composer-requires the Admin and Frontend packages you choose, or installs Core on its own for headless or manual setups:
+To start a site, require `capell-app/capell`, which brings Core with Admin, Frontend and Marketplace, and run the install. It asks only for your email:
 
 ```bash
-composer require capell-app/core
+composer require capell-app/capell
 php artisan capell:install
 ```
+
+Require `capell-app/core` by itself only for a headless or hand-picked setup: see [Manual package selection](https://github.com/capell-app/capell/blob/main/docs/getting-started/install-matrix.md#manual-package-selection).
 
 `capell:install` coordinates the foundation install flow. On an existing Capell app, use:
 

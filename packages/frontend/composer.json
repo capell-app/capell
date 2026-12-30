@@ -1,6 +1,6 @@
 {
     "name": "capell-app/frontend",
-    "description": "Public routing, rendering, themes, assets, and cache-safe delivery for Capell CMS.",
+    "description": "Public routing, rendering, themes, assets, and cache-safe delivery for Capell CMS. Part of capell-app/capell and installed with it.",
     "type": "library",
     "keywords": [
         "capell",

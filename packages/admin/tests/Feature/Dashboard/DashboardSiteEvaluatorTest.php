@@ -116,12 +116,12 @@ it('keeps language filtering within explicit site access without losing authoris
     $actor->assignRoleForSite($first, 'language-dashboard-editor');
     $actor->assignRoleForSite($second, 'language-dashboard-editor');
 
-    Schema::table('pages', function (Blueprint $table): void {
-        $table->unsignedBigInteger('workspace_id')->default(0);
-    });
-    Schema::table('translations', function (Blueprint $table): void {
-        $table->unsignedBigInteger('workspace_id')->default(0);
-    });
+    // MySQL keeps the column when an earlier test added it.
+    Schema::hasColumn('pages', 'workspace_id')
+        || Schema::table('pages', static fn (Blueprint $table) => $table->unsignedBigInteger('workspace_id')->default(0));
+    // MySQL keeps the column when an earlier test added it.
+    Schema::hasColumn('translations', 'workspace_id')
+        || Schema::table('translations', static fn (Blueprint $table) => $table->unsignedBigInteger('workspace_id')->default(0));
     $language = Language::factory()->createOne(['code' => 'fr-ws']);
     $pages = [];
     foreach ([$first, $second, $foreign] as $site) {

@@ -81,11 +81,11 @@ Media Library, Navigation, Blog, Tags, sitemaps and site discovery, the HTML cac
 
 ## The foundation packages
 
-| Package     | Composer name                                                         | What it does                                                                              |
-| ----------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| Core        | [`capell-app/core`](https://github.com/capell-app/core)               | Laravel CMS content, publishing, extension, install, and upgrade foundations for Capell.  |
-| Admin       | [`capell-app/admin`](https://github.com/capell-app/admin)             | Filament administration, page editing, recovery, settings, and operations for Capell CMS. |
-| Frontend    | [`capell-app/frontend`](https://github.com/capell-app/frontend)       | Public routing, rendering, themes, assets, and cache-safe delivery for Capell CMS.        |
-| Marketplace | [`capell-app/marketplace`](https://github.com/capell-app/marketplace) | Extension marketplace browsing and acquisition for Capell CMS.                            |
+| Package     | Composer name                                                         | What it does                                                                                                                               |
+| ----------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Core        | [`capell-app/core`](https://github.com/capell-app/core)               | Content, publishing, extension, install, and upgrade foundations for Capell CMS. Part of capell-app/capell and installed with it.          |
+| Admin       | [`capell-app/admin`](https://github.com/capell-app/admin)             | Filament administration, page editing, recovery, settings, and operations for Capell CMS. Part of capell-app/capell and installed with it. |
+| Frontend    | [`capell-app/frontend`](https://github.com/capell-app/frontend)       | Public routing, rendering, themes, assets, and cache-safe delivery for Capell CMS. Part of capell-app/capell and installed with it.        |
+| Marketplace | [`capell-app/marketplace`](https://github.com/capell-app/marketplace) | Extension marketplace browsing and acquisition for Capell CMS. Part of capell-app/capell and installed with it.                            |
 
 Descriptions above are copied verbatim from each package's own `composer.json`.

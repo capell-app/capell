@@ -19,7 +19,7 @@ $composer = json_decode((string) file_get_contents($root . '/composer.json'), tr
 if (! is_array($composer)) {
     $failures[] = 'composer.json must contain valid JSON.';
 } else {
-    $expectedDescription = 'The supported, version-aligned Capell foundation aggregate for Core, Admin, Frontend and Marketplace.';
+    $expectedDescription = 'The Laravel CMS built to last: open source and built on Filament. The one package to require; it brings Core, Admin, Frontend and Marketplace.';
     $expectedReplacements = [
         'capell-app/admin',
         'capell-app/core',
@@ -32,7 +32,7 @@ if (! is_array($composer)) {
     }
 
     if (($composer['description'] ?? null) !== $expectedDescription) {
-        $failures[] = 'composer.json must describe the supported version-aligned foundation aggregate.';
+        $failures[] = 'composer.json must say what Capell is and that this is the one package to require.';
     }
 
     foreach ($expectedReplacements as $package) {

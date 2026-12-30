@@ -35,6 +35,8 @@ Marketplace does not own:
 
 ## Install
 
+Marketplace is part of `capell-app/capell` and is installed with it: `composer require capell-app/capell` → `php artisan capell:install`. To add it to a Capell application whose packages you chose by hand:
+
 ```bash
 composer require capell-app/marketplace
 ```

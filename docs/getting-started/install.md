@@ -89,7 +89,7 @@ _A healthy install reaches the styled Pages resource with the expected records, 
 
 `doctor passed` means no health check failed. The summary adds a `Warnings` line when a check reports one. Warnings do not stop the site working: `php artisan capell:doctor --warnings` lists each one with its fix.
 
-If the install stops, it names the step and prints what to do. Fix that, then run `php artisan capell:install` again. [Install and hosting problems](../operations/troubleshooting.md#install-and-hosting) covers the common causes.
+If the install stops, it names the step and prints what to do. Fix that, then run `php artisan capell:install` again. [Install and hosting problems](../operations/troubleshooting.md#install-and-hosting) covers the common causes. If you cannot get on, [ask for help](../operations/troubleshooting.md#ask-for-help-with-an-install).
 
 ## Related guides
 
