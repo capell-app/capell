@@ -21,7 +21,7 @@ The page aggregates operational checks that affect whether public traffic can be
 - Public-output safety checks for cached HTML that contains authoring markers or signed admin URLs.
 - Static generation checks, including the current generation lock, the latest generated cache timestamp, and failed static generation jobs.
 - Optimiser readiness for Node, Playwright, generated optimiser artefacts, and failed critical CSS jobs.
-- Recommended settings: measured opcache, PHP-FPM, swap and queue worker values against the host's cores and RAM, with the exact change to make. See [Recommended settings in Site Health](php-fpm-sizing.md#recommended-settings-in-site-health).
+- Recommended settings: measured opcache, PHP-FPM, swap and queue worker values against the host's cores and RAM, with the exact change to make, and the settings that keep films from being uploaded. See [Recommended settings in Site Health](php-fpm-sizing.md#recommended-settings-in-site-health).
 - Extension files: every active extension whose public files are missing or older than the extension, with the command that puts them in place.
 - Server checks for Laravel runtime basics: `APP_URL`, `APP_KEY`, `APP_ENV`, `APP_DEBUG`, cache/session/queue drivers, database-backed cache and queue tables, scheduler visibility, failed-jobs table, trusted proxy config, and writable paths.
 
@@ -53,6 +53,14 @@ If an operator can access a focused page but lacks permission for the overview, 
 4. **Open on GitHub** opens the issue form in a new tab with the text filled in. **Copy** is for sending it another way.
 
 Capell sends nothing itself and does not keep the report. Do not use it for a security fault: reports are public. Follow the [security policy](https://github.com/capell-app/capell/security/policy) instead.
+
+## Tell us how it went
+
+Once a person has put the first site live, the dashboard asks once how it went. It asks people who may manage that site, never authors or editors. Demo sites, sites with a local address only and sites that went live more than 30 days ago are left out.
+
+The person picks an answer and can add a few words. Capell writes the message with the same replacements as a problem report, and adds the versions only when something got in the way. The person reads it, changes it, and sends it on GitHub or as an email to `hello@capell.app`. Capell sends nothing itself. It keeps only the fact that the question is closed: once somebody takes the message with them or presses **Not now**, nobody on this installation is asked again.
+
+To turn the question off, set `CAPELL_ASK_HOW_IT_WENT=false`, or `capell-admin.dashboard.ask_how_it_went` to `false`.
 
 ## Status meanings
 

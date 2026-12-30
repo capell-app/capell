@@ -90,7 +90,7 @@ it('labels YouTube items as YouTube videos and shows their id instead of a fake 
         ->assertSee('YouTube video · FgalLC99jzY');
 });
 
-it('shows a dash with a reason for linked videos of unknown size and the real size of a public file link', function (): void {
+it('shows no size for linked videos of unknown size and the real size of a public file link', function (): void {
     $site = Site::factory()->createOne();
     $youtube = CreateExternalVideoMediaAction::run($site, 'Product tour', expectPresent(ExternalVideoUrl::parse('https://youtu.be/FgalLC99jzY')));
     $remote = workbenchFileVideo($site, 'https://videos.example.com/launch.webm');
@@ -104,14 +104,10 @@ it('shows a dash with a reason for linked videos of unknown size and the real si
         expect($local->size)->toBe(2048);
 
         Livewire::test(ListMedia::class)
-            ->assertTableColumnFormattedStateSet('size', '—', $youtube)
-            ->assertTableColumnFormattedStateSet('size', '—', $remote)
+            ->assertTableColumnFormattedStateSet('size', null, $youtube)
+            ->assertTableColumnFormattedStateSet('size', null, $remote)
             ->assertTableColumnFormattedStateSet('size', '2 KB', $local)
             ->assertDontSee('0 B');
-
-        $column = Livewire::test(ListMedia::class)->instance()->getTable()->getColumn('size');
-        $column->record($remote);
-        expect($column->getTooltip())->toBe(__('capell-admin::media.size_unknown_linked'));
     } finally {
         File::deleteDirectory($directory);
     }

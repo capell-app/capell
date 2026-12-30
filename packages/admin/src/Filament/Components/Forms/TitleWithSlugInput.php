@@ -66,6 +66,7 @@ class TitleWithSlugInput
         ?Closure $slugAfterStateUpdated = null,
         ?Closure $slugSlugifier = null,
         string|Closure $slugRuleRegex = '/^[a-z0-9\-\_]*$/',
+        ?string $slugRuleMessage = null,
         string|Closure|null $slugLabelPostfix = null,
         bool|Closure $urlVisitLinkVisible = true,
 
@@ -184,7 +185,7 @@ class TitleWithSlugInput
             ->hiddenLabel()
             ->regex($slugRuleRegex)
             ->validationMessages([
-                'regex' => (string) __('capell-admin::form.slug_format'),
+                'regex' => $slugRuleMessage ?? (string) __('capell-admin::form.slug_format'),
                 'unique' => (string) __('capell-admin::form.slug_taken'),
             ])
             ->rules($slugRules)

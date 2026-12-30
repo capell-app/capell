@@ -37,6 +37,9 @@ class AdminSettings extends Settings implements SettingsContract, SettingsSchema
     /** Ask the public package list for newer versions. Off until the owner turns it on. */
     public bool $check_for_updates = false;
 
+    /** Somebody answered "Tell us how it went" or closed it, so nobody on this installation is asked again. */
+    public bool $how_it_went_closed = false;
+
     /**
      * Header items switched on or off site-wide, keyed by AdminHeaderItemEnum value or a package's
      * HeaderMenuItem key. A key that is missing is on, so a new item shows until someone turns it off.

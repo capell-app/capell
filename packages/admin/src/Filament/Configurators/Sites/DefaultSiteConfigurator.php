@@ -23,6 +23,7 @@ use Capell\Admin\Filament\Components\Forms\Site\LanguageSelect;
 use Capell\Admin\Filament\Components\Forms\Site\LanguagesSchema;
 use Capell\Admin\Filament\Components\Forms\Site\SettingsSchema;
 use Capell\Admin\Filament\Components\Forms\Site\SiteTranslationsRepeater;
+use Capell\Admin\Filament\Components\Forms\Site\StandardVideoSchema;
 use Capell\Admin\Filament\Components\Forms\Site\Wizard\DetailsStep;
 use Capell\Admin\Filament\Components\Forms\SiteSelect;
 use Capell\Admin\Filament\Components\Forms\SocialIcons;
@@ -113,6 +114,9 @@ class DefaultSiteConfigurator implements ConfiguratorInterface
             $this->makeSiteContactSection($schema),
             $this->makeSiteBrandSection(),
             $this->makeSiteMediaSection(),
+            Group::make([StandardVideoSchema::make()])
+                ->columnSpanFull()
+                ->statePath('meta'),
         ];
     }
 

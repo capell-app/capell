@@ -19,6 +19,23 @@ class RenderContentAction
     use AsObject;
 
     /**
+     * The blocks in stored content, or null where it holds text.
+     *
+     * @param  array<array-key, mixed>|string|null  $content
+     * @return array<array-key, mixed>|null
+     */
+    public static function storedBlocks(null|string|array $content): ?array
+    {
+        if (is_array($content)) {
+            return $content;
+        }
+
+        $blocks = is_string($content) && preg_match('/^\s*\[\s*[{\]]/', $content) === 1 ? json_decode($content, true) : null;
+
+        return is_array($blocks) && array_all($blocks, static fn (mixed $block): bool => is_array($block) && is_string($block['type'] ?? null)) ? $blocks : null;
+    }
+
+    /**
      * @param  array<int|string, mixed>|string|null  $content
      * @param  array<string, mixed>  $context
      * @return string|array<int|string, mixed>
@@ -29,10 +46,9 @@ class RenderContentAction
             return $asArray ? [] : '';
         }
 
-        $html = match ($structure) {
-            ContentStructure::Blocks => $this->renderWidgets($content, $context),
-            default => $this->renderHtml($content, $context),
-        };
+        // A page keeps its content as it was written until somebody saves it, also after the way to edit it was changed.
+        $blocks = self::storedBlocks($content);
+        $html = $blocks !== null ? $this->renderWidgets($blocks, $context) : $this->renderHtml(is_string($content) ? $content : '', $context);
 
         if ($stripTags) {
             $html = strip_tags($html);

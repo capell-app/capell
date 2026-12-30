@@ -25,12 +25,30 @@ final readonly class LibraryUploadRule implements ValidationRule
      */
     public const array PICTURE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif', 'image/svg+xml'];
 
+    /** 50 MB, less what a request around the file takes: a few minutes of film. */
+    private const int FILM_KILOBYTES = 51_000;
+
     /** The smallest of the library's own limit, the upload rules and what the server lets through. */
     public static function maximumKilobytes(): int
     {
-        $libraryLimit = config('media-library.max_file_size');
+        return GetTextImageLimitAction::run(self::libraryKilobytes());
+    }
 
-        return GetTextImageLimitAction::run(is_numeric($libraryLimit) && $libraryLimit >= 1024 ? intdiv((int) $libraryLimit, 1024) : null);
+    /**
+     * The settings that hold uploads below the size of most films, with what each lets through in kilobytes.
+     *
+     * @return array<string, int>
+     */
+    public static function settingsBelowFilms(?string $serverFileLimit = null, ?string $serverRequestLimit = null): array
+    {
+        $limits = GetTextImageLimitAction::make()->settings($serverFileLimit, $serverRequestLimit);
+        $library = self::libraryKilobytes();
+
+        if ($library !== null) {
+            $limits['media-library.max_file_size'] = $library;
+        }
+
+        return array_filter($limits, static fn (int $limit): bool => $limit < self::FILM_KILOBYTES);
     }
 
     public static function maximumSize(): string
@@ -61,5 +79,12 @@ final readonly class LibraryUploadRule implements ValidationRule
         if ($refusal !== null) {
             $fail($refusal);
         }
+    }
+
+    private static function libraryKilobytes(): ?int
+    {
+        $limit = config('media-library.max_file_size');
+
+        return is_numeric($limit) && $limit >= 1024 ? intdiv((int) $limit, 1024) : null;
     }
 }

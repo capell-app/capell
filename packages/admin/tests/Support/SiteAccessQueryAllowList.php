@@ -110,6 +110,11 @@ final class SiteAccessQueryAllowList
                 'oldestRefresh|' . DB::class . '::table(self::slicesTable())->when($siteIds !== null, fn($query) => $query->where(fn($inner) => $inner->whereIn(\'site_id\', $siteIds)->orWhereNull(\'site_id\')))->min(\'refreshed_at\')',
                 'read|' . DB::class . '::table(self::table())',
             ],
+            // The person opens this link signed out. The query locks the one account the link was made for, by its own key,
+            // and nothing of it is shown.
+            'packages/admin/src/Actions/Auth/ConfirmAddressAction.php' => [
+                'handle|$person->newQuery()->lockForUpdate()->find($person->getKey())',
+            ],
             // The last-super-admin guard must count super admins across the whole installation:
             // scoping it to the actor's sites would miss super admins out of their reach.
             'packages/admin/src/Support/Users/SuperAdminProtection.php' => [
@@ -127,7 +132,7 @@ final class SiteAccessQueryAllowList
             // Existence only, to tell a deleted site from a site the owner may not import into; the
             // permission check then runs in that site's permission scope.
             'packages/admin/src/Actions/Transfers/EnsureImportOwnerAdmittedAction.php' => ['handle|' . Site::class . '::query()->whereKey((int) $siteId)->exists()'],
-            // The Rights credit needed tile and filter narrow a media query the caller has already scoped with
+            // The No credit added tile and filter narrow a media query the caller has already scoped with
             // SiteAccess; the translations relation only reads that file's own credit.
             'packages/admin/src/Filament/Resources/Media/Tables/MediaTable.php' => [
                 'whereMissingCredit|$query->whereDoesntHave(\'translations\', fn(Illuminate\\Database\\Eloquent\\Builder $translations): Illuminate\\Database\\Eloquent\\Builder => $translations->whereNotNull(\'meta->credit\')->where(\'meta->credit\', \'!=\', \'\'))',
@@ -177,6 +182,12 @@ final class SiteAccessQueryAllowList
             'packages/admin/src/Actions/Publishing/FindPagePublishersAction.php' => [
                 'handle|$model::query()->findMany($this->candidateIds((new $model())->getMorphClass(), $siteId))',
                 'holders|' . DB::class . '::table(config()->string(\'permission.table_names.\' . $table, $table))->where(\'model_type\', $morphClass)',
+            ],
+            // Accounts have no site. The words a person typed are compared with the names of whoever works on their own sites,
+            // or on every site, to take those names out of a message that may become public. No name is shown.
+            'packages/admin/src/Actions/ProblemReports/ResolveSiteWordsAction.php' => [
+                'peopleNamedIn|$actor->newQuery()',
+                'holders|' . DB::class . '::table($pivot)',
             ],
             // In an application's own panel Capell keeps who holds which role in one table of its own. The lookup by role
             // takes the site as an argument, and is asked by jobs and notifications that act for nobody.

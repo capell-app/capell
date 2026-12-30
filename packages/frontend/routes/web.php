@@ -7,6 +7,9 @@ use Capell\Frontend\Http\Controllers\CsrfTokenController;
 use Capell\Frontend\Http\Controllers\LanguagePreferenceController;
 use Capell\Frontend\Http\Controllers\PageController;
 use Capell\Frontend\Http\Controllers\ShowPrivacyRuntimeScriptController;
+use Capell\Frontend\Http\Controllers\ShowVideoCaptionsController;
+use Capell\Frontend\Http\Controllers\ShowVideoPlayerAssetController;
+use Capell\Frontend\Support\Media\VideoPlayerAssets;
 use Illuminate\Support\Facades\Route;
 
 Route::name('capell-frontend.')
@@ -32,6 +35,16 @@ Route::name('capell-frontend.')
         // extension, so a web server rule for static script files never answers it.
         Route::get('_capell/privacy-runtime', ShowPrivacyRuntimeScriptController::class)
             ->name('privacy-runtime');
+
+        // The video player's files and the captions of a video, without a session for the same reason.
+        Route::get('_capell/video-player/{asset}', ShowVideoPlayerAssetController::class)
+            ->whereIn('asset', [VideoPlayerAssets::Script, VideoPlayerAssets::Style])
+            ->name('video-player');
+
+        Route::get('_capell/captions/{video}/{language}', ShowVideoCaptionsController::class)
+            ->whereUuid('video')
+            ->where('language', '[A-Za-z0-9_-]{2,12}')
+            ->name('video-captions');
 
         Route::middleware('capell-frontend')
             ->group(function (): void {

@@ -16,6 +16,7 @@ use Capell\Core\Actions\Install\MakeInstallProgressReporterAction;
 use Capell\Core\Actions\Install\OpenInBrowserAction;
 use Capell\Core\Actions\Install\OrchestrateInstallAction;
 use Capell\Core\Actions\Install\PrepareInstallApplicationAction;
+use Capell\Core\Actions\Install\ResolveInstallDemoUrlAction;
 use Capell\Core\Actions\Install\ResolveInstallFirstPageStatusAction;
 use Capell\Core\Actions\Install\ResolveInstallPresetAction;
 use Capell\Core\Actions\Install\ResolveServeCommandAction;
@@ -402,6 +403,8 @@ class InstallCommand extends Command implements InstallOrchestrationHost
             $this->configurePrompts($this->input);
         }
 
+        $homeRoutes = resolve(WelcomeRouteInstaller::class);
+        $applicationHomeRoute = $homeRoutes->applicationHomeRoute();
         $handoff = BuildInstallHandoffAction::run(
             inputData: $inputData,
             result: $result,
@@ -410,6 +413,9 @@ class InstallCommand extends Command implements InstallOrchestrationHost
             warnings: array_values(array_unique($this->manualInstallChanges)),
             adminEmail: $inputData->newUser?->email,
             addedPages: $this->countPages() > $this->pagesBeforeInstall,
+            applicationHomeRoute: $applicationHomeRoute,
+            homeRouteUncertain: $applicationHomeRoute === null && $homeRoutes->anotherRouteMayAnswerHome(),
+            demoUrl: $inputData->demoContent ? ResolveInstallDemoUrlAction::run($inputData->siteUrl) : null,
         );
         // Scripts read the redacted handoff from a fixed place instead of naming a file. The
         // storage folder it lives in is Capell's own, so a new application may not have it yet.
@@ -1706,7 +1712,7 @@ class InstallCommand extends Command implements InstallOrchestrationHost
     private function resolveSites(): array
     {
         // Sample content is one site. Add sites after install.
-        return [$this->siteName ?? config('app.name', 'Capell Application')];
+        return [$this->siteName ?? InstallSiteName::fallback()];
     }
 
     /**

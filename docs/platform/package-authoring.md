@@ -44,7 +44,7 @@ Both repositories are published from Capell's package monorepo. A pull request o
 - Metadata, install and admin providers in their manifest buckets, plus the Composer-discovered package provider.
 - A package-owned console command, available before enablement from the install bucket.
 - A persistent settings class, its settings migration, and an Extensions management form.
-- A working Layout Builder content widget with typed input and render Data objects, registered only while the package is installed and enabled.
+- A working Layout Builder content block with typed input and render Data objects, registered only while the package is installed and enabled. It is part of a page's own text: find it with **Edit with blocks**, then **Add content block**, in the page form. **Add a widget** in the visual editor lists widgets saved on the site, so it does not offer this one; the package's README says how to add one there.
 - Package-owned widget CSS and JavaScript assets.
 - Tests for manifest validity, the companion package contract, settings save and reload, and the widget's disabled and enabled behaviour, including escaped public output.
 

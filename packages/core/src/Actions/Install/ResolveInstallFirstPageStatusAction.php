@@ -7,8 +7,6 @@ namespace Capell\Core\Actions\Install;
 use Capell\Core\Actions\GetEditPageResourceUrlAction;
 use Capell\Core\Enums\PublishStatusEnum;
 use Capell\Core\Models\Page;
-use Capell\Core\Models\Site;
-use Capell\Core\Models\SiteDomain;
 use Capell\Core\Support\TableName;
 use Illuminate\Support\Facades\Schema;
 use Lorisleiva\Actions\Concerns\AsFake;
@@ -37,7 +35,7 @@ final class ResolveInstallFirstPageStatusAction
                 return 'missing';
             }
 
-            $siteId = $this->siteId($siteUrl);
+            $siteId = ResolveInstalledSiteIdAction::run($siteUrl);
 
             if ($siteId === false) {
                 return 'missing';
@@ -78,33 +76,5 @@ final class ResolveInstallFirstPageStatusAction
         } catch (RouteNotFoundException) {
             return null;
         }
-    }
-
-    /**
-     * @return int|false|null the installed site's id, false when no site exists, null when it cannot be identified
-     */
-    private function siteId(?string $siteUrl): int|false|null
-    {
-        if (! Site::query()->exists()) {
-            return false;
-        }
-
-        $host = is_string($siteUrl) ? parse_url($siteUrl, PHP_URL_HOST) : null;
-
-        if (is_string($host) && $host !== '') {
-            $path = trim((string) parse_url((string) $siteUrl, PHP_URL_PATH), '/');
-            $siteIds = SiteDomain::query()
-                ->where('domain', strtolower($host))
-                ->get(['site_id', 'path'])
-                ->filter(fn (SiteDomain $domain): bool => trim((string) $domain->path, '/') === $path)
-                ->pluck('site_id')
-                ->unique();
-
-            return $siteIds->count() === 1 ? (int) $siteIds->first() : null;
-        }
-
-        $siteIds = Site::query()->pluck('id');
-
-        return $siteIds->count() === 1 ? (int) $siteIds->first() : null;
     }
 }

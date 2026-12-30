@@ -505,6 +505,11 @@ it('says a version was restored on the page that reloads', function (RollbackDir
         ->assertNotNotified(__($message))
         ->dispatch('page-version-restored', pageId: (int) $page->getKey(), direction: $direction->value)
         ->assertNotified(__($message));
+
+    // The button says Restore, so the message says that it happened in the same word.
+    expect(__($message))->toContain('restored')
+        ->and(__($direction->actionLabelKey()))->toBe('Restore')
+        ->and(__($direction->summaryKey(), ['version' => 3]))->toContain('Restored');
 })->with([
     'back' => [RollbackDirection::Back, 'capell-admin::event-sourcing.rollback_done'],
     'forward' => [RollbackDirection::Forward, 'capell-admin::event-sourcing.roll_forward_done'],

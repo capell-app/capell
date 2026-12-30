@@ -27,6 +27,8 @@ $roundedImages = \Capell\Frontend\Actions\ResolvePublicRoundedImagesAction::run(
     use Capell\Core\Contracts\Media\MediaContract;
     use Capell\Core\Enums\MediaConversionEnum;
     use Capell\Frontend\Actions\ResolvePublicMediaAltTextAction;
+    use Capell\Frontend\Actions\ResolvePublicMediaSourceAction;
+    use Capell\Frontend\Enums\PublicMediaKind;
 
     /** @var MediaContract $media */
     throw_unless($media instanceof MediaContract, InvalidArgumentException::class, '"media" must be an instance of ' . MediaContract::class . ', ' . $media::class . ' given.');
@@ -57,6 +59,10 @@ $roundedImages = \Capell\Frontend\Actions\ResolvePublicRoundedImagesAction::run(
     }
 
     $alt ??= ResolvePublicMediaAltTextAction::run($media);
+
+    $source = ResolvePublicMediaSourceAction::run($media, $media_type, $preview);
+    // A film with a preview picture has always opened enlarged; one without does when it is asked for.
+    $opensEnlarged = $lightbox || $preview;
 
     $preferredConversion = $sizeConversion instanceof MediaConversionEnum
         ? $sizeConversion->value
@@ -119,19 +125,26 @@ $roundedImages = \Capell\Frontend\Actions\ResolvePublicRoundedImagesAction::run(
     }
 @endphp
 {{-- format-ignore-end --}}
-@if ($media_type === 'video' && $preview)
+@if ($source->kind !== PublicMediaKind::Picture && $source->url === '')
+    {{-- The library no longer knows where this item is, so there is nothing to show. --}}
+@elseif ($source->kind === PublicMediaKind::Film)
     <div class="capell-component capell-media-index relative h-full">
         <video
-            data-group="{{ $loop ? 'gallery-' . $loop->parent->iteration : 'gallery' }}"
-            data-type="video"
-            data-lightbox="{{ asset('storage/' . $media->getPath()) }}"
-            poster="{{ $preview instanceof MediaContract ? $preview->getFullUrl() : '' }}"
+            @if ($opensEnlarged)
+                data-group="{{ $loop ? 'gallery-' . ($loop->parent?->iteration ?? 1) : 'gallery' }}"
+                data-type="video"
+                data-lightbox="{{ $source->url }}"
+            @endif
+            @if ($source->poster)
+                poster="{{ $source->poster }}"
+            @endif
             width="{{ $width }}"
             height="{{ $height }}"
             class="{{
                 collect([
                     'capell-component capell-media-index',
-                    'lightbox cursor-pointer transform object-cover',
+                    $opensEnlarged ? 'lightbox cursor-pointer transform' : null,
+                    'object-cover',
                     $rounded && $size !== 'lg' ? 'rounded' : null,
                     $rounded && $size === 'lg' ? 'rounded-lg' : null,
                     $rounded === 'full' ? 'rounded-full' : null,
@@ -139,22 +152,55 @@ $roundedImages = \Capell\Frontend\Actions\ResolvePublicRoundedImagesAction::run(
                 ])->filter()->implode(' ')
             }} {{ $attributes->get('class') }}"
             controls
-            preload="none"
+            playsinline
+            preload="{{ $source->poster ? 'none' : 'metadata' }}"
             alt="{{ $alt }}"
+            @if ($alt !== '')
+                aria-label="{{ $alt }}"
+            @endif
             @if ($loading)
                 loading="{{ $loading }}"
             @endif
         >
             <source
-                src="{{ $media->getFullUrl() }}"
-                type="{{ $media->getMimeType() }}"
+                src="{{ $source->url }}"
+                @if ($source->mimeType)
+                    type="{{ $source->mimeType }}"
+                @endif
             />
             {{ __('Your browser does not support the video tag.') }}
         </video>
-        @svg('heroicon-s-play', [
-            'class' => 'text-secondary focus:text-primary pointer-events-none absolute top-1/2 left-1/2 h-20 w-20 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white bg-white/80 p-4 opacity-75 hover:opacity-100 focus:opacity-100',
-        ])
+        @if ($opensEnlarged)
+            <span
+                class="pointer-events-none absolute inset-0 flex items-center justify-center"
+                aria-hidden="true"
+            >
+                @svg('heroicon-s-play', 'text-secondary h-20 w-20 rounded-full bg-white/80 p-4 opacity-75')
+            </span>
+        @endif
     </div>
+@elseif ($source->kind === PublicMediaKind::ProviderFilm)
+    <x-capell::media.film
+        :film="\Capell\Frontend\Actions\BuildVideoPlaceAction::run($media, title: $alt !== '' ? $alt : null, picture: $preview instanceof MediaContract ? $preview : null, opensWindow: (bool) $opensEnlarged)"
+        :class="'capell-media-index ' . $attributes->get('class')"
+    />
+@elseif ($source->kind === PublicMediaKind::Sound)
+    <audio
+        src="{{ $source->url }}"
+        controls
+        preload="none"
+        @if ($alt !== '')
+            aria-label="{{ $alt }}"
+        @endif
+        class="capell-component capell-media-index w-full max-w-full"
+    ></audio>
+@elseif ($source->kind === PublicMediaKind::Document)
+    <a
+        href="{{ $source->url }}"
+        class="capell-component capell-media-index underline"
+    >
+        {{ $alt !== '' ? $alt : $media->getName() }}
+    </a>
 @else
     @php
         $loading ??= $fetchpriority === 'high' ? 'eager' : 'lazy';

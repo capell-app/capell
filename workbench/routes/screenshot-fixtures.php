@@ -70,6 +70,9 @@ Route::get('/screenshot-fixtures/record-states/media', static fn (): RedirectRes
 Route::get('/screenshot-fixtures/record-states/media-editor', static fn (): RedirectResponse => redirect()->to(RecordStateScreenshotFixture::mediaEditUrl()))
     ->middleware(['web', RequireScreenshotAdmin::class]);
 
+Route::get('/screenshot-fixtures/record-states/video-editor', static fn (): RedirectResponse => redirect()->to(RecordStateScreenshotFixture::videoEditUrl()))
+    ->middleware(['web', RequireScreenshotAdmin::class]);
+
 Route::get('/screenshot-fixtures/record-states/site-editor', static fn (): RedirectResponse => redirect()->to(RecordStateScreenshotFixture::siteEditUrl()))
     ->middleware(['web', RequireScreenshotAdmin::class]);
 
