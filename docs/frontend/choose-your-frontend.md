@@ -42,17 +42,7 @@ Scaffold a project-local child theme that extends Foundation. It holds only what
 php artisan capell:make:theme acme --name=Acme --extends=default --local
 ```
 
-The scaffold writes `capell.json`, Composer metadata, a runtime provider, a footer view that replaces the parent theme's footer, a CSS file and a package contract test in `packages/acme-theme`, as the Composer package `app/acme-theme`, then prints the commands that make it usable. Run them in this order:
-
-```bash
-composer config repositories.acme-theme path packages/acme-theme
-composer require app/acme-theme:@dev
-php artisan capell:package-cache:clear
-php artisan capell:extension-install app/acme-theme
-php artisan capell:theme:activate acme --default-site --default
-php artisan capell:frontend-tailwind-assets
-php artisan capell:theme:doctor acme --path=packages/acme-theme
-```
+The scaffold writes `capell.json`, Composer metadata, a runtime provider, a footer view that replaces the parent theme's footer, a CSS file and a package contract test in `packages/acme-theme`, as the Composer package `app/acme-theme`. Then it sets the theme up in the same run: it adds the package with Composer, installs it, makes it the live theme of the default site, builds its styles and runs `capell:theme:doctor`. If a step fails it stops and prints the commands still to do. Add `--scaffold-only` to get the files and the commands without running them.
 
 ### Write your own theme in Blade
 
@@ -100,9 +90,10 @@ Application pages are always private: they send `Cache-Control: no-store, privat
 
 ### Inertia with Vue (beta)
 
-`capell-app/inertia` and `capell-app/inertia-vue-adapter` are not on Packagist yet, so Composer cannot install them. Once a project has both packages, enable them:
+Both packages are in beta, so name the beta version when you require them:
 
 ```bash
+composer require "capell-app/inertia:^1.1@beta" "capell-app/inertia-vue-adapter:^1.1@beta"
 php artisan capell:package-cache:clear
 php artisan capell:extension-install capell-app/inertia
 php artisan capell:extension-install capell-app/inertia-vue-adapter

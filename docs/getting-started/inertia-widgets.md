@@ -65,7 +65,7 @@ Use the loading surface that matches the work being deferred:
 | Defer a visitor-triggered widget or Layout Builder fragment | Capell lazy widget and fragment endpoints.                                                   |
 | Defer widget CSS or JavaScript                              | `FrontendResourceRegistry` resource groups with `visible`, `interaction`, or `idle` loading. |
 
-For Inertia page components, prefer optional props when the data is expensive and tied to a client selection. The Bookings request flow uses optional slot props so the shell can load first and request `slots` through a partial reload.
+For Inertia page components, prefer optional props when the data is expensive and tied to a client selection. For example, a booking form can load first and request its free times through a partial reload once a date is chosen.
 
 Capell lazy widget targets still render through `/_capell/layout-widgets/{reference}` with encrypted references. Keep using that endpoint for modal, slide-over, inline reveal, and replace-region targets that should only exist after visitor interaction.
 
@@ -83,5 +83,4 @@ Inertia widget payloads must not expose:
 
 ## Related guides
 
-- [Inertia Bookings showcase](inertia-bookings-showcase.md) for a complete feature.
 - [Frontend widgets](../frontend/widgets.md), [Frontend extensions](../packages/frontend-extensions.md), and [Capell Interactions](capell-interactions.md) when combining Inertia widgets with lazy targets or runtime resources.
