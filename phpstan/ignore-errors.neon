@@ -222,11 +222,6 @@ parameters:
         # publishedDate is a Page scope called via BuilderContract in closures and on QueryBuilder
         - message: '#Call to an undefined method (Illuminate\\Database\\Eloquent\\Builder(?:<.*?>)?|Illuminate\\Contracts\\Database\\Eloquent\\Builder(?:<.*?>)?|Aimeos\\Nestedset\\QueryBuilder)::publishedDate\(\)#'
 
-        # ShieldConfig exposes a dynamic stdClass-like object; $permissions is set at runtime from config
-        - message: '#Access to an undefined property BezhanSalleh\\FilamentShield\\Support\\ShieldConfig::\$permissions#'
-          paths:
-              - ../packages/admin/src/Policies/Concerns/ResolvesShieldPermission.php
-
         # MediaContract is the Capell abstraction over Spatie's Media; the @var narrows the return type
         # to our interface. PHPStan rejects it because Spatie's concrete Media class does not implement
         # MediaContract — only our Capell\Core\Models\Media subclass does.

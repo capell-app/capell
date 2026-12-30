@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Enums;
 
-use BezhanSalleh\FilamentShield\Facades\FilamentShield;
-use BezhanSalleh\FilamentShield\Support\Utils;
 use Capell\Admin\Filament\Resources\Activities\ActivityResource;
 use Capell\Admin\Filament\Resources\BlockTemplates\BlockTemplateResource;
 use Capell\Admin\Filament\Resources\Blueprints\BlueprintResource;
@@ -19,6 +17,7 @@ use Capell\Admin\Filament\Resources\Redirects\RedirectResource;
 use Capell\Admin\Filament\Resources\Sites\SiteResource;
 use Capell\Admin\Filament\Resources\Themes\ThemeResource;
 use Capell\Admin\Filament\Resources\Users\UserResource;
+use Capell\Admin\Support\Permissions\ShieldPermissionName;
 
 enum ResourceEnum: string
 {
@@ -50,14 +49,6 @@ enum ResourceEnum: string
 
     public function permission(string $affix): string
     {
-        $shieldConfig = Utils::getConfig();
-        $model = $this->value::getModel();
-
-        return FilamentShield::defaultPermissionKeyBuilder(
-            affix: $affix,
-            separator: (string) data_get($shieldConfig, 'permissions.separator'),
-            subject: class_basename($model),
-            case: (string) data_get($shieldConfig, 'permissions.case'),
-        );
+        return ShieldPermissionName::for($affix, class_basename($this->value::getModel()));
     }
 }

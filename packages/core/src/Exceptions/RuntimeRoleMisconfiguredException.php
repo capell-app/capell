@@ -37,6 +37,15 @@ final class RuntimeRoleMisconfiguredException extends RuntimeException
         ));
     }
 
+    public static function roleMigrationNeedsAdmin(string $migration): self
+    {
+        return new self(sprintf(
+            'The migration [%s] changes what roles may do, and a server with CAPELL_RUNTIME_ROLE=public does not start the admin it needs. It has not run and is not recorded. '
+            . 'Run "CAPELL_RUNTIME_ROLE=combined php artisan capell:upgrade --force --no-interaction", or run capell:upgrade on the authoring server. The migrations before it are done and do not run again.',
+            $migration,
+        ));
+    }
+
     public static function invalidCacheStaging(string $build): self
     {
         return new self(sprintf(

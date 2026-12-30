@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Policies\Concerns;
 
-use BezhanSalleh\FilamentShield\Facades\FilamentShield;
-use BezhanSalleh\FilamentShield\Support\Utils;
+use Capell\Admin\Support\Permissions\ShieldPermissionName;
 
 /**
  * Builds Spatie permission names that match the host app's Filament Shield
@@ -31,13 +30,6 @@ trait ResolvesShieldPermission
      */
     protected static function permission(string $affix, string $subject): string
     {
-        $permissions = Utils::getConfig()->permissions;
-
-        return FilamentShield::defaultPermissionKeyBuilder(
-            affix: $affix,
-            separator: $permissions->separator,
-            subject: $subject,
-            case: $permissions->case,
-        );
+        return ShieldPermissionName::for($affix, $subject);
     }
 }

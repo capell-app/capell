@@ -7,6 +7,8 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- Permission names are the same on a server that runs only the public role. Before, an extension's migration that gives permissions to roles stopped there with "Target class [filament-shield] does not exist".
+- `migrate` stops on a server with `CAPELL_RUNTIME_ROLE=public` before three migrations that carry role permissions over and need the admin. They did nothing there and were recorded as run, so a role that could publish pages could lose that right. Run `capell:upgrade` or `migrate` in the `combined` or `authoring` role. If it ran on a public server before, see [runtime roles](docs/operations/runtime-roles.md#run-migrations-with-the-admin).
 - The media library takes Vimeo links and keeps its own copy of the picture of a YouTube or Vimeo video. For each language a video has captions (`.vtt` or `.srt`), what is said and chapters, and it has the day it was filmed.
 - Videos open in a window over the page and go on in a small player in the corner. A video from YouTube or Vimeo asks nothing of them before the visitor's yes.
 - A site can have a standard video, and another one for a language. Visitors see it where a video is missing or cannot be played, and where they said no to YouTube or Vimeo.
