@@ -115,6 +115,7 @@ use Capell\Core\Support\Security\SecurityWeaknessRegistry;
 use Capell\Core\Support\Security\SiteOwnedHosts;
 use Capell\Core\Support\Settings\SettingsSchemaRegistry;
 use Capell\Core\Support\SiteAccess\SiteAccessPolicyRegistry;
+use Capell\Core\Support\SiteSpec\SiteSpecWrites;
 use Capell\Core\Support\SlowPages\RequestMeter;
 use Capell\Core\Support\Subscriber\SubscriberRegistry;
 use Capell\Core\Support\TableName;
@@ -342,6 +343,7 @@ final class SingletonLifetimeInventory
             StoredHtmlStateCast::class => 'The text a rich text box wrote last, held in a WeakMap keyed by the form field object, so an entry goes with its form at the end of the request. A field never reads what another field wrote.',
             LivewireRouteComponentClass::class => 'Caches the class name of a compiled Livewire route component by its source path, so a process stops redeclaring the same anonymous class. An entry is reused only while the class is still declared and the source and compiled file modification times are unchanged; the name depends on that file alone, never on a request, tenant or user, so it carries no operation data and a changed file is recompiled.',
             VoltRouteComponent::class => 'Caches the class name of a Volt route component by its source path, so a process stops redeclaring the same anonymous class. An entry is reused only while the source file modification time is unchanged; the name depends on that file alone, never on a request, tenant or user, so it carries no operation data.',
+            SiteSpecWrites::class => 'A flag raised only around one apply or plan inside overChanges(), which restores the previous value in finally. It names no request, person, site or record.',
             TableName::class => 'Holds the config repository of the current container only, behind a weak reference; a different container, or a rebind of config on that container, replaces it before the next read, and every value is still read live from it, so nothing from one request answers for another.',
             PageUrlRedirectHitRecorder::class => 'The daily-table-exists flag is set only after the table is seen and a missing table is checked again on the next hit; it holds no operation data and only skips a repeated schema lookup for the process lifetime.',
             ExtensionQuarantine::class => 'The missing-table flag only suppresses repeated warnings for the process lifetime and carries no operation data.',
