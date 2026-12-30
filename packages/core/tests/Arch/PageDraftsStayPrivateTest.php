@@ -26,6 +26,8 @@ it('keeps page drafts out of everything visitors are served from', function (): 
 
     expect($uses)->toBe([
         'core/src/Actions/EditorScratchDrafts/PruneEditorScratchDraftsAction.php',
+        // Names the pages whose changes still wait, to the person who exports; nothing of a draft goes in the spec.
+        'core/src/Actions/ExportSiteSpecAction.php',
         'core/src/Actions/PageDrafts/DiscardPageDraftAction.php',
         'core/src/Actions/PageDrafts/LockPageDraftAction.php',
         'core/src/Actions/PageDrafts/PrunePageDraftsAction.php',
