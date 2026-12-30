@@ -30,7 +30,7 @@ return [
     'embedded' => [
         'force_refused' => '--panel installs into an application that is already running and never deletes data, so it cannot be combined with --force.',
         'option_refused' => ':option cannot be combined with --panel. Install Capell into the panel first, then add extensions and themes from Admin.',
-        'panel_unknown' => 'No single Filament panel provider in app/Providers/Filament matches ":panel". Panels found: :panels.',
+        'panel_unknown' => 'No single Filament panel provider in app/Providers/Filament matches ":panel". Panels found: :panels. Pass one of them with --panel.',
         'admin_email_required' => '--panel needs --admin-email with the email of an existing account. Capell never adds accounts to the host application.',
         'admin_email_unknown' => 'No account uses :email. Pass the email of an existing account with --admin-email. Capell never adds accounts to the host application.',
         'already_installed' => 'Capell is already installed into the :panel panel. Nothing was changed.',
@@ -38,7 +38,7 @@ return [
         'config_cached' => "The configuration is cached, so the install steps would not see CAPELL_PANEL_MODE=embedded and would change the host's roles. Run php artisan config:clear, then run the command again.",
         'mode_env_missing' => 'This application has no .env file. Set CAPELL_PANEL_MODE=embedded in its environment, then run the command again.',
         'mode_set' => '✓ Set CAPELL_PANEL_MODE=embedded in .env',
-        'patch_no_target' => 'The panel provider could not be found.',
+        'patch_no_target' => 'The panel provider could not be found. Check the panel that --panel names, then run the command again.',
         'patch_customised' => 'The panel already registers CapellAdminPlugin without ->embedded(), or its panel() method is not a single return $panel->... chain. Add ->plugin(CapellAdminPlugin::make()->embedded()) to it by hand, then run the command again.',
         'starter_users_refused' => '{1} Skipped :count starter account: an embedded install never adds accounts to the host application.|[2,*] Skipped :count starter accounts: an embedded install never adds accounts to the host application.',
         'intro' => 'Installing Capell into the :panel panel (:path).',

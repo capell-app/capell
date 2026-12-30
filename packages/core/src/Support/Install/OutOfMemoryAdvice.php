@@ -24,11 +24,14 @@ final class OutOfMemoryAdvice
 
     private static ?string $advice = null;
 
-    /** @param string|null $resumeCommand The command to run next, or null in a step: that repeats PHP's own words for the installer to read. */
-    public static function arm(?string $resumeCommand): void
+    /**
+     * @param  string|null  $resumeCommand  The command to run next, or null in a step: that repeats PHP's own words for the installer to read.
+     * @param  InstallHelp|null  $help  Written down now, because nothing can be put together once the memory is gone.
+     */
+    public static function arm(?string $resumeCommand, ?InstallHelp $help = null): void
     {
         $wasArmed = self::$advice !== null;
-        self::$advice = $resumeCommand === null ? '' : InstallMemory::advice($resumeCommand);
+        self::$advice = $resumeCommand === null ? '' : ltrim($help?->toText() . PHP_EOL . PHP_EOL . InstallMemory::advice($resumeCommand));
         HandleExceptions::$reservedMemory = str_repeat('x', self::RESERVED_BYTES);
 
         if ($wasArmed) {

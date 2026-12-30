@@ -125,7 +125,7 @@ This is a Core/Admin installation, not a headless CMS product and not a public c
 
 The default install asks one question: your **email**. An existing account with that address is used as it is. Otherwise install creates your account, with a generated password, and ends with a one-time sign-in link. Signing in opens **Set up your site**, where you name the site and say what it is for. Once setup is finished or skipped, signing in opens the homepage editor until someone has edited the home page.
 
-It installs the Brochure site type. Choose another with `--site-type`: Blog, Product or app site, Help centre, or Agency, multi-site. The type sets the packages, the free extensions that suit it and the theme: the free Blog theme for a blog, the free Foundation theme for the others. You can change the theme later in the admin. `--site-name` names the site without asking, for an install nobody sets up by hand.
+It installs the Brochure site type. Choose another with `--site-type`: `blog`, `product` (Product or app site), `docs` (Help centre) or `agency` (Agency, multi-site). The type sets the packages, the free extensions that suit it and the theme: the free Blog theme for a blog, the free Foundation theme for the others. You can change the theme later in the admin. `--site-name` names the site without asking, for an install nobody sets up by hand.
 
 The install starts as soon as you give the email, and prints what it is installing. Over a site that already holds data it asks first. Sample content is added only when you pass `--demo`.
 

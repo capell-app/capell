@@ -157,8 +157,8 @@ Keep this prelude in the Filament asset pipeline. Do not copy it into an applica
 
 ## Quick Start
 
-1. Install the package with `composer require capell-app/admin`.
-2. Run setup with `php artisan migrate` and `php artisan capell:admin-sync-permissions`.
+1. Install with `composer require capell-app/capell`, which brings Admin with Core.
+2. Run `php artisan capell:install` on a new application, or `php artisan capell:upgrade` on one that already has Capell.
 3. Open the Capell admin panel and verify the dashboard, Pages resource, Media resource, Settings, and Site Health page.
 
 ## Next Steps

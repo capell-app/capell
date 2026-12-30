@@ -133,7 +133,8 @@ final readonly class AccountLinkAddress
     {
         $domains = [config('capell-admin.domain')];
 
-        foreach (Filament::getPanels() as $panel) {
+        // A server that only serves public pages can run without the admin.
+        foreach (app()->bound('filament') ? Filament::getPanels() : [] as $panel) {
             $domains = [...$domains, ...array_values($panel->getDomains()), $panel->getTenantDomain()];
         }
 

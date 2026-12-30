@@ -2,8 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Capell\Admin\Support\ProblemReports;
+namespace Capell\Core\Support\ProblemReports;
 
+use Composer\InstalledVersions;
 use ReflectionClass;
 
 /**
@@ -33,6 +34,33 @@ final class PublicCode
         return preg_match('~/vendor/((?:' . self::VENDORS . ')/[a-z0-9._-]+/(?:[\w-]+/)*[\w.-]+\.php)$~', $path, $match) === 1
             ? $match[1] . ':' . (int) $line
             : null;
+    }
+
+    /** A package of Capell, or one of the makers above that is installed here. */
+    public static function isPackage(string $name): bool
+    {
+        return preg_match('~^(?:' . self::VENDORS . ')/[a-z0-9]+(?:[._-][a-z0-9]+)*$~', $name) === 1
+            && (str_starts_with($name, 'capell-app/') || InstalledVersions::isInstalled($name));
+    }
+
+    /** The version of a release, or null: a development version is named after a branch, which can be called anything. */
+    public static function version(?string $version): ?string
+    {
+        return $version !== null && preg_match('~^v?\d+(?:\.\w+)*(?:-(?:alpha|beta|rc)[.\d]*)?$~i', $version) === 1 ? $version : null;
+    }
+
+    /** Where capell-app/capell is installed it brings Core along, and only the whole has a version. */
+    public static function capellVersion(): ?string
+    {
+        foreach (['capell-app/capell', 'capell-app/core'] as $package) {
+            $version = InstalledVersions::isInstalled($package) ? self::version(InstalledVersions::getPrettyVersion($package)) : null;
+
+            if ($version !== null) {
+                return $version;
+            }
+        }
+
+        return null;
     }
 
     public static function namespacePattern(): string

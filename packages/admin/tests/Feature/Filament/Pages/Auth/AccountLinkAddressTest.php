@@ -23,6 +23,7 @@ use Filament\Auth\Notifications\NoticeOfEmailChangeRequest;
 use Filament\Auth\Notifications\ResetPassword;
 use Filament\Auth\Notifications\VerifyEmail;
 use Filament\Auth\Notifications\VerifyEmailChange;
+use Filament\Facades\Filament;
 use Filament\Panel;
 use Filament\PanelRegistry;
 use Illuminate\Database\Schema\Blueprint;
@@ -487,4 +488,12 @@ it('says in the log and in Site Health which setting to correct', function (): v
 
     config(['app.url' => 'https://install.test']);
     expect(appUrlRow()->status)->toBe('green');
+});
+
+it('writes account mails on a server without the admin', function (): void {
+    app()->offsetUnset('filament');
+    Filament::clearResolvedInstances();
+
+    expect(resolve(AccountLinkAddress::class)->trusted('https://install.test/reset?email=owner'))->toBe('https://install.test/reset?email=owner')
+        ->and(resolve(AccountLinkAddress::class)->trusted('https://elsewhere.test/reset?email=owner'))->toBe('https://install.test/reset?email=owner');
 });

@@ -6,8 +6,8 @@ namespace Capell\Admin\Actions\ProblemReports;
 
 use Capell\Admin\Data\ProblemReports\RecentErrorData;
 use Capell\Admin\Models\FailedJob;
-use Capell\Admin\Support\ProblemReports\ErrorMessageCleaner;
-use Capell\Admin\Support\ProblemReports\PublicCode;
+use Capell\Core\Support\ProblemReports\ErrorMessageCleaner;
+use Capell\Core\Support\ProblemReports\PublicCode;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Schema;
 use Lorisleiva\Actions\Concerns\AsFake;
