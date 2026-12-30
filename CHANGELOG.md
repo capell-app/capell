@@ -7,6 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- The README, the package pages and the guides name one package to start with: `capell-app/capell`. Core, Admin, Frontend and Marketplace are parts of it and installed with it.
 - The installer says at the start that Capell needs whole numbers as the keys of users, where an application uses UUID or ULID keys, and so does `capell:install --panel`, before it changes the panel or `.env`.
 - The Site screen shows **Brand colour** only for a site that has one: buttons and links take their colour from the theme. **Redirects**, **Page URLs** and **Layouts** offer a site filter only where there is a second site, and the first two a language filter only where a site has a second language, as **Pages** does.
 - Opened signed out, admin addresses lead to the sign-in of the panel. They also work where the panel has a sign-in guard of its own.

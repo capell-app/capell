@@ -101,8 +101,8 @@ Deletion and retention:
 
 ## Quick Start
 
-1. Install the package with `composer require capell-app/frontend`.
-2. Run setup with `php artisan migrate` and clear cached config/routes if the host app was already booted.
+1. Install with `composer require capell-app/capell`, which brings Frontend with Core.
+2. Run `php artisan capell:install` on a new application, or `php artisan capell:upgrade` on one that already has Capell. Clear cached config and routes if the application was already running.
 3. Open a published page and verify the Frontend settings surface in Admin.
 
 ## Next Steps

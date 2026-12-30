@@ -182,7 +182,7 @@ Commercial facts live on the Capell website so this README does not preserve sta
 [![Parameters Typed](https://img.shields.io/badge/parameters%20typed-99.2%25-2F855A?style=flat-square)](https://github.com/capell-app/capell/actions/workflows/code-quality-and-styling.yml)
 [![Dependencies Audited](https://img.shields.io/badge/dependencies-audited-885630?style=flat-square&logo=composer&logoColor=white)](https://github.com/capell-app/capell/actions/workflows/code-quality-and-styling.yml)
 
-This source monorepo contains the four foundation packages and their release-contract tests. It is not the package name installed into customer applications.
+This source monorepo contains the four foundation packages and their release-contract tests. Applications install it as `capell-app/capell`, as [Install](#install) shows.
 
 ```bash
 composer test

@@ -97,7 +97,7 @@ function rootDocsFixture(): string
 
     file_put_contents($root . '/composer.json', json_encode([
         'name' => 'capell-app/capell',
-        'description' => 'The supported, version-aligned Capell foundation aggregate for Core, Admin, Frontend and Marketplace.',
+        'description' => 'The Laravel CMS built to last: open source and built on Filament. The one package to require; it brings Core, Admin, Frontend and Marketplace.',
         'replace' => [
             'capell-app/admin' => 'self.version',
             'capell-app/core' => 'self.version',
