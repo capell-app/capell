@@ -41,6 +41,8 @@ final readonly class PagesOutOfReachSiteHealthReportExtender implements SiteAwar
         $query = SiteAccess::current()->query(Page::class)
             ->published()
             ->when($siteId !== null, static fn (Builder $pages): Builder => $pages->where('site_id', $siteId))
+            // A page type that is not meant for visitors has nothing to put right.
+            ->where(static fn (Builder $pages): Builder => $pages->whereNull('blueprint_id')->orWhereHas('blueprint', static fn (Builder $types): Builder => $types->scopes('accessible')))
             ->whereDoesntHave('pageUrls', $this->opens(...));
         $pages = $query->clone()->with(['pageUrls', 'site.siteDomains'])->orderBy('id')->limit(self::SHOWN + 1)->get();
         $this->reasons->prepare($pages);
