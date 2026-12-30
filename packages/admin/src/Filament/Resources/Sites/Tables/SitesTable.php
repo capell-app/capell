@@ -9,6 +9,7 @@ use Capell\Admin\Actions\Sites\DeleteSiteFromAdminAction;
 use Capell\Admin\Contracts\Extenders\SiteRecordActionExtender;
 use Capell\Admin\Enums\FilamentColorEnum;
 use Capell\Admin\Enums\ResourceEnum;
+use Capell\Admin\Filament\Actions\EditRelatedAction;
 use Capell\Admin\Filament\Actions\ForceDeleteBulkAction;
 use Capell\Admin\Filament\Actions\Table\ReplicateSiteAction;
 use Capell\Admin\Filament\Components\Tables\Actions\EditAction;
@@ -40,7 +41,6 @@ use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Theme;
-use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
@@ -101,7 +101,8 @@ class SitesTable implements TableConfigurator
                     ->using(fn (Site $record): bool => RestoreSiteAction::make()->restoreOrSayWhy($record)),
                 EditAction::make(),
                 ActionGroup::make([
-                    Action::make('edit-theme')
+                    EditRelatedAction::make('edit-theme')
+                        ->related(static fn (Site $record): mixed => $record->getRelationValue('theme'))
                         ->label(__('capell-admin::button.edit_theme'))
                         ->icon('heroicon-o-swatch')
                         ->authorize(fn (): bool => CapellAbility::allows(ResourceEnum::Theme->permission('update')))
@@ -111,7 +112,8 @@ class SitesTable implements TableConfigurator
                         ->modalWidth(Width::ScreenLarge)
                         ->action(fn (Site $record, array $data): mixed => $record->theme->update($data))
                         ->hidden(fn (Site $record): bool => ! $record->theme instanceof Theme || $record->theme->trashed()),
-                    Action::make('edit-blueprint')
+                    EditRelatedAction::make('edit-blueprint')
+                        ->related(static fn (Site $record): mixed => $record->getRelationValue('blueprint'))
                         ->label(__('capell-admin::button.edit_blueprint'))
                         ->icon('heroicon-o-document-duplicate')
                         ->authorize(fn (): bool => CapellAbility::allows(ResourceEnum::Blueprint->permission('update')))

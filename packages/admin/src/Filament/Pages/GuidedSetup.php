@@ -347,7 +347,7 @@ class GuidedSetup extends FilamentPage
                                 ->live(),
                             ColorPicker::make('primaryColour')
                                 ->label(__('capell-admin::setup.colour'))
-                                ->helperText(__('capell-admin::setup.colour_help'))
+                                ->helperText(fn (): string => $this->colourHelp())
                                 ->regex('/^#[0-9a-fA-F]{6}$/')
                                 // Visitors read links and see buttons in this colour, so one that fades into the page is refused.
                                 ->rule(fn (): Closure => function (string $attribute, mixed $value, Closure $fail): void {
@@ -858,6 +858,19 @@ class GuidedSetup extends FilamentPage
             'importer' => $importer,
             'links' => $this->developerLinks(),
         ]];
+    }
+
+    /** A theme keeps one main colour for all its sites, so the person hears it when another site changes too. */
+    private function colourHelp(): string
+    {
+        $help = (string) __('capell-admin::setup.colour_help');
+        $themeKey = (string) ($this->data['themeKey'] ?? '') ?: (string) $this->site()->theme?->key;
+        $shared = $themeKey !== '' && Site::query()
+            ->whereKeyNot($this->site()->getKey())
+            ->whereRelation('theme', 'key', $themeKey)
+            ->exists();
+
+        return $shared ? $help . ' ' . __('capell-admin::setup.colour_shared') : $help;
     }
 
     private function ownEmail(): ?string

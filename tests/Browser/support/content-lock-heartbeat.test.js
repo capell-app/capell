@@ -123,6 +123,7 @@ test('does not let an older heartbeat response overwrite a newer result', async 
 
     global.document = {
         forms: [],
+        querySelector: () => null,
     }
     global.window = {
         addEventListener() {},

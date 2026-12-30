@@ -124,6 +124,12 @@ class EditLayout extends EditRecord implements ValidatesDelete
         $this->impactPlanSurfaces = $preview->surfaceKeys();
     }
 
+    /** The newer version of the layout is in the form now, so what it changes is looked at again. */
+    protected function afterNewerSaveTakenIn(): void
+    {
+        $this->rememberImpactPlan();
+    }
+
     #[Override]
     protected function getActions(): array
     {

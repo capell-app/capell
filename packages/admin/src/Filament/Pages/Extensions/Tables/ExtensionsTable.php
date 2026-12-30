@@ -6,10 +6,10 @@ namespace Capell\Admin\Filament\Pages\Extensions\Tables;
 
 use Capell\Admin\Actions\BuildSettingsSchemaComponentsAction;
 use Capell\Admin\Actions\Extensions\ResolveExtensionAdminLinksAction;
-use Capell\Admin\Actions\SaveSettingsAction;
 use Capell\Admin\Contracts\Extensions\ExtensionTableDataSource;
 use Capell\Admin\Data\AdminZoneContextData;
 use Capell\Admin\Enums\AdminZone;
+use Capell\Admin\Filament\Actions\EditSettingsAction;
 use Capell\Admin\Filament\Components\Tables\Columns\IdentifierColumn;
 use Capell\Admin\Filament\Contracts\TableConfigurator;
 use Capell\Admin\Filament\Pages\Extensions\Tables\Actions\DeleteExtensionAction;
@@ -29,7 +29,6 @@ use Filament\Actions\ActionGroup;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
-use Filament\Notifications\Notification;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
@@ -157,7 +156,8 @@ class ExtensionsTable implements TableConfigurator
         return [
             InstallExtensionAction::make(),
             ActionGroup::make([
-                Action::make('manageExtension')
+                EditSettingsAction::make('manageExtension')
+                    ->settingsClass(fn (?array $record): ?string => self::managementSettingsClass($record ?? []))
                     ->label(__('capell-admin::button.manage_extension'))
                     ->icon(Heroicon::OutlinedCog6Tooth)
                     ->slideOver()
@@ -166,11 +166,9 @@ class ExtensionsTable implements TableConfigurator
                     ->modalWidth(Width::ScreenLarge)
                     ->modalHeading(fn (?array $record): string => self::managementHeading($record ?? []))
                     ->schema(fn (?array $record, Schema $schema): array => self::managementSchema($record ?? [], $schema))
-                    ->fillForm(fn (?array $record): array => self::managementFormData($record ?? []))
                     ->authorize(fn (): bool => ExtensionsPage::canManageExtensions())
-                    ->action(function (array $record, array $data): void {
-                        self::saveManagementSurface($record, $data);
-                    })
+                    ->before(static fn () => abort_unless(ExtensionsPage::canManageExtensions(), 403))
+                    ->successNotificationTitle(__('capell-admin::message.settings_saved'))
                     ->visible(fn (array $record): bool => ExtensionsPage::canManageExtensions()
                         && self::getPrimaryManagementSurface($record) !== null),
                 Action::make('openExtension')
@@ -418,43 +416,6 @@ class ExtensionsTable implements TableConfigurator
             ->flatMap(fn (string $schemaClass): array => BuildSettingsSchemaComponentsAction::run($schemaClass, $schema))
             ->values()
             ->all();
-    }
-
-    /**
-     * @param  array<string, mixed>  $record
-     * @return array<string, mixed>
-     */
-    private static function managementFormData(array $record): array
-    {
-        $settingsClass = self::managementSettingsClass($record);
-
-        if ($settingsClass === null) {
-            return [];
-        }
-
-        return resolve($settingsClass)->toArray();
-    }
-
-    /**
-     * @param  array<string, mixed>  $record
-     * @param  array<string, mixed>  $data
-     */
-    private static function saveManagementSurface(array $record, array $data): void
-    {
-        abort_unless(ExtensionsPage::canManageExtensions(), 403);
-
-        $settingsClass = self::managementSettingsClass($record);
-
-        if ($settingsClass === null) {
-            return;
-        }
-
-        SaveSettingsAction::run($settingsClass, $data);
-
-        Notification::make('extension-management-saved')
-            ->title(__('capell-admin::message.settings_saved'))
-            ->success()
-            ->send();
     }
 
     /**

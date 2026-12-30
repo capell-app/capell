@@ -23,6 +23,7 @@ use Capell\Core\Models\ContentLock;
 use Capell\Core\Models\EditorScratchDraft;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
+use Capell\Core\Models\PageUrl;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -135,6 +136,24 @@ it('keeps page saved processing ahead of redirect recording', function (): void 
 
     expect($result->redirectsRecorded)->toBe(1)
         ->and($recorder->order())->toBe(['page-saved', 'redirect-recorded']);
+});
+
+it('takes the earlier addresses of a page from its caller', function (): void {
+    $language = Language::factory()->createOne();
+    $page = Page::factory()->createOne();
+    PageUrl::factory()
+        ->page($page)
+        ->site($page->site)
+        ->language($language)
+        ->state(['url' => '/new'])
+        ->create();
+
+    SavePageAuthoringAction::run(new PageAuthoringInputData(
+        page: $page,
+        formData: ['_previous_urls' => [$language->getKey() => '/another-address']],
+    ));
+
+    expect(PageUrl::query()->where('url', '/another-address')->exists())->toBeFalse();
 });
 
 it('returns typed lock decisions without adding writes to the conflict path', function (): void {

@@ -183,8 +183,7 @@ it('hides revert actions from users without the activity log revert permission',
 });
 
 it('shows revert actions to users with the activity log revert permission', function (): void {
-    Permission::findOrCreate('activity_log.revert');
-    test()->authenticatedUser()->givePermissionTo('activity_log.revert');
+    test()->authenticatedUser()->givePermissionTo(Permission::findOrCreate('activity_log.revert'), Permission::findOrCreate('Update:Language'));
 
     $activity = activity()
         ->performedOn(Language::factory()->createOne(['name' => 'French']))
@@ -200,9 +199,25 @@ it('shows revert actions to users with the activity log revert permission', func
         ->assertActionVisible('revertActivity');
 });
 
+it('offers no revert action to somebody who may not change that record', function (): void {
+    test()->authenticatedUser()->givePermissionTo(Permission::findOrCreate('activity_log.revert'));
+
+    $activity = activity()
+        ->performedOn(Language::factory()->createOne(['name' => 'French']))
+        ->event('updated')
+        ->withProperties([
+            'old' => ['name' => 'Francais'],
+            'attributes' => ['name' => 'French'],
+        ])
+        ->log('updated language');
+
+    Livewire::test(ListActivities::class)
+        ->mountTableAction('viewActivity', $activity)
+        ->assertActionDoesNotExist('revertActivity');
+});
+
 it('reverts only selected fields from the activity modal', function (): void {
-    Permission::findOrCreate('activity_log.revert');
-    test()->authenticatedUser()->givePermissionTo('activity_log.revert');
+    test()->authenticatedUser()->givePermissionTo(Permission::findOrCreate('activity_log.revert'), Permission::findOrCreate('Update:Language'));
 
     $language = Language::factory()->createOne([
         'name' => 'French',
@@ -230,8 +245,7 @@ it('reverts only selected fields from the activity modal', function (): void {
 });
 
 it('shows skipped field summaries from modal revert notifications', function (): void {
-    Permission::findOrCreate('activity_log.revert');
-    test()->authenticatedUser()->givePermissionTo('activity_log.revert');
+    test()->authenticatedUser()->givePermissionTo(Permission::findOrCreate('activity_log.revert'), Permission::findOrCreate('Update:Language'));
 
     $language = Language::factory()->createOne(['name' => 'French']);
 

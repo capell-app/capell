@@ -22,6 +22,7 @@ use Capell\Admin\Filament\Settings\AdminSettingsSchema;
 use Capell\Admin\Filament\Settings\Schemas\DashboardSettingsSchema;
 use Capell\Admin\Filament\Settings\Schemas\ReportsSettingsSchema;
 use Capell\Admin\Settings\AdminSettings;
+use Capell\Admin\Support\Settings\SettingsSaves;
 use Capell\Core\Contracts\SettingsContract;
 use Capell\Core\Events\FrontendSurrogateKeysInvalidated;
 use Capell\Core\Models\Site;
@@ -39,6 +40,7 @@ use Filament\Support\Exceptions\Halt;
 use Filament\Support\Facades\FilamentView;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Override;
@@ -304,6 +306,19 @@ class SettingsPage extends AbstractAdminSettingsPage
         }
 
         return $data;
+    }
+
+    #[Override]
+    protected function settingsBehind(array $fields): array
+    {
+        $settingsClasses = $this->getSettingsGroupMap();
+
+        return array_values(collect($fields)
+            ->groupBy(static fn (string $field): string => Str::before($field, '.'))
+            ->flatMap(static fn (Collection $ofGroup, string $group): array => isset($settingsClasses[$group])
+                ? SettingsSaves::behind($settingsClasses[$group], $ofGroup->map(static fn (string $field): string => Str::before(Str::after($field, '.'), '.'))->all())
+                : [])
+            ->all());
     }
 
     /**

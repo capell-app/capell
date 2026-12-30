@@ -7,31 +7,22 @@ namespace Capell\Admin\Filament\Concerns;
 use Capell\Admin\Exceptions\SavedMeanwhileException;
 use Capell\Admin\Support\Livewire\FilesOfOneSave;
 use Capell\Admin\Support\Livewire\StoppedSave;
-use Capell\Admin\Support\Livewire\StoredRecord;
 use Closure;
 use Filament\Support\Components\Attributes\Unexposed;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
-use Livewire\Attributes\Locked;
 use Override;
 use Throwable;
 
 /**
  * For a form whose save touches several records: all of it is saved, or none of it. A save the database
- * stops because of someone else's is tried again; see Capell\Admin\Support\Livewire\StoppedSave.
+ * stops because of someone else's is tried again; see Capell\Admin\Support\Livewire\StoppedSave. What somebody
+ * else saved since the form was opened stays; see KeepsNewerSaves.
  *
  * It overrides Filament's method and not its property, so the panel's own setting cannot turn it off.
  */
 trait SavesAllOrNothing
 {
-    /**
-     * The last message of each kind that something was not saved. Each one has an id of its own: a closed message
-     * stays closed in the browser, so the next one with the same id could arrive without being seen.
-     *
-     * @var array<string, string>
-     */
-    #[Locked]
-    public array $notSavedMessages = [];
+    use KeepsNewerSaves;
 
     private bool $isInsideOneSave = false;
 
@@ -89,18 +80,6 @@ trait SavesAllOrNothing
         return $this->storedBeforeUndoneSave;
     }
 
-    /** A message that something was not saved takes the place of the last one of its kind. */
-    protected function rememberNotSaved(string $kind, string $id): void
-    {
-        $earlier = $this->notSavedMessages[$kind] ?? null;
-
-        if ($earlier !== null && $earlier !== $id) {
-            $this->dispatch('close-notification', id: $earlier);
-        }
-
-        $this->notSavedMessages[$kind] = $id;
-    }
-
     /** Something this form does beside its save was undone by the database, all of it, so it can be done again. */
     protected function wasUndoneByDatabase(): void
     {
@@ -156,11 +135,7 @@ trait SavesAllOrNothing
         DB::afterCommit(function (): void {
             $this->hasCommittedSave = true;
             $this->storedBefore = null;
-            // An earlier "Not saved" of this form stays until it is closed, and is not true any more.
-            if (isset($this->notSavedMessages[StoppedSave::MESSAGE])) {
-                $this->dispatch('close-notification', id: $this->notSavedMessages[StoppedSave::MESSAGE]);
-            }
-
+            $this->closeNotSaved(StoppedSave::MESSAGE);
             resolve(FilesOfOneSave::class)->finish();
         });
 
@@ -170,6 +145,8 @@ trait SavesAllOrNothing
 
             throw_if($this->stored() !== $this->storedBefore, SavedMeanwhileException::class);
         }
+
+        $this->takeInNewerSave();
     }
 
     #[Override]
@@ -178,6 +155,8 @@ trait SavesAllOrNothing
         if ($this->isInsideOneSave) {
             return;
         }
+
+        $this->lookAtOwnSave();
 
         try {
             DB::commit();
@@ -205,6 +184,7 @@ trait SavesAllOrNothing
         $this->hasUndoneSave = true;
         $this->storedBeforeUndoneSave = $this->storedBefore;
         $this->storedBefore = null;
+        $this->storedBySave = null;
 
         try {
             DB::rollBack();
@@ -224,30 +204,6 @@ trait SavesAllOrNothing
         $this->storedBefore = $this->stored();
     }
 
-    /** What the database holds of the record that is edited, or null while there is none. */
-    protected function stored(): ?string
-    {
-        $record = $this->editedRecord();
-
-        return $record instanceof Model ? StoredRecord::state($record) : null;
-    }
-
-    protected function lockStored(): void
-    {
-        $record = $this->editedRecord();
-
-        if ($record instanceof Model) {
-            StoredRecord::lock($record);
-        }
-    }
-
     /** For what the save changed outside the database. */
     protected function afterSaveUndone(): void {}
-
-    private function editedRecord(): ?Model
-    {
-        $record = data_get($this, 'record');
-
-        return $record instanceof Model && $record->exists ? $record : null;
-    }
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Filament\Components\Forms;
 
+use Capell\Admin\Filament\Actions\EditOptionAction;
 use Capell\Admin\Filament\Resources\Themes\Schemas\ThemeForm;
 use Capell\Admin\Filament\Resources\Themes\Tables\ThemesTable;
 use Capell\Core\Models\Theme;
@@ -87,7 +88,7 @@ class ThemeSelect extends CapellSelect
         )
             ->editOptionForm(fn (Schema $schema): Schema => ThemeForm::configure($schema->model($this->getSelectedRecord() ?? Theme::class)))
             ->editOptionAction(
-                fn (Action $action): Action => $action
+                fn (self $component): Action => EditOptionAction::of($component)
                     ->authorize(fn (): bool => ($theme = $this->getSelectedRecord()) instanceof Theme && Gate::allows('update', $theme))
                     ->before(fn () => Gate::authorize('update', $this->getSelectedRecord() ?? Theme::class))
                     ->modalHeading(__('capell-admin::form.theme'))

@@ -14,6 +14,7 @@ use Capell\Admin\Data\Dashboard\FirstRunTaskData;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Filament\Resources\Pages\Pages\ListPages;
+use Capell\Admin\Http\Middleware\RequireSamePersonAsPage;
 use Capell\Admin\Providers\Filament\AdminPanelProvider;
 use Capell\Admin\Support\SitePermissionScopeResolver;
 use Capell\Admin\Tests\AdminTestCase;
@@ -86,6 +87,18 @@ final class EmbeddedPanelEditingTest extends AdminTestCase
 
         $this->assertSame('Saved in the host panel', $page->translations()->sole()->title);
         $this->assertNull(resolve(PermissionRegistrar::class)->getPermissionsTeamId());
+    }
+
+    public function test_a_page_is_not_saved_for_somebody_who_signed_in_after_it_was_opened(): void
+    {
+        $page = $this->pageOn(Site::factory()->createOne());
+        $before = $page->translations()->sole()->title;
+        $this->actingAs($this->everySiteAccount(RoleTemplate::Editor));
+        $opened = $this->titled($this->editor($page), 'Typed by the first person', 'save');
+
+        $this->withHeader(RequireSamePersonAsPage::HEADER, 'the first person')->update([$opened])->assertStatus(419);
+
+        $this->assertSame($before, $page->translations()->sole()->title);
     }
 
     public function test_an_author_saves_a_page_nobody_can_see_yet_without_publishing_it(): void

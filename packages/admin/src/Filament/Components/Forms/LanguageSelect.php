@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Filament\Components\Forms;
 
 use Capell\Admin\Actions\SetupSiteLanguageAction;
+use Capell\Admin\Filament\Actions\EditOptionAction;
 use Capell\Admin\Filament\Resources\Languages\Schemas\LanguageForm;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Site;
@@ -162,7 +163,7 @@ class LanguageSelect extends CapellSelect
         })
             ->editOptionForm(fn (Schema $schema): Schema => LanguageForm::configure($schema->model($this->getSelectedRecord() ?? Language::class)))
             ->editOptionAction(
-                fn (Action $action): Action => $action
+                fn (self $component): Action => EditOptionAction::of($component)
                     ->authorize(fn (): bool => ($language = $this->getSelectedRecord()) instanceof Language && Gate::allows('update', $language))
                     ->before(fn () => Gate::authorize('update', $this->getSelectedRecord() ?? Language::class))
                     ->modalHeading(__('capell-admin::generic.language'))

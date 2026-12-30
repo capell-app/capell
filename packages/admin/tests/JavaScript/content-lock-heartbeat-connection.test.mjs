@@ -66,7 +66,8 @@ async function openEditor(factory, first = OK) {
     const server = { answer: first }
 
     globalThis.window = {
-        fetch: async () => {
+        fetch: async (url, { headers }) => {
+            server.headers = headers
             if (server.answer === 'offline')
                 throw new TypeError('Failed to fetch')
 
@@ -81,7 +82,12 @@ async function openEditor(factory, first = OK) {
         clearTimeout() {},
         addEventListener() {},
     }
-    globalThis.document = { querySelector: () => form, forms: [] }
+    const notice = { dataset: { check: '/admin/signed-in-again?person=me' } }
+    globalThis.document = {
+        querySelector: (selector) =>
+            selector === '[data-capell-signed-out]' ? notice : form,
+        forms: [],
+    }
 
     const component = Object.assign(
         factory({ heartbeatUrl: 'https://admin.test/heartbeat' }),
@@ -93,6 +99,7 @@ async function openEditor(factory, first = OK) {
     return {
         component,
         asksOnItsOwn: () => server.asking,
+        asksAs: () => server.headers['X-Capell-Person'],
         canType: () =>
             text.getAttribute('contenteditable') === 'true' && !title.disabled,
         async check(answer) {
@@ -123,6 +130,20 @@ for (const [label, factory] of [
                 editor.restore()
             }
         })
+
+    inEditor(
+        'asks in the name of the person the page was drawn for, and stays shut when that is somebody else',
+        OK,
+        async (editor) => {
+            assert.equal(editor.asksAs(), 'me')
+
+            await editor.check(SIGNED_OUT)
+            await editor.check(SIGNED_OUT)
+
+            assert.equal(editor.canType(), false)
+            assert.equal(editor.component.signedOut, true)
+        },
+    )
 
     inEditor(
         'the main text box can be typed in again once the connection is back',

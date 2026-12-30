@@ -30,6 +30,7 @@ use Filament\Resources\Pages\ListRecords;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\Width;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 use Override;
 use RuntimeException;
@@ -123,7 +124,8 @@ class CreatePageAction extends CreateAction
                 );
             })
             ->after(function (Pageable $record, self $action): void {
-                PageSavedAction::run($record, $action->getRawData());
+                // A new page had no addresses before.
+                PageSavedAction::run($record, Arr::except($action->getRawData(), '_previous_urls'));
             })
             ->using(
                 /**

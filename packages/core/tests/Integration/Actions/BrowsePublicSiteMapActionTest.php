@@ -34,6 +34,29 @@ it('lists only translated published pages with usable same-site urls', function 
         ->and($result->items()[1]['title'])->toBe('Visible page');
 });
 
+it('leaves out a page that is kept out of search', function (mixed $pageSetting, mixed $translationSetting): void {
+    $fixture = createSiteMapFixture('/home');
+    $page = Page::factory()->site($fixture['site'])->create(['visible_from' => now()->subDay(), 'meta' => ['robots' => $pageSetting]]);
+    Translation::factory()->translatable($page)->language($fixture['language'])->create(['title' => 'Thank you', 'meta' => ['robots' => $translationSetting]]);
+
+    $result = BrowsePublicSiteMapAction::run($fixture['site'], $fixture['language']);
+
+    expect(array_column($result->items(), 'title'))->toBe(['Home'])
+        ->and($result->hasMorePages())->toBeFalse();
+})->with([
+    'switched on for the page' => [['noindex' => true], null],
+    'written out' => ['noindex,nofollow', null],
+    'written as none' => ['none', null],
+    'only for this language' => [null, ['noindex']],
+]);
+
+it('keeps a page whose search setting is switched off', function (): void {
+    $fixture = createSiteMapFixture('/home');
+    $fixture['page']->update(['meta' => ['robots' => ['noindex' => false, 'nofollow' => true]]]);
+
+    expect(array_column(BrowsePublicSiteMapAction::run($fixture['site'], $fixture['language'])->items(), 'url'))->toBe(['/home']);
+});
+
 it('requires the requested language translation', function (): void {
     $fixture = createSiteMapFixture('/home');
     $otherLanguage = Language::factory()->createOne();

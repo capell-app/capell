@@ -1,3 +1,5 @@
+import { personOfPage } from '../filament/person-of-page.js'
+
 // Only for read-only actions (opening history, say): never mark a control that changes the page.
 const CONTENT_LOCK_EXEMPT_SELECTOR = '[data-capell-content-lock-exempt]'
 
@@ -19,7 +21,7 @@ const FAILED_CHECKS_BEFORE_LOCK = 2
 // The form without what is no change of the person's: empty settings the text editors fill in, the
 // open tab, and the times the page and its languages were last saved. The order of blocks and
 // files counts, the order of the settings of one block does not. The page editor compares its form in the same
-// way before it autosaves (page-editor-autosave.blade.php, EditPage::contentOf).
+// way before it autosaves (page-editor-autosave.blade.php, FormContent on the server).
 function contentOf(value, path = []) {
     if (value === null || typeof value !== 'object') return value ?? null
     if (Array.isArray(value))
@@ -315,6 +317,13 @@ export default function capellContentLockHeartbeat(config) {
             this.logoutForm.addEventListener('submit', this.logoutSubmitHandler)
         },
 
+        // Somebody else who signs in in this browser neither takes the lock nor opens the editor again.
+        personHeader() {
+            const person = personOfPage()
+
+            return person ? { 'X-Capell-Person': person } : {}
+        },
+
         heartbeat() {
             if (this.released || this.heartbeatUrl === '') {
                 return
@@ -329,6 +338,7 @@ export default function capellContentLockHeartbeat(config) {
                     headers: {
                         Accept: 'application/json',
                         'X-CSRF-TOKEN': this.csrfToken,
+                        ...this.personHeader(),
                     },
                 })
                 .then((response) => {
@@ -1285,6 +1295,8 @@ export default function capellContentLockHeartbeat(config) {
 
             const formData = new FormData()
             formData.append('_token', this.csrfToken)
+            const person = personOfPage()
+            if (person) formData.append('_capell_person', person)
 
             if (useBeacon && navigator.sendBeacon) {
                 navigator.sendBeacon(this.releaseUrl, formData)
@@ -1300,6 +1312,7 @@ export default function capellContentLockHeartbeat(config) {
                     headers: {
                         Accept: 'application/json',
                         'X-CSRF-TOKEN': this.csrfToken,
+                        ...this.personHeader(),
                     },
                     body: formData,
                 })

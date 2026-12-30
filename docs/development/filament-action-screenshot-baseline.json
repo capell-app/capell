@@ -4,6 +4,12 @@
     "uncovered": [
         {
             "repo": "current",
+            "file": "packages/admin/src/Filament/Concerns/KeepsNewerSaves.php",
+            "actions": ["Action"],
+            "reasons": ["custom action maker"]
+        },
+        {
+            "repo": "current",
             "file": "packages/admin/src/Filament/Pages/Auth/ConfirmAddress.php",
             "actions": ["Action"],
             "reasons": ["custom action maker"]

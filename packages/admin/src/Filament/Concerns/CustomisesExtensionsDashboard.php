@@ -10,10 +10,12 @@ use Capell\Admin\Filament\Components\Forms\DashboardFilamentWidgetSettings;
 use Capell\Admin\Filament\Pages\SettingsPage;
 use Capell\Admin\Filament\Settings\Schemas\DashboardSettingsSchema;
 use Capell\Admin\Settings\AdminSettings;
+use Capell\Admin\Support\Settings\SettingsSaves;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Arr;
 
 trait CustomisesExtensionsDashboard
 {
@@ -45,15 +47,9 @@ trait CustomisesExtensionsDashboard
         $normalised = NormalizeDashboardFilamentWidgetSettingsAction::run($data, DashboardEnum::Extensions);
         $settings = AdminSettings::instance();
 
-        foreach (['enabled_widgets', 'widget_order'] as $settingKey) {
-            $value = $normalised[$settingKey] ?? null;
-
-            if (is_array($value)) {
-                $settings->{$settingKey} = $value;
-            }
-        }
-
-        $settings->save();
+        SettingsSaves::chosen($settings, static fn (): mixed => $settings
+            ->fill(array_filter(Arr::only($normalised, ['enabled_widgets', 'widget_order']), is_array(...)))
+            ->save());
 
         Notification::make('extensions_dashboard_customised')
             ->status('success')

@@ -11,7 +11,6 @@ use Capell\Admin\Actions\Extensions\InstallExtensionBundleAction;
 use Capell\Admin\Actions\Extensions\PutExtensionFilesInPlaceForOwnerAction;
 use Capell\Admin\Actions\Extensions\ResolveExtensionBundlesAction;
 use Capell\Admin\Actions\ListExtensionManagementEntriesAction;
-use Capell\Admin\Actions\SaveSettingsAction;
 use Capell\Admin\Actions\SyncDashboardFilamentWidgetSettingsAction;
 use Capell\Admin\Contracts\Extenders\ExtensionsPageExtender;
 use Capell\Admin\Contracts\Extensions\ExtensionTableDataSource;
@@ -19,6 +18,7 @@ use Capell\Admin\Data\AdminZoneContextData;
 use Capell\Admin\Data\Extensions\ExtensionBundleData;
 use Capell\Admin\Enums\AdminZone;
 use Capell\Admin\Enums\NavigationGroupEnum;
+use Capell\Admin\Filament\Actions\EditSettingsAction;
 use Capell\Admin\Filament\Concerns\CustomisesExtensionsDashboard;
 use Capell\Admin\Filament\Concerns\HasCapellPageShield;
 use Capell\Admin\Filament\Concerns\InteractsWithExtensionTableData;
@@ -303,7 +303,8 @@ class ExtensionsPage extends Dashboard implements ExtensionTableDataSource, HasA
 
     public function manageExtensionAction(): Action
     {
-        return Action::make('manageExtension')
+        return EditSettingsAction::make('manageExtension')
+            ->settingsClass(fn (Action $action): ?string => $this->managementSettingsClass($action))
             ->label(__('capell-admin::button.manage_extension'))
             ->icon(Heroicon::OutlinedCog6Tooth)
             ->slideOver()
@@ -313,10 +314,8 @@ class ExtensionsPage extends Dashboard implements ExtensionTableDataSource, HasA
             ->modalCancelActionLabel(__('capell-admin::button.cancel'))
             ->modalHeading(fn (Action $action): string => $this->managementHeading($action))
             ->schema(fn (Schema $schema, Action $action): array => $this->managementSchema($schema, $action))
-            ->fillForm(fn (Action $action): array => $this->managementFormData($action))
-            ->action(function (array $data, Action $action): void {
-                $this->saveManagementSurface($data, $action);
-            });
+            ->before(static fn () => abort_unless(self::canManageExtensions(), 403))
+            ->successNotificationTitle(__('capell-admin::message.settings_saved'));
     }
 
     /**
@@ -483,41 +482,6 @@ class ExtensionsPage extends Dashboard implements ExtensionTableDataSource, HasA
             ->flatMap(fn (string $schemaClass): array => BuildSettingsSchemaComponentsAction::run($schemaClass, $schema))
             ->values()
             ->all();
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function managementFormData(Action $action): array
-    {
-        $settingsClass = $this->managementSettingsClass($action);
-
-        if ($settingsClass === null) {
-            return [];
-        }
-
-        return resolve($settingsClass)->toArray();
-    }
-
-    /**
-     * @param  array<string, mixed>  $data
-     */
-    private function saveManagementSurface(array $data, Action $action): void
-    {
-        abort_unless(self::canManageExtensions(), 403);
-
-        $settingsClass = $this->managementSettingsClass($action);
-
-        if ($settingsClass === null) {
-            return;
-        }
-
-        SaveSettingsAction::run($settingsClass, $data);
-
-        Notification::make('extension-management-saved')
-            ->title(__('capell-admin::message.settings_saved'))
-            ->success()
-            ->send();
     }
 
     /**

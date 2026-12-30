@@ -30,7 +30,8 @@ number, and `AgentSchemaV1ContractTest` pins each shape.
 
 `links.next` and `links.previous` are opaque URLs (or `null`). Follow them
 rather than building `page` or `cursor` values; a cursor that no longer opens
-restarts at the first page.
+restarts at the first page. An empty `data` list with a `next` link is not the
+end: pages kept out of search are left out, so a long list can start late.
 
 Errors use HTTP status codes: `404` for an unknown host, a disabled read API
 or an unknown taxonomy; `422` with Laravel's `{ message, errors }` body for

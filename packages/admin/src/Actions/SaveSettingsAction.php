@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Actions;
 
 use BackedEnum;
+use Capell\Admin\Support\Settings\SettingsSaves;
 use Capell\Core\Contracts\SettingsContract;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
@@ -43,8 +44,11 @@ final class SaveSettingsAction
             }
         }
 
-        $settings->fill($values);
-        $settings->save();
+        $save = static function () use ($settings, $values): void {
+            $settings->fill($values);
+            $settings->save();
+        };
+        $settings instanceof Settings ? SettingsSaves::chosen($settings, $save) : $save();
 
         return $settings;
     }

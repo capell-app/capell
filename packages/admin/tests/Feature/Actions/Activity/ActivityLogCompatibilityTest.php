@@ -38,7 +38,10 @@ it('decorates modern tracked changes and retains revert eligibility', function (
 
 it('presents and reverts modern tracked values while preserving custom properties', function (): void {
     Permission::findOrCreate(CapellPermission::RevertActivityLog->name());
-    test()->actingAs(GlobalAuditUser::fromUser(test()->createUserWithPermission(CapellPermission::RevertActivityLog->name())));
+    $user = test()->createUserWithPermission(CapellPermission::RevertActivityLog->name());
+    $user->givePermissionTo(Permission::findOrCreate('Update:Language'));
+
+    test()->actingAs(GlobalAuditUser::fromUser($user));
     $language = Language::factory()->createOne(['name' => 'After']);
     $activity = new Activity;
     $activity->mergeCasts(['attribute_changes' => 'collection']);
@@ -68,7 +71,10 @@ it('presents and reverts modern tracked values while preserving custom propertie
 
 it('rejects a modern tracked value that no longer matches the subject', function (): void {
     Permission::findOrCreate(CapellPermission::RevertActivityLog->name());
-    test()->actingAs(GlobalAuditUser::fromUser(test()->createUserWithPermission(CapellPermission::RevertActivityLog->name())));
+    $user = test()->createUserWithPermission(CapellPermission::RevertActivityLog->name());
+    $user->givePermissionTo(Permission::findOrCreate('Update:Language'));
+
+    test()->actingAs(GlobalAuditUser::fromUser($user));
     $language = Language::factory()->createOne(['name' => 'Subsequent edit']);
     $activity = new Activity;
     $activity->mergeCasts(['attribute_changes' => 'collection']);

@@ -32,6 +32,8 @@ function llmsTxtSite(): array
     $guideTranslation->update(['meta' => [...(array) $guideTranslation->meta, 'description' => 'When and how to prune.']]);
     Page::factory()->site($site)->withTranslations(data: ['title' => 'Hidden thank-you'], slug: 'thanks')->published()
         ->createOne(['parent_id' => $home->id, 'meta' => ['robots' => ['noindex']]]);
+    Page::factory()->site($site)->withTranslations(data: ['title' => 'Kept to ourselves'], slug: 'ourselves')->published()
+        ->createOne(['parent_id' => $home->id, 'meta' => ['robots' => 'none']]);
     Page::factory()->site($site)->withTranslations(data: ['title' => 'Unpublished draft'], slug: 'draft')->pending()
         ->createOne(['parent_id' => $home->id, 'meta' => null]);
 
@@ -55,6 +57,7 @@ it("serves llms.txt listing the site's public pages from free Core", function ()
         ->toContain('- [Pruning roses](' . $guideUrl . '): When and how to prune.')
         ->toContain('(' . $domainUrl . '/llms-full.txt)')
         ->not->toContain('Hidden thank-you')
+        ->not->toContain('Kept to ourselves')
         ->not->toContain('Unpublished draft');
 });
 
@@ -70,6 +73,7 @@ it("serves llms-full.txt with each public page's text", function (): void {
         ->toContain('Cut above an outward bud.')
         ->not->toContain('<strong>')
         ->not->toContain('Hidden thank-you')
+        ->not->toContain('Kept to ourselves')
         ->not->toContain('Unpublished draft');
 });
 

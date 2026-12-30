@@ -458,6 +458,26 @@ it('validates duplicate URLs when creating from the conflicting page editor', fu
     assertDatabaseMissing(Page::class, ['name' => 'Duplicate page']);
 });
 
+it('gives a page made in the create window no earlier addresses', function (): void {
+    $language = Language::factory()->createOne();
+    $site = Site::factory()->recycle($language)->hasSiteDomains()->create();
+    $page = Page::factory()->site($site)->withTranslations()->createOne();
+
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->mountAction(TestAction::make(CreatePageAction::class))
+        ->set('mountedActions.0.data.translations', [])
+        ->fillForm(['site_id' => $site->id, 'blueprint_id' => $page->blueprint_id, 'name' => 'Opening hours', 'layout_id' => $page->layout_id])
+        ->set('mountedActions.0.data.translations', $site->languages->mapWithKeys(fn (Language $language): array => [
+            (string) Str::uuid() => ['language_id' => $language->getKey(), 'title' => 'Opening hours', 'meta' => ['slug' => 'opening-hours']],
+        ])->toArray())
+        ->set('mountedActions.0.data._previous_urls', $site->languages->mapWithKeys(fn (Language $language): array => [$language->getKey() => '/another-address'])->toArray())
+        ->callMountedAction()
+        ->assertHasNoFormErrors();
+
+    assertDatabaseHas(Page::class, ['name' => 'Opening hours']);
+    assertDatabaseMissing(PageUrl::class, ['url' => '/another-address']);
+});
+
 it('keeps the edited page site when opening quick create', function (): void {
     Site::factory()->withTranslations()->create(['default' => true]);
     $selected = Site::factory()->withTranslations()->create(['default' => false]);

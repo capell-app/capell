@@ -9,6 +9,7 @@ use Capell\Admin\Data\Schemas\UserSchemaContextData;
 use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Filament\Concerns\HasConfigurableFormActionPosition;
 use Capell\Admin\Filament\Concerns\HasPrimaryHeaderAction;
+use Capell\Admin\Filament\Concerns\KeepsNewerSavesStepByStep;
 use Capell\Admin\Filament\Resources\Users\Actions\GiveRoleTemplateAction;
 use Capell\Admin\Filament\Resources\Users\Actions\GiveSiteAccessAction;
 use Capell\Admin\Filament\Resources\Users\Actions\UserAccountActions;
@@ -31,6 +32,7 @@ class EditUser extends EditRecord
     use HasConfigurableFormActionPosition;
     use HasPrimaryHeaderAction;
     use InteractsWithUserResourceBridges;
+    use KeepsNewerSavesStepByStep;
 
     /** @return class-string<UserResource> */
     #[Override]
@@ -94,6 +96,11 @@ class EditUser extends EditRecord
         }
 
         $this->afterUserSave($record);
+
+        // A saved password is not saved a second time with the next change.
+        $this->data['password'] = null;
+        $this->data['password_confirmation'] = null;
+        $this->data['current_password'] = null;
     }
 
     protected function getPositionedFormActions(): array
@@ -129,6 +136,14 @@ class EditUser extends EditRecord
             GiveSiteAccessAction::make($this->recordModel())->record($this->recordModel()),
             UserAccountActions::group()->record($this->recordModel()),
         ];
+    }
+
+    /** @return array<string, string|null> */
+    protected function storedBehindEmptyFields(): array
+    {
+        $password = $this->recordModel()->getAttributes()['password'] ?? null;
+
+        return ['password' => is_string($password) ? $password : null];
     }
 
     private function recordModel(): Model

@@ -32,9 +32,11 @@ use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Filament\Resources\Roles\RoleResource;
 use Capell\Admin\Filament\Resources\Users\UserResource;
 use Capell\Admin\Http\Controllers\RedirectToDeletedPagesController;
+use Capell\Admin\Http\Controllers\SignedInAgainController;
 use Capell\Admin\Http\Middleware\ApplyAdminHeaderSettings;
 use Capell\Admin\Http\Middleware\EnforceLockdownAdminAccess;
 use Capell\Admin\Http\Middleware\ProfileAdminRequest;
+use Capell\Admin\Http\Middleware\RequireSamePersonAsPage;
 use Capell\Admin\Http\Middleware\RequireTemporaryPasswordChange;
 use Capell\Admin\Http\Middleware\RunOnCapellScreens;
 use Capell\Admin\Http\Middleware\SetAdminLocale;
@@ -266,6 +268,8 @@ class CapellAdminPlugin implements Plugin
         $panel->authMiddleware(self::authMiddleware());
         // Persistent, so Livewire update requests from a page rendered earlier are held back too.
         $panel->authMiddleware([RequireTemporaryPasswordChange::class], isPersistent: true);
+        // What was opened by one person is never saved in the name of another.
+        $panel->authMiddleware([RequireSamePersonAsPage::class], isPersistent: true);
         // One search box finds records, settings and actions. A panel given its own provider keeps it.
         // The configured values are read as set, so a position left to Filament's default stays lazy.
         [$searchProvider, $searchPosition] = (fn (): array => [$this->globalSearchProvider, $this->globalSearchPosition])->call($panel);
@@ -663,11 +667,13 @@ class CapellAdminPlugin implements Plugin
     }
 
     /**
-     * The script that keeps an upload box from undoing newer changes, on every screen that can hold a Capell form.
+     * The script that keeps an upload box from undoing newer changes, and what is typed when the sign-in has ended, on
+     * every screen that can hold a Capell form.
      * In the head, so it is there before Livewire starts, and moving on without a reload waits for it.
      */
     private function loadFormScript(Panel $panel): void
     {
+        $panel->routes(SignedInAgainController::registerRoute(...));
         $panel->renderHook(
             name: PanelsRenderHook::HEAD_END,
             hook: function (): string {
@@ -683,6 +689,17 @@ class CapellAdminPlugin implements Plugin
 
                 return '';
             },
+        );
+
+        // What that script says when the sign-in has ended. Outside every form, so nothing draws it again.
+        $panel->renderHook(
+            name: PanelsRenderHook::BODY_END,
+            hook: fn (): ?View => FilamentFacade::auth()->check() && (! $this->embedded || CapellScreen::isCurrent())
+                ? view('capell-admin::components.signed-out-notice', [
+                    'check' => SignedInAgainController::url($panel),
+                    'signIn' => $panel->getLoginUrl(),
+                ])
+                : null,
         );
     }
 

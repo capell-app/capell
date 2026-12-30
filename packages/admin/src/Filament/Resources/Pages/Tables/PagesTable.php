@@ -16,6 +16,7 @@ use Capell\Admin\Enums\AdminZone;
 use Capell\Admin\Enums\FilamentColorEnum;
 use Capell\Admin\Enums\PageAttentionEnum;
 use Capell\Admin\Enums\ResourceEnum;
+use Capell\Admin\Filament\Actions\EditRelatedAction;
 use Capell\Admin\Filament\Actions\ForceDeleteAction;
 use Capell\Admin\Filament\Actions\ForceDeleteBulkAction;
 use Capell\Admin\Filament\Actions\Page\NewPageAction;
@@ -135,7 +136,8 @@ class PagesTable implements TableConfigurator
                         ->icon('heroicon-o-rectangle-group')
                         ->url(self::getLayoutRecordUrl(...))
                         ->hidden(fn (PageModel $record): bool => self::getLayoutRecordUrl($record) === null),
-                    Action::make('edit-blueprint')
+                    EditRelatedAction::make('edit-blueprint')
+                        ->related(static fn (PageModel $record): mixed => $record->getRelationValue('blueprint'))
                         ->authorize(fn (): bool => CapellAbility::allows(ResourceEnum::Blueprint->permission('update')))
                         ->schema(fn (Schema $schema, PageModel $record): Schema => BlueprintResource::form($schema->record($record->blueprint)))
                         ->fillForm(function (PageModel $record): array {

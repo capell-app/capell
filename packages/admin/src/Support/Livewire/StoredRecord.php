@@ -12,16 +12,17 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
 final class StoredRecord
 {
     /** What the forms save beside the record itself. */
-    private const array SAVED_WITH_IT = ['translations', 'siteDomains', 'media'];
+    private const array SAVED_WITH_IT = ['translations', 'siteDomains', 'media', 'blueprintPropertySets', 'roles', 'permissions'];
 
     /** Written by the server when it has made the smaller copies of a photo, and by nobody's save. */
     private const array WRITTEN_BY_SERVER = ['generated_conversions' => true, 'responsive_images' => true, 'updated_at' => true];
 
-    public static function state(Model $record): string
+    /** @param  list<string>  $savedWithIt  relations of its own that a package's form saves with the record */
+    public static function state(Model $record, array $savedWithIt = []): string
     {
         $rows = [self::row($record->newQueryWithoutScopes()->whereKey($record->getKey())->toBase()->first(), $record)];
 
-        foreach (self::SAVED_WITH_IT as $relation) {
+        foreach ([...self::SAVED_WITH_IT, ...$savedWithIt] as $relation) {
             if (method_exists($record, $relation)) {
                 $query = $record->{$relation}();
                 $related = $query->getRelated();
@@ -39,6 +40,30 @@ final class StoredRecord
     public static function lock(Model $record): void
     {
         $record->newQueryWithoutScopes()->whereKey($record->getKey())->toBase()->lockForUpdate()->first([$record->getKeyName()]);
+    }
+
+    /** Whether the record in hand is what the database holds, so that a form can be filled from it. */
+    public static function isNewest(Model $record): bool
+    {
+        $row = (array) $record->newQueryWithoutScopes()->whereKey($record->getKey())->toBase()->first();
+
+        return array_all($row, static fn (mixed $value, string $column): bool => $record->getRawOriginal($column) === $value);
+    }
+
+    /** The record itself or what is saved with it, whichever was saved last and says who did it. */
+    public static function latest(Model $record): Model
+    {
+        $latest = $record;
+
+        foreach (['translations', 'siteDomains'] as $relation) {
+            if (method_exists($record, $relation)) {
+                foreach ($record->{$relation}()->get() as $related) {
+                    $latest = $related->getAttribute('updated_at') > $latest->getAttribute('updated_at') ? $related : $latest;
+                }
+            }
+        }
+
+        return $latest;
     }
 
     /** @return array<string, mixed> */

@@ -43,6 +43,11 @@ it('offers a reload and nothing else when the script is older than the page', fu
         ->and(implode('', contentLockNoticeTexts($page, $notice)))->toContain(__('capell-admin::message.content_lock_outdated'));
 });
 
+it('offers to copy the text to somebody who is no longer signed in', function (): void {
+    expect(contentLockNoticeTexts(contentLockNotice(), '[x-show="heartbeatUnavailable && signedOut"] [data-capell-copy-my-text]'))
+        ->toBe([__('capell-admin::button.copy_my_text')]);
+});
+
 it('reads out that somebody else is editing the page', function (): void {
     $spoken = contentLockNoticeTexts(contentLockNotice(), '[role="alert"][x-show*="readOnly"]:not([data-capell-content-lock-outdated])');
 

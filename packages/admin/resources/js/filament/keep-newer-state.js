@@ -1,3 +1,4 @@
+import { keepWordsWhenSignedOut } from './keep-words-when-signed-out.js'
 import { waitForUploads } from './wait-for-uploads.js'
 
 // An upload box asks for its files in a request of its own, beside any other the page sends.
@@ -111,6 +112,7 @@ if (typeof window !== 'undefined' && !window.capellKeepsNewerState) {
         followUploads(window.Livewire)
         keepNewerState(window.Livewire)
         keepWordsOfNewLanguages(window.Livewire)
+        keepWordsWhenSignedOut(window.Livewire)
     }
 
     if (window.Livewire) install()
