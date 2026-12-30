@@ -7,6 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- Opened signed out, admin addresses lead to the sign-in of the panel. They also work where the panel has a sign-in guard of its own.
 - Capell works with Filament Shield 4.4 and with 4.3. The role screen counts every change as you tick, and shows beside each resource what a saved role may do there. People who are let into an admin panel with a guard of its own get the sign-in role under that guard, which Shield 4.4 asks for. The first administrator of a new installation gets it too.
 - Updating one extension writes its old and new version to the upgrade log, as **Update everything** does. Before, only the list of installs knew about it.
 - When your sign-in has ended while a form is open, **Save** keeps what you typed and says what happened. Sign in in a new tab, come back and save again. This works in every form of the admin, an extension's too. Before, the page wanted to load again, and the words were gone. A form is saved only by the person who opened it.

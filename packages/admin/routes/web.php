@@ -40,9 +40,10 @@ AdminRouteProvenance::entrypoint(static function (): void {
         ->middleware(['web', Authenticate::class, EnforceLockdownAdminAccess::class, 'signed'])
         ->name('capell.admin.export-download');
 
-    // Internal admin API routes - CSRF-protected, with site-scoped policy authorization.
+    // Internal admin API routes - CSRF-protected, with site-scoped policy authorization. Somebody signed out goes to the
+    // panel's own sign-in: a Capell application need not have a route named login.
     Route::prefix('api')
-        ->middleware(['web', 'auth', EnforceLockdownAdminAccess::class, SetSitePermissionScope::class])
+        ->middleware(['web', Authenticate::class, EnforceLockdownAdminAccess::class, SetSitePermissionScope::class])
         ->name('capell-admin.api.')
         ->group(function (): void {
             Route::get('page-tree', [PageTreeController::class, 'children'])
@@ -64,11 +65,11 @@ AdminRouteProvenance::entrypoint(static function (): void {
         });
 
     Route::post('profile/language', UpdateAuthenticatedAdminLanguageController::class)
-        ->middleware(['web', 'auth', EnforceLockdownAdminAccess::class])
+        ->middleware(['web', Authenticate::class, EnforceLockdownAdminAccess::class])
         ->name('capell-admin.profile.language.update');
 
     Route::get('avatar/{initials}.svg', AdminAvatarController::class)
-        ->middleware(['web', 'auth', EnforceLockdownAdminAccess::class])
+        ->middleware(['web', Authenticate::class, EnforceLockdownAdminAccess::class])
         ->where('initials', '[^/]+')
         ->name('capell-admin.avatar');
 
