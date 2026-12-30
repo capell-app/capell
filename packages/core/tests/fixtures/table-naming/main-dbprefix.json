@@ -4,6 +4,7 @@
             "activity_buckets_identity_unique",
             "activity_buckets_site_language_time_index",
             "activity_buckets_subject_time_index",
+            "dbp_activity_buckets_bucket_started_at_lookup",
             "primary"
         ],
         "foreign_keys": [
@@ -21,6 +22,7 @@
             "activity_source_days_day_index",
             "activity_source_days_identity_unique",
             "activity_source_days_site_day_index",
+            "dbp_activity_source_days_source_key_lookup",
             "primary"
         ],
         "foreign_keys": [
@@ -102,12 +104,17 @@
         "indexes": [
             "block_templates_enabled_index",
             "block_templates_key_unique",
+            "dbp_block_templates_name_lookup",
             "primary"
         ],
         "foreign_keys": []
     },
     "blueprint_property_sets": {
-        "indexes": ["blueprint_property_sets_pair_unique", "primary"],
+        "indexes": [
+            "blueprint_property_sets_pair_unique",
+            "dbp_blueprint_property_sets_property_set_id_lookup",
+            "primary"
+        ],
         "foreign_keys": [
             {
                 "name": null,
@@ -156,6 +163,9 @@
             "blueprints_type_default_index",
             "blueprints_type_key_unique",
             "blueprints_type_status_index",
+            "dbp_blueprints_group_lookup",
+            "dbp_blueprints_key_lookup",
+            "dbp_blueprints_name_lookup",
             "primary"
         ],
         "foreign_keys": [
@@ -192,6 +202,7 @@
     "capell_admin_notification_role_defaults": {
         "indexes": [
             "capell_admin_notification_role_defaults_unique",
+            "dbp_capell_admin_notification_role_defaults_group_key_lookup",
             "primary"
         ],
         "foreign_keys": []
@@ -309,6 +320,7 @@
         "indexes": [
             "capell_role_assignments_assignable_index",
             "capell_role_assignments_identity_unique",
+            "dbp_capell_role_assignments_site_id_lookup",
             "primary"
         ],
         "foreign_keys": [
@@ -324,6 +336,7 @@
     "capell_security_remediation_approvals": {
         "indexes": [
             "capell_security_remediation_approvals_weakness_id_unique",
+            "dbp_capell_security_remediation_approvals_superseded_at_lookup",
             "primary"
         ],
         "foreign_keys": []
@@ -331,6 +344,9 @@
     "capell_security_remediation_runs": {
         "indexes": [
             "capell_security_remediation_runs_weakness_id_index",
+            "dbp_capell_security_remediation_runs_finding_id_lookup",
+            "dbp_capell_security_remediation_runs_outcome_lookup",
+            "dbp_capell_security_remediation_runs_started_at_lookup",
             "primary"
         ],
         "foreign_keys": [
@@ -360,6 +376,7 @@
         "indexes": [
             "capell_slow_page_days_day_index",
             "capell_slow_page_days_subject_day_unique",
+            "dbp_capell_slow_page_days_reported_at_lookup",
             "primary"
         ],
         "foreign_keys": []
@@ -412,6 +429,7 @@
             "content_graph_edges_source_type_source_id_index",
             "content_graph_edges_target_type_target_id_index",
             "content_graph_edges_unique_edge",
+            "dbp_content_graph_edges_language_id_lookup",
             "primary"
         ],
         "foreign_keys": [
@@ -450,6 +468,7 @@
     },
     "deletion_batch_records": {
         "indexes": [
+            "dbp_deletion_batch_records_deletion_batch_id_lookup",
             "deletion_batch_records_model_type_model_id_index",
             "primary"
         ],
@@ -472,6 +491,8 @@
     },
     "editor_scratch_drafts": {
         "indexes": [
+            "dbp_editor_scratch_drafts_expires_at_lookup",
+            "dbp_editor_scratch_drafts_site_id_lookup",
             "editor_scratch_drafts_identity_unique",
             "editor_scratch_drafts_record_index",
             "editor_scratch_drafts_user_expiry_index",
@@ -496,6 +517,9 @@
     },
     "languages": {
         "indexes": [
+            "dbp_languages_fallback_language_id_lookup",
+            "dbp_languages_locale_lookup",
+            "dbp_languages_name_lookup",
             "languages_code_unique",
             "languages_default_index",
             "languages_default_order_name_index",
@@ -537,6 +561,8 @@
     },
     "layout_content_snapshots": {
         "indexes": [
+            "dbp_layout_content_snapshots_site_id_lookup",
+            "dbp_layout_content_snapshots_theme_id_lookup",
             "layout_content_snapshots_lookup_index",
             "layout_content_snapshots_taken_at_index",
             "primary"
@@ -574,6 +600,10 @@
     },
     "layouts": {
         "indexes": [
+            "dbp_layouts_group_lookup",
+            "dbp_layouts_name_lookup",
+            "dbp_layouts_site_id_lookup",
+            "dbp_layouts_theme_id_lookup",
             "layouts_default_index",
             "layouts_key_deleted_at_unique",
             "layouts_order_index",
@@ -620,6 +650,7 @@
     },
     "metric_collection_runs": {
         "indexes": [
+            "dbp_metric_collection_runs_owner_package_collector_key_53b97961",
             "metric_collection_runs_collector_day_idx",
             "metric_collection_runs_status_started_idx",
             "primary"
@@ -628,6 +659,8 @@
     },
     "metric_daily_rollups": {
         "indexes": [
+            "dbp_metric_daily_rollups_owner_package_collector_key_day_lookup",
+            "dbp_metric_daily_rollups_site_id_lookup",
             "metric_daily_rollups_identity_unique",
             "metric_daily_rollups_run_metric_idx",
             "metric_daily_rollups_site_day_idx",
@@ -652,6 +685,7 @@
     },
     "metric_events": {
         "indexes": [
+            "dbp_metric_events_site_id_lookup",
             "metric_events_identity_scope_idx",
             "metric_events_occurred_id_idx",
             "primary"
@@ -668,6 +702,7 @@
     },
     "model_has_permissions": {
         "indexes": [
+            "dbp_model_has_permissions_permission_id_lookup",
             "model_has_permissions_capell_global_team_unique",
             "model_has_permissions_model_id_model_type_index",
             "model_has_permissions_team_foreign_key_index"
@@ -684,6 +719,7 @@
     },
     "model_has_roles": {
         "indexes": [
+            "dbp_model_has_roles_role_id_lookup",
             "model_has_roles_capell_global_team_unique",
             "model_has_roles_model_id_model_type_index",
             "model_has_roles_team_foreign_key_index"
@@ -700,6 +736,7 @@
     },
     "page_drafts": {
         "indexes": [
+            "dbp_page_drafts_site_id_lookup",
             "page_drafts_goes_live_at_index",
             "page_drafts_record_unique",
             "primary"
@@ -737,6 +774,10 @@
     },
     "page_property_values": {
         "indexes": [
+            "dbp_page_property_values_property_definition_id_lookup",
+            "dbp_page_property_values_referenced_page_id_lookup",
+            "dbp_page_property_values_term_id_lookup",
+            "dbp_page_property_values_translation_id_lookup",
             "page_property_values_identity_unique",
             "page_property_values_media_id_index",
             "page_property_values_numeric_lookup",
@@ -806,6 +847,7 @@
     },
     "page_role_restrictions": {
         "indexes": [
+            "dbp_page_role_restrictions_role_id_lookup",
             "page_role_restrictions_restrictable_type_restrictable_id_index",
             "primary",
             "restrictable_role"
@@ -822,6 +864,7 @@
     },
     "page_term": {
         "indexes": [
+            "dbp_page_term_term_id_lookup",
             "page_term_page_position_index",
             "page_term_pair_unique",
             "primary"
@@ -845,6 +888,8 @@
     },
     "page_urls": {
         "indexes": [
+            "dbp_page_urls_created_at_lookup",
+            "dbp_page_urls_language_id_lookup",
             "page_urls_pageable_type_pageable_id_index",
             "page_urls_site_language_pageable_index",
             "page_urls_site_language_url_unique",
@@ -909,6 +954,11 @@
     },
     "pages": {
         "indexes": [
+            "dbp_pages_blueprint_id_lookup",
+            "dbp_pages_created_at_lookup",
+            "dbp_pages_layout_id_lookup",
+            "dbp_pages_name_lookup",
+            "dbp_pages_updated_at_lookup",
             "pages__lft__rgt_index",
             "pages__rgt_index",
             "pages_parent_id__lft_index",
@@ -991,7 +1041,11 @@
         "foreign_keys": []
     },
     "public_read_owed_withdrawals": {
-        "indexes": ["primary", "public_read_owed_withdrawals_unique"],
+        "indexes": [
+            "dbp_public_read_owed_withdrawals_step_created_at_lookup",
+            "primary",
+            "public_read_owed_withdrawals_unique"
+        ],
         "foreign_keys": []
     },
     "public_read_projection_watermarks": {
@@ -1034,7 +1088,10 @@
         ]
     },
     "role_has_permissions": {
-        "indexes": ["sqlite_autoindex_dbp_role_has_permissions_1"],
+        "indexes": [
+            "dbp_role_has_permissions_role_id_lookup",
+            "sqlite_autoindex_dbp_role_has_permissions_1"
+        ],
         "foreign_keys": [
             {
                 "name": null,
@@ -1070,6 +1127,7 @@
     },
     "site_domains": {
         "indexes": [
+            "dbp_site_domains_language_id_lookup",
             "primary",
             "site_domains_active_routing_identity_unique",
             "site_domains_domain_scheme_status_index",
@@ -1117,6 +1175,10 @@
     },
     "sites": {
         "indexes": [
+            "dbp_sites_blueprint_id_lookup",
+            "dbp_sites_language_id_lookup",
+            "dbp_sites_name_lookup",
+            "dbp_sites_theme_id_lookup",
             "primary",
             "sites_default_index",
             "sites_order_index",
@@ -1182,7 +1244,11 @@
         "foreign_keys": []
     },
     "taxonomies": {
-        "indexes": ["primary", "taxonomies_site_key_unique"],
+        "indexes": [
+            "dbp_taxonomies_property_set_id_lookup",
+            "primary",
+            "taxonomies_site_key_unique"
+        ],
         "foreign_keys": [
             {
                 "name": null,
@@ -1202,6 +1268,8 @@
     },
     "term_property_values": {
         "indexes": [
+            "dbp_term_property_values_referenced_page_id_lookup",
+            "dbp_term_property_values_referenced_term_id_lookup",
             "primary",
             "term_property_values_identity_unique",
             "term_property_values_media_id_index",
@@ -1241,6 +1309,7 @@
     },
     "terms": {
         "indexes": [
+            "dbp_terms_parent_id_lookup",
             "primary",
             "terms_taxonomy_parent_index",
             "terms_taxonomy_slug_unique"
@@ -1264,6 +1333,8 @@
     },
     "themes": {
         "indexes": [
+            "dbp_themes_blueprint_id_lookup",
+            "dbp_themes_name_lookup",
             "primary",
             "themes_active_key_unique",
             "themes_default_index",
