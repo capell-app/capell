@@ -100,6 +100,13 @@ public function getActivitylogOptions(): {$options}
 PHP;
     }
 
+    /** Whether everything the patch writes into the User model is downloaded. */
+    public function canLoadWhatItAdds(): bool
+    {
+        return interface_exists(self::FILAMENT_USER_INTERFACE)
+            && array_all($this->requiredTraits(), static fn (string $trait): bool => trait_exists($trait));
+    }
+
     #[Override]
     public function id(): string
     {
