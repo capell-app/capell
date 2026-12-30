@@ -8,11 +8,14 @@ use Capell\Admin\Filament\Components\Forms\BlueprintSelect as BaseBlueprintSelec
 use Capell\Admin\Filament\Contracts\HasPageResource;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
+use Capell\Core\Actions\KeepPageBuiltFromBlocksAction;
 use Capell\Core\Contracts\Pageable;
 use Capell\Core\Enums\BlueprintGroupEnum;
 use Capell\Core\Enums\BlueprintSubjectEnum;
+use Capell\Core\Enums\ContentStructure;
 use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Contracts\Blueprintable;
+use Capell\Core\Models\Page;
 use Capell\Core\Support\BlueprintSubjectRegistry;
 use Closure;
 use Filament\Actions\Action;
@@ -88,7 +91,8 @@ class BlueprintSelect extends BaseBlueprintSelect
                 ?? $actionData['meta.content_structure']
                 ?? null;
 
-            if ($contentStructure !== null && $record->blueprint?->content_structure !== $contentStructure) {
+            if ($contentStructure !== null && $record->blueprint?->content_structure !== $contentStructure
+                && ! ($record instanceof Page && $contentStructure !== ContentStructure::Blocks && KeepPageBuiltFromBlocksAction::holdsMoreThanText($record))) {
                 $livewire = $component->getLivewire();
                 if ($livewire instanceof EditPage) {
                     $livewire->pageTypeContentStructureUpdated($contentStructure);

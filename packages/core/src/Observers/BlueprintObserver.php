@@ -6,8 +6,10 @@ namespace Capell\Core\Observers;
 
 use Capell\Core\Actions\CaptureBlueprintSchemaSnapshotAction;
 use Capell\Core\Actions\GenerateUniqueKeyAction;
+use Capell\Core\Actions\KeepPageBuiltFromBlocksAction;
 use Capell\Core\Actions\ValidateStoredViewSelectorsAction;
 use Capell\Core\Enums\CacheEnum;
+use Capell\Core\Enums\ContentStructure;
 use Capell\Core\Models\Blueprint;
 use Capell\Core\Support\CapellCoreHelper;
 use Capell\Core\Support\Json\JsonEquivalence;
@@ -50,6 +52,17 @@ class BlueprintObserver
                 array_keys($blueprint->getDirty()),
             )),
         ]);
+    }
+
+    public function updated(Blueprint $blueprint): void
+    {
+        $before = $blueprint->getOriginal('meta');
+
+        if (is_array($before)
+            && ($before['content_structure'] ?? null) === ContentStructure::Blocks->value
+            && $blueprint->content_structure !== ContentStructure::Blocks) {
+            KeepPageBuiltFromBlocksAction::forPagesOf($blueprint);
+        }
     }
 
     public function saved(Blueprint $blueprint): void

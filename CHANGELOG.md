@@ -15,6 +15,7 @@ the `Update Changelog` workflow.
 - **Lists, clean-ups and links find their rows through an index.** The update adds the indexes that were missing, also for the order a list opens in, and on PostgreSQL and SQLite for links between tables. Package tests can check their own queries with `Capell\Core\Testing\Assertions\QueryPlans`.
 - Clearing deleted videos asks the library once for all their pictures. When it is stopped halfway, or storage cannot remove a picture, the next run takes the rest. The dashboard no longer reads every site to find that the first one is old.
 - The form of a blueprint shows the key as a line under the name, with a pencil to change it. Its title says which type it is, such as “Edit Site Blueprint”, and the type is chosen once, when the blueprint is made. An icon has only a link to add one until there is one.
+- A page built from blocks keeps them when it gets a page type with plain text, or its page type turns to plain text. **Edit as HTML** on the page changes it.
 - **Revert** in the activity log leaves a page alone that was saved again after the entry, and leads to **History**.
 - Applying a changed site spec to a site keeps what somebody changed or made there since, and names it. `--overwrite-edited` writes the spec over it. A site that no spec was applied to since this update keeps every field that differs until that is given once.
 - The export of a site spec names the pages whose other languages and waiting changes stay on the site.
