@@ -46,11 +46,20 @@ const forms = {
     },
 }
 
+// The sign-in page takes five tries a minute, and these tests sign in more often than that.
 async function signIn(page) {
-    await page.getByLabel(/email/i).first().fill(admin.email)
-    await page.locator('input[type="password"]').first().fill(admin.password)
-    await page.locator('button[type="submit"]').last().click()
-    await page.waitForURL((url) => !url.pathname.endsWith('/login'))
+    await expect(async () => {
+        if (!new URL(page.url()).pathname.endsWith('/login')) return
+        await page.getByLabel(/email/i).first().fill(admin.email)
+        await page
+            .locator('input[type="password"]')
+            .first()
+            .fill(admin.password)
+        await page.locator('button[type="submit"]').last().click()
+        await page.waitForURL((url) => !url.pathname.endsWith('/login'), {
+            timeout: 10_000,
+        })
+    }).toPass({ intervals: [20_000], timeout: 100_000 })
 }
 
 for (const [name, { open, within = (page) => page }] of Object.entries(forms))
@@ -58,7 +67,7 @@ for (const [name, { open, within = (page) => page }] of Object.entries(forms))
         page,
         context,
     }) => {
-        test.setTimeout(120_000)
+        test.setTimeout(300_000)
         expect(baseUrl, 'CAPELL_GOLDEN_PATH_URL must be set').toBeTruthy()
         const asked = []
         page.on('dialog', async (dialog) => {
