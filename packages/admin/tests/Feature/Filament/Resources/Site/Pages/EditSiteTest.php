@@ -312,6 +312,15 @@ it('can save with the default language marked as a required translation', functi
         ->toHaveKey('require_translations', [$language->code]);
 });
 
+it('keeps the logo in the emails of a site that never chose, when something else is saved', function (?bool $chosen, bool $isShown): void {
+    // Bug caught: a missing choice counts as on, but the form showed it as off and saved that.
+    $site = Site::factory()->withTranslations()->create(['meta' => $chosen === null ? ['phone' => '0123'] : ['mail' => ['use_site_logo' => $chosen]]]);
+
+    Livewire::test(EditSite::class, ['record' => $site->getRouteKey()])->call('save')->assertHasNoFormErrors();
+
+    expect(data_get($site->refresh()->meta, 'mail.use_site_logo', true))->toBe($isShown);
+})->with(['never chosen' => [null, true], 'off' => [false, false], 'on' => [true, true]]);
+
 it('validates edit site', function (): void {
     $site = Site::factory()->createOne();
 

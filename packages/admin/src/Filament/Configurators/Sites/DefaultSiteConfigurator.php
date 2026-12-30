@@ -373,6 +373,8 @@ class DefaultSiteConfigurator implements ConfiguratorInterface
                     ->label(__('capell-admin::form.mail_use_site_logo'))
                     ->helperText(__('capell-admin::form.mail_use_site_logo_helper'))
                     ->default(true)
+                    // A site that never chose has its logo in its emails, and saving the form is no choice.
+                    ->formatStateUsing(static fn (?Site $record = null): bool => (bool) data_get($record?->meta, 'mail.use_site_logo', true))
                     ->columnSpanFull(),
                 MediaLibraryFileUpload::make('image')
                     ->label(__('capell-admin::form.site_share_image'))
