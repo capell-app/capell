@@ -37,7 +37,6 @@ return [
     'reverted' => 'Activity log entry reverted',
     'relation_empty_heading' => 'No activity on this record yet',
     'relation_title' => 'Activity',
-    'resource_history_description' => 'Review changes recorded for this record.',
     'skipped_fields_group' => ':reason: :fields',
     'skipped_fields_summary' => "Skipped fields:\n:groups",
     'skip_reasons' => [
@@ -67,6 +66,9 @@ return [
     'source' => 'Show',
     'source_all' => 'People and system',
     'source_people' => 'People',
+    'source_everything' => 'Everything',
+    'nobody_yet' => 'Nobody has changed anything here yet.',
+    'show_older' => 'Show older',
     'tiles' => [
         'today' => 'Today',
         'mine' => 'Mine',

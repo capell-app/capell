@@ -7,6 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- **Activity is a timeline.** On a site, a layout and in the page editor's **History** it says by day what changed, who did it and when, and **Changes** opens the old and new words in place. It now includes changes to the title and words of a site, layout or page. **Everything** adds what the system did.
 - **A site's page is laid out like a page.** **Content**, **Contact** and **Brand** are tabs, and the settings of the site stand beside them. The logo stands beside the inverted one and the icon beside the favicon. **Label** is called **Short name**. **Related sites** shows once there is another site.
 - A tab that an extension adds with `SiteSchemaExtender::extendTabs()` shows on the site's page and is saved with it. The form never asked for these tabs.
 - The picture of a theme stands on one line with its name where you choose the theme.
