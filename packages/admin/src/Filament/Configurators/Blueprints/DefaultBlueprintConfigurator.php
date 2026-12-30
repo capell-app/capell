@@ -122,9 +122,9 @@ class DefaultBlueprintConfigurator implements ConfiguratorInterface
                     // Where a blueprint is made from a field, that field has already chosen.
                     Select::make('type')
                         ->label(__('capell-admin::form.type'))
-                        ->visible(fn (string $operation, ?Model $record, mixed $state): bool => NameKeyGroup::makesNew($operation, $record)
-                            && ($operation !== 'createOption' || blank($state)))
-                        ->dehydratedWhenHidden(fn (string $operation): bool => $operation === 'createOption')
+                        ->visible(fn (string $operation, ?Model $record): bool => NameKeyGroup::makesNew($operation, $record)
+                            && blank($this->context?->typeKey))
+                        ->dehydratedWhenHidden(filled($this->context?->typeKey))
                         ->required()
                         ->reactive()
                         ->afterStateUpdated(function (?string $state, Get $get, Set $set): void {

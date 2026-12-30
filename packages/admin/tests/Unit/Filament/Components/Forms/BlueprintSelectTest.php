@@ -19,6 +19,7 @@ use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Tests\Fixtures\Models\User;
+use Filament\Forms\Components\Field;
 use Filament\Schemas\Components\Icon;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
@@ -233,6 +234,14 @@ it('configures nested create and edit actions for blueprint management', functio
             'name' => 'Client type',
             'key' => 'client-type',
         ]);
+
+    // The field has already chosen the type: the form does not ask again, and still saves it.
+    $newForm = $component->getCreateOptionActionForm(Schema::make(Livewire::make())->operation('createOption'));
+    $typeField = collect($newForm instanceof Schema ? $newForm->getFlatFields(withHidden: true) : [])
+        ->first(fn (Field $field): bool => $field->getName() === 'type');
+
+    expect($typeField?->isVisible())->toBeFalse()
+        ->and($typeField?->isHiddenAndNotDehydratedWhenHidden())->toBeFalse();
 
     expect($createAction->isVisible())->toBeFalse()
         ->and($createAction->getModalHeading())->toBe('New Site Blueprint')

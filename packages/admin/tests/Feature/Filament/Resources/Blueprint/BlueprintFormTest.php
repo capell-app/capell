@@ -120,4 +120,8 @@ it('lets the type be chosen for a new blueprint, and the title follows', functio
     $page->assertMountedActionModalSee('New Blueprint');
 
     $page->fillForm(['type' => 'site'])->assertMountedActionModalSee('New Site Blueprint');
+
+    // Somebody who chose the wrong one can still choose again.
+    expect(blueprintFormOffers($page, 'type'))->toBeTrue();
+    $page->fillForm(['type' => 'page'])->assertMountedActionModalSee('New Page Blueprint');
 });

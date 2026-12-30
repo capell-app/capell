@@ -142,7 +142,10 @@ class BlueprintSelect extends SelectWithBelongsToRelation
 
                 return (int) $blueprint->getKey();
             })
-            ->createOptionForm(fn (Schema $schema): Schema => BlueprintForm::configure($schema->model(Blueprint::class)))
+            ->createOptionForm(fn (Schema $schema, self $component): Schema => BlueprintForm::configure(
+                $schema->model(Blueprint::class),
+                ConfiguratorContextData::forCreate(ConfiguratorTypeEnum::Blueprint, $component->getBlueprint()),
+            ))
             ->createOptionAction(
                 fn (Action $action): Action => $action
                     ->authorize(fn (): bool => Gate::allows('create', Blueprint::class))
