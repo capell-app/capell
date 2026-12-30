@@ -10,10 +10,10 @@ use Capell\Core\Enums\UrlTypeEnum;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
-use Capell\Core\Support\PublicRead\PublicPageReadEligibilityRegistry;
 use Capell\Core\Support\PublicRead\PublicReadCursor;
 use Capell\Core\Support\PublicRead\PublicReadPaginator;
 use Capell\Core\Support\PublicRead\PublicReadScanner;
+use Capell\Core\Support\PublicRead\RobotsDirectives;
 use Illuminate\Contracts\Database\Eloquent\Builder as BuilderContract;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\Paginator;
@@ -23,8 +23,8 @@ use Lorisleiva\Actions\Concerns\AsObject;
 /**
  * List anonymous-safe, URL-addressable pages for a site and language.
  *
- * Public-read eligibility is applied before pagination, so a restricted page
- * leaves no gap or link behind it. Only next and previous links are offered:
+ * Public-read eligibility and the page's own search setting are applied before
+ * pagination, so a page that is left out leaves no gap or link behind it. Only next and previous links are offered:
  * no total is computed, a request reads at most PublicReadScanner::MAX_SCANNED
  * addresses, and a next link carries a cursor that continues the read.
  *
@@ -36,8 +36,6 @@ final class BrowsePublicSiteMapAction
     use AsObject;
 
     private const int PER_PAGE = 50;
-
-    public function __construct(private readonly PublicPageReadEligibilityRegistry $eligibility) {}
 
     /**
      * @param  string|null  $cursorToken  a sealed cursor from a previous next link; one that does not open for this read starts again at the first page
@@ -75,13 +73,6 @@ final class BrowsePublicSiteMapAction
             ->orderBy('url')
             ->orderBy('id');
 
-        if (! $this->eligibility->filtersLists()) {
-            return $this->paginator(
-                array_values($query->with(['translation'])->offset(($page - 1) * self::PER_PAGE)->limit(self::PER_PAGE + 1)->get()->map(static fn (PageUrl $pageUrl): array => self::project($pageUrl))->all()),
-                $page,
-            );
-        }
-
         // Read in bounded batches only until this page and one more readable
         // entry are known. A cursor continues after the last address read, by
         // its (url, id) order, so a change between requests never shifts it.
@@ -91,7 +82,7 @@ final class BrowsePublicSiteMapAction
         $table = (new PageUrl)->getTable();
         $result = resolve(PublicReadScanner::class)->scan(
             fetch: static function (?array $after, int $limit) use ($query, $table): array {
-                $batch = $query->clone()->with(['translation', 'siteDomain']);
+                $batch = $query->clone()->with(['translation', 'siteDomain', 'pageable']);
 
                 if ($after !== null) {
                     $url = (string) ($after['u'] ?? '');
@@ -106,14 +97,14 @@ final class BrowsePublicSiteMapAction
 
                 return ['items' => $pageUrls, 'positions' => $positions, 'after' => $positions === [] ? $after : $positions[array_key_last($positions)], 'more' => count($pageUrls) === $limit];
             },
-            readable: static fn (array $pageUrls): array => PageUrlsArePubliclyReadableAction::run($pageUrls),
+            readable: $this->listed(...),
             size: self::PER_PAGE,
             page: $page,
             cursor: $cursor,
         );
 
         return new PublicReadPaginator(
-            items: array_map(self::project(...), $result->items),
+            items: array_map($this->project(...), $result->items),
             perPage: self::PER_PAGE,
             currentPage: $page,
             options: ['path' => Paginator::resolveCurrentPath(), 'pageName' => 'page'],
@@ -123,8 +114,24 @@ final class BrowsePublicSiteMapAction
         );
     }
 
+    /**
+     * What a visitor may open and nobody keeps out of search, as in llms.txt.
+     *
+     * @param  list<PageUrl>  $pageUrls
+     * @return list<bool>
+     */
+    private function listed(array $pageUrls): array
+    {
+        return array_map(
+            static fn (PageUrl $pageUrl, bool $readable): bool => $readable
+                && ! RobotsDirectives::keepOut(data_get($pageUrl->pageable, 'meta.robots'), $pageUrl->translation?->getMeta('robots')),
+            $pageUrls,
+            PageUrlsArePubliclyReadableAction::run($pageUrls),
+        );
+    }
+
     /** @return array{url: string, title: string} */
-    private static function project(PageUrl $pageUrl): array
+    private function project(PageUrl $pageUrl): array
     {
         return [
             'url' => $pageUrl->url,

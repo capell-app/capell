@@ -10,7 +10,7 @@ use Symfony\Component\Finder\Finder;
  * somebody has decided which of the two it is.
  */
 const PAGE_LISTS_ASK = [
-    'core/src/Actions/Agent/BrowsePublicSiteMapAction.php' => 'filtersLists()',
+    'core/src/Actions/Agent/BrowsePublicSiteMapAction.php' => 'PageUrlsArePubliclyReadableAction::run(',
     'frontend/src/Actions/ListPagesAction.php' => 'ListedPages::class',
     'frontend/src/Support/Cache/PageHydrator.php' => 'ListedPages::class',
     'frontend/src/Support/Loader/ListedPages.php' => 'filtersLists(',
