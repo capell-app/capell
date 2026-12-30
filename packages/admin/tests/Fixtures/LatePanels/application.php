@@ -18,6 +18,7 @@ use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Console\StoredCommandList;
 use Capell\Core\Support\Migration\MigrationRootRegistry;
+use Capell\Tests\Fixtures\Models\User;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\TextInput;
 use Illuminate\Console\Command;
@@ -52,6 +53,8 @@ return static function (string $site): Application {
         }
     });
     $app->booting(static function () use ($named): void {
+        // A site has people who sign in. Shield 4.4 asks their model for its guards when it starts a panel.
+        config()->set('auth.providers.users.model', User::class);
         foreach ($named['packages'] as $package) {
             CapellCore::forcePackageInstalled($package);
         }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Capell\Admin\Actions\Extensions\BuildExtensionOperationsSummaryAction;
 use Capell\Admin\Actions\Extensions\ResolveExtensionAssetPathAction;
+use Capell\Admin\Actions\Users\GrantPanelAccessAction;
 use Capell\Admin\Support\Extensions\ExtensionAssetUrl;
 use Capell\Admin\Support\Filament\FilamentPanels;
 use Capell\Core\Data\Manifest\ExtensionScreenshotData;
@@ -211,8 +212,11 @@ it('uses only the admin panel guard even when another panel is the default', fun
         Filament::setCurrentPanel($other);
     }
 
-    Role::findOrCreate('panel_user', 'web');
-    $user = $panelAccess ? $this->createUserWithRole('panel_user') : $this->createUser();
+    $user = $this->createUser();
+    if ($panelAccess) {
+        GrantPanelAccessAction::run($user);
+    }
+
     if ($adminSession) {
         $guard = $panel->auth();
         assert($guard instanceof SessionGuard);

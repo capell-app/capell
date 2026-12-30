@@ -160,6 +160,16 @@ it('previews valid shield custom permissions before they are persisted', functio
         ->assertSee('1 added, 0 removed');
 });
 
+// Bug caught: with Shield 4.4 the list was drawn alone, so the line above the form still said that nothing changes.
+it('counts what "Select all" above one list adds', function (): void {
+    $role = Role::findOrCreate('content_manager', 'web');
+
+    Livewire::test(EditRole::class, ['record' => $role->getKey()])
+        ->assertSee(__('capell-admin::generic.role_permissions_no_changes'))
+        ->callFormComponentAction('pages_tab', 'selectAll')
+        ->assertDontSee(__('capell-admin::generic.role_permissions_no_changes'));
+});
+
 it('previews permissions added by the select all toggle', function (): void {
     $role = Role::findOrCreate('content_manager', 'web');
 

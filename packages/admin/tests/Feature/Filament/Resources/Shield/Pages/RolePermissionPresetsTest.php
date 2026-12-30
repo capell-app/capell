@@ -193,6 +193,24 @@ it('shows the preset a saved role matches, and Custom once a single tick changes
         ->assertSet($presetPath, count($viewNames) > 1 ? ResourcePermissionPreset::Custom->value : ResourcePermissionPreset::View->value);
 });
 
+// Bug caught: a role with rights on two resources read Custom beside every resource, also where it holds nothing.
+it('shows beside each resource what a saved role may do there', function (): void {
+    $role = Role::findOrCreate('content_manager', 'web');
+    $entities = array_merge(...array_map(static fn (array $group): array => $group['entities'], RolePermissionAreas::grouped()));
+    [$viewed, $full, $untouched] = array_slice($entities, 0, 3);
+
+    foreach ([...ResourcePermissionPreset::View->permissionNames($viewed['permissions']), ...ResourcePermissionPreset::Full->permissionNames($full['permissions'])] as $name) {
+        $role->givePermissionTo(Permission::findOrCreate($name, 'web'));
+    }
+
+    $field = static fn (array $entity): string => 'data.' . RolePermissionAreas::presetField($entity['resourceFqcn']);
+
+    Livewire::test(EditRole::class, ['record' => $role->getKey()])
+        ->assertSet($field($viewed), ResourcePermissionPreset::View->value)
+        ->assertSet($field($full), ResourcePermissionPreset::Full->value)
+        ->assertSet($field($untouched), ResourcePermissionPreset::None->value);
+});
+
 it('moves every resource to Full when select all is turned on', function (): void {
     $role = Role::findOrCreate('content_manager', 'web');
     $entity = firstRoleEditorEntity();
