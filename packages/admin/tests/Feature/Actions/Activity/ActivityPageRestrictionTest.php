@@ -59,6 +59,8 @@ function siteActivityActor(Site $site, bool $withRestrictedRole, bool $canViewPa
         ResourceEnum::Activity->permission('view_any'),
         ResourceEnum::Activity->permission('view'),
         CapellPermission::RevertActivityLog->name(),
+        // The pages here are live, and an undone change reaches visitors at once.
+        CapellPermission::PublishPage->name(),
         'Update:Page',
         ...($canViewPages ? ['View:Page', 'ViewAny:Page'] : []),
     ] as $permission) {

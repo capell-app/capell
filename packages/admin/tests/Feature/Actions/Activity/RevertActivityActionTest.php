@@ -37,6 +37,27 @@ it('restores fillable attributes from the old activity values', function (): voi
         ->and($language->refresh()->name)->toBe('Francais');
 });
 
+it('undoes a change only for somebody who may change that record', function (): void {
+    test()->actingAs(createActivityLogPermittedUser(CapellPermission::RevertActivityLog, maySaveLanguages: false));
+
+    $language = Language::factory()->createOne(['name' => 'French']);
+
+    $activity = loggedActivity(activity()
+        ->performedOn($language)
+        ->event('updated')
+        ->withProperties([
+            'old' => ['name' => 'Francais'],
+            'attributes' => ['name' => 'French'],
+        ])
+        ->log('updated language'));
+
+    $result = RevertActivityAction::run($activity);
+
+    expect($result->successful)->toBeFalse()
+        ->and($result->messageKey)->toBe('capell-admin::activity.revert_unauthorized')
+        ->and($language->refresh()->name)->toBe('French');
+});
+
 it('only restores selected old activity values', function (): void {
     test()->actingAs(createActivityLogPermittedUser(CapellPermission::RevertActivityLog));
 
@@ -250,11 +271,15 @@ it('deletes activity log entries for permitted actors', function (): void {
         ->and($properties['deleted_activity_subject_type'])->toBe($activity->subject_type);
 });
 
-function createActivityLogPermittedUser(CapellPermission $permission, bool $globalAudit = true): object
+function createActivityLogPermittedUser(CapellPermission $permission, bool $globalAudit = true, bool $maySaveLanguages = true): object
 {
     Permission::findOrCreate($permission->name());
 
     $user = test()->createUserWithPermission($permission->name());
+
+    if ($maySaveLanguages) {
+        $user->givePermissionTo(Permission::findOrCreate('Update:Language'));
+    }
 
     if ($globalAudit) {
         return GlobalAuditUser::fromUser($user);

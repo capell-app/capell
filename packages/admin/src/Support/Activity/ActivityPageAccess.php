@@ -12,6 +12,7 @@ use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\PageWorkflowState;
 use Capell\Core\Models\Translation;
 use Capell\Core\Support\Permissions\SiteAccess;
+use Capell\Core\Support\Publishing\PageReviewGuard;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -103,17 +104,24 @@ final class ActivityPageAccess
         return $actor instanceof Authenticatable && Gate::forUser($actor)->allows('view', $page);
     }
 
-    /** Reverting rewrites the page, so the page policy's update decision applies. */
+    /**
+     * Reverting changes the record, so whoever does it needs the right to change that record.
+     * For a page, and for what belongs to one, the page policy decides. An old value put
+     * back on a page visitors see reaches them at once, so it also needs the publish ability when
+     * changes to that page go to review, as restoring a version of the page does.
+     */
     public function canUpdate(Activity $activity, ?Authenticatable $actor = null): bool
     {
         $actor ??= auth()->user();
         $page = $this->governingPage($activity);
 
         if (! $page instanceof Page) {
-            return true;
+            return $this->canUpdateSubject($activity, $actor);
         }
 
-        return $actor instanceof Authenticatable && Gate::forUser($actor)->allows('update', $page);
+        return $actor instanceof Authenticatable
+            && Gate::forUser($actor)->allows('update', $page)
+            && ! PageReviewGuard::refusesPublicationChange($actor, $page);
     }
 
     /**
@@ -140,6 +148,25 @@ final class ActivityPageAccess
         $page->loadMissing(['blueprint.roleRestrictions', 'site']);
 
         return $page;
+    }
+
+    /**
+     * The words of a record, such as a site's name, belong to that record. A kind of record
+     * without a policy has no such right to ask for.
+     */
+    private function canUpdateSubject(Activity $activity, ?Authenticatable $actor): bool
+    {
+        $subject = $activity->subject;
+
+        if ($subject instanceof Translation) {
+            $subject = $subject->translatable ?? $subject;
+        }
+
+        if (! $subject instanceof Model || Gate::getPolicyFor($subject) === null) {
+            return true;
+        }
+
+        return $actor instanceof Authenticatable && Gate::forUser($actor)->allows('update', $subject);
     }
 
     private function pageByUuid(string $uuid): ?Page
