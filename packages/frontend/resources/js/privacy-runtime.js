@@ -173,6 +173,15 @@
         open: () => {},
     })
 
+    // Capell's video player asks this, so it offers no choices panel where there is none.
+    Object.defineProperty(
+        window,
+        Symbol.for('capell.privacy-runtime.default'),
+        {
+            value: true,
+        },
+    )
+
     // No choices panel to open, so the notice explains the wait without a button.
     const syncFrames = framePlaceholders(window.CapellPrivacy, false)
 

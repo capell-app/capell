@@ -4,7 +4,19 @@
     "uncovered": [
         {
             "repo": "current",
+            "file": "packages/admin/src/Filament/Pages/Auth/ConfirmAddress.php",
+            "actions": ["Action"],
+            "reasons": ["custom action maker"]
+        },
+        {
+            "repo": "current",
             "file": "packages/admin/src/Filament/Pages/PeoplePage.php",
+            "actions": ["Action"],
+            "reasons": ["custom action maker"]
+        },
+        {
+            "repo": "current",
+            "file": "packages/admin/src/Filament/Pages/NotificationSettingsPage.php",
             "actions": ["Action"],
             "reasons": ["custom action maker"]
         },

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Core\Support\Media;
 
+use Capell\Core\Data\Media\VideoWordsData;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Media;
 use Capell\Core\Models\Translation;
@@ -21,6 +22,14 @@ final class LocalizedMediaMetadataResolver
             title: $translation?->title,
             meta: is_array($translation?->meta) ? $translation->meta : null,
         );
+    }
+
+    /** The words of a video in exactly this language, so a page can say which language it falls back to. */
+    public function videoWords(Media $media, int|string|Language|null $language = null): ?VideoWordsData
+    {
+        $translation = $this->translationFor($media, $language);
+
+        return $translation instanceof Translation ? VideoWordsData::fromTranslation($translation->title, $translation->meta) : null;
     }
 
     private function translationFor(Media $media, int|string|Language|null $language): ?Translation

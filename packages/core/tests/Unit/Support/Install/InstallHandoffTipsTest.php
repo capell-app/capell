@@ -405,3 +405,26 @@ it('ends with the command for the worker where jobs wait for one', function (str
     'a new Laravel application' => ['database', true],
     'jobs that run in the request' => ['sync', false],
 ]);
+
+it('does not promise a Capell home page at an address that keeps answering with another page', function (array $packages, bool $frontend): void {
+    $tips = (new InstallHandoffTips)->build(
+        inputData: installTipsInput(),
+        selectedPackages: $packages,
+        completed: true,
+        needsFrontendBuild: false,
+        adminUrl: 'https://example.test/admin',
+        adminEmail: null,
+        publicUrl: 'https://example.test/',
+        firstPageStatus: 'editable',
+        applicationHomeRoute: 'routes/web.php line 12',
+    );
+    $detail = implode(' ', array_column($tips, 'detail'));
+
+    // Taking the route out helps only where Frontend can show Capell's page instead.
+    expect($detail)->toContain('routes/web.php line 12')->not->toContain('is published at')
+        ->and(str_contains($detail, 'Take that route out'))->toBe($frontend)
+        ->and(str_contains($detail, 'capell-app/frontend'))->toBe(! $frontend);
+})->with([
+    'with Frontend' => [['capell-app/admin', 'capell-app/frontend'], true],
+    'without Frontend' => [['capell-app/admin'], false],
+]);

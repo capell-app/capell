@@ -2,7 +2,7 @@
 
 {{ displayName }} is a Capell package scaffolded with the `full` profile.
 
-It demonstrates provider buckets, a package-owned console command, settings registration, a working Layout Builder content widget with typed input and render Data objects, package-owned widget assets, and focused package tests.
+It demonstrates provider buckets, a package-owned console command, settings registration, a working Layout Builder content block with typed input and render Data objects, package-owned widget assets, and focused package tests.
 
 ## Local installation
 
@@ -43,10 +43,26 @@ before enablement.
 The lifecycle command runs the declared settings migration and enables the
 package. Restart long-running workers after changing providers. In Extensions,
 open this package's settings, save `public_label`, close the form and reopen it to
-check persistence. Add the example widget to a published page and check the
+check persistence. Add the example block to a published page and check the
 anonymous response for escaped content and absence of authoring state. An
 installed theme or frontend runtime may also need selecting for the site;
 installation alone does not select it.
+
+## Where the example appears
+
+The example is a content block: part of a page's own text. In the page form,
+choose **Edit with blocks** on the content, then **Add content block**.
+
+**Add a widget** in the visual editor does not list it. That list holds widgets
+saved on the site, each with content of its own that several layouts can share,
+and this package saves none. To offer the example there too:
+
+1. Make a widget in the **Widgets** list, or have your install step save one.
+2. Give it a component that your package registers. That component gets the saved
+   widget, not the typed input of this block, so it needs a view of its own.
+
+See [Layout Builder](https://docs.capell.app/packages/layout-builder) for both
+kinds.
 
 ## Verification
 

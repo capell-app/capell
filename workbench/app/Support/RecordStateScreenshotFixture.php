@@ -8,6 +8,7 @@ use Capell\Admin\Filament\Resources\Layouts\LayoutResource;
 use Capell\Admin\Filament\Resources\Media\MediaResource;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Filament\Resources\Sites\SiteResource;
+use Capell\Core\Data\Media\ExternalVideoData;
 use Capell\Core\Models\AssetAttachment;
 use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Layout;
@@ -15,6 +16,7 @@ use Capell\Core\Models\Media;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
+use Capell\Core\Support\Media\ExternalVideoUrl;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -31,6 +33,8 @@ final class RecordStateScreenshotFixture
     private const string PageSlug = 'scheduled-no-active-url';
 
     private const string MediaUuid = 'c6de44d7-a8d4-4c5d-9e24-7c6492811d48';
+
+    private const string VideoUuid = '0b6f7f0e-1f5e-4a86-9a2b-6f1f3f0a7c11';
 
     private const string SiteName = 'Documentation site';
 
@@ -149,6 +153,30 @@ final class RecordStateScreenshotFixture
         throw_unless($media instanceof Media, ModelNotFoundException::class, 'The record-state screenshot fixture has not been initialized.');
 
         return MediaResource::getUrl('edit', ['record' => $media]);
+    }
+
+    /** Made when it is asked for, so the media list of the other captures stays as it is. */
+    public static function videoEditUrl(): string
+    {
+        $video = Media::query()->firstOrNew(['uuid' => self::VideoUuid]);
+        $video->fill([
+            'name' => 'How we bake a sourdough',
+            'model_type' => (new Site)->getMorphClass(),
+            'model_id' => self::site()->getKey(),
+            'disk' => 'public',
+            'file_name' => 'sourdough.mp4',
+            'size' => 0,
+            'manipulations' => [],
+            'generated_conversions' => [],
+            'responsive_images' => [],
+        ]);
+        $link = ExternalVideoUrl::parse('https://films.capell.example/sourdough.mp4');
+
+        throw_unless($link instanceof ExternalVideoData, ModelNotFoundException::class, 'The screenshot video link was not accepted.');
+
+        $video->setExternalVideo($link)->save();
+
+        return MediaResource::getUrl('edit', ['record' => $video]);
     }
 
     public static function page(): Page

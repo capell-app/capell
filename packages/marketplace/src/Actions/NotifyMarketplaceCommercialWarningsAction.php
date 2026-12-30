@@ -6,6 +6,7 @@ namespace Capell\Marketplace\Actions;
 
 use Capell\Admin\Actions\Notifications\ResolveAdminNotificationRecipientsAction;
 use Capell\Admin\Enums\AdminNotificationGroupEnum;
+use Capell\Admin\Enums\NotificationChannelEnum;
 use Capell\Core\Support\Dates\DisplayDate;
 use Capell\Marketplace\Data\MarketplaceCommercialWarningData;
 use Capell\Marketplace\Filament\Pages\MarketplacePurchasesPage;
@@ -32,7 +33,7 @@ final class NotifyMarketplaceCommercialWarningsAction
             return;
         }
 
-        $recipients = ResolveAdminNotificationRecipientsAction::run(AdminNotificationGroupEnum::PackageOperations)
+        $recipients = ResolveAdminNotificationRecipientsAction::run(AdminNotificationGroupEnum::PackageOperations, NotificationChannelEnum::Capell)
             ->filter(fn (Model $recipient): bool => $recipient instanceof Authenticatable);
 
         foreach (BuildMarketplaceCommercialWarningsAction::run($commercial) as $warning) {

@@ -14,6 +14,7 @@ return [
     'custom_css' => 'Eigenes CSS',
     'main_class' => 'HTML-Klasse des Hauptbereichs',
     'meta_tags' => 'Meta-Tags',
+    'page_address_format' => 'Verwenden Sie Buchstaben, Zahlen, Bindestriche, Punkte und Schrägstriche, ohne Leerzeichen.',
     'preview_image' => 'Vorschaubild',
     'rounded_images' => 'Bilder mit runden Ecken',
     'theme_studio_card_density_comfortable' => 'Bequem',

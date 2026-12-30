@@ -9,6 +9,7 @@ use Capell\Admin\Data\MediaReplacementResultData;
 use Capell\Core\Exceptions\UploadContentRefusedException;
 use Capell\Core\Models\Media as CapellMedia;
 use Capell\Core\Support\Media\UploadContentPolicy;
+use Capell\Core\Support\Media\VideoFileLength;
 use Capell\Core\Support\Publishing\MediaReviewGuard;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Support\Facades\File as LocalFiles;
@@ -95,6 +96,10 @@ class ReplaceMediaFileAction
                     $staged->setCustomProperty('width', $dimensions[0]);
                     $staged->setCustomProperty('height', $dimensions[1]);
                 }
+            }
+
+            if ($staged instanceof CapellMedia && $staged->isVideo()) {
+                $staged->setVideoLength(VideoFileLength::read($absoluteFilePath));
             }
 
             throw_unless($staged->saveQuietly(), RuntimeException::class, __('capell-admin::media.replacement_metadata_failed'));

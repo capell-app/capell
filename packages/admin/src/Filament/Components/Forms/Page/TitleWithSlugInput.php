@@ -259,7 +259,9 @@ class TitleWithSlugInput
                             self::completeAddress($schema, $get, $set, $record);
                         }
                     },
-                    slugRuleRegex: '/^[a-z0-9\-\_]|\/*$/',
+                    // What an address is made of: letters, numbers, hyphens, dots, slashes and `*`.
+                    slugRuleRegex: '~^[^\s<>"\'`\\\\?#]+$~u',
+                    slugRuleMessage: (string) __('capell-admin::form.page_address_format'),
                     urlVisitLinkVisible: fn (?Translation $record, LivewireComponent $livewire): bool => self::visitorsCanOpen($record, $livewire),
                     // urlVisitLinkIcon: 'heroicon-o-eye'
                     required: fn (Component $component): bool => TranslationsRepeater::requiresTitleFor($component),

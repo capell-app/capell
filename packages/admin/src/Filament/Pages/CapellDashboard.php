@@ -40,6 +40,7 @@ use Capell\Admin\Filament\Widgets\Dashboard\DashboardScheduledPublishingTable;
 use Capell\Admin\Filament\Widgets\Dashboard\DashboardTopPagesTable;
 use Capell\Admin\Filament\Widgets\Dashboard\DashboardTrafficChart;
 use Capell\Admin\Filament\Widgets\Dashboard\FirstRunChecklistFilamentWidget;
+use Capell\Admin\Filament\Widgets\Dashboard\HowItWentFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\ListPagesFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\NeedsAttentionFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\RecentActivityFilamentWidget;
@@ -132,6 +133,12 @@ class CapellDashboard extends Dashboard
         DashboardAlertsFilamentWidget::class,
         DashboardKpisFilamentWidget::class,
         UrgentSummaryWidget::class,
+    ];
+
+    /** Cards with a place of their own that come and go by themselves, so no personal layout holds them. */
+    private const array PLACED_BY_THE_DASHBOARD = [
+        FirstRunChecklistFilamentWidget::class,
+        HowItWentFilamentWidget::class,
     ];
 
     /** The groups the Edit dashboard slide-over lists widgets under, in order. */
@@ -592,11 +599,15 @@ class CapellDashboard extends Dashboard
             ...array_values(array_filter($ordered, fn (string|WidgetConfiguration $widget): bool => in_array($this->normalizeWidgetClass($widget), $setup, true))),
         ]);
 
+        // Asked once after the first publish, below the person's own work.
+        $howItWent = $this->isHomeDashboard() ? $this->getWidgetsSchemaComponents([HowItWentFilamentWidget::class]) : [];
+
         return $schema->components([
             ...($checklist === [] ? [] : [Grid::make(1)->schema($checklist)->columnSpanFull()]),
             ...$this->statusComponents(),
             ...$this->filtersContent(),
             ...($work === [] ? [$this->nothingWaitingSection()] : $this->workListRows($work)),
+            ...($howItWent === [] ? [] : [Grid::make(1)->schema($howItWent)->columnSpanFull()]),
             ...($other === [] ? [] : [Grid::make($this->getColumns())->schema($this->getWidgetsSchemaComponents($other))->columnSpanFull()]),
             ...($audience === [] && (! $readsSite || ! $this->workFirstShowsPerformance()) ? [] : [
                 Section::make(__('capell-admin::dashboard.audience_heading'))
@@ -788,8 +799,7 @@ class CapellDashboard extends Dashboard
             $ordered = array_column($indexed, 'widget');
         }
 
-        // The checklist always leads during first run, so it never also sits in the personal layout.
-        return array_values(array_filter($ordered, fn (string|WidgetConfiguration $widget): bool => $this->normalizeWidgetClass($widget) !== FirstRunChecklistFilamentWidget::class));
+        return array_values(array_filter($ordered, fn (string|WidgetConfiguration $widget): bool => ! in_array($this->normalizeWidgetClass($widget), self::PLACED_BY_THE_DASHBOARD, true)));
     }
 
     private function editWorkFirstLayoutAction(): Action
@@ -998,7 +1008,7 @@ class CapellDashboard extends Dashboard
 
         $keys = array_values(array_map(
             $this->normalizeWidgetClass(...),
-            array_filter($this->getWidgets(), fn (string|WidgetConfiguration $widget): bool => $this->normalizeWidgetClass($widget) !== FirstRunChecklistFilamentWidget::class && $this->normalizeWidgetClass($widget)::canView()),
+            array_filter($this->getWidgets(), fn (string|WidgetConfiguration $widget): bool => ! in_array($this->normalizeWidgetClass($widget), self::PLACED_BY_THE_DASHBOARD, true) && $this->normalizeWidgetClass($widget)::canView()),
         ));
         $saved = $this->savedDashboardLayout();
 

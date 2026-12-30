@@ -6,11 +6,13 @@ namespace Capell\Admin\Filament\Pages;
 
 use BackedEnum;
 use Capell\Admin\Actions\Diagnostics\BuildSiteHealthReportAction;
+use Capell\Admin\Actions\SlowPages\DescribeSlowPageAction;
 use Capell\Admin\Contracts\Diagnostics\SiteHealthWidget;
 use Capell\Admin\Contracts\Diagnostics\SiteHealthWidgetWithParameters;
 use Capell\Admin\Data\Diagnostics\DiagnosticCheckData;
 use Capell\Admin\Data\Diagnostics\DiagnosticSectionData;
 use Capell\Admin\Data\Diagnostics\SiteHealthReportData;
+use Capell\Admin\Data\Diagnostics\SlowPageRowData;
 use Capell\Admin\Data\Reports\ReportDefinitionData;
 use Capell\Admin\Data\Reports\ReportFindingData;
 use Capell\Admin\Data\Reports\ReportMetricData;
@@ -20,19 +22,27 @@ use Capell\Admin\Enums\Reports\ReportFindingSeverity;
 use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Filament\Concerns\HasCapellPageShield;
 use Capell\Admin\Support\Permissions\CapellAbility;
+use Capell\Core\Actions\SlowPages\ListSlowPagesAction;
+use Capell\Core\Actions\SlowPages\MendSlowPageAction;
+use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Enums\Security\SecurityFindingStatus;
 use Capell\Core\Models\SecurityWeaknessFinding;
 use Capell\Core\Models\Site;
+use Capell\Core\Support\Permissions\DeveloperTools;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Filament\Facades\Filament;
+use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Str;
 use Override;
 
 final class SiteHealthPage extends Page
 {
     use HasCapellPageShield;
+
+    private const int SLOW_PAGES_SHOWN = 20;
 
     public int|string|null $selectedSiteId = null;
 
@@ -113,7 +123,7 @@ final class SiteHealthPage extends Page
                     title: $check->label,
                     description: $check->detail,
                     recordLabel: $section->label,
-                    actionLabel: $check->fixUrl !== null ? (string) __('capell-admin::list_kit.fix_it') : null,
+                    actionLabel: $check->fixUrl !== null ? $check->fixLabel ?? (string) __('capell-admin::list_kit.fix_it') : null,
                     url: $check->fixUrl,
                     remediation: $check->remediation,
                     evidence: $check->path !== null ? ['path' => $check->path] : [],
@@ -151,6 +161,46 @@ final class SiteHealthPage extends Page
     public function reports(): array
     {
         return CapellAdmin::getReportsForHome(ReportHomeEnum::Health);
+    }
+
+    /**
+     * The slow pages of the chosen site and the screens of the admin, worst first.
+     *
+     * @return list<SlowPageRowData>
+     */
+    public function slowPages(): array
+    {
+        return array_map(
+            DescribeSlowPageAction::run(...),
+            resolve(ListSlowPagesAction::class)->forSite($this->normalisedSelectedSiteId(), self::SLOW_PAGES_SHOWN),
+        );
+    }
+
+    public function slowPageCount(): int
+    {
+        return resolve(ListSlowPagesAction::class)->countForSite($this->normalisedSelectedSiteId());
+    }
+
+    public function showsSlowPageDetails(): bool
+    {
+        return DeveloperTools::shownTo(Filament::auth()->user());
+    }
+
+    /** What belongs to no single site is settled by an administrator of every site. */
+    public function maySettleSharedSlowPages(): bool
+    {
+        $user = Filament::auth()->user();
+
+        return $user !== null && resolve(UserAccess::class)->isGlobalAdministrator($user);
+    }
+
+    public function mendSlowPage(string $key, string $title): void
+    {
+        if (resolve(MendSlowPageAction::class)->handle($key, $this->normalisedSelectedSiteId(), $this->maySettleSharedSlowPages())) {
+            Notification::make()->success()->title(__('capell-admin::slow_pages.marked_fixed', ['page' => Str::limit($title, 100)]))->send();
+        }
+
+        $this->reportCache = null;
     }
 
     /**

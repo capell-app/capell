@@ -7,11 +7,13 @@ namespace Capell\Admin\Support\Diagnostics;
 use Capell\Admin\Contracts\Diagnostics\SiteHealthReportExtender;
 use Capell\Admin\Data\Diagnostics\DiagnosticCheckData;
 use Capell\Admin\Data\Diagnostics\DiagnosticSectionData;
+use Capell\Admin\Support\Media\LibraryUploadRule;
 use Capell\Core\Actions\HostMonitor\BuildDeferrableTasksStatusAction;
 use Capell\Core\Actions\HostMonitor\BuildServerSettingsRecommendationsAction;
 use Capell\Core\Contracts\Health\ServerSettingsReader;
 use Capell\Core\Data\Diagnostics\ServerSettingRecommendationData;
 use Capell\Core\Enums\Diagnostics\ServerSettingFlag;
+use Illuminate\Support\Number;
 use Override;
 use Throwable;
 
@@ -55,9 +57,35 @@ final readonly class ServerSettingsSiteHealthReportExtender implements SiteHealt
             ));
         }
 
+        $checks[] = $this->uploads();
         $checks[] = $this->deferrableTasks();
 
         return [new DiagnosticSectionData((string) __('capell-admin::server-settings.section'), $checks)];
+    }
+
+    /** The upload window tells an editor to ask their developer, who finds the settings here. Pictures and links work as it is, so it is a tip. */
+    private function uploads(): DiagnosticCheckData
+    {
+        $settings = LibraryUploadRule::settingsBelowFilms();
+        $label = (string) __('capell-admin::server-settings.uploads_label');
+        $limit = ['limit' => LibraryUploadRule::maximumSize()];
+
+        if ($settings === []) {
+            return new DiagnosticCheckData(status: 'green', label: $label, detail: (string) __('capell-admin::server-settings.uploads_room', $limit));
+        }
+
+        $names = array_map(
+            static fn (string $setting, int $kilobytes): string => (string) __('capell-admin::server-settings.uploads_setting', ['setting' => $setting, 'limit' => Number::fileSize($kilobytes * 1024, maxPrecision: 1)]),
+            array_keys($settings),
+            $settings,
+        );
+
+        return new DiagnosticCheckData(
+            status: DiagnosticCheckData::NOTE,
+            label: $label,
+            detail: (string) __('capell-admin::server-settings.uploads_small', $limit),
+            remediation: (string) __('capell-admin::server-settings.uploads_change', ['settings' => implode(', ', $names)]),
+        );
     }
 
     private function deferrableTasks(): DiagnosticCheckData

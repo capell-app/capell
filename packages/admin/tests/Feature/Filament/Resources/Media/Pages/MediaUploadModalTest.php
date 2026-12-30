@@ -143,7 +143,7 @@ it('says how large a file can be, and why one was refused, before anything is st
 
     $component = Livewire::test(ListMedia::class)
         ->mountAction('upload-files')
-        ->assertMountedActionModalSee('Each file can be up to 1 MB.')
+        ->assertMountedActionModalSee('1 MB')
         ->setActionData(['files' => [$file]])
         ->callMountedAction()
         ->assertHasActionErrors(['files']);

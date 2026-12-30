@@ -250,3 +250,259 @@
 .dark .capell-theme-colour .fi-fo-color-picker-preview {
     border-color: rgb(255 255 255 / 45%);
 }
+
+/* Notifications: a table with a column for each channel. On a phone each message is a block of its own, with
+   its channels in words beside their boxes, so nothing has to be scrolled sideways. */
+.capell-notifications {
+    display: grid;
+    gap: 1.5rem;
+    justify-items: start;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+}
+
+.capell-notifications table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.capell-notifications tbody tr {
+    border-top: 1px solid color-mix(in srgb, currentcolor 12%, transparent);
+}
+
+.capell-notifications th,
+.capell-notifications td {
+    padding: 0.875rem 0.75rem;
+    text-align: center;
+    font-weight: 500;
+}
+
+.capell-notifications th[scope='row'] {
+    padding-inline-start: 0;
+    text-align: start;
+}
+
+.capell-notifications small {
+    display: block;
+    max-width: 34rem;
+    margin-top: 0.125rem;
+    font-size: 0.8125rem;
+    font-weight: 400;
+    opacity: 0.75;
+}
+
+.capell-notifications td label {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+}
+
+.capell-notifications-role {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.capell-notifications-slack {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1.5rem;
+    font-size: 0.875rem;
+}
+
+.capell-notifications-slack code {
+    display: block;
+    margin-top: 0.25rem;
+    overflow-wrap: anywhere;
+}
+
+.capell-notifications-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+@media (min-width: 48rem) {
+    .capell-notifications td label > span:not(.capell-notifications-on) {
+        display: none;
+    }
+}
+
+@media (max-width: 47.99rem) {
+    .capell-notifications table,
+    .capell-notifications tbody {
+        display: block;
+    }
+
+    .capell-notifications thead,
+    .capell-notifications .capell-notifications-none {
+        display: none;
+    }
+
+    .capell-notifications tbody tr {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0 1.25rem;
+        padding-block: 0.75rem;
+    }
+
+    .capell-notifications th[scope='row'] {
+        flex: 0 0 100%;
+        padding: 0 0 0.25rem;
+    }
+
+    .capell-notifications td {
+        padding: 0;
+    }
+
+    .capell-notifications td.capell-notifications-may {
+        flex: 0 0 100%;
+        text-align: start;
+    }
+}
+
+/* Media cards. The list says how wide it is and each card says how wide it is, so both fit beside an
+   open sidebar as well as on a phone, whatever the size of the window. */
+.capell-media-cards .fi-ta-content-ctn {
+    container: capell-media-cards / inline-size;
+}
+
+.capell-media-cards .fi-ta-content-grid {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+@container capell-media-cards (min-width: 34rem) {
+    .capell-media-cards .fi-ta-content-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@container capell-media-cards (min-width: 50rem) {
+    .capell-media-cards .fi-ta-content-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+@container capell-media-cards (min-width: 68rem) {
+    .capell-media-cards .fi-ta-content-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+}
+
+.capell-media-card.fi-ta-record {
+    container: capell-media-card / inline-size;
+    min-width: 0;
+    padding-inline-start: 0;
+    overflow: hidden;
+}
+
+/* On the picture, so the words below have the whole width of the card. */
+.capell-media-card .fi-ta-record-checkbox {
+    position: absolute;
+    z-index: 1;
+    inset-block-start: 0.75rem;
+    inset-inline-start: 0.75rem;
+    margin: 0;
+}
+
+.capell-media-card .fi-ta-record-content-ctn {
+    min-width: 0;
+    padding-block-start: 0;
+}
+
+.capell-media-card .fi-ta-record-content-ctn .fi-ta-record-content,
+.capell-media-card .fi-ta-record-content-ctn .fi-ta-actions {
+    padding-inline: 1rem;
+}
+
+.capell-media-card .fi-ta-record-content .fi-ta-col,
+.capell-media-card .fi-ta-record-content .fi-ta-text,
+.capell-media-card .fi-ta-record-content .fi-ta-text-item {
+    min-width: 0;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+/* A press on the picture opens what a press on the name opens. */
+.capell-media-card a:has(.capell-media-card-name)::before {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline: 0;
+    aspect-ratio: 16 / 9;
+    content: '';
+}
+
+.capell-media-card .fi-ta-actions {
+    flex-wrap: wrap;
+}
+
+@container capell-media-card (max-width: 13rem) {
+    .capell-media-card .fi-ta-actions {
+        gap: 0.5rem;
+    }
+}
+
+.capell-media-card-picture {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: calc(100% + 2rem);
+    margin-inline: -1rem;
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    background: var(--gray-100);
+    color: var(--gray-400);
+}
+
+.dark .capell-media-card-picture {
+    background: rgb(255 255 255 / 0.05);
+}
+
+.capell-media-card-picture img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.capell-media-card-file {
+    width: 2.5rem;
+    height: 2.5rem;
+}
+
+.capell-media-card-play {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 9999px;
+    background: rgb(0 0 0 / 0.7);
+    color: #fff;
+}
+
+.capell-media-card-play svg {
+    width: 1.25rem;
+    height: 1.25rem;
+}
+
+.capell-media-card-length {
+    position: absolute;
+    inset-block-end: 0.5rem;
+    inset-inline-end: 0.5rem;
+    padding: 0.125rem 0.375rem;
+    border-radius: 0.25rem;
+    background: rgb(0 0 0 / 0.8);
+    color: #fff;
+    font-size: 0.75rem;
+    line-height: 1rem;
+    font-variant-numeric: tabular-nums;
+}

@@ -21,7 +21,7 @@ The page aggregates operational checks that affect whether public traffic can be
 - Public-output safety checks for cached HTML that contains authoring markers or signed admin URLs.
 - Static generation checks, including the current generation lock, the latest generated cache timestamp, and failed static generation jobs.
 - Optimiser readiness for Node, Playwright, generated optimiser artefacts, and failed critical CSS jobs.
-- Recommended settings: measured opcache, PHP-FPM, swap and queue worker values against the host's cores and RAM, with the exact change to make. See [Recommended settings in Site Health](php-fpm-sizing.md#recommended-settings-in-site-health).
+- Recommended settings: measured opcache, PHP-FPM, swap and queue worker values against the host's cores and RAM, with the exact change to make, and the settings that keep films from being uploaded. See [Recommended settings in Site Health](php-fpm-sizing.md#recommended-settings-in-site-health).
 - Extension files: every active extension whose public files are missing or older than the extension, with the command that puts them in place.
 - Server checks for Laravel runtime basics: `APP_URL`, `APP_KEY`, `APP_ENV`, `APP_DEBUG`, cache/session/queue drivers, database-backed cache and queue tables, scheduler visibility, failed-jobs table, trusted proxy config, and writable paths.
 
@@ -53,6 +53,14 @@ If an operator can access a focused page but lacks permission for the overview, 
 4. **Open on GitHub** opens the issue form in a new tab with the text filled in. **Copy** is for sending it another way.
 
 Capell sends nothing itself and does not keep the report. Do not use it for a security fault: reports are public. Follow the [security policy](https://github.com/capell-app/capell/security/policy) instead.
+
+## Tell us how it went
+
+Once a person has put the first site live, the dashboard asks once how it went. It asks people who may manage that site, never authors or editors. Demo sites, sites with a local address only and sites that went live more than 30 days ago are left out.
+
+The person picks an answer and can add a few words. Capell writes the message with the same replacements as a problem report, and adds the versions only when something got in the way. The person reads it, changes it, and sends it on GitHub or as an email to `hello@capell.app`. Capell sends nothing itself. It keeps only the fact that the question is closed: once somebody takes the message with them or presses **Not now**, nobody on this installation is asked again.
+
+To turn the question off, set `CAPELL_ASK_HOW_IT_WENT=false`, or `capell-admin.dashboard.ask_how_it_went` to `false`.
 
 ## Status meanings
 
@@ -124,6 +132,29 @@ _Healthy looks like deliberate global and per-site maintenance state, with gener
 ## Page tree
 
 **Page tree** says whether every page is under its own parent. Pages created at the same moment could once end up in the wrong place. Lists can then show a page under the wrong parent. The pages themselves and their addresses are not changed. In earlier releases, deleting a page while the tree was wrong could delete others with it: if a page is missing, open **Pages** and use the **Deleted records** filter. The section gives the command that puts it right, `php artisan capell:repair-page-tree`. See [Checking and repairing the page tree](../../packages/core/docs/page-management.md#checking-and-repairing-the-page-tree).
+
+## Slow pages
+
+Capell times every request that PHP answers. A page for visitors counts as slow from 1 second, a screen of the admin from 2 seconds. **Site health → Slow pages** lists the pages of the last seven days, slowest first. Each has one line of times, such as "Usually 2.0 s, at worst 4.1 s, 38 times", and one line that says why and what to do. Pages that were slow only once come after the others, because the first visit after an update is slow everywhere, and Site health gives no warning about them. Without slow pages there is no such section.
+
+- **What is measured.** How often the page was slow, how long it usually took and at worst, how much of that was the database, the number of database queries, the most repeated one, and memory. The usual time is the average of the slow requests only.
+- **What is not counted.** A copy that Cloudflare or a stored file answers never reaches PHP. Commands and queue workers are not timed either.
+- **What is kept.** The name of the page or route, never the address the visitor used. No IP address, account or search words are stored, and values are taken out of a query before it is stored. Addresses that do not exist are counted together.
+- **What it costs.** A quick request writes nothing. A slow one writes one line, after the answer has gone. An answer that says the server failed is not counted, so a database that is down is not asked again.
+- **Mark as fixed** removes a page from the list until it is slow again.
+- **Details for developers** shows the route, the share of the database, the repeated query, memory and why no stored copy answered, to people whose account shows developer tools.
+
+`php artisan capell:doctor` names the three slowest as `core.pages.slow`, an advisory check that never blocks a deployment.
+
+Every Monday morning the scheduler sends an email when pages became slow, or at least a quarter slower than when they were last named, and were slow three times or more. It goes to administrators who may open Site health. Each of them can switch it off under **Notifications → Slow pages**, in the menu under their name. It needs a working mailer, but no queue worker.
+
+| Variable                                    | Default | Meaning                                                               |
+| ------------------------------------------- | ------- | --------------------------------------------------------------------- |
+| `CAPELL_HEALTH_SLOW_PAGES_ENABLED`          | `true`  | `false` stops the timing, the list, the doctor's report and the email |
+| `CAPELL_HEALTH_SLOW_PAGES_VISITOR_LIMIT_MS` | `1000`  | Milliseconds from which a page for visitors counts as slow            |
+| `CAPELL_HEALTH_SLOW_PAGES_ADMIN_LIMIT_MS`   | `2000`  | Milliseconds from which a screen of the admin counts as slow          |
+
+Lines older than four weeks are removed every night.
 
 ## Server load monitor
 

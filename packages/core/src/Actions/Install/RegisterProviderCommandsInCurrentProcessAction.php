@@ -36,12 +36,10 @@ final class RegisterProviderCommandsInCurrentProcessAction
         /** @var array<array-key, Closure> $after */
         $after = $bootstrappers->getValue();
 
-        $declarations = $this->newDeclarations($before, $after);
-
         // Ordinary requests register nothing here, and a console kernel that has
         // not been resolved yet will collect the declarations during its normal
         // start-up. Resolving it now would re-run application bootstrap hooks.
-        if ($declarations === [] || ! app()->isBooted() || ! app()->resolved(KernelContract::class)) {
+        if (count($after) === count($before) || ! app()->isBooted() || ! app()->resolved(KernelContract::class)) {
             return $result;
         }
 
@@ -51,7 +49,8 @@ final class RegisterProviderCommandsInCurrentProcessAction
             return $result;
         }
 
-        foreach ($declarations as $commands) {
+        // Reading the declarations loads the class of every command in them, so only a running console asks.
+        foreach ($this->newDeclarations($before, $after) as $commands) {
             RegisterCommandsInCurrentProcessAction::run($commands);
         }
 
@@ -70,10 +69,6 @@ final class RegisterProviderCommandsInCurrentProcessAction
      */
     private function newDeclarations(array $before, array $after): array
     {
-        if (count($after) === count($before)) {
-            return [];
-        }
-
         $declarations = [];
         foreach ($after as $bootstrapper) {
             if (in_array($bootstrapper, $before, true)) {

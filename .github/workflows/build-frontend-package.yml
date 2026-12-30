@@ -50,6 +50,30 @@ jobs:
       - name: Test the frontend runtimes
         run: node --experimental-vm-modules --test tests/JavaScript/*.test.mjs
 
+  video-player-browser:
+    # Playwright 1.60 has no Chromium for ubuntu-latest (26.04) yet.
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Use Node.js 20.x
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
+        with:
+          node-version: '20.x'
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Install the browser
+        run: npx playwright install --with-deps chromium
+
+      # Self-contained: the spec answers every address itself, so it needs no app stack.
+      - name: Test the video player in a browser
+        run: npx playwright test packages/frontend/tests/Browser/video-player.spec.js --project=chromium
+
   nested-checkout-resolution:
     if: github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest

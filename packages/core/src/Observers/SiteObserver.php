@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Core\Observers;
 
+use Capell\Core\Actions\Media\SyncStandardVideoUsageAction;
 use Capell\Core\Actions\SiteDomains\LoadSiteRoutingCandidatesAction;
 use Capell\Core\Actions\Sites\FindRetainedSiteRecordsAction;
 use Capell\Core\Actions\ValidateStoredViewSelectorsAction;
@@ -70,6 +71,8 @@ class SiteObserver
         $retained = FindRetainedSiteRecordsAction::run($site);
         throw_if($retained !== [], SiteHasRetainedRecordsException::forRecords($retained));
 
+        SyncStandardVideoUsageAction::run((clone $site)->setAttribute('meta', []), $site->meta);
+
         $pageIds = Page::withTrashed()
             ->whereBelongsTo($site)
             ->pluck((new Page)->getKeyName());
@@ -117,6 +120,11 @@ class SiteObserver
             CacheEnum::RelationExists,
         ]);
         LoadSiteRoutingCandidatesAction::forgetAfterCommit($site->getConnection());
+
+        if ($site->wasRecentlyCreated || $site->wasChanged('meta')) {
+            $metaBefore = $site->getOriginal('meta');
+            SyncStandardVideoUsageAction::run($site, is_array($metaBefore) ? $metaBefore : null);
+        }
 
         if ($site->wasChanged('theme_id') || ($site->wasChanged('meta')
             && data_get($site->getOriginal('meta'), 'branding') !== data_get($site->meta, 'branding'))) {

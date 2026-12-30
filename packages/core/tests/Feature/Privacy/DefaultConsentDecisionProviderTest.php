@@ -71,11 +71,11 @@ it('decides a named purpose through its category and leaves an unknown purpose u
     ]);
     $provider = resolve(ConsentDecisionProvider::class);
 
-    expect($provider->purposes())->toBe(['youtube' => 'marketing', 'openstreetmap' => 'functional'])
+    expect($provider->purposes())->toMatchArray(['youtube' => 'marketing', 'openstreetmap' => 'functional'])
         ->and($provider->decide('youtube', consentRequest()))->toBe(ConsentDecision::Granted)
         ->and($provider->decide('youtube', consentRequest(['Sec-GPC' => '1'])))->toBe(ConsentDecision::Denied)
         ->and($provider->decide('openstreetmap', consentRequest(['Sec-GPC' => '1'])))->toBe(ConsentDecision::Granted)
-        ->and($provider->decide('vimeo', consentRequest()))->toBe(ConsentDecision::Undecided);
+        ->and($provider->decide('a-purpose-nobody-named', consentRequest()))->toBe(ConsentDecision::Undecided);
 });
 
 it('fails closed on malformed configuration', function (): void {
@@ -91,7 +91,8 @@ it('fails closed on malformed configuration', function (): void {
         ->and($provider->decide('essential', consentRequest(['Sec-GPC' => '1'])))->toBe(ConsentDecision::Granted)
         ->and($provider->decide('functional', consentRequest(['Sec-GPC' => '1'])))->toBe(ConsentDecision::Denied)
         // A purpose cannot reassign a category name, and an invalid category drops the purpose.
-        ->and($provider->purposes())->toBe(['maps' => 'functional']);
+        ->and($provider->purposes())->toMatchArray(['maps' => 'functional', 'youtube' => 'marketing'])
+        ->not->toHaveKeys(['marketing', '']);
 });
 
 it('asks before every optional category by default', function (): void {
@@ -132,7 +133,7 @@ it('keeps the stricter category when two packages declare one purpose differentl
     CapellCore::forcePackageInstalled('vendor/a-maps');
     CapellCore::forcePackageInstalled('vendor/b-maps');
 
-    expect(resolve(ConsentDecisionProvider::class)->purposes())->toBe(['maps' => 'marketing']);
+    expect(resolve(ConsentDecisionProvider::class)->purposes()['maps'])->toBe('marketing');
 })->after(fn () => CapellCore::clearPackages());
 
 it('reads package purposes once per settings instance rather than for every decision', function (): void {
@@ -140,11 +141,11 @@ it('reads package purposes once per settings instance rather than for every deci
     CapellCore::forcePackageInstalled('vendor/widget-video');
     $settings = new ConsentSettings;
 
-    expect($settings->purposes())->toBe(['youtube' => 'marketing']);
+    expect($settings->purposes())->toHaveKey('youtube', 'marketing');
 
     CapellCore::registerManifestPackage(consentPurposeManifest('vendor/late-map', ['openstreetmap' => 'functional']));
     CapellCore::forcePackageInstalled('vendor/late-map');
 
-    expect($settings->purposes())->toBe(['youtube' => 'marketing'])
-        ->and(new ConsentSettings()->purposes())->toBe(['youtube' => 'marketing', 'openstreetmap' => 'functional']);
+    expect($settings->purposes())->not->toHaveKey('openstreetmap')
+        ->and(new ConsentSettings()->purposes())->toMatchArray(['youtube' => 'marketing', 'openstreetmap' => 'functional']);
 })->after(fn () => CapellCore::clearPackages());

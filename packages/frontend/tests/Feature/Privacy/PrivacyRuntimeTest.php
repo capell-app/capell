@@ -2,10 +2,12 @@
 
 declare(strict_types=1);
 
+use Capell\Core\Contracts\Privacy\ConsentDecisionProvider;
 use Capell\Core\Contracts\Rendering\RenderHookExtensionInterface;
 use Capell\Core\Data\Rendering\RenderHookContext;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
+use Capell\Core\Support\Privacy\ConsentSettings;
 use Capell\Frontend\Enums\RenderHookLocation;
 use Capell\Frontend\Support\Privacy\PrivacyRuntimeRenderHook;
 use Capell\Frontend\Support\Privacy\PrivacyRuntimeScript;
@@ -86,7 +88,8 @@ it('renders the same configuration for every visitor, with no nonce or request s
         ->not->toContain('visitor-session')
         ->and(Arr::except(privacyRuntimeConfig($anonymous), 'framePlaceholder'))->toBe([
             'categories' => ['essential', 'functional', 'preferences', 'analytics', 'marketing'],
-            'purposes' => ['youtube' => 'marketing'],
+            // Capell's own video player asks about both.
+            'purposes' => ['vimeo' => 'marketing', 'youtube' => 'marketing'],
             'defaults' => ['essential' => true, 'functional' => true, 'preferences' => false, 'analytics' => true, 'marketing' => null],
             'optOutCategories' => ['analytics', 'marketing'],
         ])
@@ -96,13 +99,18 @@ it('renders the same configuration for every visitor, with no nonce or request s
 });
 
 it('keeps an empty purpose map a JSON object and escapes configured purposes', function (): void {
-    expect(renderPrivacyRuntimeHook())->toContain('"purposes":{}');
+    $provider = Mockery::mock(ConsentDecisionProvider::class);
+    $provider->allows('categories')->andReturn(['marketing']);
+    $provider->allows('purposes')->andReturn([]);
+    $withoutPurposes = new PrivacyRuntimeRenderHook($provider, resolve(ConsentSettings::class), resolve(PrivacyRuntimeScript::class));
+
+    expect($withoutPurposes->render(new RenderHookContext(location: RenderHookLocation::HeadOpen->value, item: null)))->toContain('"purposes":{}');
 
     config(['capell.privacy.consent.purposes' => ['</script><script>alert(1)</script>' => 'marketing']]);
     $html = renderPrivacyRuntimeHook();
 
     expect($html)->not->toContain('<script>alert(1)')
-        ->and(privacyRuntimeConfig($html)['purposes'])->toBe(['</script><script>alert(1)</script>' => 'marketing']);
+        ->and(privacyRuntimeConfig($html)['purposes'])->toMatchArray(['</script><script>alert(1)</script>' => 'marketing']);
 });
 
 it('serves the runtime as a cacheable script with no cookie', function (): void {

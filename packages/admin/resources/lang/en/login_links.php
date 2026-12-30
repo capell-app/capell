@@ -54,6 +54,7 @@ return [
     ],
     'command' => [
         'disabled' => 'Admin sign-in links are turned off. Set CAPELL_ADMIN_LOGIN_LINKS_ENABLED=true to use this command.',
+        'own_sign_in' => "This panel uses your application's own sign-in, so there is no sign-in link. Add people or reset a password in your application.",
         'invalid_email' => ':email is not an email address.',
         'not_found' => 'No one uses :email. Check the address, or add --create to add them as an administrator with full access.',
         'confirm_create' => 'No one uses :email. Create it as an administrator with full access?',

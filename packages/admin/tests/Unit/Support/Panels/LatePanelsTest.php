@@ -12,6 +12,12 @@ use Symfony\Component\Process\Process;
 /** What a light command of Capell alone may use at most. It made the panels every time at 91 MB. */
 const LIGHT_COMMAND_MEGABYTES = 85;
 
+/** The same with the stored list of commands, which a site has after `composer install`. */
+const LIGHT_COMMAND_MEGABYTES_WITH_LIST = 60;
+
+/** How many files it may load. Another one costs about 26 KB in every command, every scheduled one included. */
+const LIGHT_COMMAND_FILES = 1750;
+
 /** A site on disk whose commands run as an application's do, each in a process of its own. */
 function latePanelsSite(): string
 {
@@ -184,6 +190,37 @@ it('leaves the panels out of a command that does not ask for them', function ():
 
     expect($light['waiting'])->toBeTrue()
         ->and($light['megabytes'])->toBeLessThan(LIGHT_COMMAND_MEGABYTES);
+});
+
+// Bug caught: each start loaded every command, form and report of Capell and of the libraries, whichever command ran.
+it('loads little more for a light command than what every command needs', function (): void {
+    latePanelsCommand($this->site, ['site:store-commands']);
+    $light = json_decode(latePanelsCommand($this->site, ['site:light']), true, flags: JSON_THROW_ON_ERROR);
+
+    expect($light['files'])->toBeLessThan(LIGHT_COMMAND_FILES)
+        ->and($light['megabytes'])->toBeLessThan(LIGHT_COMMAND_MEGABYTES_WITH_LIST);
+});
+
+it('offers the same commands with and without the stored list', function (): void {
+    $asBefore = latePanelsCommand($this->site, ['list', '--format=json']);
+    latePanelsCommand($this->site, ['site:store-commands']);
+
+    expect(latePanelsCommand($this->site, ['list', '--format=json']))->toBe($asBefore)
+        ->and(latePanelsCommand($this->site, ['help', 'capell:package-cache:clear']))->toContain('--only-clear')
+        ->and(latePanelsCommand($this->site, ['migrate:status', '--help']))->toContain('--pending');
+});
+
+it('has the form fields of Capell in a command that makes one', function (): void {
+    expect(json_decode(latePanelsCommand($this->site, ['site:form']), true, flags: JSON_THROW_ON_ERROR))
+        ->toBe(['waiting' => true, 'macros' => true]);
+});
+
+// Bug caught: without a form, whereNullOr() asked for a column "null_or", and a field macro of the application was replaced.
+it('has the query addition of Capell without a form, and leaves a macro of the application alone', function (): void {
+    $answer = json_decode(latePanelsCommand($this->site, ['site:query']), true, flags: JSON_THROW_ON_ERROR);
+
+    expect($answer['sql'])->toContain('is null')->not->toContain('null_or')
+        ->and($answer['own'])->toBe('own');
 });
 
 // Bug caught: an installation that drew one public page made every admin screen for the address of a script.

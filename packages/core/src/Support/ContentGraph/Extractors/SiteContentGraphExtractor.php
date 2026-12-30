@@ -8,6 +8,7 @@ use Capell\Core\Contracts\ContentGraph\ContentGraphExtractor;
 use Capell\Core\Data\ContentGraph\ContentGraphEdgeCollectionData;
 use Capell\Core\Data\ContentGraph\ContentGraphEdgeData;
 use Capell\Core\Data\ContentGraph\ContentGraphNodeData;
+use Capell\Core\Data\Media\StandardVideoData;
 use Capell\Core\Enums\ContentGraph\ContentGraphEdgeKind;
 use Capell\Core\Enums\ContentGraph\ContentGraphEdgeStrength;
 use Capell\Core\Models\Language;
@@ -54,6 +55,10 @@ final class SiteContentGraphExtractor implements ContentGraphExtractor
             }
 
             $edges[] = $this->edge($source, ContentGraphNodeData::fromModelIdentity(Media::class, (int) $media->getKey()), ContentGraphEdgeKind::UsesMedia, ContentGraphEdgeStrength::Strong, $siteId);
+        }
+
+        foreach (StandardVideoData::fromSite($model)->mediaIds() as $mediaId) {
+            $edges[] = $this->edge($source, ContentGraphNodeData::fromModelIdentity(Media::class, $mediaId), ContentGraphEdgeKind::UsesMedia, ContentGraphEdgeStrength::Strong, $siteId);
         }
 
         foreach ((array) data_get($model->meta, 'related', []) as $relatedSiteId) {

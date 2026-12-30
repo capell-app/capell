@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Frontend\Providers;
 
+use Capell\Core\Contracts\Diagnostics\NamesRequestSubject;
 use Capell\Core\Contracts\Extensions\RecordsExtensionContributionReceipt;
 use Capell\Core\Contracts\FrontendRouteReservationContributor;
 use Capell\Core\Contracts\InteractionTargetCapabilityContributor;
@@ -182,6 +183,7 @@ use Capell\Frontend\Support\Locale\VisitorLanguageCookie;
 use Capell\Frontend\Support\Logging\FrontendLogger;
 use Capell\Frontend\Support\Maintenance\MaintenanceManifestStore;
 use Capell\Frontend\Support\Maintenance\MaintenancePagePathResolver;
+use Capell\Frontend\Support\Media\VideoPlayerAssets;
 use Capell\Frontend\Support\ModelServing\CapturingRenderedModelTracker;
 use Capell\Frontend\Support\Pagination\StatelessPaginationResolver;
 use Capell\Frontend\Support\Privacy\PrivacyRuntimeRenderHook;
@@ -206,6 +208,7 @@ use Capell\Frontend\Support\Routing\SiteUrlGenerator;
 use Capell\Frontend\Support\Security\FilamentAdminAccessChecker;
 use Capell\Frontend\Support\Security\FrontendUrlSignatureService;
 use Capell\Frontend\Support\SiteAccess\SiteAccessExemptionRegistry;
+use Capell\Frontend\Support\SlowPages\PageRequestSubject;
 use Capell\Frontend\Support\State\FrontendState;
 use Capell\Frontend\Support\Static\StaticPageArtifactPathResolver;
 use Capell\Frontend\Support\Static\StaticPageArtifactStore;
@@ -308,6 +311,7 @@ final class FrontendServiceProvider extends AbstractPackageServiceProvider
         );
         $this->app->tag(WarmCriticalFrontendPagesAction::class, RuntimeRefreshWarmer::TAG);
         $this->app->tag(StylesheetRecoveryRenderer::class, ProvidesCspHashSources::TAG);
+        $this->app->tag(PageRequestSubject::class, NamesRequestSubject::TAG);
         $this->app->tag(LivewireStaleSnapshotReloadScript::class, ProvidesCspHashSources::TAG);
         $this->app->tag(LivewireCsrfHydrationScript::class, ProvidesCspHashSources::TAG);
         $this->app->tag(ActivityBeaconScript::class, ProvidesCspHashSources::TAG);
@@ -348,6 +352,7 @@ final class FrontendServiceProvider extends AbstractPackageServiceProvider
 
         $this->app->singleton(FrontendHookRegistrar::class);
         $this->app->singleton(PrivacyRuntimeScript::class);
+        $this->app->singleton(VideoPlayerAssets::class);
         $this->app->scoped(ThemeTokenHeadCloseHook::class);
         $this->app->singleton(FrontendEventBootstrapper::class);
         $this->app->singleton(ReservedFrontendPathRegistry::class);
