@@ -27,6 +27,7 @@ trait HasMigrations
             '2026_12_10_000001_grant_recently_deleted_where_restore_page_is_granted',
             '2026_12_10_000030_move_standalone_roles_to_the_three_default_roles',
             '2026_12_11_000001_create_admin_permission_default_role_grants_table',
+            '2026_12_30_000010_index_the_columns_admin_looks_up',
         ]);
     }
 

@@ -15,6 +15,7 @@ use Capell\Core\Support\Permissions\SiteAccess;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Cache;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 
@@ -41,6 +42,13 @@ final class ResolveFirstPublishedSiteAction
             return null;
         }
 
+        // Once the first site is old it stays old, so an install with many sites is not read at every opening of the dashboard.
+        $isOldKey = 'capell-admin.first-published-site-is-old.' . hash('xxh128', $actor::class . '|' . $actor->getAuthIdentifier());
+
+        if (Cache::has($isOldKey)) {
+            return null;
+        }
+
         $access = SiteAccess::forActor($actor, acrossAssignedSites: true);
 
         $first = $access->query(Site::class)->excludingPreview()
@@ -52,8 +60,13 @@ final class ResolveFirstPublishedSiteAction
             ->sortBy(fn (Site $site): int => $this->publishedAt($site)->getTimestamp())
             ->first();
 
+        if ($first instanceof Site && $this->publishedAt($first)->lessThanOrEqualTo(CarbonImmutable::now()->subDays(self::RECENT_DAYS))) {
+            Cache::put($isOldKey, true, now()->addDay());
+
+            return null;
+        }
+
         return $first instanceof Site
-            && $this->publishedAt($first)->greaterThan(CarbonImmutable::now()->subDays(self::RECENT_DAYS))
             && SiteResource::canEdit($first)
             && ! $this->publicForLongWithoutDate($access, $first)
             && $this->publishedByPerson($access, $first)

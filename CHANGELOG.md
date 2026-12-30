@@ -9,6 +9,8 @@ the `Update Changelog` workflow.
 
 - Permission names are the same on a server that runs only the public role. Before, an extension's migration that gives permissions to roles stopped there with "Target class [filament-shield] does not exist".
 - `migrate` stops on a server with `CAPELL_RUNTIME_ROLE=public` before three migrations that carry role permissions over and need the admin. They did nothing there and were recorded as run, so a role that could publish pages could lose that right. Run `capell:upgrade` or `migrate` in the `combined` or `authoring` role. If it ran on a public server before, see [runtime roles](docs/operations/runtime-roles.md#run-migrations-with-the-admin).
+- **Lists, clean-ups and links find their rows through an index.** The update adds the indexes that were missing, on PostgreSQL and SQLite also for links between tables. Package tests can check their own queries with `Capell\Core\Testing\Assertions\QueryPlans`.
+- Clearing deleted videos asks the library once for all their pictures, and the dashboard no longer reads every site to find that the first one is old.
 - The form of a blueprint shows the key as a line under the name, with a pencil to change it. Its title says which type it is, such as “Edit Site Blueprint”, and the type is chosen once, when the blueprint is made. An icon has only a link to add one until there is one.
 - Site health names the published pages that visitors cannot open, each with the reason and the way to the page. The reasons also look at the language of an address, and are there in German.
 - Charts above lists wait for **Show charts above lists** in the admin settings. They are off to begin with.

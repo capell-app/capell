@@ -15,6 +15,7 @@ use Capell\Core\Models\Media;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
+use Capell\Core\Testing\Assertions\QueryPlans;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Resources\Pages\ListRecords;
 use Illuminate\Support\Facades\DB;
@@ -68,13 +69,16 @@ it('opens, sorts, searches, filters and saves on every admin list without an err
 
     $problems = [];
     $empty = [];
+    $lookups = [];
     // MySQL and MariaDB ended this test's transaction when the table above was made.
     $inTransaction = DB::getPdo()->inTransaction();
 
     foreach (AdminListSweep::registeredLists() as $list) {
-        foreach (AdminListSweep::problems($list) as $step => $problem) {
-            $problems[] = class_basename($list) . ', ' . $step . ': ' . $problem;
-        }
+        $lookups += QueryPlans::lookupsWithoutIndexWhile(static function () use ($list, &$problems): void {
+            foreach (AdminListSweep::problems($list) as $step => $problem) {
+                $problems[] = class_basename($list) . ', ' . $step . ': ' . $problem;
+            }
+        });
 
         if (is_subclass_of($list, ListRecords::class) && $list::getResource()::getEloquentQuery()->doesntExist()) {
             $empty[] = class_basename($list);
@@ -84,6 +88,26 @@ it('opens, sorts, searches, filters and saves on every admin list without an err
     // A list with no record has no row to try, so every new list needs a record above.
     expect($empty)->toBe([])
         ->and($problems)->toBe([])
+        // A list that reads a whole table to find a few rows gets slower with every row, so its columns need an index.
+        ->and(array_diff_key($lookups, array_flip([
+            // The names of the permission library, read whole and kept in the cache.
+            'role_has_permissions (role_id)',
+            'roles (guard_name, name)',
+            // A site has few of these, and their names are looked up only while somebody saves or copies one.
+            'blueprints (name)',
+            'languages (locale)',
+            'languages (name)',
+            'themes (name)',
+        ])))->toBe([])
         // The sweep leaves the connection as it found it, so a test's own tidying after it is not undone.
         ->and(DB::getPdo()->inTransaction())->toBe($inTransaction);
+});
+
+it('has an index for every link between tables', function (): void {
+    // The tables of the permission library are read whole and kept in the cache.
+    expect(array_values(array_diff(QueryPlans::foreignKeysWithoutIndex(), [
+        'model_has_permissions.permission_id',
+        'model_has_roles.role_id',
+        'role_has_permissions.role_id',
+    ])))->toBe([]);
 });

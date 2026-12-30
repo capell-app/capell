@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Core\Console\Commands;
 
 use Capell\Core\Models\Media;
+use Capell\Core\Observers\VideoPosterObserver;
 use Capell\Core\Support\Media\MediaLinkedInText;
 use Capell\Core\Support\Media\MediaUse;
 use Illuminate\Console\Command;
@@ -66,8 +67,10 @@ final class PurgeSoftDeletedMediaCommand extends Command
             return self::SUCCESS;
         }
 
-        $media->each(function (Media $media): void {
-            $media->forceDelete();
+        VideoPosterObserver::askOnceFor(static function () use ($media): void {
+            $media->each(static function (Media $media): void {
+                $media->forceDelete();
+            });
         });
 
         $this->info(sprintf('Purged %d media row(s).', $count));

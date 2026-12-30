@@ -15,6 +15,7 @@ use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
 use Capell\Core\Support\Publishing\PublishSentinel;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -298,4 +299,23 @@ it('sends nothing from the installation at any step', function (): void {
     expect($requests)->toBe([]);
     Mail::assertNothingOutgoing();
     Queue::assertNothingPushed();
+});
+
+it('does not read the sites again once the first one is old', function (): void {
+    $this->actingAsAdmin();
+    publishedForHowItWent(publishedAt: now()->subDays(60)->toIso8601String());
+    $reads = 0;
+    DB::listen(static function (QueryExecuted $query) use (&$reads): void {
+        $reads += (int) (str_starts_with($query->sql, 'select *') && str_contains($query->sql, 'first_run'));
+    });
+
+    expect(seesHowItWent())->toBeFalse()->and($reads)->toBeGreaterThan(0);
+
+    $reads = 0;
+    expect(seesHowItWent())->toBeFalse()->and($reads)->toBe(0);
+
+    // Asked again a day later, for a site whose date was put right.
+    $this->travel(25)->hours();
+    seesHowItWent();
+    expect($reads)->toBeGreaterThan(0);
 });
