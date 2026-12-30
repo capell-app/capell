@@ -449,6 +449,11 @@ final class MarketplaceExtensionDetailPage extends Page
 
     public function canSubmitFeedback(): bool
     {
+        // It goes out in the name of the connected account.
+        if (! ExtensionsPage::canManageExtensions()) {
+            return false;
+        }
+
         if ($this->canComment()) {
             return true;
         }
@@ -472,6 +477,8 @@ final class MarketplaceExtensionDetailPage extends Page
 
     public function submitFeedback(): void
     {
+        abort_unless(ExtensionsPage::canManageExtensions(), 403);
+
         $feedbackComment = $this->canComment() ? $this->blankStringToNull($this->feedbackComment) : null;
         $feedbackTip = $this->canComment() ? $this->blankStringToNull($this->feedbackTip) : null;
 
