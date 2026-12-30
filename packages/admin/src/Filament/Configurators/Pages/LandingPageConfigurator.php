@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Filament\Configurators\Pages;
 
 use Capell\Admin\Enums\PageTranslationSchemaHookEnum;
+use Capell\Admin\Filament\Components\Forms\KeepsUnshownValues;
 use Capell\Admin\Filament\Components\Forms\MediaLibraryFileUpload;
 use Capell\Admin\Filament\Components\Forms\Page\CreatePageSchema;
 use Capell\Admin\Filament\Components\Forms\Page\LayoutSelect;
@@ -69,6 +70,8 @@ class LandingPageConfigurator extends DefaultPageConfigurator
                     ),
                     PublishDatesGrid::getVisibleFromField(),
                 ]),
+            // Saving replaces the page's whole `meta`, and this form shows only a part of it.
+            KeepsUnshownValues::make(),
         ];
     }
 
