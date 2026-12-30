@@ -8,9 +8,11 @@ use Capell\Admin\Data\RecordStateData;
 use Capell\Admin\Support\PageUrlPresenter;
 use Capell\Core\Actions\GetEditPageResourceUrlAction;
 use Capell\Core\Contracts\Pageable;
+use Capell\Core\Models\Contracts\Publishable;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
+use Capell\Core\Models\SiteDomain;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Builder;
@@ -31,8 +33,8 @@ final class PageAddressReasons
     /** @var array<int, PageUrl|null> the address of another page that answers in place of a switched-off one, by the id of that one */
     private array $takenBy = [];
 
-    /** @var array<int, bool> whether a site has a domain that works, by its id */
-    private array $hasDomain = [];
+    /** @var array<int, list<int|null>> the languages a site has a working domain for, by its id; null stands for every language */
+    private array $domainLanguages = [];
 
     /**
      * Reads what the reasons need once for all pages of a list, after the list was read.
@@ -76,7 +78,7 @@ final class PageAddressReasons
             // Another model that is a page may have no site to ask for.
             $site = $page instanceof Page || $page->relationLoaded('site') ? $page->getRelationValue('site') : null;
 
-            if ($site instanceof Site && ! array_key_exists($site->id, $this->hasDomain)) {
+            if ($site instanceof Site && ! array_key_exists($site->id, $this->domainLanguages)) {
                 $sites[$site->id] = $site;
             }
 
@@ -104,10 +106,16 @@ final class PageAddressReasons
         $this->prepare([$page]);
         $addresses = $this->addressesOf($page);
 
-        if ($addresses->contains('status', true)) {
-            return ($this->hasDomain[$page->getAttribute('site_id')] ?? true)
-                ? null
-                : $this->reason('no_domain');
+        $on = $addresses->where('status', true);
+
+        if ($on->isNotEmpty()) {
+            if ($on->contains($this->hasDomain(...))) {
+                return null;
+            }
+
+            return ($this->domainLanguages[$on->firstOrFail()->site_id] ?? []) === []
+                ? $this->reason('no_domain')
+                : $this->reason('no_language_domain');
         }
 
         if ($addresses->isEmpty()) {
@@ -140,8 +148,17 @@ final class PageAddressReasons
         $addresses = $page->getRelation('pageUrls');
 
         return $addresses instanceof Collection
-            ? $addresses->filter(static fn (mixed $address): bool => $address instanceof PageUrl)->values()
+            // An old address only leads on to one of these, so it opens nothing by itself.
+            ? $addresses->filter(static fn (mixed $address): bool => $address instanceof PageUrl && ! $address->isRedirect())->values()
             : new Collection;
+    }
+
+    /** An address opens only on a domain for its own language. What was not read is not held against it. */
+    private function hasDomain(PageUrl $address): bool
+    {
+        $languages = $this->domainLanguages[$address->site_id] ?? null;
+
+        return $languages === null || in_array(null, $languages, true) || in_array($address->language_id, $languages, true);
     }
 
     /** @param  array<int, Site>  $sites */
@@ -150,7 +167,9 @@ final class PageAddressReasons
         new Collection($sites)->loadMissing('siteDomains');
 
         foreach ($sites as $id => $site) {
-            $this->hasDomain[$id] = $site->siteDomains->contains('status', true);
+            $this->domainLanguages[$id] = array_values($site->siteDomains->where('status', true)
+                ->map(static fn (SiteDomain $domain): ?int => $domain->language_id)
+                ->all());
         }
     }
 
@@ -160,6 +179,9 @@ final class PageAddressReasons
         if ($off === []) {
             return;
         }
+
+        // The full address is asked of the application's own screens.
+        new Collection($off)->loadMissing('siteDomain');
 
         $answering = SiteAccess::current()->query(PageUrl::class)
             ->with('pageable')
@@ -181,7 +203,7 @@ final class PageAddressReasons
         $name = $page instanceof Model ? $page->getAttribute('name') : null;
 
         return $this->reason(
-            'taken',
+            $page instanceof Publishable && ! VisitorAccess::isPublished($page) ? 'held' : 'taken',
             ['address' => $address->url, 'page' => is_string($name) && $name !== '' ? $name : __('capell-admin::table.page_address_another_page')],
             $page instanceof Page && Gate::allows('update', $page) ? GetEditPageResourceUrlAction::run($page) : null,
         );
@@ -200,14 +222,16 @@ final class PageAddressReasons
     }
 
     /**
-     * @param  'answered'|'no_domain'|'none'|'off'|'taken'  $key
+     * @param  'answered'|'held'|'no_domain'|'no_language_domain'|'none'|'off'|'taken'  $key
      * @param  array<string, mixed>  $words
      */
     private function reason(string $key, array $words = [], ?string $url = null): RecordStateData
     {
         [$label, $help] = match ($key) {
             'answered' => [__('capell-admin::table.page_address_answered', $words), __('capell-admin::table.page_address_answered_help', $words)],
+            'held' => [__('capell-admin::table.page_address_taken', $words), __('capell-admin::table.page_address_held_help', $words)],
             'no_domain' => [__('capell-admin::table.page_address_no_domain', $words), __('capell-admin::table.page_address_no_domain_help', $words)],
+            'no_language_domain' => [__('capell-admin::table.page_address_no_language_domain', $words), __('capell-admin::table.page_address_no_language_domain_help', $words)],
             'none' => [__('capell-admin::table.page_address_none', $words), __('capell-admin::table.page_address_none_help', $words)],
             'off' => [__('capell-admin::table.page_address_off', $words), __('capell-admin::table.page_address_off_help', $words)],
             'taken' => [__('capell-admin::table.page_address_taken', $words), __('capell-admin::table.page_address_taken_help', $words)],

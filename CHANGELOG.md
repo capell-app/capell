@@ -7,6 +7,8 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- Site health names the published pages that visitors cannot open, each with the reason and the way to the page. The reasons also look at the language of an address, and are there in German.
+- Charts above lists wait for **Show charts above lists** in the admin settings. They are off to begin with.
 - Nothing above an admin list is folded away any more: the **Figures** box is gone. Extensions add a tile to the row of figures with `ListTileExtender`.
 - **A click on a page always opens its details**, in every list, in search, on the dashboard and in the site menu. Where an extension has an editor of its own, **Visual editor** stands beside **Edit** in the list of pages. The choice of where pages open is gone.
 - **Why visitors cannot open a page** is said in words: another page has the address, a screen of your application answers there, the address is switched off, the page has none, or its site has no domain. The page form says what to do about it. The list no longer links an address that opens another page.

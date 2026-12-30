@@ -11,6 +11,8 @@ return [
     'language_learn_more' => 'Learn more about languages',
     'application_locale' => 'Application default (:locale)',
     'default_image_source_conflict' => 'Choose one of the places pictures may come from.',
+    'show_list_charts' => 'Show charts above lists',
+    'show_list_charts_helper' => 'Show a chart above lists that have one, such as articles, redirects and forms.',
     'site_share_image' => 'Picture for shared links',
     'site_short_name' => 'Short name',
     'site_short_name_placeholder' => 'For links and lists',

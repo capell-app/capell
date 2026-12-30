@@ -17,6 +17,8 @@ return [
     'page_address_format' => 'Verwenden Sie Buchstaben, Zahlen, Bindestriche, Punkte und Schrägstriche, ohne Leerzeichen.',
     'preview_image' => 'Vorschaubild',
     'rounded_images' => 'Bilder mit runden Ecken',
+    'show_list_charts' => 'Diagramme über Listen anzeigen',
+    'show_list_charts_helper' => 'Zeigt über Listen, die eines haben, ein Diagramm, zum Beispiel bei Artikeln, Weiterleitungen und Formularen.',
     'theme_studio_card_density_comfortable' => 'Bequem',
     'theme_studio_card_density_compact' => 'Eng',
     'theme_studio_card_density_spacious' => 'Weit',

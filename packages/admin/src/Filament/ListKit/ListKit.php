@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Filament\ListKit;
 
+use Capell\Admin\Contracts\Extenders\ListTileExtender;
 use Capell\Admin\Filament\ListKit\Contracts\DeclaresListKit;
 use Capell\Admin\Filament\ListKit\Widgets\ListKitChartWidget;
 use Capell\Admin\Filament\ListKit\Widgets\ListKitStatsWidget;
@@ -41,7 +42,7 @@ final class ListKit
     {
         $widgets = [ListKitStatsWidget::make(['resource' => $resource])];
 
-        if ($resource::listKitChart() instanceof ListKitChart) {
+        if (self::showsCharts() && $resource::listKitChart() instanceof ListKitChart) {
             $widgets[] = ListKitChartWidget::make(['resource' => $resource]);
         }
 
@@ -52,6 +53,31 @@ final class ListKit
     public static function showsStatistics(): bool
     {
         return resolve(AdminSettings::class)->show_resource_statistics;
+    }
+
+    /** Whether lists show a chart above them: the "Show charts above lists" admin setting, off until it is wanted. */
+    public static function showsCharts(): bool
+    {
+        return self::showsStatistics() && resolve(AdminSettings::class)->show_list_charts;
+    }
+
+    /**
+     * The filters that the tiles of other packages narrow a list to. The table of a list with such tiles adds them.
+     *
+     * @param  class-string<DeclaresListKit>  $resource
+     * @return list<BaseFilter>
+     */
+    public static function addedFilters(string $resource): array
+    {
+        $filters = [];
+
+        foreach (app()->tagged(ListTileExtender::TAG) as $extender) {
+            if ($extender instanceof ListTileExtender) {
+                $filters = [...$filters, ...$extender->filters($resource)];
+            }
+        }
+
+        return $filters;
     }
 
     /**

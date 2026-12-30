@@ -33,6 +33,7 @@ final class UpdateAgentSettingsAction
             'show_helper_tooltips' => 'sometimes|boolean',
             'show_configurator_path_hints' => 'sometimes|boolean',
             'show_resource_statistics' => 'sometimes|boolean',
+            'show_list_charts' => 'sometimes|boolean',
             'show_page_list_urls' => 'sometimes|boolean',
             'enable_header_navigation_tree' => 'sometimes|boolean',
             'my_work_queue_limit' => 'sometimes|integer|min:1|max:100',

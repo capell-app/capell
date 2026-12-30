@@ -248,6 +248,7 @@ use Capell\Admin\Support\Diagnostics\Checks\StoredPeopleCheck;
 use Capell\Admin\Support\Diagnostics\ExtensionHealthSiteHealthWidget;
 use Capell\Admin\Support\Diagnostics\HostLoadSiteHealthReportExtender;
 use Capell\Admin\Support\Diagnostics\NotificationsSiteHealthReportExtender;
+use Capell\Admin\Support\Diagnostics\PagesOutOfReachSiteHealthReportExtender;
 use Capell\Admin\Support\Diagnostics\PageTreeSiteHealthReportExtender;
 use Capell\Admin\Support\Diagnostics\PeopleSiteHealthReportExtender;
 use Capell\Admin\Support\Diagnostics\RegisteredChecksSiteHealthReportExtender;
@@ -805,7 +806,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
 
         $this->app->tag([AdminDashboardSettingsContributor::class], DashboardSettingsContributor::TAG);
         $this->app->tag([ExtensionHealthSiteHealthWidget::class], SiteHealthWidget::TAG);
-        $this->app->tag([RegisteredChecksSiteHealthReportExtender::class, HostLoadSiteHealthReportExtender::class, ServerSettingsSiteHealthReportExtender::class, PageTreeSiteHealthReportExtender::class, PeopleSiteHealthReportExtender::class, SlowPagesSiteHealthReportExtender::class, NotificationsSiteHealthReportExtender::class], SiteHealthReportExtender::TAG);
+        $this->app->tag([RegisteredChecksSiteHealthReportExtender::class, HostLoadSiteHealthReportExtender::class, ServerSettingsSiteHealthReportExtender::class, PageTreeSiteHealthReportExtender::class, PagesOutOfReachSiteHealthReportExtender::class, PeopleSiteHealthReportExtender::class, SlowPagesSiteHealthReportExtender::class, NotificationsSiteHealthReportExtender::class], SiteHealthReportExtender::TAG);
         $this->app->tag([AdminScreenRequestSubject::class], NamesRequestSubject::TAG);
 
         $this->app->singletonIf(ContentHealthDataProvider::class, NullContentHealthDataProvider::class);

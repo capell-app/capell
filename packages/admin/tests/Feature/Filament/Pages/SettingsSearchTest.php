@@ -76,6 +76,7 @@ it('keeps rarely changed settings in a collapsed Advanced section at the end of 
         'show_configurator_path_hints',
         'enable_import_export',
         'show_resource_statistics',
+        'show_list_charts',
         'show_page_list_urls',
         'enable_header_navigation_tree',
     ]);
