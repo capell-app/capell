@@ -167,6 +167,25 @@ it('restores page urls and translations with the page', function (): void {
         ->and($translation->fresh()->trashed())->toBeFalse();
 });
 
+it('leaves a translation that was removed before the page was deleted in the bin', function (): void {
+    $english = Language::factory()->english()->createOne();
+    $french = Language::factory()->french()->createOne();
+    $site = Site::factory()->withTranslations()->createOne(['language_id' => $english->getKey()]);
+    $page = Page::factory()->site($site)->createOne();
+    $kept = Translation::factory()->translatable($page)->language($english)->createOne(['title' => 'About Capell']);
+    $removed = Translation::factory()->translatable($page)->language($french)->createOne(['title' => 'A propos de Capell']);
+
+    // Somebody takes the French version off the page; a day later the page is deleted and brought back.
+    $removed->delete();
+    $this->travel(1)->days();
+    $page->delete();
+    Page::query()->withTrashed()->whereKey($page->getKey())->firstOrFail()->restore();
+
+    expect($page->fresh()->trashed())->toBeFalse()
+        ->and($kept->fresh()->trashed())->toBeFalse()
+        ->and($removed->fresh()->trashed())->toBeTrue();
+});
+
 it('blocks restoring a page when a live page owns one of its old urls', function (): void {
     $language = Language::factory()->english()->createOne();
     $site = Site::factory()->withTranslations()->createOne(['language_id' => $language->getKey()]);

@@ -15,9 +15,10 @@ class RecordVersionSnapshotAction
 
     /**
      * @param  array<string, string>  $packageVersions
+     * @param  array<string, string>  $replacedVersions  what was installed until now, where the caller knows it better than the log
      * @return array<int, UpgradeLogEntry>
      */
-    public function handle(array $packageVersions, bool $dryRun = false): array
+    public function handle(array $packageVersions, bool $dryRun = false, array $replacedVersions = []): array
     {
         if ($dryRun || $packageVersions === []) {
             return [];
@@ -28,11 +29,11 @@ class RecordVersionSnapshotAction
         $previousVersions = ReadLatestInstalledVersionsAction::run($packages);
 
         foreach ($packageVersions as $package => $version) {
-            $fromVersion = $previousVersions[$package] ?? null;
-
-            if ($fromVersion === $version) {
+            if (($previousVersions[$package] ?? null) === $version) {
                 continue;
             }
+
+            $fromVersion = $replacedVersions[$package] ?? $previousVersions[$package] ?? null;
 
             $written[] = UpgradeLogEntry::query()->create([
                 'type' => 'version_snapshot',

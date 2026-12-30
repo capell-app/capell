@@ -74,3 +74,11 @@ it('does nothing in dry-run mode', function (): void {
 
     expect(UpgradeLogEntry::query()->versionSnapshots()->count())->toBe(0);
 });
+
+it('says which version was replaced on a site whose log does not know it yet', function (): void {
+    RecordVersionSnapshotAction::run(['capell-app/blog' => '4.5.0'], replacedVersions: ['capell-app/blog' => '4.4.0']);
+
+    $row = expectPresent(UpgradeLogEntry::query()->versionSnapshots()->where('key', 'capell-app/blog')->first());
+    expect($row->metaGet('from_version'))->toBe('4.4.0')
+        ->and($row->metaGet('to_version'))->toBe('4.5.0');
+});

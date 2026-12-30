@@ -16,6 +16,7 @@ use Capell\Core\Models\Media;
 use Capell\Core\Providers\CapellServiceProvider;
 use Capell\Core\Support\Cache\CapellCacheManager;
 use Capell\Core\Support\Install\InProcessInstallStepRunner;
+use Capell\Core\Support\Marketplace\TrustedMarketplaceIssuerKeys;
 use Capell\Core\Support\Migration\MigrationRootRegistry;
 use Capell\Frontend\Support\Cache\PublicRenderDataCacheDependencyRegistry;
 use Capell\Tests\Fixtures\Components\Headers\CustomHeader as FakeCustomHeader;
@@ -251,6 +252,20 @@ abstract class AbstractTestCase extends TestCase
         }
 
         return parent::getApplicationBootstrapFile($filename);
+    }
+
+    /**
+     * Tests bring their own issuer keys. Bound before providers register, because Core reads the keys
+     * while it registers packages; a test about keys binds its own afterwards.
+     */
+    #[Override]
+    protected function resolveApplicationBootstrappers(mixed $app): void
+    {
+        if ($app instanceof Application) {
+            $app->instance(TrustedMarketplaceIssuerKeys::class, new TrustedMarketplaceIssuerKeys(keys: []));
+        }
+
+        parent::resolveApplicationBootstrappers($app);
     }
 
     /**

@@ -16,6 +16,7 @@ use Capell\Core\Models\Site;
 use Capell\Core\Models\Theme;
 use Capell\Core\Support\FirstRun\GuidedSetupLogo;
 use Capell\Core\Support\FirstRun\GuidedSetupStateMemo;
+use Capell\Core\Support\SiteSpec\SiteSpecWrites;
 use Capell\Core\ThemeStudio\Settings\ThemeStudioSettings;
 use Illuminate\Support\Facades\DB;
 use Lorisleiva\Actions\Concerns\AsFake;
@@ -54,7 +55,8 @@ final class CompleteGuidedSetupAction
 
             $this->useTheme($locked, $spec);
             // Each draft goes live on its own later, so it is not marked as hidden from search engines.
-            $plan = ApplySiteSpecToSiteAction::run($spec, $locked, hideDrafts: false);
+            // The person chose these pages and this look just now, on a site that holds no work yet.
+            $plan = SiteSpecWrites::overChanges(static fn (): SiteSpecPlanData => ApplySiteSpecToSiteAction::run($spec, $locked, hideDrafts: false));
             $this->rename($locked, $spec->site->name);
 
             // Re-read after the apply, which writes its own meta, so nothing recorded alongside is lost.

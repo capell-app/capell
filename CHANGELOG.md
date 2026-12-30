@@ -7,6 +7,8 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- Capell works with Filament Shield 4.4 and with 4.3. The role screen counts every change as you tick, and shows beside each resource what a saved role may do there. People who are let into an admin panel with a guard of its own get the sign-in role under that guard, which Shield 4.4 asks for. The first administrator of a new installation gets it too.
+- Updating one extension writes its old and new version to the upgrade log, as **Update everything** does. Before, only the list of installs knew about it.
 - Permission names are the same on a server that runs only the public role. Before, an extension's migration that gives permissions to roles stopped there with "Target class [filament-shield] does not exist".
 - `migrate` stops on a server with `CAPELL_RUNTIME_ROLE=public` before three migrations that carry role permissions over and need the admin. They did nothing there and were recorded as run, so a role that could publish pages could lose that right. Run `capell:upgrade` or `migrate` in the `combined` or `authoring` role. If it ran on a public server before, see [runtime roles](docs/operations/runtime-roles.md#run-migrations-with-the-admin).
 - Saving the short form of a page keeps the settings that form does not show.
@@ -14,6 +16,16 @@ the `Update Changelog` workflow.
 - **Lists, clean-ups and links find their rows through an index.** The update adds the indexes that were missing, also for the order a list opens in, and on PostgreSQL and SQLite for links between tables. Package tests can check their own queries with `Capell\Core\Testing\Assertions\QueryPlans`.
 - Clearing deleted videos asks the library once for all their pictures. When it is stopped halfway, or storage cannot remove a picture, the next run takes the rest. The dashboard no longer reads every site to find that the first one is old.
 - The form of a blueprint shows the key as a line under the name, with a pencil to change it. Its title says which type it is, such as “Edit Site Blueprint”, and the type is chosen once, when the blueprint is made. An icon has only a link to add one until there is one.
+- A page built from blocks keeps them when it gets a page type with plain text, or its page type turns to plain text. **Edit as HTML** on the page changes it.
+- **Revert** in the activity log leaves a page alone that was saved again after the entry, and leads to **History**.
+- Applying a changed site spec to a site keeps what somebody changed or made there since, and names it. `--overwrite-edited` writes the spec over it. A site that no spec was applied to since this update keeps every field that differs until that is given once.
+- The export of a site spec names the pages whose other languages and waiting changes stay on the site.
+- An earlier version of a page brings its words back while its layout or parent page is in the bin or deleted. The page then keeps the layout and the place it has now, and the preview says so.
+- An earlier version of a page can be restored when it names a term, page or picture that is gone for good. The property values then stay as they are, and the preview says so.
+- A page that comes back from the bin has the languages it had when it was deleted.
+- **Publish** and **Schedule** in the list of pages take along what is saved in the draft of a page that is not live yet.
+- A role stays while a page type is kept for it alone. The message names the page types.
+- Applying a changed site spec keeps the version of a page before it in **History**, with its **Restore** button.
 - Site health names the published pages that visitors cannot open, each with the reason and the way to the page. The reasons also look at the language of an address, and are there in German.
 - Charts above lists wait for **Show charts above lists** in the admin settings. They are off to begin with.
 - Nothing above an admin list is folded away any more: the **Figures** box is gone. Extensions add a tile to the row of figures with `ListTileExtender`.

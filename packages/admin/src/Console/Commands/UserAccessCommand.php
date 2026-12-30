@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Console\Commands;
 
 use Capell\Admin\Actions\Auth\IssueAdminLoginLinkAction;
+use Capell\Admin\Actions\Users\GrantPanelAccessAction;
 use Capell\Admin\Enums\AdminLoginLinkRefusal;
 use Capell\Admin\Filament\Pages\Auth\SignInWithLink;
 use Capell\Admin\Support\Auth\AdminLoginLinks;
@@ -163,6 +164,11 @@ final class UserAccessCommand extends Command
                 GrantInstallUserAdminAccessAction::run($model, new NullProgressReporter);
 
                 $model->refresh();
+
+                // The super admin role stands under the default guard. A panel with a guard of its own asks for the sign-in role there.
+                if ($model instanceof FilamentUser && ! $model->canAccessPanel($panel)) {
+                    GrantPanelAccessAction::run($model);
+                }
 
                 // The grant reports its own failures quietly, so check the result before keeping the account.
                 throw_unless(

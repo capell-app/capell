@@ -6,6 +6,7 @@ namespace Capell\Core\Observers;
 
 use Capell\Core\Actions\AssertPageRestoreUrlsAvailableAction;
 use Capell\Core\Actions\ContentGraph\RebuildContentGraphForModelAction;
+use Capell\Core\Actions\KeepPageBuiltFromBlocksAction;
 use Capell\Core\Actions\Properties\AssertRestoredPagePropertyValuesAreUniqueAction;
 use Capell\Core\Actions\Properties\ValidatePromotedPropertyValuesAction;
 use Capell\Core\Actions\PrunePageDeletionMembershipAction;
@@ -65,6 +66,7 @@ class PageObserver
         PageReviewGuard::refuseUnreviewedDates($page);
 
         ValidatePromotedPropertyValuesAction::run($page);
+        KeepPageBuiltFromBlocksAction::run($page);
     }
 
     /**

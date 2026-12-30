@@ -17,6 +17,8 @@ use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\SiteSpec\SiteSpecHasher;
 use Capell\Core\Support\SiteSpec\SiteSpecTextDiff;
+use Capell\Core\Support\SiteSpec\SiteSpecWrites;
+use Closure;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
@@ -40,6 +42,7 @@ final class ImportSiteSpecCommand extends Command
         {--site= : Apply the spec to this existing site (by ID) instead of creating a new one}
         {--plan : Show what applying the spec would create, update and leave alone, without writing anything}
         {--diff : Like --plan, and also show each changed field line by line, without writing anything}
+        {--overwrite-edited : With --site, --plan or --diff, also replace what somebody changed or made on the site; without it that stays and the plan names it}
         {--publish : After applying to --site, make every spec page public and clear the caches (names a page and changes nothing if one cannot be published)}
         {--user= : With --publish, the email or ID of the user to publish as}';
 
@@ -60,7 +63,7 @@ final class ImportSiteSpecCommand extends Command
         $planOnly = (bool) $this->option('plan') || (bool) $this->option('diff');
         $siteOption = $this->option('site');
 
-        if ($planOnly || $siteOption !== null || $this->option('publish')) {
+        if ($planOnly || $siteOption !== null || $this->option('publish') || $this->option('overwrite-edited')) {
             return $this->planOrApply($path, $planOnly, is_string($siteOption) ? $siteOption : null);
         }
 
@@ -148,7 +151,7 @@ final class ImportSiteSpecCommand extends Command
                 // With no site named, plan against the site this spec was last applied to, if any.
                 $hash = SiteSpecHasher::hash($spec);
                 $site ??= Site::query()->where('meta->site_spec_applied_hash', $hash)->orWhere('meta->site_spec_hash', $hash)->first();
-                $plan = PlanSiteSpecAction::run($spec, $site);
+                $plan = $this->writing(static fn (): SiteSpecPlanData => PlanSiteSpecAction::run($spec, $site));
                 $this->renderPlan($plan);
 
                 if ($this->option('diff')) {
@@ -165,7 +168,7 @@ final class ImportSiteSpecCommand extends Command
 
             // One transaction: a page that cannot be published undoes the apply too.
             $plan = DB::transaction(function () use ($spec, $site, $actor, &$published): SiteSpecPlanData {
-                $plan = ApplySiteSpecToSiteAction::run($spec, $site);
+                $plan = $this->writing(static fn (): SiteSpecPlanData => ApplySiteSpecToSiteAction::run($spec, $site));
 
                 if ($actor instanceof Authenticatable) {
                     $published = PublishSiteSpecSiteAction::run($spec, $site, $actor);
@@ -199,6 +202,12 @@ final class ImportSiteSpecCommand extends Command
         return CommandAlias::SUCCESS;
     }
 
+    /** @param  Closure(): SiteSpecPlanData  $run */
+    private function writing(Closure $run): SiteSpecPlanData
+    {
+        return $this->option('overwrite-edited') ? SiteSpecWrites::overChanges($run) : $run();
+    }
+
     private function publishingUser(): Authenticatable
     {
         $identifier = $this->option('user');
@@ -215,7 +224,7 @@ final class ImportSiteSpecCommand extends Command
     private function renderPlan(SiteSpecPlanData $plan): void
     {
         $this->table(['Kind', 'Key', 'Action', 'Changes'], array_map(
-            static fn (SiteSpecPlanItemData $item): array => [$item->kind, $item->key, $item->action->value, implode(', ', $item->changes) . ($item->note === null ? '' : ' (' . __('capell-core::message.site_spec_plan_note_live_page_held') . ')')],
+            fn (SiteSpecPlanItemData $item): array => [$item->kind, $item->key, $item->action->value, $this->changesOf($item)],
             $plan->items,
         ));
 
@@ -227,9 +236,28 @@ final class ImportSiteSpecCommand extends Command
             $this->components->warn((string) __('capell-core::message.site_spec_plan_parts_held'));
         }
 
-        if (! $plan->hasChanges()) {
+        $kept = array_values(array_filter($plan->items, static fn (SiteSpecPlanItemData $item): bool => $item->kept !== []));
+
+        if ($kept !== []) {
+            $this->components->warn((string) __('capell-core::message.site_spec_plan_kept', [
+                'items' => implode('; ', array_map(static fn (SiteSpecPlanItemData $item): string => $item->key . ': ' . implode(', ', $item->kept), $kept)),
+            ]));
+        }
+
+        if (! $plan->hasChanges() && $kept === []) {
             $this->components->info((string) __('capell-core::message.site_spec_plan_nothing'));
         }
+    }
+
+    private function changesOf(SiteSpecPlanItemData $item): string
+    {
+        $note = match ($item->note) {
+            null => null,
+            SiteSpecPlanItemData::NOTE_EDITED_HERE_KEPT => (string) __('capell-core::message.site_spec_plan_note_edited_here_kept'),
+            default => (string) __('capell-core::message.site_spec_plan_note_live_page_held'),
+        };
+
+        return implode(', ', $item->changes) . ($note === null ? '' : ' (' . $note . ')');
     }
 
     private function renderDifferences(SiteSpecPlanData $plan): void

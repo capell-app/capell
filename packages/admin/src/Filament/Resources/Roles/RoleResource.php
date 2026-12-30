@@ -15,6 +15,7 @@ use Capell\Admin\Filament\Resources\Roles\Pages\ViewRole;
 use Capell\Admin\Filament\Resources\Roles\Schemas\RolePermissionPresetsSchema;
 use Capell\Admin\Support\Permissions\InstallationRights;
 use Capell\Admin\Support\Roles\HeldPermissionNames;
+use Capell\Admin\Support\Roles\PageTypesKeptForRoles;
 use Capell\Admin\Support\Shield\RolePermissionCeiling;
 use Capell\Admin\Support\Users\HiddenRoles;
 use Capell\Admin\Support\Users\RoleLabel;
@@ -50,6 +51,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Unique;
+use Livewire\Component as Livewire;
 use Override;
 use RuntimeException;
 use Spatie\Permission\Models\Role;
@@ -191,7 +193,10 @@ class RoleResource extends ShieldRoleResource
                 ActionGroup::make([
                     self::updatePermissionsAction(),
                     DeleteAction::make()
-                        ->hidden(fn (Role $record): bool => ! self::canBeDeletedBySignedInPerson($record)),
+                        ->hidden(fn (Role $record): bool => ! self::canBeDeletedBySignedInPerson($record))
+                        ->before(static function (DeleteAction $action, Role $record): void {
+                            PageTypesKeptForRoles::refuseDeleting($action, [$record]);
+                        }),
                 ])->color('gray'),
             ])
             ->toolbarActions([
@@ -219,6 +224,8 @@ class RoleResource extends ShieldRoleResource
 
                             $action->cancel();
                         }
+
+                        PageTypesKeptForRoles::refuseDeleting($action, $records);
                     }),
             ])
             ->emptyStateHeading(__('capell-admin::generic.no_roles'))
@@ -233,6 +240,8 @@ class RoleResource extends ShieldRoleResource
         throw_unless($component instanceof Toggle, RuntimeException::class);
 
         return $component
+            // The summary line and the count of changes stand outside this field, so the whole form is drawn again.
+            ->partiallyRenderAfterStateUpdated(false)
             // Shield's own callback ticks or clears every list first; then show the preset each list matches.
             ->afterStateUpdated(fn (Get $get, Set $set) => RolePermissionPresetsSchema::syncPresetsFromTicks($get, $set))
             ->label(__('capell-admin::generic.role_select_all_permissions'))
@@ -266,10 +275,25 @@ class RoleResource extends ShieldRoleResource
 
         throw_unless($list instanceof CheckboxList, RuntimeException::class);
 
-        return $list->descriptions(array_fill_keys(
+        // The count of changes above the form follows every tick, so a tick draws more than its own list.
+        return $list->partiallyRenderAfterStateUpdated(false)->descriptions(array_fill_keys(
             InstallationRights::names(),
             (string) __('capell-admin::site_permissions.every_site_only'),
         ));
+    }
+
+    /** The same for "Select all" above a list. From 4.4 on, Shield's own action draws that list alone. */
+    #[Override]
+    public static function bulkToggleableAction(Action $action, Component $component, Livewire $livewire, Set $set, bool $resetState = false): void
+    {
+        $action
+            ->livewireClickHandlerEnabled(true)
+            ->action(function () use ($component, $livewire, $set, $resetState): void {
+                throw_unless($component instanceof CheckboxList, RuntimeException::class);
+
+                $component->state($resetState ? [] : array_keys($component->getOptions()));
+                static::toggleSelectAllViaEntities($livewire, $set);
+            });
     }
 
     /**

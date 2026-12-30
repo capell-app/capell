@@ -167,7 +167,7 @@ it('can delete', function (): void {
 });
 
 it('can not delete layout if it is used', function (): void {
-    $layout = Layout::factory()->createOne();
+    $layout = Layout::factory()->createOne(['name' => "Editor's layout"]);
     Page::factory()->layout($layout)->create();
 
     Livewire::test(EditLayout::class, [
@@ -177,7 +177,7 @@ it('can not delete layout if it is used', function (): void {
         ->callAction(DeleteAction::class)
         ->assertNotified(__(
             'capell-admin::message.layout_not_deletable',
-            ['name' => $layout->name],
+            ['name' => e($layout->name)],
         ));
 
     assertDatabaseHas($layout, ['id' => $layout->id]);

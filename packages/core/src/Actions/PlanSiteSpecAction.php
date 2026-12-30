@@ -18,6 +18,7 @@ use Capell\Core\Models\Translation;
 use Capell\Core\Support\Publishing\PublishSentinel;
 use Capell\Core\Support\SiteSpec\SiteSpecPageContent;
 use Capell\Core\Support\SiteSpec\SiteSpecPageSlug;
+use Capell\Core\Support\SiteSpec\SiteSpecWrites;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 use RuntimeException;
@@ -26,7 +27,8 @@ use RuntimeException;
  * Works out what applying a SiteSpec would do to a site, and writes nothing.
  * Pages are matched by slug. With no site, every page would be created. A page
  * that is live or scheduled is left alone by a private spec, so applying one
- * cannot publish private copy.
+ * cannot publish private copy. What somebody changed or made on the site stays:
+ * an update is planned only where the site still holds what a spec left there.
  */
 final class PlanSiteSpecAction
 {
@@ -112,10 +114,19 @@ final class PlanSiteSpecAction
             'content' => SiteSpecPageContent::comparable($translation->content),
         ];
         $differences = [];
+        $kept = [];
+        // Nobody wrote the words an install leaves on its home page.
+        $installWords = $site instanceof Site && ResolveGuidedSetupStateAction::holdsInstallWords($site, $page);
+        $mayWrite = static fn (string $field, mixed $stored): bool => ! $site instanceof Site || $installWords
+            || SiteSpecWrites::mayWrite($site, RememberSiteSpecWritesAction::pagePlace($page, $translation, $field), $stored);
 
         foreach ($proposed as $field => $after) {
             if ($current[$field] !== $after) {
                 $differences[] = new SiteSpecPlanChangeData($field, $current[$field], $after);
+
+                if (! $mayWrite($field, $current[$field])) {
+                    $kept[] = $field;
+                }
             }
         }
 
@@ -123,6 +134,10 @@ final class PlanSiteSpecAction
 
         foreach (ApplySiteSpecPagePropertiesAction::make()->differences($page, $pageSpec->slug, $pageSpec->properties, $language?->getKey()) as $key => $difference) {
             $differences[] = new SiteSpecPlanChangeData('properties.' . $key, $difference['before'], $difference['after']);
+
+            if (! $mayWrite('properties.' . $key, $difference['stored'])) {
+                $kept[] = 'properties.' . $key;
+            }
         }
 
         $changes = array_map(static fn (SiteSpecPlanChangeData $difference): string => $difference->field, $differences);
@@ -141,7 +156,29 @@ final class PlanSiteSpecAction
             return new SiteSpecPlanItemData('page', $pageSpec->slug, SiteSpecPlanAction::Skip, $changes, SiteSpecPlanItemData::NOTE_LIVE_PAGE_HELD, $differences);
         }
 
-        return new SiteSpecPlanItemData('page', $pageSpec->slug, SiteSpecPlanAction::Update, $changes, differences: $differences);
+        return $this->leavingAlone('page', $pageSpec->slug, $differences, $kept);
+    }
+
+    /**
+     * @param  list<SiteSpecPlanChangeData>  $differences
+     * @param  list<string>  $kept
+     */
+    private function leavingAlone(string $kind, string $key, array $differences, array $kept): SiteSpecPlanItemData
+    {
+        $written = array_values(array_filter($differences, static fn (SiteSpecPlanChangeData $difference): bool => ! in_array($difference->field, $kept, true)));
+
+        if ($written === []) {
+            return new SiteSpecPlanItemData($kind, $key, SiteSpecPlanAction::Skip, $kept, $kept === [] ? null : SiteSpecPlanItemData::NOTE_EDITED_HERE_KEPT, $differences, $kept);
+        }
+
+        return new SiteSpecPlanItemData(
+            $kind,
+            $key,
+            SiteSpecPlanAction::Update,
+            array_map(static fn (SiteSpecPlanChangeData $difference): string => $difference->field, $written),
+            differences: $written,
+            kept: $kept,
+        );
     }
 
     private function themeItem(CapellSiteSpecData $spec, Site $site): ?SiteSpecPlanItemData
@@ -154,13 +191,11 @@ final class PlanSiteSpecAction
 
         $differences = MergeSiteSpecThemeSettingsAction::make()->differences($theme, $spec);
 
-        return new SiteSpecPlanItemData(
-            'theme',
-            $theme->key,
-            $differences === [] ? SiteSpecPlanAction::Skip : SiteSpecPlanAction::Update,
-            array_map(static fn (SiteSpecPlanChangeData $difference): string => $difference->field, $differences),
-            differences: $differences,
-        );
+        $kept = array_values(array_filter(
+            array_map(static fn (SiteSpecPlanChangeData $difference): ?string => SiteSpecWrites::mayWrite($site, RememberSiteSpecWritesAction::themePlace($theme, $difference->field), $difference->before) ? null : $difference->field, $differences),
+        ));
+
+        return $this->leavingAlone('theme', $theme->key, $differences, $kept);
     }
 
     /** @return list<string> */

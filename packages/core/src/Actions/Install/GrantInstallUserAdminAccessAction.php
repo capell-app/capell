@@ -8,11 +8,13 @@ use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Contracts\ProgressReporter;
 use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Enums\Permissions\RoleTemplate;
+use Capell\Core\Events\InstallUserCreated;
 use Capell\Core\Support\Permissions\DeveloperTools;
 use Capell\Core\Support\Permissions\PermissionTeamContext;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Schema;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
@@ -49,6 +51,8 @@ final class GrantInstallUserAdminAccessAction
 
             if ($access->managesRoles($user)) {
                 $access->assignGlobally($user, $role);
+                // The admin may ask for a role of its own guard before it lets them in, which Core knows nothing about.
+                Event::dispatch(new InstallUserCreated($user, $superAdminRoleName));
                 $reporter->report('✓ Granted admin access to install user.');
 
                 return;

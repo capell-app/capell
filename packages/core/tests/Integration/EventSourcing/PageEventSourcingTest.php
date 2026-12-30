@@ -18,6 +18,7 @@ use Capell\Core\EventSourcing\Rollback\RollbackIssueData;
 use Capell\Core\EventSourcing\Rollback\RollbackService;
 use Capell\Core\EventSourcing\Serializers\PageStateSerializer;
 use Capell\Core\Models\Language;
+use Capell\Core\Models\Layout;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageRevision;
 use Capell\Core\Models\PageUrl;
@@ -198,6 +199,31 @@ it('rebuilds the canonical url when restoring a revision captured before url cre
     expect($resolution->found())->toBeTrue()
         ->and($resolution->page?->getKey())->toBe($page->getKey())
         ->and($resolution->fields->url)->toBe('/original-url');
+});
+
+it('brings the words of a version back while its layout and parent page are in the bin', function (): void {
+    $parent = Page::factory()->withTranslations()->createOne();
+    $page = Page::factory()->site($parent->site)->createOne(['parent_id' => $parent->getKey()]);
+    $words = Translation::factory()->translatable($page)->language($page->site->language)->slug('about')->createOne(['content' => '<p>First words</p>']);
+    recordRevisionFor($page->refresh());
+    $version = resolve(RollbackService::class)->currentVersion($page->uuid);
+    $oldLayout = $page->layout;
+
+    $layout = Layout::factory()->createOne();
+    $page->update(['parent_id' => null, 'layout_id' => $layout->getKey()]);
+    $words->refresh()->update(['content' => '<p>Later words</p>']);
+    recordRevisionFor($page->refresh());
+    $address = $page->pageUrls()->whereNull('type')->value('url');
+    Layout::query()->whereKey($oldLayout?->getKey())->delete();
+    $parent->delete();
+
+    $preview = ApplyRollbackAction::run($page->refresh(), $version);
+
+    expect($page->refresh()->translations()->firstOrFail()->content)->toBe('<p>First words</p>')
+        ->and($page->layout_id)->toBe($layout->getKey())
+        ->and($page->parent_id)->toBeNull()
+        ->and($page->pageUrls()->whereNull('type')->value('url'))->toBe($address)
+        ->and(array_column($preview->warnings(), 'code'))->toContain('version_layout_stays', 'version_place_stays');
 });
 
 it('surfaces an empty-url-snapshot collision as a blocked rollback', function (): void {

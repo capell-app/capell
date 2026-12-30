@@ -96,6 +96,8 @@ final class ExportSiteSpecCommand extends Command
                 SiteSpecExportData::OMITTED_PROPERTIES => __('capell-core::message.site_spec_export_omitted_properties', $replace),
                 SiteSpecExportData::OMITTED_MEDIA => __('capell-core::message.site_spec_export_omitted_media', $replace),
                 SiteSpecExportData::OMITTED_BLOCK_MEDIA => __('capell-core::message.site_spec_export_omitted_block_media', $replace),
+                SiteSpecExportData::OMITTED_OTHER_LANGUAGES => __('capell-core::message.site_spec_export_omitted_other_languages', $replace),
+                SiteSpecExportData::OMITTED_WAITING_DRAFTS => __('capell-core::message.site_spec_export_omitted_waiting_drafts', $replace),
                 default => __('capell-core::message.site_spec_export_omitted_part', $replace),
             };
         }

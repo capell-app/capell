@@ -12,6 +12,7 @@ use Capell\Core\Enums\PublishVisibilityStateEnum;
 use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
+use Capell\Core\Models\PageDraft;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Theme;
 use Capell\Core\Models\Translation;
@@ -37,7 +38,9 @@ use Lorisleiva\Actions\Concerns\AsObject;
  * Page properties are written as plain values, the site logo and page images as
  * the HTTPS addresses an import downloads them from, and package-owned parts (such
  * as navigation) by the exporters packages register. Anything the spec cannot carry
- * without changing it is left out and reported, never approximated.
+ * without changing it is left out and reported, never approximated. A spec holds one
+ * language and each page as visitors see it, so words in other languages and changes
+ * that wait to go live stay behind, and the pages that have them are named.
  */
 final class ExportSiteSpecAction
 {
@@ -57,6 +60,13 @@ final class ExportSiteSpecAction
         $omittedParts = [];
 
         $homePageIds = Page::query()->homePage()->where('site_id', $site->getKey())->pluck('id')->all();
+        // Changes that wait to go live are kept beside the page, and the spec holds the page as visitors see it.
+        $waitingPageIds = PageDraft::query()
+            ->where('site_id', $site->getKey())
+            ->where('record_type', (new Page)->getMorphClass())
+            ->pluck('record_id')
+            ->map(static fn (mixed $id): int => is_numeric($id) ? (int) $id : 0)
+            ->all();
 
         foreach ($site->pages()->with(['translations.translatable', 'blueprint', 'layout'])->get() as $page) {
             $translation = $page->translations->firstWhere('language_id', $language->getKey());
@@ -94,6 +104,15 @@ final class ExportSiteSpecAction
 
             if ($properties['omitted'] !== []) {
                 $omittedParts[SiteSpecExportData::OMITTED_PROPERTIES][] = $page->name . ': ' . implode(', ', $properties['omitted']);
+            }
+
+            // Left out and said: somebody who moves a site with this file must know what stays on the old one.
+            if ($page->translations->where('language_id', '!=', $language->getKey())->isNotEmpty()) {
+                $omittedParts[SiteSpecExportData::OMITTED_OTHER_LANGUAGES][] = $page->name;
+            }
+
+            if (in_array((int) $page->getKey(), $waitingPageIds, true)) {
+                $omittedParts[SiteSpecExportData::OMITTED_WAITING_DRAFTS][] = $page->name;
             }
 
             $pages[] = ['home' => $home, 'id' => (int) $page->getKey(), 'spec' => [...$this->page($page, $page->blueprint, $translation, $slug), ...($properties['properties'] === [] ? [] : ['properties' => $properties['properties']])]];

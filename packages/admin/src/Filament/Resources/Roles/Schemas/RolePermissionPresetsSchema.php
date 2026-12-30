@@ -173,7 +173,7 @@ final class RolePermissionPresetsSchema
                 ->dehydrated(false)
                 ->afterStateHydrated(function (ToggleButtons $component, ?Model $record, string $operation) use ($permissions): void {
                     if ($record instanceof Model && in_array($operation, ['edit', 'view'], true)) {
-                        $component->state(ResourcePermissionPreset::matching($permissions, self::permissionNamesOn($record))->value);
+                        $component->state(ResourcePermissionPreset::matching($permissions, self::permissionNamesOn($record, $permissions))->value);
                     }
                 })
                 ->afterStateUpdated(function (?string $state, Set $set, Livewire $livewire) use ($resource, $permissions): void {
@@ -213,10 +213,15 @@ final class RolePermissionPresetsSchema
             });
     }
 
-    /** @return list<string> */
-    private static function permissionNamesOn(Model $role): array
+    /**
+     * What the role holds of one resource's permissions.
+     *
+     * @param  array<string, array{key: string, label: string}>  $permissions
+     * @return list<string>
+     */
+    private static function permissionNamesOn(Model $role, array $permissions): array
     {
-        return array_keys(HeldPermissionNames::of($role));
+        return array_values(array_intersect(array_column($permissions, 'key'), array_keys(HeldPermissionNames::of($role))));
     }
 
     /**

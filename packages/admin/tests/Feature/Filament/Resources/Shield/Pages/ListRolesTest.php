@@ -7,6 +7,7 @@ use Capell\Admin\Filament\Resources\Roles\Pages\ListRoles;
 use Capell\Admin\Filament\Resources\Roles\RoleResource;
 use Capell\Admin\Support\Users\UserListState;
 use Capell\Admin\Tests\Fixtures\Models\RealSiteScopedAdminResourceUser;
+use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Site;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Actions\Testing\TestAction;
@@ -87,6 +88,31 @@ it('keeps the built-in roles out of the delete action and bulk delete', function
         ->assertNotified(__('capell-admin::generic.role_system_not_deletable'));
 
     expect(Role::query()->whereKey($system->getKey())->exists())->toBeTrue();
+});
+
+it('keeps a role while pages of a type can only be opened with it, and lets it go once another role opens them too', function (): void {
+    $only = Role::findOrCreate('legal_team', 'web');
+    $second = Role::findOrCreate('content_manager', 'web');
+    $type = Blueprint::factory()->page()->createOne();
+    $type->syncRoleRestrictions([$only->getKey()]);
+
+    Livewire::test(ListRoles::class)
+        ->callAction(TestAction::make('delete')->table($only));
+
+    Livewire::test(ListRoles::class)
+        ->selectTableRecords([$only->getKey()])
+        ->callAction(TestAction::make('delete')->table()->bulk());
+
+    expect(Role::query()->whereKey($only->getKey())->exists())->toBeTrue()
+        ->and($type->refresh()->isRoleRestricted())->toBeTrue();
+
+    $type->syncRoleRestrictions([$only->getKey(), $second->getKey()]);
+
+    Livewire::test(ListRoles::class)
+        ->callAction(TestAction::make('delete')->table($only));
+
+    expect(Role::query()->whereKey($only->getKey())->exists())->toBeFalse()
+        ->and($type->refresh()->isRoleRestricted())->toBeTrue();
 });
 
 it('gives no row link to someone who cannot update roles, so a click never ends in a 403', function (): void {

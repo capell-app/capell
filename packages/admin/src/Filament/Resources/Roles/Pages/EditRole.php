@@ -17,6 +17,7 @@ use Capell\Admin\Filament\Concerns\HasPrimaryHeaderAction;
 use Capell\Admin\Filament\Resources\Roles\Pages\Concerns\HasTopFormActions;
 use Capell\Admin\Filament\Resources\Roles\Pages\Concerns\RefusesPermissionsBeyondTheEditors;
 use Capell\Admin\Filament\Resources\Roles\RoleResource;
+use Capell\Admin\Support\Roles\PageTypesKeptForRoles;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
@@ -116,7 +117,11 @@ class EditRole extends ShieldEditRole
                         ->send();
                 }),
             // The list hides the delete action by the same rule.
-            DeleteAction::make()->hidden(fn (): bool => ! RoleResource::canBeDeletedBySignedInPerson($this->roleRecord())),
+            DeleteAction::make()
+                ->hidden(fn (): bool => ! RoleResource::canBeDeletedBySignedInPerson($this->roleRecord()))
+                ->before(function (DeleteAction $action): void {
+                    PageTypesKeptForRoles::refuseDeleting($action, [$this->roleRecord()]);
+                }),
         ];
     }
 

@@ -33,9 +33,15 @@ final class SiteSpecExportData extends Data
     /** Images a block keeps with its page rather than in its data, which the spec does not carry. */
     public const string OMITTED_BLOCK_MEDIA = 'block_media';
 
+    /** Words in a language other than the site's own. A SiteSpec holds one language. */
+    public const string OMITTED_OTHER_LANGUAGES = 'other_languages';
+
+    /** Changes that are saved and not live yet. A SiteSpec holds each page as visitors see it. */
+    public const string OMITTED_WAITING_DRAFTS = 'waiting_drafts';
+
     /**
      * @param  array<string, list<string>>  $omittedPages  Names of pages left out, keyed by why (one of the `OMITTED_*` constants), sorted.
-     * @param  array<string, list<string>>  $omittedParts  Notes on what a part of the site could not carry, keyed by the part: `properties`, `media`, `block_media` or a package exporter's key.
+     * @param  array<string, list<string>>  $omittedParts  Notes on what a part of the site could not carry, keyed by the part: `properties`, `media`, `block_media`, `other_languages`, `waiting_drafts` or a package exporter's key.
      */
     public function __construct(
         public readonly CapellSiteSpecData $spec,

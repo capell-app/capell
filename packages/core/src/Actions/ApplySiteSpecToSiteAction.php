@@ -9,7 +9,10 @@ use Capell\Core\Data\SiteSpec\CapellSiteSpecPageData;
 use Capell\Core\Data\SiteSpec\SiteSpecPlanData;
 use Capell\Core\Data\SiteSpec\SiteSpecPlanItemData;
 use Capell\Core\Enums\SiteSpecPlanAction;
+use Capell\Core\EventSourcing\Actions\RecordPageVersionAction;
 use Capell\Core\EventSourcing\Enums\PageVersionSource;
+use Capell\Core\EventSourcing\Rollback\RollbackService;
+use Capell\Core\EventSourcing\Support\EventSourcedRegistry;
 use Capell\Core\EventSourcing\Support\PageVersionContext;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
@@ -24,6 +27,7 @@ use Capell\Core\Support\SiteSpec\SiteSpecMediaDownload;
 use Capell\Core\Support\SiteSpec\SiteSpecPageContent;
 use Capell\Core\Support\SiteSpec\SiteSpecPageDataFactory;
 use Capell\Core\Support\SiteSpec\SiteSpecPageSlug;
+use Capell\Core\Support\SiteSpec\SiteSpecWrites;
 use Illuminate\Support\Facades\DB;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
@@ -35,7 +39,8 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
  * created or updated, theme settings are merged, and package-owned parts run
  * their appliers once per distinct spec. Publication is never changed for a page
  * that exists, and a private spec leaves live pages, their media and package parts
- * alone, so applying one cannot publish private copy. The spec's hash is recorded
+ * alone, so applying one cannot publish private copy. What somebody changed or made
+ * on the site since stays, see {@see SiteSpecWrites}. The spec's hash is recorded
  * on the site as the last spec applied, beside the hash of the original import.
  */
 final class ApplySiteSpecToSiteAction
@@ -110,12 +115,12 @@ final class ApplySiteSpecToSiteAction
         $theme = $site->theme;
 
         if (($actions['theme:' . ($theme->key ?? '')] ?? null)?->action === SiteSpecPlanAction::Update && $theme !== null) {
-            MergeSiteSpecThemeSettingsAction::run($theme, $spec);
+            MergeSiteSpecThemeSettingsAction::run($theme, $spec, $actions['theme:' . $theme->key]->changes);
         }
 
         // Package-owned parts and media run once per distinct spec, and not at all
         // while a private spec is being held back from live pages.
-        $runPackageParts = ! $plan->packagePartsHeld && ($site->meta['site_spec_applied_hash'] ?? null) !== $hash;
+        $runPackageParts = ! $plan->packagePartsHeld && (SiteSpecWrites::writesOverChanges() || ($site->meta['site_spec_applied_hash'] ?? null) !== $hash);
 
         if ($runPackageParts) {
             foreach ($plan->appliers as $key) {
@@ -124,13 +129,14 @@ final class ApplySiteSpecToSiteAction
         }
 
         // The original import hash stays as it was: it is how the import is found again and repaired.
-        $site->forceFill(['meta' => array_merge($site->meta ?? [], ['site_spec_applied_hash' => $hash])])->save();
+        $site->forceFill(['meta' => array_merge($site->meta ?? [], ['site_spec_applied_hash' => $hash])]);
+        $toAttach = $runPackageParts ? $this->downloadsToAttach($spec, $site, $pagesBySlug, $writable, $downloads) : [];
+        RememberSiteSpecWritesAction::run($spec, $site, $pagesBySlug, $plan, RememberSiteSpecWritesAction::mediaPlaces($site, $pagesBySlug, $toAttach));
+        $site->save();
         RecordImportedPageVersionsAction::run($site);
 
         // Last, so a failure above leaves no stored files behind to be orphaned by the rollback.
-        if ($runPackageParts) {
-            AttachSiteSpecMediaAction::run($site, $pagesBySlug, $this->downloadsToAttach($spec, $site, $pagesBySlug, $writable, $downloads));
-        }
+        AttachSiteSpecMediaAction::run($site, $pagesBySlug, $toAttach);
 
         return $plan;
     }
@@ -138,7 +144,8 @@ final class ApplySiteSpecToSiteAction
     /**
      * Only media that is not already attached (the same image, whether it came from this spec's URL or was uploaded on the site), and, for a private spec, only media for
      * pages the spec just created or updated as drafts: its images must not reach a
-     * live page, and its site logo must not reach a live site.
+     * live page, and its site logo must not reach a live site. An image somebody uploaded
+     * stays, and so does the empty place of one somebody took away.
      *
      * @param  array<string, Page>  $pagesBySlug
      * @param  list<string>  $writable
@@ -162,7 +169,12 @@ final class ApplySiteSpecToSiteAction
 
             $first = $owner->getFirstMedia($download->collection->value);
 
-            return ! $first instanceof Media || ! SiteSpecAttachedMedia::matches($first, $download);
+            if (! $first instanceof Media) {
+                return SiteSpecWrites::mayWrite($site, RememberSiteSpecWritesAction::mediaPlace($owner, $download->collection->value), null);
+            }
+
+            return ! SiteSpecAttachedMedia::matches($first, $download)
+                && ($first->getCustomProperty('capell.site_spec.source_hash') !== null || SiteSpecWrites::mayWrite($site, RememberSiteSpecWritesAction::mediaPlace($owner, $download->collection->value), $first->uuid));
         }));
     }
 
@@ -191,7 +203,8 @@ final class ApplySiteSpecToSiteAction
         }
 
         if (array_filter($item->changes, static fn (string $field): bool => str_starts_with($field, 'properties.')) !== []) {
-            ApplySiteSpecPagePropertiesAction::run($page, $pageSpec->slug, $pageSpec->properties, $translation->language_id);
+            $properties = array_filter($pageSpec->properties, static fn (string $key): bool => in_array('properties.' . $key, $item->changes, true), ARRAY_FILTER_USE_KEY);
+            ApplySiteSpecPagePropertiesAction::run($page, $pageSpec->slug, $properties, $translation->language_id);
         }
 
         if (in_array('content', $item->changes, true)) {
@@ -205,6 +218,12 @@ final class ApplySiteSpecToSiteAction
 
         if ($translationChanges !== []) {
             $translation->update($translationChanges);
+        }
+
+        // The words are a row of their own, so writing them records no version. One here keeps the version before in reach:
+        // History offers a way back to every version but the newest.
+        if (resolve(EventSourcedRegistry::class)->isRegistered($page) && ! resolve(RollbackService::class)->isRecorded($page)) {
+            RecordPageVersionAction::run($page, PageVersionSource::Import);
         }
     }
 }

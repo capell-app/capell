@@ -6,8 +6,12 @@ namespace Capell\Admin\Listeners;
 
 use BezhanSalleh\FilamentShield\Support\Utils;
 use Capell\Admin\Actions\Users\GrantPanelAccessAction;
+use Capell\Admin\Support\AdminPanelEntrypoint;
 use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Events\InstallUserCreated;
+use Filament\Facades\Filament;
+use Filament\Models\Contracts\FilamentUser;
+use Filament\Panel;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -25,8 +29,11 @@ final class GrantPanelAccessToInstallUser
             return;
         }
 
-        // Super admins are admitted to the panel by their own role.
-        if (in_array($event->roleName, [null, '', Utils::getSuperAdminName(), config('capell.roles.super_admin')], true)) {
+        $panel = Filament::getPanel(AdminPanelEntrypoint::panel(), isStrict: false);
+
+        // Super admins are admitted to the panel by their own role, unless the panel has a guard of its own.
+        if (in_array($event->roleName, [null, '', Utils::getSuperAdminName(), config('capell.roles.super_admin')], true)
+            && ! ($panel instanceof Panel && $user instanceof FilamentUser && ! $user->canAccessPanel($panel))) {
             return;
         }
 

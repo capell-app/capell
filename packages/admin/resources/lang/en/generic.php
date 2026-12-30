@@ -419,6 +419,7 @@ return [
     'no_results_info' => 'Text to show when there are no results.',
     'no_roles' => 'No roles found',
     'role_system_not_deletable' => 'Built-in roles cannot be deleted.',
+    'role_delete_keeps_page_types' => 'Pages of these types can only be opened with a role you are deleting: :types. Choose another role for those page types under "Restrict to roles", or none, then delete again.',
     'no_site_domains' => 'No site domains yet',
     'no_sites' => 'No sites found.',
     'no_sites_description' => 'Add a new site to get started.',

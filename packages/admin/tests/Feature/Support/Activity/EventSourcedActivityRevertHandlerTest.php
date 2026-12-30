@@ -71,6 +71,20 @@ it('reverts a page through event-sourcing rollback', function (): void {
         ->count())->toBe(1);
 });
 
+it('leaves a page alone that was saved again after the entry', function (): void {
+    $page = Page::factory()->withTranslations()->createOne(['name' => 'About us']);
+    $page->load(['translations', 'pageUrls'])->save();
+    $activity = activity()->performedOn($page)->event('updated')->log('edited page');
+    $this->travel(5)->minutes();
+    $page->refresh()->load(['translations', 'pageUrls'])->update(['name' => 'Who we are']);
+
+    $result = resolve(EventSourcedActivityRevertHandler::class)->revert(selectionForPage($page, expectPresent($activity)->id));
+
+    expect($result->successful)->toBeFalse()
+        ->and($result->messageKey)->toBe('capell-admin::event-sourcing.revert_changed_since')
+        ->and($page->refresh()->name)->toBe('Who we are');
+});
+
 it('takes the version of the page itself, not one of a staged copy that visitors may not see yet', function (): void {
     $page = Page::factory()->withTranslations()->createOne(['name' => 'About us']);
     $page->load(['translations', 'pageUrls'])->save();

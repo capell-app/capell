@@ -7,15 +7,21 @@ use Capell\Core\Actions\CreateDefaultLanguagesAction;
 use Capell\Core\Actions\ExportSiteSpecAction;
 use Capell\Core\Actions\PlanSiteSpecAction;
 use Capell\Core\Data\SiteSpec\CapellSiteSpecData;
+use Capell\Core\Data\SiteSpec\SiteSpecExportData;
+use Capell\Core\Data\SiteSpec\SiteSpecPlanData;
 use Capell\Core\Data\SiteSpec\SiteSpecPlanItemData;
 use Capell\Core\Enums\SiteSpecPlanAction;
+use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
+use Capell\Core\Models\PageDraft;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Translation;
 use Capell\Core\Support\Publishing\PublishSentinel;
+use Capell\Core\Support\SiteSpec\SiteSpecWrites;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Str;
 use Illuminate\Testing\PendingCommand;
 use Symfony\Component\Console\Command\Command;
 
@@ -235,7 +241,7 @@ it('exports editor HTML as an import would store it, and writes a missing title 
     $about->translations->first()?->update(['content' => '<p onclick="alert(1)">Family run.</p><script>alert(2)</script>', 'title' => null]);
 
     $export = ExportSiteSpecAction::run($site, true);
-    $plan = PlanSiteSpecAction::run($export->spec, $site);
+    $plan = SiteSpecWrites::overChanges(static fn (): SiteSpecPlanData => PlanSiteSpecAction::run($export->spec, $site));
     $aboutSpec = collect($export->spec->pages)->firstWhere('slug', 'about');
 
     $changed = array_values(array_filter($plan->items, static fn (SiteSpecPlanItemData $item): bool => $item->action !== SiteSpecPlanAction::Skip));
@@ -283,4 +289,24 @@ it('leaves pages that are not live out of a public export, so promoting it canno
 
     expect(array_column(exportedPayload($path)['pages'], 'slug'))->toBe(['home', 'about'])
         ->and(array_column(exportedPayload($this->exportDirectory . '/private.json')['pages'], 'slug'))->toBe(['home', 'about', 'services']);
+});
+
+it('names the pages whose other languages and waiting changes stay behind', function (): void {
+    $site = exportedSite();
+    Translation::factory()->translatable(applyExportedPage($site, 'about'))->language(Language::factory()->create())->create();
+    $services = applyExportedPage($site, 'services');
+    PageDraft::query()->create([
+        'site_id' => $site->getKey(), 'record_type' => $services->getMorphClass(), 'record_id' => $services->getKey(),
+        'revision' => (string) Str::uuid(), 'parts' => ['words' => ['title' => 'Repairs and servicing']], 'saved_at' => now(),
+    ]);
+
+    $export = ExportSiteSpecAction::run($site, true);
+
+    expect($export->omittedParts[SiteSpecExportData::OMITTED_OTHER_LANGUAGES] ?? [])->toContain('About')->not->toContain('Home')
+        ->and($export->omittedParts[SiteSpecExportData::OMITTED_WAITING_DRAFTS] ?? [])->toContain('Services')->not->toContain('Home');
+
+    // Whoever runs the command reads the names of both pages.
+    $command = $this->artisan('capell:site-spec-export', ['site' => (string) $site->getKey(), '--output' => $this->exportDirectory . '/moved.json', '--public' => true]);
+    assert($command instanceof PendingCommand);
+    $command->expectsOutputToContain('About')->expectsOutputToContain('Services')->assertExitCode(Command::SUCCESS)->run();
 });

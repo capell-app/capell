@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace Capell\Marketplace\Jobs;
 
 use Capell\Core\Actions\Upgrade\PublishPendingMigrationsAction;
+use Capell\Core\Actions\Upgrade\RecordVersionSnapshotAction;
 use Capell\Core\Actions\Upgrade\RunDatabaseMigrationsAction;
 use Capell\Core\Actions\Upgrade\RunPublishedDatabaseMigrationsAction;
 use Capell\Core\Actions\Upgrade\RunSettingsMigrationsAction;
 use Capell\Core\Data\MigrationRunResult;
 use Capell\Core\Facades\CapellCore;
 use Capell\Marketplace\Actions\NotifyMarketplaceUpdateCompletedAction;
+use Capell\Marketplace\Contracts\MarketplaceInstalledPackageVersionResolver;
 use Capell\Marketplace\Enums\MarketplaceInstallAttemptEventLevel;
 use Capell\Marketplace\Enums\MarketplaceInstallFailureStage;
 use Capell\Marketplace\Enums\MarketplaceInstallFailureType;
@@ -207,6 +209,7 @@ final class RunMarketplaceUpdateAttemptJob extends AbstractMarketplaceOperationJ
     protected function announceSucceededAttempt(MarketplaceInstallAttempt $attempt): void
     {
         $this->putExtensionFilesInPlace($attempt);
+        $this->recordVersion($attempt);
 
         $runtimeNotice = $this->propagateRuntimeState($attempt);
 
@@ -218,6 +221,26 @@ final class RunMarketplaceUpdateAttemptJob extends AbstractMarketplaceOperationJ
             $this->recordEvent($attempt, MarketplaceInstallAttemptEventLevel::Warning, 'timeline_notification_failed', MarketplaceInstallFailureStage::Notification, [
                 'reason' => $throwable->getMessage(),
             ]);
+        }
+    }
+
+    /** Writes the new version to the upgrade log, where updating everything writes it too. */
+    private function recordVersion(MarketplaceInstallAttempt $attempt): void
+    {
+        try {
+            $version = resolve(MarketplaceInstalledPackageVersionResolver::class)->prettyVersion($attempt->composer_name);
+            $replaced = $attempt->context['update_from_version'] ?? null;
+
+            if ($version === null || $version === '') {
+                return;
+            }
+
+            RecordVersionSnapshotAction::run(
+                [$attempt->composer_name => $version],
+                replacedVersions: is_string($replaced) && $replaced !== '' ? [$attempt->composer_name => $replaced] : [],
+            );
+        } catch (Throwable $throwable) {
+            report($throwable);
         }
     }
 

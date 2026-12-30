@@ -10,6 +10,8 @@ use Capell\Core\Contracts\SiteSpec\SiteSpecApplier;
 use Capell\Core\Data\SiteSpec\CapellSiteSpecData;
 use Capell\Core\Enums\PropertyType;
 use Capell\Core\Enums\SiteSpecPlanAction;
+use Capell\Core\EventSourcing\Actions\RecordPageChangeAction;
+use Capell\Core\EventSourcing\Rollback\RollbackService;
 use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\BlueprintPropertySet;
 use Capell\Core\Models\Page;
@@ -22,6 +24,8 @@ use Capell\Core\Support\Publishing\PublishSentinel;
 use Capell\Core\Support\SiteSpec\SiteSpecApplierRegistry;
 use Capell\Core\Support\SiteSpec\SiteSpecHasher;
 use Capell\Core\Support\SiteSpec\SiteSpecPageSlug;
+use Capell\Core\Support\SiteSpec\SiteSpecWrites;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
@@ -123,10 +127,8 @@ it('plans every page as a create when there is no site yet, writing nothing', fu
 
 it('plans creates, updates and skips against an existing site and writes nothing', function (): void {
     $site = BuildCapellSiteFromSpecAction::run(applySpec(applySpecPayload(basePages())));
-    $about = applyPage($site, 'about');
-    $about->translations->first()?->update(['content' => '<p>Edited.</p>']);
-
     $changed = basePages();
+    $changed[1]['content'] = '<p>Reworded.</p>';
     $changed[] = ['slug' => 'contact', 'name' => 'Contact', 'title' => 'Contact us', 'content' => '<p>Write to us.</p>'];
     $pageCount = $site->pages()->count();
 
@@ -137,7 +139,100 @@ it('plans creates, updates and skips against an existing site and writes nothing
         ->and($byKey['about']->action)->toBe(SiteSpecPlanAction::Update)
         ->and($byKey['about']->changes)->toBe(['content'])
         ->and($site->pages()->count())->toBe($pageCount)
-        ->and(applyPage($site, 'about')->translations->first()?->content)->toBe('<p>Edited.</p>');
+        ->and(applyPage($site, 'about')->translations->first()?->content)->toContain('About copy.');
+});
+
+it('keeps what somebody changed on a page and writes the rest of a changed spec', function (): void {
+    $site = BuildCapellSiteFromSpecAction::run(applySpec(applySpecPayload(basePages())));
+    applyPage($site, 'about')->translations->first()?->update(['content' => '<p>Our own words.</p>']);
+    $changed = basePages();
+    $changed[1]['title'] = 'About the shop';
+    $changed[1]['content'] = '<p>Reworded.</p>';
+
+    $plan = ApplySiteSpecToSiteAction::run(applySpec(applySpecPayload($changed)), $site->refresh());
+    $item = collect($plan->items)->firstWhere('key', 'about');
+
+    expect(applyPage($site, 'about')->translations->first()?->content)->toBe('<p>Our own words.</p>')
+        ->and(applyPage($site, 'about')->translations->first()?->title)->toBe('About the shop')
+        ->and($item?->changes)->toBe(['title'])
+        ->and($item?->kept)->toBe(['content']);
+
+    // It stays theirs, however often the spec changes after that.
+    $changed[1]['content'] = '<p>Reworded again.</p>';
+    ApplySiteSpecToSiteAction::run(applySpec(applySpecPayload($changed)), $site->refresh());
+
+    expect(applyPage($site, 'about')->translations->first()?->content)->toBe('<p>Our own words.</p>');
+});
+
+it('leaves a page somebody made alone when a spec names its address', function (): void {
+    $site = BuildCapellSiteFromSpecAction::run(applySpec(applySpecPayload([basePages()[0]])));
+    $page = Page::factory()->site($site)->withTranslations($site->language)->createOne(['name' => 'Our shop', 'visible_from' => PublishSentinel::draftValue()]);
+    $translation = $page->translations()->firstOrFail();
+    $translation->update(['title' => 'Our shop', 'content' => '<p>Made here.</p>', 'meta' => ['slug' => 'about']]);
+
+    $plan = ApplySiteSpecToSiteAction::run(applySpec(applySpecPayload(basePages())), $site->refresh());
+
+    expect($translation->refresh()->content)->toBe('<p>Made here.</p>')
+        ->and($page->refresh()->name)->toBe('Our shop')
+        ->and(collect($plan->items)->firstWhere('key', 'about')?->note)->toBe('edited_here_kept');
+});
+
+it('replaces what somebody changed when the import is told to, and says how when it is not', function (): void {
+    $site = BuildCapellSiteFromSpecAction::run(applySpec(applySpecPayload(basePages())));
+    applyPage($site, 'about')->translations->first()?->update(['content' => '<p>Our own words.</p>']);
+    $changed = basePages();
+    $changed[1]['content'] = '<p>Reworded.</p>';
+    $path = tempnam(sys_get_temp_dir(), 'site-spec-');
+    file_put_contents((string) $path, json_encode(applySpecPayload($changed), JSON_THROW_ON_ERROR));
+
+    try {
+        $kept = $this->artisan('capell:site-spec-import', ['spec' => $path, '--site' => (string) $site->getKey()]);
+        assert($kept instanceof PendingCommand);
+        $kept->expectsOutputToContain('--overwrite-edited')->assertExitCode(Command::SUCCESS)->run();
+        expect(applyPage($site, 'about')->translations->first()?->content)->toBe('<p>Our own words.</p>');
+
+        $replaced = $this->artisan('capell:site-spec-import', ['spec' => $path, '--site' => (string) $site->getKey(), '--overwrite-edited' => true]);
+        assert($replaced instanceof PendingCommand);
+        $replaced->assertExitCode(Command::SUCCESS)->run();
+        expect(applyPage($site, 'about')->translations->first()?->content)->toContain('Reworded.');
+    } finally {
+        unlink((string) $path);
+    }
+});
+
+it('keeps a theme setting somebody changed and merges the others', function (): void {
+    $payload = applySpecPayload(basePages());
+    $payload['theme']['colors'] = ['primary' => '#123456', 'secondary' => '#234567'];
+    $site = BuildCapellSiteFromSpecAction::run(applySpec($payload));
+    $theme = $site->theme()->firstOrFail();
+    $path = collect(Arr::dot($theme->meta ?? []))->search('#123456', true);
+    $meta = $theme->meta;
+    data_set($meta, (string) $path, '#abcdef');
+    $theme->update(['meta' => $meta]);
+    $payload['theme']['colors'] = ['primary' => '#111111', 'secondary' => '#222222'];
+
+    ApplySiteSpecToSiteAction::run(applySpec($payload), $site->refresh());
+
+    expect(Arr::dot($theme->refresh()->meta ?? []))->toContain('#abcdef')->toContain('#222222')->not->toContain('#111111');
+});
+
+it('keeps an image somebody uploaded, and the empty place of one somebody took away', function (): void {
+    $images = ['/home.png' => applyPng(), '/other.png' => applyPng() . 'x'];
+    Http::fake(['https://93.184.216.34/*' => static fn ($request) => Http::response($images[(string) parse_url((string) $request->url(), PHP_URL_PATH)] ?? '', 200, ['Content-Type' => 'image/png'])]);
+    $payload = applySpecPayload(basePages(), 'public');
+    $payload['media'] = ['sourceUrl' => 'https://93.184.216.34', 'images' => ['home' => 'https://93.184.216.34/home.png', 'about' => 'https://93.184.216.34/home.png']];
+    $site = BuildCapellSiteFromSpecAction::run(applySpec($payload));
+    $media = applyPage($site, 'home')->media()->firstOrFail();
+    $home = applyPage($site, 'home');
+    $home->clearMediaCollection($media->collection_name);
+    $home->addMediaFromString('our own picture')->usingFileName('ours.png')->toMediaCollection($media->collection_name);
+    applyPage($site, 'about')->clearMediaCollection($media->collection_name);
+
+    $payload['media']['images'] = ['home' => 'https://93.184.216.34/other.png', 'about' => 'https://93.184.216.34/other.png'];
+    ApplySiteSpecToSiteAction::run(applySpec($payload), $site->refresh());
+
+    expect(applyPage($site, 'home')->media()->pluck('file_name')->all())->toBe(['ours.png'])
+        ->and(applyPage($site, 'about')->media()->count())->toBe(0);
 });
 
 it('applies a changed spec to the existing site instead of creating another one', function (): void {
@@ -285,6 +380,23 @@ it('finds a page by the slug its spec stores it under, so a changed spec never d
 
     expect($site->pages()->count())->toBe(2)
         ->and(applyPage($site, 'our-story')->translations->first()?->content)->toContain('Reworded.');
+});
+
+it('records the page as a changed spec left it, so History can go back to the words before', function (): void {
+    $site = BuildCapellSiteFromSpecAction::run(applySpec(applySpecPayload(basePages())));
+    $about = applyPage($site, 'about');
+    $history = resolve(RollbackService::class);
+    // Somebody rewrites the page in the admin, which records a version.
+    RecordPageChangeAction::run($about, fn (): bool => $about->translations->firstOrFail()->update(['content' => '<p>Our own words.</p>']));
+    $ownWords = $history->currentVersion($about->aggregateUuid());
+    $pages = basePages();
+    $pages[1]['content'] = '<p>Reworded.</p>';
+
+    SiteSpecWrites::overChanges(fn (): mixed => ApplySiteSpecToSiteAction::run(applySpec(applySpecPayload($pages)), $site->refresh()));
+
+    expect(applyPage($site, 'about')->translations->first()?->content)->toContain('Reworded.')
+        ->and($history->isRecorded($about->refresh()))->toBeTrue()
+        ->and($history->currentVersion($about->aggregateUuid()))->toBeGreaterThan($ownWords);
 });
 
 it('keeps the original import hash and records the applied hash beside it', function (): void {

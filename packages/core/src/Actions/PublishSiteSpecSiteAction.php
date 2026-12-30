@@ -106,6 +106,8 @@ final class PublishSiteSpecSiteAction
             $count = 0;
 
             foreach ($targets as $target) {
+                $wordsBefore = [$target['translation']->title, $target['translation']->content];
+
                 // A first install's untouched placeholder home page was kept public while the spec was private;
                 // publishing writes the spec's home page over it. A home page whose words anyone has changed is left as it is.
                 if ($target['home'] && ResolveGuidedSetupStateAction::holdsInstallWords($site, $target['page'])) {
@@ -128,6 +130,12 @@ final class PublishSiteSpecSiteAction
                 }
 
                 $this->liftPrivateState($target['spec'], $target['page'], $target['translation'], $language, $target['home']);
+
+                if ($wordsBefore !== [$target['translation']->title, $target['translation']->content]) {
+                    $site->meta = Site::query()->whereKey($site->getKey())->firstOrFail()->meta;
+                    RememberSiteSpecWritesAction::rememberWords($site, $target['page'], $target['translation']);
+                    $site->save();
+                }
 
                 $result = TransitionPublicationAction::run(new PublicationTransitionRequestData(
                     $target['page'],

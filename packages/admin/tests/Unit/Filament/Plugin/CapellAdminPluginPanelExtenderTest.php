@@ -97,7 +97,7 @@ it('retains duplicate extender registrations while applying each tag entry once'
     app()->instance('runtime.counted-extender', $extender);
     app()->tag(['runtime.counted-extender', 'runtime.counted-extender'], AdminPanelExtender::TAG);
 
-    $panel = Panel::make();
+    $panel = Panel::make()->id('site-admin');
     resolve(InstalledPanelRuntime::class)->extend($panel);
     resolve(InstalledPanelRuntime::class)->extend($panel);
 
@@ -142,7 +142,7 @@ it('denies requests and refuses retry after an extender partially fails', functi
 });
 
 it('registers the site switcher before the topbar search and Tools after it', function (): void {
-    $panel = Panel::make();
+    $panel = Panel::make()->id('site-admin');
 
     CapellAdminPlugin::make()->register($panel);
 
@@ -163,7 +163,7 @@ it('starts a hidden-until-opened sidebar without the collapsed navigation rail',
 
     app()->forgetInstance(AdminSettings::class);
 
-    $panel = Panel::make();
+    $panel = Panel::make()->id('site-admin');
 
     CapellAdminPlugin::make()->register($panel);
 
@@ -266,7 +266,7 @@ it('keeps the shared Tailwind layer declaration in cascade order', function (): 
 });
 
 it('loads the shared Tailwind layer order through the Filament styles hook', function (): void {
-    $panel = Panel::make();
+    $panel = Panel::make()->id('site-admin');
 
     CapellAdminPlugin::make()->register($panel);
 
@@ -279,7 +279,7 @@ it('loads the shared Tailwind layer order through the Filament styles hook', fun
 it('keeps the layer prelude on the uninstalled admin path', function (): void {
     CapellCore::forcePackageInstalled(AdminServiceProvider::$packageName, false);
 
-    $panel = Panel::make();
+    $panel = Panel::make()->id('site-admin');
 
     CapellAdminPlugin::make()->register($panel);
 
@@ -786,7 +786,7 @@ it('reconciles a real compiled cache for a non-interactive Marketplace installat
 it('does not query site or permission tables from palette hooks before installation', function (): void {
     $this->actingAsUser();
     Filament::setCurrentPanel(FilamentPanels::get('admin'));
-    $panel = Panel::make();
+    $panel = Panel::make()->id('site-admin');
     CapellAdminPlugin::make()->register($panel);
     CapellCore::markPackageUninstalled(AdminServiceProvider::$packageName);
     $views = capell_boot_panel_render_hooks($panel);
