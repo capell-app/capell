@@ -298,7 +298,7 @@ it('preserves persisted null values and ignores non-pattern invalidations', func
         ->and($callbackRuns)->toBe(0);
 });
 
-it('reads the keys that are not stored from a line in the environment', function (): void {
+it('reads the keys that are not stored from a line in the environment', function (bool $published): void {
     $_SERVER['CAPELL_DISABLE_CACHE_SAVE_KEYS'] = 'page-*, my-key';
 
     try {
@@ -307,7 +307,8 @@ it('reads the keys that are not stored from a line in the environment', function
         unset($_SERVER['CAPELL_DISABLE_CACHE_SAVE_KEYS']);
     }
 
-    config(['cache.default' => 'array', 'capell.disable_cache_save_keys' => $config['disable_cache_save_keys']]);
+    // A config file that was published before holds the line as it stands in the environment.
+    config(['cache.default' => 'array', 'capell.disable_cache_save_keys' => $published ? 'page-*, my-key' : $config['disable_cache_save_keys']]);
 
     $manager = new CapellCoreManager;
 
@@ -320,7 +321,7 @@ it('reads the keys that are not stored from a line in the environment', function
     expect($manager->cacheExists('page-1'))->toBeFalse()
         ->and($manager->cacheExists('my-key'))->toBeFalse()
         ->and($manager->cacheExists('other-key'))->toBeTrue();
-});
+})->with(['the config file of Capell' => [false], 'a config file published before' => [true]]);
 
 it('caches values, null sentinels, disabled saves, and cache increments through the core manager', function (): void {
     config([

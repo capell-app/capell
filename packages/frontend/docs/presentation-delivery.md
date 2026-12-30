@@ -107,7 +107,7 @@ public function boot(FrontendResourceRegistry $resources, LayoutWidgetRegistry $
                 package: 'vendor/theme',
                 source: new ViteResourceSourceData('resources/css/widgets/carousel.css', 'vendor/theme'),
             ),
-            FrontendResourceData::classicScript(
+            FrontendResourceData::moduleScript(
                 handle: 'vendor/theme:runtime',
                 package: 'vendor/theme',
                 source: new ViteResourceSourceData('resources/js/widgets/carousel.js', 'vendor/theme'),

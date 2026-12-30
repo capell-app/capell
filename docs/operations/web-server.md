@@ -78,8 +78,8 @@ layer down:
 - Livewire and other navigation or JSON requests.
 
 Laravel names the session cookie after `APP_NAME`: `my-shop-session` in a new application,
-`my_shop_session` in an older one. The examples look for the cookie Capell sets and match both. If you set
-`SESSION_COOKIE` to a name that does not end in `session`, put that name in them;
+`my_shop_session` in an older one. The examples match both, and every other name that ends in `session`, in
+capitals too. If you set `SESSION_COOKIE` to a name that does not end so, put that name in them;
 `php artisan config:show session.cookie` prints it.
 
 Only ever serve cached HTML for `GET` and `HEAD`. A cached response to a `POST` is
@@ -119,7 +119,7 @@ set $page_cache_root /page-cache/https.example.com;
 if ($request_method !~ ^(GET|HEAD)$) {
     set $page_cache_root /page-cache/none;
 }
-if ($http_cookie ~* "[-_]session=|remember_") {
+if ($http_cookie ~* "session=|remember_") {
     set $page_cache_root /page-cache/none;
 }
 if ($http_authorization != "") {
@@ -161,7 +161,7 @@ In `public/.htaccess`, before Laravel's existing front-controller rules:
     # Serve the static cache only to anonymous GET/HEAD requests without a query string.
     RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
     RewriteCond %{QUERY_STRING} ^$
-    RewriteCond %{HTTP_COOKIE} !([-_]session=|remember_)
+    RewriteCond %{HTTP_COOKIE} !(session=|remember_) [NC]
     RewriteCond %{HTTP:Authorization} ^$
     RewriteCond %{HTTP:X-Livewire} ^$
     RewriteCond %{HTTP:X-Inertia} ^$
@@ -172,7 +172,7 @@ In `public/.htaccess`, before Laravel's existing front-controller rules:
 
     RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
     RewriteCond %{QUERY_STRING} ^$
-    RewriteCond %{HTTP_COOKIE} !([-_]session=|remember_)
+    RewriteCond %{HTTP_COOKIE} !(session=|remember_) [NC]
     RewriteCond %{HTTP:Authorization} ^$
     RewriteCond %{HTTP:X-Livewire} ^$
     RewriteCond %{HTTP:X-Inertia} ^$

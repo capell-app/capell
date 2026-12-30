@@ -77,7 +77,7 @@ public function boot(FrontendResourceRegistry $resources): void
                 package: 'vendor/video',
                 source: new ViteResourceSourceData('resources/css/player.css', 'vendor/vendor-video'),
             ),
-            FrontendResourceData::classicScript(
+            FrontendResourceData::moduleScript(
                 handle: 'vendor/video:runtime',
                 package: 'vendor/video',
                 source: new ViteResourceSourceData('resources/js/player.js', 'vendor/vendor-video'),

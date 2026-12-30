@@ -1008,6 +1008,11 @@ final class CapellCacheManager
     {
         $rules = config('capell.disable_cache_save_keys', []);
 
+        // A config file that a site published before holds the text of the environment as it stands there.
+        if (is_string($rules)) {
+            $rules = array_map(trim(...), explode(',', $rules));
+        }
+
         if (! is_array($rules) || $rules === []) {
             return false;
         }

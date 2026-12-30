@@ -81,11 +81,11 @@ is a performance concern — a site that gets them wrong serves redirect loops a
 8. Add a separate **Bypass cache** rule for the same two cookies as a defence in depth.
 
 Laravel names the cookie after `APP_NAME`; `php artisan config:show session.cookie` prints it.
-This bypass expression matches the names Laravel gives it, and the cookie of somebody who
-stays signed in:
+This bypass expression matches every name that ends in `session`, and the cookie of somebody who
+stays signed in. If you gave the cookie another name, add it:
 
 ```text
-(http.host eq "www.example.com" and (http.cookie contains "-session=" or http.cookie contains "_session=" or http.cookie contains "remember_"))
+(http.host eq "www.example.com" and (lower(http.cookie) contains "session=" or lower(http.cookie) contains "remember_"))
 ```
 
 Do not use a rule that force-caches every HTML response or ignores origin cache
