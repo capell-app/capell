@@ -75,5 +75,6 @@ return [
     'preview_intro' => 'Version :version was saved by :actor on :date.',
     'revert_subject_missing' => 'The page to restore could not be found.',
     'workflow_status' => 'Workspace draft',
+    'revert_changed_since' => 'The page was saved again after this entry, and going back would undo that too. Open History on the page to see what an earlier version brings back, and restore it there.',
     'revert_no_revision' => 'No event-sourced revision exists for this page yet.',
 ];
