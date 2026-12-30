@@ -435,8 +435,8 @@ Test direct registration first, then add one render test for the user-facing sur
 it('tags the page schema extender', function (): void {
     $extenders = collect(app()->tagged(PageSchemaExtender::TAG));
 
-    expect($extenders)
-        ->toContain(fn (PageSchemaExtender $extender): bool => $extender instanceof ExamplePageSchemaExtender);
+    expect($extenders->contains(fn (PageSchemaExtender $extender): bool => $extender instanceof ExamplePageSchemaExtender))
+        ->toBeTrue();
 });
 ```
 

@@ -141,8 +141,8 @@ scheduling, retention, restore drills, and the deliberate no-in-place boundary.
 ### `capell:make:theme` (`capell:make-theme` is a deprecated alias)
 
 Creates a Capell theme package and sets it up in the same run: it adds the package
-with Composer, installs it, makes it the live theme for every site, builds its
-assets and runs `capell:theme:doctor`. The first failed step stops the run and
+with Composer, installs it, makes it the live theme of the default site, builds
+its assets and runs `capell:theme:doctor`. The first failed step stops the run and
 lists the commands still to do. Use `--local` for app-owned client themes that
 should register runtime views during fresh installs before package install state
 exists.

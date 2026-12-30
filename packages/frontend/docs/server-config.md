@@ -194,14 +194,11 @@ Capell automatically invalidates model-aware render data and listing caches when
 To skip frontend cache reads and writes in development, add to your `.env`:
 
 ```env
-DEBUG_SKIP_CACHE=true
 CAPELL_HTML_CACHE=false
 CAPELL_WRITE_HTML_CACHE=false
 CAPELL_PUBLIC_RENDER_DATA_CACHE=false
 CAPELL_MINIFY_HTML=false
 ```
-
-`DEBUG_SKIP_CACHE=true` bypasses cache reads and writes on every request without disabling the cache system globally. This is the simplest option for local debugging.
 
 ---
 

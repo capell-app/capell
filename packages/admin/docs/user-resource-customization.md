@@ -18,12 +18,12 @@ declare(strict_types=1);
 
 namespace Vendor\Package\Admin;
 
-use Capell\Admin\Contracts\Bridges\AdminBridge;
 use Capell\Admin\Data\Bridges\AdminBridgeContextData;
+use Capell\Admin\Support\Bridges\AbstractAdminBridge;
 use Capell\Admin\Support\Bridges\AdminBridgeRegistrar;
 use Vendor\Package\Admin\Bridges\PackageUserResourceBridge;
 
-final class PackageAdminBridge implements AdminBridge
+final class PackageAdminBridge extends AbstractAdminBridge
 {
     public function register(AdminBridgeRegistrar $registrar, AdminBridgeContextData $context): void
     {

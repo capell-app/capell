@@ -62,8 +62,8 @@ it('registers package admin bridge', function (): void {
 it('adds the package field to the page form', function (): void {
     $extenders = collect(app()->tagged(PageSchemaExtender::TAG));
 
-    expect($extenders)
-        ->toContain(fn (PageSchemaExtender $extender): bool => $extender instanceof ExamplePageSchemaExtender);
+    expect($extenders->contains(fn (PageSchemaExtender $extender): bool => $extender instanceof ExamplePageSchemaExtender))
+        ->toBeTrue();
 });
 ```
 

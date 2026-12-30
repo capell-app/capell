@@ -113,6 +113,10 @@ return [
         'replaces' => 'Your own trait has these methods too, and the admin needs its versions. What yours do stops applying: :methods.',
         'rerun' => 'Then run php artisan capell:install again.',
     ],
+    'user_key' => [
+        'not_a_number' => 'The id column of your users table does not hold whole numbers. Capell stores that number with what a person makes or changes, so it cannot be installed where users have UUID or ULID keys.',
+        'new_project' => 'In a project without data, use $table->id() in the migration of the users table and run php artisan migrate:fresh. Then run php artisan capell:install again.',
+    ],
     'failure' => [
         'title' => 'Capell installation failed.',
         'no_detail' => 'The installer stopped on :exception without giving a reason.',

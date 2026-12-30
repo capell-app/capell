@@ -60,7 +60,7 @@ Three consequences for the server rules:
   location needs its own `try_files` entry.
 - **Some keys cannot be computed by the web server.** Requests with a query string are
   not cached unless the package stored an explicit pagination variant, and when
-  `CAPELL_HTML_CACHE_VARY_HEADERS` is configured every filename carries a `~v<hash>`
+  `cache_vary_headers` in `config/capell-html-cache.php` names a header, every filename carries a `~v<hash>`
   suffix derived from those headers. Send both cases to PHP: the package middleware
   resolves the key and still serves the file from disk, just with PHP booted.
 
@@ -72,9 +72,15 @@ layer down:
 
 - any method other than `GET` or `HEAD`;
 - any query string (the cache-safe pagination variants are served by PHP);
-- a Laravel session cookie, an `Authorization` header, or basic authentication;
+- a Laravel session cookie, the `remember_` cookie of somebody who stays signed in, an
+  `Authorization` header, or basic authentication;
 - signed, preview, and authoring URLs;
 - Livewire and other navigation or JSON requests.
+
+Laravel names the session cookie after `APP_NAME`: `my-shop-session` in a new application,
+`my_shop_session` in an older one. The examples match both, and every other name that ends in `session`, in
+capitals too. If you set `SESSION_COOKIE` to a name that does not end so, put that name in them;
+`php artisan config:show session.cookie` prints it.
 
 Only ever serve cached HTML for `GET` and `HEAD`. A cached response to a `POST` is
 always a bug.
@@ -101,37 +107,39 @@ when Composer runs `php artisan package:discover`. If your deployment skips Comp
 
 ### nginx
 
-Add the `page-cache` lookup ahead of the normal Laravel fallback. The root variable is
-per public origin:
+Put this in the `server` block in place of its `location /`. The root variable is per
+public origin. nginx looks for it below the `root` of the site, which is Laravel's
+`public` directory, so do not write the full path of the server:
 
 ```nginx
-set $page_cache_root /var/www/capell/public/page-cache/https.example.com;
-set $page_cache_bypass "";
+set $page_cache_root /page-cache/https.example.com;
 
+# For these requests nginx looks in a directory that is never made, so PHP answers.
+# Stylesheets, scripts and pictures are still served from disk.
 if ($request_method !~ ^(GET|HEAD)$) {
-    set $page_cache_bypass "1";
+    set $page_cache_root /page-cache/none;
 }
-if ($http_cookie ~* "laravel_session") {
-    set $page_cache_bypass "1";
+if ($http_cookie ~* "session=|remember_") {
+    set $page_cache_root /page-cache/none;
 }
 if ($http_authorization != "") {
-    set $page_cache_bypass "1";
+    set $page_cache_root /page-cache/none;
+}
+if ($http_x_livewire != "") {
+    set $page_cache_root /page-cache/none;
+}
+if ($http_x_inertia != "") {
+    set $page_cache_root /page-cache/none;
 }
 if ($args != "") {
-    set $page_cache_bypass "1";
+    set $page_cache_root /page-cache/none;
 }
 
 location = / {
-    if ($page_cache_bypass = "1") {
-        rewrite ^ /index.php?$query_string last;
-    }
     try_files $page_cache_root/pc__index__pc.html /index.php?$query_string;
 }
 
 location / {
-    if ($page_cache_bypass = "1") {
-        rewrite ^ /index.php?$query_string last;
-    }
     try_files $uri $uri/ $page_cache_root$uri.html /index.php?$query_string;
 }
 ```
@@ -153,8 +161,10 @@ In `public/.htaccess`, before Laravel's existing front-controller rules:
     # Serve the static cache only to anonymous GET/HEAD requests without a query string.
     RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
     RewriteCond %{QUERY_STRING} ^$
-    RewriteCond %{HTTP_COOKIE} !laravel_session
+    RewriteCond %{HTTP_COOKIE} !(session=|remember_) [NC]
     RewriteCond %{HTTP:Authorization} ^$
+    RewriteCond %{HTTP:X-Livewire} ^$
+    RewriteCond %{HTTP:X-Inertia} ^$
 
     # Homepage: the cache stores it as a named file under the scheme.host root.
     RewriteCond %{DOCUMENT_ROOT}/page-cache/%{REQUEST_SCHEME}.%{HTTP_HOST}/pc__index__pc.html -f
@@ -162,12 +172,17 @@ In `public/.htaccess`, before Laravel's existing front-controller rules:
 
     RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
     RewriteCond %{QUERY_STRING} ^$
-    RewriteCond %{HTTP_COOKIE} !laravel_session
+    RewriteCond %{HTTP_COOKIE} !(session=|remember_) [NC]
     RewriteCond %{HTTP:Authorization} ^$
+    RewriteCond %{HTTP:X-Livewire} ^$
+    RewriteCond %{HTTP:X-Inertia} ^$
     RewriteCond %{DOCUMENT_ROOT}/page-cache/%{REQUEST_SCHEME}.%{HTTP_HOST}/$1.html -f
     RewriteRule ^(.+?)/?$ /page-cache/%{REQUEST_SCHEME}.%{HTTP_HOST}/$1.html [L]
 </IfModule>
 ```
+
+`%{REQUEST_SCHEME}` is `http` when a proxy in front of Apache ends TLS. In that case write
+`https` in its place, or Apache looks below `http.example.com` and finds nothing.
 
 `%{HTTP_HOST}` includes a non-standard port as `host:port`; those installations use the
 `~port-<n>/` layout above and need a server-specific rule, or PHP serving.

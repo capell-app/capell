@@ -42,7 +42,7 @@ The cache serves one file to everyone, so cached HTML has to be safe for anonymo
 | Styling hooks (`capell-component` and file-oriented modifiers like `capell-widgets-content`, `capell-page-results`, or `capell-media-index`) must not expose absolute template paths, model IDs, field paths, package locations, or admin authoring state. | They identify the public component family for theme CSS without leaking structure. See [Themes](themes.md).               |
 | Public interaction triggers may contain labels, generic runtime attributes, and encrypted target URLs, but not target widget data, widget keys, component names, package names, model IDs, block keys, field paths, or signed editor URLs.                 | Triggers are public; targets resolve server-side. See [Capell Interactions](../getting-started/capell-interactions.md).   |
 
-When `capell-app/frontend-authoring` is installed, the browser calls the beacon after the page has loaded, and only the admin-only beacon response adds edit controls. Lazy widget targets load through `/_capell/widgets/{reference}` and Layout Builder lazy fragments load through `/_capell/fragments/{reference}`.
+When `capell-app/frontend-authoring` is installed, the browser calls the beacon after the page has loaded, and only the admin-only beacon response adds edit controls. Lazy widget targets load through `/_capell/layout-widgets/{reference}` and Layout Builder lazy fragments load through `/_fragments/{reference}`.
 
 Render hooks that inject into public output follow the same rules. See [Extending render hooks](../../packages/frontend/docs/extending-render-hooks.md).
 

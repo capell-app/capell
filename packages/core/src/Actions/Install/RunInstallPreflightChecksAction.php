@@ -19,6 +19,7 @@ use Capell\Core\Support\Composer\InstallPackageArguments;
 use Capell\Core\Support\Install\InstallSiteUrl;
 use Capell\Core\Support\Process\ProcessFactoryInterface;
 use Capell\Core\Support\Process\RuntimeBinaryResolver;
+use Capell\Core\Support\UserKeyType;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 use RuntimeException;
@@ -69,6 +70,7 @@ final class RunInstallPreflightChecksAction
 
     public function report(InstallInputData $inputData): InstallReadinessReportData
     {
+        $databaseFailures = $this->databaseConfigurationFailures();
         $checks = [
             $this->check(
                 key: 'runtime',
@@ -87,11 +89,22 @@ final class RunInstallPreflightChecksAction
             $this->check(
                 key: 'database-configuration',
                 category: 'database',
-                failures: $this->databaseConfigurationFailures(),
+                failures: $databaseFailures,
                 message: 'Database driver configuration is available.',
                 remediation: 'Configure a supported database connection and install its PHP extension.',
             ),
         ];
+
+        if ($databaseFailures === [] && ! UserKeyType::isWholeNumber()) {
+            $message = (string) __('capell-core::install.user_key.not_a_number');
+            $checks[] = $this->check(
+                key: 'user-key',
+                category: 'database',
+                failures: [$message],
+                message: $message,
+                remediation: (string) __('capell-core::install.user_key.new_project'),
+            );
+        }
 
         $siteUrlError = InstallSiteUrl::validationError($inputData->siteUrl);
         $siteUrlFailure = $siteUrlError !== null

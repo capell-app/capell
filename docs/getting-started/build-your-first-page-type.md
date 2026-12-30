@@ -2,7 +2,7 @@
 
 A page type gives editors their own fields and gives the public site its own output. This guide adds a **Service** page type with a **Price** field to a project set up with `capell:install`, as in [Build a client site](build-a-client-site.md). To put your own component on a page, follow [A widget](add-a-widget.md).
 
-`capell:make-blueprint` currently writes only a name and label class, so this guide does not use it.
+`capell:make:blueprint` currently writes only a name and label class, so this guide does not use it.
 
 ## 1. Add the editor field
 

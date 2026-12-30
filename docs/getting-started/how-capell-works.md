@@ -8,15 +8,15 @@ Capell is built as a package-based CMS foundation for Laravel. The host packages
 
 Take an About page made as in [Create your first page](create-your-first-page.md). Seven records make it appear:
 
-| Record | Your About page | Decides |
-| --- | --- | --- |
-| Site | the site you were editing, with its domain and language | which domain and languages the page belongs to |
-| Page | "About", at the top level of the page tree | its place in the tree and its publishing state |
-| Page URL | `/about` in your default language | the address visitors use; old addresses redirect when it changes |
-| Blueprint | the default page blueprint | which fields you saw in the editor and how the page may be listed |
-| Layout | the default layout | where the content sits on the rendered page |
-| Theme | the active theme | how the page looks |
-| Translation | the paragraph you wrote | the content itself, per language |
+| Record      | Your About page                                         | Decides                                                           |
+| ----------- | ------------------------------------------------------- | ----------------------------------------------------------------- |
+| Site        | the site you were editing, with its domain and language | which domain and languages the page belongs to                    |
+| Page        | "About", at the top level of the page tree              | its place in the tree and its publishing state                    |
+| Page URL    | `/about` in your default language                       | the address visitors use; old addresses redirect when it changes  |
+| Blueprint   | the default page blueprint                              | which fields you saw in the editor and how the page may be listed |
+| Layout      | the default layout                                      | where the content sits on the rendered page                       |
+| Theme       | the active theme                                        | how the page looks                                                |
+| Translation | the paragraph you wrote                                 | the content itself, per language                                  |
 
 Change the layout and every page using it changes. Change the translation and only that page, in that language, changes. That separation is the whole idea; the rest of this page fills in the detail.
 
@@ -43,14 +43,14 @@ flowchart LR
 
 The main concepts map to one idea each:
 
-| Concept   | One-line meaning                                                                                                                                                                                      |
-| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Site      | A public web property. It can have one domain or several, one language or several, and its own pages, settings, and theme choices.                                                                    |
-| Page      | A structured record in a hierarchy. It owns translated URLs, type-specific fields, publishing state, media, and layout relationships.                                                                 |
-| Page URL  | A site-scoped, language-aware path and slug. Each page can have several, including automatic [redirects](../../packages/core/docs/page-management.md) when slugs or parents change.                   |
+| Concept   | One-line meaning                                                                                                                                                                            |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Site      | A public web property. It can have one domain or several, one language or several, and its own pages, settings, and theme choices.                                                          |
+| Page      | A structured record in a hierarchy. It owns translated URLs, type-specific fields, publishing state, media, and layout relationships.                                                       |
+| Page URL  | A site-scoped, language-aware path and slug. Each page can have several, including automatic [redirects](../../packages/core/docs/page-management.md) when slugs or parents change.         |
 | Layout    | Connects content to frontend rendering. This is the core [`Layout`](../reference/glossary.md#developer-terms) template model. The optional Layout Builder package composes widgets into it. |
-| Blueprint | Reusable editing, rendering, and behaviour rules shared across pages, widgets, layouts, and package-owned content models.                                                                             |
-| Theme     | The look a site renders through: templates, styles and assets, chosen in Theme Library. Stored as the active theme path and identity.                                                                |
+| Blueprint | Reusable editing, rendering, and behaviour rules shared across pages, widgets, layouts, and package-owned content models.                                                                   |
+| Theme     | The look a site renders through: templates, styles and assets, chosen in Theme Library. Stored as the active theme path and identity.                                                       |
 
 The important product detail is that one visible page is not just one content record. It is a site-scoped, language-aware URL, a page record, type/blueprint rules, layout selection, media, settings, package contributions, cache dependencies, and public output safety checks working together.
 
@@ -110,14 +110,14 @@ These packages make up the normal product in this repository:
 
 Capell uses host packages for shared contracts and optional packages for product depth. Keep this split clear when you build or document a feature.
 
-| Capability         | Host package responsibility                                                                                                               | Optional package responsibility                                                                                                                                       |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Page and URL model | `Core` owns sites, languages, pages, Page URLs, layouts, blueprints, themes, redirects, and shared settings.                              | Blog, Layout Builder, URL Manager, and other packages add specialist content types or richer workflows.                                                                |
-| Admin workspace    | `Admin` owns the Filament panel, core resources, policies, settings shell, extension surfaces, and dashboard slots.                       | Packages register resources, pages, widgets, settings, reports, schema extenders, and workflow actions.                                                               |
-| Public rendering   | `Frontend` owns request resolution, render context, public Blade/Livewire output, hooks, assets, cache headers, and public-output safety. | Themes, [HTML Cache](../architecture/page-cache.md), Frontend Authoring, SEO Suite, Site Discovery, Inertia, and widget packages add runtime behaviour.               |
+| Capability         | Host package responsibility                                                                                                               | Optional package responsibility                                                                                                                                                                                             |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Page and URL model | `Core` owns sites, languages, pages, Page URLs, layouts, blueprints, themes, redirects, and shared settings.                              | Blog, Layout Builder, URL Manager, and other packages add specialist content types or richer workflows.                                                                                                                     |
+| Admin workspace    | `Admin` owns the Filament panel, core resources, policies, settings shell, extension surfaces, and dashboard slots.                       | Packages register resources, pages, widgets, settings, reports, schema extenders, and workflow actions.                                                                                                                     |
+| Public rendering   | `Frontend` owns request resolution, render context, public Blade/Livewire output, hooks, assets, cache headers, and public-output safety. | Themes, [HTML Cache](../architecture/page-cache.md), Frontend Authoring, SEO Suite, Site Discovery, Inertia, and widget packages add runtime behaviour.                                                                     |
 | Publishing         | Pages have publishing dates, a history with restore, and a private preview.                                                               | Publishing Studio adds workspaces, [approvals](../../packages/admin/docs/permissions-and-approval.md), publishing several pages together or at a chosen time, preview links that need no login, and rolling back a release. |
-| Recovery           | `Admin` provides the Recovery Center shell and contracts.                                                                                 | Migration Assistant owns export, import, media ingest, rollback reports, and package archive workflows.                                                               |
-| SEO and discovery  | Host models provide site/language URL foundations and canonical relationships.                                                            | SEO Suite, Site Discovery, URL Manager, and Search add metadata, sitemaps, robots, redirects, audits, and search.                                                     |
+| Recovery           | `Admin` provides the Recovery Center shell and contracts.                                                                                 | Migration Assistant owns export, import, media ingest, rollback reports, and package archive workflows.                                                                                                                     |
+| SEO and discovery  | Host models provide site/language URL foundations and canonical relationships.                                                            | SEO Suite, Site Discovery, URL Manager, and Search add metadata, sitemaps, robots, redirects, audits, and search.                                                                                                           |
 
 ## Optional Packages
 
@@ -194,11 +194,11 @@ public function boot(
 The admin bridge then contributes the Filament pieces without putting those concerns in the host Admin package:
 
 ```php
-use Capell\Admin\Contracts\Bridges\AdminBridge;
 use Capell\Admin\Data\Bridges\AdminBridgeContextData;
+use Capell\Admin\Support\Bridges\AbstractAdminBridge;
 use Capell\Admin\Support\Bridges\AdminBridgeRegistrar;
 
-final class ArticleAdminBridge implements AdminBridge
+final class ArticleAdminBridge extends AbstractAdminBridge
 {
     public function register(AdminBridgeRegistrar $registrar, AdminBridgeContextData $context): void
     {

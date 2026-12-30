@@ -97,6 +97,8 @@ it('opens, sorts, searches, filters and saves on every admin list without an err
             // The names of the permission library, read whole and kept in the cache.
             'roles (guard_name, name)',
             'permissions (guard_name)',
+            // Filament Shield 4.4 counts the roles, of which a site has a handful.
+            'roles (guard_name)',
         ])))->toBe([])
         // A list opens with the first rows in its own order, which without an index means sorting the whole table.
         ->and(array_diff_key($orders, array_flip([

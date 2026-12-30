@@ -383,6 +383,12 @@ class PagesTable implements TableConfigurator
         );
     }
 
+    /** Site choices stay hidden until there is a second site. */
+    public static function hasOneSite(): bool
+    {
+        return self::totalSites() <= 1;
+    }
+
     /** An account with no assigned site sees no records at all; say why instead of offering to create the first one. */
     protected static function hasNoAssignedSite(): bool
     {
@@ -851,12 +857,6 @@ class PagesTable implements TableConfigurator
         return $record->layout instanceof Layout && auth()->user()?->can('update', $record->layout) === true
             ? AdminSurfaceLookup::resource(ResourceEnum::Layout)::getUrl('edit', ['record' => $record->layout])
             : null;
-    }
-
-    /** Site choices stay hidden until there is a second site. */
-    protected static function hasOneSite(): bool
-    {
-        return self::totalSites() <= 1;
     }
 
     protected static function shouldHideSiteColumn(HasTable $livewire): bool

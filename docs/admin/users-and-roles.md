@@ -82,7 +82,7 @@ Every row on the Users list has a **More actions** menu, and the same menu sits 
 - **Email a sign-in link**: emails them a one-time link that signs them in without a password. It stops working when it is used, when a newer one is sent or when their password changes.
 - **Copy a sign-in link**: shows the link so you can hand it over yourself. Anyone holding it can sign in as that person once, so it needs the impersonation permission, is recorded in the activity log and is never offered for a super admin.
 - **Force a password reset**: their current password stops working at once and they are emailed a link to choose a new one.
-- **Send confirmation link**: emails the person a link that confirms the address they have now. It is there only while the address waits for confirmation, for example after it changed. The link works once, for 60 minutes, and signs nobody in. A newer link replaces it. You can send three links in 15 minutes, and one address can receive three; after that the screen says when you can try again.
+- **Send confirmation link** (not in Capell 1.0.100): emails the person a link that confirms the address they have now. It is there only while the address waits for confirmation, for example after it changed. The link works once, for 60 minutes, and signs nobody in. A newer link replaces it. You can send three links in 15 minutes, and one address can receive three; after that the screen says when you can try again.
 - **Resend invitation** and **Edit role permissions**, where they apply.
 
 Apart from **Send confirmation link**, you cannot use these on your own account, and you need to be able to edit the person and sit at or above them: someone who can only edit users cannot reach a super admin this way. Someone who has signed in before is emailed whenever their password changes, whether they, an administrator or a reset link changed it, so a change they did not expect is noticed. Choosing a first password after an invitation sends no email.
@@ -129,6 +129,8 @@ You can change your own account if your role opens the **Users** screen. An Auth
 3. Save. (Passwords are stored hashed; you cannot read an existing password back.)
 
 ## Choose notifications
+
+_Not in Capell 1.0.100: it comes with the release after it._
 
 Everybody opens **Notifications** from the menu under their name and chooses what they hear about, and where: in Capell, by email or in Slack. The list shows only what they may receive. A message marked **Always sent**, such as one about the security of their account, cannot be switched off.
 

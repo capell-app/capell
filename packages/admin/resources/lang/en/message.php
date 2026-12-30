@@ -286,6 +286,7 @@ return [
     'theme_studio_token_fallback_body' => 'The public theme CSS is using safe fallback tokens because one or more colours do not meet frontend contrast requirements.',
     'theme_studio_token_fallback_heading' => 'Theme saved with safe frontend fallback',
     'theme_studio_token_fallback_issues' => "Issues:\n:issues",
+    'type_kept_by_extension' => 'An extension still needs this type. The guide of the extension says when it can go.',
     'type_missing_heading' => 'No page types configured',
     'type_missing_warning' => 'Create a page type before adding pages.',
     'type_not_deletable' => '“:name” was not deleted',

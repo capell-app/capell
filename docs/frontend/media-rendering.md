@@ -47,6 +47,8 @@ Rendered URLs use generated Spatie conversions when available. Curator remains r
 
 ## Videos
 
+_Not in Capell 1.0.100: it comes with the release after it._
+
 `<x-capell::media.film>` prints a place for a video. Prepare it before the view is rendered:
 
 ```php

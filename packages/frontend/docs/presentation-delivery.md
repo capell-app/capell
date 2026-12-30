@@ -65,7 +65,7 @@ Use a lazy widget when a trigger should open content that is best modelled as a 
 2. The interaction target type is `widget`.
 3. The nested `target_widget` payload stores one normal widget.
 4. Public rendering turns that payload into an encrypted widget reference.
-5. The trigger points at `/_capell/widgets/{reference}`.
+5. The trigger points at `/_capell/layout-widgets/{reference}`.
 6. On click, the frontend runtime fetches the target, mounts it using the chosen behaviour, loads nested resources, and activates nested interactions.
 
 The initial public page does not include the target widget's content, widget key, component name, package namespace, or raw data.
@@ -76,7 +76,7 @@ Use a lazy fragment when the target is a Layout Builder public block fragment ra
 
 1. The block or block type has an interaction whose target type is `fragment`.
 2. If no explicit `fragment_reference` is stored, Layout Builder can generate an encrypted reference to the current block during public rendering.
-3. The trigger points at `/_capell/fragments/{reference}`.
+3. The trigger points at `/_fragments/{reference}`.
 4. The fragment endpoint decodes the reference, revalidates the page/layout/block scope, renders only that public block fragment, and runs the public HTML safety inspection.
 5. Invalid, replayed, or unsafe references return the same generic failure.
 
@@ -88,16 +88,33 @@ Frontend widgets can declare CSS and JavaScript resources in PHP registration co
 
 ```php
 use Capell\LayoutBuilder\Data\LayoutWidgets\LayoutWidgetDefinitionData;
+use Capell\Core\Data\Rendering\Assets\FrontendResourceData;
 use Capell\Core\Enums\PresentationLoadingStrategy;
+use Capell\Frontend\Data\Assets\FrontendResourceGroupData;
+use Capell\Frontend\Data\Assets\ViteResourceSourceData;
 use Capell\LayoutBuilder\Support\LayoutWidgets\LayoutWidgetRegistry;
 use Capell\Frontend\Support\Assets\FrontendResourceRegistry;
 
 public function boot(FrontendResourceRegistry $resources, LayoutWidgetRegistry $widgets): void
 {
-    $resources
-        ->group('vendor.carousel')
-        ->css('resources/css/widgets/carousel.css', buildPath: 'vendor/theme')
-        ->js('resources/js/widgets/carousel.js', buildPath: 'vendor/theme', loading: PresentationLoadingStrategy::Visible);
+    $resources->register(new FrontendResourceGroupData(
+        key: 'vendor.carousel',
+        label: 'Carousel',
+        package: 'vendor/theme',
+        resources: [
+            FrontendResourceData::style(
+                handle: 'vendor/theme:style',
+                package: 'vendor/theme',
+                source: new ViteResourceSourceData('resources/css/widgets/carousel.css', 'vendor/theme'),
+            ),
+            FrontendResourceData::moduleScript(
+                handle: 'vendor/theme:runtime',
+                package: 'vendor/theme',
+                source: new ViteResourceSourceData('resources/js/widgets/carousel.js', 'vendor/theme'),
+                loadingStrategy: PresentationLoadingStrategy::Visible,
+            ),
+        ],
+    ));
 
     $widgets->registerDefinition(LayoutWidgetDefinitionData::frontendBlade(
         key: 'carousel',
@@ -119,7 +136,7 @@ The public manifest consolidates resources by resolved URL and kind. When the sa
 
 Lazy fragments are Layout Builder public block fragments only. They are enabled by setting presentation delivery mode to `lazy_fragment` on the block instance or block type default.
 
-The public placeholder contains only generic fragment markers and an encrypted fragment URL under `/_capell/fragments/{reference}`. The reference is opaque encrypted JSON and is revalidated against site, page, layout, language, container, block, and occurrence before rendering. Invalid or replayed references return a generic 404.
+The public placeholder contains only generic fragment markers and an encrypted fragment URL under `/_fragments/{reference}`. The reference is opaque encrypted JSON and is revalidated against site, page, layout, language, container, block, and occurrence before rendering. Invalid or replayed references return a generic 404.
 
 Fragment responses use fragment-specific cache headers and do not enter the normal page HTML cache. Above-the-fold content should remain server-rendered; lazy fragments are for below-the-fold, expensive, or optional sections.
 
@@ -127,7 +144,7 @@ Public fragment HTML is inspected with the same authoring-surface safety check a
 
 ## Interactions
 
-Capell interactions let a widget or Layout Builder block expose a public trigger that opens another experience. Targets can be registered widgets, encrypted Layout Builder fragments, safe URLs, or public-action fallbacks. Widget targets are rendered through `GET /_capell/widgets/{reference}` using encrypted opaque JSON, so public HTML contains the trigger label and generic runtime attributes but not the widget type, component name, package namespace, model IDs, field paths, or target widget content.
+Capell interactions let a widget or Layout Builder block expose a public trigger that opens another experience. Targets can be registered widgets, encrypted Layout Builder fragments, safe URLs, or public-action fallbacks. Widget targets are rendered through `GET /_capell/layout-widgets/{reference}` using encrypted opaque JSON, so public HTML contains the trigger label and generic runtime attributes but not the widget type, component name, package namespace, model IDs, field paths, or target widget content.
 
 Supported behaviours are modal, slide-over, inline reveal, and replace region. The frontend runtime handles fetching the lazy target, loading nested widget resources, keyboard close behaviour, and nested fragment/widget activation. Editors configure target widgets through the normal widget builder inside the interaction form.
 

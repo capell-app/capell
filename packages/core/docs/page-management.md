@@ -164,7 +164,7 @@ If the URL Manager package is installed, **Website > Broken links** lists addres
 
 ## Insights and Visitor Data
 
-Capell collects basic visitor page view data. You can view this from the admin panel under each page's **Insights** tab.
+Capell collects basic visitor page view data. The dashboard shows it, and the free Insights extension adds **Reports > Insights** with single pages, journeys and sources.
 
 > **Note:** This is lightweight built-in tracking. For advanced insights, integrate a third-party service (e.g. Plausible, Fathom, GA4 Reports) via your site's layout or a custom widget.
 

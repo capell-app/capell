@@ -297,7 +297,10 @@ declare(strict_types=1);
 
 namespace Vendor\Example\Providers;
 
+use Capell\Core\Data\Rendering\Assets\FrontendResourceData;
 use Capell\Core\Enums\PresentationLoadingStrategy;
+use Capell\Frontend\Data\Assets\FrontendResourceGroupData;
+use Capell\Frontend\Data\Assets\ViteResourceSourceData;
 use Capell\Frontend\Support\Assets\FrontendResourceRegistry;
 use Illuminate\Support\ServiceProvider;
 
@@ -305,15 +308,24 @@ final class ExampleFrontendServiceProvider extends ServiceProvider
 {
     public function boot(FrontendResourceRegistry $resources): void
     {
-        $resources
-            ->group('vendor-example.gallery')
-            ->css('resources/css/gallery.css', buildPath: 'vendor/example')
-            ->js(
-                source: 'resources/js/gallery.js',
-                buildPath: 'vendor/example',
-                loading: PresentationLoadingStrategy::Visible,
-                defer: true,
-            );
+        $resources->register(new FrontendResourceGroupData(
+            key: 'vendor-example.gallery',
+            label: 'Gallery',
+            package: 'vendor/example',
+            resources: [
+                FrontendResourceData::style(
+                    handle: 'vendor/example:style',
+                    package: 'vendor/example',
+                    source: new ViteResourceSourceData('resources/css/gallery.css', 'vendor/example'),
+                ),
+                FrontendResourceData::moduleScript(
+                    handle: 'vendor/example:runtime',
+                    package: 'vendor/example',
+                    source: new ViteResourceSourceData('resources/js/gallery.js', 'vendor/example'),
+                    loadingStrategy: PresentationLoadingStrategy::Visible,
+                ),
+            ],
+        ));
     }
 }
 ```
@@ -331,14 +343,15 @@ declare(strict_types=1);
 
 namespace Vendor\Example;
 
+use Capell\Core\Contracts\RegistersTailwindAssets;
 use Capell\Core\Support\Tailwind\TailwindAssetsRegistry;
 use Illuminate\Support\ServiceProvider;
 
-final class ExampleThemeServiceProvider extends ServiceProvider
+final class ExampleThemeServiceProvider extends ServiceProvider implements RegistersTailwindAssets
 {
-    public function boot(TailwindAssetsRegistry $tailwindAssets): void
+    public function registerTailwindAssets(TailwindAssetsRegistry $registry): void
     {
-        $tailwindAssets
+        $registry
             ->registerSource(__DIR__ . '/../resources/views/**/*.blade.php', 'vendor/example')
             ->registerImport(__DIR__ . '/../resources/css/frontend.css', 'vendor/example');
     }
@@ -424,12 +437,12 @@ final class InstallExamplePackageAction implements PackageLifecycleAction
      */
     public function handle(PackageData $package, array $arguments = [], ?ProgressReporter $reporter = null): void
     {
-        $reporter?->info('Preparing example package.');
+        $reporter?->step('Preparing example package.');
 
         // Run package-owned setup here: migrations, seed data, settings defaults,
         // or cache rebuilds that are safe to repeat.
 
-        $reporter?->success('Example package is ready.');
+        $reporter?->report('Example package is ready.');
     }
 }
 ```

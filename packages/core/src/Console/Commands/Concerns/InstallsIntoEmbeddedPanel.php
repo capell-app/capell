@@ -17,6 +17,7 @@ use Capell\Core\Support\Install\Patches\EmbeddedPanelPluginPatch;
 use Capell\Core\Support\Packages\PackageInstallRoot;
 use Capell\Core\Support\Patching\EnvFileEditor;
 use Capell\Core\Support\Patching\PatchStatus;
+use Capell\Core\Support\UserKeyType;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Env;
@@ -77,6 +78,10 @@ trait InstallsIntoEmbeddedPanel
 
         $match = $resolver->candidates()->first(fn (PanelProviderData $panel): bool => $panel->path === $providerPath);
         $panelId = $match instanceof PanelProviderData ? $match->panelId : $selection;
+
+        if (! UserKeyType::isWholeNumber()) {
+            return $this->refuseEmbeddedInstall((string) __('capell-core::install.user_key.not_a_number'));
+        }
 
         $email = $this->option('admin-email');
 

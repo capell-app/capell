@@ -56,10 +56,10 @@ Most page content stays server-rendered. Interactions only change the target con
 
 There are two lazy endpoints:
 
-| Endpoint                         | Renders                               | Used for                                                       |
-| -------------------------------- | ------------------------------------- | -------------------------------------------------------------- |
-| `/_capell/widgets/{reference}`   | Registered widget targets             | Video modals, forms, galleries, calculators, comparison panels |
-| `/_capell/fragments/{reference}` | Layout Builder public block fragments | Expensive or optional block content                            |
+| Endpoint                              | Renders                               | Used for                                                       |
+| ------------------------------------- | ------------------------------------- | -------------------------------------------------------------- |
+| `/_capell/layout-widgets/{reference}` | Registered widget targets             | Video modals, forms, galleries, calculators, comparison panels |
+| `/_fragments/{reference}`             | Layout Builder public block fragments | Expensive or optional block content                            |
 
 Both references are encrypted JSON. Both endpoints fail generically when a reference is invalid. Public pages never use plain route parameters such as page IDs, block keys, widget keys, or component names.
 
@@ -82,8 +82,8 @@ Interactions are designed around lazy delivery. The public page can render the p
 
 Capell supports two lazy target surfaces:
 
-- `/_capell/widgets/{reference}` renders registered widget targets from encrypted widget references.
-- `/_capell/fragments/{reference}` renders Layout Builder public block fragments from encrypted block references.
+- `/_capell/layout-widgets/{reference}` renders registered widget targets from encrypted widget references.
+- `/_fragments/{reference}` renders Layout Builder public block fragments from encrypted block references.
 
 Both routes return generic failures when a reference is invalid. Fragment references are revalidated against site, page, layout, language, container, block, and occurrence before rendering.
 

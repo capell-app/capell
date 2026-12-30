@@ -23,15 +23,15 @@ Boost lists the installed Capell packages in `boost.json` and copies each packag
 
 ### Choose a skill
 
-| I need to... | Skill |
-| --- | --- |
-| Understand Capell's models, rendering and extension points | `capell` |
-| Import a SiteSpec, install a demo or manage Marketplace extensions | `capell` |
-| Convert a Laravel or Blade site into CMS content, or debug seeded content | `capell-cms-development` |
-| Build a Capell package or extension, its manifest and its Marketplace listing | `capell-extension-development` |
-| Build a theme, its presets and assets, and prove it on real public routes | `capell-theme-development` |
-| Test admin page previews, Peek snapshots and signed preview safety | `capell-admin-preview-qa` |
-| Work with a specific package, such as Layout Builder, Blog or SEO Suite | The skill that installs with that package |
+| I need to...                                                                  | Skill                                     |
+| ----------------------------------------------------------------------------- | ----------------------------------------- |
+| Understand Capell's models, rendering and extension points                    | `capell`                                  |
+| Import a SiteSpec, install a demo or manage Marketplace extensions            | `capell`                                  |
+| Convert a Laravel or Blade site into CMS content, or debug seeded content     | `capell-cms-development`                  |
+| Build a Capell package or extension, its manifest and its Marketplace listing | `capell-extension-development`            |
+| Build a theme, its presets and assets, and prove it on real public routes     | `capell-theme-development`                |
+| Test admin page previews, Peek snapshots and signed preview safety            | `capell-admin-preview-qa`                 |
+| Work with a specific package, such as Layout Builder, Blog or SEO Suite       | The skill that installs with that package |
 
 Package skills are named after their package, for example `layout-builder` or `capell-seo-suite-development`. They are installed only when the package is.
 
@@ -87,7 +87,7 @@ Existing-site consumers bind `ProjectBuildPackageInstaller` to their authorised 
 
 ## What AIOrchestrator Adds
 
-`capell-app/ai-orchestrator` is the commercial AI layer. It should own AI-specific dependencies and workflows instead of pushing provider clients into every free package.
+`capell-app/ai-orchestrator` is the free, optional AI layer. It owns the AI dependencies and workflows, so other packages need no provider client of their own.
 
 AIOrchestrator is the right home for:
 
@@ -131,7 +131,7 @@ Start with the CMS foundation:
 
 1. Read [How Capell works](how-capell-works.md) for the page, URL, translation, and layout model.
 2. Read [Blueprints](types.md) for how page, widget, layout, and package behaviour is shaped.
-3. Read [Package product groups](../packages/product-groups.md) to understand where AIOrchestrator belongs commercially.
+3. Read [Package product groups](../packages/product-groups.md) to see where AIOrchestrator fits.
 4. Read [Extension point API reference](../packages/extension-point-api-reference.md) before exposing package capabilities.
 5. Install the [Capell skills](#skills-for-your-coding-assistant) and use the core Boost skill's SiteSpec reference when generating or applying deterministic site contracts.
 6. Keep the [public HTML safety contract](../frontend/public-html-safety.md) close when touching public rendering, cache, themes, authoring, or AI-assisted output.

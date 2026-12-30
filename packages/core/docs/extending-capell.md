@@ -327,7 +327,7 @@ CapellCore::subscriberManager()->unsubscribe(MyEventSubscriber::class);
 
 ### Validation subscribers
 
-For events that need to prevent an action from completing, implement `ValidationSubscriber`:
+For events that need to prevent an action from completing, implement `ValidationSubscriber`. Up to Capell 1.0.100, name `Capell\Core\Support\Subscriber\Contracts\ValidatingSubscriber` beside it in `implements`, or the subscriber is not asked:
 
 ```php
 use Capell\Admin\Contracts\ValidationSubscriber;

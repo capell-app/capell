@@ -71,6 +71,7 @@ namespace App\Providers;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
 use Capell\HtmlCache\Support\StaticSite\StaticSiteExtensionRegistry;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\ServiceProvider;
 
 final class AppServiceProvider extends ServiceProvider
@@ -86,10 +87,11 @@ final class AppServiceProvider extends ServiceProvider
             SiteDomain $siteDomain,
             \Closure $checkpoint,
         ): void {
-            // Fetch posts for this site/language
+            // The published pages of the type "post", with their words and addresses
             $posts = $site->pages()
-                ->where('type_slug', 'post')
-                ->where('language_id', $siteDomain->language_id)
+                ->whereHas('blueprint', fn ($query) => $query->where('key', 'post'))
+                ->published()
+                ->with(['translations', 'pageUrls'])
                 ->get();
 
             // Build XML feed
@@ -98,10 +100,17 @@ final class AppServiceProvider extends ServiceProvider
             $feedXml .= '<channel>' . PHP_EOL;
 
             foreach ($posts as $post) {
+                $translation = $post->translations->firstWhere('language_id', $siteDomain->language_id);
+                $address = $post->pageUrls->firstWhere('language_id', $siteDomain->language_id);
+
+                if ($translation === null || $address === null) {
+                    continue;
+                }
+
                 $feedXml .= sprintf(
                     '  <item><title>%s</title><link>%s</link></item>' . PHP_EOL,
-                    htmlspecialchars($post->title, ENT_XML1),
-                    $post->url,
+                    htmlspecialchars($translation->title, ENT_XML1),
+                    htmlspecialchars($address->fullUrl(), ENT_XML1),
                 );
             }
 
@@ -109,8 +118,9 @@ final class AppServiceProvider extends ServiceProvider
             $feedXml .= '</rss>';
 
             // Write to export directory or storage
-            $path = storage_path("exports/{$site->slug}/feed.xml");
-            file_put_contents($path, $feedXml);
+            $path = storage_path("exports/{$site->getKey()}/feed.xml");
+            File::ensureDirectoryExists(dirname($path));
+            File::put($path, $feedXml);
 
             // Mark as processed
             $checkpoint('feed.xml');

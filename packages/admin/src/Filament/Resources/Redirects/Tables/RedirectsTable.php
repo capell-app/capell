@@ -16,6 +16,7 @@ use Capell\Admin\Filament\Components\Tables\Columns\StatusIconColumn;
 use Capell\Admin\Filament\Contracts\TableConfigurator;
 use Capell\Admin\Filament\ListKit\ListKit;
 use Capell\Admin\Filament\Resources\Languages\LanguageResource;
+use Capell\Admin\Filament\Resources\Pages\Tables\PagesTable;
 use Capell\Admin\Filament\Resources\Redirects\Support\RedirectTestNotification;
 use Capell\Admin\Filament\Resources\Sites\SiteResource;
 use Capell\Admin\Support\Enums\EnumPresentationRegistry;
@@ -123,10 +124,12 @@ class RedirectsTable implements TableConfigurator
                     name: 'site',
                     titleAttribute: 'name',
                     modifyQueryUsing: fn (Builder $query): Builder => SiteAccess::current()->scope($query, 'id'),
-                ),
+                )
+                ->hidden(PagesTable::hasOneSite(...)),
             SelectFilter::make('language_id')
                 ->label(__('capell-admin::form.language'))
-                ->relationship(name: 'language', titleAttribute: 'name'),
+                ->relationship(name: 'language', titleAttribute: 'name')
+                ->hidden(PagesTable::hasOneLanguagePerSite(...)),
             TernaryFilter::make('status')
                 ->label(__('capell-admin::table.status'))
                 ->trueLabel(__('capell-admin::generic.active'))

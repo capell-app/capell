@@ -52,6 +52,8 @@ are application-global: they must not vary by site, tenant, request, or authenti
 
 ## The Heading Of A Page
 
+_Not in Capell 1.0.100: it comes with the release after it._
+
 A page's title and its hero heading can have a formatted form, stored in the translation's `meta` as
 `title_html` and `hero_title_html`. It is shown in the page's `h1` and nowhere else. Core cleans it
 with the `Heading` profile whenever a translation is saved, so the page form, an import, the API and

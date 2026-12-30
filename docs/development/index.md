@@ -135,7 +135,7 @@ Settings migrations go in `database/settings/`, are registered by install/setup 
 
 Use maker commands for boring scaffolding, then write the real work by hand.
 
-- Reach for `capell:make-*` to stamp out the file and wiring.
+- Reach for `capell:make:*` to stamp out the file and wiring. `php artisan capell:make --list` shows them all.
 - Write domain behaviour as explicit Actions, and structured boundaries as Data objects.
 
 Diagnostics should report state without mutating it. If a diagnostic can fix something, make the repair an explicit Action and call it from a separate command or admin action.

@@ -383,6 +383,8 @@ class DefaultSiteConfigurator implements ConfiguratorInterface
                 ColorPicker::make('brand_color')
                     ->label(__('capell-admin::form.brand_color'))
                     ->helperText(__('capell-admin::generic.brand_color_info'))
+                    // Capell's themes paint with their own colours. A site that has one keeps it, for a theme that reads it.
+                    ->visible(static fn (?Site $record): bool => $record instanceof Site && filled($record->getMeta('brand_color')))
                     ->autoFormat(),
                 TextInput::make('twitter')
                     ->label(__('capell-admin::form.twitter_handle'))

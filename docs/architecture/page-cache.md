@@ -239,7 +239,7 @@ PageCacheInvalidator::onSaved($page)
 | `PageCacheInvalidator`   | `Capell\Frontend\Support\Cache` | Orchestrates model + listing invalidation on save/delete.                                        |
 | `CacheEnum` (Frontend)   | `Capell\Frontend\Enums`         | `pageIds()`, `pageModel()`, `listingGeneration()` — all cache key generation.                    |
 
-All three cache services are bound as singletons and use the `HasCache` trait for normalisation, TTL, sentinel handling, and per-request local caching.
+All three cache services are scoped to one request or job, and use the `HasCache` trait for normalisation, TTL, sentinel handling, and per-request local caching.
 
 ---
 

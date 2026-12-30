@@ -22,12 +22,12 @@ You need:
     - **Locale** — the locale used for translation files and date formatting, for example `fr` or `pt_BR`.
     - **Flag** — the flag icon used in language tabs and switchers.
     - **Order** — the position in language lists.
-4. Under **Language availability**, enable **Status**. A disabled language does not appear anywhere.
+4. Under **Availability**, enable **Status**. A disabled language does not appear anywhere.
 5. Leave **Right to left** alone unless you need to override it. Capell already renders Arabic, Hebrew, Persian, Urdu and similar languages right to left without being told. The toggle exists for the exceptions, and an explicit **off** wins over Capell's built-in list.
 
 ## Step 2 — Set the language up on your sites
 
-On the create form there is a **Language site setup** section. Tick **Set up this language** and select the sites it should be added to. The same fan-out is available from the row actions when you replicate an existing language.
+On the create form there is a **Site setup** section. Tick **Create default site languages automatically** and select the sites it should be added to. The same fan-out is available from the row actions when you replicate an existing language.
 
 For each selected site, Capell:
 

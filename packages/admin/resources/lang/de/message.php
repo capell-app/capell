@@ -70,6 +70,7 @@ return [
     'page_not_deletable' => '„:name“ wurde nicht gelöscht',
     'layout_not_deletable' => '„:name“ wurde nicht gelöscht',
     'theme_not_deletable' => '„:name“ wurde nicht gelöscht',
+    'type_kept_by_extension' => 'Eine Erweiterung braucht diesen Typ noch. Ihre Anleitung sagt, wann er gelöscht werden kann.',
     'type_not_deletable' => '„:name“ wurde nicht gelöscht',
     'language_not_deletable' => '„:name“ wurde nicht gelöscht',
     'page_page_type_not_deletable' => 'Die Website braucht diese Seite wegen ihres Typs „:name“. Bearbeiten Sie sie, statt sie zu löschen.',

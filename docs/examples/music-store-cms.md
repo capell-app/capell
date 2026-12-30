@@ -20,18 +20,25 @@ The store needs:
 
 Start with Capell core, then add the editorial packages:
 
+SEO Suite is a paid extension, which Composer installs with [paid package access](../getting-started/install-matrix.md#paid-package-access). Leave it out of both commands to go on without it.
+
 ```bash
 composer require capell-app/layout-builder capell-app/blog capell-app/address capell-app/site-discovery capell-app/seo-suite
-php artisan capell:extension-install capell-app/layout-builder capell-app/blog capell-app/address capell-app/seo-suite
+php artisan capell:package-cache:clear
+php artisan capell:extension-install capell-app/layout-builder
+php artisan capell:extension-install capell-app/blog
+php artisan capell:extension-install capell-app/address
+php artisan capell:extension-install capell-app/site-discovery
+php artisan capell:extension-install capell-app/seo-suite
 ```
 
-For a demo environment, seed examples:
+For a demo environment, seed examples. The commands need a site with this name, so [create it first](#model-the-sites):
 
 <!-- capell-docs-commands: optional-package -->
 
 ```bash
-php artisan capell:blog-demo --sites="Music Store" --limit=12
-php artisan capell:address-demo --sites="Music Store"
+php artisan capell:blog-demo --sites="Main store"
+php artisan capell:address-demo --sites="Main store"
 ```
 
 ## Model the sites
@@ -40,7 +47,7 @@ Use one Capell installation with multiple sites:
 
 | Site            | Domain or path              | Notes                                    |
 | --------------- | --------------------------- | ---------------------------------------- |
-| Main store      | `music-store.test`          | Main catalogue, lessons, repairs, blog     |
+| Main store      | `music-store.test`          | Main catalogue, lessons, repairs, blog   |
 | Downtown branch | `downtown.music-store.test` | Branch-specific landing page and address |
 | North branch    | `north.music-store.test`    | Branch-specific landing page and address |
 

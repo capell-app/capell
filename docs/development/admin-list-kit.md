@@ -87,7 +87,7 @@ On a phone the row of tiles scrolls sideways, so the list stays near the top of 
 
 On the Pages list, and on lists that extend it, setup alerts stand first, then the tiles, then the panels that packages add. Nothing is folded away, so a panel costs everybody the rows it pushes down: prefer a tile.
 
-A package adds a tile to the row of any list with `ListTileExtender`. Answer with an empty list for other lists, for somebody who may not see the figure and when there is nothing to act on:
+In the release after Capell 1.0.100, a package adds a tile to the row of any list with `ListTileExtender`. Answer with an empty list for other lists, for somebody who may not see the figure and when there is nothing to act on:
 
 ```php
 final class UnreadMessagesTile implements ListTileExtender

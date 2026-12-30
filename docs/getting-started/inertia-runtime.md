@@ -6,9 +6,13 @@ The bridge is package-owned. A host app should install the runtime package, one 
 
 ## Install And Enable
 
-`capell-app/inertia`, `capell-app/inertia-vue-adapter` and `capell-app/inertia-react-adapter` are not on Packagist yet, so Composer cannot install them from there. In local development, add a Composer path repository for wherever the packages are checked out, then require them.
+The runtime and its adapters are in beta, so name the beta version when you require them. For a Vue app:
 
-For a Vue app, enable the bridge plus the Vue adapter:
+```bash
+composer require "capell-app/inertia:^1.1@beta" "capell-app/inertia-vue-adapter:^1.1@beta"
+```
+
+Then enable both:
 
 ```bash
 php artisan capell:package-cache:clear
@@ -18,7 +22,7 @@ php artisan capell:extension-install capell-app/inertia
 php artisan capell:extension-install capell-app/inertia-vue-adapter
 ```
 
-For React, use `capell-app/inertia-react-adapter` in place of the Vue adapter and set the adapter value in `.env`:
+For React, require `capell-app/inertia-react-adapter:^1.1@beta` in place of the Vue adapter and set the adapter value in `.env`:
 
 ```dotenv
 CAPELL_INERTIA_ADAPTER=react
@@ -28,14 +32,11 @@ Then enable `capell-app/inertia` and `capell-app/inertia-react-adapter` through 
 
 ## Packages
 
-| Package                                   | Role                                                                                                                   |
-| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `capell-app/inertia`                      | Shared Laravel/Inertia bridge, root view, frontend renderer, middleware, adapter registry, and `CapellInertia` facade. |
-| `capell-app/inertia-vue-adapter`          | Vue 3 client entrypoint, npm dependency registration, build asset registration, and adapter health check.              |
-| `capell-app/inertia-react-adapter`        | React client entrypoint, npm dependency registration, build asset registration, and adapter health check.              |
-| `capell-app/theme-inertia-bookings`       | Theme definition and booking-business demo install for the Inertia showcase.                                           |
-| `capell-app/theme-inertia-bookings-vue`   | Vue components for the booking theme contract.                                                                         |
-| `capell-app/theme-inertia-bookings-react` | React components for the same booking theme contract.                                                                  |
+| Package                            | Role                                                                                                                   |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `capell-app/inertia`               | Shared Laravel/Inertia bridge, root view, frontend renderer, middleware, adapter registry, and `CapellInertia` facade. |
+| `capell-app/inertia-vue-adapter`   | Vue 3 client entrypoint, npm dependency registration, build asset registration, and adapter health check.              |
+| `capell-app/inertia-react-adapter` | React client entrypoint, npm dependency registration, build asset registration, and adapter health check.              |
 
 The generated extension catalogue lists current Inertia packages. The host [packages and extensions](../packages/catalog.md) page explains why that add-on inventory lives outside this repository.
 
@@ -64,12 +65,11 @@ CAPELL_INERTIA_ADAPTER=react
 
 The selected adapter must be installed and pass its extension health check. Both adapters expose the same server component names for shared Capell payloads:
 
-| Component                 | Purpose                                                 |
-| ------------------------- | ------------------------------------------------------- |
-| `Capell/Page`             | Renders Capell CMS pages from public page/layout props. |
-| `Capell/Bookings/Request` | Renders the public Bookings request flow.               |
+| Component     | Purpose                                                 |
+| ------------- | ------------------------------------------------------- |
+| `Capell/Page` | Renders Capell CMS pages from public page/layout props. |
 
-The generic adapter packages register the adapter key, npm dependencies, and fallback build asset. A theme component package can register the active build asset for the same adapter; the Inertia Bookings Vue and React packs do this for the booking theme.
+The generic adapter packages register the adapter key, npm dependencies, and fallback build asset. A theme component package can register the active build asset for the same adapter.
 
 ## Public Page Props
 
@@ -90,10 +90,10 @@ Package-owned routes should render through the bridge instead of calling Inertia
 ```php
 use Capell\Inertia\Facades\CapellInertia;
 
-return CapellInertia::render('Capell/Bookings/Request', $props);
+return CapellInertia::render('Acme/Quotes/Request', $props);
 ```
 
-This keeps package routes on the Capell Inertia root view and shared public props. The Bookings theme uses this path for `/bookings`.
+This keeps package routes on the Capell Inertia root view and shared public props. Your theme's client bundle supplies the component of that name.
 
 ## Root View And Middleware
 
@@ -119,4 +119,3 @@ Inertia output follows the same public-output contract as Blade output:
 ## Related guides
 
 - [Inertia widgets](inertia-widgets.md)
-- [Inertia Bookings showcase](inertia-bookings-showcase.md)

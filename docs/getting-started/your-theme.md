@@ -12,7 +12,17 @@ php artisan capell:theme:activate default
 
 With more than one site, add `--site=<id>` or `--all-sites`.
 
+## Your own colours and fonts
+
+```bash
+php artisan capell:make:theme studio-north
+```
+
+With only a name, the command writes one file, `resources/capell/presets/studio-north.json`. It adds no package and runs no Composer step. Edit the colours and fonts in the file, then choose it as a preset of the default theme.
+
 ## Write your own theme
+
+Take this route when you want to change the templates too.
 
 The scaffold builds on the package that provides the default theme, so keep that package installed.
 

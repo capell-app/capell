@@ -45,8 +45,8 @@ cached pages ship without it — see
 [Security headers](going-live.md#security-headers).
 
 This is only the final lookup. Before it, apply the bypass list from the web-server
-contract (methods other than `GET` or `HEAD`, query strings, Laravel session cookies,
-authorisation headers, signed or preview URLs, Livewire or other navigation requests)
+contract (methods other than `GET` or `HEAD`, query strings, Laravel session and
+`remember_` cookies, authorisation headers, signed or preview URLs, Livewire or other navigation requests)
 at the web server, package middleware, and CDN alike. Remember that a file served from
 disk skips the package's TTL check; where expiry has to be exact, keep those paths on
 PHP serving as the contract describes.
@@ -73,17 +73,19 @@ is a performance concern — a site that gets them wrong serves redirect loops a
 2. Create a Cache Rule for the site's anonymous public `GET` and `HEAD` routes.
 3. Exclude admin, API, authentication, account, checkout, Livewire, health, preview,
    and signed paths.
-4. Exclude requests containing the configured Laravel session cookie.
+4. Exclude requests containing the configured Laravel session cookie or a `remember_` cookie.
 5. Set cache eligibility to **Eligible for cache**.
 6. Set Edge TTL to use the origin `Cache-Control` header when present and bypass when
    it is absent.
 7. Set Browser TTL to respect the origin.
-8. Add a separate **Bypass cache** rule for the session cookie as a defence in depth.
+8. Add a separate **Bypass cache** rule for the same two cookies as a defence in depth.
 
-For a site using the default cookie, the bypass expression is:
+Laravel names the cookie after `APP_NAME`; `php artisan config:show session.cookie` prints it.
+This bypass expression matches every name that ends in `session`, and the cookie of somebody who
+stays signed in. If you gave the cookie another name, add it:
 
 ```text
-(http.host eq "www.example.com" and http.cookie contains "laravel_session=")
+(http.host eq "www.example.com" and (lower(http.cookie) contains "session=" or lower(http.cookie) contains "remember_"))
 ```
 
 Do not use a rule that force-caches every HTML response or ignores origin cache
@@ -113,7 +115,7 @@ curl -sS -D - -o /dev/null https://www.example.com/ \
 curl -sS -D - -o /dev/null https://www.example.com/ \
     | grep -Ei '^(cache-control|cf-cache-status|age|set-cookie):'
 curl -sS -D - -o /dev/null \
-    -H 'Cookie: laravel_session=cache-bypass-check' \
+    -H 'Cookie: laravel-session=cache-bypass-check' \
     https://www.example.com/ \
     | grep -Ei '^(cache-control|cf-cache-status|age|set-cookie):'
 ```

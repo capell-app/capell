@@ -12,8 +12,10 @@ use Capell\Core\Enums\Install\InstallReadinessStatus;
 use Capell\Core\Enums\PackageTypeEnum;
 use Capell\Core\Facades\CapellDatabase;
 use Capell\Core\Support\Database\DatabasePlatformRegistry;
+use Capell\Core\Tests\Support\Install\HostUsersTable;
 use Capell\Core\Tests\Support\Install\RecordingInstallProgressReporter;
 use Capell\Tests\Support\Fakes\FakeProcessFactory;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\File;
 
 function runInstallPreflightInput(string $siteUrl = 'https://example.test'): InstallInputData
@@ -173,6 +175,24 @@ it('reports missing, unsupported, and extension-incomplete database configuratio
         ]);
     }
 });
+
+it('stops where users have no whole-number key, before anything is installed', function (Closure $key, bool $stops): void {
+    $check = HostUsersTable::keyedBy(
+        $key,
+        static fn (): mixed => collect(RunInstallPreflightChecksAction::make()->report(runInstallPreflightInput())->blockingChecks())->firstWhere('key', 'user-key'),
+    );
+
+    expect($check instanceof InstallReadinessCheckData)->toBe($stops);
+
+    if ($stops) {
+        expect(installReadinessCheck($check)->message)->toBe(__('capell-core::install.user_key.not_a_number'))
+            ->and(installReadinessCheck($check)->remediation)->not->toBeEmpty();
+    }
+})->with([
+    'UUID' => [static fn (Blueprint $table): mixed => $table->uuid('id')->primary(), true],
+    'ULID' => [static fn (Blueprint $table): mixed => $table->ulid('id')->primary(), true],
+    'whole number' => [static fn (Blueprint $table): mixed => $table->id(), false],
+]);
 
 it('freshly resolves the combined selected packages before installation', function (): void {
     $factory = FakeProcessFactory::bind()->byDefault(exitCode: 2, errorOutput: "\e[31mdependency conflict\e[0m\n");
