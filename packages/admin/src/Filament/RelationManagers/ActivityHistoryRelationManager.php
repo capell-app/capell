@@ -77,6 +77,11 @@ final class ActivityHistoryRelationManager extends RelationManager
 
         foreach ($found->take($this->shown) as $activity) {
             $entry = $this->entry($activity, $readable);
+
+            if (! $entry instanceof ActivityTimelineEntryData) {
+                continue;
+            }
+
             $days[$entry->day][] = $entry;
         }
 
@@ -139,9 +144,14 @@ final class ActivityHistoryRelationManager extends RelationManager
             ->get();
     }
 
-    private function entry(Activity $activity, ReadableChanges $readable): ActivityTimelineEntryData
+    private function entry(Activity $activity, ReadableChanges $readable): ?ActivityTimelineEntryData
     {
         $changeSet = $this->changeSet($activity);
+
+        if (! $changeSet instanceof ActivityChangeSetData) {
+            return null;
+        }
+
         $changes = $readable->from($changeSet->fields, ($activity->subject ?? $this->ownerRecord)::class);
         // In the time zone of the panel, as the versions beside it.
         $at = $activity->created_at?->setTimezone(FilamentTimezone::get());
@@ -161,19 +171,20 @@ final class ActivityHistoryRelationManager extends RelationManager
         );
     }
 
-    private function changeSet(Activity $activity): ActivityChangeSetData
+    /** Nothing where the builder of an extension keeps an entry to itself. */
+    private function changeSet(Activity $activity): ?ActivityChangeSetData
     {
         $builder = resolve(ActivityChangeSetBuilderResolver::class)->resolve($activity);
 
-        if (! $builder instanceof DefaultActivityChangeSetBuilder) {
-            try {
-                return $builder->build($activity);
-            } catch (AuthorizationException) {
-                // It asked for the entry again, and what is recorded on a language that was taken away is not found that way.
-            }
+        if ($builder instanceof DefaultActivityChangeSetBuilder) {
+            return $builder->buildScoped($activity);
         }
 
-        return resolve(DefaultActivityChangeSetBuilder::class)->buildScoped($activity);
+        try {
+            return $builder->build($activity);
+        } catch (AuthorizationException) {
+            return null;
+        }
     }
 
     private function sentence(Activity $activity, ReadableChangesData $changes, string $summary): string

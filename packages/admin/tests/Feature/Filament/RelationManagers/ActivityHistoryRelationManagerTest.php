@@ -17,6 +17,7 @@ use Capell\Core\Models\Language;
 use Capell\Core\Models\Layout;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
+use Capell\Core\Models\Translation;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Facades\Filament;
 use Filament\Support\Facades\FilamentTimezone;
@@ -261,7 +262,7 @@ it('still tells what happened after a language is deleted', function (bool $word
     activityTimeline($site)->assertSee('Moin');
 })->with(['with its words' => true, 'and its words stayed' => false]);
 
-it('shows an entry whose own builder asks for it again and does not find it', function (): void {
+it('leaves out an entry that the builder of an extension refuses, and shows the others', function (): void {
     $language = Language::factory()->createOne(['name' => 'German']);
     $site = Site::factory()->withTranslations([$language])->createOne();
     Activity::query()->delete();
@@ -269,11 +270,13 @@ it('shows an entry whose own builder asks for it again and does not find it', fu
     $words->update(['title' => 'Moin']);
     $words->delete();
 
+    $site->update(['name' => 'Harbour']);
+
     app()->bind('tests.builder', fn (): ActivityChangeSetBuilder => new class implements ActivityChangeSetBuilder
     {
         public function supports(Activity $activity): bool
         {
-            return true;
+            return $activity->subject_type === (new Translation)->getMorphClass();
         }
 
         public function priority(): int
@@ -289,7 +292,7 @@ it('shows an entry whose own builder asks for it again and does not find it', fu
     app()->tag('tests.builder', ActivityChangeSetBuilder::TAG);
     siteEditorWhoSeesActivity($site);
 
-    activityTimeline($site)->assertSee('Moin');
+    activityTimeline($site)->assertSee('Harbour')->assertDontSee('Moin');
 });
 
 it('tells the day and the time in the time zone of the panel', function (): void {
