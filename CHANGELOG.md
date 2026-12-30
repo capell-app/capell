@@ -8,6 +8,7 @@ the `Update Changelog` workflow.
 ## Unreleased
 
 - Capell works with Filament Shield 4.4 and with 4.3. The role screen counts every change as you tick, and shows beside each resource what a saved role may do there. People who are let into an admin panel with a guard of its own get the sign-in role under that guard, which Shield 4.4 asks for. The first administrator of a new installation gets it too.
+- Updating one extension writes its old and new version to the upgrade log, as **Update everything** does. Before, only the list of installs knew about it.
 - Permission names are the same on a server that runs only the public role. Before, an extension's migration that gives permissions to roles stopped there with "Target class [filament-shield] does not exist".
 - `migrate` stops on a server with `CAPELL_RUNTIME_ROLE=public` before three migrations that carry role permissions over and need the admin. They did nothing there and were recorded as run, so a role that could publish pages could lose that right. Run `capell:upgrade` or `migrate` in the `combined` or `authoring` role. If it ran on a public server before, see [runtime roles](docs/operations/runtime-roles.md#run-migrations-with-the-admin).
 - Saving the short form of a page keeps the settings that form does not show.

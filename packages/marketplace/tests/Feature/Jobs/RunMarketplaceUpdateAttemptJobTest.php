@@ -13,6 +13,7 @@ use Capell\Core\Data\Extensions\ExtensionVerificationReportData;
 use Capell\Core\Data\MigrationPublishResult;
 use Capell\Core\Data\MigrationRunResult;
 use Capell\Core\Facades\CapellCore;
+use Capell\Core\Models\UpgradeLogEntry;
 use Capell\Core\Support\Composer\ComposerStateSnapshot;
 use Capell\Core\Support\Manifest\CapellManifestData;
 use Capell\Marketplace\Actions\RestoreComposerStateAction;
@@ -565,4 +566,27 @@ it('finishes an update the site deploy already delivered without running Compose
         ->and($attempt->status)->toBe(MarketplaceInstallIntentStatus::Succeeded)
         ->and($attempt->failure_reason)->toBeNull()
         ->and($attempt->events()->where('message', __('capell-marketplace::marketplace.operations.timeline_migrations_completed'))->exists())->toBeTrue();
+
+    // The upgrade log says what changed, as it does when everything is updated.
+    $entry = UpgradeLogEntry::query()->versionSnapshots()->where('key', UPDATE_PACKAGE_NAME)->sole();
+    expect($entry->metaGet('from_version'))->toBe('2.1.0')
+        ->and($entry->metaGet('to_version'))->toBe('3.0.1');
+});
+
+it('writes nothing to the upgrade log when the update is taken back', function (): void {
+    Notification::fake();
+    $packagePath = registerUpdatablePackage();
+    fakeMigrationPipeline(databaseExitCode: 1);
+    fakeComposerRestore();
+    $composer = succeedingComposerRunner();
+    $attempt = updateAttempt(['context' => ['update_from_version' => '2.0.0']]);
+
+    try {
+        new RunMarketplaceUpdateAttemptJob((int) $attempt->getKey())->handle($composer);
+    } finally {
+        File::deleteDirectory($packagePath);
+    }
+
+    expect($attempt->refresh()->status)->toBe(MarketplaceInstallIntentStatus::Failed)
+        ->and(UpgradeLogEntry::query()->versionSnapshots()->exists())->toBeFalse();
 });
