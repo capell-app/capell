@@ -24,7 +24,7 @@ final class SignedInAgainController
     public function __invoke(Request $request): JsonResponse
     {
         $person = Filament::auth()->user();
-        $isSame = $person instanceof Authenticatable && hash_equals(self::mark($person), $request->string('person')->toString());
+        $isSame = $person instanceof Authenticatable && self::isMarkOf($person, $request->string('person')->toString());
 
         return response()->json([
             'state' => $isSame ? 'again' : ($person instanceof Authenticatable ? 'other' : 'out'),
@@ -50,6 +50,11 @@ final class SignedInAgainController
         return $person instanceof Authenticatable
             ? $panel->route(self::ROUTE, ['person' => self::mark($person)])
             : null;
+    }
+
+    public static function isMarkOf(Authenticatable $person, string $mark): bool
+    {
+        return hash_equals(self::mark($person), $mark);
     }
 
     private static function mark(Authenticatable $person): string

@@ -7,6 +7,7 @@ use Capell\Marketplace\Filament\Pages\MarketplacePage;
 use Capell\Marketplace\Settings\MarketplaceSettings;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Actions\Action;
+use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
 
@@ -114,3 +115,19 @@ it('refuses owner contact settings to a user who can view but not manage extensi
     'marketplace viewer' => ['View:MarketplacePage'],
     'extensions viewer' => ['View:ExtensionsPage'],
 ]);
+
+it('keeps what a colleague saved in the contact settings while the window was open', function (): void {
+    grantMarketplaceOwnerSettingsAccess();
+    $open = static fn (): Testable => Livewire::test(MarketplacePage::class)->mountAction('ownerContactSettings');
+    $mine = $open();
+
+    $open()->fillForm(['owner_name' => 'Theirs', 'owner_email' => 'owner@example.test'])->callMountedAction()->assertHasNoFormErrors();
+    app()->forgetInstance(MarketplaceSettings::class);
+    $mine->set('mountedActions.0.data.owner_organisation', 'Mine')->callMountedAction()->assertHasNoFormErrors();
+
+    app()->forgetInstance(MarketplaceSettings::class);
+    $settings = resolve(MarketplaceSettings::class);
+
+    expect($settings->owner_name)->toBe('Theirs')
+        ->and($settings->owner_organisation)->toBe('Mine');
+});

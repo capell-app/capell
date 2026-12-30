@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Filament\Actions;
 
-use Capell\Admin\Filament\Actions\Concerns\KeepsNewerSavesInWindow;
-use Capell\Admin\Support\Livewire\NewerSave;
-use Capell\Admin\Support\Livewire\StoredRecord;
+use Capell\Admin\Filament\Actions\Concerns\KeepsNewerSavesOfRecordInWindow;
 use Closure;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
@@ -28,7 +26,7 @@ use Override;
  */
 final class EditOptionAction extends Action
 {
-    use KeepsNewerSavesInWindow;
+    use KeepsNewerSavesOfRecordInWindow;
 
     #[Override]
     protected function setUp(): void
@@ -61,61 +59,13 @@ final class EditOptionAction extends Action
         return self::make($component->getEditOptionActionName())->schemaComponent($component);
     }
 
-    protected function stored(): ?string
-    {
-        $record = $this->chosenRecord();
-
-        return $record instanceof Model ? StoredRecord::state($record) : null;
-    }
-
-    protected function lockStored(): void
-    {
-        $record = $this->chosenRecord();
-
-        if ($record instanceof Model) {
-            StoredRecord::lock($record);
-        }
-    }
-
-    protected function readStoredAgain(): void
-    {
-        $this->chosenRecord()?->refresh();
-
-        // The window saves the record it was drawn with, which can be another copy of the same one.
-        $record = $this->windowForm()?->getRecord();
-
-        if ($record instanceof Model && $record->exists) {
-            $record->refresh();
-        }
-    }
-
-    /**
-     * @param  list<string>  $fields
-     * @param  array{note: int, at: int}  $opened
-     */
-    protected function newerSaveOf(array $fields, string $stored, array $opened): ?NewerSave
-    {
-        $record = $this->chosenRecord();
-
-        return $record instanceof Model ? NewerSave::of($record, $stored, $opened['at']) : null;
-    }
-
     /** The page with the list of choices, where the pencil opens the newer version. */
     protected function newerSaveUrl(): string
     {
         return url()->previous();
     }
 
-    protected function noteSave(): void
-    {
-        $record = $this->chosenRecord();
-
-        if ($record instanceof Model) {
-            NewerSave::note($record, StoredRecord::state($record));
-        }
-    }
-
-    private function chosenRecord(): ?Model
+    protected function editedRecord(): ?Model
     {
         $component = $this->getSchemaComponent();
         $record = $component instanceof Select ? $component->getSelectedRecord() : null;

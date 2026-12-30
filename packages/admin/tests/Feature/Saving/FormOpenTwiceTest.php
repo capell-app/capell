@@ -9,6 +9,7 @@ use Capell\Admin\Filament\Resources\Media\Pages\EditMedia;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Filament\Resources\Roles\Pages\EditRole;
 use Capell\Admin\Filament\Resources\Sites\Pages\EditSite;
+use Capell\Admin\Filament\Resources\Sites\Pages\ListSites;
 use Capell\Admin\Filament\Resources\Users\Pages\EditUser;
 use Capell\Admin\Support\AdminSurfaceLookup;
 use Capell\Core\Models\Blueprint;
@@ -25,6 +26,8 @@ use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Actions\Testing\TestAction;
 use Filament\Notifications\NotificationMailbox;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
@@ -134,6 +137,16 @@ function openTwice(string $form): array
                 'stored' => static fn (): array => ['name' => $language->fresh()->name, 'order' => $language->fresh()->order],
             ];
         })(),
+        'related window' => (static function (): array {
+            $theme = Theme::factory()->createOne(['name' => 'Before', 'custom_css' => null]);
+            $site = Site::factory()->hasSiteDomains()->createOne(['theme_id' => $theme->getKey()]);
+
+            return [
+                'open' => static fn (): Testable => Livewire::test(ListSites::class)->mountAction(TestAction::make('edit-theme')->table($site)),
+                'mine' => ['name' => 'Mine'], 'theirs' => ['key' => 'theirs'], 'same' => 'name',
+                'stored' => static fn (): array => ['name' => $theme->refresh()->name, 'key' => $theme->key],
+            ];
+        })(),
         'pencil' => (static function () use ($page): array {
             $theme = Theme::factory()->createOne(['name' => 'Before', 'custom_css' => null]);
             $site = Site::factory()->hasSiteDomains()->createOne(['theme_id' => $theme->getKey()]);
@@ -192,7 +205,7 @@ function saveMineAnyway(Testable $form): Testable
         : $form->dispatch('capell-save-mine-anyway', form: $form->id());
 }
 
-dataset('forms', ['site', 'layout', 'media', 'user', 'role', 'settings', 'window', 'pencil', 'type pencil']);
+dataset('forms', ['site', 'layout', 'media', 'user', 'role', 'settings', 'window', 'related window', 'pencil', 'type pencil']);
 
 it('keeps what somebody else saved, and saves what this person changed', function (string $name): void {
     $form = openTwice($name);
@@ -247,6 +260,41 @@ it('asks again when somebody saved once more after the question', function (stri
     expect($form['stored']()[$form['same']])->toEqual($words('Theirs, later')[$form['same']])
         ->and(messagesOfForm()[0]['title'])->toContain('Anna Colleague');
 })->with(['site', 'settings', 'window']);
+
+it('asks before it replaces a password somebody else has just set', function (): void {
+    $user = User::factory()->createOne();
+    $open = static fn (): Testable => Livewire::test(EditUser::class, ['record' => $user->getRouteKey()]);
+    $words = static fn (string $password): array => ['password' => $password, 'password_confirmation' => $password];
+    $mine = $open();
+    asPerson($this->anna, static fn (): Testable => typeAndSave($open(), $words('Their-new-password-1'))->assertHasNoErrors());
+    messagesOfForm();
+
+    // The field opens empty in every form, so only what is stored behind it can tell.
+    typeAndSave($mine, $words('My-new-password-1'))->assertOk();
+
+    expect(Hash::check('Their-new-password-1', $user->refresh()->getAuthPassword()))->toBeTrue()
+        ->and(messagesOfForm()[0]['title'] ?? null)->toContain('Anna Colleague');
+
+    saveMineAnyway($mine)->assertHasNoErrors();
+
+    expect(Hash::check('My-new-password-1', $user->refresh()->getAuthPassword()))->toBeTrue();
+});
+
+it('holds the record of a role or a person until its save is stored', function (string $form): void {
+    // The panel's own setting is off, and a lock outside a transaction is gone at once.
+    $levels = [];
+    $opened = openTwice($form);
+    $mine = $opened['open']();
+    $before = DB::transactionLevel();
+    $model = $form === 'role' ? Role::class : User::class;
+    $model::saving(static function () use (&$levels): void {
+        $levels[] = DB::transactionLevel();
+    });
+
+    typeAndSave($mine, $opened['mine'])->assertHasNoErrors();
+
+    expect($levels[0] ?? null)->toBe($before + 1);
+})->with(['role', 'user']);
 
 it('goes on from its own save', function (string $name): void {
     $form = openTwice($name);

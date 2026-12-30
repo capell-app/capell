@@ -30,6 +30,12 @@ it('keeps both changes when each changed another field', function (array $opened
     'fields beside each other' => [['a' => 1, 'b' => 1], ['a' => 2, 'b' => 1], ['a' => 1, 'b' => 2], ['a' => 2, 'b' => 2]],
     'fields in one group' => [['meta' => ['a' => 1, 'b' => 1]], ['meta' => ['a' => 2, 'b' => 1]], ['meta' => ['a' => 1, 'b' => 2]], ['meta' => ['a' => 2, 'b' => 2]]],
     'a group that was empty' => [['meta' => null], ['meta' => ['a' => 1]], ['meta' => ['b' => 2]], ['meta' => ['a' => 1, 'b' => 2]]],
+    'one form for each language' => [
+        ['words' => [2 => ['title' => 'a'], 3 => ['title' => 'b']]],
+        ['words' => [2 => ['title' => 'mine'], 3 => ['title' => 'b']]],
+        ['words' => [2 => ['title' => 'a'], 3 => ['title' => 'theirs']]],
+        ['words' => [2 => ['title' => 'mine'], 3 => ['title' => 'theirs']]],
+    ],
     'a field I emptied' => [['a' => 'x', 'b' => 1], ['a' => '', 'b' => 1], ['a' => 'x', 'b' => 2], ['a' => '', 'b' => 2]],
     'a field they emptied' => [['a' => 'x', 'b' => 1], ['a' => 'x', 'b' => 2], ['a' => null, 'b' => 1], ['a' => null, 'b' => 2]],
     'the same change twice' => [['a' => 1], ['a' => '2'], ['a' => 2], ['a' => '2']],

@@ -148,7 +148,19 @@ final class FormMerge
     private static function isGroup(mixed $value): bool
     {
         return is_array($value) && $value !== [] && ($value['type'] ?? null) !== 'doc'
-            && (self::hasRecords($value) || array_all(array_keys($value), static fn (int|string $key): bool => is_string($key) && ! Str::isUuid($key)));
+            && (self::hasRecords($value) || self::hasFormEach($value) || array_all(array_keys($value), static fn (int|string $key): bool => is_string($key) && ! Str::isUuid($key)));
+    }
+
+    /**
+     * One small form for each record, by its number, such as the words of a video for each language. A list counts
+     * from nought.
+     *
+     * @param  non-empty-array<array-key, mixed>  $value
+     */
+    private static function hasFormEach(array $value): bool
+    {
+        return array_all($value, static fn (mixed $form, int|string $key): bool => is_int($key) && $key > 0
+            && is_array($form) && $form !== [] && array_all(array_keys($form), static fn (int|string $field): bool => is_string($field)));
     }
 
     /** @param  array<array-key, mixed>  $value */

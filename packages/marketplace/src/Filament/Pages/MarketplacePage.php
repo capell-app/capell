@@ -6,6 +6,7 @@ namespace Capell\Marketplace\Filament\Pages;
 
 use BackedEnum;
 use Capell\Admin\Enums\NavigationGroupEnum;
+use Capell\Admin\Filament\Actions\EditSettingsAction;
 use Capell\Admin\Filament\Concerns\HasCapellPageShield;
 use Capell\Admin\Filament\Pages\ExtensionsPage;
 use Capell\Admin\Support\Permissions\CapellAbility;
@@ -124,7 +125,8 @@ final class MarketplacePage extends Page implements HasActions
 
         return [
             ActionGroup::make([
-                Action::make('ownerContactSettings')
+                EditSettingsAction::make('ownerContactSettings')
+                    ->settingsClass(static fn (): string => MarketplaceSettings::class)
                     ->label(__('capell-marketplace::settings.title'))
                     ->icon(Heroicon::OutlinedCog6Tooth)
                     ->slideOver()
@@ -134,7 +136,6 @@ final class MarketplacePage extends Page implements HasActions
                     ->visible(fn (): bool => ExtensionsPage::canManageExtensions())
                     ->authorize(fn (): bool => ExtensionsPage::canManageExtensions())
                     ->schema(fn (Schema $schema): array => MarketplaceSettingsSchema::make($schema))
-                    ->fillForm(fn (): array => resolve(MarketplaceSettings::class)->toArray())
                     ->action(function (array $data): void {
                         abort_unless(ExtensionsPage::canManageExtensions(), 403);
 

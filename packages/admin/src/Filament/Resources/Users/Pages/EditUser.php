@@ -133,6 +133,14 @@ class EditUser extends EditRecord
         ];
     }
 
+    /** @return array<string, string|null> */
+    protected function storedBehindEmptyFields(): array
+    {
+        $password = $this->recordModel()->getAttributes()['password'] ?? null;
+
+        return ['password' => is_string($password) ? $password : null];
+    }
+
     private function recordModel(): Model
     {
         if ($this->record instanceof Model) {

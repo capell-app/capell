@@ -6,6 +6,7 @@ namespace Capell\Admin\Filament\Resources\Redirects\Tables;
 
 use Capell\Admin\Actions\Redirects\TestRedirectAction;
 use Capell\Admin\Enums\RedirectHitCountBucketEnum;
+use Capell\Admin\Filament\Actions\EditRelatedAction;
 use Capell\Admin\Filament\Actions\ForceDeleteBulkAction;
 use Capell\Admin\Filament\Components\Tables\Actions\EditAction;
 use Capell\Admin\Filament\Components\Tables\Columns\DateColumn;
@@ -76,7 +77,8 @@ class RedirectsTable implements TableConfigurator
                         ->icon('heroicon-o-building-storefront')
                         ->url(fn (PageUrl $record): ?string => self::siteEditUrl($record))
                         ->hidden(fn (PageUrl $record): bool => self::siteEditUrl($record) === null),
-                    Action::make('edit-language')
+                    EditRelatedAction::make('edit-language')
+                        ->related(self::language(...))
                         ->label(__('capell-admin::button.edit'))
                         ->icon('heroicon-o-language')
                         ->authorize(fn (PageUrl $record): bool => self::canEditLanguage($record))

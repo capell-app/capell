@@ -33,6 +33,7 @@ function form({ isPageEditor = false, answers = [] } = {}) {
     const asked = []
     const cancelled = []
     const held = []
+    const headers = {}
     globalThis.fetch = async (url) => {
         asked.push(url)
         const answer = answers.shift() ?? { state: 'out', token: null }
@@ -49,6 +50,7 @@ function form({ isPageEditor = false, answers = [] } = {}) {
         let isPrevented = false
         intercept({
             request: {
+                options: { headers },
                 cancel: () => cancelled.push(event),
                 controller: { abort: () => held.push(event) },
             },
@@ -68,6 +70,7 @@ function form({ isPageEditor = false, answers = [] } = {}) {
         asked,
         cancelled,
         held,
+        headers,
         meta,
         send,
         comeBack: async () => {
@@ -130,6 +133,14 @@ test('saves nothing in the name of somebody else, and keeps the old token', asyn
     await page.send('success', {})
     assert.deepEqual(page.held, ['success'])
     assert.notEqual(page.shown(), null)
+})
+
+test('says with every request whom the page was drawn for, in the page editor too', async () => {
+    for (const isPageEditor of [false, true]) {
+        const page = form({ isPageEditor })
+        await page.send('success', {})
+        assert.equal(page.headers['X-Capell-Person'], 'me')
+    }
 })
 
 test('leaves every other failure and the page editor alone', async () => {

@@ -14,6 +14,7 @@ use Capell\Admin\Enums\MediaHealthIssueEnum;
 use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Enums\TableLayoutEnum;
 use Capell\Admin\Filament\Actions\EditAction;
+use Capell\Admin\Filament\Actions\EditRelatedAction;
 use Capell\Admin\Filament\Actions\ForceDeleteAction;
 use Capell\Admin\Filament\Actions\RestoreRecordAction;
 use Capell\Admin\Filament\Components\Forms\FileUpload;
@@ -839,7 +840,8 @@ class MediaTable implements TableConfigurator
 
     private static function editThemeOwnerAction(): Action
     {
-        return Action::make('edit-owner-theme')
+        return EditRelatedAction::make('edit-owner-theme')
+            ->related(static fn (Media $record): mixed => $record->getRelationValue('model'))
             ->label(__('capell-admin::button.edit_theme'))
             ->authorize(fn (): bool => CapellAbility::allows(ResourceEnum::Theme->permission('update')))
             ->schema(fn (Schema $schema, Media $record): Schema => ThemeResource::form($schema->record($record->model)))
@@ -855,7 +857,8 @@ class MediaTable implements TableConfigurator
 
     private static function editBlueprintOwnerAction(): Action
     {
-        return Action::make('edit-owner-blueprint')
+        return EditRelatedAction::make('edit-owner-blueprint')
+            ->related(static fn (Media $record): mixed => $record->getRelationValue('model'))
             ->label(__('capell-admin::button.edit_blueprint'))
             ->authorize(fn (): bool => CapellAbility::allows(ResourceEnum::Blueprint->permission('update')))
             ->schema(fn (Schema $schema, Media $record): Schema => BlueprintResource::form($schema->record($record->model)))
@@ -877,7 +880,8 @@ class MediaTable implements TableConfigurator
 
     private static function editLanguageOwnerAction(): Action
     {
-        return Action::make('edit-owner-language')
+        return EditRelatedAction::make('edit-owner-language')
+            ->related(static fn (Media $record): mixed => $record->getRelationValue('model'))
             ->label(__('filament-actions::edit.single.label'))
             ->authorize(fn (): bool => CapellAbility::allows(ResourceEnum::Language->permission('update')))
             ->schema(fn (Schema $schema, Media $record): Schema => LanguageResource::form($schema->record($record->model)))
@@ -889,7 +893,8 @@ class MediaTable implements TableConfigurator
 
     private static function editPageUrlOwnerAction(): Action
     {
-        return Action::make('edit-owner-page-url')
+        return EditRelatedAction::make('edit-owner-page-url')
+            ->related(static fn (Media $record): mixed => $record->getRelationValue('model'))
             ->label(__('capell-admin::generic.edit_page_url'))
             ->authorize(fn (): bool => CapellAbility::allows(ResourceEnum::PageUrl->permission('update')))
             ->schema(fn (Schema $schema, Media $record): Schema => PageUrlResource::form($schema->record($record->model)))
@@ -901,7 +906,8 @@ class MediaTable implements TableConfigurator
 
     private static function editRedirectOwnerAction(): Action
     {
-        return Action::make('edit-owner-redirect')
+        return EditRelatedAction::make('edit-owner-redirect')
+            ->related(static fn (Media $record): mixed => $record->getRelationValue('model'))
             ->label(__('capell-admin::generic.edit_redirect'))
             ->authorize(fn (Media $record): bool => $record->model instanceof PageUrl && Gate::allows('update', $record->model))
             ->schema(fn (Schema $schema, Media $record): Schema => RedirectResource::form($schema->record($record->model)))

@@ -30,10 +30,12 @@ use Filament\Schemas\Components\Text;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Override;
 use RuntimeException;
 use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
 
 class EditRole extends ShieldEditRole
 {
@@ -168,6 +170,9 @@ class EditRole extends ShieldEditRole
                 auth()->user() instanceof Model ? auth()->user() : null,
             );
         }
+
+        // Another request may have read the permissions while this save was not stored yet.
+        DB::afterCommit(static fn () => resolve(PermissionRegistrar::class)->forgetCachedPermissions());
     }
 
     private function isBuiltInRole(): bool

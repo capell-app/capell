@@ -71,7 +71,22 @@ export function keepWordsWhenSignedOut(livewire, page = document) {
         )
     }
 
+    // Whom this page was drawn for. The server saves nothing from it in the name of somebody else, who may have
+    // signed in in another tab before this page could notice.
+    const person = () => {
+        const check = page.querySelector('[data-capell-signed-out]')?.dataset
+            .check
+
+        return check
+            ? new URL(check, 'https://page.invalid').searchParams.get('person')
+            : null
+    }
+
     livewire.interceptRequest(({ request, onError, onRedirect, onSuccess }) => {
+        const mark = person()
+        if (mark && request.options?.headers)
+            request.options.headers['X-Capell-Person'] = mark
+
         // Nothing is saved in the name of somebody else, as the message says. The request ends before it leaves, as
         // without a network, so that the form can be used again.
         const element = notice()

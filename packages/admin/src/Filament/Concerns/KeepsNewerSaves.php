@@ -10,6 +10,7 @@ use Capell\Admin\Support\Livewire\StoredRecord;
 use Filament\Actions\Action;
 use Filament\Support\Exceptions\Halt;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
@@ -28,7 +29,7 @@ trait KeepsNewerSaves
     /**
      * The form as it was opened: a mark for each field, and what the database held then.
      *
-     * @var array{fields: array<array-key, mixed>, stored: string, note: int, at: int}|null
+     * @var array{fields: array<array-key, mixed>, unseen?: array<string, string>, stored: string, note: int, at: int}|null
      */
     #[Locked]
     public ?array $openedForm = null;
@@ -50,6 +51,9 @@ trait KeepsNewerSaves
 
     /** What the database holds with this save in it, or null while none has begun. */
     private ?string $storedBySave = null;
+
+    /** The last note while nobody could save in between. */
+    private int $noteBySave = 0;
 
     /** The answer to the message. If somebody saved once more after it was sent, that is asked again. */
     #[On('capell-save-mine-anyway')]
@@ -98,7 +102,7 @@ trait KeepsNewerSaves
             return;
         }
 
-        $this->rememberOpenedForm($stored, $this->lastNote());
+        $this->rememberOpenedForm($stored, $this->noteBySave);
         $record = $this->editedRecord();
 
         if ($record instanceof Model) {
@@ -141,13 +145,14 @@ trait KeepsNewerSaves
         $this->fillForm();
 
         $merge = FormMerge::of($opened['fields'], $mine, $this->data ?? []);
-        $newer = $merge->conflicts === [] || $isAnswered ? null : $this->newerSaveOf($merge->conflicts, $stored, ['note' => $opened['note'], 'at' => $opened['at']]);
+        $conflicts = [...$merge->conflicts, ...$this->unseenConflicts($opened['unseen'] ?? [], $mine)];
+        $newer = $conflicts === [] || $isAnswered ? null : $this->newerSaveOf($conflicts, $stored, ['note' => $opened['note'], 'at' => $opened['at']]);
 
         if ($newer instanceof NewerSave) {
             [$this->openedForm, $this->data] = [$opened, $mine];
             $this->askedAboutSave = $stored;
             $this->storedBySave = null;
-            $this->askWhoseIsRight($newer, $merge->conflicts);
+            $this->askWhoseIsRight($newer, $conflicts);
 
             throw (new Halt)->rollBackDatabaseTransaction();
         }
@@ -173,6 +178,17 @@ trait KeepsNewerSaves
      * @return list<string>
      */
     protected function savedWithRecord(): array
+    {
+        return [];
+    }
+
+    /**
+     * What is stored behind fields that always open empty, such as a password: the form cannot show that somebody
+     * else changed it.
+     *
+     * @return array<string, string|null> by the name of the field
+     */
+    protected function storedBehindEmptyFields(): array
     {
         return [];
     }
@@ -223,6 +239,7 @@ trait KeepsNewerSaves
     {
         if ($this->storedBySave !== null) {
             $this->storedBySave = $this->stored();
+            $this->noteBySave = $this->lastNote();
         }
     }
 
@@ -256,7 +273,28 @@ trait KeepsNewerSaves
         $this->askedAboutSave = null;
         $this->openedForm = $stored === null || ! $this->keepsNewerSaves()
             ? null
-            : ['fields' => FormMerge::remember($this->data ?? []), 'stored' => $stored, 'note' => $note, 'at' => now()->getTimestamp()];
+            : ['fields' => FormMerge::remember($this->data ?? []), 'unseen' => $this->unseenMarks(), 'stored' => $stored, 'note' => $note, 'at' => now()->getTimestamp()];
+    }
+
+    /** @return array<string, string> marks nobody can turn back into what is stored */
+    private function unseenMarks(): array
+    {
+        return array_map(
+            static fn (?string $stored): string => substr(hash_hmac('sha256', (string) $stored, Config::string('app.key', '')), 0, 12),
+            $this->storedBehindEmptyFields(),
+        );
+    }
+
+    /**
+     * @param  array<string, string>  $opened
+     * @param  array<array-key, mixed>  $mine
+     * @return list<string>
+     */
+    private function unseenConflicts(array $opened, array $mine): array
+    {
+        $changed = array_diff_assoc($this->unseenMarks(), $opened);
+
+        return array_values(array_filter(array_keys($changed), static fn (string $field): bool => filled(data_get($mine, $field))));
     }
 
     /** @param  list<string>  $conflicts */

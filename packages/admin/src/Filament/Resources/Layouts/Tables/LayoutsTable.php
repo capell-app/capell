@@ -7,6 +7,7 @@ namespace Capell\Admin\Filament\Resources\Layouts\Tables;
 use Capell\Admin\Actions\Layouts\BuildLayoutDeletionImpactAction;
 use Capell\Admin\Actions\ReplicateLayoutAction;
 use Capell\Admin\Enums\ResourceEnum;
+use Capell\Admin\Filament\Actions\EditRelatedAction;
 use Capell\Admin\Filament\Actions\ForceDeleteAction;
 use Capell\Admin\Filament\Actions\ForceDeleteBulkAction;
 use Capell\Admin\Filament\Actions\RestoreRecordAction;
@@ -171,7 +172,8 @@ class LayoutsTable implements TableConfigurator
                     ->icon('heroicon-o-building-storefront')
                     ->url(self::getSiteRecordUrl(...))
                     ->hidden(fn (Layout $record): bool => self::getSiteRecordUrl($record) === null),
-                Action::make('edit-theme')
+                EditRelatedAction::make('edit-theme')
+                    ->related(static fn (Layout $record): mixed => $record->getRelationValue('theme'))
                     ->label(__('capell-admin::button.edit_theme'))
                     ->icon('heroicon-o-swatch')
                     ->authorize(fn (): bool => CapellAbility::allows(ResourceEnum::Theme->permission('update')))
