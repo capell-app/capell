@@ -129,6 +129,7 @@ trait HasMigrations
             '2026_12_29_000010_add_channels_to_capell_admin_notification_subscriptions_table',
             '2026_12_29_000020_create_capell_admin_notification_role_defaults_table',
             '2026_12_29_000030_create_capell_admin_notification_channels_table',
+            '2026_12_29_000010_index_the_activity_log_by_date',
         ]);
     }
 

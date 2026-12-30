@@ -498,6 +498,9 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
      */
     public const int MIN_LIVEWIRE_NESTING_DEPTH = 32;
 
+    /** How many parts of a page Livewire takes in one request since it raised its own default from 20. */
+    public const int LIVEWIRE_MAX_COMPONENTS = 200;
+
     public static string $name = 'capell-admin';
 
     public static string $packageName = 'capell-app/admin';
@@ -506,6 +509,15 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
     public static function hostNestingDepth(mixed $configured): ?int
     {
         return is_numeric($configured) ? (int) $configured : null;
+    }
+
+    /**
+     * A published config/livewire.php keeps the 20 that Livewire once set itself, and a dashboard with more parts than
+     * that shows an error instead of loading. A number a host chose for itself stays.
+     */
+    public static function maxComponents(mixed $configured): mixed
+    {
+        return is_numeric($configured) && (int) $configured === 20 ? self::LIVEWIRE_MAX_COMPONENTS : $configured;
     }
 
     /** The limit for a component update: admin components get at least the minimum, others keep the host's. */
@@ -915,6 +927,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         // limit keeps it, and a numeric string from env() counts.
         $hostDepth = self::hostNestingDepth(config('livewire.payload.max_nesting_depth'));
         config()->set('livewire.payload.max_nesting_depth', $hostDepth);
+        config()->set('livewire.payload.max_components', self::maxComponents(config('livewire.payload.max_components')));
 
         // A host route answering on an admin panel's path keeps serving, but shares the panel's URLs, so it is
         // reported. Only uncached boots check: a cached application reports it through the doctor check.

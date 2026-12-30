@@ -42,6 +42,10 @@ server {
     location ~ \.php$ {
         try_files $uri =404;
         fastcgi_pass unix:/run/php/php8.4-fpm.sock;
+        # The answer after signing in carries more headers than nginx takes by
+        # default, and the visitor would see "502 Bad Gateway".
+        fastcgi_buffer_size 32k;
+        fastcgi_buffers 16 16k;
         fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
         fastcgi_param HTTPS $https if_not_empty;
         include fastcgi_params;

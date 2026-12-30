@@ -48,6 +48,7 @@ use Capell\Admin\Filament\Widgets\MarketingStudio\MarketingStudioQuickActionsFil
 use Capell\Admin\Filament\Widgets\MarketingStudio\MarketingStudioTimelineFilamentWidget;
 use Capell\Admin\Filament\Widgets\MarketingStudio\MarketingStudioWorkQueueFilamentWidget;
 use Capell\Admin\Settings\AdminSettings;
+use Capell\Admin\Support\Dashboard\Alerts\HealthDashboardAlertContributor;
 use Capell\Admin\Tests\Feature\Filament\Widgets\Fixtures\UngatedFixtureFilamentWidget;
 use Capell\Core\Models\Site;
 use Capell\Marketplace\Filament\Widgets\MarketplaceCommercialWarningFilamentWidget;
@@ -57,6 +58,7 @@ use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Schemas\Components\Livewire;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Livewire\Livewire as LivewireTester;
 use LogicException;
@@ -341,3 +343,21 @@ it('loads the visible dashboard widgets together in one request', function (): v
     expect($snapshot['memo']['lazyLoaded'] ?? null)->toBeFalse()
         ->and($snapshot['memo']['lazyIsolated'] ?? null)->toBeFalse();
 });
+
+it('fetches a panel by itself while it still has to work out what to show', function (bool $alone): void {
+    Auth::login(test()->createUserWithRole('super_admin'));
+    $siteId = Site::query()->orderBy('name')->value('id');
+    if (! $alone) {
+        Cache::flexible(HealthDashboardAlertContributor::checksCacheKey(is_numeric($siteId) ? (int) $siteId : null), [300, 3600], static fn (): array => ['failing' => 0, 'warnings' => 0, 'critical' => 0, 'total' => 1]);
+    }
+
+    $components = new CapellDashboard()->getWidgetsSchemaComponents([DashboardAlertsFilamentWidget::class]);
+
+    assert($components[0] instanceof Livewire);
+
+    $html = LivewireTester::mount(DashboardAlertsFilamentWidget::class, $components[0]->getData());
+    $snapshot = json_decode(htmlspecialchars_decode((string) Str::of($html)->match('/wire:snapshot="([^"]+)"/')), true, flags: JSON_THROW_ON_ERROR);
+
+    expect($snapshot['memo']['lazyLoaded'] ?? null)->toBeFalse()
+        ->and($snapshot['memo']['lazyIsolated'] ?? null)->toBe($alone);
+})->with(['nothing kept yet' => true, 'a kept result' => false]);

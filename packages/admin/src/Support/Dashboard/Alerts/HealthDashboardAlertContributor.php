@@ -37,6 +37,9 @@ final readonly class HealthDashboardAlertContributor implements DashboardAlertCo
 
     public const int CHECKS_CACHE_SECONDS = 300;
 
+    /** For this long a dashboard shows the last result at once, and the checks run again after the page was sent. */
+    public const int CHECKS_KEPT_SECONDS = 3600;
+
     /** A ready job waiting longer than this counts as backlog. */
     public const int BACKLOG_MINUTES = 5;
 
@@ -47,10 +50,20 @@ final readonly class HealthDashboardAlertContributor implements DashboardAlertCo
         return self::CHECKS_CACHE_KEY . '.' . ($siteId ?? 'none');
     }
 
+    /** Whether the strip can answer this person at once. Somebody who may not see the checks never waits for them. */
+    public function hasKeptChecks(?Authenticatable $actor, ?int $siteId = null): bool
+    {
+        if (! $this->maySeeChecks($actor)) {
+            return true;
+        }
+
+        return Cache::has(self::checksCacheKey($siteId ?? $this->firstSiteId()));
+    }
+
     #[Override]
     public function alerts(Authenticatable $actor, ?int $siteId): array
     {
-        if (! $actor instanceof Authorizable || ! CapellAbility::allowsFor($actor, 'View:SiteHealthPage')) {
+        if (! $this->maySeeChecks($actor)) {
             return [];
         }
 
@@ -66,6 +79,11 @@ final readonly class HealthDashboardAlertContributor implements DashboardAlertCo
         )];
     }
 
+    private function maySeeChecks(?Authenticatable $actor): bool
+    {
+        return $actor instanceof Authorizable && CapellAbility::allowsFor($actor, 'View:SiteHealthPage');
+    }
+
     /**
      * The same report as Site health, so the two screens never disagree. Null when a package's
      * part of the report cannot be read; the card then says so and keeps its other lines.
@@ -78,7 +96,7 @@ final readonly class HealthDashboardAlertContributor implements DashboardAlertCo
 
         try {
             /** @var array{failing: int, warnings: int, critical: int, total: int} $summary */
-            $summary = Cache::remember(self::checksCacheKey($siteId), self::CHECKS_CACHE_SECONDS, function () use ($siteId): array {
+            $summary = Cache::flexible(self::checksCacheKey($siteId), [self::CHECKS_CACHE_SECONDS, self::CHECKS_KEPT_SECONDS], function () use ($siteId): array {
                 $counts = BuildSiteHealthReportAction::run($siteId)->counts();
                 $critical = collect($this->registry->checks())
                     ->map(fn (HealthCheck $check): HealthCheckResultData => $this->runner->handle($check->id()))
