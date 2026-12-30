@@ -19,6 +19,7 @@ use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Tests\Fixtures\Models\User;
+use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Forms\Components\Field;
 use Filament\Schemas\Components\Icon;
 use Filament\Schemas\Schema;
@@ -30,6 +31,8 @@ use Spatie\Permission\Models\Permission;
 beforeEach(function (): void {
     test()->actingAsAdmin();
 });
+
+uses(CreatesAdminUser::class);
 
 it('resolves the default blueprint for the current subject through admin form state', function (): void {
     Blueprint::factory()->site()->default()->create(['key' => 'default-site', 'name' => 'Default site']);
@@ -242,6 +245,13 @@ it('configures nested create and edit actions for blueprint management', functio
 
     expect($typeField?->isVisible())->toBeFalse()
         ->and($typeField?->isHiddenAndNotDehydratedWhenHidden())->toBeFalse();
+
+    test()->actingAsAdmin();
+    $created = $component->evaluate($component->getCreateOptionUsing(), [
+        'data' => ['name' => 'Shop', 'key' => 'shop', 'type' => 'page', 'status' => true],
+        'schema' => Schema::make(Livewire::make()),
+    ]);
+    expect(Blueprint::query()->findOrFail($created)->type->name)->toBe('site');
 
     expect($createAction->isVisible())->toBeFalse()
         ->and($createAction->getModalHeading())->toBe('New Site Blueprint')

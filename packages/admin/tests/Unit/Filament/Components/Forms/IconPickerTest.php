@@ -57,3 +57,14 @@ it('renders the picker and exposes its callbacks through the schema dispatcher',
             ->and($instance->callSchemaComponentMethod($key, 'getIconSvgJs', ['id' => 'heroicon-o-home']))->toContain('<svg');
     }
 });
+
+it('offers a small link while there is no icon, and the box once there is one', function (): void {
+    $box = '/x-show="icon \|\| adding"\s+x-cloak/';
+    $link = '/x-show="! icon && ! adding"\s+x-cloak/';
+
+    $without = LivewireTest::test(IconPickerLivewire::class, ['icon' => null])->assertSee('Add an icon')->html();
+    $with = LivewireTest::test(IconPickerLivewire::class)->html();
+
+    expect($without)->toMatch($box)->not->toMatch($link)
+        ->and($with)->toMatch($link)->not->toMatch($box);
+});

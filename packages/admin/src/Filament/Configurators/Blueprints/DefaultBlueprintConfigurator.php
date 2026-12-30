@@ -209,7 +209,7 @@ class DefaultBlueprintConfigurator implements ConfiguratorInterface
         return ConfiguratorSelect::make('type_configurator')
             ->label(__('capell-admin::form.type_configurator'))
             ->helperText(__('capell-admin::generic.type_configurator_info'))
-            ->default(fn (Get $get): string => $default ?? $this->defaultBlueprintConfiguratorFor($get('../type')))
+            ->default(fn (Get $get): string => $default ?? $this->defaultBlueprintConfiguratorFor($this->context->typeKey ?? $get('../type')))
             ->live()
             ->setupOptions(ConfiguratorTypeEnum::Blueprint);
     }
