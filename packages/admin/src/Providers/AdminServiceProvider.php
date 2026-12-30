@@ -248,6 +248,7 @@ use Capell\Admin\Support\Diagnostics\Checks\StoredPeopleCheck;
 use Capell\Admin\Support\Diagnostics\ExtensionHealthSiteHealthWidget;
 use Capell\Admin\Support\Diagnostics\HostLoadSiteHealthReportExtender;
 use Capell\Admin\Support\Diagnostics\NotificationsSiteHealthReportExtender;
+use Capell\Admin\Support\Diagnostics\PagesOutOfReachSiteHealthReportExtender;
 use Capell\Admin\Support\Diagnostics\PageTreeSiteHealthReportExtender;
 use Capell\Admin\Support\Diagnostics\PeopleSiteHealthReportExtender;
 use Capell\Admin\Support\Diagnostics\RegisteredChecksSiteHealthReportExtender;
@@ -285,6 +286,7 @@ use Capell\Admin\Support\Livewire\FilesOfOneSave;
 use Capell\Admin\Support\Livewire\LivewireSiteScope;
 use Capell\Admin\Support\Livewire\ReplaceResourcePageView;
 use Capell\Admin\Support\Livewire\SayPagesAreBusy;
+use Capell\Admin\Support\Livewire\SayWhyItFailed;
 use Capell\Admin\Support\Livewire\ShortCircuitingPersistentMiddleware;
 use Capell\Admin\Support\Livewire\ShowUnplacedMessages;
 use Capell\Admin\Support\Livewire\StoppedSave;
@@ -304,10 +306,11 @@ use Capell\Admin\Support\Notifications\AdminNotificationGroupRegistry;
 use Capell\Admin\Support\Notifications\Channels\SlackChannel;
 use Capell\Admin\Support\Notifications\NotificationBell;
 use Capell\Admin\Support\Notifications\NotificationChannelRegistry;
+use Capell\Admin\Support\Notifications\SelectionOutcome;
 use Capell\Admin\Support\Notifications\SlackConnection;
 use Capell\Admin\Support\PageDrafts\PageFormDraftPart;
 use Capell\Admin\Support\Pages\DefaultPageTableStatusResolver;
-use Capell\Admin\Support\Pages\NarrowScreen;
+use Capell\Admin\Support\Pages\PageAddressReasons;
 use Capell\Admin\Support\Pages\PageOpeningPreference;
 use Capell\Admin\Support\Pages\PageUrlRewritePromptState;
 use Capell\Admin\Support\Pages\ResourcePageViewRegistry;
@@ -626,6 +629,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         $this->registerLivewireSiteScope();
 
         $this->app->scoped(PaletteRequestState::class);
+        $this->app->scoped(PageAddressReasons::class);
         $this->app->scoped(LivewireSiteScope::class);
         $this->app->scoped(ListAdminTranslationLocalesAction::class);
         $this->app->scoped(ImpersonationCeiling::class);
@@ -802,7 +806,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
 
         $this->app->tag([AdminDashboardSettingsContributor::class], DashboardSettingsContributor::TAG);
         $this->app->tag([ExtensionHealthSiteHealthWidget::class], SiteHealthWidget::TAG);
-        $this->app->tag([RegisteredChecksSiteHealthReportExtender::class, HostLoadSiteHealthReportExtender::class, ServerSettingsSiteHealthReportExtender::class, PageTreeSiteHealthReportExtender::class, PeopleSiteHealthReportExtender::class, SlowPagesSiteHealthReportExtender::class, NotificationsSiteHealthReportExtender::class], SiteHealthReportExtender::TAG);
+        $this->app->tag([RegisteredChecksSiteHealthReportExtender::class, HostLoadSiteHealthReportExtender::class, ServerSettingsSiteHealthReportExtender::class, PageTreeSiteHealthReportExtender::class, PagesOutOfReachSiteHealthReportExtender::class, PeopleSiteHealthReportExtender::class, SlowPagesSiteHealthReportExtender::class, NotificationsSiteHealthReportExtender::class], SiteHealthReportExtender::TAG);
         $this->app->tag([AdminScreenRequestSubject::class], NamesRequestSubject::TAG);
 
         $this->app->singletonIf(ContentHealthDataProvider::class, NullContentHealthDataProvider::class);
@@ -912,8 +916,6 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         $hostDepth = self::hostNestingDepth(config('livewire.payload.max_nesting_depth'));
         config()->set('livewire.payload.max_nesting_depth', $hostDepth);
 
-        NarrowScreen::exemptFromEncryption();
-
         // A host route answering on an admin panel's path keeps serving, but shares the panel's URLs, so it is
         // reported. Only uncached boots check: a cached application reports it through the doctor check.
         $this->app->booted(static function (Application $app): void {
@@ -961,14 +963,17 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         }
 
         on('call', static fn (mixed $component, mixed $method): ?Closure => ContainWidgetRenderFailure::calling($component, $method));
+        on('call', static fn (mixed $component, mixed $method): ?Closure => SayWhyItFailed::calling($component, $method));
         // Text put into an open form is typed text, whether it lands in a text box or in anything above one.
         on('update', TypedText::arriving(...));
         on('flush-state', ContainWidgetRenderFailure::flush(...));
+        on('flush-state', SayWhyItFailed::flush(...));
+        Event::listen(TransactionBeginning::class, SayWhyItFailed::transactionBegan(...));
         on('exception', static function (mixed $component, Throwable $throwable, callable $stopPropagation): void {
             StoppedSave::note($component, $throwable);
             ShowUnplacedMessages::handle($component, $throwable);
 
-            if (! SayPagesAreBusy::handle($component, $throwable, $stopPropagation)) {
+            if (! SayPagesAreBusy::handle($component, $throwable, $stopPropagation) && ! SayWhyItFailed::handle($component, $throwable, $stopPropagation)) {
                 ContainWidgetRenderFailure::contain($component, $throwable, $stopPropagation);
             }
         });
@@ -986,6 +991,10 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         on('call', static fn (mixed $component): Closure => static function () use ($component): void {
             ReplaceResourcePageView::apply($component);
         });
+
+        // Every delete, restore and delete for good says what was not done and why, in every list of every package.
+        SelectionOutcome::register(ComponentManager::resolve());
+        SayWhyItFailed::register(ComponentManager::resolve());
 
         // Every Capell table, including those of installed packages and those inside a host's
         // own panel, gets the one-sentence, one-button empty state. Registered here rather than

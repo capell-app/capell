@@ -12,6 +12,7 @@ use Capell\Admin\Enums\ConfiguratorTypeEnum;
 use Capell\Admin\Enums\PageTranslationSchemaHookEnum;
 use Capell\Admin\Enums\SchemaExtenderEnum;
 use Capell\Admin\Enums\SiteCreateWizardHookEnum;
+use Capell\Admin\Filament\Components\Forms\FixedWidthSidebar;
 use Capell\Admin\Filament\Components\Forms\ImageIconUpload;
 use Capell\Admin\Filament\Components\Forms\MediaLibraryFileUpload;
 use Capell\Admin\Filament\Components\Forms\PageSelect;
@@ -35,6 +36,7 @@ use Capell\Core\Models\Language;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\CapellCoreHelper;
 use Capell\Core\Support\Packages\PackageRoleResolver;
+use Capell\Core\Support\Permissions\SiteAccess;
 use DateTimeZone;
 use Filament\Actions\Action;
 use Filament\Forms\Components\CheckboxList;
@@ -47,6 +49,8 @@ use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Tabs;
+use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Wizard;
 use Filament\Schemas\Components\Wizard\Step;
@@ -59,6 +63,9 @@ use Illuminate\Database\Eloquent\Model;
 class DefaultSiteConfigurator implements ConfiguratorInterface
 {
     use HasConfigurator;
+
+    /** The tabs of a site's page. An extension adds its own with SiteSchemaExtender::extendTabs(). */
+    public const string TABS_KEY = 'site-sections';
 
     protected static ConfiguratorTypeEnumInterface $configuratorType = ConfiguratorTypeEnum::Site;
 
@@ -105,18 +112,22 @@ class DefaultSiteConfigurator implements ConfiguratorInterface
     /** @return array<int, mixed> */
     protected function getEditFormSchema(Schema $schema): array
     {
-        $components = $this->makeEditFormComponents($schema);
-
         return [
-            $this->makeSiteSettingsSection($schema),
-            $this->makeSiteContentSection($schema, $components),
-            $this->makeSiteRelationshipsSection(),
-            $this->makeSiteContactSection($schema),
-            $this->makeSiteBrandSection(),
-            $this->makeSiteMediaSection(),
-            Group::make([StandardVideoSchema::make()])
-                ->columnSpanFull()
-                ->statePath('meta'),
+            FixedWidthSidebar::make()
+                ->mainSchema([
+                    Tabs::make()
+                        // Not inherited, so field keys and hint action paths stay the same.
+                        ->key(self::TABS_KEY, isInheritable: false)
+                        ->columnSpanFull()
+                        ->tabs(resolve(AdminSchemaExtensionPipeline::class)->siteTabs($schema, [
+                            $this->makeSiteContentTab($schema),
+                            $this->makeSiteContactTab($schema),
+                            $this->makeSiteBrandTab(),
+                        ])),
+                ])
+                ->sidebarSchema([
+                    $this->makeSiteSettingsSection($schema),
+                ]),
         ];
     }
 
@@ -137,19 +148,30 @@ class DefaultSiteConfigurator implements ConfiguratorInterface
         return resolve(PackageRoleResolver::class)->hasInstalledPackageWithRole(PackageRole::SiteSocialFields);
     }
 
+    private function hasNoLanguage(Get $get): bool
+    {
+        return blank($get('../../language_id'));
+    }
+
+    /** The settings beside the tabs: what decides whether and how the site is served. */
     private function makeSiteSettingsSection(Schema $schema): Section
     {
-        return Section::make(__('capell-admin::generic.settings'))
-            ->columnSpanFull()
-            ->columns(2)
-            ->schema(SettingsSchema::make(
-                $schema,
-                components: [
-                    LanguageSelect::make('language_id'),
-                    $this->makeTimeZone(),
-                    $this->makeRequiredTranslations(),
-                ],
-            ));
+        return Section::make()
+            ->compact()
+            ->schema([
+                SettingsSchema::statusToggle(),
+                ...SettingsSchema::make(
+                    $schema,
+                    components: [
+                        LanguageSelect::make('language_id'),
+                        $this->makeTimeZone(),
+                        $this->makeRequiredTranslations(),
+                        $this->makeRelatedSites(),
+                        SettingsSchema::orderInput(),
+                    ],
+                    withOrderAndStatus: false,
+                ),
+            ]);
     }
 
     private function makeDetailsStep(Schema $schema): Step
@@ -220,8 +242,16 @@ class DefaultSiteConfigurator implements ConfiguratorInterface
         $components = [
             TextInput::make('title')
                 ->label(__('capell-admin::form.title'))
-                ->columnSpan(2)
                 ->requiredBasedOnType(),
+
+            Group::make()
+                ->statePath('meta')
+                ->hidden($this->hasNoLanguage(...))
+                ->schema([
+                    TextInput::make('label')
+                        ->label(__('capell-admin::form.site_short_name'))
+                        ->placeholder(__('capell-admin::form.site_short_name_placeholder')),
+                ]),
 
             TranslationLanguageSelect::make()
                 ->dehydratedWhenHidden()
@@ -231,11 +261,8 @@ class DefaultSiteConfigurator implements ConfiguratorInterface
 
             Group::make()
                 ->statePath('meta')
-                ->hidden(fn (Get $get): bool => $get('../../language_id') === null || $get('../../language_id') === '')
+                ->hidden($this->hasNoLanguage(...))
                 ->schema([
-                    TextInput::make('label')
-                        ->label(__('capell-admin::form.label'))
-                        ->helperText(__('capell-admin::generic.alternate_name')),
                     FooterLineInput::make(),
                 ])
                 ->columnSpanFull(),
@@ -250,32 +277,32 @@ class DefaultSiteConfigurator implements ConfiguratorInterface
         ];
     }
 
-    /**
-     * @param  array<int, Component>  $components
-     */
-    private function makeSiteContentSection(Schema $schema, array $components): Section
+    private function makeSiteContentTab(Schema $schema): Tab
     {
-        return Section::make(__('capell-admin::tab.content'))
-            ->description(__('capell-admin::generic.site_content_description'))
+        return Tab::make(__('capell-admin::tab.content'))
+            ->key('site-content', isInheritable: false)
             ->schema([
                 SiteTranslationsRepeater::make($schema)
                     ->schema([
-                        Grid::make(3)
+                        Grid::make(['default' => 1, 'md' => 2])
                             ->columnSpanFull()
-                            ->schema($components),
+                            ->schema($this->makeEditFormComponents($schema)),
                     ]),
             ]);
     }
 
-    private function makeSiteRelationshipsSection(): Section
+    /** One choice, saved with the form. It says nothing while there is no other site to choose. */
+    private function makeRelatedSites(): Group
     {
-        return Section::make(__('capell-admin::form.related_sites'))
-            ->description(__('capell-admin::generic.related_sites_description'))
+        return Group::make()
             ->statePath('meta')
+            ->visible(static fn (?Site $record): bool => SiteAccess::current()->query(Site::class)
+                ->when($record instanceof Site, static fn (Builder $query): Builder => $query->whereKeyNot($record?->getKey()))
+                ->exists())
             ->schema([
                 SiteSelect::make('related')
                     ->label(__('capell-admin::form.related_sites'))
-                    ->hiddenLabel()
+                    ->helperText(__('capell-admin::generic.related_sites_description'))
                     ->modifyQueryUsing(
                         fn (?Site $record, Builder $query) => $record instanceof Site
                             ? $query->whereKeyNot($record->getKey())
@@ -285,7 +312,20 @@ class DefaultSiteConfigurator implements ConfiguratorInterface
             ]);
     }
 
-    private function makeSiteContactSection(Schema $schema): Section
+    /**
+     * Where a tab stores belongs on a group in it: two tabs that store in the same place would open together.
+     *
+     * @param  array<int, mixed>  $components
+     */
+    private function metaGroup(array $components): Group
+    {
+        return Group::make($components)
+            ->statePath('meta')
+            ->columnSpanFull()
+            ->columns(['default' => 1, 'md' => 2]);
+    }
+
+    private function makeSiteContactTab(Schema $schema): Tab
     {
         $components = [
             TextInput::make('business_name')
@@ -302,23 +342,44 @@ class DefaultSiteConfigurator implements ConfiguratorInterface
                 ->helperText(__('capell-admin::generic.contact_page_info')),
         ];
 
-        return Section::make(__('capell-admin::generic.contact'))
-            ->description(__('capell-admin::generic.site_contact_description'))
-            ->statePath('meta')
-            ->columnSpanFull()
-            ->columns(2)
-            ->schema(resolve(AdminSchemaExtensionPipeline::class)
-                ->siteMetaDetailsComponents($schema, $components));
+        return Tab::make(__('capell-admin::generic.contact'))
+            ->key('site-contact', isInheritable: false)
+            ->schema([$this->metaGroup(resolve(AdminSchemaExtensionPipeline::class)
+                ->siteMetaDetailsComponents($schema, $components))]);
     }
 
-    private function makeSiteBrandSection(): Section
+    private function makeSiteBrandTab(): Tab
     {
-        return Section::make(__('capell-admin::generic.brand'))
-            ->description(__('capell-admin::generic.site_brand_description'))
-            ->statePath('meta')
-            ->columnSpanFull()
-            ->columns(2)
-            ->schema([
+        return Tab::make(__('capell-admin::generic.brand'))
+            ->key('site-brand', isInheritable: false)
+            ->schema([$this->metaGroup([
+                MediaLibraryFileUpload::make('logo')
+                    ->label(__('capell-admin::form.logo')),
+                MediaLibraryFileUpload::make('logo_inverted')
+                    ->label(__('capell-admin::form.logo_inverted'))
+                    ->hint(__('capell-admin::generic.logo_inverted_hint')),
+                ImageIconUpload::make('icon')
+                    ->label(__('capell-admin::form.icon'))
+                    ->disk('public')
+                    ->directory('site')
+                    ->panelAspectRatio(null)
+                    ->panelLayout('compact'),
+                ImageIconUpload::make('favicon')
+                    ->label(__('capell-admin::form.favicon'))
+                    ->disk('public')
+                    ->directory('site')
+                    ->panelAspectRatio(null)
+                    ->panelLayout('compact'),
+                Toggle::make('mail.use_site_logo')
+                    ->label(__('capell-admin::form.mail_use_site_logo'))
+                    ->helperText(__('capell-admin::form.mail_use_site_logo_helper'))
+                    ->default(true)
+                    // A site that never chose has its logo in its emails, and saving the form is no choice.
+                    ->formatStateUsing(static fn (?Site $record = null): bool => (bool) data_get($record?->meta, 'mail.use_site_logo', true))
+                    ->columnSpanFull(),
+                MediaLibraryFileUpload::make('image')
+                    ->label(__('capell-admin::form.site_share_image'))
+                    ->helperText(__('capell-admin::generic.site_share_image_help')),
                 ColorPicker::make('brand_color')
                     ->label(__('capell-admin::form.brand_color'))
                     ->helperText(__('capell-admin::generic.brand_color_info'))
@@ -334,7 +395,7 @@ class DefaultSiteConfigurator implements ConfiguratorInterface
                     ->dehydrated(static fn (): bool => ! self::siteSocialFieldsOwnedByPackage())
                     ->visible(static fn (): bool => ! self::siteSocialFieldsOwnedByPackage())
                     ->columnSpanFull(),
-            ]);
+            ]), Group::make([StandardVideoSchema::make()])->columnSpanFull()->statePath('meta')]);
     }
 
     /** Left empty, the site keeps following the configuration and the admin. */
@@ -392,37 +453,5 @@ class DefaultSiteConfigurator implements ConfiguratorInterface
                     return ! in_array($value, $siteLanguages, true);
                 },
             );
-    }
-
-    private function makeSiteMediaSection(): Section
-    {
-        return Section::make(__('capell-admin::generic.media'))
-            ->description(__('capell-admin::generic.site_media_description'))
-            ->columnSpanFull()
-            ->statePath('meta')
-            ->columns(2)
-            ->schema([
-                MediaLibraryFileUpload::make('image')
-                    ->label(__('capell-admin::form.image'))
-                    ->columnSpanFull()
-                    ->helperText(__('capell-admin::generic.showcase_image')),
-                MediaLibraryFileUpload::make('logo')
-                    ->label(__('capell-admin::form.logo')),
-                Toggle::make('mail.use_site_logo')
-                    ->label(__('capell-admin::form.mail_use_site_logo'))
-                    ->helperText(__('capell-admin::form.mail_use_site_logo_helper'))
-                    ->default(true),
-                MediaLibraryFileUpload::make('logo_inverted')
-                    ->label(__('capell-admin::form.logo_inverted'))
-                    ->helperText(__('capell-admin::generic.hint_inverted_image')),
-                ImageIconUpload::make('icon')
-                    ->label(__('capell-admin::form.icon'))
-                    ->disk('public')
-                    ->directory('site'),
-                ImageIconUpload::make('favicon')
-                    ->label(__('capell-admin::form.favicon'))
-                    ->disk('public')
-                    ->directory('site'),
-            ]);
     }
 }

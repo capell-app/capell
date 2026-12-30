@@ -30,12 +30,7 @@ class BlueprintForm implements FormConfigurator
             $context,
         );
 
-        // Another type has a form of its own; the stored choice of form belongs to the old one.
-        return KeepsUnshownValues::addTo(
-            $configurator::configure($schema->columns(), $context),
-            Blueprint::class,
-            letGoWhenChanged: ['type' => ['admin.configurator', 'admin.type_configurator']],
-        );
+        return KeepsUnshownValues::addTo($configurator::configure($schema->columns(), $context), Blueprint::class);
     }
 
     /**

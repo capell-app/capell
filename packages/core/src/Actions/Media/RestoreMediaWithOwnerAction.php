@@ -44,7 +44,9 @@ final class RestoreMediaWithOwnerAction
             ->get()
             ->filter(static fn (Media $file): bool => (bool) $file->restore());
 
-        // Counted once it is certain: a restore that is undone brings nothing back.
-        $media->getConnection()->afterCommit(static fn () => resolve(MediaRestoredWithOwner::class)->add($files->count()));
+        // Counted at once, because the message about the restore is written before the commit. One that is undone brings nothing back.
+        $count = $files->count();
+        resolve(MediaRestoredWithOwner::class)->add($count);
+        $media->getConnection()->afterRollBack(static fn () => resolve(MediaRestoredWithOwner::class)->add(-$count));
     }
 }

@@ -11,9 +11,9 @@ use Override;
 
 final class IconPickerLivewire extends Livewire
 {
-    public function mount(): void
+    public function mount(?string $icon = 'heroicon-o-home'): void
     {
-        $this->form->fill(['icon' => 'heroicon-o-home']);
+        $this->form->fill(['icon' => $icon]);
     }
 
     #[Override]

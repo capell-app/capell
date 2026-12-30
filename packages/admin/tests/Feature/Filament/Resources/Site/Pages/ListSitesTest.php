@@ -159,7 +159,7 @@ it('groups related theme and blueprint editing actions for sites', function (): 
     Livewire::test(ListSites::class)
         ->assertSuccessful()
         ->mountTableAction('edit-blueprint', $site)
-        ->assertMountedActionModalSee(__('capell-admin::button.edit_blueprint'));
+        ->assertMountedActionModalSee('Edit Site Blueprint');
 
     $groupedActions = collect($component->instance()->getTable()->getRecordActions())
         ->whereInstanceOf(ActionGroup::class)

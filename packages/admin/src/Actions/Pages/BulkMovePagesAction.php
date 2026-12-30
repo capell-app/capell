@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Actions\Pages;
 
+use Capell\Admin\Support\Notifications\FailureReason;
 use Capell\Core\Actions\SetupPageUrlsAction;
 use Capell\Core\Contracts\Pageable;
 use Capell\Core\Contracts\Redirects\BatchRedirectUrlRecorder;
@@ -108,7 +109,7 @@ class BulkMovePagesAction
             $failedAt = [
                 'id' => $currentPage instanceof Page ? (int) $currentPage->getKey() : 0,
                 'name' => $currentPage instanceof Page ? (string) $currentPage->getAttribute('name') : '',
-                'reason' => $throwable->getMessage(),
+                'reason' => FailureReason::of($throwable)->sentence,
             ];
             $movedCount = 0; // transaction rolled back; nothing actually moved
             $redirectCount = 0;

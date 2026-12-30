@@ -314,7 +314,7 @@ it('shows page state and a switched-off page url as plain text in the edit page 
 
     // Site, Page type, Layout and the address remain in the form; the header says only what is wrong.
     expect($subheading->toHtml())
-        ->toContain(__('capell-admin::table.page_availability_no_active_url'))
+        ->toContain(__('capell-admin::table.page_address_off'), 'Visitors cannot open this page')
         ->not->toContain('https://example.test/context-page')
         ->not->toContain(__('capell-admin::table.site'))
         ->not->toContain(__('capell-admin::generic.page_type'))
@@ -358,7 +358,7 @@ it('renders the edit page without a canonical page url', function (): void {
     ])
         ->assertSuccessful();
 
-    $component->assertSee(__('capell-admin::table.page_availability_no_active_url'));
+    $component->assertSee(__('capell-admin::table.page_address_none'));
 
     $method = new ReflectionMethod(EditPage::class, 'getSavedNotification');
     $notification = $method->invoke($component->instance());
@@ -2113,9 +2113,10 @@ it("shows a site editor with the activity permission this page's activity and no
         ->not->toContain('Activity on another site');
 
     // The drawer's list is scoped to the editor's sites, not only to its own page.
-    Livewire::test(ActivityHistoryRelationManager::class, ['ownerRecord' => $otherSitePage, 'pageClass' => EditPage::class, 'inEditorDrawer' => true])
+    Livewire::test(ActivityHistoryRelationManager::class, ['ownerRecord' => $otherSitePage, 'pageClass' => EditPage::class])
         ->assertSuccessful()
-        ->assertCountTableRecords(0);
+        ->assertDontSee('Activity on another site')
+        ->assertSee(__('capell-admin::activity.nobody_yet'));
 });
 
 it('leaves activity out of the History drawer for an editor who cannot view activity', function (): void {

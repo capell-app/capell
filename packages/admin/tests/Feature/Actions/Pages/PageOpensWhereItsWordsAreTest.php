@@ -10,7 +10,6 @@ use Capell\Admin\Actions\HeaderNavigation\LoadHeaderNavigationChildrenAction;
 use Capell\Admin\Actions\Pages\ResolvePageEditorProviderAction;
 use Capell\Admin\Contracts\Pages\PageEditorProvider;
 use Capell\Admin\Contracts\Pages\PageWordsEditor;
-use Capell\Admin\Enums\PageOpeningChoice;
 use Capell\Admin\Filament\Components\Forms\RepeaterTabs;
 use Capell\Admin\Filament\Configurators\Pages\DefaultPageConfigurator;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
@@ -18,9 +17,6 @@ use Capell\Admin\Filament\Resources\Pages\Pages\CreatePage;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Filament\Resources\Pages\Pages\ListPages;
 use Capell\Admin\Filament\Resources\Pages\RelationManagers\ChildrenRelationManager;
-use Capell\Admin\Support\HeaderNavigation\HeaderNavigationAccessResolver;
-use Capell\Admin\Support\Pages\NarrowScreen;
-use Capell\Admin\Support\Pages\PageOpeningPreference;
 use Capell\Core\Enums\PageEditingMode;
 use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Language;
@@ -118,19 +114,24 @@ function textBoxes(Testable $form): ?Section
     return $section instanceof Section ? $section : null;
 }
 
-it('opens a page in the editor that holds its words, and a plain text page in the form', function (): void {
+it('opens the details of every page, with the editor that holds its words beside it', function (): void {
     $this->actingAsAdmin();
     wordsEditorForPages();
     $parts = pageThatOpens(fromParts: true);
     $text = pageThatOpens(fromParts: false, content: '<p>Open on Sundays</p>');
 
-    expect(listedPageUrl($parts))->toBe(partsUrl($parts))
-        ->and(listedPageUrl($text))->toBe(EditPage::getUrl(['record' => $text]))
-        ->and(PageResource::getGlobalSearchResultUrl($parts))->toBe(partsUrl($parts))
-        ->and(PageResource::getGlobalSearchResultUrl($text))->toBe(EditPage::getUrl(['record' => $text]));
+    foreach ([$parts, $text] as $page) {
+        expect(listedPageUrl($page))->toBe(EditPage::getUrl(['record' => $page]))
+            ->and(PageResource::getGlobalSearchResultUrl($page))->toBe(EditPage::getUrl(['record' => $page]));
+    }
+
+    Livewire::test(ListPages::class)
+        ->assertTableActionHasLabel('visual-editor', 'Visual editor', $parts)
+        ->assertTableActionHasUrl('visual-editor', partsUrl($parts), $parts)
+        ->assertTableActionHasUrl('visual-editor', partsUrl($text), $text);
 });
 
-it('opens it there from the dashboard and the site menu too', function (): void {
+it('opens the details from the dashboard and the site menu too', function (): void {
     $this->actingAsAdmin();
     wordsEditorForPages();
     $draft = pageThatOpens(fromParts: true, attributes: ['visible_from' => PublishSentinel::draftValue(), 'created_by' => auth()->id()]);
@@ -145,21 +146,21 @@ it('opens it there from the dashboard and the site menu too', function (): void 
     $activity = collect(BuildWorkFirstActivityAction::run($user, null, null, 10))->pluck('url', 'pageId');
     $menu = collect(LoadHeaderNavigationChildrenAction::run($user, LoadHeaderNavigationChildrenAction::MODE_SITE_ROOT, (int) $draft->site_id)->nodes)->pluck('editUrl', 'id');
 
-    expect($drafts->all())->toEqualCanonicalizing([$draft->id => partsUrl($draft), $text->id => EditPage::getUrl(['record' => $text])])
-        ->and($updated->all())->toContain(partsUrl($draft), partsUrl($scheduled), EditPage::getUrl(['record' => $text]))
-        ->and($publishing->all())->toBe([$scheduled->id => partsUrl($scheduled)])
-        ->and($activity[$draft->id])->toBe(partsUrl($draft))
+    expect($drafts->all())->toEqualCanonicalizing([$draft->id => EditPage::getUrl(['record' => $draft]), $text->id => EditPage::getUrl(['record' => $text])])
+        ->and($updated->all())->toContain(EditPage::getUrl(['record' => $draft]), EditPage::getUrl(['record' => $scheduled]), EditPage::getUrl(['record' => $text]))
+        ->and($publishing->all())->toBe([$scheduled->id => EditPage::getUrl(['record' => $scheduled])])
+        ->and($activity[$draft->id])->toBe(EditPage::getUrl(['record' => $draft]))
         ->and($activity[$text->id])->toBe(EditPage::getUrl(['record' => $text]))
-        ->and($menu[$draft->id])->toBe(partsUrl($draft))
+        ->and($menu[$draft->id])->toBe(EditPage::getUrl(['record' => $draft]))
         ->and($menu[$text->id])->toBe(EditPage::getUrl(['record' => $text]));
 });
 
-it('opens the form when nobody offers another editor, the person may not use it, the page is in the bin or the window is narrow', function (Closure $given): void {
+it('offers no editor when no package has one, the person may not use it or the page is in the bin', function (Closure $given): void {
     $this->actingAsAdmin();
     $page = pageThatOpens(fromParts: true);
     $given($page);
 
-    expect(ResolvePageEditorProviderAction::run($page)['url'])->toBe(EditPage::getUrl(['record' => $page]));
+    expect(resolve(ResolvePageEditorProviderAction::class)->editorUrl($page))->toBeNull();
 })->with([
     'no package has an editor' => [fn (): Closure => static function (): void {}],
     'the person may not use it' => [fn (): Closure => static fn () => wordsEditorForPages(offered: false)],
@@ -167,91 +168,7 @@ it('opens the form when nobody offers another editor, the person may not use it,
         wordsEditorForPages();
         $page->delete();
     }],
-    'the window is as narrow as a phone' => [fn (): Closure => static function (): void {
-        wordsEditorForPages();
-        request()->cookies->set(NarrowScreen::COOKIE, '1');
-    }],
 ]);
-
-it('opens every page where the person chose, for that person only', function (): void {
-    wordsEditorForPages();
-    $parts = pageThatOpens(fromParts: true);
-    $text = pageThatOpens(fromParts: false, content: '<p>Open on Sundays</p>');
-    $other = test()->createUserWithRole('super_admin');
-    $this->actingAsAdmin();
-    $preference = resolve(PageOpeningPreference::class);
-    $open = static fn (Page $page): array => array_values(array_unique([
-        listedPageUrl($page),
-        PageResource::getGlobalSearchResultUrl($page),
-        resolve(HeaderNavigationAccessResolver::class)->openUrlFor($page),
-    ]));
-    $form = static fn (Page $page): string => EditPage::getUrl(['record' => $page]);
-
-    $preference->choose(auth()->user(), PageOpeningChoice::Editor);
-    expect($open($parts))->toBe([partsUrl($parts)])
-        ->and($open($text))->toBe([partsUrl($text)]);
-    // The address of the form itself still opens the form.
-    Livewire::test(EditPage::class, ['record' => $text->getRouteKey()])->assertSuccessful()->assertNoRedirect();
-
-    $preference->choose(auth()->user(), PageOpeningChoice::Form);
-    expect($open($parts))->toBe([$form($parts)]);
-
-    $preference->choose(auth()->user(), null);
-    expect($open($parts))->toBe([partsUrl($parts)])
-        ->and($open($text))->toBe([$form($text)]);
-
-    $preference->choose(auth()->user(), PageOpeningChoice::Editor);
-    $this->actingAs($other);
-    expect($open($text))->toBe([$form($text)]);
-});
-
-it('opens the form for somebody who chose the editor where it cannot open', function (Closure $given): void {
-    $this->actingAsAdmin();
-    $page = pageThatOpens(fromParts: true);
-    resolve(PageOpeningPreference::class)->choose(auth()->user(), PageOpeningChoice::Editor);
-    $given($page);
-
-    expect(ResolvePageEditorProviderAction::run($page)['url'])->toBe(EditPage::getUrl(['record' => $page]))
-        ->and(resolve(ResolvePageEditorProviderAction::class)->urlAfterCreating($page))->toBe(EditPage::getUrl(['record' => $page]));
-})->with([
-    'the package is gone' => [fn (): Closure => static function (): void {}],
-    'the person has no right, or the page no layout' => [fn (): Closure => static fn () => wordsEditorForPages(offered: false)],
-]);
-
-it('opens a new page in the form, unless the person chose the editor', function (): void {
-    $this->actingAsAdmin();
-    wordsEditorForPages();
-    $page = pageThatOpens(fromParts: true);
-    $after = static fn (): ?string => resolve(ResolvePageEditorProviderAction::class)->urlAfterCreating($page);
-
-    expect($after())->toBe(EditPage::getUrl(['record' => $page]));
-
-    resolve(PageOpeningPreference::class)->choose(auth()->user(), PageOpeningChoice::Editor);
-    expect($after())->toBe(partsUrl($page));
-});
-
-it('sends whoever chose the editor there from the list of pages below a page', function (): void {
-    $this->actingAsAdmin();
-    wordsEditorForPages();
-    $parent = pageThatOpens(fromParts: false);
-    $child = pageThatOpens(fromParts: false, attributes: ['parent_id' => $parent->getKey()]);
-    $leadsTo = static function () use ($parent, $child): array {
-        $list = Livewire::test(ChildrenRelationManager::class, ['ownerRecord' => $parent->refresh(), 'pageClass' => EditPage::class])
-            ->assertCanSeeTableRecords([$child])
-            ->instance();
-        throw_unless($list instanceof ChildrenRelationManager, RuntimeException::class, 'Expected the list of children.');
-        $record = $list->getTableRecord((string) $child->getKey());
-        throw_unless($record instanceof Page, RuntimeException::class, 'The child is not in the list.');
-
-        return [$list->getTable()->getRecordUrl($record), $list->getTable()->getAction('edit')?->record($record)->getUrl()];
-    };
-    $form = EditPage::getUrl(['record' => $child]);
-
-    expect($leadsTo())->toBe([$form, $form]);
-
-    resolve(PageOpeningPreference::class)->choose(auth()->user(), PageOpeningChoice::Editor);
-    expect($leadsTo())->toBe([partsUrl($child), partsUrl($child)]);
-});
 
 it('asks no more of the database for more pages below a page', function (): void {
     $this->actingAsAdmin();
@@ -278,13 +195,12 @@ it('asks no more of the database for more pages below a page', function (): void
     expect($queries())->toBe($short);
 });
 
-it('goes on from the create screen to the form, or to the editor for whoever chose it', function (?PageOpeningChoice $choice): void {
+it('goes on from the create screen to the details', function (): void {
     $this->actingAsAdmin();
     wordsEditorForPages();
     $beside = pageThatOpens(fromParts: true);
     $language = Language::query()->firstOrFail();
     $type = Blueprint::factory()->page()->admin('configurator', DefaultPageConfigurator::getKey())->createOne();
-    resolve(PageOpeningPreference::class)->choose(auth()->user(), $choice);
 
     $create = Livewire::test(CreatePage::class)
         ->set('data.translations', [])
@@ -298,8 +214,8 @@ it('goes on from the create screen to the form, or to the editor for whoever cho
         ->assertHasNoFormErrors();
     $page = Page::query()->where('name', 'Prices')->sole();
 
-    $create->assertRedirect($choice === PageOpeningChoice::Editor ? partsUrl($page) : EditPage::getUrl(['record' => $page]));
-})->with(['no choice' => [null], 'the form' => [PageOpeningChoice::Form], 'the editor' => [PageOpeningChoice::Editor]]);
+    $create->assertRedirect(EditPage::getUrl(['record' => $page]));
+});
 
 it('asks no more of the database for a longer list', function (): void {
     $this->actingAsAdmin();
@@ -415,18 +331,4 @@ it('saves words typed in a box that was closed, and leaves the form as it stands
     expect($page->translations()->sole()->content)->toContain('Open on Sundays')
         ->and(textBoxes($form))->not->toBeNull()
         ->and(textBoxes($form)?->isCollapsed())->toBeFalse();
-});
-
-it('tells the server how wide the window is, in a cookie Laravel can read', function (): void {
-    $this->actingAsAdmin();
-    wordsEditorForPages();
-    $page = pageThatOpens(fromParts: true);
-
-    $this->get(ListPages::getUrl())->assertOk()
-        ->assertSee(NarrowScreen::COOKIE . '=', escape: false)
-        // A phone drops a cookie without an end when the browser is put away, while the person stays signed in.
-        ->assertSee('Max-Age=31536000', escape: false)
-        ->assertSee(partsUrl($page), escape: false);
-    $this->withUnencryptedCookie(NarrowScreen::COOKIE, '1')->get(ListPages::getUrl())->assertOk()
-        ->assertDontSee(partsUrl($page), escape: false);
 });

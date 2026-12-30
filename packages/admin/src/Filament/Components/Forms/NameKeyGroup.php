@@ -16,9 +16,19 @@ use Filament\Support\Enums\IconPosition;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Database\Eloquent\Model;
 
 class NameKeyGroup
 {
+    /**
+     * Whether the form makes something new. An action that opens a stored record can carry any name, such as
+     * "edit-blueprint", so the record decides and not the name of the action alone.
+     */
+    public static function makesNew(string $operation, ?Model $record): bool
+    {
+        return in_array($operation, ['create', 'createOption', 'replicate'], true) || $record?->exists !== true;
+    }
+
     public static function make(
         ?Closure $modifyKey = null,
         ?Closure $modifyName = null,
@@ -26,8 +36,9 @@ class NameKeyGroup
         $className = 'name-key-group';
         $nameInput = NameInput::make('name')
             ->belowContent(
-                fn (string $operation): ?Schema => in_array($operation, ['edit', 'editOption'], true)
-                    ? Schema::start([
+                fn (string $operation, ?Model $record): ?Schema => self::makesNew($operation, $record)
+                    ? null
+                    : Schema::start([
                         __('capell-admin::generic.key_label'),
                         Action::make('toggle_key')
                             ->label(function (): Htmlable {
@@ -59,11 +70,10 @@ class NameKeyGroup
                                     JS
                             ),
                     ])
-                        ->dense()
-                    : null,
+                        ->dense(),
             )
-            ->afterStateUpdatedJs(function (string $operation): string {
-                if (! in_array($operation, ['create', 'createOption', 'replicate'], true)) {
+            ->afterStateUpdatedJs(function (string $operation, ?Model $record): string {
+                if (! self::makesNew($operation, $record)) {
                     return '';
                 }
 
@@ -77,14 +87,9 @@ class NameKeyGroup
         $keyInput = KeyTextInput::make()
             ->extraInputAttributes(['x-ref' => 'keyInput'])
             ->visibleJs(
-                fn (string $operation): string => match ($operation) {
-                    'edit', 'editOption' => <<<'JS'
-                            $get('edit_key') === true
-                        JS,
-                    default => <<<'JS'
-                            true
-                        JS,
-                },
+                fn (string $operation, ?Model $record): string => self::makesNew($operation, $record)
+                    ? 'true'
+                    : "\$get('edit_key') === true",
             );
 
         if ($modifyKey instanceof Closure) {
@@ -99,10 +104,10 @@ class NameKeyGroup
             ])
             ->dense()
             ->columnSpan(
-                fn (string $operation): array => ['default' => 1, 'lg' => in_array($operation, ['create', 'createOption', 'replicate'], true) ? 2 : 1],
+                fn (string $operation, ?Model $record): array => ['default' => 1, 'lg' => self::makesNew($operation, $record) ? 2 : 1],
             )
             ->columns(
-                fn (string $operation): int => in_array($operation, ['create', 'createOption', 'replicate'], true) ? 2 : 1,
+                fn (string $operation, ?Model $record): int => self::makesNew($operation, $record) ? 2 : 1,
             )
             ->schema([
                 $nameInput,

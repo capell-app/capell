@@ -12,6 +12,7 @@ use Capell\Admin\Filament\Resources\Blueprints\Schemas\BlueprintForm;
 use Capell\Admin\Filament\Support\HelperText;
 use Capell\Admin\Settings\AdminSettings;
 use Capell\Admin\Support\AdminSurfaceLookup;
+use Capell\Admin\Support\Blueprints\BlueprintFormHeading;
 use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Contracts\Blueprintable;
 use Capell\Core\Support\BlueprintSubjectRegistry;
@@ -133,13 +134,18 @@ class BlueprintSelect extends SelectWithBelongsToRelation
         return $this->getOptionLabelFromRecordUsing(
             fn (Blueprint $record): string => static::getSelectOption($record),
         )
-            ->createOptionUsing(function (array $data, Schema $schema): int {
+            ->createOptionUsing(function (array $data, Schema $schema, self $component): int {
+                $data['type'] = $component->getBlueprint() ?? $data['type'] ?? null;
+
                 $blueprint = SaveInlineBlueprintAction::run(null, $data);
                 $schema->model($blueprint)->saveRelationships();
 
                 return (int) $blueprint->getKey();
             })
-            ->createOptionForm(fn (Schema $schema): Schema => BlueprintForm::configure($schema->model(Blueprint::class)))
+            ->createOptionForm(fn (Schema $schema, self $component): Schema => BlueprintForm::configure(
+                $schema->model(Blueprint::class),
+                ConfiguratorContextData::forCreate(ConfiguratorTypeEnum::Blueprint, $component->getBlueprint()),
+            ))
             ->createOptionAction(
                 fn (Action $action): Action => $action
                     ->authorize(fn (): bool => Gate::allows('create', Blueprint::class))
@@ -165,10 +171,7 @@ class BlueprintSelect extends SelectWithBelongsToRelation
                         return $data;
                     })
                     ->modalHeading(
-                        fn (self $component): string => __(
-                            'capell-admin::heading.create_type_type',
-                            ['type' => $component->getBlueprint() ?? ''],
-                        ),
+                        fn (self $component): string => BlueprintFormHeading::create($component->getBlueprint()),
                     )
                     ->slideOver()
                     ->modalWidth(Width::ScreenLarge)
@@ -219,9 +222,7 @@ class BlueprintSelect extends SelectWithBelongsToRelation
 
                         $selectedRecord = $this->resolveBlueprintRecord($selectedRecord);
 
-                        return new HtmlString(
-                            __('capell-admin::heading.edit_type_record', ['type' => e($selectedRecord->name)]),
-                        );
+                        return new HtmlString(e(BlueprintFormHeading::editNamed($selectedRecord)));
                     })
                     ->modalDescription(fn (self $component): ?string => $this->editTypeModalDescription($component))
                     ->slideOver()

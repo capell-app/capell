@@ -8,6 +8,7 @@ use Capell\Admin\Actions\Layouts\BuildLayoutImpactPreviewAction;
 use Capell\Admin\Actions\ReplicateLayoutAction;
 use Capell\Admin\Enums\ListenerEnum;
 use Capell\Admin\Enums\ResourceEnum;
+use Capell\Admin\Filament\Actions\ActivityAction;
 use Capell\Admin\Filament\Actions\CreateAction;
 use Capell\Admin\Filament\Actions\DeleteAction;
 use Capell\Admin\Filament\Actions\ForceDeleteAction;
@@ -151,6 +152,7 @@ class EditLayout extends EditRecord implements ValidatesDelete
                 ReplicateAction::make()
                     ->replicaModelAction(ReplicateLayoutAction::class)
                     ->hidden($this->record->trashed()),
+                ActivityAction::make(),
             ]),
         ];
     }

@@ -1,5 +1,5 @@
 <div
-    {{ $attributes->merge(['class' => '@container fixed-sidebar contain-layout']) }}
+    {{ $attributes->merge(['class' => '@container fixed-sidebar']) }}
     x-data="{ showModal: false }"
     x-init="window.addEventListener('showModalUpdated', (e) => (showModal = e.detail.showModal))"
 >

@@ -38,6 +38,7 @@ use Capell\Core\Support\Publishing\PublishSentinel;
 use Capell\Core\Support\SiteSpec\SiteSpecApplierRegistry;
 use Capell\Tests\Support\ClipboardScriptRunner;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Capell\Tests\Support\FilamentNotificationSnapshots;
 use Carbon\CarbonImmutable;
 use Dom\Element;
 use Dom\HTMLDocument;
@@ -624,10 +625,12 @@ it('tells the person what to do next without showing internal error text when cr
         ->fillForm(['presetKey' => 'service-business', 'siteName' => 'Hartley Bookings'])
         ->call('createPages')
         ->assertSet('created', false)
-        ->assertNotified(__('capell-admin::setup.create_failed', ['reason' => __('capell-admin::setup.create_failed_unknown')]))
         ->assertDontSee('secret table detail');
 
     Exceptions::assertReported(RuntimeException::class);
+    expect(expectPresent(FilamentNotificationSnapshots::pull()->last())->getTitle())
+        ->toContain((string) __('capell-admin::setup.create_failed', ['reason' => '']))
+        ->not->toContain('secret table detail');
 });
 
 it("does not take the installer's public home page as a sign the site has gone live", function (): void {

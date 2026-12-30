@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Filament\ListKit\Widgets;
 
+use Capell\Admin\Contracts\Extenders\ListTileExtender;
 use Capell\Admin\Filament\ListKit\Contracts\DeclaresListKit;
 use Capell\Admin\Filament\ListKit\ListKit;
 use Capell\Admin\Filament\ListKit\ListKitTile;
@@ -80,6 +81,16 @@ final class ListKitStatsWidget extends StatsOverviewWidget
                     'class' => $colour === 'gray' ? self::TILE_CLASS : self::TILE_CLASS . ' fi-color fi-color-' . $colour,
                     'title' => $value > 0 ? $tile->getDescription() : '',
                 ]));
+        }
+
+        foreach (app()->tagged(ListTileExtender::TAG) as $extender) {
+            if (! $extender instanceof ListTileExtender) {
+                continue;
+            }
+
+            foreach ($extender->tiles($resource, $this->chosenSiteId) as $stat) {
+                $stats[] = $stat->extraAttributes(['class' => self::TILE_CLASS], merge: true);
+            }
         }
 
         return $stats;

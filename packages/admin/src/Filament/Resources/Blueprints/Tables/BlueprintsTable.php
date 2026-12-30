@@ -19,6 +19,7 @@ use Capell\Admin\Filament\ListKit\ListKit;
 use Capell\Admin\Filament\Resources\Blueprints\Actions\EditPropertyRulesAction;
 use Capell\Admin\Filament\Resources\Blueprints\Pages\ManageBlueprints;
 use Capell\Admin\Support\AdminSurfaceLookup;
+use Capell\Admin\Support\Blueprints\BlueprintFormHeading;
 use Capell\Admin\Support\Blueprints\BlueprintSubjectOptions;
 use Capell\Admin\Support\Media\RestoredPhotosMessage;
 use Capell\Core\Data\Database\SqlFragment;
@@ -104,12 +105,7 @@ class BlueprintsTable implements TableConfigurator
                          */
                         fn (Blueprint $record): bool => $record->trashed(),
                     )
-                    ->modalHeading(
-                        fn (?Blueprint $record): string => __(
-                            'capell-admin::heading.edit_type_record',
-                            ['type' => $record instanceof Blueprint ? self::recordTypeName($record) : ''],
-                        ),
-                    )
+                    ->modalHeading(fn (?Blueprint $record): string => BlueprintFormHeading::edit($record))
                     ->mutateRecordDataUsing(function (array $data, Blueprint $record): array {
                         // Fix issue where type is cast to DTO
                         $data['type'] = self::recordTypeName($record);

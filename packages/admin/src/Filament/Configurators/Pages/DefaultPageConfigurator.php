@@ -68,6 +68,9 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
     /** The tab row below the page's content. */
     public const string SECTIONS_TABS_KEY = 'page-sections';
 
+    /** The word in a page form's address that names the tab to open below the content. */
+    public const string SECTION_QUERY_KEY = 'part';
+
     /** Shared with extensions that add their own SEO settings tab. */
     public const string SEO_SETTINGS_TAB_KEY = 'seo-settings';
 
@@ -283,6 +286,22 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
                     Tabs::make()
                         // Not inherited, so field keys and hint action paths stay the same.
                         ->key(self::SECTIONS_TABS_KEY, isInheritable: false)
+                        // An address can open one of them: ?part=seo-settings#page-sections.
+                        ->id(self::SECTIONS_TABS_KEY)
+                        ->persistTabInQueryString(self::SECTION_QUERY_KEY)
+                        // What stands above grows while it loads, so the place is held until the person does something.
+                        ->extraAttributes([
+                            'style' => 'scroll-margin-top: 5rem',
+                            'x-init' => <<<'JS'
+                                if (window.location.hash === '#' + $el.id) {
+                                    const held = new ResizeObserver(() => $el.scrollIntoView({ block: 'start' }))
+                                    const letGo = () => held.disconnect()
+                                    held.observe(document.body);
+                                    ['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach((name) => window.addEventListener(name, letGo, { once: true, passive: true }))
+                                    setTimeout(letGo, 5000)
+                                }
+                                JS,
+                        ])
                         ->columnSpanFull()
                         ->tabs($this->sectionTabs($schema, $tabs, $searchAndSharing)),
                 ])

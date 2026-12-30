@@ -5,7 +5,6 @@ declare(strict_types=1);
 return [
     'more_actions' => 'More actions',
     'more_filters' => 'More filters (:count)',
-    'figures' => 'Figures',
     'fix_it' => 'Fix it',
     'health' => [
         'failing' => 'Failing',

@@ -103,7 +103,7 @@ The Media library gracefully handles missing resources. Owners with no registere
 
 Admin exposes extension points for package widgets without hard-coding package product behaviour. For example, Pages-list SEO totals and per-page SEO audit panels belong to `capell-app/seo-suite`, not `capell-app/admin`.
 
-`PageResource::getWidgets()` exposes `PageResourceWidgetExtender` so installed packages can add Pages-list widgets. `EditPage::afterSave()` dispatches the `refresh-seo-audit` browser event without depending on an SEO package class, so SEO Suite can refresh its edit-page widget when installed.
+`PageResource::getWidgets()` exposes `PageResourceWidgetExtender` so installed packages can add Pages-list widgets. For one figure, `ListTileExtender` adds a tile to the row above the list instead. `EditPage::afterSave()` dispatches the `refresh-seo-audit` browser event without depending on an SEO package class, so SEO Suite can refresh its edit-page widget when installed.
 
 Keep this boundary when adding package widgets: Admin owns the hook; the package owns the feature.
 

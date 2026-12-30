@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Actions\Dashboard;
 
-use Capell\Admin\Actions\Pages\ResolvePageEditorProviderAction;
 use Capell\Admin\Contracts\Dashboard\DashboardActivityContributor;
 use Capell\Admin\Contracts\DashboardReports\ActivityTrailQueryProvider;
 use Capell\Admin\Data\Dashboard\DashboardActivityItemData;
@@ -73,13 +72,14 @@ final class BuildWorkFirstActivityAction
             })
             ->with(['causer', 'subject' => function (Relation $subject): void {
                 if ($subject instanceof MorphTo) {
-                    $subject->morphWith([Page::class => ['site'], Translation::class => ['translatable']]);
+                    $subject->morphWith([Page::class => ['site', 'blueprint'], Translation::class => ['translatable.site', 'translatable.blueprint']]);
                 }
             }])
             ->latest('created_at')->latest('id');
         $items = [];
-        $pages = [];
-        foreach ($query->lazy() as $activity) {
+        $missingKeys = array_flip(array_filter($retainedKeys, static fn (string $key): bool => str_starts_with($key, 'activity-')));
+        $oldestPeriod = null;
+        foreach ($query->lazy(200) as $activity) {
             if (! $activity instanceof Activity) {
                 continue;
             }
@@ -108,15 +108,23 @@ final class BuildWorkFirstActivityAction
                 continue;
             }
 
+            $period = intdiv($activity->created_at->getTimestamp(), 1800);
+
+            // Newest first: once enough is found, only changes in the same half hour can still add to it.
+            if ($period !== $oldestPeriod && $missingKeys === [] && count($items) >= max(0, $limit)) {
+                break;
+            }
+
+            $oldestPeriod = $period;
             $page->loadMissing('site');
-            $key = $page->getKey() . ':' . $activity->causer_type . ':' . $activity->causer_id . ':' . $activity->event . ':' . intdiv($activity->created_at->getTimestamp(), 1800);
+            $key = $page->getKey() . ':' . $activity->causer_type . ':' . $activity->causer_id . ':' . $activity->event . ':' . $period;
+            unset($missingKeys['activity-' . hash('sha256', $key)]);
             if (isset($items[$key])) {
                 $items[$key]->changes++;
 
                 continue;
             }
 
-            $pages['activity-' . hash('sha256', $key)] = $page;
             $items[$key] = new DashboardActivityItemData(
                 key: 'activity-' . hash('sha256', $key),
                 siteId: (int) $page->site_id,
@@ -143,29 +151,6 @@ final class BuildWorkFirstActivityAction
 
         usort($items, static fn (DashboardActivityItemData $left, DashboardActivityItemData $right): int => CarbonImmutable::parse($right->occurredAt)->getTimestamp() <=> CarbonImmutable::parse($left->occurredAt)->getTimestamp());
 
-        $shown = array_values(array_filter($items, static fn (DashboardActivityItemData $item, int $index): bool => $index < max(0, $limit) || in_array($item->key, $retainedKeys, true), ARRAY_FILTER_USE_BOTH));
-
-        return $this->openWhereEachPageIsEdited($shown, $pages);
-    }
-
-    /**
-     * Only for the items shown, so the pages of a long history are not all read for their editor.
-     *
-     * @param  list<DashboardActivityItemData>  $items
-     * @param  array<string, Page>  $pages
-     * @return list<DashboardActivityItemData>
-     */
-    private function openWhereEachPageIsEdited(array $items, array $pages): array
-    {
-        $editors = resolve(ResolvePageEditorProviderAction::class);
-        $editors->prepare(array_intersect_key($pages, array_flip(array_column($items, 'key'))));
-
-        foreach ($items as $item) {
-            if ($item->url !== null && isset($pages[$item->key])) {
-                $item->url = $editors->handle($pages[$item->key])['url'];
-            }
-        }
-
-        return $items;
+        return array_values(array_filter($items, static fn (DashboardActivityItemData $item, int $index): bool => $index < max(0, $limit) || in_array($item->key, $retainedKeys, true), ARRAY_FILTER_USE_BOTH));
     }
 }

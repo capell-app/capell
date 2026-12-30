@@ -15,6 +15,7 @@ it('keeps the parent placeholder and does not reject icons from sets the host ha
 
     expect($component->getLabel())->toBe(__('capell-admin::form.icon'))
         ->and($component->getPlaceholder())->toBe(__('filament-icon-picker::icon-picker.placeholder'))
+        ->and($component->shouldCloseOnSelect())->toBeTrue()
         ->and(Validator::make(['icon' => 'heroicon-o-home'], ['icon' => $component->getValidationRules()])->passes())->toBeTrue()
         ->and(Validator::make(['icon' => 'fab-facebook-f'], ['icon' => $component->getValidationRules()])->passes())->toBeTrue();
 });
@@ -55,4 +56,15 @@ it('renders the picker and exposes its callbacks through the schema dispatcher',
             ->and(collect($instance->callSchemaComponentMethod($key, 'getIconsJs', ['set' => 'heroicons']))->pluck('id')->all())->toContain('heroicon-o-home')
             ->and($instance->callSchemaComponentMethod($key, 'getIconSvgJs', ['id' => 'heroicon-o-home']))->toContain('<svg');
     }
+});
+
+it('offers a small link while there is no icon, and the box once there is one', function (): void {
+    $box = '/x-show="icon \|\| adding"\s+x-cloak/';
+    $link = '/x-show="! icon && ! adding"\s+x-cloak/';
+
+    $without = LivewireTest::test(IconPickerLivewire::class, ['icon' => null])->assertSee('Add an icon')->html();
+    $with = LivewireTest::test(IconPickerLivewire::class)->html();
+
+    expect($without)->toMatch($box)->not->toMatch($link)
+        ->and($with)->toMatch($link)->not->toMatch($box);
 });

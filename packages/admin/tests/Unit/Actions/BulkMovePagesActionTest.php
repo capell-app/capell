@@ -389,8 +389,8 @@ it('rolls back the whole batch when a move fails mid-transaction', function (): 
         ->and($result['failed_at'])->toMatchArray([
             'id' => $failingPage->getKey(),
             'name' => 'Failing page',
-            'reason' => 'planned move failure',
         ])
+        ->and($result['failed_at']['reason'])->not->toContain('planned move failure')
         ->and($firstPage->fresh()->parent_id)->toBeNull()
         ->and($failingPage->fresh()->parent_id)->toBeNull();
 });

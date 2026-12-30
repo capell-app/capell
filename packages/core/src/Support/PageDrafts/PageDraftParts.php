@@ -15,6 +15,9 @@ final class PageDraftParts
 {
     private ?PageDraft $publishing = null;
 
+    /** @var list<string> */
+    private array $openParts = [];
+
     /** @return array<string, PageDraftPart> */
     public function all(): array
     {
@@ -48,21 +51,28 @@ final class PageDraftParts
         return $this->publishing;
     }
 
+    /** Whether the open editor of this part is writing it now: that has what somebody typed last, and the stored draft may not. */
+    public function isWrittenByItsEditor(string $key): bool
+    {
+        return in_array($key, $this->openParts, true);
+    }
+
     /**
      * @template TResult
      *
      * @param  Closure(): TResult  $callback
+     * @param  list<string>  $openParts  the parts that their own open editor writes
      * @return TResult
      */
-    public function whilePublishing(PageDraft $draft, Closure $callback): mixed
+    public function whilePublishing(PageDraft $draft, Closure $callback, array $openParts = []): mixed
     {
-        $previous = $this->publishing;
-        $this->publishing = $draft;
+        $previous = [$this->publishing, $this->openParts];
+        [$this->publishing, $this->openParts] = [$draft, $openParts];
 
         try {
             return $callback();
         } finally {
-            $this->publishing = $previous;
+            [$this->publishing, $this->openParts] = $previous;
         }
     }
 }

@@ -7,6 +7,7 @@ namespace Capell\Admin\Filament\Components\Tables\Columns\Page;
 use Capell\Admin\Actions\Pages\ResolvePageAvailabilityStateAction;
 use Capell\Admin\Data\RecordStateData;
 use Capell\Admin\Settings\AdminSettings;
+use Capell\Admin\Support\Pages\VisitorAccess;
 use Capell\Admin\Support\PageUrlPresenter;
 use Capell\Core\Models\Layout;
 use Capell\Core\Models\Page;
@@ -92,7 +93,8 @@ class PageSummaryColumn extends TextColumn
         }
 
         $label = e(str($pageUrl->url)->limit(72)->toString());
-        $fullUrl = $this->fullUrl($pageUrl);
+        // An address that visitors cannot open here is no link: another page may answer there.
+        $fullUrl = VisitorAccess::canOpen($page, $pageUrl) ? $this->fullUrl($pageUrl) : null;
 
         if ($fullUrl === null) {
             return <<<HTML
@@ -189,10 +191,6 @@ class PageSummaryColumn extends TextColumn
 
     private function urlWarning(Page $page): ?string
     {
-        if (! $this->pageUrl($page) instanceof PageUrl) {
-            return $this->warningChip((string) __('capell-admin::table.page_health_missing_url'));
-        }
-
         $availability = ResolvePageAvailabilityStateAction::run($page)->state();
 
         if (! $availability instanceof RecordStateData) {

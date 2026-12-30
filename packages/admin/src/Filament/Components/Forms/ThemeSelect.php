@@ -49,8 +49,10 @@ class ThemeSelect extends CapellSelect
             return e($theme->name);
         }
 
-        return '<img src="' . e(Storage::disk('public')->url($image)) . '" alt="" width="20" height="20" /> '
-            . e($theme->name);
+        // On one line, also where the page's stylesheet makes every picture a block.
+        return '<span style="display:inline-flex;align-items:center;gap:0.5rem">'
+            . '<img src="' . e(Storage::disk('public')->url($image)) . '" alt="" width="20" height="20" style="flex:none" />'
+            . '<span>' . e($theme->name) . '</span></span>';
     }
 
     public function withCreateForm(): self

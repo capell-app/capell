@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Capell\Admin\Enums\AdminFormActionPositionEnum;
+use Capell\Admin\Filament\Components\Forms\FixedWidthSidebar;
 use Capell\Admin\Filament\Components\Forms\ThemeSelect;
 use Capell\Admin\Filament\Plugin\CapellAdminPlugin;
 use Capell\Admin\Filament\Resources\Layouts\Pages\EditLayout;
@@ -10,7 +11,6 @@ use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Filament\Resources\Roles\Pages\EditRole;
 use Capell\Admin\Filament\Resources\Sites\Pages\EditSite;
 use Capell\Admin\Filament\Resources\Sites\Pages\ListSites;
-use Capell\Admin\Filament\Resources\Sites\SiteResource;
 use Capell\Admin\Filament\Resources\Users\Pages\EditUser;
 use Capell\Admin\Settings\AdminSettings;
 use Capell\Admin\Support\HeaderActions\ArrangeHeaderActions;
@@ -22,9 +22,13 @@ use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Dom\HTMLDocument;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
+use Filament\Forms\Components\Field;
 use Filament\Pages\BasePage;
 use Filament\Pages\Page;
 use Filament\Panel;
+use Filament\Schemas\Components\Tabs;
+use Filament\Schemas\Components\Tabs\Tab;
+use Filament\Schemas\Schema;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
@@ -119,38 +123,37 @@ it('keeps the header actions working from inside the More menu', function (): vo
     expect($site->refresh()->trashed())->toBeTrue();
 });
 
-it('renders every Site edit section at the full width of the form', function (): void {
+it('puts the content of a site in tabs, with its settings beside them', function (): void {
     $site = Site::factory()->createOne();
+    $schema = expectPresent(Livewire::test(EditSite::class, ['record' => $site->getRouteKey()])->assertSuccessful()->instance()->getSchema('form'));
+    $layout = $schema->getComponents()[0];
+    assert($layout instanceof FixedWidthSidebar);
+    $tabs = $layout->getChildSchema('main')?->getComponents()[0] ?? null;
+    assert($tabs instanceof Tabs);
+    $names = static fn (?Schema $part): array => array_map(static fn (Field $field): string => $field->getName(), array_values($part?->getFlatFields() ?? []));
+    $keys = [];
+    $labels = [];
 
-    $html = (string) test()->get(SiteResource::getUrl('edit', ['record' => $site]))
-        ->assertSuccessful()
-        ->getContent();
-
-    throw_if($html === '', RuntimeException::class, 'The Site edit page rendered nothing.');
-
-    $document = new DOMDocument;
-    @$document->loadHTML($html);
-    $sections = new DOMXPath($document)->query('//section[contains(concat(" ", normalize-space(@class), " "), " fi-section ")]');
-    assert($sections instanceof DOMNodeList);
-
-    $narrow = [];
-
-    foreach ($sections as $section) {
-        assert($section instanceof DOMElement);
-        $cell = $section->parentNode;
-
-        while ($cell instanceof DOMElement && ! str_contains($cell->getAttribute('class'), 'fi-grid-col')) {
-            $cell = $cell->parentNode;
-        }
-
-        if ($cell instanceof DOMElement && ! str_contains($cell->getAttribute('style'), '1 / -1')) {
-            $narrow[] = trim((string) $section->getElementsByTagName('h3')->item(0)?->textContent);
-        }
+    foreach ($tabs->getChildSchema()?->getComponents() ?? [] as $tab) {
+        assert($tab instanceof Tab);
+        $keys[] = $tab->getKey();
+        $label = $tab->getLabel();
+        $labels[] = is_string($label) ? $label : null;
     }
 
-    expect($sections->length)->toBeGreaterThan(0)
-        ->and($narrow)->toBe([])
-        ->and($html)->not->toContain('fixed-sidebar');
+    expect($labels)->toBe(['Content', 'Contact', 'Brand'])
+        // Bug caught: two tabs with one key opened together.
+        ->and(array_unique($keys))->toHaveCount(3)
+        ->and($names($layout->getChildSchema('sidebar')))->toContain('status', 'name', 'theme_id', 'language_id', 'order', 'default');
+});
+
+it('shows related sites only when there is another site, and keeps a choice while it is not shown', function (): void {
+    $site = Site::factory()->createOne(['meta' => ['related' => [999]]]);
+    Livewire::test(EditSite::class, ['record' => $site->getRouteKey()])->assertFormFieldDoesNotExist('meta.related')->call('save')->assertHasNoErrors();
+    expect(data_get($site->refresh()->meta, 'related'))->toBe([999]);
+
+    Site::factory()->createOne();
+    Livewire::test(EditSite::class, ['record' => $site->getRouteKey()])->assertFormFieldExists('meta.related');
 });
 
 it('says nothing under the name of a layout but what is wrong with it', function (): void {

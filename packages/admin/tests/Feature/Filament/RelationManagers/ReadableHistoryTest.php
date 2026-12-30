@@ -25,6 +25,7 @@ use Illuminate\Contracts\Auth\Access\Gate as GateContract;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use Spatie\Activitylog\Models\Activity;
 
 uses(CreatesAdminUser::class)
     ->group('admin');
@@ -260,19 +261,20 @@ it('says which section changed instead of the fields nobody named in it', functi
 
 it('reads a change to a site the same way', function (): void {
     $site = Site::factory()->createOne(['name' => 'Harbour Café']);
-    $activity = activity()->performedOn($site)->event('updated')->withProperties([
+    Activity::query()->delete();
+    activity()->performedOn($site)->event('updated')->withProperties([
         'old' => ['name' => 'Harbour', 'meta' => ['phone' => '01234']],
         'attributes' => ['name' => 'Harbour Café', 'meta' => ['phone' => '05678', 'fax' => null]],
     ])->log('updated');
 
     $html = (string) Livewire::test(ActivityHistoryRelationManager::class, ['ownerRecord' => $site, 'pageClass' => EditSite::class])
-        ->mountTableAction('viewActivity', $activity)
-        ->instance()->getMountedAction()?->getModalContent()?->toHtml();
+        ->html();
     $changes = str($html)->before('data-technical-changes')->toString();
 
     expect($changes)->toContain(__('capell-admin::form.name'), 'Harbour', __('capell-admin::form.phone'), '05678')
         ->and(substr_count($changes, 'data-change'))->toBe(2)
-        ->and($html)->not->toContain('Fax');
+        ->and($html)->toContain('Phone number changed')
+        ->and($changes)->not->toContain('Fax');
 });
 
 it('does not take markup without words for nothing when it loads, links to or is told something', function (string $markup): void {

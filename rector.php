@@ -24,6 +24,7 @@ use Rector\Php82\Rector\Class_\ReadOnlyClassRector;
 use Rector\Php83\Rector\ClassConst\AddTypeToConstRector;
 use Rector\Php83\Rector\ClassMethod\AddOverrideAttributeToOverriddenMethodsRector;
 use Rector\PHPUnit\CodeQuality\Rector\ClassMethod\NoSetupWithParentCallOverrideRector;
+use Rector\Privatization\Rector\ClassMethod\PrivatizeFinalClassMethodRector;
 use Rector\Privatization\Rector\Property\PrivatizeFinalClassPropertyRector;
 use Rector\TypeDeclaration\Rector\ClassMethod\NarrowObjectReturnTypeRector;
 use RectorLaravel\Rector\ArrayDimFetch\EnvVariableToEnvHelperRector;
@@ -136,6 +137,8 @@ return $configuration
         ...(class_exists(PostIncDecToPreIncDecRector::class) ? [PostIncDecToPreIncDecRector::class] : []),
         AddTypeToConstRector::class,
         PrivatizeFinalClassPropertyRector::class,
+        // Filament and Livewire call hooks such as beforeValidate() from a parent class, and Rector makes them private there.
+        PrivatizeFinalClassMethodRector::class,
         ReadOnlyClassRector::class,
         // Backup process exceptions retain environment variables such as database
         // passwords. Keep them out of the public exception chain after extracting

@@ -95,11 +95,12 @@ final class ResolveFirstRunStateAction
             ? GetEditPageResourceUrlAction::run($home)
             : null;
 
-        $editor = $homeUrl === null ? ['url' => null, 'edited' => false] : ResolvePageEditorProviderAction::run($home);
+        $editors = resolve(ResolvePageEditorProviderAction::class);
+        $isEdited = $homeUrl !== null && $editors->handle($home)['edited'];
 
         $builtIn = [
             $this->task('site', $site instanceof Site && ResolveGuidedSetupStateAction::isSetUp($site) && $site->name !== InstallSiteName::STAND_IN, $siteUrl),
-            $this->task('homepage', $editor['edited'] || $this->editedByPerson($access, $home), $editor['url']),
+            $this->task('homepage', $isEdited || $this->editedByPerson($access, $home), $homeUrl === null ? null : $editors->editorUrl($home) ?? $homeUrl),
             $this->task('logo', $access->query(Media::class)
                 ->where('model_type', (new Site)->getMorphClass())
                 ->where('model_id', $siteId)

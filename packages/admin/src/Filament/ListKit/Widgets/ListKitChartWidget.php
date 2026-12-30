@@ -48,7 +48,7 @@ final class ListKitChartWidget extends ChartWidget
     #[Override]
     public static function canView(): bool
     {
-        return ListKit::showsStatistics();
+        return ListKit::showsCharts();
     }
 
     /** Whether any bar has a height: a chart of zeros only says that nothing has happened yet. */

@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Actions;
 
+use Capell\Core\Exceptions\RefusedWithReasonException;
 use Capell\Core\Support\Security\LockdownStaticCacheSwitcher;
 use Capell\Core\Support\Security\LockdownStore;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
-use RuntimeException;
 
 final class ActivateLockdownAction
 {
@@ -28,7 +28,7 @@ final class ActivateLockdownAction
     {
         // Resolve the identity scope before touching the static cache so a misconfigured guard changes nothing.
         $provider = $this->lockdownStore->userProviderForGuard($guard);
-        throw_if($provider === null || ! $this->lockdownStore->matchesProvider($user, $provider), RuntimeException::class, __('capell-admin::message.lockdown_invalid_provider'));
+        throw_if($provider === null || ! $this->lockdownStore->matchesProvider($user, $provider), RefusedWithReasonException::class, __('capell-admin::message.lockdown_invalid_provider'));
 
         return $this->lockdownStore->activateFor(
             user: $user,

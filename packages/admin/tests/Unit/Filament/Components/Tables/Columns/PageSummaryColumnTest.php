@@ -76,13 +76,13 @@ it('renders missing-url health when a page has no canonical page url', function 
     assert($html instanceof HtmlString);
 
     expect($html->toHtml())
-        ->toContain(__('capell-admin::table.page_health_missing_url'))
+        ->toContain(__('capell-admin::table.page_address_none'))
         ->not->toContain('<a href=');
 });
 
 it('shows no layout under the title of a healthy page', function (): void {
     $layout = Layout::factory()->createOne(['name' => 'Start your site Layout']);
-    $page = Page::factory()->layout($layout)->withTranslations()->createOne();
+    $page = Page::factory()->site(Site::factory()->withTranslations()->createOne())->layout($layout)->withTranslations()->createOne();
 
     $html = PageSummaryColumn::make('name')
         ->record($page)
@@ -107,11 +107,11 @@ it('warns under the title when a page has no active url', function (): void {
 
     expect($html->toHtml())
         ->toContain('data-page-summary-health')
-        ->toContain(__('capell-admin::table.page_availability_no_active_url'));
+        ->toContain(__('capell-admin::table.page_address_off'));
 });
 
 it('warns under the title when some urls of a page are disabled', function (): void {
-    $page = Page::factory()->withTranslations()->createOne();
+    $page = Page::factory()->site(Site::factory()->withTranslations()->createOne())->withTranslations()->createOne();
     PageUrl::factory()
         ->page($page)
         ->site($page->site)

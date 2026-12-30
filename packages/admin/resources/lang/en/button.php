@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 return [
+    'add_icon' => 'Add an icon',
     'use_site_languages' => 'Use site languages',
     'edit_user' => 'Edit user',
     'edit_role_permissions' => 'Edit role permissions',
@@ -134,4 +135,5 @@ return [
     'send_for_review' => 'Send for review',
     'schedule' => 'Schedule',
     'open_page' => 'Open page',
+    'visual_editor' => 'Visual editor',
 ];

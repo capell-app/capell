@@ -104,6 +104,32 @@ it('publishes the form with what other editors keep in the draft, and can go bac
     expect($this->page->refresh()->name)->toBe('Opening hours');
 });
 
+it('goes on from what an editor in the form saved, and asks when it was not this person or not the only change', function (string $who, bool $changesWords, bool $publishes): void {
+    ($this->open)()->set('data.name', 'Autumn hours')->callAction('saveDraft');
+    $form = ($this->open)();
+    $draft = PageDraft::of($this->page);
+    $parts = ['meta' => $this->layoutPart, ...($changesWords ? [PageFormDraftPart::KEY => [...$draft?->part(PageFormDraftPart::KEY) ?? [], 'name' => 'Words from elsewhere']] : [])];
+    SavePageDraftAction::run($this->page, $this->{$who}, $parts, $draft?->revision);
+
+    $revision = (string) PageDraft::of($this->page)?->revision;
+    $form->set('data.name', 'Winter hours')
+        ->dispatch('page-draft-saved-in-editor', pageId: $this->page->id, revision: $revision)
+        ->assertSet('data.name', 'Winter hours')
+        ->call('save');
+
+    if ($publishes) {
+        // The editor in the form knows by this that its own draft went live, and not a colleague's.
+        $form->assertDispatched('page-editor-saved', pageId: (int) $this->page->id, publishedRevision: $revision);
+    }
+
+    expect($this->page->refresh()->name)->toBe($publishes ? 'Winter hours' : 'Opening hours')
+        ->and($this->page->meta['note'] ?? null)->toBe($publishes ? 'draft' : 'live');
+})->with([
+    'this person, only the other part' => ['editor', false, true],
+    'a colleague' => ['colleague', false, false],
+    'this person, the words of the form too' => ['editor', true, false],
+]);
+
 it('publishes nothing and keeps the draft when a field is wrong or another part cannot be written', function (): void {
     $before = $this->desk->liveRows($this->page);
     SavePageDraftAction::run($this->page, $this->editor, ['meta' => $this->layoutPart], null);

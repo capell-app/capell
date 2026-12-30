@@ -140,6 +140,17 @@ it('puts the content first and only Layout, SEO settings and Advanced in tabs be
         ->and($tabsIndex)->toBeGreaterThan($titleIndex);
 });
 
+it('opens one of the tabs from the address, so a link can lead to a field', function (): void {
+    $page = Page::factory()->withTranslations()->createOne();
+    $tabs = collect(pageEditorComponents(Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])))
+        ->first(static fn (mixed $component): bool => $component instanceof Tabs && $component->getKey(isAbsolute: false) === DefaultPageConfigurator::SECTIONS_TABS_KEY);
+    assert($tabs instanceof Tabs);
+
+    expect($tabs->isTabPersistedInQueryString())->toBeTrue()
+        ->and($tabs->getTabQueryStringKey())->toBe('part')
+        ->and($tabs->getId())->toBe('page-sections');
+});
+
 it('keeps Sub-pages as the only relation section in the Advanced tab of a child page', function (): void {
     $parent = Page::factory()->withTranslations()->createOne();
     $page = Page::factory()->withTranslations()->parent($parent)->createOne();

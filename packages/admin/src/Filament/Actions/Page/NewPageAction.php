@@ -6,13 +6,13 @@ namespace Capell\Admin\Filament\Actions\Page;
 
 use Capell\Admin\Actions\Pages\QuickCreatePageAction;
 use Capell\Admin\Actions\Pages\ResolvePageCreationSiteAction;
-use Capell\Admin\Actions\Pages\ResolvePageEditorProviderAction;
 use Capell\Admin\Actions\Pages\ResolvePageJourneyLanguageAction;
 use Capell\Admin\Contracts\Extenders\NewPageFormExtender;
 use Capell\Admin\Data\Pages\QuickCreatePageData;
 use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Support\AdminSurfaceLookup;
+use Capell\Core\Actions\GetEditPageResourceUrlAction;
 use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
@@ -89,7 +89,7 @@ final class NewPageAction extends Action
                     ->title(__('capell-admin::message.page_created', ['title' => $page->name]))
                     ->send();
 
-                $livewire->redirect(resolve(ResolvePageEditorProviderAction::class)->urlAfterCreating($page));
+                $livewire->redirect(GetEditPageResourceUrlAction::run($page));
             });
     }
 

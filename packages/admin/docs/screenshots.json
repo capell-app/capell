@@ -129,11 +129,11 @@
             "target": "PageResource",
             "scenario": "admin-index",
             "url": "/pages",
-            "waitFor": "tr:has-text('Scheduled page without an active URL'):has-text('Scheduled'):has-text('No active URL')",
+            "waitFor": "tr:has-text('Scheduled page without an active URL'):has-text('Scheduled'):has-text('Address switched off')",
             "interactions": [
                 {
                     "type": "scrollIntoView",
-                    "selector": "tr:has-text('Scheduled page without an active URL'):has-text('Scheduled'):has-text('No active URL')"
+                    "selector": "tr:has-text('Scheduled page without an active URL'):has-text('Scheduled'):has-text('Address switched off')"
                 }
             ],
             "docsPage": "packages/admin/docs/overview.md",

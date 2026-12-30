@@ -46,6 +46,7 @@ trait HasMigrations
             '2026_12_10_000001_01_delete_single_value_admin_settings',
             '2026_12_25_000001_01_add_check_for_updates_admin_setting',
             '2026_12_29_000001_01_add_how_it_went_closed_admin_setting',
+            '2026_12_30_000001_01_add_show_list_charts_admin_setting',
         ];
     }
 }

@@ -212,7 +212,7 @@ it('keeps the data when only the package files should go, and names lost data wh
     $body = (string) expectPresent(FilamentNotificationSnapshots::pull()->first(fn (Notification $notification): bool => $notification->getId() === 'extension-uninstall-failed'))->getBody();
     $gone = __('capell-admin::message.extension_data_deleted', ['extensions' => 'vendor/settings-extension']);
 
-    expect($body)->toContain('The disk is full.')
+    expect($body)->not->toBeEmpty()->not->toContain('The disk is full.')
         ->and(str_contains($body, $gone))->toBe($deleteData)
         ->and(UninstallPackageActionDataDeleter::$deletedPackages)->toBe($deleteData ? ['vendor/settings-extension'] : []);
 })->with(['data too' => [true], 'data kept' => [false]]);

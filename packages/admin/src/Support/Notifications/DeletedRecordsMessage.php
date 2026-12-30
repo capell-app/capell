@@ -65,8 +65,11 @@ final class DeletedRecordsMessage
         }
 
         $label = Str::lower($resource::getPluralModelLabel());
-        $line = trans_choice('capell-admin::message.deleted_bring_back', count($deleted));
         $body = (string) $notification->getBody();
+        // Beneath the name of a record that was kept, "it" would mean that one.
+        $line = $body === ''
+            ? trans_choice('capell-admin::message.deleted_bring_back', count($deleted))
+            : trans_choice('capell-admin::message.deleted_ones_bring_back', count($deleted));
 
         return $notification
             ->body($body === '' ? $line : $body . "\n" . $line)

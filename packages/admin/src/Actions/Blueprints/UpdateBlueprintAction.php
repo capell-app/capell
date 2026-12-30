@@ -22,7 +22,9 @@ final class UpdateBlueprintAction
     public function handle(Blueprint $blueprint, array $data): Blueprint
     {
         $roleRestrictions = $data['admin']['role_restrictions'] ?? null;
-        unset($data['admin']['role_restrictions']);
+        unset($data['admin']['role_restrictions'], $data['type']);
+
+        // The type is chosen once: the records that use the blueprint, and its settings, belong to it.
 
         $blueprint->update($data);
 

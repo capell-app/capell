@@ -371,6 +371,10 @@ it('applies the matching filter for a saved link to a former tab', function (str
 ]);
 
 it('renders no tiles or hits chart on the list while resource statistics are switched off', function (): void {
+    $settings = resolve(AdminSettings::class);
+    $settings->show_list_charts = true;
+    $settings->save();
+
     test()->actingAsAdmin();
     Livewire::withoutLazyLoading();
     PageUrl::factory()->redirect()->createOne();
@@ -402,6 +406,10 @@ it('keeps the filters collapsed above the list until opened', function (): void 
 });
 
 it('charts the last 30 days of redirect hits with empty days as zero, counting only the sites the actor may see', function (): void {
+    $settings = resolve(AdminSettings::class);
+    $settings->show_list_charts = true;
+    $settings->save();
+
     Permission::findOrCreate('ViewAny:PageUrl');
     Cache::flush();
     $this->travelTo(CarbonImmutable::parse('2026-12-08 12:00:00', 'UTC'));

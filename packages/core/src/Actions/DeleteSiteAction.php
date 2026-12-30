@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Core\Actions;
 
+use Capell\Core\Exceptions\SiteWasKeptException;
 use Capell\Core\Models\DeletionBatch;
 use Capell\Core\Models\Layout;
 use Capell\Core\Models\Page;
@@ -11,6 +12,7 @@ use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
 use Capell\Core\Support\PageTree\PageTreeLock;
+use Capell\Core\Support\Url\RepeatedPageUrls;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
@@ -31,8 +33,20 @@ final class DeleteSiteAction
             return true;
         }
 
+        try {
+            $this->deleteWithItsContent($site);
+        } catch (SiteWasKeptException) {
+            return false;
+        }
+
+        return true;
+    }
+
+    /** All of it or nothing: what was deleted before a rule kept the site comes back with it. */
+    private function deleteWithItsContent(Site $site): void
+    {
         // Taken before anything is written, as every page change takes it first too.
-        return PageTreeLock::run($site->getConnection(), function () use ($site): bool {
+        PageTreeLock::run($site->getConnection(), function () use ($site): void {
             $batch = DeletionBatch::query()->create([
                 'root_type' => Site::class,
                 'root_id' => $site->getKey(),
@@ -54,7 +68,7 @@ final class DeleteSiteAction
             $this->deleteLayouts($site);
             $this->deletePages($site);
 
-            return (bool) $site->delete();
+            throw_unless($site->delete(), SiteWasKeptException::class);
         });
     }
 
@@ -90,9 +104,8 @@ final class DeleteSiteAction
     /** @return Collection<int, int|string> */
     private function pageUrlIds(Site $site): Collection
     {
-        return PageUrl::query()
-            ->whereBelongsTo($site)
-            ->pluck((new PageUrl)->getKeyName());
+        return RepeatedPageUrls::leaveOut(PageUrl::query()->whereBelongsTo($site)->get())
+            ->map(fn (PageUrl $pageUrl): int|string => $pageUrl->getKey());
     }
 
     /** @return Collection<int, int|string> */

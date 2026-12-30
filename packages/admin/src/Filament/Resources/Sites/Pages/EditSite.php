@@ -6,9 +6,11 @@ namespace Capell\Admin\Filament\Resources\Sites\Pages;
 
 use Capell\Admin\Actions\Cache\QueueStaticSiteGenerationAction;
 use Capell\Admin\Actions\Sites\BuildSiteDeletionImpactDescriptionAction;
+use Capell\Admin\Actions\Sites\DeleteSiteFromAdminAction;
 use Capell\Admin\Data\Configurators\ConfiguratorContextData;
 use Capell\Admin\Enums\ConfiguratorTypeEnum;
 use Capell\Admin\Enums\ResourceEnum;
+use Capell\Admin\Filament\Actions\ActivityAction;
 use Capell\Admin\Filament\Actions\DeleteAction;
 use Capell\Admin\Filament\Actions\ForceDeleteAction;
 use Capell\Admin\Filament\Actions\Page\ReplicateSiteAction;
@@ -27,7 +29,6 @@ use Capell\Admin\Support\AdminSurfaceLookup;
 use Capell\Admin\Support\Media\RestoredPhotosMessage;
 use Capell\Admin\Support\Notifications\DeletedRecordsMessage;
 use Capell\Admin\Support\Schemas\AdminSchemaExtensionPipeline;
-use Capell\Core\Actions\DeleteSiteAction;
 use Capell\Core\Actions\PreviewSiteDeletionImpactAction;
 use Capell\Core\Actions\RestoreSiteAction;
 use Capell\Core\Models\Site;
@@ -115,13 +116,12 @@ class EditSite extends EditRecord
             ...$extenderActions,
             RestoreAction::make()
                 ->successNotification(RestoredPhotosMessage::addTo(...))
-                ->failureNotificationTitle(__('capell-admin::message.restore_cascade_denied'))
-                ->using(fn (Site $record): bool => RestoreSiteAction::run($record)),
+                ->using(fn (Site $record): bool => RestoreSiteAction::make()->restoreOrSayWhy($record)),
             DeleteAction::make()
                 ->modalDescription(fn (Site $record): string => BuildSiteDeletionImpactDescriptionAction::run(
                     PreviewSiteDeletionImpactAction::run($record),
                 ))
-                ->using(fn (Site $record): bool => DeleteSiteAction::run($record))
+                ->using(fn (Site $record): bool => DeleteSiteFromAdminAction::run($record))
                 ->successNotification(DeletedRecordsMessage::afterOne(...)),
             ForceDeleteAction::make(),
             ActionGroup::make([
@@ -136,6 +136,7 @@ class EditSite extends EditRecord
                     ->redirectAfterCreate(),
                 ReplicateSiteAction::make()
                     ->hidden($this->record->trashed()),
+                ActivityAction::make(),
                 Action::make('cache-site')
                     ->label(__('capell-admin::button.cache_site'))
                     ->record($this->getRecord())
@@ -185,7 +186,12 @@ class EditSite extends EditRecord
     #[Override]
     protected function mutateFormDataBeforeSave(array $data): array
     {
-        return $this->fixFormDataWithMediaInsideState($data);
+        // A tab of an extension may keep its values in a place of its own, which the extension stores itself.
+        return array_filter(
+            $this->fixFormDataWithMediaInsideState($data),
+            fn (int|string $key): bool => in_array($key, $this->getRecord()->getFillable(), true),
+            ARRAY_FILTER_USE_KEY,
+        );
     }
 
     protected function afterSave(): void
