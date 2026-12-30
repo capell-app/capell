@@ -15,6 +15,7 @@ the `Update Changelog` workflow.
 - **Lists, clean-ups and links find their rows through an index.** The update adds the indexes that were missing, also for the order a list opens in, and on PostgreSQL and SQLite for links between tables. Package tests can check their own queries with `Capell\Core\Testing\Assertions\QueryPlans`.
 - Clearing deleted videos asks the library once for all their pictures. When it is stopped halfway, or storage cannot remove a picture, the next run takes the rest. The dashboard no longer reads every site to find that the first one is old.
 - The form of a blueprint shows the key as a line under the name, with a pencil to change it. Its title says which type it is, such as “Edit Site Blueprint”, and the type is chosen once, when the blueprint is made. An icon has only a link to add one until there is one.
+- **Publish** and **Schedule** in the list of pages take along what is saved in the draft of a page that is not live yet.
 - A role stays while a page type is kept for it alone. The message names the page types.
 - Applying a changed site spec keeps the version of a page before it in **History**, with its **Restore** button.
 - Site health names the published pages that visitors cannot open, each with the reason and the way to the page. The reasons also look at the language of an address, and are there in German.
