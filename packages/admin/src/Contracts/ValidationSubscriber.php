@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace Capell\Admin\Contracts;
 
 use Capell\Core\Contracts\EventSubscriber;
+use Capell\Core\Support\Subscriber\Contracts\ValidatingSubscriber;
 
-interface ValidationSubscriber extends EventSubscriber
+interface ValidationSubscriber extends EventSubscriber, ValidatingSubscriber
 {
     /**
      * Validate the event.

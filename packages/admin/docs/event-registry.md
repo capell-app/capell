@@ -37,10 +37,11 @@ This ensures that the handler only runs when the registered event is routed from
 
 For more complex event handling, you can create a subscriber class that implements the `EventSubscriber` interface:
 
-For validation events that need to return a boolean value, implement the `ValidationSubscriber` interface:
+For validation events that need to return a boolean value, implement the `ValidationSubscriber` interface. Up to Capell 1.0.100, name `Capell\Core\Support\Subscriber\Contracts\ValidatingSubscriber` beside it in `implements`, or the subscriber is not asked:
 
 ```php
 use Capell\Admin\Contracts\ValidationSubscriber;
+use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Core\Contracts\EventSubscriber;
 use Capell\Core\Models\Blueprint;
 
