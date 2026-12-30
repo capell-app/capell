@@ -13,6 +13,7 @@ use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Filament\Resources\Pages\Pages\ListPages;
 use Capell\Admin\Support\Diagnostics\PagesOutOfReachSiteHealthReportExtender;
 use Capell\Core\Enums\UrlTypeEnum;
+use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
@@ -104,6 +105,8 @@ it('names on Site health the published pages nobody can open, with the same reas
     pageAt($site, 'Home', '/');
     pageAt($site, 'Old home', '/', false);
     pageAt($site, 'Draft', null)->update(['visible_from' => now()->addYear()]);
+    pageAt($site, 'Only for the team', null)->update(['blueprint_id' => Blueprint::factory()->page()->createOne(['meta' => ['accessible' => false]])->id]);
+
     $other = pageAt(Site::factory()->withTranslations()->createOne(), 'Elsewhere', null);
 
     $checks = static fn (?int $siteId): array => collect(resolve(PagesOutOfReachSiteHealthReportExtender::class)->sectionsForSite($siteId))
