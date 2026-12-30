@@ -59,7 +59,7 @@ trait KeepsNewerSaves
     #[On('capell-save-mine-anyway')]
     public function saveMineAnyway(string $form): void
     {
-        if ($form !== $this->getId() || $this->askedAboutSave === null) {
+        if ($form !== $this->getId() || $this->askedAboutSave === null || ! method_exists($this, 'save')) {
             return;
         }
 

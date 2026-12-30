@@ -125,9 +125,10 @@ final readonly class NewerSave
         return is_int($id) || is_string($id) ? Auth::getProvider()->retrieveById($id) : null;
     }
 
+    /** By table: not every record has a short name in the morph map, and one without must still be saved. */
     private static function key(Model $record): string
     {
-        return 'capell-admin.saved-by.' . hash('xxh128', $record->getMorphClass() . '|' . $record->getKey());
+        return 'capell-admin.saved-by.' . hash('xxh128', $record->getConnectionName() . '|' . $record->getTable() . '|' . $record->getKey());
     }
 
     private function title(): string

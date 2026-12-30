@@ -41,7 +41,7 @@ test('releases the editor lock before submitting the logout form', async () => {
         },
     }
 
-    global.document = { forms: [logoutForm] }
+    global.document = { forms: [logoutForm], querySelector: () => null }
     global.window = {
         fetch(url) {
             assert.equal(url, releaseUrl)
