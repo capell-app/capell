@@ -318,7 +318,7 @@ final class ExampleFrontendServiceProvider extends ServiceProvider
                     package: 'vendor/example',
                     source: new ViteResourceSourceData('resources/css/gallery.css', 'vendor/example'),
                 ),
-                FrontendResourceData::classicScript(
+                FrontendResourceData::moduleScript(
                     handle: 'vendor/example:runtime',
                     package: 'vendor/example',
                     source: new ViteResourceSourceData('resources/js/gallery.js', 'vendor/example'),

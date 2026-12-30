@@ -101,6 +101,13 @@ it('names the addresses that widgets and fragments are really fetched from', fun
     expect(array_keys($old))->toBe([]);
 });
 
+it('loads the scripts that Vite builds as modules', function (): void {
+    // Bug caught: Vite moves shared code to a file of its own, and a browser refuses the import in a script that is no module.
+    $classic = array_filter(docsExampleGuides(), static fn (string $guide): bool => preg_match('/classicScript\((?:(?!Script\(|style\().)*?ViteResourceSourceData/s', $guide) === 1);
+
+    expect(array_keys($classic))->toBe([]);
+});
+
 it('finds a method that does not exist and an interface half written', function (string $code, array $faults): void {
     expect(docsExampleFaults("```php\n" . $code . "\n```\n"))->toBe($faults);
 })->with([

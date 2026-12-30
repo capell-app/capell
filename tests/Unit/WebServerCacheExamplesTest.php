@@ -12,25 +12,31 @@ function webServerGuideMatches(string $guide, string $pattern): array
 
 it('sends whoever is signed in past the stored pages, under every name Laravel gives the cookie', function (string $cookie, bool $isSignedIn): void {
     $web = [
-        ...webServerGuideMatches('web-server.md', '/if \(\$http_cookie ~\* "([^"]+)"\)/'),
-        ...webServerGuideMatches('web-server.md', '/RewriteCond %\{HTTP_COOKIE\} !(\S+)/'),
+        ...array_map(static fn (string $pattern): string => '~' . $pattern . '~i', webServerGuideMatches('web-server.md', '/if \(\$http_cookie ~\* "([^"]+)"\)/')),
+        // Apache minds capitals unless the rule ends in [NC].
+        ...array_map(
+            static fn (string $rule): string => '~' . strtok($rule, ' ') . '~' . (str_contains($rule, '[NC]') ? 'i' : ''),
+            webServerGuideMatches('web-server.md', '/RewriteCond %\{HTTP_COOKIE\} !(.+)/'),
+        ),
     ];
 
     // One for nginx and two for Apache.
     expect(count($web))->toBeGreaterThanOrEqual(3);
 
     foreach ($web as $pattern) {
-        expect(preg_match('~' . $pattern . '~i', $cookie) === 1)->toBe($isSignedIn, $pattern);
+        expect(preg_match($pattern, $cookie) === 1)->toBe($isSignedIn, $pattern);
     }
 
-    $edge = webServerGuideMatches('making-capell-fast.md', '/http\.cookie contains "([^"]+)"/');
+    $edge = webServerGuideMatches('making-capell-fast.md', '/lower\(http\.cookie\) contains "([^"]+)"/');
 
     expect($edge)->not->toBeEmpty()
-        ->and(array_any($edge, static fn (string $part): bool => str_contains($cookie, $part)))->toBe($isSignedIn);
+        ->and(array_any($edge, static fn (string $part): bool => str_contains(strtolower($cookie), $part)))->toBe($isSignedIn);
 })->with([
     'a new application' => ['theme=dark; laravel-session=abc', true],
     'a new application with a name' => ['my-shop-session=abc', true],
     'an older application' => ['my_shop_session=abc', true],
+    'a name of one word' => ['session=abc', true],
+    'a name in capitals' => ['theme=dark; ACME_SESSION=abc', true],
     'somebody who stays signed in' => ['remember_web_59ba36addc2b2f9401580f014c7f58ea4e30989d=abc', true],
     'a visitor who chose a language' => ['language=en; theme=dark', false],
 ]);

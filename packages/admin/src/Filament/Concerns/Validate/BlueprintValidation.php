@@ -80,7 +80,16 @@ trait BlueprintValidation
             return false;
         }
 
-        return resolve(SubscriberRegistry::class)
-            ->validateWithSubscribers(ListenerEnum::ValidateCustomType, $record);
+        if (resolve(SubscriberRegistry::class)->validateWithSubscribers(ListenerEnum::ValidateCustomType, $record)) {
+            return true;
+        }
+
+        Notification::make('type_kept_by_extension_' . $record->id)
+            ->warning()
+            ->title(e(__('capell-admin::message.type_not_deletable', ['name' => $record->name])))
+            ->body(__('capell-admin::message.type_kept_by_extension'))
+            ->send();
+
+        return false;
     }
 }
