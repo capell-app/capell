@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Capell\Admin\Contracts\Activity\ActivityChangeSetBuilder;
+use Capell\Admin\Data\Activity\ActivityChangeSetData;
 use Capell\Admin\Filament\RelationManagers\ActivityHistoryRelationManager;
 use Capell\Admin\Filament\RelationManagers\EventSourcedHistoryRelationManager;
 use Capell\Admin\Filament\Resources\Layouts\LayoutResource;
@@ -10,6 +12,7 @@ use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Filament\Resources\Sites\Pages\EditSite;
 use Capell\Admin\Filament\Resources\Sites\SiteResource;
+use Capell\Admin\Support\Activity\DefaultActivityChangeSetBuilder;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Layout;
 use Capell\Core\Models\Page;
@@ -239,6 +242,54 @@ it('names the language of words, also of a language that was taken away', functi
     activityTimeline($site)->assertSeeInOrder([
         __('capell-admin::activity.language_removed', ['language' => 'German']), '(German)', 'Moin', '(French)', 'Bonjour',
     ]);
+});
+
+it('still tells what happened after a language is deleted', function (bool $wordsWereTakenAway): void {
+    // Bug caught: the timeline ended in an error, because the words named a language that is gone.
+    $language = Language::factory()->createOne(['name' => 'German']);
+    $site = Site::factory()->withTranslations([$language])->createOne();
+    Activity::query()->delete();
+    $words = $site->translations()->where('language_id', $language->id)->sole();
+    $words->update(['title' => 'Moin']);
+
+    if ($wordsWereTakenAway) {
+        $words->delete();
+    }
+
+    $language->delete();
+
+    activityTimeline($site)->assertSee('Moin');
+})->with(['with its words' => true, 'and its words stayed' => false]);
+
+it('shows an entry whose own builder asks for it again and does not find it', function (): void {
+    $language = Language::factory()->createOne(['name' => 'German']);
+    $site = Site::factory()->withTranslations([$language])->createOne();
+    Activity::query()->delete();
+    $words = $site->translations()->where('language_id', $language->id)->sole();
+    $words->update(['title' => 'Moin']);
+    $words->delete();
+
+    app()->bind('tests.builder', fn (): ActivityChangeSetBuilder => new class implements ActivityChangeSetBuilder
+    {
+        public function supports(Activity $activity): bool
+        {
+            return true;
+        }
+
+        public function priority(): int
+        {
+            return 1000;
+        }
+
+        public function build(Activity $activity): ActivityChangeSetData
+        {
+            return resolve(DefaultActivityChangeSetBuilder::class)->build($activity);
+        }
+    });
+    app()->tag('tests.builder', ActivityChangeSetBuilder::TAG);
+    siteEditorWhoSeesActivity($site);
+
+    activityTimeline($site)->assertSee('Moin');
 });
 
 it('tells the day and the time in the time zone of the panel', function (): void {

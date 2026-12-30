@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Filament\RelationManagers;
 
 use BackedEnum;
+use Capell\Admin\Data\Activity\ActivityChangeSetData;
 use Capell\Admin\Data\Activity\ActivityTimelineEntryData;
 use Capell\Admin\Data\Activity\ReadableChangesData;
 use Capell\Admin\Filament\Resources\Activities\Tables\ActivitiesTable;
@@ -19,6 +20,7 @@ use Capell\Core\Support\Permissions\SiteAccess;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Support\Facades\FilamentTimezone;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
@@ -139,8 +141,7 @@ final class ActivityHistoryRelationManager extends RelationManager
 
     private function entry(Activity $activity, ReadableChanges $readable): ActivityTimelineEntryData
     {
-        $builder = resolve(ActivityChangeSetBuilderResolver::class)->resolve($activity);
-        $changeSet = $builder instanceof DefaultActivityChangeSetBuilder ? $builder->buildScoped($activity) : $builder->build($activity);
+        $changeSet = $this->changeSet($activity);
         $changes = $readable->from($changeSet->fields, ($activity->subject ?? $this->ownerRecord)::class);
         // In the time zone of the panel, as the versions beside it.
         $at = $activity->created_at?->setTimezone(FilamentTimezone::get());
@@ -158,6 +159,21 @@ final class ActivityHistoryRelationManager extends RelationManager
             changes: $changes,
             isNew: $activity->event === 'created',
         );
+    }
+
+    private function changeSet(Activity $activity): ActivityChangeSetData
+    {
+        $builder = resolve(ActivityChangeSetBuilderResolver::class)->resolve($activity);
+
+        if (! $builder instanceof DefaultActivityChangeSetBuilder) {
+            try {
+                return $builder->build($activity);
+            } catch (AuthorizationException) {
+                // It asked for the entry again, and what is recorded on a language that was taken away is not found that way.
+            }
+        }
+
+        return resolve(DefaultActivityChangeSetBuilder::class)->buildScoped($activity);
     }
 
     private function sentence(Activity $activity, ReadableChangesData $changes, string $summary): string

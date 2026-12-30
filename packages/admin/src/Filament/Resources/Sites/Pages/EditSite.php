@@ -189,7 +189,7 @@ class EditSite extends EditRecord
         // A tab of an extension may keep its values in a place of its own, which the extension stores itself.
         return array_filter(
             $this->fixFormDataWithMediaInsideState($data),
-            fn (int|string $key): bool => $this->getRecord()->isFillable((string) $key),
+            fn (int|string $key): bool => in_array($key, $this->getRecord()->getFillable(), true),
             ARRAY_FILTER_USE_KEY,
         );
     }
