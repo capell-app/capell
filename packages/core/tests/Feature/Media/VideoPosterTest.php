@@ -7,8 +7,11 @@ use Capell\Core\Actions\Media\StoreVideoPosterAction;
 use Capell\Core\Models\Media;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Media\ExternalVideoUrl;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Http\Client\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 
@@ -113,4 +116,30 @@ it('removes a picture once nothing shows it', function (): void {
     Storage::disk('public')->assertExists($second);
     $copy->forceDelete();
     Storage::disk('public')->assertMissing($second);
+});
+
+it('asks once for the pictures of all videos that a purge removes', function (): void {
+    $media = collect(range(1, 3))->map(static function (): Media {
+        $video = videoOnService();
+        StoreVideoPosterAction::run($video, pictureBytes());
+        $video->save();
+
+        return $video;
+    });
+    $paths = $media->map(static fn (Media $video): string => expectPresent($video->videoPoster())->path);
+
+    // A copy that stays still needs the first picture.
+    videoOnService()->setVideoPoster(expectPresent($media->first())->videoPoster())->save();
+    $media->each(static fn (Media $video) => $video->delete());
+    Media::onlyTrashed()->toBase()->update(['deleted_at' => now()->subDays(40)]);
+
+    $questions = 0;
+    DB::listen(static function (QueryExecuted $query) use (&$questions): void {
+        $questions += (int) (str_starts_with($query->sql, 'select') && str_contains($query->sql, 'poster'));
+    });
+
+    expect(Artisan::call('capell:purge-soft-deleted-media'))->toBe(0)
+        ->and($questions)->toBe(1)->and(Media::onlyTrashed()->count())->toBe(0);
+    Storage::disk('public')->assertExists($paths[0]);
+    Storage::disk('public')->assertMissing([$paths[1], $paths[2]]);
 });
