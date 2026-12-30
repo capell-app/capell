@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Capell\Admin\Filament\RelationManagers;
 
 use BackedEnum;
-use Capell\Admin\Actions\Pages\ResolvePageEditorProviderAction;
 use Capell\Admin\Filament\Actions\EditAction;
 use Capell\Admin\Filament\Components\Tables\Columns\DateColumn;
 use Capell\Admin\Filament\Components\Tables\Columns\IdentifierColumn;
@@ -31,6 +30,7 @@ use Illuminate\Contracts\Pagination\CursorPaginator;
 use Illuminate\Contracts\Pagination\Paginator;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Override;
@@ -155,9 +155,8 @@ abstract class AbstractPagesRelationManager extends RelationManager
         $records = parent::getTableRecords();
         $listed = $records instanceof Collection ? $records->all() : $records->items();
 
-        // Where each page opens is read here once for the whole list.
-        resolve(ResolvePageEditorProviderAction::class)
-            ->prepare(array_filter($listed, static fn (mixed $record): bool => $record instanceof Page));
+        // The page type says where each page opens, read here once for the whole list.
+        EloquentCollection::make($listed)->loadMissing('blueprint');
 
         return $records;
     }
@@ -190,9 +189,7 @@ abstract class AbstractPagesRelationManager extends RelationManager
      */
     private function openUrl(Pageable $record): ?string
     {
-        return $record instanceof Page
-            ? ResolvePageEditorProviderAction::run($record)['url']
-            : GetEditPageResourceUrlAction::run($record);
+        return GetEditPageResourceUrlAction::run($record);
     }
 
     private function isSiteColumnHidden(): bool

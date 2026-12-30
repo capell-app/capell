@@ -309,7 +309,7 @@ use Capell\Admin\Support\Notifications\SelectionOutcome;
 use Capell\Admin\Support\Notifications\SlackConnection;
 use Capell\Admin\Support\PageDrafts\PageFormDraftPart;
 use Capell\Admin\Support\Pages\DefaultPageTableStatusResolver;
-use Capell\Admin\Support\Pages\NarrowScreen;
+use Capell\Admin\Support\Pages\PageAddressReasons;
 use Capell\Admin\Support\Pages\PageOpeningPreference;
 use Capell\Admin\Support\Pages\PageUrlRewritePromptState;
 use Capell\Admin\Support\Pages\ResourcePageViewRegistry;
@@ -628,6 +628,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         $this->registerLivewireSiteScope();
 
         $this->app->scoped(PaletteRequestState::class);
+        $this->app->scoped(PageAddressReasons::class);
         $this->app->scoped(LivewireSiteScope::class);
         $this->app->scoped(ListAdminTranslationLocalesAction::class);
         $this->app->scoped(ImpersonationCeiling::class);
@@ -913,8 +914,6 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         // limit keeps it, and a numeric string from env() counts.
         $hostDepth = self::hostNestingDepth(config('livewire.payload.max_nesting_depth'));
         config()->set('livewire.payload.max_nesting_depth', $hostDepth);
-
-        NarrowScreen::exemptFromEncryption();
 
         // A host route answering on an admin panel's path keeps serving, but shares the panel's URLs, so it is
         // reported. Only uncached boots check: a cached application reports it through the doctor check.

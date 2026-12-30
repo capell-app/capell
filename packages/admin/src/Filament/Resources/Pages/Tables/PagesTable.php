@@ -50,6 +50,8 @@ use Capell\Admin\Support\AdminZoneRegistry;
 use Capell\Admin\Support\DatabaseUrlExpression;
 use Capell\Admin\Support\Loader\SiteLoader;
 use Capell\Admin\Support\Notifications\DeletedRecordsMessage;
+use Capell\Admin\Support\Pages\PageAddressReasons;
+use Capell\Admin\Support\Pages\VisitorAccess;
 use Capell\Admin\Support\PageUrlPresenter;
 use Capell\Admin\Support\Permissions\CapellAbility;
 use Capell\Core\Actions\GetEditPageResourceUrlAction;
@@ -121,6 +123,11 @@ class PagesTable implements TableConfigurator
             ->recordActions([
                 RestorePageAction::make(),
                 EditAction::make()->url(self::getJourneyRecordUrl(...))->hidden(self::hasDeletedType(...)),
+                Action::make('visual-editor')
+                    ->label(__('capell-admin::button.visual_editor'))
+                    ->icon('heroicon-o-window')
+                    ->url(self::getVisualEditorUrl(...))
+                    ->visible(static fn (PageModel $record): bool => self::getVisualEditorUrl($record) !== null),
                 ActionGroup::make([
                     VisitUrlAction::make(),
                     Action::make('edit-layout')
@@ -277,7 +284,7 @@ class PagesTable implements TableConfigurator
                 ->native(false)
                 ->options([
                     'no_active_url' => __('capell-admin::table.page_availability_no_active_url'),
-                    'some_urls_disabled' => __('capell-admin::table.page_availability_some_urls_disabled'),
+                    'some_urls_disabled' => __('capell-admin::table.page_availability_filter_some_off'),
                 ])
                 ->query(self::applyAvailabilityFilterQuery(...))
                 ->indicateUsing(self::indicateAvailabilityFilter(...)),
@@ -435,9 +442,10 @@ class PagesTable implements TableConfigurator
         $records->each(self::afterRecordDeleted(...));
     }
 
+    /** A click on a page always opens its details. */
     protected static function getRecordUrl(PageModel $record): ?string
     {
-        return ResolvePageEditorProviderAction::run($record)['url'];
+        return GetEditPageResourceUrlAction::run($record);
     }
 
     /**
@@ -532,7 +540,7 @@ class PagesTable implements TableConfigurator
     {
         return match ($data['value'] ?? null) {
             'no_active_url' => (string) __('capell-admin::table.page_availability_no_active_url'),
-            'some_urls_disabled' => (string) __('capell-admin::table.page_availability_some_urls_disabled'),
+            'some_urls_disabled' => (string) __('capell-admin::table.page_availability_filter_some_off'),
             default => null,
         };
     }
@@ -761,7 +769,8 @@ class PagesTable implements TableConfigurator
                 'children' => fn (Builder $query): Builder => SiteAccess::current()->scope($query),
                 'pageUrls',
             ])
-            ->tap(resolve(PageTableStatusResolver::class)->modifyQuery(...));
+            ->tap(resolve(PageTableStatusResolver::class)->modifyQuery(...))
+            ->tap(PageAddressReasons::readWith(...));
     }
 
     protected static function isTableColumnVisible(HasTable $livewire, string $column): bool
@@ -849,6 +858,12 @@ class PagesTable implements TableConfigurator
         return $type instanceof PageTypeData ? $type->name : '';
     }
 
+    /** Where a package's own editor for this page opens, for a page and a person it is offered to. */
+    protected static function getVisualEditorUrl(PageModel $record): ?string
+    {
+        return self::hasDeletedType($record) ? null : resolve(ResolvePageEditorProviderAction::class)->editorUrl($record);
+    }
+
     protected static function getLayoutRecordUrl(PageModel $record): ?string
     {
         return $record->layout instanceof Layout && auth()->user()?->can('update', $record->layout) === true
@@ -893,7 +908,8 @@ class PagesTable implements TableConfigurator
         }
 
         $displayUrl = e(PageUrlPresenter::displayUrl($pageUrl));
-        $fullUrl = PageUrlPresenter::fullUrl($pageUrl);
+        // An address that visitors cannot open here is no link: another page may answer there.
+        $fullUrl = VisitorAccess::canOpen($record, $pageUrl) ? PageUrlPresenter::fullUrl($pageUrl) : null;
 
         if ($fullUrl === null) {
             return new HtmlString($displayUrl);

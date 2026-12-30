@@ -7,6 +7,9 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- Nothing above an admin list is folded away any more: the **Figures** box is gone. Extensions add a tile to the row of figures with `ListTileExtender`.
+- **A click on a page always opens its details**, in every list, in search, on the dashboard and in the site menu. Where an extension has an editor of its own, **Visual editor** stands beside **Edit** in the list of pages. The choice of where pages open is gone.
+- **Why visitors cannot open a page** is said in words: another page has the address, a screen of your application answers there, the address is switched off, the page has none, or its site has no domain. The page form says what to do about it. The list no longer links an address that opens another page.
 - **Activity is a timeline.** On a site, a layout and in the page editor's **History** it says by day what changed, who did it and when, and **Changes** opens the old and new words in place. It now includes changes to the title and words of a site, layout or page. **Everything** adds what the system did. Where a site has several languages, it names the language, also of one that was taken away.
 - **A site's page is laid out like a page.** **Content**, **Contact** and **Brand** are tabs, and the settings of the site stand beside them. The logo stands beside the inverted one and the icon beside the favicon. **Label** is called **Short name**. **Related sites** shows once there is another site.
 - A tab that an extension adds with `SiteSchemaExtender::extendTabs()` shows on the site's page and is saved with it. The form never asked for these tabs. What a tab keeps in a place of its own is left to the extension, and the site is saved all the same.
@@ -430,7 +433,6 @@ the `Update Changelog` workflow.
 - Getting started is five pages: install, your first page, your theme, a widget and go live. The removed quickstart, tutorial and sales pages are folded into them or the guides.
 - The page form is shorter. **Parent page** says something only when the parent lacks a language of the page. **Add sub-page** is in the row of a page in the pages list and under the page's children. **Page health** and **Source map** show only to people who may use the developer tools.
 - The top of the page form shows the page's name. It said "Edit page" unless the Record Switcher was installed. Buttons there keep their icons at every width.
-- Each person can choose where pages open when an extension offers an editor of its own, such as the visual editor. Without a choice, pages open where they did before.
 - Meta descriptions, JSON-LD, social descriptions and `llms.txt` text built from page content no longer include builder block type names or editor state such as widget instance ids.
 - Text pasted from Word keeps its lists as lists. A main heading in pasted text becomes a second-level one, and a message says how many pictures were not copied, instead of leaving them broken on the page.
 - `capell:upgrade` now records each installed extension's new Composer version, so updated extensions are no longer listed under Extensions as "Needs attention" with files that no longer match their record. Sites already showing this clear it on their next upgrade.

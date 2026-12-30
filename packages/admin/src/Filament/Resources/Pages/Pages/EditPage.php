@@ -693,7 +693,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
 
         return $states === []
             ? null
-            : new HtmlString(view('capell-admin::components.record-state-summary', ['states' => $states])->render());
+            : new HtmlString(view('capell-admin::components.record-state-summary', ['states' => $states, 'explains' => true])->render());
     }
 
     #[On('page-layout-changed')]

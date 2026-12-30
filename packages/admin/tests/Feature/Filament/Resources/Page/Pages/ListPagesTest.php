@@ -584,13 +584,14 @@ it('groups related page record actions', function (): void {
 
     expect($recordActions[0]->getName())->toBe('restore')
         ->and($recordActions[1]->getName())->toBe('edit')
-        ->and($recordActions[2])->toBeInstanceOf(ActionGroup::class);
+        ->and($recordActions[2]->getName())->toBe('visual-editor')
+        ->and($recordActions[3])->toBeInstanceOf(ActionGroup::class);
 
-    assert($recordActions[2] instanceof ActionGroup);
+    assert($recordActions[3] instanceof ActionGroup);
 
-    expect(array_keys($recordActions[2]->getFlatActions()))
+    expect(array_keys($recordActions[3]->getFlatActions()))
         ->toContain(VisitUrlAction::getDefaultName(), 'edit-layout', 'edit-blueprint')
-        ->and(array_keys($recordActions[2]->getFlatActions()))->not->toContain('edit');
+        ->and(array_keys($recordActions[3]->getFlatActions()))->not->toContain('edit');
 
     expect($page->refresh()->name)->toBe($pageName)
         ->and($page->blueprint->refresh()->name)->toBe($blueprintName);
@@ -737,7 +738,7 @@ it('renders compact page health indicators in the page summary', function (): vo
     Livewire::test(ListPages::class)
         ->assertSuccessful()
         ->assertSee('Needs work page')
-        ->assertSee(__('capell-admin::table.page_health_missing_url'))
+        ->assertSee(__('capell-admin::table.page_address_none'))
         ->assertSee(__('capell-admin::table.page_health_missing_title'))
         ->assertDontSee(__('capell-admin::table.page_health_missing_image'))
         ->assertTableActionHidden(VisitUrlAction::getDefaultName(), record: $page);

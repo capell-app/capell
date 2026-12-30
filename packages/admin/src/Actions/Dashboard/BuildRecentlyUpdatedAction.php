@@ -4,16 +4,17 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Actions\Dashboard;
 
-use Capell\Admin\Actions\Pages\ResolvePageEditorProviderAction;
 use Capell\Admin\Data\Dashboard\DashboardRecentlyUpdatedData;
 use Capell\Admin\Data\Dashboard\DashboardRecentlyUpdatedItemData;
 use Capell\Admin\Support\Dashboard\DashboardSiteEvaluator;
+use Capell\Core\Actions\GetEditPageResourceUrlAction;
 use Capell\Core\EventSourcing\Enums\PageVersionSource;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageRevision;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\Gate;
 
@@ -70,7 +71,7 @@ final class BuildRecentlyUpdatedAction
             array_map(static fn (Page $page): ?string => data_get($page->editor, 'name') === null ? $page->uuid : null, $listed),
         )));
 
-        resolve(ResolvePageEditorProviderAction::class)->prepare($listed);
+        EloquentCollection::make($listed)->loadMissing('blueprint');
 
         foreach ($listed as $page) {
             $items[] = new DashboardRecentlyUpdatedItemData(
@@ -78,7 +79,7 @@ final class BuildRecentlyUpdatedAction
                 siteName: $page->site->name,
                 editor: (string) (data_get($page->editor, 'name', $this->unattributedEditor($sources[$page->uuid] ?? null))),
                 updatedAt: $page->updated_at?->toIso8601String(),
-                editUrl: Gate::forUser($actor)->allows('update', $page) && $page->blueprint_id !== null ? ResolvePageEditorProviderAction::run($page)['url'] : null,
+                editUrl: Gate::forUser($actor)->allows('update', $page) && $page->blueprint_id !== null ? GetEditPageResourceUrlAction::run($page) : null,
             );
         }
 

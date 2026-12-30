@@ -117,7 +117,7 @@ class PageNameColumn extends BadgeableColumn
             $pageUrl = $this->resolveRenderablePageUrl($page);
 
             if (! $pageUrl instanceof PageUrl) {
-                return new HtmlString(e(__('capell-admin::table.page_health_missing_url')));
+                return new HtmlString(e(__('capell-admin::table.page_address_none')));
             }
 
             if ($pageUrl->url === '/') {

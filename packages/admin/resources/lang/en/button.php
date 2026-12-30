@@ -134,4 +134,5 @@ return [
     'send_for_review' => 'Send for review',
     'schedule' => 'Schedule',
     'open_page' => 'Open page',
+    'visual_editor' => 'Visual editor',
 ];

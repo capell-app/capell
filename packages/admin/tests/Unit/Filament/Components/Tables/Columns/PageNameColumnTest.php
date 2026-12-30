@@ -151,6 +151,6 @@ it('renders a missing-url placeholder without linking a page with no canonical u
     expect($description)->toBeInstanceOf(Htmlable::class);
     assert($description instanceof Htmlable);
 
-    expect($description->toHtml())->toBe(e(__('capell-admin::table.page_health_missing_url')))
+    expect($description->toHtml())->toBe(e(__('capell-admin::table.page_address_none')))
         ->not->toContain('<a');
 });

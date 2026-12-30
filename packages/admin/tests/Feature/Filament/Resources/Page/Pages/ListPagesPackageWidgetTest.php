@@ -8,6 +8,7 @@ use Capell\Admin\Tests\Fixtures\Widgets\ReadsListStateWidget;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Illuminate\Support\Str;
 use Livewire\Features\SupportTesting\RequestBroker;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
@@ -71,18 +72,12 @@ it('keeps the Pages list working under a package widget that follows the list', 
     expect(widgetTextAfter($filtered, calls: [['removeTableFilters']]))->toContain('listed:14');
 });
 
-it('keeps the panels of packages closed behind Figures, and the tiles of the list above it', function (): void {
+it('shows the panels of packages open, below the tiles of the list', function (): void {
     test()->actingAsAdmin();
     app()->tag([ReadsListStateWidget::class], PageResourceWidgetExtender::TAG);
-    $figures = __('capell-admin::list_kit.figures');
 
     $html = Livewire::test(ListPages::class)->assertSuccessful()->html();
 
-    expect($html)->toMatch('/ListKitStatsWidget.*?isCollapsed:\s+true.*?' . $figures . '.*?listed:/s');
-});
-
-it('shows no Figures when no package adds a panel', function (): void {
-    test()->actingAsAdmin();
-
-    Livewire::test(ListPages::class)->assertSuccessful()->assertDontSee(__('capell-admin::list_kit.figures'));
+    expect($html)->toMatch('/ListKitStatsWidget.*?listed:/s')
+        ->and(Str::before($html, 'fi-ta-ctn'))->not->toMatch('/isCollapsed:\s+true/');
 });

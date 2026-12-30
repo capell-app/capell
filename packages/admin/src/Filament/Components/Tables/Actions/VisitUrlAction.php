@@ -48,6 +48,7 @@ class VisitUrlAction extends Action
             $pageUrl->loadMissing('siteDomain');
         }
 
-        return $pageUrl->getRelation('siteDomain') instanceof SiteDomain ? $pageUrl : null;
+        // A switched-off address shows another page or none, so it is no way to this one.
+        return $pageUrl->status && $pageUrl->getRelation('siteDomain') instanceof SiteDomain ? $pageUrl : null;
     }
 }

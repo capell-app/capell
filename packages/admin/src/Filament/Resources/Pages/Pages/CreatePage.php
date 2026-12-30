@@ -6,7 +6,6 @@ namespace Capell\Admin\Filament\Resources\Pages\Pages;
 
 use Capell\Admin\Actions\BuildDefaultTranslationsAction;
 use Capell\Admin\Actions\Pages\ResolvePageCreationSiteAction;
-use Capell\Admin\Actions\Pages\ResolvePageEditorProviderAction;
 use Capell\Admin\Actions\Pages\SavePageAuthoringAction;
 use Capell\Admin\Actions\Pages\ValidatePageAuthoringAction;
 use Capell\Admin\Data\Configurators\ConfiguratorContextData;
@@ -345,7 +344,7 @@ class CreatePage extends CreateRecord implements HasPageResource
     {
         $page = $this->getRecord();
         $url = $page instanceof Page && static::getResource()::canEdit($page)
-            ? resolve(ResolvePageEditorProviderAction::class)->urlAfterCreating($page)
+            ? GetEditPageResourceUrlAction::run($page)
             : null;
 
         return $url ?? parent::getRedirectUrl();

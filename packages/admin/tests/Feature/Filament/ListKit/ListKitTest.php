@@ -2,9 +2,11 @@
 
 declare(strict_types=1);
 
+use Capell\Admin\Contracts\Extenders\ListTileExtender;
 use Capell\Admin\Filament\ListKit\Widgets\ListKitChartWidget;
 use Capell\Admin\Filament\ListKit\Widgets\ListKitStatsWidget;
 use Capell\Admin\Filament\Resources\Media\Pages\ListMedia;
+use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Filament\Resources\Pages\Pages\ListPages;
 use Capell\Admin\Filament\Resources\Redirects\Pages\ManageRedirects;
 use Capell\Admin\Filament\Resources\Users\Pages\ListUsers;
@@ -18,6 +20,7 @@ use Capell\Core\Models\Site;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
+use Filament\Widgets\StatsOverviewWidget\Stat;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Livewire\Features\SupportTesting\Testable;
@@ -174,18 +177,33 @@ it('shows every filter of a list that has five or fewer', function (): void {
     expect(moreFiltersOf(Livewire::test(ListUsers::class)->assertSuccessful()))->toBeNull();
 });
 
-it('keeps the chart closed behind Figures', function (): void {
+it('shows the chart open', function (): void {
     PageUrl::factory()->redirect()->count(3)->create();
 
     $html = Livewire::test(ListKitChartWidget::class, ['resource' => ListKitFixtureResource::class])->html();
 
-    expect($html)->toMatch('/isCollapsed:\s+true.*?' . __('capell-admin::list_kit.figures') . '.*?Fixture chart/s');
+    expect($html)->toContain('Fixture chart')->not->toMatch('/isCollapsed:\s+true/');
 });
 
 it('leaves out a chart whose bars are all zero', function (): void {
     ListKitFixtureResource::$chartValues = [0, 0.0];
 
     Livewire::test(ListKitChartWidget::class, ['resource' => ListKitFixtureResource::class])
-        ->assertDontSeeText(__('capell-admin::list_kit.figures'))
         ->assertDontSeeText('Fixture chart');
+});
+
+it('adds the tiles of packages to the row, for the site the list shows', function (): void {
+    app()->instance('tests.list-tile', new class implements ListTileExtender
+    {
+        public function tiles(string $resource, ?int $siteId): array
+        {
+            return $resource === ListKitFixtureResource::class ? [Stat::make('Unread messages', '3')->description('2 on site ' . $siteId)->url('/messages')] : [];
+        }
+    });
+    app()->tag(['tests.list-tile'], ListTileExtender::TAG);
+
+    Livewire::test(ListKitStatsWidget::class, ['resource' => ListKitFixtureResource::class, 'chosenSiteId' => 7])
+        ->assertSeeInOrder(['Unread messages', '3', '2 on site 7'])
+        ->assertSeeHtml('href="/messages"');
+    Livewire::test(ListKitStatsWidget::class, ['resource' => PageResource::class])->assertDontSeeText('Unread messages');
 });

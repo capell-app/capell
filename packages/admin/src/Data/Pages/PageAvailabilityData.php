@@ -16,6 +16,8 @@ final class PageAvailabilityData extends Data
         public readonly int $totalUrlCount,
         public readonly int $activeUrlCount,
         public readonly int $disabledUrlCount,
+        /** Why visitors cannot open the page, when they cannot. */
+        public readonly ?RecordStateData $reason = null,
     ) {}
 
     /**
@@ -23,7 +25,7 @@ final class PageAvailabilityData extends Data
      *
      * @param  Model&Pageable<TModel>  $page
      */
-    public static function fromPage(Model&Pageable $page): self
+    public static function fromPage(Model&Pageable $page, ?RecordStateData $reason = null): self
     {
         $urls = $page->relationLoaded('pageUrls') ? $page->getRelation('pageUrls') : $page->pageUrls()->get();
         $totalUrlCount = $urls->count();
@@ -33,11 +35,16 @@ final class PageAvailabilityData extends Data
             totalUrlCount: $totalUrlCount,
             activeUrlCount: $activeUrlCount,
             disabledUrlCount: $totalUrlCount - $activeUrlCount,
+            reason: $reason,
         );
     }
 
     public function state(): ?RecordStateData
     {
+        if ($this->reason instanceof RecordStateData) {
+            return $this->reason;
+        }
+
         if ($this->activeUrlCount === 0) {
             return new RecordStateData(
                 key: 'no_active_url',

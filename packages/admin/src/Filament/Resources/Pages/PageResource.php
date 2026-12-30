@@ -8,7 +8,6 @@ use BackedEnum;
 use Capell\Admin\Actions\Pages\BuildPageLayoutOptionsQueryAction;
 use Capell\Admin\Actions\Pages\BuildPageRelationshipCountsAction;
 use Capell\Admin\Actions\Pages\ResolvePageAvailabilityStateAction;
-use Capell\Admin\Actions\Pages\ResolvePageEditorProviderAction;
 use Capell\Admin\Actions\Pages\ScopePagesNeedingAttentionAction;
 use Capell\Admin\Actions\ScopePageRestoreVisibilityAction;
 use Capell\Admin\Contracts\Extenders\PageResourcePageExtender;
@@ -37,7 +36,9 @@ use Capell\Admin\Filament\Resources\Pages\Widgets\ListPageAlertsWidget;
 use Capell\Admin\Filament\Resources\SiteScopedResource;
 use Capell\Admin\Policies\PagePolicy;
 use Capell\Admin\Support\DatabaseUrlExpression;
+use Capell\Admin\Support\Pages\PageAddressReasons;
 use Capell\Admin\Support\Search\AppliesNameSearchRelevance;
+use Capell\Core\Actions\GetEditPageResourceUrlAction;
 use Capell\Core\Actions\GetNameFromTranslationsAction;
 use Capell\Core\Contracts\Pageable;
 use Capell\Core\Enums\BlueprintGroupEnum;
@@ -206,7 +207,7 @@ class PageResource extends SiteScopedResource implements DeclaresListKit, Valida
         // The result detail reads `title` in the site's default language from the loaded
         // translations; an unconstrained `translation` returned an arbitrary language.
         // The time zone of the dates comes from `uuid` and `admin` of the site.
-        return parent::getGlobalSearchEloquentQuery()
+        $query = parent::getGlobalSearchEloquentQuery()
             ->with([
                 'site:id,uuid,name,default,language_id,admin',
                 'translations',
@@ -219,6 +220,8 @@ class PageResource extends SiteScopedResource implements DeclaresListKit, Valida
             ->when(static::hasPageHierarchy(), fn (Builder $query): Builder => $query
                 ->with('ancestors')
                 ->withCount(['children' => fn (Builder $query): Builder => SiteAccess::current()->scope($query)]));
+
+        return PageAddressReasons::readWith($query);
     }
 
     /** A result opens where a click on the page in the list does. */
@@ -226,7 +229,7 @@ class PageResource extends SiteScopedResource implements DeclaresListKit, Valida
     public static function getGlobalSearchResultUrl(Model $record): ?string
     {
         return $record instanceof Page && static::canEdit($record)
-            ? ResolvePageEditorProviderAction::run($record)['url']
+            ? GetEditPageResourceUrlAction::run($record)
             : parent::getGlobalSearchResultUrl($record);
     }
 

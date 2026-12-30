@@ -65,7 +65,7 @@ it('marks pages with no active urls in select options', function (): void {
     $options = pageSelectOptions(PageSelect::make('page_id')->pageType('article'), siteId: $site->getKey());
 
     expect($options[$page->getKey()])->toContain(
-        __('capell-admin::table.page_availability_no_active_url'),
+        __('capell-admin::table.page_address_off'),
         __('capell-admin::table.page_relationship_urls'),
     );
 });

@@ -1,4 +1,4 @@
-@props(['state'])
+@props(['state', 'isExplained' => false])
 
 @php
     $icon = $state->icon;
@@ -14,7 +14,7 @@
         'bg-success-50 text-success-700 dark:bg-success-400/10 dark:text-success-300' => $state->color === 'success',
         'bg-gray-100 text-gray-700 dark:bg-white/10 dark:text-gray-300' => ! in_array($state->color, ['danger', 'warning', 'info', 'success'], true),
     ])
-    @if ($state->description)
+    @if ($state->description && ! ($isExplained ?? false))
         title="{{ $state->description }}"
     @endif
 >
@@ -28,7 +28,7 @@
 
     <span>{{ $label }}</span>
 
-    @if ($state->description)
+    @if ($state->description && ! ($isExplained ?? false))
         <span class="sr-only">{{ $state->description }}</span>
     @endif
 </span>

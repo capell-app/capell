@@ -15,7 +15,7 @@ it('captures deterministic record states through real Filament routes and visibl
 
     expect($pages['surface'])->toBe('admin')
         ->and($pages['url'])->toBe('/pages')
-        ->and($pages['waitFor'])->toContain('Scheduled', 'No active URL')
+        ->and($pages['waitFor'])->toContain('Scheduled', 'Address switched off')
         ->and($layouts['surface'])->toBe('admin')
         ->and($layouts['url'])->toBe('/layouts')
         ->and($layouts['waitFor'])->toContain('Disabled', 'Unused layout')

@@ -952,7 +952,9 @@ class GuidedSetup extends FilamentPage
         $this->draftPageCount = count(ResolveGuidedSetupStateAction::untouchedSetupPages($site));
         $this->homeIsPlaceholder = $home instanceof Page && ResolveGuidedSetupStateAction::holdsInstallWords($site, $home);
         $this->siteUrl = $this->publicUrl();
-        $this->homeUrl = $home instanceof Page ? ResolvePageEditorProviderAction::run($home)['url'] : null;
+        $this->homeUrl = $home instanceof Page
+            ? resolve(ResolvePageEditorProviderAction::class)->editorUrl($home) ?? GetEditPageResourceUrlAction::run($home)
+            : null;
     }
 
     /** @return array<string, string> The colours and fonts of the chosen style, or of the theme's own when none is chosen. */
