@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use Capell\Core\Console\Commands\HealthProbeCommand;
 use Capell\Core\Support\PackageRegistry\CapellPackageRegistry;
 use Illuminate\Support\Facades\Artisan;
 
@@ -28,7 +27,7 @@ it('fills the package registry rather than merely booting', function (): void {
 it('stays out of the operator-facing command list', function (): void {
     // Machinery, not a tool: it takes no arguments, prints one line, and exists
     // to be exec'd by the install path.
-    expect(Artisan::all()['capell:health-probe'] ?? null)
-        ->toBeInstanceOf(HealthProbeCommand::class)
+    // With the stored list of commands its class is loaded only when it is used, so ask for what the list shows.
+    expect(Artisan::all())->toHaveKey('capell:health-probe')
         ->and(Artisan::all()['capell:health-probe']->isHidden())->toBeTrue();
 });
