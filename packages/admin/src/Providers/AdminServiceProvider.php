@@ -968,6 +968,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         on('update', TypedText::arriving(...));
         on('flush-state', ContainWidgetRenderFailure::flush(...));
         on('flush-state', SayWhyItFailed::flush(...));
+        Event::listen(TransactionBeginning::class, SayWhyItFailed::transactionBegan(...));
         on('exception', static function (mixed $component, Throwable $throwable, callable $stopPropagation): void {
             StoppedSave::note($component, $throwable);
             ShowUnplacedMessages::handle($component, $throwable);

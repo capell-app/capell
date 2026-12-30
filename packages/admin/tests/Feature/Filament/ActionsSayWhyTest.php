@@ -10,6 +10,7 @@ use Capell\Core\Exceptions\PageUrlCollisionException;
 use Capell\Core\Models\Site;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Capell\Tests\Support\FilamentNotificationSnapshots;
+use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\RestoreBulkAction;
@@ -18,6 +19,7 @@ use Filament\Facades\Filament;
 use Illuminate\Database\QueryException;
 use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\Context;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Gate;
@@ -185,3 +187,73 @@ it('says it in German', function (): void {
     expect($read['title'])->toContain('wurde nicht gelöscht')
         ->and($read['text'])->toContain('Kennung');
 });
+
+/* Bug caught: "Nothing was changed" stood beside a site that was deleted, because a job after the commit had failed. */
+it('does not say that nothing changed when the site is deleted and only later work failed', function (): void {
+    $site = Site::factory()->withTranslations()->createOne(['name' => 'Laravel']);
+    Event::listen('eloquent.deleted: ' . Site::class, static function (): void {
+        DB::afterCommit(static fn () => throw new RuntimeException('The queue is down'));
+    });
+    Exceptions::fake();
+    Filament::setCurrentPanel(Filament::getCurrentOrDefaultPanel());
+
+    Livewire::test(EditSite::class, ['record' => $site->getRouteKey()])
+        ->callAction(DeleteAction::class)
+        ->assertSuccessful();
+
+    Exceptions::assertReported(RuntimeException::class);
+    $read = FilamentNotificationSnapshots::pull()->map(static fn ($notification): string => $notification->getTitle() . ' ' . $notification->getBody())->implode(' ');
+
+    expect(Site::withTrashed()->whereKey($site->getKey())->sole()->trashed())->toBeTrue()
+        ->and($read)->not->toContain((string) __('capell-admin::outcome.nothing_changed'))->not->toContain('not deleted');
+});
+
+/* Bug caught: a record that something else still needs was kept without a word. */
+it('says that something else still uses the site', function (): void {
+    $site = Site::factory()->withTranslations()->createOne(['name' => 'Laravel']);
+    Event::listen('eloquent.deleting: ' . Site::class, static function (): void {
+        $broken = new PDOException('SQLSTATE[23000]: 1451 Cannot delete');
+        $broken->errorInfo = ['23000', 1451, 'Cannot delete'];
+
+        throw new QueryException('mysql', 'delete from `sites`', [], $broken);
+    });
+    Filament::setCurrentPanel(Filament::getCurrentOrDefaultPanel());
+
+    Livewire::test(EditSite::class, ['record' => $site->getRouteKey()])->callAction(DeleteAction::class)->assertSuccessful();
+
+    expect(whatThePersonReads()['text'])->toContain((string) __('capell-admin::outcome.reason.in_use'));
+});
+
+/* Bug caught: a window whose fields could not be read stayed open and empty, and saving it wrote the empty fields. */
+it('closes a window that could not be filled and says so', function (): void {
+    $site = Site::factory()->withTranslations()->createOne(['name' => 'Laravel']);
+    Action::configureUsing(static function (Action $action): void {
+        if ($action->getName() === 'edit-theme') {
+            $action->beforeFormFilled(static fn () => throw new RuntimeException('Cannot read'));
+        }
+    }, isImportant: true);
+    Filament::setCurrentPanel(Filament::getCurrentOrDefaultPanel());
+
+    Livewire::test(ListSites::class)
+        ->call('mountAction', 'edit-theme', [], ['table' => true, 'recordKey' => (string) $site->getKey()])
+        ->assertSuccessful()
+        ->assertSet('mountedActions', []);
+
+    $read = whatThePersonReads();
+
+    expect($read['title'])->toBe(html_entity_decode((string) __('capell-admin::outcome.not_opened', ['action' => __('capell-admin::button.edit_theme')])))
+        ->and($read['text'])->toContain((string) __('capell-admin::outcome.nothing_changed'));
+});
+
+it('keeps the default site while there are others and says what to do', function (bool $inSelection): void {
+    $default = Site::query()->default()->first() ?? Site::factory()->default()->withTranslations()->createOne();
+    Site::factory()->withTranslations()->createOne(['default' => false]);
+    Filament::setCurrentPanel(Filament::getCurrentOrDefaultPanel());
+
+    $inSelection
+        ? Livewire::test(ListSites::class)->selectTableRecords([$default])->callAction(TestAction::make(DeleteBulkAction::class)->table()->bulk())
+        : Livewire::test(EditSite::class, ['record' => $default->getRouteKey()])->callAction(DeleteAction::class)->assertSuccessful();
+
+    expect($default->fresh()?->trashed())->toBeFalse()
+        ->and(whatThePersonReads()['text'])->toContain((string) __('capell-admin::form.default_site'));
+})->with(['its own page' => false, 'the list' => true]);

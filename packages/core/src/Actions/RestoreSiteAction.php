@@ -51,7 +51,8 @@ final class RestoreSiteAction
         return WithSiteDomainClaimLockAction::run($site->getConnection(), fn (): bool => PageTreeLock::run($site->getConnection(), function () use ($site): bool {
             $current = $site->newQuery()->onlyTrashed()->whereKey($site->getKey())->lockForUpdate()->first();
             if (! $current instanceof Site) {
-                return false;
+                // Somebody else may have brought it back a moment ago.
+                return $site->newQuery()->whereKey($site->getKey())->exists();
             }
 
             $site = $current;

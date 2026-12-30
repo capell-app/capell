@@ -48,6 +48,7 @@ return [
     'name' => '„:name“',
     'and_more' => '{1}:names und 1 weiterer Eintrag|[2,*]:names und :count weitere Einträge',
     'action_stopped' => '„:action“ wurde nicht abgeschlossen',
+    'not_opened' => '„:action“ ließ sich nicht öffnen',
     'not_saved' => 'Nicht gespeichert',
     'not_done' => 'Das hat nicht geklappt',
 

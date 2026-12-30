@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Filament\Resources\Sites\Tables;
 
 use Capell\Admin\Actions\Sites\BuildSiteDeletionImpactDescriptionAction;
+use Capell\Admin\Actions\Sites\DeleteSiteFromAdminAction;
 use Capell\Admin\Contracts\Extenders\SiteRecordActionExtender;
 use Capell\Admin\Enums\FilamentColorEnum;
 use Capell\Admin\Enums\ResourceEnum;
@@ -32,7 +33,6 @@ use Capell\Admin\Support\Media\RestoredPhotosMessage;
 use Capell\Admin\Support\Notifications\DeletedRecordsMessage;
 use Capell\Admin\Support\Notifications\SelectionOutcome;
 use Capell\Admin\Support\Permissions\CapellAbility;
-use Capell\Core\Actions\DeleteSiteAction;
 use Capell\Core\Actions\PreviewSiteDeletionImpactAction;
 use Capell\Core\Actions\RestoreSiteAction;
 use Capell\Core\Data\DeletionImpactData;
@@ -136,7 +136,7 @@ class SitesTable implements TableConfigurator
                     ReplicateSiteAction::make(),
                     DeleteAction::make()
                         ->modalDescription(fn (Site $record): string => static::deletionImpactDescription($record))
-                        ->using(fn (Site $record): bool => DeleteSiteAction::run($record))
+                        ->using(fn (Site $record): bool => DeleteSiteFromAdminAction::run($record))
                         ->successNotification(DeletedRecordsMessage::afterOne(...)),
                     ...collect(app()->tagged(SiteRecordActionExtender::TAG))
                         ->flatMap(fn (SiteRecordActionExtender $extender): array => $extender->actions())
@@ -190,7 +190,7 @@ class SitesTable implements TableConfigurator
      */
     protected static function deleteBulk(DeleteBulkAction $action, EloquentCollection|Collection|LazyCollection $records): void
     {
-        SelectionOutcome::of($action)->each($records, static fn (Site $site): bool => DeleteSiteAction::run($site));
+        SelectionOutcome::of($action)->each($records, static fn (Site $site): bool => DeleteSiteFromAdminAction::run($site));
     }
 
     /**

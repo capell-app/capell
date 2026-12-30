@@ -48,6 +48,7 @@ return [
     'name' => '“:name”',
     'and_more' => '{1}:names and 1 more|[2,*]:names and :count more',
     'action_stopped' => '“:action” did not finish',
+    'not_opened' => '“:action” could not be opened',
     'not_saved' => 'Not saved',
     'not_done' => 'That did not work',
 

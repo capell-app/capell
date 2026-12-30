@@ -19,6 +19,7 @@ use Capell\Core\Models\SiteDomain;
 use Capell\Core\Models\Translation;
 use Capell\Core\Support\Media\MediaRestoredWithOwner;
 use Capell\Tests\Fixtures\Models\User;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Validation\ValidationException;
 
@@ -170,6 +171,25 @@ it('brings back the logo and layout photos that went to the trash while the site
         ->and($removedBefore->refresh()->trashed())->toBeTrue()
         ->and($libraryFile->refresh()->trashed())->toBeTrue()
         ->and(resolve(MediaRestoredWithOwner::class)->take())->toBe(3);
+});
+
+it('counts no photos for a restore that is undone', function (): void {
+    $layout = Layout::factory()->createOne();
+    $photo = Media::factory()->model($layout)->create();
+    $layout->delete();
+    $photo->delete();
+
+    try {
+        DB::transaction(static function () use ($layout): void {
+            DB::transaction(static fn () => $layout->restore());
+
+            throw new RuntimeException('Undone');
+        });
+    } catch (RuntimeException) {
+    }
+
+    expect($photo->refresh()->trashed())->toBeTrue()
+        ->and(resolve(MediaRestoredWithOwner::class)->take())->toBe(0);
 });
 
 it('cleans site-owned records on force delete', function (): void {

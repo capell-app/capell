@@ -72,5 +72,7 @@ return [
     'force_delete_dependencies_info' => 'Andere Einträge verwenden ihn noch. Entfernen Sie diese, auch im Papierkorb, bevor Sie ihn endgültig löschen.',
     'site_force_delete_blocked' => 'Diese Website enthält noch Einträge.',
     'site_force_delete_blocked_info' => 'Löschen Sie zuerst ihre Seiten, Domains und Layouts endgültig, auch die im Papierkorb, und dann die Website.',
+    'default_site_not_deleted' => 'Das ist die Standard-Website: Sie antwortet bei jeder Adresse, die keine andere Website hat. Schalten Sie zuerst bei einer anderen Website „:field“ ein und löschen Sie dann diese.',
+    'deleted_ones_bring_back' => '{1}Den gelöschten Eintrag können Sie zurückholen.|[2,*]Die gelöschten Einträge können Sie zurückholen.',
     'deleted_bring_back' => '{1}Sie können den Eintrag zurückholen.|[2,*]Sie können die Einträge zurückholen.',
 ];

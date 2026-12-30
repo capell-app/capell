@@ -353,6 +353,8 @@ return [
     'page_restore_type_back' => '{1}The page type ":types" is back too.|[2,*]The page types ":types" are back too.',
     'page_restore_type_deleted' => 'Not restored: the page type is deleted',
     'page_restore_type_denied' => '{1}The page type ":types" was deleted too, and you may not bring it back. Ask somebody who manages page types to restore it, then restore the page.|[2,*]The page types ":types" were deleted too, and you may not bring them back. Ask somebody who manages page types to restore them, then restore the page.',
+    'default_site_not_deleted' => 'This is the default site: it answers for every address that no other site has. Turn on “:field” for another site first, then delete this one.',
+    'deleted_ones_bring_back' => '{1}You can bring back the one that was deleted.|[2,*]You can bring back the ones that were deleted.',
     'deleted_bring_back' => '{1}You can bring it back.|[2,*]You can bring them back.',
     'photos_restored_too' => '{1} 1 photo came back from the trash too.|[2,*] :count photos came back from the trash too.',
     'page_created' => '“:title” created',

@@ -24,3 +24,12 @@ it('finds a failure without a reason', function (string $source, bool $isSilent)
     'any error with its reason' => ['<?php try { a(); } catch (Throwable $e) { Notification::make()->title("Failed")->body(FailureReason::of($e)->toHtml())->send(); }', false],
     'a refusal that is expected' => ['<?php try { a(); } catch (OrderRefused $e) { Notification::make()->title($e->why())->send(); }', false],
 ]);
+
+it('finds a delete whose work does not answer', function (string $work, bool $reported): void {
+    $source = "<?php\nDeleteAction::make('delete')\n->label('Delete')\n->using({$work}),\nEditAction::make()->using(function (\$record): void {})";
+
+    expect(SilentFailures::inSource($source) !== [])->toBe($reported);
+})->with([
+    'nothing' => ['function (Rule $record): void { $record->delete(); }', true],
+    'true' => ['function (Rule $record): bool { $record->delete(); return true; }', false],
+]);

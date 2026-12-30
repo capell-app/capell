@@ -207,8 +207,11 @@ final class UserAccountActions
                 try {
                     $waitSeconds = SendAddressConfirmationLinkAction::run($record, $actor);
                 } catch (Throwable $throwable) {
-                    report($throwable);
-                    Notification::make()->title(__('capell-admin::address_confirmation.send.failed'))->danger()->send();
+                    Notification::make()
+                        ->title(__('capell-admin::address_confirmation.send.failed'))
+                        ->body(FailureReason::of($throwable)->toHtml())
+                        ->danger()
+                        ->send();
 
                     return;
                 }

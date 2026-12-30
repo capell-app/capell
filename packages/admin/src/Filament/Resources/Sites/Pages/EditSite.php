@@ -6,6 +6,7 @@ namespace Capell\Admin\Filament\Resources\Sites\Pages;
 
 use Capell\Admin\Actions\Cache\QueueStaticSiteGenerationAction;
 use Capell\Admin\Actions\Sites\BuildSiteDeletionImpactDescriptionAction;
+use Capell\Admin\Actions\Sites\DeleteSiteFromAdminAction;
 use Capell\Admin\Data\Configurators\ConfiguratorContextData;
 use Capell\Admin\Enums\ConfiguratorTypeEnum;
 use Capell\Admin\Enums\ResourceEnum;
@@ -28,7 +29,6 @@ use Capell\Admin\Support\AdminSurfaceLookup;
 use Capell\Admin\Support\Media\RestoredPhotosMessage;
 use Capell\Admin\Support\Notifications\DeletedRecordsMessage;
 use Capell\Admin\Support\Schemas\AdminSchemaExtensionPipeline;
-use Capell\Core\Actions\DeleteSiteAction;
 use Capell\Core\Actions\PreviewSiteDeletionImpactAction;
 use Capell\Core\Actions\RestoreSiteAction;
 use Capell\Core\Models\Site;
@@ -121,7 +121,7 @@ class EditSite extends EditRecord
                 ->modalDescription(fn (Site $record): string => BuildSiteDeletionImpactDescriptionAction::run(
                     PreviewSiteDeletionImpactAction::run($record),
                 ))
-                ->using(fn (Site $record): bool => DeleteSiteAction::run($record))
+                ->using(fn (Site $record): bool => DeleteSiteFromAdminAction::run($record))
                 ->successNotification(DeletedRecordsMessage::afterOne(...)),
             ForceDeleteAction::make(),
             ActionGroup::make([
