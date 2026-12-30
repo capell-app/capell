@@ -105,6 +105,10 @@ updates:
           - '*'
     labels:
       - 'dependencies'
+    ignore:
+      # A folder beside this checkout, which Dependabot cannot read. Not named
+      # here, it stops every npm update, the security updates too.
+      - dependency-name: '@capell-app/screenshot-tools'
   - package-ecosystem: 'npm'
     directory: '/packages/admin'
     schedule:
