@@ -289,6 +289,19 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
                         // An address can open one of them: ?part=seo-settings#page-sections.
                         ->id(self::SECTIONS_TABS_KEY)
                         ->persistTabInQueryString(self::SECTION_QUERY_KEY)
+                        // What stands above grows while it loads, so the place is held until the person does something.
+                        ->extraAttributes([
+                            'style' => 'scroll-margin-top: 5rem',
+                            'x-init' => <<<'JS'
+                                if (window.location.hash === '#' + $el.id) {
+                                    const held = new ResizeObserver(() => $el.scrollIntoView({ block: 'start' }))
+                                    const letGo = () => held.disconnect()
+                                    held.observe(document.body);
+                                    ['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach((name) => window.addEventListener(name, letGo, { once: true, passive: true }))
+                                    setTimeout(letGo, 5000)
+                                }
+                                JS,
+                        ])
                         ->columnSpanFull()
                         ->tabs($this->sectionTabs($schema, $tabs, $searchAndSharing)),
                 ])
