@@ -14,6 +14,7 @@ use Capell\Admin\Enums\PageTranslationSchemaHookEnum;
 use Capell\Admin\Filament\Components\Forms\CallToActionText;
 use Capell\Admin\Filament\Components\Forms\FixedWidthSidebar;
 use Capell\Admin\Filament\Components\Forms\ImageSourcePicker;
+use Capell\Admin\Filament\Components\Forms\KeepsUnshownValues;
 use Capell\Admin\Filament\Components\Forms\Page\ContentEditor;
 use Capell\Admin\Filament\Components\Forms\Page\CreatePageSchema;
 use Capell\Admin\Filament\Components\Forms\Page\LayoutSelect;
@@ -565,6 +566,8 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
                     // panel cleanly, so keep a slim inline publish-date field here.
                     PublishDatesGrid::getVisibleFromField(),
                 ]),
+            // Saving replaces the page's whole `meta`, and this form shows only a part of it.
+            KeepsUnshownValues::make(),
         ];
     }
 
