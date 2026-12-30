@@ -355,7 +355,10 @@ class InstallCommand extends Command implements InstallOrchestrationHost
     #[Override]
     public function prepareApplication(InstallInputData $inputData, ProgressReporter $reporter): void
     {
+        $stepsComeNext = ! $this->stepsFinished;
+
         if ($this->stepsFinished) {
+            $this->stage = InstallHelp::AFTER_LAST_STEP;
             $changes = resolve(InstallStepRunner::class)->close(InstallClosingWork::APPLICATION, $inputData, $reporter, [
                 'interactive' => $this->input->isInteractive(),
                 'useFreshDemoDefaults' => $this->shouldUseFreshDemoDefaults(),
@@ -390,6 +393,11 @@ class InstallCommand extends Command implements InstallOrchestrationHost
                 $this->recordManualInstallChange($message);
             },
         );
+
+        if ($stepsComeNext) {
+            // From here on the step that stops is noted by the run itself.
+            $this->stage = null;
+        }
     }
 
     #[Override]
@@ -1272,7 +1280,7 @@ class InstallCommand extends Command implements InstallOrchestrationHost
     private function offerHelp(): void
     {
         try {
-            $step = $this->stage ?? InstallRunState::stoppedStep()->key ?? InstallPlan::STEP_PREFLIGHT_CHECKS;
+            $step = $this->stage ?? InstallRunState::stoppedStep()->key ?? InstallHelp::BEFORE_FIRST_STEP;
             resolve(InstallCommandPresenter::class)->outputHelp(InstallHelp::for($step, $this->lastError), $this->getOutput());
         } catch (Throwable $throwable) {
             // What stopped the installation is on the screen already, and that is what counts.
@@ -1297,7 +1305,6 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         $this->orchestratedFrontendExpected = in_array('capell-app/frontend', [...$inputData->packages, ...$inputData->extraPackages], true);
 
         try {
-            $this->stage = null;
             $this->logInstallDebug('running install orchestration');
             OrchestrateInstallAction::run(
                 $inputData,

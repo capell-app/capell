@@ -8,9 +8,11 @@ use Capell\Core\Actions\Install\ClearCachesAction;
 use Capell\Core\Actions\Install\EnsureDatabaseExistsAction;
 use Capell\Core\Actions\Install\GenerateSitemapAction;
 use Capell\Core\Actions\Install\InstallFilamentPanelAction;
+use Capell\Core\Actions\Install\PrepareInstallApplicationAction;
 use Capell\Core\Actions\Install\ResolveInstallFirstPageStatusAction;
 use Capell\Core\Actions\Install\RunInstallAction;
 use Capell\Core\Data\Install\InstallRunResultData;
+use Capell\Core\Data\Install\InstallStoppedStepData;
 use Capell\Core\Data\InstallInputData;
 use Capell\Core\Data\PackageData;
 use Capell\Core\Enums\PackageRole;
@@ -3553,6 +3555,26 @@ it('offers help for an error that comes before the first step', function (): voi
         ->toContain(InstallHelp::BEFORE_FIRST_STEP)
         ->toContain('Error: SQLSTATE[HY000] [2002] Connection refused')
         ->toContain(InstallHelp::formUrl());
+});
+
+it('names the step that stopped now, not one an earlier run stopped at', function (): void {
+    setupInstallTest();
+    InstallRunState::recordStoppedStep(new InstallStoppedStepData(InstallPlan::STEP_GENERATE_SITEMAP, 'Generate sitemap', 'php artisan capell:install'));
+    createTestUser();
+    app()->bind(PrepareInstallApplicationAction::class, static fn (): object => new class
+    {
+        public function handle(): never
+        {
+            throw new RuntimeException('Permission denied');
+        }
+    });
+    bindFakeRunInstallAction();
+
+    [$exitCode, $output] = runInstallForHelp(['--packages' => 'test', '--url' => 'https://example.test', '--admin-email' => 'test@example.com', '--theme' => 'foundation', '--no-interaction' => true]);
+
+    expect($exitCode)->toBe(Command::FAILURE)
+        ->and($output)->toContain('Step: ' . InstallHelp::BEFORE_FIRST_STEP);
+    InstallRunState::clearStoppedStep();
 });
 
 it('offers help when it refuses the options it was given', function (array $options): void {
