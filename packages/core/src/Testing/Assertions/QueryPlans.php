@@ -7,6 +7,7 @@ namespace Capell\Core\Testing\Assertions;
 use Closure;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Database\MySqlConnection;
 use Illuminate\Database\SQLiteConnection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -245,7 +246,7 @@ final class QueryPlans
     /** Another database explains itself in other words, and every question would seem to have its index. */
     private static function refuseOtherDatabases(Connection $connection): void
     {
-        throw_unless(in_array($connection->getDriverName(), ['sqlite', 'mysql', 'mariadb'], true), LogicException::class, 'QueryPlans reads the plans of SQLite, MySQL and MariaDB only.');
+        throw_unless($connection instanceof SQLiteConnection || $connection instanceof MySqlConnection, LogicException::class, 'QueryPlans reads the plans of SQLite, MySQL and MariaDB only.');
     }
 
     private static function wholeInSqlite(string $detail): ?string

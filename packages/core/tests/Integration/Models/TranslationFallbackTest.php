@@ -375,11 +375,17 @@ it('rolls the fallback column back and forward again without inspecting the driv
     $table = TableName::resolve('languages');
     $migration = require dirname(__DIR__, 3) . '/database/migrations/2026_11_11_000002_add_fallback_language_id_to_languages_table.php';
 
+    // A rollback goes backwards: the index of a later migration goes before the column it stands on.
+    $indexes = require dirname(__DIR__, 3) . '/database/migrations/2026_12_30_000010_index_the_columns_core_looks_up.php';
+
     expect(Schema::hasColumn($table, 'fallback_language_id'))->toBeTrue();
 
+    $indexes->down();
     $migration->down();
     expect(Schema::hasColumn($table, 'fallback_language_id'))->toBeFalse();
 
     $migration->up();
-    expect(Schema::hasColumn($table, 'fallback_language_id'))->toBeTrue();
+    $indexes->up();
+    expect(Schema::hasColumn($table, 'fallback_language_id'))->toBeTrue()
+        ->and(Schema::hasIndex($table, ['fallback_language_id']))->toBeTrue();
 });

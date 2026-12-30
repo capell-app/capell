@@ -39,6 +39,7 @@ it('names only buttons that are there', function (): void {
         (string) __('capell-admin::button.preview'),
         (string) __('capell-admin::button.use_heading'),
         (string) __('capell-admin::button.use_new_title'),
+        (string) __('capell-admin::button.visual_editor'),
         (string) __('capell-admin::event-sourcing.version_history'),
         (string) __('capell-admin::event-sourcing.rollback_action'),
         // What the Title says once it has a formatted heading.
