@@ -106,12 +106,12 @@ A package's side-effect work (listeners, queued jobs, adapters) should run throu
 Place settings migrations in `database/settings` and make them idempotent:
 
 ```php
-if (! $this->migration-assistant->exists('example.enabled')) {
-    $this->migration-assistant->add('example.enabled', true);
+if (! $this->migrator->exists('example.enabled')) {
+    $this->migrator->add('example.enabled', true);
 }
 ```
 
-Register settings migrations from the package install command.
+Set `"database": { "settings": true }` in `capell.json`. Capell then publishes and runs them when the package is installed.
 
 ## Models
 

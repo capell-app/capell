@@ -28,17 +28,21 @@ Do not use render hooks to add authoring buttons, hidden model IDs, field paths,
 
 ## Assets
 
-Register package Tailwind sources or imports through Capell asset registries when package views contain classes that must be compiled.
+Register package Tailwind sources or imports when package views contain classes that must be compiled. Put `RegistersTailwindAssets` on the package's service provider: Capell asks each provider for them when it writes the stylesheet, and reads nothing that was registered elsewhere.
 
 Use `TailwindAssetsRegistry` for source files, imports, plugins, and theme colors. Use `FrontendResourceRegistry` groups or tagged `FrontendResourceContributor` implementations for runtime CSS, JavaScript, preload, and lazy asset delivery.
 
 ```php
+use Capell\Core\Contracts\RegistersTailwindAssets;
 use Capell\Core\Support\Tailwind\TailwindAssetsRegistry;
+use Illuminate\Support\ServiceProvider;
 
-public function boot(TailwindAssetsRegistry $assets): void
+final class ExampleFrontendServiceProvider extends ServiceProvider implements RegistersTailwindAssets
 {
-    $assets->registerSource(__DIR__ . '/../resources/views/**/*.blade.php', 'capell-example');
-    $assets->registerImport('@source "../../vendor/capell-app/example/resources/views/**/*.blade.php";', 'capell-example');
+    public function registerTailwindAssets(TailwindAssetsRegistry $registry): void
+    {
+        $registry->registerSource(__DIR__ . '/../resources/views/**/*.blade.php', 'capell-example');
+    }
 }
 ```
 
@@ -61,16 +65,33 @@ Use `FrontendResourceRegistry` for widget CSS and JavaScript that should only lo
 
 ```php
 use Capell\LayoutBuilder\Data\LayoutWidgets\LayoutWidgetDefinitionData;
+use Capell\Core\Data\Rendering\Assets\FrontendResourceData;
 use Capell\Core\Enums\PresentationLoadingStrategy;
+use Capell\Frontend\Data\Assets\FrontendResourceGroupData;
+use Capell\Frontend\Data\Assets\ViteResourceSourceData;
 use Capell\LayoutBuilder\Support\LayoutWidgets\LayoutWidgetRegistry;
 use Capell\Frontend\Support\Assets\FrontendResourceRegistry;
 
 public function boot(FrontendResourceRegistry $resources, LayoutWidgetRegistry $widgets): void
 {
-    $resources
-        ->group('example.carousel')
-        ->css('resources/css/carousel.css', buildPath: 'vendor/example')
-        ->js('resources/js/carousel.js', buildPath: 'vendor/example', loading: PresentationLoadingStrategy::Visible);
+    $resources->register(new FrontendResourceGroupData(
+        key: 'example.carousel',
+        label: 'Carousel',
+        package: 'vendor/example',
+        resources: [
+            FrontendResourceData::style(
+                handle: 'vendor/example:style',
+                package: 'vendor/example',
+                source: new ViteResourceSourceData('resources/css/carousel.css', 'vendor/example'),
+            ),
+            FrontendResourceData::classicScript(
+                handle: 'vendor/example:runtime',
+                package: 'vendor/example',
+                source: new ViteResourceSourceData('resources/js/carousel.js', 'vendor/example'),
+                loadingStrategy: PresentationLoadingStrategy::Visible,
+            ),
+        ],
+    ));
 
     $widgets->registerDefinition(LayoutWidgetDefinitionData::frontendBlade(
         key: 'carousel',
@@ -94,25 +115,7 @@ public function boot(FrontendResourceRegistry $resources, LayoutWidgetRegistry $
 }
 ```
 
-Packages that want admin diagnostics, labels, descriptions, and default group discovery should register the group metadata directly:
-
-```php
-$resources->register(
-    key: 'example.carousel',
-    label: 'Carousel',
-    assets: [
-        ['source' => 'resources/css/carousel.css'],
-        [
-            'source' => 'resources/js/carousel.js',
-            'loadingStrategy' => PresentationLoadingStrategy::Visible->value,
-            'defer' => true,
-        ],
-    ],
-    description: 'Carousel widget CSS and JavaScript.',
-    package: 'capell-app/example',
-    defaultBuildPath: 'vendor/example',
-);
-```
+The label shows in admin diagnostics and resource selectors.
 
 Theme metadata can still define `editor.resources` or legacy `resources`. Capell normalises those definitions through the same resolver used for package defaults. Resolution prefers theme metadata, then the loaded theme blueprint/type metadata, then registered package defaults.
 
@@ -139,7 +142,7 @@ Use these storage paths:
 | Layout Builder block instance     | layout block `meta.interactions`                          |
 | Layout Builder block type default | type `meta.interactions`                                  |
 
-Lazy widget targets render through `/_capell/widgets/{reference}`. Lazy Layout Builder fragments render through `/_capell/fragments/{reference}`. Both use encrypted opaque references and generic failures.
+Lazy widget targets render through `/_capell/layout-widgets/{reference}`. Lazy Layout Builder fragments render through `/_fragments/{reference}`. Both use encrypted opaque references and generic failures.
 
 Valid interaction behaviours are `modal`, `slide_over`, `inline_reveal`, and `replace_region`. Package JavaScript should not implement its own modal shell for normal widget interactions; register widget assets and let the frontend runtime fetch and mount the target.
 
@@ -205,7 +208,7 @@ resolve(FrontendRouteMiddlewareRegistry::class)->insertAfter(
 
 The default public page middleware order starts with reserved-path rejection, then a permanent redirect for doubled and trailing slashes, `web`, maintenance, workspace context, frontend resolution, and anonymous cacheability checks. Put package middleware as late as possible so it has the resolved context it needs without bypassing reserved-path and maintenance behaviour.
 
-Frontend registers `/_capell/widgets/{reference}` for lazy widget targets and reserves `_capell`. Layout Builder registers `/_capell/fragments/{reference}` for lazy public block fragments. Do not add plain-ID fragment routes such as `/fragments/page/12/block/hero`. Widget and fragment references must be encrypted and self-contained, and fragment/widget responses must use their own cache headers rather than the normal page HTML cache.
+Frontend registers `/_capell/layout-widgets/{reference}` for lazy widget targets and reserves `_capell`. Layout Builder registers `/_fragments/{reference}` for lazy public block fragments. Do not add plain-ID fragment routes such as `/fragments/page/12/block/hero`. Widget and fragment references must be encrypted and self-contained, and fragment/widget responses must use their own cache headers rather than the normal page HTML cache.
 
 ## Response Renderers
 
@@ -331,6 +334,8 @@ No profile keeps scripts, `style` elements or attributes, event handlers, framew
 A package that needs more markup extends a profile while it boots. The extension constructor refuses anything that could execute, load a resource, restyle the page or clobber page globals, so an extension can widen a profile but never bypass it. Only RichText and Embed can be extended, and Embed inherits every RichText extension; Strict and Comment carry content from many packages and from visitors, so no single package may widen them.
 
 ## Printing the Title of a Page
+
+_Not in Capell 1.0.100: it comes with the release after it._
 
 A page's title can carry a little formatting in the page's big heading. Where your theme or widget prints the title of a page in its `h1`, print it with `Capell\Core\Support\Content\PageHeading`:
 

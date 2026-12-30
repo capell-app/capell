@@ -18,7 +18,7 @@ The Admin Tool Registry is for adding custom dropdown items to the admin Tools m
 Contrast with **Filament resources** or **dashboard Filament widgets**, which have their own registration mechanisms and are discovery-friendly on their own.
 
 The header navigation tree is also separate from this registry. It is a
-stateful Livewire dropdown (`capell-admin::header.navigation-tree`) with its own
+stateful Livewire component (`capell-admin::header.navigation-tree`) with its own
 lazy loading, branch pagination, search, and permission checks. Do not implement
 tree-style tools as `AdminToolItem` entries.
 
@@ -108,25 +108,18 @@ namespace App\Admin\Tools;
 
 use Capell\Admin\Contracts\AdminTools\AdminToolItem;
 
-final class FlushCacheTool implements AdminToolItem
+final class ShopStatusTool implements AdminToolItem
 {
     public function render(): string
     {
         return <<<'HTML'
-            <button
+            <a
                 class="fi-dropdown-list-item fi-dropdown-list-item-color-gray flex w-full items-center gap-2 whitespace-nowrap rounded-md p-2 text-sm outline-none transition-colors duration-75 hover:bg-gray-50 focus:bg-gray-50 dark:hover:bg-white/5 dark:focus:bg-white/5"
-                type="button"
-                wire:click="flushApplicationCache"
+                href="/admin/shop-status"
             >
-                {{-- Icon SVG or Filament icon component --}}
-                <span>Flush Cache</span>
-            </button>
+                <span>Shop status</span>
+            </a>
         HTML;
-    }
-
-    private function flushApplicationCache(): void
-    {
-        // Logic here (called via Livewire if you add a public method)
     }
 }
 ```
@@ -140,7 +133,7 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
-use App\Admin\Tools\FlushCacheTool;
+use App\Admin\Tools\ShopStatusTool;
 use Capell\Admin\Contracts\AdminTools\AdminToolItem;
 use Illuminate\Support\ServiceProvider;
 
@@ -150,7 +143,7 @@ final class AppServiceProvider extends ServiceProvider
     {
         // Tag the tool during registration, before admin boot
         $this->app->tag(
-            [FlushCacheTool::class],
+            [ShopStatusTool::class],
             AdminToolItem::TAG
         );
     }
@@ -166,7 +159,7 @@ When the admin panel loads, your tool will appear in the dropdown between the bu
 - **Register in `register()`, not `boot()`:** The admin panel boots early and resolves tagged services during its own setup. Tagging in `register()` ensures the tool is available when the container builds. If you tag in `boot()`, the tool may be missed.
 - **Render must return a string:** The Blade template uses `{!! $tool->render() !!}`, so `render()` must return a complete HTML string. Fragments are fine as long as they're valid in a dropdown context.
 - **Styling:** To match Capell's admin UI, use the `fi-dropdown-list-item` classes shown in the example. See `admin-tools.blade.php` for the exact class structure.
-- **Interactivity:** For Livewire actions (e.g., `wire:click`), route them through the `AdminTools` Livewire component. Custom tools cannot directly define their own Livewire methods — they must delegate to the parent component or use plain JavaScript.
+- **Interactivity:** For Livewire actions (e.g., `wire:click`), a tool can only call the public methods of the `AdminTools` component, not its own. For anything else, link to a page of your own, as the example does, or print a Livewire component of your own from `render()`.
 
 ## Related guides
 

@@ -25,7 +25,7 @@ public function boot(LayoutWidgetRegistry $widgets): void
 
 `component` is the server component name sent to the Inertia client payload. It should match a component registered by the active Vue or React package. Treat it as a public client contract: use stable names such as `Capell/Widgets/BookingCard`, not PHP class names, vendor package slugs, database identifiers, or admin-only labels.
 
-Core Frontend registers these default Inertia widgets:
+Layout Builder registers these default Inertia widgets:
 
 | Widget key | Component                |
 | ---------- | ------------------------ |
@@ -67,7 +67,7 @@ Use the loading surface that matches the work being deferred:
 
 For Inertia page components, prefer optional props when the data is expensive and tied to a client selection. The Bookings request flow uses optional slot props so the shell can load first and request `slots` through a partial reload.
 
-Capell lazy widget targets still render through `/_capell/widgets/{reference}` with encrypted references. Keep using that endpoint for modal, slide-over, inline reveal, and replace-region targets that should only exist after visitor interaction.
+Capell lazy widget targets still render through `/_capell/layout-widgets/{reference}` with encrypted references. Keep using that endpoint for modal, slide-over, inline reveal, and replace-region targets that should only exist after visitor interaction.
 
 ## Public Output Rules
 

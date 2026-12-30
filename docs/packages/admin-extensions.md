@@ -21,7 +21,7 @@ $registrar->zone(new AdminZoneContributionData(
     key: 'acme.pages.reference-column',
     resolver: static fn (): array => [TextColumn::make('reference')],
     position: ExtensionPosition::after('capell-admin.pages.list.table.columns'),
-    permission: 'view_any_page',
+    permission: 'ViewAny:Page',
     owner: 'acme/example',
     source: AcmeAdminBridge::class,
 ));
@@ -78,11 +78,12 @@ locations remain outside this vocabulary rather than being silently implied.
 Use an admin bridge when a package contributes more than one admin concern. The bridge keeps package wiring in one class and lets Capell boot the package's admin surface once.
 
 ```php
-use Capell\Admin\Contracts\Bridges\AdminBridge;
 use Capell\Admin\Data\Bridges\AdminBridgeContextData;
+use Capell\Admin\Enums\DashboardEnum;
+use Capell\Admin\Support\Bridges\AbstractAdminBridge;
 use Capell\Admin\Support\Bridges\AdminBridgeRegistrar;
 
-final class ExampleAdminBridge implements AdminBridge
+final class ExampleAdminBridge extends AbstractAdminBridge
 {
     public function register(AdminBridgeRegistrar $registrar, AdminBridgeContextData $context): void
     {

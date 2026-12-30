@@ -14,7 +14,7 @@ Declare installer-visible metadata in `capell.json`:
 - `visibility: support` for support packages that should not appear as standalone catalogue choices.
 - `product.group` and `product.tier` so installer grouping matches Marketplace and docs.
 
-There is no `install` root key. `manifest-version: 3` validates against a strict allow-list, and an unrecognised root field throws `InvalidManifestException` — "Capell manifest has invalid field install: is not part of manifest v3" — so the whole package fails to load.
+The `install` root key does not hold install-time values: it takes only `tips` and `legacyTables`, as the [manifest reference](manifest-reference.md) describes. `manifest-version: 3` validates against a strict allow-list, and an unrecognised field throws `InvalidManifestException`, so the whole package fails to load.
 
 Install-time values are declared alongside the legacy command that consumes them, as `commands.installParams`, `commands.setupParams`, `commands.afterInstallParams`, or `commands.demoParams` — each a string list.
 

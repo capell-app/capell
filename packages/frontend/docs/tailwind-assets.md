@@ -28,13 +28,10 @@ Configure defaults under `packages/frontend/config/capell-frontend.php`:
 return [
     'tailwind' => [
         'imports' => [
-            // e.g. tailwind base imports
-            'tailwindcss/base',
-            'tailwindcss/components',
+            // The generated file already starts with @import "tailwindcss"; add your own CSS files here.
         ],
         'plugins' => [
-            // e.g. '@tailwindcss/form-builder'
-            '@tailwindcss/form-builder',
+            // e.g. '@tailwindcss/forms', after npm install -D @tailwindcss/forms
         ],
         'sources' => [
             // Globs relative to the Frontend package
@@ -158,10 +155,6 @@ Import the generated file from your main Tailwind input (e.g., `resources/css/ap
 
 ```css
 @import './capell/frontend.css';
-
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
 ```
 
 ## CLI Usage
