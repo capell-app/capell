@@ -121,3 +121,11 @@ it('does not take a page offline that visitors can open', function (): void {
 
     expect(visitorAt($draft, $draft->site->language, '/pier'))->toBe('Draft words');
 });
+
+it('says that a hidden page goes live before it is restored', function (): void {
+    $this->page->refresh()->update(['visible_from' => now()->addYears(100)]);
+
+    Livewire::test(EventSourcedHistoryRelationManager::class, ['ownerRecord' => $this->page->fresh(), 'pageClass' => EditPage::class])
+        ->mountAction(TestAction::make('rollback')->table($this->version))
+        ->assertMountedActionModalSee(__('capell::message.version_goes_live'));
+});

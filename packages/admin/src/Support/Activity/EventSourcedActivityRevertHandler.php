@@ -12,6 +12,7 @@ use Capell\Admin\Support\Pages\RecordSaves;
 use Capell\Core\EventSourcing\Contracts\EventSourced;
 use Capell\Core\EventSourcing\Exceptions\RollbackBlocked;
 use Capell\Core\EventSourcing\Rollback\Actions\ApplyRollbackAction;
+use Capell\Core\EventSourcing\Rollback\Actions\BuildRollbackPreviewAction;
 use Capell\Core\EventSourcing\Rollback\RollbackService;
 use Capell\Core\EventSourcing\Support\EventSourcedRegistry;
 use Capell\Core\Models\PageRevision;
@@ -89,6 +90,18 @@ final class EventSourcedActivityRevertHandler implements ActivityRevertHandler
             return ActivityRevertResultData::failed('capell-admin::event-sourcing.revert_no_revision');
         }
 
+        // Whoever reverts a move or a publishing asks for the address or the dates from before it.
+        $choices = [
+            'restoreAddress' => array_intersect(['parent_id', 'order', 'site_id'], $selection->selectedPaths) !== [],
+            'restoreDates' => array_intersect(['visible_from', 'visible_until'], $selection->selectedPaths) !== [],
+        ];
+        // Said plainly rather than reported as done: nothing would change, or the old parent page is gone.
+        $preview = BuildRollbackPreviewAction::run($model, $version, ...$choices);
+
+        if (($selection->selectedPaths !== [] && ! $preview->hasChanges()) || ($choices['restoreAddress'] && in_array('version_place_stays', array_column($preview->warnings(), 'code'), true))) {
+            return ActivityRevertResultData::failed('capell-admin::event-sourcing.revert_not_done');
+        }
+
         $state = resolve(RollbackService::class)->targetStateAt($model->aggregateUuid(), $version);
 
         if (! resolve(ProposedActivityRevertAccess::class)->allows($model, $state['attributes'] ?? [], $state)) {
@@ -96,7 +109,7 @@ final class EventSourcedActivityRevertHandler implements ActivityRevertHandler
         }
 
         try {
-            ApplyRollbackAction::run($model, $version);
+            ApplyRollbackAction::run($model, $version, ...$choices);
         } catch (RollbackBlocked $rollbackBlocked) {
             // Nobody is asked here, so a version that someone has to see first is left to History.
             return ActivityRevertResultData::failed(array_column($rollbackBlocked->issues, 'code') === ['partial_version']
@@ -136,15 +149,16 @@ final class EventSourcedActivityRevertHandler implements ActivityRevertHandler
 
     private function resolveVersion(Model&EventSourced $model, int|string $activityId): ?int
     {
+        $versions = $this->versionsOf($model)->reorder('version', 'desc')->limit(2)->get(['version', 'occurred_at']);
+        $last = $versions->first();
         $occurredAt = $this->occurredAt($activityId);
-        $query = $this->versionsOf($model);
 
-        if ($occurredAt instanceof CarbonInterface) {
-            $query->where('occurred_at', '<=', $occurredAt);
-        }
+        // The last version is the one the entry's own save wrote, unless it is older than the entry. The one before it
+        // holds the page as it was.
+        $before = $occurredAt instanceof CarbonInterface && $last?->occurred_at?->greaterThanOrEqualTo($occurredAt->copy()->startOfSecond())
+            ? $versions->get(1)
+            : $last;
 
-        $version = $query->max('version');
-
-        return $version === null ? null : (int) $version;
+        return $before === null ? null : (int) $before->version;
     }
 }

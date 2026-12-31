@@ -6,6 +6,7 @@ namespace Capell\Core\EventSourcing\Rollback;
 
 use Capell\Core\Actions\SetupPageUrlsAction;
 use Capell\Core\Actions\UpdatePageUrlAction;
+use Capell\Core\Contracts\Pageable;
 use Capell\Core\Contracts\Publishing\SchedulesPublication;
 use Capell\Core\Events\FrontendSurrogateKeysInvalidated;
 use Capell\Core\Events\PageUrlsRewritten;
@@ -56,8 +57,9 @@ final class RollbackService
         int $toVersion,
         bool $restoreAddress = false,
         bool $removeAddedLanguages = false,
+        bool $restoreDates = false,
     ): RollbackPreviewData {
-        return PageReviewGuard::runInRecordContext($model, function () use ($model, $toVersion, $restoreAddress, $removeAddedLanguages): RollbackPreviewData {
+        return PageReviewGuard::runInRecordContext($model, function () use ($model, $toVersion, $restoreAddress, $removeAddedLanguages, $restoreDates): RollbackPreviewData {
             $recorded = $this->recordedStateAt($model->aggregateUuid(), $toVersion);
             $currentState = $model->eventSourcedSerializer()->capture($model);
             $restorable = RestorableState::of(
@@ -67,6 +69,7 @@ final class RollbackService
                 ownWorkspace: (int) ($model->getAttributes()['workspace_id'] ?? 0),
                 restoreAddress: $restoreAddress,
                 removeAddedLanguages: $removeAddedLanguages,
+                restoreDates: $restoreDates,
             );
             $state = $this->withValuesOfKeptLanguages($model, $restorable->state, $currentState, $removeAddedLanguages ? [] : $restorable->addedLanguageIds);
             $serializer = $model->eventSourcedSerializer();
@@ -102,6 +105,7 @@ final class RollbackService
      *                               words that nobody has reviewed.
      * @param  bool  $restoreAddress  also bring back the old web address, with a redirect from the one of now
      * @param  bool  $removeAddedLanguages  also remove the languages added since the version
+     * @param  bool  $restoreDates  also take the page offline when the dates of the version do, as undoing its publishing asks
      */
     public function apply(
         Model&EventSourced $model,
@@ -109,8 +113,9 @@ final class RollbackService
         bool $acceptPartial = false,
         bool $restoreAddress = false,
         bool $removeAddedLanguages = false,
+        bool $restoreDates = false,
     ): RollbackPreviewData {
-        $preview = PageReviewGuard::runInRecordContext($model, fn (): RollbackPreviewData => $this->restore($model, $toVersion, $acceptPartial, $restoreAddress, $removeAddedLanguages));
+        $preview = PageReviewGuard::runInRecordContext($model, fn (): RollbackPreviewData => $this->restore($model, $toVersion, $acceptPartial, $restoreAddress, $removeAddedLanguages, $restoreDates));
 
         // The restore ran with model events off, so what visitors were served is cleared here.
         if ($model instanceof SchedulesPublication) {
@@ -251,8 +256,9 @@ final class RollbackService
         bool $acceptPartial,
         bool $restoreAddress,
         bool $removeAddedLanguages,
+        bool $restoreDates,
     ): RollbackPreviewData {
-        $preview = $this->buildPreview($model, $toVersion, $restoreAddress, $removeAddedLanguages);
+        $preview = $this->buildPreview($model, $toVersion, $restoreAddress, $removeAddedLanguages, $restoreDates);
 
         if ($preview->isBlocked()) {
             throw new RollbackBlocked($preview->blockingIssues());
@@ -293,11 +299,11 @@ final class RollbackService
                 }
 
                 $moves = $restoreAddress ? $preview->oldAddresses : [];
-                $isMoved = $restoreAddress && $model instanceof Page && $this->isMoved($serializer->capture($model), $preview->targetState);
+                $isMoved = $restoreAddress && $model instanceof Pageable && $this->isMoved($serializer->capture($model), $preview->targetState);
 
                 $serializer->restore($model, $this->atCurrentAddresses($preview->targetState, $moves));
 
-                if ($model instanceof Page) {
+                if ($model instanceof Pageable) {
                     $this->settleAddresses($model, $moves, $isMoved);
                 }
 
@@ -389,11 +395,12 @@ final class RollbackService
 
     /**
      * Gives every language an address, moves the main one where the old one was asked for, and forwards visitors from
-     * the address they had.
+     * the address they had. Every record with a web address, such as an article of a package, goes this way.
      *
+     * @param  Pageable<Model>&Model  $page
      * @param  array<int, array{old: string, new: string}>  $moves
      */
-    private function settleAddresses(Page $page, array $moves, bool $isMoved): void
+    private function settleAddresses(Pageable&Model $page, array $moves, bool $isMoved): void
     {
         $page->refresh()->load(['translations.language', 'pageUrls', 'site']);
 

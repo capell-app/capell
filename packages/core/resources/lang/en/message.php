@@ -117,6 +117,7 @@ return [
     'version_without_words' => 'No words were saved with this version. The words, web addresses, parent page and publication dates stay as they are now.',
     'version_without_addresses' => 'No web addresses were saved with this version, so the ones there are now stay.',
     'version_dates_stay' => 'This version would take the page offline, so the publication dates stay as they are now.',
+    'version_goes_live' => 'Visitors cannot open this page now. Restoring this version puts it live straight away.',
     'version_property_values_stay' => 'The property values stay as they are now, because some of them belong to one language and cannot be brought back with this version.',
     'version_property_values_gone' => 'The property values stay as they are now, because some of them name a property, term, page or picture that has been deleted for good.',
     'version_layout_stays' => 'The layout of this version is in the bin or deleted, so the page keeps the layout it has now. To get it back too, restore the layout first.',

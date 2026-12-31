@@ -27,7 +27,7 @@ return [
     'restore_help_back' => 'Dabei wird der Inhalt der Fassung :version als neue Fassung gespeichert. Nichts wird gelöscht: Ihr aktueller Inhalt bleibt im Verlauf, sodass Sie jederzeit zu ihm zurückkehren können.',
     'restore_help_forward' => 'Dabei wird der Inhalt der Fassung :version erneut als neue Fassung übernommen. Nichts wird gelöscht, Sie können also jederzeit wieder zurückgehen.',
     'restore_old_address' => 'Auch die alte Adresse zurückholen: :address',
-    'restore_old_address_help' => 'Wer die heutige Adresse aufruft, wird dann zur alten weitergeleitet. Ohne Häkchen bleibt die Adresse, wie sie ist.',
+    'restore_old_address_help' => 'Wer die heutige Adresse aufruft, wird dann zur alten weitergeleitet. Untergeordnete Seiten ziehen mit um. Ohne Häkchen bleibt die Adresse, wie sie ist.',
     'restore_remove_languages' => 'Auch die seither hinzugefügten Sprachen entfernen: :languages',
     'restore_remove_languages_help' => 'Ihre Texte und Webadressen werden entfernt. Ohne Häkchen bleiben sie erhalten.',
     'changed_by' => 'Geändert von',
@@ -77,6 +77,7 @@ return [
     'preview_intro' => 'Fassung :version wurde am :date von :actor gespeichert.',
     'revert_subject_missing' => 'Die wiederherzustellende Seite wurde nicht gefunden.',
     'workflow_status' => 'Entwurf im Arbeitsbereich',
+    'revert_not_done' => 'Nichts wurde rückgängig gemacht: Die Seite würde sich nicht ändern, oder die frühere übergeordnete Seite liegt im Papierkorb oder ist gelöscht. Öffnen Sie den Verlauf der Seite, um zu sehen, was eine frühere Fassung zurückholt.',
     'revert_changed_since' => 'Die Seite wurde nach diesem Eintrag noch einmal gespeichert, und das ginge beim Zurücksetzen ebenfalls verloren. Öffnen Sie den Verlauf der Seite. Dort sehen Sie, was eine frühere Fassung zurückbringt, und können sie wiederherstellen.',
     'revert_no_revision' => 'Für diese Seite gibt es noch keine gespeicherte Fassung.',
 ];

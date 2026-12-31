@@ -125,7 +125,7 @@ A restore brings back the words, pictures and settings of a version. It keeps wh
 - **Languages added since the version**, with their words, addresses and property values. `removeAddedLanguages: true`, the box **Also remove the languages added since**, removes them.
 - **The publication dates**, when those of the version would take a page offline that visitors can open now. The preview says so.
 
-The preview names what these boxes would do in `oldAddresses` and `addedLanguageIds`. Reverting from the activity log keeps both.
+The preview names what these boxes would do in `oldAddresses` and `addedLanguageIds`. Reverting an entry of the activity log keeps both, but brings back the address when the entry is a move and the dates (`restoreDates: true`) when it is a change of dates. A version that puts a hidden page live says so first.
 
 A version without words does not say that the page had none, and a version of a staged copy does not say where the live page belongs. `RestorableState` takes such things out of the target state, so the page keeps its own, and adds a warning to the preview. The History drawer shows it before the restore.
 

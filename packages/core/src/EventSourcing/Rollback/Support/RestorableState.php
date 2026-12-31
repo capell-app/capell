@@ -57,6 +57,7 @@ final readonly class RestorableState
      * @param  int  $ownWorkspace  the workspace of the record: 0 for the page itself
      * @param  bool  $restoreAddress  also bring back the address of the version
      * @param  bool  $removeAddedLanguages  also remove the languages added since the version
+     * @param  bool  $restoreDates  also take the record offline when the dates of the version do
      */
     public static function of(
         array $recorded,
@@ -65,6 +66,7 @@ final readonly class RestorableState
         int $ownWorkspace,
         bool $restoreAddress = false,
         bool $removeAddedLanguages = false,
+        bool $restoreDates = false,
     ): self {
         $hasWords = ! self::lacks($recorded, $current, 'translations');
         // Versions did not always say whose they are. Most of those are of the page itself, so they count as such.
@@ -124,9 +126,11 @@ final readonly class RestorableState
         $ownAttributes = (array) ($current['attributes'] ?? []);
         $attributes = (array) ($state['attributes'] ?? []);
 
-        if (! $isPartial && self::isVisible($ownAttributes) && ! self::isVisible($attributes)) {
+        if (! $isPartial && ! $restoreDates && self::isVisible($ownAttributes) && ! self::isVisible($attributes)) {
             $state['attributes'] = [...$attributes, ...Arr::only($ownAttributes, ['visible_from', 'visible_until'])];
             $notes[] = RollbackIssueData::warning('version_dates_stay', (string) __('capell::message.version_dates_stay'), 'attributes.visible_from');
+        } elseif (! $isPartial && ! self::isVisible($ownAttributes) && self::isVisible($attributes)) {
+            $notes[] = RollbackIssueData::warning('version_goes_live', (string) __('capell::message.version_goes_live'), 'attributes.visible_from');
         }
 
         // A partial version keeps the address and every language of the record already, and so does one without words.

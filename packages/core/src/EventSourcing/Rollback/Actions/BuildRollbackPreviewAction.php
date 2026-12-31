@@ -30,7 +30,8 @@ final class BuildRollbackPreviewAction
         int $toVersion,
         bool $restoreAddress = false,
         bool $removeAddedLanguages = false,
+        bool $restoreDates = false,
     ): RollbackPreviewData {
-        return $this->rollbackService->buildPreview($model, $toVersion, $restoreAddress, $removeAddedLanguages);
+        return $this->rollbackService->buildPreview($model, $toVersion, $restoreAddress, $removeAddedLanguages, $restoreDates);
     }
 }

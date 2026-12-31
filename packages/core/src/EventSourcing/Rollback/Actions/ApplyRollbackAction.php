@@ -20,6 +20,7 @@ use Lorisleiva\Actions\Concerns\AsObject;
  *
  * The web address and languages added since the version stay, unless `restoreAddress` or `removeAddedLanguages` say
  * that the person asked for the old ones. An old address that comes back is followed by a redirect from the one before.
+ * A page that visitors can open stays online unless `restoreDates` says that the person asked to take it offline.
  */
 final class ApplyRollbackAction
 {
@@ -36,7 +37,8 @@ final class ApplyRollbackAction
         bool $acceptPartial = false,
         bool $restoreAddress = false,
         bool $removeAddedLanguages = false,
+        bool $restoreDates = false,
     ): RollbackPreviewData {
-        return $this->rollbackService->apply($model, $toVersion, $acceptPartial, $restoreAddress, $removeAddedLanguages);
+        return $this->rollbackService->apply($model, $toVersion, $acceptPartial, $restoreAddress, $removeAddedLanguages, $restoreDates);
     }
 }
