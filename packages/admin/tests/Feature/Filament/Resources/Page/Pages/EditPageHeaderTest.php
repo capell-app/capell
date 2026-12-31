@@ -702,7 +702,7 @@ it('never repeats in the menu what the screen shows already', function (string $
     $menu->remove();
     $onScreen = array_map($words, iterator_to_array($html->querySelectorAll('button, a'), false));
 
-    expect($inMenu)->toContain('Replicate')
+    expect($inMenu)->toContain('Copy')
         ->and($onScreen)->toContain('History')
         ->and(array_values(array_intersect($inMenu, $onScreen)))->toBe([]);
 })->with(['draft', 'published']);

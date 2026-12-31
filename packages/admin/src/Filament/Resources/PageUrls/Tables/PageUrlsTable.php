@@ -124,6 +124,9 @@ class PageUrlsTable implements TableConfigurator
                             return $resourceClass::getUrl('edit', ['record' => $record->pageable]);
                         }),
                     ReplicateAction::make()
+                        ->label(__('capell-admin::button.copy'))
+                        ->modalHeading(__('capell-admin::button.copy'))
+                        ->modalSubmitActionLabel(__('capell-admin::button.copy'))
                         ->record(null)
                         ->schema(fn (Schema $schema): Schema => PageUrlForm::configure($schema))
                         ->fillForm(

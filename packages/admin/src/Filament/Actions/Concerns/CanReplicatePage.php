@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Filament\Actions\Concerns;
 
 use Capell\Admin\Actions\ReplicatePageAction;
+use Capell\Admin\Contracts\Extenders\PageCopyFormExtender;
 use Capell\Admin\Data\Configurators\ConfiguratorContextData;
 use Capell\Admin\Enums\ConfiguratorTypeEnum;
 use Capell\Admin\Enums\ResourceEnum;
@@ -24,7 +25,10 @@ use Capell\Core\Models\Translation;
 use Capell\Core\Support\Publishing\PageReviewGuard;
 use Closure;
 use DateTimeInterface;
+use Filament\Actions\Contracts\HasActions;
 use Filament\Forms\Components\RichEditor;
+use Filament\Schemas\Components\Component;
+use Filament\Schemas\Contracts\HasSchemas;
 use Filament\Schemas\Schema;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
@@ -51,7 +55,16 @@ trait CanReplicatePage
             }
 
             try {
-                $action->replica = ReplicatePageAction::run($record, $data);
+                // One transaction for the copy and what extenders add to it, so a failure leaves nothing.
+                $action->replica = $record->getConnection()->transaction(function () use ($record, $data): Page {
+                    $copy = ReplicatePageAction::run($record, $data);
+
+                    foreach ($this->pageCopyExtenders() as $extender) {
+                        $extender->copied($record, $copy, $data);
+                    }
+
+                    return $copy;
+                });
             } catch (PageUrlCollisionException $pageUrlCollisionException) {
                 foreach ($data['translations'] as $key => $translation) {
                     if ((int) $translation['language_id'] !== $pageUrlCollisionException->languageId) {
@@ -135,10 +148,54 @@ trait CanReplicatePage
             DefaultPageConfigurator::getKey(),
         );
 
-        return $configurator::configure(
+        $schema = $configurator::configure(
             $schema->operation('replicate'),
             new ConfiguratorContextData(target: ConfiguratorTypeEnum::Page, operation: 'replicate'),
         );
+
+        $added = [];
+        foreach ($this->pageCopyExtenders() as $extender) {
+            array_push($added, ...$extender->fields($record));
+        }
+
+        return $added === [] ? $schema : $schema->components([...$added, ...$schema->getComponents(withHidden: true)]);
+    }
+
+    /** The window is filled from the page, so an extender's own fields still need their defaults. */
+    protected function replicatePageAfterFormFilled(Page $record): void
+    {
+        $livewire = $this->getLivewire();
+        $name = $livewire instanceof HasActions ? $livewire->getMountedActionSchemaName() : null;
+        $schema = $name !== null && $livewire instanceof HasSchemas ? $livewire->getSchema($name) : null;
+
+        if (! $schema instanceof Schema) {
+            return;
+        }
+
+        $added = 0;
+        foreach ($this->pageCopyExtenders() as $extender) {
+            $added += count($extender->fields($record));
+        }
+
+        foreach (array_slice($schema->getComponents(withActions: false, withHidden: true), 0, $added) as $component) {
+            if ($component instanceof Component) {
+                $defaults = [];
+                $component->hydrateState($defaults, shouldApplyStateCasts: false);
+            }
+        }
+    }
+
+    /** @return list<PageCopyFormExtender> */
+    private function pageCopyExtenders(): array
+    {
+        $extenders = [];
+        foreach (app()->tagged(PageCopyFormExtender::TAG) as $extender) {
+            if ($extender instanceof PageCopyFormExtender) {
+                $extenders[] = $extender;
+            }
+        }
+
+        return $extenders;
     }
 
     /**

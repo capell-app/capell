@@ -238,7 +238,7 @@ return [
     'redirect_source_must_start_with_slash' => 'Die Weiterleitungsquelle muss mit einem Schrägstrich beginnen.',
     'remove_container_confirmation' => 'Diesen Container und seine Widgets aus dem Layout entfernen?',
     'remove_widget_confirmation' => 'Dieses Widget aus dem Layout entfernen?',
-    'replicate_success' => 'Replikation abgeschlossen.',
+    'replicate_success' => 'Kopie erstellt.',
     'replicate_success_draft' => 'Kopie als Entwurf gespeichert. Die Veröffentlichung muss geprüft werden. Bitten Sie daher jemanden, der Seiten veröffentlichen darf.',
     'replicate_success_draft_unpublished' => 'Kopie als Entwurf gespeichert. Besucher sehen sie erst, wenn Sie sie veröffentlichen.',
     'required_translation_languages_missing' => 'Folgende erforderliche Sprachen fehlen: :languages.',

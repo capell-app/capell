@@ -12,6 +12,9 @@ use Capell\Core\Models\Translation;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Capell\Core\Support\Publishing\PageReviewGuard;
 use Capell\Core\Support\Slug\SlugGenerator;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Str;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 use RuntimeException;
@@ -42,7 +45,9 @@ class ReplicatePageAction
             $model = $page->fresh();
             throw_if($model === null, RuntimeException::class, 'Page could not be refreshed for replication.');
 
-            $model->fill($data);
+            // A form can carry more than the page: an extender's own choices stay out of the model.
+            $model->fill(Arr::only($data, $model->getFillable()));
+            $this->refuseSitesOutOfReach($model);
 
             // A copy of a live page would be live too, and nobody has read it yet, so it starts as a draft.
             // $model is an unsaved working copy, so the page itself is unchanged. A copy made inside an
@@ -87,22 +92,55 @@ class ReplicatePageAction
         $page->loadMissing('translations.language');
         $translations = [];
 
+        $name = $this->getPageName($page);
+        $number = (int) Str::of($name)->afterLast('(')->before(')')->toString();
+
         foreach ($page->translations->sortBy(fn (Translation $translation): int => $translation->language->default ? 0 : 1) as $translation) {
             $data = $translation->only($translation->getFillable());
-            $name = trim($translation->slug ?? $translation->title ?? $page->name, '/') . ' copy';
-            $slug = SlugGenerator::slug($name);
+            $base = $this->slugBase($page, $translation);
             $parentUrl = rtrim($page->getParentUrl($translation->language), '/');
 
-            while ($this->slugExists($page, $translation, $slug, $parentUrl . '/' . $slug)) {
-                $name = IncrementNameAction::run($name);
-                $slug = SlugGenerator::slug($name);
-            }
+            // The address carries the number of the name, unless somebody has that address already.
+            for ($next = $number; $this->slugExists($page, $translation, $base . '-' . $next, $parentUrl . '/' . $base . '-' . $next); $next++);
 
-            $data['meta'] = array_replace($translation->meta ?? [], ['slug' => $slug]);
+            $data['meta'] = array_replace($translation->meta ?? [], ['slug' => $base . '-' . $next]);
             $translations['record-' . $translation->id] = $data;
         }
 
-        return ['name' => $this->getPageName($page), 'translations' => $translations];
+        return ['name' => $name, 'translations' => $translations];
+    }
+
+    /** Whoever copies may only put the copy on a site, and under a page, of a site they may edit. */
+    private function refuseSitesOutOfReach(Page $copy): void
+    {
+        $actor = auth()->user();
+
+        if ($actor === null) {
+            return;
+        }
+
+        $sites = SiteAccess::forActor($actor);
+        $parent = $copy->parent_id === null ? null : Page::query()->find($copy->parent_id);
+
+        throw_unless(
+            $sites->canSiteId((int) $copy->site_id) && (! $parent instanceof Page || $sites->canSiteId((int) $parent->site_id)),
+            AuthorizationException::class,
+        );
+    }
+
+    /** The original's address, without the number it got when it was a copy itself. */
+    private function slugBase(Page $page, Translation $translation): string
+    {
+        $slug = trim($translation->slug ?? '', '/');
+
+        // The home page has no words in its address.
+        if ($slug === '') {
+            return SlugGenerator::slug($translation->title ?? $page->name);
+        }
+
+        return preg_match('/ \((\d+)\)$/', $page->name, $matches) === 1
+            ? Str::chopEnd($slug, '-' . $matches[1])
+            : $slug;
     }
 
     private function slugExists(Page $page, Translation $translation, string $slug, string $url): bool

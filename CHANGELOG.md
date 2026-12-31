@@ -7,6 +7,9 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- The button is now **Copy** (**Kopieren**), not Replicate. A copied page is numbered, such as “Prices (2)”, and so is its address. A number that belongs to the name, as in “Room 101”, is kept.
+- On new sites, everyone who may create pages may copy them. Sites that are already set up keep their roles as they are.
+- A page can only be copied onto a site you may edit.
 - **Revert** of an **Unpublish** in the activity log makes the page visible again, and says so before you confirm. Before, nothing happened. The restore window no longer says **Not published** of a page that the restore puts live, the version buttons stand in front of each row, somebody who may not restore is told whom to ask, and a page a restore puts live is no longer answered as not found for a short while afterwards.
 - **A copied page keeps its text.** Copying a page stored the editor’s code in place of the text, so visitors could read code, and saving such a copy left only the word “doc”. A copy now holds the text, and it is a draft until you publish it. Where the code is still stored, or an older version or a backup brings it back, visitors read the text. Run `php artisan capell:upgrade` to put back the text of copies made before: `php artisan migrate` alone does not. Text that is already lost is listed in **Site health** under **Copied pages**, with what to do. The old values of what was put back are kept in the database table `capell_upgrade_log`.
 - Only the newest Capell version gets fixes, including security fixes. The security policy, the READMEs and the guides promised 24 months for every 1.x version; all of them now say the same, and the support policy is the one page about it. The compatibility page starts with one table of what Capell supports: PHP, databases, browsers, Windows, hosting and the languages of the admin.

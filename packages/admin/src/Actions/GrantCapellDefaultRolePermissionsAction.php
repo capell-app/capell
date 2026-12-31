@@ -60,7 +60,9 @@ class GrantCapellDefaultRolePermissionsAction
         // A default role the site never had is created holding its whole default list. This comes first:
         // the grants below would otherwise create it with only the few permissions an upgrade adds.
         if ($mode === PermissionSyncMode::Upgrade) {
-            SeedRolePresetRolesAction::run(syncExisting: false);
+            // Copying pages joined the default roles later. A site that is already set up keeps its roles as they
+            // are, and a role made for it now must not copy where its Administrator cannot.
+            SeedRolePresetRolesAction::run(syncExisting: false, without: [ResourceEnum::Page->permission('replicate')]);
         }
 
         foreach ($this->rolePermissionMap($mode, $guard) as $roleKey => $permissionNames) {
