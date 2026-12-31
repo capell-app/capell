@@ -17,12 +17,12 @@ use Capell\Core\Models\Language;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
+use Capell\Core\Support\Content\RecordTypeName;
 use Capell\Core\Support\Impact\ImpactPlanFingerprint;
 use Closure;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Str;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 
@@ -147,7 +147,7 @@ final class BuildContentImpactPreviewAction
                     ->values();
 
                 return new ContentImpactGroupData(
-                    label: Str::plural(Str::headline(class_basename($modelType))),
+                    label: RecordTypeName::many($modelType),
                     strongestStrength: $this->strongestStrength($groupedSourceRecords->pluck('strongestStrength')->all()),
                     count: $dependencies->count(),
                     dependencies: array_values($dependencies->all()),
@@ -178,7 +178,7 @@ final class BuildContentImpactPreviewAction
 
         return new EditorImpactDependencyData(
             name: $this->name($model),
-            type: Str::headline(class_basename($model)),
+            type: RecordTypeName::one($model),
             site: $this->siteName($model),
             locales: array_values($urls->pluck('locale')->unique()->values()->all()),
             urls: array_values($urls->all()),
@@ -240,7 +240,7 @@ final class BuildContentImpactPreviewAction
             }
         }
 
-        return (string) __('capell-core::generic.unnamed_content', ['type' => Str::headline(class_basename($model))]);
+        return (string) __('capell-core::generic.unnamed_content', ['type' => RecordTypeName::one($model)]);
     }
 
     private function siteName(Model $model): string

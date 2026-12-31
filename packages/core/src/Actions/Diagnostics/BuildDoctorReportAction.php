@@ -149,10 +149,10 @@ final class BuildDoctorReportAction
             $decoded = json_decode((string) $result->output, true, 512, JSON_THROW_ON_ERROR);
         } catch (Throwable $throwable) {
             return [new DoctorCheckResultData(
-                label: sprintf('Package doctor: %s', $command),
+                label: (string) __('capell-core::doctor.package.label', ['command' => $command]),
                 passed: false,
                 message: $throwable->getMessage(),
-                remediation: sprintf('Run php artisan %s directly for package diagnostics.', $command),
+                remediation: (string) __('capell-core::doctor.package.run_remediation', ['command' => $command]),
                 id: 'package-doctor.execution-failed',
                 severity: DoctorCheckSeverity::Critical,
                 evidence: ['command' => $command],
@@ -161,10 +161,10 @@ final class BuildDoctorReportAction
 
         if (! is_array($decoded) || ! is_array($decoded['checks'] ?? null)) {
             return [new DoctorCheckResultData(
-                label: sprintf('Package doctor: %s', $command),
+                label: (string) __('capell-core::doctor.package.label', ['command' => $command]),
                 passed: false,
-                message: 'Package doctor did not return a valid JSON check report.',
-                remediation: sprintf('Run php artisan %s --json and inspect the output.', $command),
+                message: (string) __('capell-core::doctor.package.invalid'),
+                remediation: (string) __('capell-core::doctor.package.invalid_remediation', ['command' => $command]),
                 id: 'package-doctor.invalid-contract',
                 severity: DoctorCheckSeverity::Critical,
                 evidence: ['command' => $command],
@@ -187,10 +187,10 @@ final class BuildDoctorReportAction
 
         if ($invalidContract) {
             return [new DoctorCheckResultData(
-                label: sprintf('Package doctor: %s', $command),
+                label: (string) __('capell-core::doctor.package.label', ['command' => $command]),
                 passed: false,
-                message: 'Package doctor checks must provide stable IDs and native severity.',
-                remediation: sprintf('Update php artisan %s --json to the doctor check contract.', $command),
+                message: (string) __('capell-core::doctor.package.contract'),
+                remediation: (string) __('capell-core::doctor.package.contract_remediation', ['command' => $command]),
                 id: 'package-doctor.invalid-contract',
                 severity: DoctorCheckSeverity::Critical,
                 evidence: ['command' => $command],
@@ -200,7 +200,7 @@ final class BuildDoctorReportAction
         return collect($decoded['checks'])
             ->filter(fn (mixed $check): bool => is_array($check))
             ->map(fn (array $check): DoctorCheckResultData => $this->blockingWhenFailed(new DoctorCheckResultData(
-                label: (string) ($check['label'] ?? sprintf('Package doctor: %s', $command)),
+                label: (string) ($check['label'] ?? (string) __('capell-core::doctor.package.label', ['command' => $command])),
                 passed: (bool) ($check['passed'] ?? false),
                 message: (string) ($check['message'] ?? ''),
                 remediation: isset($check['remediation']) ? (string) $check['remediation'] : null,

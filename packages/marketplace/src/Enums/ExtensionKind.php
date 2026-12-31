@@ -16,12 +16,12 @@ enum ExtensionKind: string
     public function getLabel(): string
     {
         return match ($this) {
-            self::Theme => 'Theme',
-            self::Widget => 'Widget',
-            self::Integration => 'Integration',
-            self::Field => 'Field',
-            self::Block => 'Block',
-            self::Tool => 'Tool',
+            self::Theme => __('capell-marketplace::marketplace.kinds.theme'),
+            self::Widget => __('capell-marketplace::marketplace.kinds.widget'),
+            self::Integration => __('capell-marketplace::marketplace.kinds.integration'),
+            self::Field => __('capell-marketplace::marketplace.kinds.field'),
+            self::Block => __('capell-marketplace::marketplace.kinds.block'),
+            self::Tool => __('capell-marketplace::marketplace.kinds.tool'),
         };
     }
 }

@@ -62,9 +62,9 @@ final readonly class PackageCacheHealthCheck implements HealthCheck
                 default => HealthSeverity::Warning,
             },
             summary: $state === PackageCacheState::Missing && ! $production
-                ? 'No Capell package cache has been built; outside production Capell discovers packages on each boot.'
+                ? (string) __('capell-core::doctor.package_cache.not_built')
                 : $freshness->describe($state),
-            remediation: $failed ? PackageCacheFreshness::REMEDIATION : null,
+            remediation: $failed ? (string) __('capell-core::doctor.package_cache.remediation') : null,
             metrics: ['current' => $state === PackageCacheState::Current, 'rebuildFailed' => $state === PackageCacheState::RebuildFailed],
         );
     }

@@ -319,8 +319,8 @@ class GuidedSetup extends FilamentPage
                                 ->label(__('capell-admin::setup.step_business'))
                                 ->hiddenLabel()
                                 ->hint(__('capell-admin::setup.business_help'))
-                                ->options(fn (): array => collect($this->presets())->mapWithKeys(fn (SiteSpecPresetData $preset): array => [$preset->key => $preset->label])->all())
-                                ->descriptions(fn (): array => collect($this->presets())->mapWithKeys(fn (SiteSpecPresetData $preset): array => [$preset->key => $preset->description])->all())
+                                ->options(fn (): array => collect($this->presets())->mapWithKeys(fn (SiteSpecPresetData $preset): array => [$preset->key => $this->presetLabel($preset)])->all())
+                                ->descriptions(fn (): array => collect($this->presets())->mapWithKeys(fn (SiteSpecPresetData $preset): array => [$preset->key => $this->presetDescription($preset)])->all())
                                 ->live()
                                 ->afterStateUpdated(fn () => $this->selectAllPages())
                                 ->required(),
@@ -1040,6 +1040,27 @@ class GuidedSetup extends FilamentPage
     private function selectAllPages(): void
     {
         $this->data['pageSlugs'] = array_values(array_filter(array_keys($this->pageOptions()), static fn (string $slug): bool => $slug !== 'home'));
+    }
+
+    /** Core's own starting points are named in the person's language; one from an extension keeps its own name. */
+    private function presetLabel(SiteSpecPresetData $preset): string
+    {
+        return (string) match ($preset->key) {
+            'service-business' => __('capell-admin::setup.presets.service-business.label'),
+            'shop-front' => __('capell-admin::setup.presets.shop-front.label'),
+            'studio' => __('capell-admin::setup.presets.studio.label'),
+            default => $preset->label,
+        };
+    }
+
+    private function presetDescription(SiteSpecPresetData $preset): string
+    {
+        return (string) match ($preset->key) {
+            'service-business' => __('capell-admin::setup.presets.service-business.description'),
+            'shop-front' => __('capell-admin::setup.presets.shop-front.description'),
+            'studio' => __('capell-admin::setup.presets.studio.description'),
+            default => $preset->description,
+        };
     }
 
     private function selectedPreset(): ?SiteSpecPresetData

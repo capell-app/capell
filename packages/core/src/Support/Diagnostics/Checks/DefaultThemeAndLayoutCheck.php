@@ -28,15 +28,15 @@ final class DefaultThemeAndLayoutCheck extends AbstractDoctorCheck
         $issues = [];
 
         if (Schema::hasTable(TableName::resolve('themes')) && ! resolve(ConnectionResolverInterface::class)->table(TableName::resolve('themes'))->where('default', true)->exists()) {
-            $issues[] = 'No default theme';
+            $issues[] = (string) __('capell-core::doctor.default_records.no_theme');
         }
 
         if (Schema::hasTable(TableName::resolve('layouts')) && ! Layout::query()->default()->exists()) {
-            $issues[] = 'No default layout';
+            $issues[] = (string) __('capell-core::doctor.default_records.no_layout');
         }
 
         return $issues !== []
-            ? new DoctorCheckResultData('Default theme and layout records', false, implode('; ', $issues) . '.', 'Rerun theme setup and ensure default theme/layout fixtures are seeded.')
-            : new DoctorCheckResultData('Default theme and layout records', true, 'Default theme and layout records are present.');
+            ? new DoctorCheckResultData((string) __('capell-core::doctor.default_records.label'), false, implode('; ', $issues) . '.', (string) __('capell-core::doctor.default_records.remediation'))
+            : new DoctorCheckResultData((string) __('capell-core::doctor.default_records.label'), true, (string) __('capell-core::doctor.default_records.passed'));
     }
 }

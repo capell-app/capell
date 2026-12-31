@@ -304,6 +304,12 @@ class PageResource extends SiteScopedResource implements DeclaresListKit, Valida
     }
 
     #[Override]
+    public static function getModelLabel(): string
+    {
+        return (string) __('capell-admin::model_labels.page');
+    }
+
+    #[Override]
     public static function getNavigationLabel(): string
     {
         return (string) __('capell-admin::navigation.pages');

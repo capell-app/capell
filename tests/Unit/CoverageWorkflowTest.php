@@ -202,7 +202,7 @@ it('dispatches one independent Clover report per release shard before merging an
         $fixture = new CommandFixture;
         $fixture->fake('php');
         try {
-            $commands = implode("\n", array_filter(coverageJobCommands('generate-coverage'), static fn (string $command): bool => str_contains($command, 'vendor/bin/pest')));
+            $commands = implode("\n", array_filter(coverageJobCommands('generate-coverage'), static fn (string $command): bool => str_contains($command, '--shard=')));
             $process = $fixture->run(['bash', '-c', str_replace('${{ matrix.shard }}', (string) $shard, $commands)]);
             expect($process->getExitCode())->toBe(0, $process->getErrorOutput());
             $calls = array_column($fixture->calls('php'), 'arguments');
@@ -268,4 +268,9 @@ it('merges Clover statement hits before enforcing the release threshold', functi
         ->and($coveredStatements)->toBe('2')
         ->and($firstLineCount)->toBe('1')
         ->and($secondLineCount)->toBe('1');
+});
+
+it('refuses a release while a text has no German', function (): void {
+    expect(implode("\n", coverageJobCommands('generate-coverage')))
+        ->toMatch('/CAPELL_GERMAN_MUST_BE_COMPLETE=1 .*tests\/Unit\/GermanTextsCompleteTest\.php/');
 });

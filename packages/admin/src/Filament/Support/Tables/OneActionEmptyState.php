@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Filament\Support\Tables;
 
+use Capell\Core\Support\Content\RecordTypeName;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\CreateAction;
@@ -16,7 +17,6 @@ use Filament\Widgets\Widget;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Arr;
-use Illuminate\Support\Str;
 
 /**
  * An empty admin list says one thing and offers one next step: "No pages yet."
@@ -34,7 +34,7 @@ final class OneActionEmptyState
 
         $table
             ->emptyStateHeading(static fn (): string => (string) __('capell-admin::generic.empty_list', [
-                'label' => Str::lower($table->getPluralModelLabel()),
+                'label' => RecordTypeName::inSentence($table->getPluralModelLabel()),
             ]))
             ->emptyState(static fn (): View => view('capell-admin::filament.tables.empty-state', self::viewData($table)));
     }
@@ -51,7 +51,7 @@ final class OneActionEmptyState
             // works on lists that replace their empty-state actions (such as relation managers).
             return [
                 'heading' => self::showsOnlyDeleted($table, $livewire)
-                    ? (string) __('capell-admin::generic.empty_list_deleted', ['label' => Str::lower($table->getPluralModelLabel())])
+                    ? (string) __('capell-admin::generic.empty_list_deleted', ['label' => RecordTypeName::inSentence($table->getPluralModelLabel())])
                     : (string) __('capell-admin::generic.empty_list_narrowed'),
                 'action' => null,
                 'clears' => true,

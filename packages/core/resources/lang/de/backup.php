@@ -1,0 +1,38 @@
+<?php
+
+declare(strict_types=1);
+
+return [
+    'untrusted_signature' => 'Die Signatur des Sicherungsmanifests fehlt, ist ungültig oder stammt von einem nicht vertrauenswürdigen Schlüssel.',
+    'signing_unavailable' => 'Zum Signieren von Sicherungen ist die PHP-Erweiterung Sodium erforderlich.',
+    'signing_key_invalid' => 'Der Signaturschlüssel für Sicherungen ist nicht konfiguriert oder ungültig.',
+    'unsafe_source' => 'Eine Mediendatei der Sicherung hat ein unsicheres Quellziel.',
+    'destinations_collide' => 'Die Ziele der gesicherten Medien überschneiden sich.',
+    'restore_media_failed' => 'Die Wiederherstellung der Medien wurde nach :restored von :expected Dateien abgebrochen: :reason',
+    'restore_doctor_process_failed' => 'Der Doctor konnte nicht gegen die temporäre Datenbank ausgeführt werden (Exit-Code :exit): :reason',
+    'restore_doctor_invalid_json' => 'Der Doctor lief gegen die temporäre Datenbank, lieferte aber keinen gültigen JSON-Bericht (Exit-Code :exit): :reason',
+    'restore_doctor_checks_failed' => '{1} :count Doctor-Prüfung ist bei der temporären Datenbank fehlgeschlagen.|[2,*] :count Doctor-Prüfungen sind bei der temporären Datenbank fehlgeschlagen.',
+    'restore_failed_check' => ':label (:id): :message',
+    'restore_failed_check_remedy' => 'Abhilfe: :remedy',
+    'restore_data_is_back' => 'Die Daten sind zurück, in einer eigenen Datenbank: :snapshot',
+    'restore_tables_missing' => 'Der Sicherung selbst fehlen Tabellen, die Capell braucht: :tables. Ein Upgrade bringt sie nicht zurück. Stellen Sie eine ältere Sicherung wieder her.',
+    'restore_code_is_newer' => 'Der installierte Code ist neuer als diese Sicherung. Schließen Sie die Website mit php artisan down und lassen Sie sie geschlossen, bis eines davon erledigt ist:',
+    'restore_next_upgrade' => 'Installierte Versionen behalten: Tragen Sie die Zeile DB_DATABASE unten in .env ein und führen Sie dann php artisan config:clear, php artisan capell:upgrade --force und php artisan up aus. Wenn das Update in capell:upgrade abgebrochen ist, bricht es dort erneut ab, bis die Ursache behoben ist. Gehen Sie in diesem Fall zurück.',
+    'restore_next_go_back' => 'Zu den Versionen der Sicherung zurückkehren: Stellen Sie composer.json, composer.lock, database/migrations und database/settings aus demselben Zeitpunkt wieder her, löschen Sie bootstrap/cache/capell-* und führen Sie composer install aus. Tragen Sie erst dann die Zeile DB_DATABASE unten in .env ein und führen Sie php artisan config:clear und php artisan up aus. Die vollständige Liste steht in der Upgrade-Anleitung unter „Going back“.',
+    'restore_files_are_waiting' => 'Die installierten Versionen entsprechen denen dieser Sicherung, aber database/migrations oder database/settings enthält Dateien, die diese Datenbank noch nicht ausgeführt hat. Schließen Sie die Website mit php artisan down und lassen Sie sie geschlossen, bis eines davon erledigt ist:',
+    'restore_next_delete_files' => 'Wenn ein Update sie dort abgelegt hat, führen Sie capell:upgrade nicht aus. Löschen Sie die Dateien, die zum Zeitpunkt der Sicherung nicht vorhanden waren, tragen Sie die Zeile DB_DATABASE unten in .env ein und führen Sie dann php artisan config:clear und php artisan up aus',
+    'restore_next_run_files' => 'Wenn sie zu Ihrer eigenen Anwendung gehören, tragen Sie die Zeile DB_DATABASE unten in .env ein und führen Sie dann php artisan config:clear, php artisan capell:upgrade --force und php artisan up aus',
+    'restore_checks_after_upgrade' => 'Diese Prüfungen lassen sich erst nach diesem Schritt beurteilen. Führen Sie dann php artisan capell:doctor aus:',
+    'restore_retained_targets' => 'Die temporären Ziele wurden zur Fehlersuche beibehalten. Weder die Live-Datenbank noch Live-Medien wurden verändert.',
+    'restore_retained_database' => 'Temporäre Datenbank',
+    'restore_retained_media' => 'Temporäre Medien',
+    'restore_retained_media_value' => ':restored von :expected Dateien auf den Datenträger „:disk“ mit dem Präfix „:prefix“ geschrieben',
+    'restore_retry' => 'Prüfen Sie die temporären Ziele und entfernen Sie sie dann manuell. Versuchen Sie es erneut mit einem neuen Namen für die temporäre Datenbank und einem leeren Medienpräfix; die Wiederherstellung lehnt ein nicht leeres Präfix ab.',
+    'state_key_differs' => 'Dieser Snapshot wurde mit einem anderen APP_KEY erstellt, daher wären seine verschlüsselten Spalten hier nicht lesbar. Stellen Sie mit dem ursprünglichen Schlüssel wieder her oder geben Sie --accept-key-mismatch an, um trotzdem wiederherzustellen.',
+    'state_differs_heading' => 'Die laufende Anwendung weicht von der ab, auf der dieser Snapshot erstellt wurde:',
+    'state_lock_differs' => 'composer.lock ist nicht die Datei, mit der der Snapshot erstellt wurde.',
+    'state_package_differs' => 'Capell-Paket :change',
+    'state_extension_differs' => 'Aktivierte Erweiterung :change',
+    'state_migration_differs' => 'Letzte Migration: Beim Snapshot war es :snapshot, in dieser Anwendung ist es :running.',
+    'temporary_release_failed' => 'Eine temporäre Sicherungsdatei konnte nicht freigegeben werden.',
+];

@@ -1074,6 +1074,14 @@ return [
         'title' => ':theme sites',
         'usage_summary' => '{0} No site uses :theme yet.|{1} :count of :total sites uses :theme.|[2,*] :count of :total sites use :theme.',
     ],
+    'kinds' => [
+        'theme' => 'Theme',
+        'widget' => 'Widget',
+        'integration' => 'Integration',
+        'field' => 'Field',
+        'block' => 'Block',
+        'tool' => 'Tool',
+    ],
     'waits_for_upgrade' => [
         'heading' => 'Finish adding the Marketplace',
         'body' => 'Its files are here, but its part of the database is not. On your server, run: php artisan capell:upgrade. Then reload this page.',

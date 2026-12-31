@@ -29,7 +29,7 @@ final class MorphMapCheck extends AbstractDoctorCheck
         $missing = array_filter($expected, fn (string $class, string $alias): bool => ! array_key_exists($alias, $current), ARRAY_FILTER_USE_BOTH);
 
         return $missing !== []
-            ? new DoctorCheckResultData('Morph map is complete', false, sprintf('Morph map missing aliases: %s.', implode(', ', array_keys($missing))), 'Check your Capell service providers and cached config.')
-            : new DoctorCheckResultData('Morph map is complete', true, 'Core morph map is complete.');
+            ? new DoctorCheckResultData((string) __('capell-core::doctor.morph_map.label'), false, (string) __('capell-core::doctor.morph_map.missing', ['aliases' => implode(', ', array_keys($missing))]), (string) __('capell-core::doctor.morph_map.remediation'))
+            : new DoctorCheckResultData((string) __('capell-core::doctor.morph_map.label'), true, (string) __('capell-core::doctor.morph_map.passed'));
     }
 }

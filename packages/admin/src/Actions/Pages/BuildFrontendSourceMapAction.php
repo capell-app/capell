@@ -33,7 +33,7 @@ final class BuildFrontendSourceMapAction
 
         $items = collect([
             new FrontendSourceMapItemData(
-                typeLabel: 'Page',
+                typeLabel: __('capell-admin::generic.page'),
                 preview: $page->name,
                 modelReference: $this->modelReference($page),
                 fieldPath: 'pages.name',
@@ -59,7 +59,7 @@ final class BuildFrontendSourceMapAction
         $page->translations->each(function (Translation $translation) use ($items, $page): void {
             $language = $translation->language->code;
             $items->push(new FrontendSourceMapItemData(
-                typeLabel: 'Page translation',
+                typeLabel: __('capell-admin::generic.frontend_source_map_translation'),
                 preview: $this->preview((string) $translation->title),
                 modelReference: $this->modelReference($translation),
                 fieldPath: sprintf('translations.%s.title', $language),
@@ -69,7 +69,7 @@ final class BuildFrontendSourceMapAction
 
             if ($translation->content !== null && $translation->content !== '') {
                 $items->push(new FrontendSourceMapItemData(
-                    typeLabel: 'Page content',
+                    typeLabel: __('capell-admin::generic.page_content'),
                     preview: $this->preview(strip_tags((string) $translation->content)),
                     modelReference: $this->modelReference($translation),
                     fieldPath: sprintf('translations.%s.content', $language),
@@ -81,7 +81,7 @@ final class BuildFrontendSourceMapAction
             $metaTitle = data_get($translation->meta, 'meta_title');
             if (is_string($metaTitle) && $metaTitle !== '') {
                 $items->push(new FrontendSourceMapItemData(
-                    typeLabel: 'SEO title',
+                    typeLabel: __('capell-admin::generic.frontend_source_map_seo_title'),
                     preview: $this->preview($metaTitle),
                     modelReference: $this->modelReference($translation),
                     fieldPath: sprintf('translations.%s.meta.meta_title', $language),
@@ -101,8 +101,8 @@ final class BuildFrontendSourceMapAction
 
         $page->media->each(function (Model $media) use ($items, $page): void {
             $items->push(new FrontendSourceMapItemData(
-                typeLabel: 'Page media',
-                preview: (string) ($media->getAttribute('name') ?? $media->getAttribute('file_name') ?? 'Media'),
+                typeLabel: __('capell-admin::generic.frontend_source_map_media'),
+                preview: (string) ($media->getAttribute('name') ?? $media->getAttribute('file_name') ?? __('capell-admin::generic.media')),
                 modelReference: $this->modelReference($media),
                 fieldPath: 'page.media.' . $media->getAttribute('collection_name'),
                 editUrl: $this->adminResourceUrl(AdminResourceEnum::Media, $media),
@@ -119,7 +119,7 @@ final class BuildFrontendSourceMapAction
         $layout = $page->layout;
 
         $items->push(new FrontendSourceMapItemData(
-            typeLabel: 'Layout',
+            typeLabel: __('capell-admin::generic.layout'),
             preview: $layout->name,
             modelReference: $this->modelReference($layout),
             fieldPath: 'pages.layout_id',

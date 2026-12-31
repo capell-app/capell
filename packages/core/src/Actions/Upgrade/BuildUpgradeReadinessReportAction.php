@@ -68,7 +68,7 @@ final class BuildUpgradeReadinessReportAction
             return new UpgradeReadinessCheckData(
                 key: 'upgrade_operation_tables',
                 passed: false,
-                message: 'Upgrade operation table check failed: ' . $throwable->getMessage(),
+                message: (string) __('capell-core::upgrade.readiness.tables_failed', ['error' => $throwable->getMessage()]),
                 blocking: true,
             );
         }
@@ -77,7 +77,7 @@ final class BuildUpgradeReadinessReportAction
             return new UpgradeReadinessCheckData(
                 key: 'upgrade_operation_tables',
                 passed: false,
-                message: 'Upgrade operation tables are missing; run the manual upgrade command from the server shell.',
+                message: (string) __('capell-core::upgrade.readiness.tables_missing'),
                 blocking: true,
             );
         }
@@ -85,7 +85,7 @@ final class BuildUpgradeReadinessReportAction
         return new UpgradeReadinessCheckData(
             key: 'upgrade_operation_tables',
             passed: true,
-            message: 'Upgrade operation tables are available.',
+            message: (string) __('capell-core::upgrade.readiness.tables_ready'),
         );
     }
 
@@ -103,7 +103,7 @@ final class BuildUpgradeReadinessReportAction
             return new UpgradeReadinessCheckData(
                 key: 'queue_connection',
                 passed: false,
-                message: $queueConnectionNotReadyException->getMessage() . ' Or run the upgrade manually from the server shell.',
+                message: (string) __('capell-core::upgrade.readiness.queue_not_ready', ['reason' => $queueConnectionNotReadyException->getMessage()]),
                 blocking: true,
             );
         }
@@ -111,7 +111,7 @@ final class BuildUpgradeReadinessReportAction
         return new UpgradeReadinessCheckData(
             key: 'queue_connection',
             passed: true,
-            message: sprintf('Queue connection "%s" can run background upgrade jobs.', $connection),
+            message: (string) __('capell-core::upgrade.readiness.queue_ready', ['connection' => $connection]),
         );
     }
 
@@ -125,7 +125,7 @@ final class BuildUpgradeReadinessReportAction
                 return new UpgradeReadinessCheckData(
                     key: 'cache_lock',
                     passed: false,
-                    message: 'Upgrade coordination lock is already held or unavailable.',
+                    message: (string) __('capell-core::upgrade.readiness.coordination_held'),
                     blocking: true,
                 );
             }
@@ -133,7 +133,7 @@ final class BuildUpgradeReadinessReportAction
             return new UpgradeReadinessCheckData(
                 key: 'cache_lock',
                 passed: false,
-                message: 'Cache lock check failed: ' . $throwable->getMessage(),
+                message: (string) __('capell-core::upgrade.readiness.coordination_failed', ['error' => $throwable->getMessage()]),
                 blocking: true,
             );
         }
@@ -141,7 +141,7 @@ final class BuildUpgradeReadinessReportAction
         return new UpgradeReadinessCheckData(
             key: 'cache_lock',
             passed: true,
-            message: 'Upgrade coordination lock is available.',
+            message: (string) __('capell-core::upgrade.readiness.coordination_ready'),
         );
     }
 
@@ -157,7 +157,7 @@ final class BuildUpgradeReadinessReportAction
                 return new UpgradeReadinessCheckData(
                     key: 'migration_lock_path',
                     passed: false,
-                    message: 'Migration lock file cannot be opened.',
+                    message: (string) __('capell-core::upgrade.readiness.migration_unopened'),
                     blocking: true,
                 );
             }
@@ -167,7 +167,7 @@ final class BuildUpgradeReadinessReportAction
             return new UpgradeReadinessCheckData(
                 key: 'migration_lock_path',
                 passed: false,
-                message: 'Migration lock path is not writable: ' . $throwable->getMessage(),
+                message: (string) __('capell-core::upgrade.readiness.migration_failed', ['error' => $throwable->getMessage()]),
                 blocking: true,
             );
         }
@@ -175,7 +175,7 @@ final class BuildUpgradeReadinessReportAction
         return new UpgradeReadinessCheckData(
             key: 'migration_lock_path',
             passed: true,
-            message: 'Migration lock path is writable.',
+            message: (string) __('capell-core::upgrade.readiness.migration_ready'),
         );
     }
 
@@ -187,7 +187,7 @@ final class BuildUpgradeReadinessReportAction
             return new UpgradeReadinessCheckData(
                 key: 'database_connectivity',
                 passed: false,
-                message: 'Database connection failed: ' . $throwable->getMessage(),
+                message: (string) __('capell-core::upgrade.readiness.database_failed', ['error' => $throwable->getMessage()]),
                 blocking: true,
             );
         }
@@ -195,7 +195,7 @@ final class BuildUpgradeReadinessReportAction
         return new UpgradeReadinessCheckData(
             key: 'database_connectivity',
             passed: true,
-            message: 'Database connection is available.',
+            message: (string) __('capell-core::upgrade.readiness.database_ready'),
         );
     }
 
@@ -233,7 +233,7 @@ final class BuildUpgradeReadinessReportAction
         return new UpgradeReadinessCheckData(
             key: 'legacy_upgrade_command:' . $package->name,
             passed: false,
-            message: sprintf('The %s package still uses an older update step. It still runs, so nothing needs doing now.', $package->shortName ?? str($package->name)->afterLast('/')->headline()->toString()),
+            message: (string) __('capell-core::upgrade.readiness.older_step', ['package' => $package->shortName ?? str($package->name)->afterLast('/')->headline()->toString()]),
         );
     }
 }

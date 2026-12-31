@@ -88,6 +88,11 @@ jobs:
           php scripts/run-testbench-command.php optimize --except=routes --ansi 2>&1 | tee coverage/optimize-${{ matrix.shard }}.log
           php -d max_execution_time=0 -d pcov.enabled=1 -d pcov.directory=packages -d pcov.exclude='~/(tests|testbench-core)/~' vendor/bin/pest --coverage-clover=coverage/clover-${{ matrix.shard }}.xml --log-junit=coverage/junit-${{ matrix.shard }}.xml --parallel --shard=${{ matrix.shard }}/4 --colors=always --configuration=phpunit-coverage.xml 2>&1 | tee coverage/pest-${{ matrix.shard }}.log
 
+      # A pull request only names a text that has no German yet; here, before a release, it fails.
+      - name: Check that every text is written in German
+        if: matrix.shard == 1
+        run: CAPELL_GERMAN_MUST_BE_COMPLETE=1 php -d max_execution_time=0 vendor/bin/pest tests/Unit/GermanTextsCompleteTest.php --colors=always --configuration=phpunit.xml
+
       - name: Upload failed coverage shard diagnostics
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
