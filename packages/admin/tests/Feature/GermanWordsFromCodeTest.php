@@ -25,7 +25,9 @@ it('names the parts of a page in German in its source map', function (): void {
 
     expect(BuildFrontendSourceMapAction::run($page)->pluck('typeLabel')->all())
         ->toContain('Seite', 'Übersetzung der Seite', 'Seiteninhalt')
-        ->not->toContain('Page', 'Page translation', 'Page content');
+        ->not->toContain('Page')
+        ->not->toContain('Page translation')
+        ->not->toContain('Page content');
 });
 
 it('offers what a blueprint is for in German', function (): void {
