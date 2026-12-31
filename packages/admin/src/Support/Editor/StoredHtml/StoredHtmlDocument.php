@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Capell\Admin\Support\Editor\StoredHtml;
 
 use Filament\Forms\Components\RichEditor\RichContentRenderer;
+use Tiptap\Core\Mark;
+use Tiptap\Core\Node;
 
 /**
  * Stored HTML may say `<td>£4.20</td>`, where the editor needs a paragraph in
@@ -187,37 +189,46 @@ final class StoredHtmlDocument
     /**
      * What Save stores for this document: the stored HTML it remembers, or else what the editor writes.
      * Unlike `toHtml()`, blocks of a package stay blocks and pictures keep their address. Null when the
-     * editor here cannot hold every word and picture of it, as without the plugin that wrote them.
+     * editor here does not know every kind of block and mark in it, as without the plugin that wrote them.
      *
      * @param  EditorNode  $document
      */
     public static function toStoredHtml(array $document): ?string
     {
-        $written = self::placeCaptions(RichContentRenderer::make(self::loosen($document))->plugins([new StoredHtmlPlugin])->getEditor()->getHTML());
+        $editor = RichContentRenderer::make(self::loosen($document))->plugins([new StoredHtmlPlugin])->getEditor();
+        $written = self::placeCaptions($editor->getHTML());
         $recalled = self::recall($document, $written);
 
         if ($recalled !== null) {
             return $recalled;
         }
 
-        $words = '';
-        $pictures = 0;
-        array_walk_recursive($document, static function (mixed $value, int|string $key) use (&$words, &$pictures): void {
-            $words .= $key === 'text' && is_string($value) ? $value : '';
-            $pictures += $key === 'type' && $value === 'image' ? 1 : 0;
-        });
+        $known = array_map(static fn (Node|Mark $extension): string => $extension::$name, [...$editor->schema->nodes, ...$editor->schema->marks]);
 
-        $bare = static fn (string $text): string => (string) preg_replace('/\s+/u', '', $text);
-        $holdsAll = str_contains($bare(html_entity_decode(strip_tags($written), ENT_QUOTES | ENT_HTML5, 'UTF-8')), $bare($words))
-            && substr_count($written, '<img') >= $pictures;
-
-        return $holdsAll ? $written : null;
+        return array_diff(self::typesIn($document), $known) === [] ? $written : null;
     }
 
     /** The PHP editor writes everything in a table inside its body, where a caption may not stand. */
     public static function placeCaptions(string $html): string
     {
         return preg_replace('~<tbody>(<caption>.*?</caption>)~s', '$1<tbody>', $html) ?? $html;
+    }
+
+    /**
+     * The kinds of nodes and marks a document holds.
+     *
+     * @param  EditorNode  $node
+     * @return list<string>
+     */
+    private static function typesIn(array $node): array
+    {
+        $types = [(string) ($node['type'] ?? '')];
+
+        foreach ([...self::children($node), ...(array) ($node['marks'] ?? [])] as $child) {
+            $types = [...$types, ...(is_array($child) ? self::typesIn($child) : [])];
+        }
+
+        return $types;
     }
 
     /**

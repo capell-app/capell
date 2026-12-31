@@ -398,4 +398,13 @@ return [
     'upload_failed' => 'Die Datei wurde nicht hochgeladen. Wählen Sie sie erneut aus. Alles andere ist unverändert.',
     'save_may_be_incomplete' => 'Möglicherweise nicht vollständig gespeichert: Jemand anderes hat im selben Moment gespeichert',
     'save_may_be_incomplete_body' => 'Ihre Eingaben sind noch da. Prüfen Sie sie und speichern Sie dann noch einmal.',
+    'upgrade_copied_page_text_label' => 'Den Text kopierter Seiten wiederherstellen',
+    'upgrade_copied_page_text_repaired' => '{1} Der Text einer kopierten Seitenübersetzung wurde wiederhergestellt. Der alte Wert steht im Upgrade-Protokoll.|[2,*] Der Text von :count kopierten Seitenübersetzungen wurde wiederhergestellt. Die alten Werte stehen im Upgrade-Protokoll.',
+    'upgrade_copied_page_text_left' => '{1} Eine kopierte Seitenübersetzung konnte nicht wiederhergestellt werden. Der Website-Status führt sie unter „Kopierte Seiten“ auf.|[2,*] :count kopierte Seitenübersetzungen konnten nicht wiederhergestellt werden. Der Website-Status führt sie unter „Kopierte Seiten“ auf.',
+    'copied_page_text_section' => 'Kopierte Seiten',
+    'copied_page_text_label' => 'Text von „:page“ (:language)',
+    'copied_page_text_lost' => 'Der ganze Text ist das Wort „doc“. So ging der Text einer Kopie verloren, die gespeichert wurde, während sie Code zeigte.',
+    'copied_page_text_lost_remedy' => 'Öffnen Sie die Seite, wählen Sie den Verlauf und stellen Sie die Version wieder her, in der der Text noch nicht „doc“ war. Öffnen Sie die Seite dann erneut und speichern Sie sie. Gibt es keine solche Version, kopieren Sie den Text von der ursprünglichen Seite. Soll die Seite „doc“ lauten, lassen Sie sie so.',
+    'copied_page_text_failed' => 'Die Seite zeigt Code statt ihres Textes.',
+    'copied_page_text_failed_remedy' => 'Öffnen Sie die Seite, prüfen Sie den Text und speichern Sie sie. Fehlt Text, kopieren Sie ihn von der ursprünglichen Seite, statt zu speichern.',
 ];
