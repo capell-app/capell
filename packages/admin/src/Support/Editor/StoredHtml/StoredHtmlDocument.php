@@ -162,6 +162,58 @@ final class StoredHtmlDocument
         return self::recall($document, $written) ?? self::placeCaptions($renderer->toHtml());
     }
 
+    /**
+     * The document that a stored text is, when it can be nothing else: text a person typed is always stored
+     * inside HTML, so only an editor's state that was stored unwritten reads as `{"type":"doc","content":[…]}`.
+     *
+     * @return EditorNode|null
+     */
+    public static function fromStored(mixed $stored): ?array
+    {
+        if (is_string($stored)) {
+            $stored = str_starts_with(ltrim($stored), '{') ? json_decode($stored, true) : null;
+        }
+
+        $isDocument = is_array($stored)
+            && ($stored['type'] ?? null) === 'doc'
+            && is_array($stored['content'] ?? null)
+            && array_is_list($stored['content'])
+            && array_diff(array_keys($stored), ['type', 'content', 'attrs']) === []
+            && array_all($stored['content'], static fn (mixed $node): bool => is_array($node) && is_string($node['type'] ?? null));
+
+        return $isDocument ? $stored : null;
+    }
+
+    /**
+     * What Save stores for this document: the stored HTML it remembers, or else what the editor writes.
+     * Unlike `toHtml()`, blocks of a package stay blocks and pictures keep their address. Null when the
+     * editor here cannot hold every word and picture of it, as without the plugin that wrote them.
+     *
+     * @param  EditorNode  $document
+     */
+    public static function toStoredHtml(array $document): ?string
+    {
+        $written = self::placeCaptions(RichContentRenderer::make(self::loosen($document))->plugins([new StoredHtmlPlugin])->getEditor()->getHTML());
+        $recalled = self::recall($document, $written);
+
+        if ($recalled !== null) {
+            return $recalled;
+        }
+
+        $words = '';
+        $pictures = 0;
+        array_walk_recursive($document, static function (mixed $value, int|string $key) use (&$words, &$pictures): void {
+            $words .= $key === 'text' && is_string($value) ? $value : '';
+            $pictures += $key === 'type' && $value === 'image' ? 1 : 0;
+        });
+
+        $bare = static fn (string $text): string => (string) preg_replace('/\s+/u', '', $text);
+        $holdsAll = str_contains($bare(html_entity_decode(strip_tags($written), ENT_QUOTES | ENT_HTML5, 'UTF-8')), $bare($words))
+            && substr_count($written, '<img') >= $pictures;
+
+        return $holdsAll ? $written : null;
+    }
+
     /** The PHP editor writes everything in a table inside its body, where a caption may not stand. */
     public static function placeCaptions(string $html): string
     {

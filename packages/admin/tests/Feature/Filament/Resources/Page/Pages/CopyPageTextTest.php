@@ -1,0 +1,162 @@
+<?php
+
+declare(strict_types=1);
+
+use Capell\Admin\Actions\MutateContentPresenterAction;
+use Capell\Admin\Filament\Actions\Page\ReplicatePageAction as HeaderReplicatePageAction;
+use Capell\Admin\Filament\Actions\Table\ReplicatePageAction as RowReplicatePageAction;
+use Capell\Admin\Filament\Resources\Pages\PageResource;
+use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
+use Capell\Admin\Filament\Resources\Pages\Pages\ListPages;
+use Capell\Admin\Support\Pages\PagePublishSentinel;
+use Capell\Core\Enums\ContentStructure;
+use Capell\Core\Enums\PageEditingMode;
+use Capell\Core\Models\Blueprint;
+use Capell\Core\Models\Language;
+use Capell\Core\Models\Page;
+use Capell\Core\Models\Site;
+use Capell\Core\Models\Translation;
+use Capell\Core\Support\Publishing\PageReviewGuard;
+use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Capell\Tests\Support\FilamentNotificationSnapshots;
+use Filament\Actions\Action;
+use Filament\Actions\Testing\TestAction;
+use Filament\Notifications\Notification;
+use Illuminate\Support\Facades\DB;
+use Livewire\Livewire;
+
+uses(CreatesAdminUser::class)->group('page');
+
+const COPIED_ENGLISH = '<h2 class="mine">Fresh fish</h2><p>Every <strong>day</strong>. <a href="https://example.com/fish">Our boats</a></p><p><img src="https://example.com/fish.jpg" alt="Fish"></p>';
+const COPIED_GERMAN = '<h2>Frischer Fisch</h2><p>Jeden <strong>Tag</strong> für Sie.</p>';
+
+beforeEach(function (): void {
+    $this->actingAsAdmin();
+    $this->english = Language::factory()->english()->createOne(['default' => true]);
+    $this->german = Language::factory()->createOne(['name' => 'German', 'code' => 'de', 'default' => false]);
+    $this->site = Site::factory()->language($this->english)->withTranslations([$this->english, $this->german])->createOne();
+});
+
+/**
+ * @param  array<string, string>  $contents
+ * @param  array<string, mixed>  $attributes
+ */
+function pageToCopy(array $contents, array $attributes = []): Page
+{
+    $page = Page::factory()->createOne(['site_id' => test()->site->id, 'name' => 'Fish', ...$attributes]);
+
+    foreach ($contents as $language => $content) {
+        $page->translations()->create([
+            'language_id' => test()->{$language}->id,
+            'title' => 'Fish ' . $language,
+            'content' => $content,
+            'meta' => ['slug' => 'fish', 'description' => 'About fish', 'formatted_title' => 'Our <em>fish</em>', 'some_package_setting' => 'kept'],
+        ]);
+    }
+
+    return $page->refresh();
+}
+
+function copyFrom(Page $page, bool $header): Page
+{
+    $component = $header
+        ? Livewire::test(EditPage::class, ['record' => $page->id])
+        : Livewire::test(ListPages::class);
+    $action = $header ? HeaderReplicatePageAction::class : TestAction::make(RowReplicatePageAction::class)->table($page);
+    $component->mountAction($action)->assertFormFieldIsHidden('visible_from')->callMountedAction()->assertHasNoActionErrors();
+
+    return Page::query()->whereKeyNot($page->id)->latest('id')->firstOrFail();
+}
+
+function storedContent(Page $page, Language $language): ?string
+{
+    $content = DB::table((new Translation)->getTable())
+        ->where('translatable_type', $page->getMorphClass())
+        ->where('translatable_id', $page->id)
+        ->where('language_id', $language->id)
+        ->value('content');
+
+    return is_string($content) ? $content : null;
+}
+
+it('copies the text of every language exactly, and the copy is a draft', function (bool $header): void {
+    $page = pageToCopy(['english' => COPIED_ENGLISH, 'german' => COPIED_GERMAN]);
+
+    $copy = copyFrom($page, $header);
+
+    expect(storedContent($copy, $this->english))->toBe(COPIED_ENGLISH)
+        ->and(storedContent($copy, $this->german))->toBe(COPIED_GERMAN)
+        ->and(PagePublishSentinel::isDraftValue($copy->visible_from))->toBeTrue()
+        ->and($copy->visible_until)->toBeNull()
+        ->and(PagePublishSentinel::isDraftValue($page->fresh()?->visible_from))->toBeFalse();
+
+    foreach ($copy->translations as $translation) {
+        expect($translation->meta['description'] ?? null)->toBe('About fish')
+            ->and($translation->meta['formatted_title'] ?? null)->toBe('Our <em>fish</em>')
+            ->and($translation->meta['some_package_setting'] ?? null)->toBe('kept');
+    }
+})->with(['edit screen' => true, 'list' => false]);
+
+it('copies a page made of blocks as a list of blocks that hold HTML', function (bool $header): void {
+    $blueprint = Blueprint::factory()->page()->createOne(['meta' => ['content_structure' => ContentStructure::Blocks]]);
+    $blocks = json_encode([['type' => 'content', 'data' => ['content' => COPIED_GERMAN]]], JSON_THROW_ON_ERROR);
+    $page = pageToCopy(['english' => $blocks], ['blueprint_id' => $blueprint->id]);
+
+    $copy = copyFrom($page, $header);
+    $stored = json_decode((string) storedContent($copy, $this->english), true, flags: JSON_THROW_ON_ERROR);
+
+    expect(array_is_list($stored))->toBeTrue()
+        ->and($stored)->toHaveCount(1)
+        ->and($stored[0]['type'])->toBe('content')
+        ->and($stored[0]['data']['content'])->toBe(COPIED_GERMAN);
+})->with(['edit screen' => true, 'list' => false]);
+
+it('copies the text of a page type that shows no text editor', function (): void {
+    $blueprint = Blueprint::factory()->page()->createOne(['meta' => [PageEditingMode::META_KEY => PageEditingMode::LayoutFirst->value]]);
+    $page = pageToCopy(['english' => COPIED_ENGLISH], ['blueprint_id' => $blueprint->id]);
+
+    expect(storedContent(copyFrom($page, true), $this->english))->toBe(COPIED_ENGLISH);
+});
+
+it('says the copy is a draft and links to it from the list', function (): void {
+    $copy = copyFrom(pageToCopy(['english' => COPIED_ENGLISH]), false);
+    $message = FilamentNotificationSnapshots::pull()->firstOrFail(fn (Notification $message): bool => $message->getActions() !== []);
+    $link = collect($message->getActions())->whereInstanceOf(Action::class)->sole();
+
+    expect($message->getTitle())->toBe(__('capell-admin::message.replicate_success_draft_unpublished'))
+        ->and($link->getLabel())->toBe(__('capell-admin::button.open_copy'))
+        ->and($link->getUrl())->toBe(PageResource::getUrl('edit', ['record' => $copy]));
+});
+
+it('keeps the dates of a copy that an open workspace stages', function (): void {
+    app()->instance(PageReviewGuard::HANDLER, new class
+    {
+        public function stagesNewRecords(): bool
+        {
+            return true;
+        }
+
+        public function stageForReview(): bool
+        {
+            return true;
+        }
+    });
+    $page = pageToCopy(['english' => COPIED_ENGLISH]);
+
+    $copy = copyFrom($page, false);
+
+    expect(PagePublishSentinel::isDraftValue($copy->visible_from))->toBeFalse();
+});
+
+it('reads a stored editor document as its text, so opening and saving keeps it', function (): void {
+    $document = json_encode(['type' => 'doc', 'content' => [
+        ['type' => 'paragraph', 'content' => [['type' => 'text', 'text' => 'Every day.']]],
+    ]], JSON_THROW_ON_ERROR);
+    $page = pageToCopy(['english' => $document]);
+
+    Livewire::test(EditPage::class, ['record' => $page->id])->call('save')->assertHasNoErrors();
+
+    expect(storedContent($page, $this->english))->toBe('<p>Every day.</p>')
+        ->and(MutateContentPresenterAction::run($document, ContentStructure::Blocks))->toBe([['type' => 'content', 'data' => ['content' => '<p>Every day.</p>']]])
+        ->and(MutateContentPresenterAction::run('{"type":"doc"}'))->not->toBe('<p></p>');
+});
