@@ -32,22 +32,22 @@ final class SeedDataCheck extends AbstractDoctorCheck
 
         try {
             if (Site::query()->count() === 0) {
-                $issues[] = 'No sites found';
+                $issues[] = (string) __('capell-core::doctor.seed_data.no_sites');
             }
         } catch (Throwable) {
-            $issues[] = 'Could not query sites table';
+            $issues[] = (string) __('capell-core::doctor.seed_data.sites_unreadable');
         }
 
         try {
             if (Language::query()->count() === 0) {
-                $issues[] = 'No languages found';
+                $issues[] = (string) __('capell-core::doctor.seed_data.no_languages');
             }
         } catch (Throwable) {
-            $issues[] = 'Could not query languages table';
+            $issues[] = (string) __('capell-core::doctor.seed_data.languages_unreadable');
         }
 
         return $issues !== []
-            ? new DoctorCheckResultData('Seed data is present', false, implode('; ', $issues) . '.', 'Default content setup has not completed. Run php artisan capell:install with Capell Admin and Capell Frontend selected and --admin-email set to the existing administrator. Composer installing these packages does not run their setup lifecycles.')
-            : new DoctorCheckResultData('Seed data is present', true, 'At least one site and language exist.');
+            ? new DoctorCheckResultData((string) __('capell-core::doctor.seed_data.label'), false, implode('; ', $issues) . '.', (string) __('capell-core::doctor.seed_data.remediation'))
+            : new DoctorCheckResultData((string) __('capell-core::doctor.seed_data.label'), true, (string) __('capell-core::doctor.seed_data.passed'));
     }
 }

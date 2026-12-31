@@ -24,14 +24,14 @@ final class ConfigFilesCheck extends AbstractDoctorCheck
         $files = glob(config_path('capell*.php'));
 
         if ($files === false || $files === []) {
-            return new DoctorCheckResultData('Config files', true, 'No published Capell config files detected (defaults in use).');
+            return new DoctorCheckResultData((string) __('capell-core::doctor.config_files.label'), true, (string) __('capell-core::doctor.config_files.none'));
         }
 
         return new DoctorCheckResultData(
-            label: 'Config files',
+            label: (string) __('capell-core::doctor.config_files.label'),
             passed: true,
-            message: sprintf('Published config file(s) detected: %s.', implode(', ', array_map(basename(...), $files))),
-            remediation: 'Keep published config files in sync when upgrading.',
+            message: (string) __('capell-core::doctor.config_files.found', ['files' => implode(', ', array_map(basename(...), $files))]),
+            remediation: (string) __('capell-core::doctor.config_files.remediation'),
         );
     }
 }

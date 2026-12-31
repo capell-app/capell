@@ -47,13 +47,13 @@ final class StorageDisksWritableCheck extends AbstractDoctorCheck
         }
 
         if ($failed !== []) {
-            return new DoctorCheckResultData('Storage disks are writable', false, sprintf('Disk(s) not writable: %s.', implode(', ', $failed)), 'Check storage configuration and filesystem permissions.');
+            return new DoctorCheckResultData((string) __('capell-core::doctor.storage_disks.label'), false, (string) __('capell-core::doctor.storage_disks.not_writable', ['disks' => implode(', ', $failed)]), (string) __('capell-core::doctor.storage_disks.remediation'));
         }
 
         $checked = array_diff($diskNames, $skipped);
 
         return $skipped !== []
-            ? new DoctorCheckResultData('Storage disks are writable', true, sprintf('Disks checked (some not configured in filesystems.disks): %s.', $checked !== [] ? implode(', ', $checked) : 'none'))
-            : new DoctorCheckResultData('Storage disks are writable', true, 'All configured storage disks are writable.');
+            ? new DoctorCheckResultData((string) __('capell-core::doctor.storage_disks.label'), true, (string) __('capell-core::doctor.storage_disks.checked', ['disks' => $checked !== [] ? implode(', ', $checked) : (string) __('capell-core::doctor.storage_disks.none')]))
+            : new DoctorCheckResultData((string) __('capell-core::doctor.storage_disks.label'), true, (string) __('capell-core::doctor.storage_disks.passed'));
     }
 }

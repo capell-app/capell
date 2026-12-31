@@ -8,6 +8,10 @@ return [
         'passed' => 'Die installierten Erweiterungen haben die Verifizierung bestanden.',
         'failed' => 'Einige installierte Erweiterungen brauchen Aufmerksamkeit: :issues',
     ],
+    'measured' => [
+        'files' => ':used von :limit Dateien',
+        'megabytes' => ':used von :limit MB',
+    ],
     'migrations' => [
         'label' => 'Migrationen sind aktuell',
         'passed' => 'Alle Migrationen wurden ausgeführt und alle erforderlichen Tabellen sind vorhanden.',

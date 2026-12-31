@@ -43,12 +43,12 @@ final class CheckAdminPanelAccessAction
         ];
 
         if (! is_string($userModel) || ! is_a($userModel, Authenticatable::class, true)) {
-            return $this->failed('The configured auth provider user model is invalid.', $baseEvidence);
+            return $this->failed((string) __('capell-core::doctor.admin_access.invalid_model'), $baseEvidence);
         }
 
         $userPrototype = new $userModel;
         if (! Schema::hasTable($userPrototype->getTable())) {
-            return $this->failed('The users table does not exist.', $baseEvidence);
+            return $this->failed((string) __('capell-core::doctor.admin_access.no_table'), $baseEvidence);
         }
 
         $panelRegistered = true;
@@ -123,18 +123,18 @@ final class CheckAdminPanelAccessAction
         if ($accessibleUsers === 0) {
             return $this->failed(
                 match (true) {
-                    count($users) === 0 => 'No users exist.',
-                    $assignmentCount === 0 => 'Users exist but no role assignments were found.',
-                    default => 'No configured user can access the Filament admin panel.',
+                    count($users) === 0 => (string) __('capell-core::doctor.admin_access.no_users'),
+                    $assignmentCount === 0 => (string) __('capell-core::doctor.admin_access.no_roles'),
+                    default => (string) __('capell-core::doctor.admin_access.nobody'),
                 },
                 $evidence,
             );
         }
 
         return new DoctorCheckResultData(
-            label: 'Admin user access',
+            label: (string) __('capell-core::doctor.admin_access.label'),
             passed: true,
-            message: sprintf('%d configured user(s) have effective admin panel access.', $accessibleUsers),
+            message: (string) __('capell-core::doctor.admin_access.passed', ['count' => $accessibleUsers]),
             id: 'core.admin.access',
             severity: DoctorCheckSeverity::Critical,
             evidence: $evidence,
@@ -145,10 +145,10 @@ final class CheckAdminPanelAccessAction
     private function failed(string $message, array $evidence): DoctorCheckResultData
     {
         return new DoctorCheckResultData(
-            label: 'Admin user access',
+            label: (string) __('capell-core::doctor.admin_access.label'),
             passed: false,
             message: $message,
-            remediation: 'Create a user with the configured guard and grant effective access to the Filament admin panel.',
+            remediation: (string) __('capell-core::doctor.admin_access.remediation'),
             id: 'core.admin.access',
             severity: DoctorCheckSeverity::Critical,
             evidence: $evidence,

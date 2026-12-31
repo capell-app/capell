@@ -28,7 +28,7 @@ final class ViteInputsCheck extends AbstractDoctorCheck
         $manifestPath = base_path('bootstrap/cache/capell-vite-inputs.json');
 
         if (! is_file($manifestPath)) {
-            return new DoctorCheckResultData('Capell Vite inputs are integrated', true, 'No generated Capell Vite inputs require integration.');
+            return new DoctorCheckResultData((string) __('capell-core::doctor.vite.label'), true, (string) __('capell-core::doctor.vite.none'));
         }
 
         try {
@@ -38,11 +38,11 @@ final class ViteInputsCheck extends AbstractDoctorCheck
         }
 
         if (! is_array($manifest) || ! is_array($manifest['inputs'] ?? null)) {
-            return new DoctorCheckResultData('Capell Vite inputs are integrated', false, 'The generated Capell Vite input manifest is invalid.', 'Run php artisan capell:frontend-after-install --apply to regenerate it.');
+            return new DoctorCheckResultData((string) __('capell-core::doctor.vite.label'), false, (string) __('capell-core::doctor.vite.invalid'), (string) __('capell-core::doctor.vite.invalid_remediation'));
         }
 
         if ($manifest['inputs'] === []) {
-            return new DoctorCheckResultData('Capell Vite inputs are integrated', true, 'The generated Capell Vite input manifest has no application entries.');
+            return new DoctorCheckResultData((string) __('capell-core::doctor.vite.label'), true, (string) __('capell-core::doctor.vite.empty'));
         }
 
         $viteConfigPath = collect(['vite.config.js', 'vite.config.mjs', 'vite.config.ts'])
@@ -51,9 +51,9 @@ final class ViteInputsCheck extends AbstractDoctorCheck
 
         if (! is_string($viteConfigPath) || ! ViteInputsHelper::isUsed((string) file_get_contents($viteConfigPath))) {
             return new DoctorCheckResultData(
-                'Capell Vite inputs are integrated',
+                (string) __('capell-core::doctor.vite.label'),
                 false,
-                'Generated Capell Vite entries are not included in the application Vite configuration.',
+                (string) __('capell-core::doctor.vite.not_included'),
                 sprintf(
                     "Import capellViteInputs from './%s' and spread ...capellViteInputs() into the Laravel Vite input array.",
                     PackageInstallRoot::relativeToApplication('capell-app/frontend', 'resources/js/capell-vite-inputs.js'),
@@ -61,6 +61,6 @@ final class ViteInputsCheck extends AbstractDoctorCheck
             );
         }
 
-        return new DoctorCheckResultData('Capell Vite inputs are integrated', true, sprintf('%d generated Capell Vite input(s) are integrated.', count($manifest['inputs'])));
+        return new DoctorCheckResultData((string) __('capell-core::doctor.vite.label'), true, (string) __('capell-core::doctor.vite.passed', ['count' => count($manifest['inputs'])]));
     }
 }
