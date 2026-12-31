@@ -7,6 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- The empty **Meta title** box of a page says what is used instead. Before, it showed `:site`.
 - When an admin screen breaks, it says so inside the admin, with the sidebar, the search and the time of the fault. Before, it showed the site’s error page. With debug on, you still see the exception.
 - `/agent/v1/pages` and `/agent/v1/search` answer 422 and name what is missing when a browser opens them without it. Before, they led to the home page.
 - Saving a theme also refreshes the stored pages that get it through their layout. Before, only sites with that theme of their own were refreshed.

@@ -787,7 +787,7 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
                 ->schema([
                     TextInput::make('title')
                         ->label(__('capell-admin::form.meta_title.label'))
-                        ->placeholder(':site')
+                        ->helperText(__('capell-admin::form.meta_title.empty_helper'))
                         ->maxLength(255),
                     TextInput::make('keywords')
                         ->label(__('capell-admin::form.meta_keywords.label'))
