@@ -35,12 +35,14 @@ final class BuildRuntimeRoleProviderManifestsAction
         $identity = new ComposerInstallIdentity($this->files, $this->application->basePath());
         $snapshot = $identity->snapshot();
 
+        $packageManifest = new PackageManifest(
+            $this->files,
+            $this->application->basePath(),
+            $sourcePackagesPath,
+        );
+
         if (! is_file($sourcePackagesPath) || ! $identity->matches($this->paths->sourceInstallIdentity())) {
-            new PackageManifest(
-                $this->files,
-                $this->application->basePath(),
-                $sourcePackagesPath,
-            )->build();
+            $packageManifest->build();
             if (function_exists('opcache_invalidate')) {
                 @opcache_invalidate($sourcePackagesPath, true);
             }
@@ -56,7 +58,7 @@ final class BuildRuntimeRoleProviderManifestsAction
 
         // Compiling starts every provider, which can fail. Nothing is replaced until it has worked for every role.
         foreach (RuntimeRole::deploymentRoles() as $role) {
-            $packages = $this->filterPackages($sourcePackages, $role);
+            $packages = $this->policy->filterLaravelPackages($sourcePackages, $role, $packageManifest->vendorPath);
             $manifests[] = [$role, $packages, $this->compileServices($this->laravelProviderList($configuredProviders, $packages, $role))];
         }
 
@@ -83,33 +85,6 @@ final class BuildRuntimeRoleProviderManifestsAction
                 RuntimeRole::deploymentRoles(),
             ),
         ]);
-    }
-
-    /**
-     * @param  array<string, mixed>  $sourcePackages
-     * @return array<string, mixed>
-     */
-    private function filterPackages(array $sourcePackages, RuntimeRole $role): array
-    {
-        $packages = [];
-
-        foreach ($sourcePackages as $package => $configuration) {
-            if (! is_string($package)) {
-                continue;
-            }
-
-            if (! is_array($configuration)) {
-                continue;
-            }
-
-            $filtered = $this->policy->filterLaravelPackage($package, $configuration, $role);
-
-            if (is_array($filtered)) {
-                $packages[$package] = $filtered;
-            }
-        }
-
-        return $packages;
     }
 
     /**

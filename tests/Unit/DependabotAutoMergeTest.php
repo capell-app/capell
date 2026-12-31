@@ -33,6 +33,31 @@ it('gives each lock one minor and patch group that Dependabot rebases itself', f
     expect($seen)->toContain('composer /', 'npm /', 'npm /packages/admin', 'npm /packages/frontend', 'github-actions /');
 });
 
+it('lets Dependabot read every npm manifest it updates', function (): void {
+    $root = dirname(__DIR__, 2);
+    $updates = array_filter(Yaml::parseFile($root . '/.github/dependabot.yml')['updates'], static fn (array $update): bool => $update['package-ecosystem'] === 'npm');
+
+    expect($updates)->not->toBeEmpty();
+
+    foreach ($updates as $update) {
+        $manifest = json_decode((string) file_get_contents($root . rtrim((string) $update['directory'], '/') . '/package.json'), true, flags: JSON_THROW_ON_ERROR);
+        $outside = array_keys(array_filter(
+            [...$manifest['dependencies'] ?? [], ...$manifest['devDependencies'] ?? []],
+            static fn (string $version): bool => str_starts_with($version, 'file:../'),
+        ));
+
+        // One folder outside the repository that is not on the ignore list stops all npm updates of the directory.
+        expect(array_diff($outside, array_column($update['ignore'] ?? [], 'dependency-name')))->toBe([], $update['directory']);
+    }
+});
+
+it('leaves room for a security release of the selector parser that a stylesheet plugin pins', function (string $package): void {
+    $manifest = json_decode((string) file_get_contents(dirname(__DIR__, 2) . '/packages/' . $package . '/package.json'), true, flags: JSON_THROW_ON_ERROR);
+
+    // An exact version here cannot be lifted by a security update.
+    expect($manifest['overrides']['@tailwindcss/typography']['postcss-selector-parser'])->toStartWith('^');
+})->with(['admin', 'frontend']);
+
 it('labels only minor and patch Dependabot updates and runs no pull request code', function (): void {
     $root = dirname(__DIR__, 2);
     $workflow = Yaml::parseFile($root . '/.github/workflows/dependabot-auto-merge.yml');

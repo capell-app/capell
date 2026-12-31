@@ -37,6 +37,7 @@ use Capell\Core\Support\Install\InstallHelp;
 use Capell\Core\Support\Install\InstallSiteName;
 use Capell\Core\Support\Publishing\PublishSentinel;
 use Capell\Core\Support\SiteSpec\SiteSpecApplierRegistry;
+use Capell\Core\Support\SiteSpec\SiteSpecPresetRegistry;
 use Capell\Tests\Support\ClipboardScriptRunner;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Capell\Tests\Support\FilamentNotificationSnapshots;
@@ -194,6 +195,24 @@ it('offers installed page sets, defaults to the install suite and counts the cho
 
     $page->set('data.presetKey', 'studio')->assertSet('data.pageSlugs', ['work', 'services', 'about', 'contact']);
     expect(array_keys($page->instance()->pageOptions()))->toBe(['home', 'work', 'services', 'about', 'contact']);
+});
+
+it('names the kinds of website in German', function (): void {
+    $this->actingAsAdmin();
+    guidedSetupSite();
+    app()->setLocale('de');
+
+    Livewire::test(GuidedSetup::class)
+        ->assertSee(['Dienstleistung', 'Laden', 'Atelier oder Agentur', 'Startseite, Produkte, Über uns, Anfahrt und Kontakt'])
+        ->assertDontSee(['Service business', 'Shop front', 'Home, Work, Services']);
+});
+
+it('names a kind of website in English as its page set does', function (): void {
+    $texts = require dirname(__DIR__, 4) . '/resources/lang/en/setup.php';
+
+    foreach (resolve(SiteSpecPresetRegistry::class)->all() as $preset) {
+        expect($texts['presets'][$preset->key] ?? null)->toBe(['label' => $preset->label, 'description' => $preset->description]);
+    }
 });
 
 it('creates the chosen pages as private drafts and offers to open the homepage or publish', function (): void {
@@ -1337,4 +1356,14 @@ it('takes one email address or phone number for visitors, and repeats it before 
     $page->call('createPages')->assertHasNoFormErrors()->call('publishSite')->assertSet('sitePublished', true);
 
     expect((string) $site->pages()->homePage()->firstOrFail()->translations()->firstOrFail()->content)->toContain('Call us on <a href="tel:02079460018">020 7946 0018</a>');
+});
+
+it('lets the name of each setup step wrap, so none is cut off', function (): void {
+    $this->actingAsAdmin();
+    guidedSetupSite();
+
+    Livewire::test(GuidedSetup::class)->assertSeeHtml('capell-guided-setup-wizard');
+
+    expect((string) file_get_contents(dirname(__DIR__, 4) . '/resources/css/capell-admin.css'))
+        ->toContain('.capell-guided-setup-wizard .fi-sc-wizard-header-step-text');
 });

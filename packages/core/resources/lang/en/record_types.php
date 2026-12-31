@@ -1,0 +1,48 @@
+<?php
+
+declare(strict_types=1);
+
+return [
+    'one' => [
+        'article' => 'Article',
+        'blueprint' => 'Blueprint',
+        'form' => 'Form',
+        'language' => 'Language',
+        'layout' => 'Layout',
+        'media' => 'Media',
+        'navigation' => 'Navigation',
+        'page' => 'Page',
+        'page_url' => 'Page URL',
+        'redirect' => 'Redirect',
+        'role' => 'Role',
+        'section' => 'Section',
+        'site' => 'Site',
+        'site_domain' => 'Site domain',
+        'tag' => 'Tag',
+        'theme' => 'Theme',
+        'translation' => 'Translation',
+        'user' => 'User',
+        'widget' => 'Widget',
+    ],
+    'many' => [
+        'article' => 'Articles',
+        'blueprint' => 'Blueprints',
+        'form' => 'Forms',
+        'language' => 'Languages',
+        'layout' => 'Layouts',
+        'media' => 'Media',
+        'navigation' => 'Navigations',
+        'page' => 'Pages',
+        'page_url' => 'Page URLs',
+        'redirect' => 'Redirects',
+        'role' => 'Roles',
+        'section' => 'Sections',
+        'site' => 'Sites',
+        'site_domain' => 'Site domains',
+        'tag' => 'Tags',
+        'theme' => 'Themes',
+        'translation' => 'Translations',
+        'user' => 'Users',
+        'widget' => 'Widgets',
+    ],
+];

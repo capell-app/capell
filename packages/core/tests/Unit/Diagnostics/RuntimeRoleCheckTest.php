@@ -82,50 +82,7 @@ it(
         $files->put($basePath . '/bootstrap/cache/packages.php', '<?php return [];');
         $files->put($basePath . '/bootstrap/providers.php', '<?php return [];');
 
-        $application = new class($basePath, $role, $loadedProviders) extends Application
-        {
-            /** @param array<class-string, bool> $providers */
-            public function __construct(string $basePath, private readonly RuntimeRole $role, private readonly array $providers)
-            {
-                parent::__construct($basePath);
-            }
-
-            #[Override]
-            public function getCachedConfigPath(): string
-            {
-                return new RuntimeRoleCachePaths($this)->config($this->role);
-            }
-
-            #[Override]
-            public function getCachedPackagesPath(): string
-            {
-                return new RuntimeRoleCachePaths($this)->packages($this->role);
-            }
-
-            #[Override]
-            public function getCachedServicesPath(): string
-            {
-                return new RuntimeRoleCachePaths($this)->services($this->role);
-            }
-
-            #[Override]
-            public function getCachedRoutesPath(): string
-            {
-                return new RuntimeRoleCachePaths($this)->routes($this->role);
-            }
-
-            #[Override]
-            public function getCachedEventsPath(): string
-            {
-                return new RuntimeRoleCachePaths($this)->events($this->role);
-            }
-
-            #[Override]
-            public function getLoadedProviders(): array
-            {
-                return $this->providers;
-            }
-        };
+        $application = runtimeRoleDoctorApplication($basePath, $role, $loadedProviders);
         // Constructing an Application replaces the global container; keep the test application's services active.
         Container::setInstance($this->app);
         $paths = new RuntimeRoleCachePaths($application);
@@ -250,6 +207,120 @@ it(
         ],
     ],
 ]);
+
+it('names the providers the public role leaves out because capell.json lists them for the admin only', function (string $locale, string $words): void {
+    app()->setLocale($locale);
+    $files = new Filesystem;
+    $basePath = sys_get_temp_dir() . '/capell-runtime-role-doctor-' . bin2hex(random_bytes(6));
+    $paths = new RuntimeRoleCachePaths($application = runtimeRoleDoctorApplication($basePath, RuntimeRole::Public, []));
+    Container::setInstance($this->app);
+    $files->ensureDirectoryExists(dirname($paths->packages(RuntimeRole::Public)));
+
+    $buckets = [
+        'acme/admin-only' => ['admin' => ['Acme\\AdminOnly\\ToolServiceProvider']],
+        'acme/visitors-too' => ['admin' => ['Acme\\VisitorsToo\\ToolServiceProvider'], 'runtime' => ['Acme\\VisitorsToo\\ToolServiceProvider']],
+    ];
+    $source = [];
+
+    foreach ($buckets as $package => $providers) {
+        $files->ensureDirectoryExists($basePath . '/vendor/' . $package);
+        $files->put($basePath . '/vendor/' . $package . '/capell.json', json_encode(['providers' => $providers], JSON_THROW_ON_ERROR));
+        $source[$package] = ['providers' => $providers['admin']];
+    }
+
+    $files->put($basePath . '/bootstrap/cache/packages.php', '<?php return ' . var_export($source, true) . ';');
+    $files->put($basePath . '/bootstrap/providers.php', '<?php return [];');
+    $files->put($paths->packages(RuntimeRole::Public), '<?php return [];');
+    $files->put($paths->services(RuntimeRole::Public), "<?php return ['providers' => []];");
+    $files->put($paths->metadata(), '<?php return ' . var_export([
+        'schema_version' => 1,
+        'source_packages_sha256' => hash_file('sha256', $basePath . '/bootstrap/cache/packages.php'),
+        'roles' => array_map(static fn (RuntimeRole $role): string => $role->value, RuntimeRole::deploymentRoles()),
+    ], true) . ';');
+
+    $application->instance(PackageManifest::class, new RuntimeRolePackageManifest(
+        files: $files,
+        basePath: $basePath,
+        manifestPath: $paths->packages(RuntimeRole::Public),
+        sourceManifestPath: $basePath . '/bootstrap/cache/packages.php',
+        role: RuntimeRole::Public,
+        policy: new RuntimeRoleProviderPolicy,
+    ));
+    $application->instance(RuntimeRoleBootstrap::CONFIGURED_MARKER, true);
+
+    try {
+        $result = new RuntimeRoleCheck(
+            application: $application,
+            resolver: new RuntimeRoleResolver(RuntimeRoleSelectionData::fromConfiguredValue('public')),
+            paths: $paths,
+            policy: new RuntimeRoleProviderPolicy,
+        )->check();
+
+        expect($result->passed)->toBeTrue()
+            ->and($result->evidence['providers_left_out'] ?? null)->toBe(['acme/admin-only' => ['Acme\\AdminOnly\\ToolServiceProvider']])
+            ->and($result->message)->toContain($words)
+            ->toContain('acme/admin-only (Acme\\AdminOnly\\ToolServiceProvider)')
+            ->not->toContain('acme/visitors-too');
+    } finally {
+        $files->deleteDirectory($basePath);
+    }
+})->with([
+    'English' => ['en', 'capell.json lists these for the admin only'],
+    'German' => ['de', 'In capell.json stehen diese nur für die Verwaltung'],
+]);
+
+/**
+ * An application of its own, with the cache paths of one runtime role.
+ *
+ * @param  array<class-string, bool>  $loadedProviders
+ */
+function runtimeRoleDoctorApplication(string $basePath, RuntimeRole $role, array $loadedProviders): Application
+{
+    return new class($basePath, $role, $loadedProviders) extends Application
+    {
+        /** @param array<class-string, bool> $providers */
+        public function __construct(string $basePath, private readonly RuntimeRole $role, private readonly array $providers)
+        {
+            parent::__construct($basePath);
+        }
+
+        #[Override]
+        public function getCachedConfigPath(): string
+        {
+            return new RuntimeRoleCachePaths($this)->config($this->role);
+        }
+
+        #[Override]
+        public function getCachedPackagesPath(): string
+        {
+            return new RuntimeRoleCachePaths($this)->packages($this->role);
+        }
+
+        #[Override]
+        public function getCachedServicesPath(): string
+        {
+            return new RuntimeRoleCachePaths($this)->services($this->role);
+        }
+
+        #[Override]
+        public function getCachedRoutesPath(): string
+        {
+            return new RuntimeRoleCachePaths($this)->routes($this->role);
+        }
+
+        #[Override]
+        public function getCachedEventsPath(): string
+        {
+            return new RuntimeRoleCachePaths($this)->events($this->role);
+        }
+
+        #[Override]
+        public function getLoadedProviders(): array
+        {
+            return $this->providers;
+        }
+    };
+}
 
 /**
  * @return array{check: RuntimeRoleCheck, files: Filesystem, path: string}

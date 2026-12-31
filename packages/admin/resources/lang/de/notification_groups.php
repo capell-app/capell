@@ -9,7 +9,7 @@ return [
     ],
     'slow_pages' => [
         'label' => 'Langsame Seiten',
-        'description' => 'Höchstens eine Nachricht pro Woche, nur wenn Seiten langsam oder langsamer geworden sind. Für Administratoren, die Site health öffnen dürfen.',
+        'description' => 'Höchstens eine Nachricht pro Woche, nur wenn Seiten langsam oder langsamer geworden sind. Für Administratoren, die den Website-Zustand öffnen dürfen.',
     ],
     'account_security' => [
         'label' => 'Sicherheit des Kontos',

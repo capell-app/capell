@@ -545,6 +545,9 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
         $this->app->register(MediaLibraryServiceProvider::class);
         $this->loadTranslationsFrom(__DIR__ . '/../../resources/lang', self::$name);
         $this->loadTranslationsFrom(__DIR__ . '/../../resources/lang', 'capell-core');
+        // Laravel brings its own messages in English only. The app's folder is named again so its own wording still wins.
+        $this->loadTranslationsFrom(__DIR__ . '/../../resources/framework-lang');
+        $this->loadTranslationsFrom($this->app->langPath());
 
         parent::registeringPackage();
     }

@@ -29,13 +29,13 @@ final class InstalledPackagesCheck extends AbstractDoctorCheck
 
         if ($packages->isEmpty()) {
             return new DoctorCheckResultData(
-                label: 'Installed Capell packages',
+                label: (string) __('capell-core::doctor.installed_packages.label'),
                 passed: false,
-                message: 'No installed Capell packages were detected.',
-                remediation: 'Run php artisan capell:install and choose the required packages.',
+                message: (string) __('capell-core::doctor.installed_packages.none'),
+                remediation: (string) __('capell-core::doctor.installed_packages.remediation'),
             );
         }
 
-        return new DoctorCheckResultData('Installed Capell packages', true, sprintf('%d package(s) are marked installed.', $packages->count()));
+        return new DoctorCheckResultData((string) __('capell-core::doctor.installed_packages.label'), true, (string) __('capell-core::doctor.installed_packages.passed', ['count' => $packages->count()]));
     }
 }

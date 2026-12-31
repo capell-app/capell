@@ -21,7 +21,9 @@
         </section>
 
         <section>
-            <h2 class="text-lg font-semibold">Makers</h2>
+            <h2 class="text-lg font-semibold">
+                {{ __('capell-admin::diagnostics.makers') }}
+            </h2>
             <ul class="mt-3 space-y-2">
                 @foreach ($this->makers() as $maker)
                     <li class="rounded-lg border border-gray-200 p-3">
@@ -38,7 +40,9 @@
         </section>
 
         <section>
-            <h2 class="text-lg font-semibold">Registry</h2>
+            <h2 class="text-lg font-semibold">
+                {{ __('capell-admin::diagnostics.registry') }}
+            </h2>
             <ul class="mt-3 space-y-2">
                 @foreach ($this->configurators()->merge($this->components())->merge($this->widgets()) as $source)
                     <li class="rounded-lg border border-gray-200 p-3">

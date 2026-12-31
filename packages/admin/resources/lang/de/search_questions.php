@@ -42,8 +42,8 @@ return [
             'words' => 'ändern url link slug umbenennen bearbeiten weiterleitung',
         ],
         'restore_version' => [
-            'question' => 'Wie hole ich eine frühere Version einer Seite zurück?',
-            'answer' => 'Öffnen Sie die Seite, wählen Sie im Bereich „:publish_panel“ den Eintrag „:history“ und dann „:restore“ neben der gewünschten Version. Der jetzige Stand bleibt ebenfalls in der Liste.',
+            'question' => 'Wie hole ich eine frühere Fassung einer Seite zurück?',
+            'answer' => 'Öffnen Sie die Seite, wählen Sie im Bereich „:publish_panel“ den Eintrag „:history“ und dann „:restore“ neben der gewünschten Fassung. Der jetzige Stand bleibt ebenfalls in der Liste.',
             'words' => 'zurückholen rückgängig alte ältere vorherige revision revisionen verlauf wiederherstellen fehler änderungen',
         ],
     ],
@@ -94,7 +94,7 @@ return [
     'settings' => [
         'what_changes' => [
             'question' => 'Was kann ich in den Einstellungen ändern?',
-            'answer' => 'Wie der Admin-Bereich arbeitet, welche Bilder Seiten verwenden dürfen und was Dashboard und Berichte zeigen. Name, Adresse und Sprachen einer Website finden Sie bei den Websites.',
+            'answer' => 'Wie die Verwaltung arbeitet, welche Bilder Seiten verwenden dürfen und was Dashboard und Berichte zeigen. Name, Adresse und Sprachen einer Website finden Sie bei den Websites.',
             'words' => 'einstellung optionen konfigurieren einrichten name e-mail sprache',
         ],
         'visitor_impact' => [

@@ -178,7 +178,7 @@ final class QueueWorkerCheck extends AbstractDoctorCheck
             $memory = $this->queueHeartbeat->memory($monitored['connection'], $monitored['queue']);
 
             if ($memory !== null && $memory['limit'] - $memory['used'] < self::ROOM_FOR_A_JOB_MB) {
-                $short[] = sprintf('%s (%d of %d MB)', QueueHeartbeat::displayName($monitored['connection'], $monitored['queue']), $memory['used'], $memory['limit']);
+                $short[] = sprintf('%s (%s)', QueueHeartbeat::displayName($monitored['connection'], $monitored['queue']), __('capell-core::health.measured.megabytes', ['used' => $memory['used'], 'limit' => $memory['limit']]));
             }
         }
 

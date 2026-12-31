@@ -30,7 +30,7 @@ final class RuntimeToolingCheck extends AbstractDoctorCheck
 
     protected function run(bool $installSummary): DoctorCheckResultData
     {
-        $label = 'Runtime tooling is available';
+        $label = (string) __('capell-core::doctor.tooling.label');
         $missing = [];
 
         // Only an installation that installs extensions or builds assets on the
@@ -47,8 +47,8 @@ final class RuntimeToolingCheck extends AbstractDoctorCheck
             return new DoctorCheckResultData(
                 $label,
                 ! $serverSideTooling,
-                'Process execution (proc_open) is disabled, so Capell cannot install extensions, run package setup, or create database backups.',
-                'Remove proc_open from disable_functions in php.ini, or install extensions and take backups from a machine that allows it. Set CAPELL_SERVER_SIDE_TOOLING=false when this server deliberately does none of that.',
+                (string) __('capell-core::doctor.tooling.no_processes'),
+                (string) __('capell-core::doctor.tooling.no_processes_remediation'),
                 severity: $this->severity(),
                 evidence: $evidence,
             );
@@ -66,16 +66,16 @@ final class RuntimeToolingCheck extends AbstractDoctorCheck
         }
 
         if ($missing === []) {
-            return new DoctorCheckResultData($label, true, 'Process execution is allowed and the expected binaries were found.', severity: $this->severity(), evidence: $evidence);
+            return new DoctorCheckResultData($label, true, (string) __('capell-core::doctor.tooling.passed'), severity: $this->severity(), evidence: $evidence);
         }
 
         return new DoctorCheckResultData(
             $label,
             ! $serverSideTooling,
             $serverSideTooling
-                ? sprintf('Executable(s) not found on PATH: %s.', implode('; ', $missing))
-                : sprintf('Executable(s) not found on PATH: %s. This installation is not configured to run that tooling on the server, so it is reported for information only.', implode('; ', $missing)),
-            'Install the listed tools on the server, or perform those operations during your build and deploy the result. Set CAPELL_SERVER_SIDE_TOOLING=true when the server must run them itself.',
+                ? (string) __('capell-core::doctor.tooling.missing', ['binaries' => implode('; ', $missing)])
+                : (string) __('capell-core::doctor.tooling.missing_information', ['binaries' => implode('; ', $missing)]),
+            (string) __('capell-core::doctor.tooling.missing_remediation'),
             severity: $this->severity(),
             evidence: $evidence,
         );
@@ -87,8 +87,8 @@ final class RuntimeToolingCheck extends AbstractDoctorCheck
     private function requiredBinaries(): array
     {
         return [
-            'composer' => 'installing and removing extensions',
-            'npm' => 'rebuilding frontend assets from the admin',
+            'composer' => (string) __('capell-core::doctor.tooling.needed_for_composer'),
+            'npm' => (string) __('capell-core::doctor.tooling.needed_for_npm'),
         ];
     }
 }

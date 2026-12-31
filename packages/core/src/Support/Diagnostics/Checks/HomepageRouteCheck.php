@@ -39,21 +39,21 @@ final class HomepageRouteCheck extends AbstractDoctorCheck
 
         if (! $resolvedPage instanceof Page || $resolvedPage->isErrorPage()) {
             return new DoctorCheckResultData(
-                'Homepage route resolves',
+                (string) __('capell-core::doctor.homepage.label'),
                 false,
-                'The public page resolver returned no page (or the error page) for "/".',
-                'Confirm the homepage page type is enabled and accessible, the page is published, and page URLs were generated.',
+                (string) __('capell-core::doctor.homepage.missing'),
+                (string) __('capell-core::doctor.homepage.remediation'),
             );
         }
 
         $routeRegistered = Route::has('capell.home') || Route::has('capell.frontend') || Route::has('frontend');
 
         return new DoctorCheckResultData(
-            'Homepage route resolves',
+            (string) __('capell-core::doctor.homepage.label'),
             true,
             $routeRegistered
-                ? sprintf('Homepage #%d resolves through the public resolver and a frontend route is registered.', $resolvedPage->getKey())
-                : sprintf('Homepage #%d resolves through the public resolver.', $resolvedPage->getKey()),
+                ? (string) __('capell-core::doctor.homepage.passed_route', ['id' => $resolvedPage->getKey()])
+                : (string) __('capell-core::doctor.homepage.passed', ['id' => $resolvedPage->getKey()]),
         );
     }
 }

@@ -74,6 +74,10 @@ return [
     ],
     'preview' => [
         'current' => ':device preview, :mode mode',
+        'sample_brand' => 'Theme preview',
+        'sample_headline' => 'Shape the site system before saving',
+        'sample_body' => 'Preview brand, surface, header, footer, and advanced CSS changes from the current editor state.',
+        'sample_footer' => 'Sandboxed theme editor preview',
     ],
     'schema_labels' => [
         'layout' => 'Layout',

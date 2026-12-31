@@ -6,6 +6,7 @@ namespace Capell\Admin\Filament\Components\Forms;
 
 use Capell\Core\Models\Contracts\Defaultable;
 use Capell\Core\Support\CapellCoreHelper;
+use Capell\Core\Support\Content\RecordTypeName;
 use Filament\Forms\Components\Toggle;
 
 class DefaultToggle extends Toggle
@@ -34,6 +35,6 @@ class DefaultToggle extends Toggle
 
     private function getModelLabel(string $model): string
     {
-        return str(class_basename($model))->headline()->toString();
+        return RecordTypeName::one($model);
     }
 }

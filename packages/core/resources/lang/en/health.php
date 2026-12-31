@@ -8,6 +8,10 @@ return [
         'passed' => 'Installed extensions passed verification.',
         'failed' => 'Some installed extensions need attention: :issues',
     ],
+    'measured' => [
+        'files' => ':used of :limit files',
+        'megabytes' => ':used of :limit MB',
+    ],
     'migrations' => [
         'label' => 'Migrations are up to date',
         'passed' => 'All migrations have run and every required table exists.',
