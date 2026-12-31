@@ -77,6 +77,14 @@ it('leaves opcache.validate_timestamps alone outside production', function (): v
     expect(recommendationsFor(['validateTimestamps' => true, 'production' => false])->recommendations)->toBe([]);
 });
 
+it('says in German how full a setting is', function (): void {
+    app()->setLocale('de');
+    $mib = 1024 * 1024;
+
+    expect(recommendationsFor(['opcacheMemoryBytes' => 128 * $mib, 'opcacheMemoryUsedBytes' => 125 * $mib])->recommendations[0]->measured)
+        ->toBe('125 von 128 MB');
+});
+
 it('flags an undersized opcache memory, interned strings buffer and file table', function (): void {
     $mib = 1024 ** 2;
     $result = recommendationsFor([

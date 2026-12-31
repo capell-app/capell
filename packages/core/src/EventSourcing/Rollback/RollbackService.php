@@ -278,7 +278,7 @@ final class RollbackService
             throw new RollbackBlocked([
                 RollbackIssueData::blocking(
                     code: 'page_url_conflict',
-                    message: sprintf("The URL '%s' is already in use by another page.", $pageUrlCollisionException->url),
+                    message: __('capell::message.rollback_url_in_use', ['url' => $pageUrlCollisionException->url]),
                     path: 'pageUrls.' . $pageUrlCollisionException->url,
                 ),
             ]);

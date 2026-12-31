@@ -29,24 +29,24 @@ final class GeneratedTailwindCssCheck extends AbstractDoctorCheck
 
         foreach ($paths as $path) {
             if (is_file($path)) {
-                return new DoctorCheckResultData('Generated frontend Tailwind CSS', true, sprintf('Found %s.', str_replace(base_path() . DIRECTORY_SEPARATOR, '', $path)));
+                return new DoctorCheckResultData((string) __('capell-core::doctor.tailwind_css.label'), true, (string) __('capell-core::doctor.tailwind_css.found', ['file' => str_replace(base_path() . DIRECTORY_SEPARATOR, '', $path)]));
             }
         }
 
         // An embedded install leaves the host's Vite and Tailwind build alone, so the stylesheet is the host's to build.
         if (InstallMode::isEmbedded()) {
-            return new DoctorCheckResultData('Generated frontend Tailwind CSS', true, 'Embedded install: build the Capell frontend stylesheet with php artisan capell:frontend-after-install --apply when this application serves Capell pages.');
+            return new DoctorCheckResultData((string) __('capell-core::doctor.tailwind_css.label'), true, (string) __('capell-core::doctor.tailwind_css.embedded'));
         }
 
         if (! app()->bound('capell.tailwind.generator')) {
-            return new DoctorCheckResultData('Generated frontend Tailwind CSS', true, 'No frontend Tailwind generator is registered for this install.');
+            return new DoctorCheckResultData((string) __('capell-core::doctor.tailwind_css.label'), true, (string) __('capell-core::doctor.tailwind_css.no_generator'));
         }
 
         return new DoctorCheckResultData(
-            'Generated frontend Tailwind CSS',
+            (string) __('capell-core::doctor.tailwind_css.label'),
             false,
-            'No generated Capell frontend CSS file was found.',
-            'Run php artisan capell:frontend-after-install --apply to generate the stylesheet and run the Vite build. Generated CSS is not kept in Git, so run this on every deploy.',
+            (string) __('capell-core::doctor.tailwind_css.missing'),
+            (string) __('capell-core::doctor.tailwind_css.remediation'),
         );
     }
 }

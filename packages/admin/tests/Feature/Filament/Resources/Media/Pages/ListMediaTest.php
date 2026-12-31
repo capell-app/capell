@@ -326,8 +326,8 @@ it('names what a picture belongs to when that has no name of its own', function 
 
     Livewire::test(ListMedia::class)
         ->toggleAllTableColumns()
-        ->assertSee('Page Url: #' . $address->getKey());
-    expect(BuildMediaUsageItemsAction::run($media)[0]['title'])->toBe('Page Url #' . $address->getKey());
+        ->assertSee('Page URL: #' . $address->getKey());
+    expect(BuildMediaUsageItemsAction::run($media)[0]['title'])->toBe('Page URL #' . $address->getKey());
 });
 
 it('creates YouTube video media from a pasted link in the upload modal', function (): void {

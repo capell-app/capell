@@ -6,6 +6,7 @@ namespace Capell\Admin\Support\Blueprints;
 
 use Capell\Core\Data\BlueprintSubjectDescriptorData;
 use Capell\Core\Enums\BlueprintGroupEnum;
+use Capell\Core\Enums\BlueprintSubjectEnum;
 use Capell\Core\Support\BlueprintSubjectRegistry;
 
 /**
@@ -41,7 +42,7 @@ final class BlueprintSubjectOptions
         $options = [];
 
         foreach (self::registry()->all() as $key => $descriptor) {
-            $options[$key] = $descriptor->label;
+            $options[$key] = self::labelOf($descriptor);
         }
 
         asort($options);
@@ -60,7 +61,7 @@ final class BlueprintSubjectOptions
 
         foreach (self::registry()->all() as $key => $descriptor) {
             if ($descriptor->allowsGroup($group)) {
-                $options[$key] = $descriptor->label;
+                $options[$key] = self::labelOf($descriptor);
             }
         }
 
@@ -83,7 +84,7 @@ final class BlueprintSubjectOptions
         $descriptor = self::registry()->descriptorOrNull($subjectKey);
 
         if ($descriptor instanceof BlueprintSubjectDescriptorData) {
-            return $descriptor->label;
+            return self::labelOf($descriptor);
         }
 
         return __('capell-admin::generic.unavailable_subject', ['key' => $subjectKey]);
@@ -100,6 +101,21 @@ final class BlueprintSubjectOptions
     public static function isAvailable(string $subjectKey): bool
     {
         return self::registry()->has($subjectKey);
+    }
+
+    /** Core registers its own subjects at boot, before the language of the person is known. */
+    private static function labelOf(BlueprintSubjectDescriptorData $descriptor): string
+    {
+        return match ($descriptor->key) {
+            BlueprintSubjectEnum::Page->getKey() => __('capell-admin::generic.page'),
+            BlueprintSubjectEnum::Site->getKey() => __('capell-admin::generic.site'),
+            BlueprintSubjectEnum::Theme->getKey() => __('capell-admin::generic.theme'),
+            // Subjects from first-party packages, whose own names are read before the person's language is known.
+            'navigation' => __('capell-core::record_types.one.navigation'),
+            'section' => __('capell-core::record_types.one.section'),
+            'widget' => __('capell-core::record_types.one.widget'),
+            default => $descriptor->label,
+        };
     }
 
     private static function registry(): BlueprintSubjectRegistry

@@ -353,7 +353,7 @@
                     >
                         {{ __('capell-admin::generic.update_readiness') }}
                     </h2>
-                    <p class="truncate text-sm text-gray-600 dark:text-gray-400">
+                    <p class="text-sm text-gray-600 dark:text-gray-400">
                         {{ __('capell-admin::generic.update_readiness_hint') }}
                     </p>
                 </div>
@@ -397,7 +397,7 @@
                                     <h3
                                         class="text-sm font-semibold text-gray-950 dark:text-white"
                                     >
-                                        {{ str($check->key)->replace(['_', ':'], ' ')->headline() }}
+                                        {{ $check->label() }}
                                     </h3>
                                     <span
                                         @class([

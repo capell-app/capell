@@ -37,7 +37,7 @@ final readonly class FailHealthRouteWhenPackageCacheIsStale
         throw_if(
             $state->isOutOfDate(),
             RuntimeException::class,
-            $freshness->describe($state) . ' ' . PackageCacheFreshness::REMEDIATION,
+            $freshness->describe($state) . ' ' . __('capell-core::doctor.package_cache.remediation'),
         );
     }
 }

@@ -40,14 +40,14 @@ final class FoundationVersionAlignmentCheck extends AbstractDoctorCheck
         $mismatch = count(array_unique($normalised)) > 1;
 
         return new DoctorCheckResultData(
-            label: 'Foundation package version alignment',
+            label: (string) __('capell-core::doctor.foundation_versions.label'),
             passed: ! $mismatch,
             message: $mismatch
-                ? 'Installed foundation package releases are not aligned.'
+                ? (string) __('capell-core::doctor.foundation_versions.mismatch')
                 : ($unknown !== [] || count($comparable) < 2
-                    ? 'Version alignment could not be established for all installed foundation packages.'
-                    : 'Installed foundation package releases are aligned.'),
-            remediation: $mismatch ? 'Update the foundation packages together with Composer, including dependencies.' : null,
+                    ? (string) __('capell-core::doctor.foundation_versions.unknown')
+                    : (string) __('capell-core::doctor.foundation_versions.passed')),
+            remediation: $mismatch ? (string) __('capell-core::doctor.foundation_versions.remediation') : null,
             evidence: ['versions' => $versions, 'unknown' => array_keys($unknown)],
         );
     }

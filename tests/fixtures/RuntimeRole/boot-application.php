@@ -74,6 +74,12 @@ if ($action === 'recache-doctor') {
 }
 
 $configuration = $application->make(Repository::class)->all();
+
+// This bare application discovers no packages, so Core's texts are named here, as Core's provider would.
+if (in_array($action, ['doctor', 'recache-doctor'], true)) {
+    $application->make('translator')->addNamespace('capell-core', dirname(__DIR__, 3) . '/packages/core/resources/lang');
+}
+
 $check = in_array($action, ['doctor', 'recache-doctor'], true) ? $application->make(RuntimeRoleCheck::class)->check() : null;
 
 echo json_encode([

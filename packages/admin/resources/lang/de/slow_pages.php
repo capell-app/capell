@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 return [
     'heading' => 'Langsame Seiten',
-    'description' => 'Langsamer als :visitor s für Besucher oder :admin s im Adminbereich, in den letzten 7 Tagen. Kopien, die Cloudflare oder gespeicherte Dateien ausliefern, werden nicht gezählt.',
+    'description' => 'Langsamer als :visitor s für Besucher oder :admin s in der Verwaltung, in den letzten 7 Tagen. Kopien, die Cloudflare oder gespeicherte Dateien ausliefern, werden nicht gezählt.',
     'found' => ':count Seite war in den letzten 7 Tagen langsam. Die langsamste: :page, :seconds s.|:count Seiten waren in den letzten 7 Tagen langsam. Die langsamste: :page, :seconds s.',
     'found_remediation' => 'Die Liste unten sagt, was jede Seite wahrscheinlich langsam macht und was zu tun ist.',
     'show' => 'Langsame Seiten ansehen',
@@ -48,8 +48,8 @@ return [
     'mail' => [
         'subject' => ':count langsame Seite auf :site|:count langsame Seiten auf :site',
         'intro' => 'Diese Seite ist in den letzten 7 Tagen langsam geworden oder langsamer als zuvor:|Diese Seiten sind in den letzten 7 Tagen langsam geworden oder langsamer als zuvor:',
-        'more' => ':count weitere finden Sie in Site health.|:count weitere finden Sie in Site health.',
-        'button' => 'Site health öffnen',
+        'more' => ':count weitere finden Sie im Website-Zustand.|:count weitere finden Sie im Website-Zustand.',
+        'button' => 'Website-Zustand öffnen',
         'footer' => 'Sie erhalten diese Nachricht höchstens einmal pro Woche. Sie können sie im Menü unter Ihrem Namen bei „Benachrichtigungen“ ausschalten.',
     ],
 ];

@@ -55,6 +55,7 @@ use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\TermPropertyValue;
 use Capell\Core\Models\Theme;
 use Capell\Core\Support\Browser\ClipboardScript;
+use Capell\Core\Support\Content\RecordTypeName;
 use Capell\Core\Support\Database\TextKey;
 use Capell\Core\Support\Media\ExternalVideoUrl;
 use Capell\Core\Support\Media\MediaUse;
@@ -147,7 +148,7 @@ class MediaTable implements TableConfigurator
                     ->options(fn (): array => collect(Relation::morphMap())
                         ->filter(fn (string $class, string $alias): bool => class_exists($class))
                         ->unique()
-                        ->mapWithKeys(fn (string $class, string $alias): array => [$alias => Str::headline(class_basename($class))])
+                        ->mapWithKeys(fn (string $class, string $alias): array => [$alias => RecordTypeName::one($class)])
                         ->sort()
                         ->all())
                     ->searchable(),
@@ -472,7 +473,7 @@ class MediaTable implements TableConfigurator
                 ->toggleable(),
             TextColumn::make('model_type')
                 ->label(__('capell-admin::table.type'))
-                ->formatStateUsing(fn (?string $state): ?string => $state !== null ? Str::of(class_basename($state))->headline()->toString() : null)
+                ->formatStateUsing(fn (?string $state): ?string => $state !== null ? RecordTypeName::one($state) : null)
                 ->toggleable(isToggledHiddenByDefault: true),
             TextColumn::make('model_id')
                 ->label(__('capell-admin::table.record'))
@@ -519,7 +520,7 @@ class MediaTable implements TableConfigurator
             return null;
         }
 
-        $type = class_basename($model::class);
+        $type = RecordTypeName::one($model);
 
         // An address has neither a name nor a title.
         $named = array_find(
@@ -528,7 +529,7 @@ class MediaTable implements TableConfigurator
         );
         $name = $named === null ? '#' . $model->getKey() : (string) $model->getAttribute($named);
 
-        return (string) __('capell-admin::media.used_in_label', ['type' => Str::headline($type), 'name' => $name]);
+        return (string) __('capell-admin::media.used_in_label', ['type' => $type, 'name' => $name]);
     }
 
     /** @param array<string, mixed> $data */

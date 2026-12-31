@@ -411,7 +411,7 @@ it('names the date a page went live without calling it the last publication', fu
     }
 })->with([
     'live, English' => ['en', false, 'Live since'],
-    'live, German' => ['de', false, 'Live seit'],
+    'live, German' => ['de', false, 'Online seit'],
     'unpublished, English' => ['en', true, 'Published on'],
     'unpublished, German' => ['de', true, 'Veröffentlicht am'],
 ]);

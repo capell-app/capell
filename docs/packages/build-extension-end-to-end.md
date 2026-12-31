@@ -120,7 +120,7 @@ The namespace should match the package. Do not place app-specific models or host
 
 Declare the bootstrap provider **here only**, and leave the `capell.json` provider buckets empty. Capell Core, Admin, and Frontend all do this.
 
-Listing the same class in both places defeats the gating you want: Laravel's package discovery boots a composer-declared provider unconditionally, while the manifest buckets are gated on the extension being enabled. A provider named in both runs even when the extension is disabled.
+Listing the same class in both places defeats the gating you want: Laravel's package discovery boots a composer-declared provider unconditionally, while the manifest buckets are gated on the extension being enabled. A provider named in both runs even when the extension is disabled. The exception is the [public role](../operations/runtime-roles.md), which leaves out a provider that `capell.json` lists only under `admin` or `install`.
 
 Marketplace does declare buckets, and names a class that also appears in its `extra.laravel.providers`. It is a deliberate exception: it is part of the platform rather than an optional extension. Do not copy that shape into a new package.
 

@@ -90,4 +90,6 @@ return [
     'trusted_proxies_missing' => 'This page came through a proxy the site does not trust, so it may see the wrong visitor address or build http links.',
     'trusted_proxies_not_used' => 'This page did not come through a proxy, so there is nothing to set.',
     'trusted_proxies_remediation' => 'Configure trusted proxies when serving through a load balancer, CDN, or reverse proxy.',
+    'makers' => 'Makers',
+    'registry' => 'Registry',
 ];

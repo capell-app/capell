@@ -110,6 +110,12 @@ class SiteResource extends SiteScopedResource
     }
 
     #[Override]
+    public static function getModelLabel(): string
+    {
+        return (string) __('capell-admin::model_labels.site');
+    }
+
+    #[Override]
     public static function getNavigationLabel(): string
     {
         return (string) (__('capell-admin::navigation.sites'));

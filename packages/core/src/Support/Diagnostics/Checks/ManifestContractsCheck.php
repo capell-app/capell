@@ -39,7 +39,7 @@ final class ManifestContractsCheck extends AbstractDoctorCheck
         $errors = array_filter($results, static fn (array $result): bool => $result['severity'] === 'error');
 
         if ($errors !== []) {
-            return new DoctorCheckResultData('Manifest v3 contracts', false, sprintf('%d manifest contract error(s).', count($errors)), 'Run php artisan capell:extension-audit.', evidence: ['error_count' => count($errors)]);
+            return new DoctorCheckResultData((string) __('capell-core::doctor.manifests.label'), false, (string) __('capell-core::doctor.manifests.errors', ['count' => count($errors)]), (string) __('capell-core::doctor.manifests.remediation'), evidence: ['error_count' => count($errors)]);
         }
 
         $warnings = array_filter($results, static fn (array $result): bool => $result['severity'] === 'warning');
@@ -51,9 +51,9 @@ final class ManifestContractsCheck extends AbstractDoctorCheck
         // warnings nobody can act on; `capell:doctor --warnings` still lists them, and errors
         // still fail the install either way.
         if ($warnings !== [] && ! $installSummary) {
-            return new DoctorCheckResultData('Manifest v3 contracts', false, sprintf('%d manifest contract warning(s).', count($warnings)), 'Run php artisan capell:extension-audit.', evidence: ['warning_count' => count($warnings)]);
+            return new DoctorCheckResultData((string) __('capell-core::doctor.manifests.label'), false, (string) __('capell-core::doctor.manifests.warnings', ['count' => count($warnings)]), (string) __('capell-core::doctor.manifests.remediation'), evidence: ['warning_count' => count($warnings)]);
         }
 
-        return new DoctorCheckResultData('Manifest v3 contracts', true, 'No extension manifest contract errors found.');
+        return new DoctorCheckResultData((string) __('capell-core::doctor.manifests.label'), true, (string) __('capell-core::doctor.manifests.passed'));
     }
 }

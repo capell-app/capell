@@ -177,4 +177,12 @@ return [
     'public_render_safety_unknown_reason' => 'No reason recorded.',
     'public_render_safety_unknown_marker' => 'unknown marker',
     'public_render_safety_unattributed' => 'Unattributed public render',
+    'demo_install_health_queue_label' => 'Queue connection is configured',
+    'demo_install_health_queue_passed' => 'The [:connection] queue connection uses the [:driver] driver.',
+    'demo_install_health_queue_failed' => 'The default queue connection does not resolve to a configured driver.',
+    'demo_install_health_queue_remediation' => 'Set QUEUE_CONNECTION to a configured queue connection, then restart workers.',
+    'demo_install_health_cache_label' => 'Cache store is configured',
+    'demo_install_health_cache_passed' => 'The [:store] cache store uses the [:driver] driver.',
+    'demo_install_health_cache_failed' => 'The default cache store does not resolve to a configured driver.',
+    'demo_install_health_cache_remediation' => 'Set CACHE_STORE to a configured cache store, then clear configuration cache.',
 ];

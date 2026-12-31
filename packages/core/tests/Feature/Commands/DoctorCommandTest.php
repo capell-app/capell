@@ -362,7 +362,7 @@ it('surfaces manifest contract errors from the extension audit action', function
 
     expect($report->passed())->toBeFalse()
         ->and($check?->passed)->toBeFalse()
-        ->and($check?->message)->toContain('1 manifest contract error')
+        ->and($check?->message)->toContain('Manifest contract errors: 1.')
         ->and($check?->remediation)->toContain('php artisan capell:extension-audit');
 });
 

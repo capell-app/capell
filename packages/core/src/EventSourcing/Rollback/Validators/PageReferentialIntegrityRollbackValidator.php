@@ -28,7 +28,7 @@ final class PageReferentialIntegrityRollbackValidator implements RollbackValidat
         if ($blueprintId !== null && ! Blueprint::query()->whereKey($blueprintId)->exists()) {
             $issues[] = RollbackIssueData::blocking(
                 code: 'missing_blueprint',
-                message: 'The blueprint this revision used no longer exists.',
+                message: __('capell::message.rollback_blueprint_missing'),
                 path: 'attributes.blueprint_id',
             );
         }
@@ -37,7 +37,7 @@ final class PageReferentialIntegrityRollbackValidator implements RollbackValidat
         if ($layoutId !== null && ! Layout::query()->whereKey($layoutId)->exists()) {
             $issues[] = RollbackIssueData::blocking(
                 code: 'missing_layout',
-                message: 'The layout this revision used no longer exists.',
+                message: __('capell::message.rollback_layout_missing'),
                 path: 'attributes.layout_id',
             );
         }
@@ -46,7 +46,7 @@ final class PageReferentialIntegrityRollbackValidator implements RollbackValidat
         if ($parentId !== null && ! Page::query()->whereKey($parentId)->exists()) {
             $issues[] = RollbackIssueData::blocking(
                 code: 'missing_parent',
-                message: 'The parent page this revision sat under no longer exists.',
+                message: __('capell::message.rollback_parent_missing'),
                 path: 'attributes.parent_id',
             );
         }
@@ -59,7 +59,7 @@ final class PageReferentialIntegrityRollbackValidator implements RollbackValidat
         if ($termIds !== [] && Term::query()->whereKey($termIds)->count() < count(array_unique($termIds))) {
             $issues[] = RollbackIssueData::warning(
                 code: 'missing_terms',
-                message: 'Some taxonomy terms this revision used no longer exist, so the page will not be assigned to them.',
+                message: __('capell::message.rollback_terms_missing'),
                 path: 'terms',
             );
         }

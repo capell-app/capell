@@ -19,8 +19,6 @@ use Override;
  */
 final class PackageCacheFreshnessCheck extends AbstractDoctorCheck
 {
-    private const string LABEL = 'Package cache matches the installed Composer packages';
-
     public function __construct(
         private readonly Application $application,
         private readonly PackageCacheFreshness $freshness,
@@ -52,10 +50,10 @@ final class PackageCacheFreshnessCheck extends AbstractDoctorCheck
 
         if ($state === PackageCacheState::Missing && ! $production) {
             return new DoctorCheckResultData(
-                label: self::LABEL,
+                label: (string) __('capell-core::doctor.package_cache.label'),
                 passed: true,
-                message: 'No Capell package cache has been built; outside production Capell discovers packages on each boot.',
-                remediation: 'Run php artisan capell:package-cache during deployment.',
+                message: (string) __('capell-core::doctor.package_cache.not_built'),
+                remediation: (string) __('capell-core::doctor.package_cache.build'),
                 severity: $this->severity(),
                 evidence: $evidence,
             );
@@ -64,10 +62,10 @@ final class PackageCacheFreshnessCheck extends AbstractDoctorCheck
         $passed = $state === PackageCacheState::Current;
 
         return new DoctorCheckResultData(
-            label: self::LABEL,
+            label: (string) __('capell-core::doctor.package_cache.label'),
             passed: $passed,
             message: $this->freshness->describe($state),
-            remediation: $passed ? null : PackageCacheFreshness::REMEDIATION,
+            remediation: $passed ? null : (string) __('capell-core::doctor.package_cache.remediation'),
             severity: $this->severity(),
             evidence: $evidence,
         );
