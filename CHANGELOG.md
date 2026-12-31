@@ -7,6 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- Only the newest Capell version gets fixes, including security fixes. The security policy, the READMEs and the guides promised 24 months for every 1.x version; all of them now say the same, and the support policy is the one page about it. The compatibility page starts with one table of what Capell supports: PHP, databases, browsers, Windows, hosting and the languages of the admin.
 - The empty **Meta title** box of a page says what is used instead. Before, it showed `:site`.
 - When an admin screen breaks, it says so inside the admin, with the sidebar, the search and the time of the fault. Before, it showed the site’s error page. With debug on, you still see the exception.
 - `/agent/v1/pages` and `/agent/v1/search` answer 422 and name what is missing when a browser opens them without it. Before, they led to the home page.

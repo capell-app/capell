@@ -96,6 +96,29 @@ it('separates PHP versions Composer allows from the versions CI tests', function
     }
 });
 
+it('says in one table what Capell supports, with the PHP versions and databases the tests run on', function (): void {
+    $root = compatibilityMatrixFixture();
+
+    try {
+        compatibilityMatrixWriteWorkflow($root, ['8.4', '8.5']);
+        compatibilityMatrixRun($root);
+        $page = (string) file_get_contents($root . '/docs/operations/compatibility.md');
+        $table = explode("\n## ", explode("\n## What Capell supports\n", $page, 2)[1] ?? '', 2)[0];
+        preg_match_all('/^\| (\w[^|]*?) +\| (.*?) +\|$/m', $table, $rows);
+        $supported = array_combine($rows[1], $rows[2]);
+
+        expect($supported)->toHaveKeys(['PHP', 'Laravel', 'Databases', 'Browsers', 'Windows', 'Hosting', 'Admin language'])
+            ->and($supported['PHP'])->toContain('8.4')->toContain('8.5')->not->toContain('8.6')
+            ->and($supported['Databases'])->toContain('MySQL 8.0')->not->toContain('PostgreSQL')
+            ->and($supported['Browsers'])->toContain('Chrome', 'Edge', 'Firefox', 'Safari')
+            ->and($supported['Windows'])->toContain('WSL')
+            // Only a host Capell was run on may be named here.
+            ->and($supported['Hosting'])->toContain('Laravel Cloud')->not->toMatch('/Forge|Ploi|Vapor|Heroku/i');
+    } finally {
+        compatibilityMatrixDeleteDirectory($root);
+    }
+});
+
 it('counts a PHP version that a workflow hands to the workflow that runs the tests', function (): void {
     $root = compatibilityMatrixFixture();
 
@@ -133,7 +156,9 @@ it('keeps the earlier line row when a new minor becomes current', function (): v
             ->and($matrix['lines'][0]['laravel']['allowed'])->toBe('^14.0')
             ->and($matrix['lines'][1]['php']['allowed'])->toBe('^8.4')
             ->and($matrix['lines'][1]['laravel']['allowed'])->toBe('^13.0')
-            ->and($matrix['lines'][1]['status'])->toBe('earlier line');
+            ->and($matrix['lines'][1]['status'])->toBe('earlier line')
+            ->and((string) file_get_contents($root . '/docs/operations/compatibility.md'))
+            ->toMatch('/^\| Capell 1\.0 +\|.*\bNone\b.*Capell 1\.1/m');
     } finally {
         compatibilityMatrixDeleteDirectory($root);
     }
