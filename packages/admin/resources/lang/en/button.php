@@ -137,6 +137,7 @@ return [
     'get_more_extensions' => 'Get more extensions',
     'send_for_review' => 'Send for review',
     'schedule' => 'Schedule',
+    'open_copy' => 'Open the copy',
     'open_page' => 'Open page',
     'visual_editor' => 'Visual editor',
 ];

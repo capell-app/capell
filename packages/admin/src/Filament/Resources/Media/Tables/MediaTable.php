@@ -74,6 +74,7 @@ use Filament\Support\Enums\FontWeight;
 use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\ImageColumn;
+use Filament\Tables\Columns\Layout\Split;
 use Filament\Tables\Columns\Layout\Stack;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\ViewColumn;
@@ -213,6 +214,7 @@ class MediaTable implements TableConfigurator
                             : null),
                     self::replaceFileAction(),
                     DeleteMediaTableAction::make(),
+                    DeleteMediaTableAction::reason(),
                     // The file is gone from the disk with the record, so a transaction could only bring back a record without its file.
                     ForceDeleteAction::make()
                         ->databaseTransaction(false)
@@ -229,7 +231,9 @@ class MediaTable implements TableConfigurator
                 ])
                     ->label(__('capell-admin::media.more_actions'))
                     ->iconButton()
-                    ->color('gray'),
+                    ->color('gray')
+                    // Centred on its button: a menu with a sentence in it would otherwise leave a phone's screen.
+                    ->dropdownPlacement('bottom'),
             ])
             ->toolbarActions([
                 Action::make('switch-layout')
@@ -499,7 +503,7 @@ class MediaTable implements TableConfigurator
                 // Usage is plain text: the health badge is the one badge, shown only when there is something to fix.
                 TextColumn::make('card_usage')
                     ->label(__('capell-admin::table.usage'))
-                    ->state(fn (Media $record): string => self::keptReason($record) ?? self::usageLabel($record))
+                    ->state(fn (Media $record): string => self::usageLabel($record))
                     ->color('gray')
                     ->tooltip(fn (Media $record): string => (int) $record->getAttribute('tracked_usage_count') === 0
                         ? self::noTrackedUsageTooltip()
@@ -510,15 +514,18 @@ class MediaTable implements TableConfigurator
                     ->badge()
                     ->color(fn (Media $record): string => self::healthColor($record, 'danger'))
                     ->tooltip(fn (Media $record): string => self::healthTooltip($record)),
-                TextColumn::make('card_owner')
-                    ->label(__('capell-admin::media.attached_to'))
-                    ->state(fn (Media $record): string => self::getOwnerLabel($record) ?? (string) __('capell-admin::media.not_attached'))
-                    ->url(fn (Media $record): ?string => self::getOwnerUrl($record))
-                    ->color('gray'),
-                TextColumn::make('card_size')
-                    ->label(__('capell-admin::table.size'))
-                    ->state(fn (Media $record): ?string => ($size = self::knownSize($record)) === null ? null : Number::fileSize($size))
-                    ->color('gray'),
+                Split::make([
+                    TextColumn::make('card_owner')
+                        ->label(__('capell-admin::media.attached_to'))
+                        ->state(fn (Media $record): string => self::getOwnerLabel($record) ?? (string) __('capell-admin::media.not_attached'))
+                        ->url(fn (Media $record): ?string => self::getOwnerUrl($record))
+                        ->color('gray'),
+                    TextColumn::make('card_size')
+                        ->label(__('capell-admin::table.size'))
+                        ->state(fn (Media $record): ?string => ($size = self::knownSize($record)) === null ? null : Number::fileSize($size))
+                        ->color('gray')
+                        ->grow(false),
+                ]),
             ])->space(2),
         ];
     }
@@ -583,14 +590,10 @@ class MediaTable implements TableConfigurator
                 ->label(__('capell-admin::table.usage'))
                 ->color(fn (int $state): ?string => $state === 0 ? 'gray' : null)
                 ->getStateUsing(fn (Media $record): int => (int) $record->getAttribute('tracked_usage_count'))
-                ->formatStateUsing(fn (Media $record, int $state): string => $state === 0
-                    ? self::zeroUsageLabel($record)
-                    : self::usageLabel($record))
+                ->formatStateUsing(fn (Media $record): string => self::usageLabel($record))
                 ->tooltip(fn (int $state): string => $state === 0
                     ? self::noTrackedUsageTooltip()
                     : trans_choice('capell-admin::table.asset_usage_count_tooltip', $state, ['count' => $state]))
-                ->description(self::keptReason(...))
-                ->wrap()
                 ->url(fn (Media $record, int $state): ?string => $state > 0 || resolve(MediaUseFinder::class)->for($record)->places !== [] ? self::getUsageUrl($record) : null)
                 ->toggleable(),
             // A badge only when there is something to fix, as on the cards: a healthy file shows none,
@@ -722,28 +725,6 @@ class MediaTable implements TableConfigurator
             : (string) __('capell-admin::media.not_used_accessible');
     }
 
-    /** An item attached to a record is in use there, so say only that it is not used anywhere else. */
-    protected static function zeroUsageLabel(Media $media): string
-    {
-        $use = resolve(MediaUseFinder::class)->for($media);
-
-        if ($use->places !== []) {
-            return $use->summary();
-        }
-
-        if ((bool) $media->getAttribute('is_used') || $use->total() > 0) {
-            return (string) __('capell-admin::media_usage.used_out_of_sight');
-        }
-
-        if (self::getOwnerLabel($media) === null) {
-            return self::noTrackedUsageLabel();
-        }
-
-        return SiteAccess::current()->isGlobal()
-            ? (string) __('capell-admin::media.not_used_elsewhere')
-            : (string) __('capell-admin::media.not_used_elsewhere_accessible');
-    }
-
     protected static function noTrackedUsageTooltip(): string
     {
         return (string) __(SiteAccess::current()->isGlobal()
@@ -758,16 +739,6 @@ class MediaTable implements TableConfigurator
         }
 
         return AdminSurfaceLookup::resource(ResourceEnum::Media)::getUrl('edit', ['record' => $media]);
-    }
-
-    /** Under the usage of a file that is in use, in words: a switched-off button says nothing on a phone. */
-    private static function keptReason(Media $media): ?string
-    {
-        if ($media->trashed()) {
-            return null;
-        }
-
-        return resolve(MediaUseFinder::class)->for($media)->reason($media->isFileBacked());
     }
 
     /** A side panel with the large preview and the details people check before they use a file. */
@@ -795,14 +766,15 @@ class MediaTable implements TableConfigurator
             ]));
     }
 
+    /** "Used on 3 pages" or "Not used": why that keeps a file stands with its Delete. */
     private static function usageLabel(Media $media): string
     {
-        $usage = (int) $media->getAttribute('tracked_usage_count');
+        $use = resolve(MediaUseFinder::class)->for($media);
 
         return match (true) {
-            $usage === 0 => self::zeroUsageLabel($media),
-            $usage === 1 && $media->model instanceof Pageable && (int) $media->getAttribute('owner_usage_count') === 1 => (string) __('capell-admin::media_usage.used_on_one_page'),
-            default => trans_choice('capell-admin::media.usage_count', $usage, ['count' => $usage]),
+            ! $use->certain => (string) __('capell-admin::media_usage.use_unknown'),
+            $use->total() > 0 => $use->summary(),
+            default => (string) __('capell-admin::media_usage.not_used_short'),
         };
     }
 

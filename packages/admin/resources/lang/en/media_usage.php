@@ -3,8 +3,6 @@
 declare(strict_types=1);
 
 return [
-    'used_on_one_page' => 'Used on 1 page',
-    'used_out_of_sight' => 'Used on a site you cannot open',
     'upload_photo' => 'Upload a photo',
     'upload_file_only' => 'Upload a file (not kept in Media)',
     'used_on_pages' => '{1} Used on 1 page|[2,*] Used on :count pages',
@@ -21,5 +19,13 @@ return [
     'deleted' => 'Moved to the trash',
     'not_deleted' => 'Not deleted',
     'replace_everywhere' => 'All the places that use this file will show the new one.',
+    'place_in_trash' => ':name (in the trash)',
     'kept_in_use' => ':name: :reason',
+    'not_used_short' => 'Not used',
+    'use_unknown' => 'Cannot tell if it is used',
+    'place_in_history' => ':name (in its publishing history)',
+    'history_hint' => 'A use in publishing history cannot be taken off by hand. Only replacing the file changes it.',
+    'history_replace' => '{1} :used, so it cannot be deleted. It is kept in publishing history, so replace it rather than delete it.|[2,*] :used, so it cannot be deleted. They are kept in publishing history, so replace it rather than delete it.',
+    'history_only' => '{1} :used, so it cannot be deleted. It is kept in publishing history, which cannot be edited.|[2,*] :used, so it cannot be deleted. They are kept in publishing history, which cannot be edited.',
+    'versions_not_checked' => 'Earlier versions of pages are not checked: one that shows this file would lose the picture.',
 ];

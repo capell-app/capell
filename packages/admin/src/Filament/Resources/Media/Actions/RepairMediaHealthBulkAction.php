@@ -62,7 +62,7 @@ final class RepairMediaHealthBulkAction
             ->modalHeading($heading)
             ->modalDescription(fn (Collection $records): string => $description . ' ' . __('capell-admin::bulk_actions.media_selected_count', [
                 'count' => $records->count(),
-            ]))
+            ]) . ($repair === MediaHealthRepairEnum::DeleteUnused ? ' ' . __('capell-admin::media_usage.versions_not_checked') : ''))
             ->action(function (Collection $records, Component $livewire) use ($repair): void {
                 /** @var User $actor */
                 $actor = auth()->user();

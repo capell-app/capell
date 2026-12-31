@@ -3,8 +3,6 @@
 declare(strict_types=1);
 
 return [
-    'used_on_one_page' => 'Auf 1 Seite verwendet',
-    'used_out_of_sight' => 'Auf einer Website verwendet, die Sie nicht öffnen können',
     'upload_photo' => 'Foto hochladen',
     'upload_file_only' => 'Datei hochladen (wird nicht in „Medien“ gespeichert)',
     'used_on_pages' => '{1} Auf 1 Seite verwendet|[2,*] Auf :count Seiten verwendet',
@@ -21,5 +19,13 @@ return [
     'deleted' => 'In den Papierkorb verschoben',
     'not_deleted' => 'Nicht gelöscht',
     'replace_everywhere' => 'Alle Stellen, die diese Datei verwenden, zeigen dann die neue.',
+    'place_in_trash' => ':name (im Papierkorb)',
     'kept_in_use' => ':name: :reason',
+    'not_used_short' => 'Nicht verwendet',
+    'use_unknown' => 'Verwendung nicht feststellbar',
+    'place_in_history' => ':name (im Veröffentlichungsverlauf)',
+    'history_hint' => 'Eine Verwendung im Veröffentlichungsverlauf lässt sich nicht von Hand entfernen. Nur das Ersetzen der Datei ändert sie.',
+    'history_replace' => '{1} :used, deshalb kann die Datei nicht gelöscht werden. Sie steckt im Veröffentlichungsverlauf, ersetzen Sie sie also, statt sie zu löschen.|[2,*] :used, deshalb kann die Datei nicht gelöscht werden. Sie steckt im Veröffentlichungsverlauf, ersetzen Sie sie also, statt sie zu löschen.',
+    'history_only' => '{1} :used, deshalb kann die Datei nicht gelöscht werden. Sie steckt im Veröffentlichungsverlauf, der sich nicht bearbeiten lässt.|[2,*] :used, deshalb kann die Datei nicht gelöscht werden. Sie steckt im Veröffentlichungsverlauf, der sich nicht bearbeiten lässt.',
+    'versions_not_checked' => 'Frühere Versionen von Seiten werden nicht geprüft: Zeigt eine davon diese Datei, fehlt ihr danach das Bild.',
 ];

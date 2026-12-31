@@ -177,7 +177,7 @@ final class SiteAccessQueryAllowList
                 'holders|' . PagePropertyValue::class . '::query()->withoutGlobalScopes()->where(\'media_id\', $media->getKey())->distinct()->pluck(\'page_id\')',
                 'holders|' . TermPropertyValue::class . '::query()->withoutGlobalScopes()->where(\'media_id\', $media->getKey())->distinct()->pluck(\'term_id\')',
                 'holders|' . ContentGraphEdge::class . "::query()->withoutGlobalScopes()->whereIn('target_type', " . MediaUse::class . '::morphTypes($media))->where(\'target_id\', $media->getKey())->toBase()->get([\'source_type\', \'source_id\'])',
-                'record|$model->newQueryWithoutScopes()->whereKey($id)->first()',
+                'records|$model->newQueryWithoutScopes()->whereKey($some)->get()',
             ],
             'packages/admin/src/Actions/Media/UploadSiteMediaAction.php' => ['cleanAttempt|' . Media::class . '::query()->withTrashed()->useWritePdo()->whereKey($attempt->mediaId)->exists()'],
             // Not a query: the text box's own reader of what is typed, which holds no records.

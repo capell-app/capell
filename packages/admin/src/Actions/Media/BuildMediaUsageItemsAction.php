@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Actions\Media;
 
 use Capell\Admin\Support\AdminSurfaceLookup;
+use Capell\Admin\Support\Media\MediaUseFinder;
 use Capell\Core\Contracts\Pageable;
 use Capell\Core\Models\AssetAttachment;
 use Capell\Core\Models\Media;
@@ -33,7 +34,7 @@ final class BuildMediaUsageItemsAction
     public const int DEFAULT_LIMIT = 12;
 
     /**
-     * @return list<array{label: string, title: string, url: string|null}>
+     * @return list<array{label: string, type: string, title: string, url: string|null}>
      */
     public function handle(?Media $media, bool $showAll = false): array
     {
@@ -128,13 +129,14 @@ final class BuildMediaUsageItemsAction
     }
 
     /**
-     * @return array{label: string, title: string, url: string|null}
+     * @return array{label: string, type: string, title: string, url: string|null}
      */
     private function usageItem(string $label, Model $model): array
     {
         return [
             'label' => $label,
-            'title' => $this->modelTitle($model),
+            'type' => RecordTypeName::one($model),
+            'title' => MediaUseFinder::placeName($this->modelTitle($model), $model),
             'url' => $this->resourceUrl($model),
         ];
     }

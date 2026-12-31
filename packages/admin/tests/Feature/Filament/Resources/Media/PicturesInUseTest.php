@@ -6,13 +6,17 @@ use Capell\Admin\Actions\Media\BuildMediaUsageItemsAction;
 use Capell\Admin\Actions\Media\DeleteMediaAction;
 use Capell\Admin\Actions\Media\RepairMediaHealthAction;
 use Capell\Admin\Enums\MediaHealthRepairEnum;
+use Capell\Admin\Filament\Resources\Media\Actions\DeleteMediaTableAction;
 use Capell\Admin\Filament\Resources\Media\Pages\EditMedia;
 use Capell\Admin\Filament\Resources\Media\Pages\ListMedia;
 use Capell\Admin\Support\Media\MediaUseFinder;
+use Capell\Admin\Tests\Fixtures\TestVersion;
 use Capell\Core\Models\AssetAttachment;
 use Capell\Core\Models\ContentGraphEdge;
+use Capell\Core\Models\EditorScratchDraft;
 use Capell\Core\Models\Media;
 use Capell\Core\Models\Page;
+use Capell\Core\Models\PageDraft;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Term;
 use Capell\Core\Models\TermPropertyValue;
@@ -20,6 +24,13 @@ use Capell\Core\Support\Media\MediaUse;
 use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Capell\Tests\Support\FilamentNotificationSnapshots;
+use Illuminate\Database\Eloquent\Factories\Factory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
@@ -171,4 +182,128 @@ it('does not remove for good a picture in the trash that something still uses', 
         ->assertTableActionDisabled('forceDelete', $this->picture);
 
     expect(Media::onlyTrashed()->find($this->picture->getKey()))->not->toBeNull();
+});
+
+it('keeps a picture when the tables to read cannot even be listed', function (): void {
+    $page = Page::factory()->for($this->site)->withTranslations()->createOne(['name' => 'Story']);
+    $page->translations()->firstOrFail()->forceFill(['content' => '<img src="' . $this->picture->getUrl() . '">'])->save();
+    $halfRemoved = new class extends Model
+    {
+        /** @use HasFactory<Factory<static>> */
+        use HasFactory;
+
+        public static bool $breaks = false;
+
+        public function __construct(array $attributes = [])
+        {
+            throw_if(self::$breaks, RuntimeException::class, 'This package is half removed.');
+            parent::__construct($attributes);
+        }
+    };
+    Relation::morphMap(['half-removed' => $halfRemoved::class]);
+    $halfRemoved::$breaks = true;
+
+    try {
+        $use = DeleteMediaAction::run($this->picture);
+    } finally {
+        $halfRemoved::$breaks = false;
+    }
+
+    expect($use?->certain)->toBeFalse()
+        ->and($this->picture->refresh()->trashed())->toBeFalse();
+});
+
+it('names the page a draft or an open form is for, once', function (): void {
+    $page = Page::factory()->for($this->site)->withTranslations()->createOne(['name' => 'Story']);
+    $text = '<img src="' . $this->picture->getUrl() . '">';
+    $record = ['site_id' => $this->site->id, 'record_type' => $page->getMorphClass(), 'record_id' => $page->id, 'saved_at' => now()];
+    $page->translations()->firstOrFail()->forceFill(['content' => $text])->save();
+    PageDraft::query()->create([...$record, 'revision' => 'first', 'parts' => ['form' => ['content' => $text]]]);
+    EditorScratchDraft::query()->create([...$record, 'user_id' => auth()->id(), 'locale' => 'en', 'context' => 'edit', 'payload' => ['content' => $text], 'content_hash' => 'x', 'expires_at' => now()->addDay()]);
+
+    $use = resolve(MediaUseFinder::class)->for($this->picture);
+
+    expect(array_column($use->places, 'title'))->toBe(['Story'])
+        ->and($use->hidden)->toBe(0);
+});
+
+it('lists every page, also when they have the same name, and says which is in the trash', function (): void {
+    [$attached] = putOnPages($this->picture, $this->site, 'First');
+    [$pasted, $trashed] = Page::factory()->count(2)->for($this->site)->withTranslations()->sequence(['name' => 'Second'], ['name' => 'Third'])->create()->all();
+
+    foreach ([$pasted, $trashed] as $page) {
+        $page->translations()->firstOrFail()->forceFill(['content' => '<img src="' . $this->picture->getUrl() . '">'])->save();
+    }
+
+    DB::table($attached->getTable())->update(['name' => 'Contact']);
+    $trashed->delete();
+
+    $html = Livewire::test(EditMedia::class, ['record' => $this->picture->getKey()])
+        ->assertSee('Contact (in the trash)')
+        ->html();
+
+    expect($html)->toContain('/pages/' . $attached->getKey() . '/edit', '/pages/' . $pasted->getKey() . '/edit');
+});
+
+it('reads the text once for the list, not at each click', function (): void {
+    $reads = 0;
+    Page::factory()->for($this->site)->withTranslations()->createOne();
+    Livewire::test(ListMedia::class);
+    app()->forgetScopedInstances();
+    DB::listen(function (object $query) use (&$reads): void {
+        $reads += str_contains($query->sql, 'translations') && str_ends_with($query->sql, 'limit 50') ? 1 : 0;
+    });
+
+    Livewire::test(ListMedia::class);
+
+    expect($reads)->toBe(0);
+});
+
+it('says Replace only where Replace is offered, and keeps the card short', function (): void {
+    putOnPages($this->picture, $this->site, 'About us');
+
+    Livewire::test(ListMedia::class)
+        ->assertTableColumnStateSet('card_usage', 'Used on 1 page', $this->picture)
+        ->assertTableActionVisible('why-not-deleted', $this->picture);
+
+    $reader = User::factory()->createOne();
+    $reader->assignedSiteIds = collect([(int) $this->site->getKey()]);
+
+    foreach (['View:Media', 'ViewAny:Media', 'Delete:Media', 'View:Page', 'ViewAny:Page'] as $permission) {
+        Permission::findOrCreate($permission, 'web');
+        $reader->givePermissionTo($permission);
+    }
+
+    test()->actingAs($reader);
+
+    expect(DeleteMediaTableAction::offersReplace($this->picture))->toBeFalse()
+        ->and(resolve(MediaUseFinder::class)->fresh($this->picture)->reason(false))->not->toContain('Replace');
+});
+
+it('says before deleting that earlier versions are not checked', function (): void {
+    Livewire::test(ListMedia::class)
+        ->mountTableAction('delete-media', $this->picture)
+        ->assertMountedActionModalSee('Earlier versions of pages are not checked');
+});
+
+it('leads a use in publishing history to the page it is a version of', function (): void {
+    Schema::create('test_versions', function (Blueprint $table): void {
+        $table->id();
+        $table->morphs('revisionable');
+    });
+    Relation::morphMap(['test-version' => TestVersion::class]);
+    $page = Page::factory()->for($this->site)->createOne(['name' => 'Story']);
+    $version = TestVersion::query()->create(['revisionable_type' => $page->getMorphClass(), 'revisionable_id' => $page->getKey()]);
+    ContentGraphEdge::query()->create([
+        'source_type' => 'test-version', 'source_id' => $version->getKey(),
+        'target_type' => $this->picture->getMorphClass(), 'target_id' => $this->picture->getKey(),
+        'kind' => 'uses_media', 'strength' => 'strong', 'source_package' => 'vendor/history',
+    ]);
+
+    $use = resolve(MediaUseFinder::class)->fresh($this->picture);
+
+    expect($use->places)->toHaveCount(1)
+        ->and($use->places[0]->title)->toBe('Story (in its publishing history)')
+        ->and($use->places[0]->url)->toContain('/pages/' . $page->getKey() . '/edit')
+        ->and($use->reason(false))->toContain('publishing history')->not->toContain('take it off');
 });

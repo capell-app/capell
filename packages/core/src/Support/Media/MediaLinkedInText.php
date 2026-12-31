@@ -92,7 +92,7 @@ final class MediaLinkedInText
      * Where stored text links to each of the files: the rows by table, read once for all of them.
      *
      * @param  iterable<Media>  $media
-     * @param  string|null  $unreadable  set to the table that could not be read, so no file can be ruled out
+     * @param  string|null  $unreadable  set to the table that could not be read, or '' when the tables could not be listed, so no file can be ruled out
      * @return array<int, array<string, list<int|string|null>>> only files with a link, by media key
      */
     public static function linksTo(iterable $media, ?string &$unreadable = null): array
@@ -113,7 +113,8 @@ final class MediaLinkedInText
             }
         } catch (Throwable $throwable) {
             report($throwable);
-            $unreadable = $table;
+            // Without a table's name the list of tables could not be made: that rules out no file either.
+            $unreadable = $table ?? '';
         }
 
         return array_map(static fn (array $tables): array => array_map(

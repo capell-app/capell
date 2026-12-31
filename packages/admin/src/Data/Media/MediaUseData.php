@@ -41,6 +41,12 @@ final class MediaUseData extends Data
             : trans_choice('capell-admin::media_usage.used_in_places', $this->total(), $count);
     }
 
+    /** Whether some use is in an earlier version, which cannot be taken off by hand. */
+    public function hasHistory(): bool
+    {
+        return array_any($this->places, static fn (MediaUsePlaceData $place): bool => $place->inHistory);
+    }
+
     /** Why the file cannot be deleted, and what to do instead. */
     public function reason(bool $replaceable): ?string
     {
@@ -54,7 +60,12 @@ final class MediaUseData extends Data
 
         $used = ['used' => $this->summary()];
 
+        $onlyHistory = $this->hidden === 0 && array_all($this->places, static fn (MediaUsePlaceData $place): bool => $place->inHistory);
+
         return match (true) {
+            // Nothing to take it off: an earlier version cannot be edited.
+            $onlyHistory && $replaceable => trans_choice('capell-admin::media_usage.history_replace', $this->total(), $used),
+            $onlyHistory => trans_choice('capell-admin::media_usage.history_only', $this->total(), $used),
             $replaceable && $this->onlyPages => trans_choice('capell-admin::media_usage.replace_or_remove_pages', $this->total(), $used),
             $replaceable => trans_choice('capell-admin::media_usage.replace_or_remove_places', $this->total(), $used),
             $this->onlyPages => trans_choice('capell-admin::media_usage.remove_pages', $this->total(), $used),

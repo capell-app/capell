@@ -20,6 +20,7 @@ use Capell\Admin\Filament\Resources\Media\Tables\MediaTable;
 use Capell\Admin\Support\AdminSurfaceLookup;
 use Capell\Admin\Support\Filament\RawState;
 use Capell\Admin\Support\Media\MediaDisplay;
+use Capell\Admin\Support\Media\MediaUseFinder;
 use Capell\Core\Actions\Media\StoreVideoPosterAction;
 use Capell\Core\Data\Media\ExternalVideoData;
 use Capell\Core\Enums\Media\ExternalVideoProvider;
@@ -84,6 +85,15 @@ class EditMedia extends EditRecord
         $resource = AdminSurfaceLookup::resource(ResourceEnum::Media);
 
         return $resource;
+    }
+
+    #[Override]
+    public function mount(int|string $record): void
+    {
+        parent::mount($record);
+
+        // The list may be a minute behind; whoever opens a file has often just changed the page it is on.
+        resolve(MediaUseFinder::class)->fresh($this->record);
     }
 
     #[Override]
@@ -560,6 +570,7 @@ class EditMedia extends EditRecord
             DeleteMediaTableAction::make()
                 ->record(fn (): Media => $this->record)
                 ->after(fn () => $this->redirect(MediaResource::getUrl())),
+            DeleteMediaTableAction::reason()->record(fn (): Media => $this->record),
             ...collect(app()->tagged(MediaEditActionExtender::TAG))
                 ->flatMap(fn (MediaEditActionExtender $extender): array => $extender->getHeaderActions($this))
                 ->all(),

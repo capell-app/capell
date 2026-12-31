@@ -13,5 +13,8 @@ final class MediaUsePlaceData extends Data
         public readonly string $id,
         public readonly string $title,
         public readonly ?string $url,
+        public readonly string $type = '',
+        // Only in an earlier version, which nobody can edit.
+        public readonly bool $inHistory = false,
     ) {}
 }
