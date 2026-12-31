@@ -36,9 +36,7 @@ final readonly class CopiedPageTextSiteHealthReportExtender implements SiteHealt
             return [];
         }
 
-        $translations = Translation::query()
-            ->withoutGlobalScopes()
-            ->whereNull('deleted_at')
+        $translations = SiteAccess::current()->query(Translation::class)
             ->whereKey([...$lost, ...$failed])
             ->with('language')
             ->get(['id', 'language_id', 'translatable_id', 'content', 'title'])

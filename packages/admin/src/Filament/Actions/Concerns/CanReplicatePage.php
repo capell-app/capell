@@ -86,9 +86,9 @@ trait CanReplicatePage
 
         $actor = auth()->user();
 
-        return $actor instanceof Authenticatable && PageReviewGuard::requiresReview($actor, $replica)
-            ? (string) __('capell-admin::message.replicate_success_draft')
-            : (string) __('capell-admin::message.replicate_success_draft_unpublished');
+        return $actor instanceof Authenticatable && PageReviewGuard::mayPublish($actor, $replica)
+            ? (string) __('capell-admin::message.replicate_success_draft_unpublished')
+            : (string) __('capell-admin::message.replicate_success_draft');
     }
 
     protected function replicaEditUrl(Page $replica): string

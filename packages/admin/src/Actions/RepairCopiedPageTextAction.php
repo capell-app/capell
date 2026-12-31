@@ -179,7 +179,8 @@ class RepairCopiedPageTextAction
         try {
             resolve(CapellCacheManager::class)->flushCache();
 
-            $siteIds = Page::query()->withoutGlobalScopes()->whereKey($pageIds)->distinct()->pluck('site_id');
+            $page = new Page;
+            $siteIds = $page->getConnection()->table($page->getTable())->whereIn($page->getKeyName(), $pageIds)->distinct()->pluck('site_id');
             event(new FrontendSurrogateKeysInvalidated($siteIds->map(static fn (mixed $id): string => 'site-' . $id)->all()));
 
             if (array_key_exists('capell:html-cache:clear', Artisan::all())) {
