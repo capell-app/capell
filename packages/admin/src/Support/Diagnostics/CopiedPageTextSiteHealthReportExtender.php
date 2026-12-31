@@ -9,7 +9,6 @@ use Capell\Admin\Contracts\Diagnostics\SiteHealthReportExtender;
 use Capell\Admin\Data\Diagnostics\DiagnosticCheckData;
 use Capell\Admin\Data\Diagnostics\DiagnosticSectionData;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
-use Capell\Admin\Support\Editor\StoredHtml\StoredHtmlDocument;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Translation;
 use Capell\Core\Models\UpgradeLogEntry;
@@ -32,18 +31,20 @@ final readonly class CopiedPageTextSiteHealthReportExtender implements SiteHealt
         $lost = array_map(intval(...), (array) $left?->metaGet('lost', []));
         $failed = array_map(intval(...), (array) $left?->metaGet('failed', []));
 
-        if ($lost === [] && $failed === []) {
+        $noted = [...$lost, ...$failed, ...array_map(intval(...), (array) $left?->metaGet('repaired', []))];
+
+        if ($noted === []) {
             return [];
         }
 
         $translations = SiteAccess::current()->query(Translation::class)
-            ->whereKey([...$lost, ...$failed])
+            ->whereKey($noted)
             ->with('language')
-            ->get(['id', 'language_id', 'translatable_id', 'content', 'title'])
+            ->get(['id', 'language_id', 'translatable_id', 'content', 'meta', 'title'])
             // Read as stored: what the cast makes of it depends on the page type.
-            ->filter(static fn (Translation $translation): bool => in_array($translation->id, $lost, true)
-                ? $translation->getRawOriginal('content') === RepairCopiedPageTextAction::LOST_TEXT
-                : StoredHtmlDocument::fromStored($translation->getRawOriginal('content')) !== null);
+            // A restored version may hold the document again until the page is saved. A deleted language has no form to mend it in.
+            ->filter(static fn (Translation $translation): bool => $translation->getRelation('language') !== null
+                && RepairCopiedPageTextAction::isLeft($translation->getRawOriginal('content'), $translation->getRawOriginal('meta')));
         $pages = SiteAccess::current()->query(Page::class)
             ->withTrashed()
             ->whereKey($translations->pluck('translatable_id')->all())
@@ -61,7 +62,7 @@ final readonly class CopiedPageTextSiteHealthReportExtender implements SiteHealt
                 continue;
             }
 
-            $isLost = in_array($translation->id, $lost, true);
+            $isLost = in_array($translation->getRawOriginal('content'), RepairCopiedPageTextAction::LOST_TEXTS, true);
 
             $checks[] = new DiagnosticCheckData(
                 status: 'amber',
