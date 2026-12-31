@@ -81,6 +81,7 @@ use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Filament\Resources\Pages\RelationManagers\UrlsRelationManager;
 use Capell\Admin\Support\AdminSurfaceLookup;
 use Capell\Admin\Support\AdminZoneRegistry;
+use Capell\Admin\Support\EventSourcing\EventSourcedRestoreAccess;
 use Capell\Admin\Support\Filament\RenderedStateBindings;
 use Capell\Admin\Support\HeaderActions\ArrangeHeaderActions;
 use Capell\Admin\Support\Livewire\FormContent;
@@ -1965,7 +1966,9 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             ->visible(fn (): bool => $this->hasVersionHistory())
             ->slideOver()
             ->modalHeading(__('capell-admin::event-sourcing.version_history'))
-            ->modalDescription(__('capell-admin::event-sourcing.version_history_description'))
+            ->modalDescription(fn (): string => resolve(EventSourcedRestoreAccess::class)->allowsRestore($this->record)
+                ? (string) __('capell-admin::event-sourcing.version_history_description')
+                : (string) __('capell-admin::event-sourcing.version_history_read_only'))
             ->modalContent(function (): ViewContract {
                 /** @var view-string $view */
                 $view = 'capell-admin::filament.actions.version-history';

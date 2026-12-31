@@ -23,6 +23,9 @@ final class RollbackPreviewData extends Data
      * @param  array<string, mixed>  $targetState
      * @param  bool  $isPartial  the version is of another copy or has no words, so it brings back only part of the record
      * @param  bool  $mayBeOfStagedCopy  the version does not say whose it is, so its words may never have been published
+     * @param  array<int, array{old: string, new: string}>  $oldAddresses  per language, the address of now and the one the version had.
+     *                                                                     It comes back only when asked for.
+     * @param  list<int>  $addedLanguageIds  languages added since the version, which stay unless asked for
      */
     public function __construct(
         public readonly int $toVersion,
@@ -32,6 +35,8 @@ final class RollbackPreviewData extends Data
         public readonly array $targetState,
         public readonly bool $isPartial = false,
         public readonly bool $mayBeOfStagedCopy = false,
+        public readonly array $oldAddresses = [],
+        public readonly array $addedLanguageIds = [],
     ) {}
 
     public function isBlocked(): bool
