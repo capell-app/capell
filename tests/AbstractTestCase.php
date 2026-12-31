@@ -88,6 +88,9 @@ abstract class AbstractTestCase extends TestCase
 
     private ?string $skeletonAppUrl = null;
 
+    /** @var array<string, class-string<Model>>|null */
+    private ?array $earlierMorphMap = null;
+
     #[Override]
     protected function setUp(): void
     {
@@ -109,6 +112,8 @@ abstract class AbstractTestCase extends TestCase
         }
 
         $this->clearTestbenchConfigCacheFile();
+        // Read before the providers boot, which add their own names to it.
+        $this->earlierMorphMap = Relation::morphMap();
         $this->setUpTestbenchApplication();
         $this->snapshotSkeletonEnvironment();
 
@@ -187,7 +192,11 @@ abstract class AbstractTestCase extends TestCase
         try {
             $this->restoreSkeletonEnvironment();
         } finally {
-            parent::tearDown();
+            try {
+                parent::tearDown();
+            } finally {
+                $this->restoreMorphMap();
+            }
         }
     }
 
@@ -571,6 +580,14 @@ abstract class AbstractTestCase extends TestCase
         $contents = is_file((string) $this->skeletonEnvPath) ? file_get_contents((string) $this->skeletonEnvPath) : false;
 
         return $contents === false ? null : $contents;
+    }
+
+    /** Laravel keeps the names of models for the whole process, so a later test would still find this one's. */
+    private function restoreMorphMap(): void
+    {
+        if ($this->earlierMorphMap !== null) {
+            Relation::morphMap($this->earlierMorphMap, merge: false);
+        }
     }
 
     private function restoreSkeletonEnvironment(): void
