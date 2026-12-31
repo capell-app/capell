@@ -174,7 +174,7 @@ it('restores a version of a staged copy inside its workspace, and leaves the liv
     setPropertyValue($copy, $teaser, 'Newer teaser', $page->translations()->sole());
     saveCopy($this->copies, $copy, 'Newer words', 'about-newer');
 
-    ApplyRollbackAction::run($copy->refresh(), $version);
+    ApplyRollbackAction::run($copy->refresh(), $version, restoreAddress: true);
 
     $workspacesOf = fn (string $model, string $owner): array => $model::query()->withoutGlobalScopes()->where($owner . '_type', $copy->getMorphClass())
         ->where($owner . '_id', $copy->getKey())->pluck('workspace_id')->unique()->map(fn (mixed $id): int => (int) $id)->values()->all();
@@ -271,13 +271,14 @@ it('says that a version may be of a staged copy when it does not say whose it is
     [$live, $staged] = [$this->copies->stateOf($page), $this->copies->stateOf($copy)];
     $preview = BuildRollbackPreviewAction::run($page, $version);
 
-    expect(array_column($preview->issues, 'code'))->toBe(['version_of_unknown_copy'])
+    // The version hides the page for a year, so the dates of now stay.
+    expect(array_column($preview->issues, 'code'))->toBe(['version_of_unknown_copy', 'version_dates_stay'])
         ->and($preview->issues[0]->message)->toBe(__('capell::message.version_of_unknown_copy'))->not->toContain('::')
         ->and(fn (): mixed => ApplyRollbackAction::run($page, $version))->toThrow(RollbackBlocked::class)
         ->and($this->copies->stateOf($page))->toEqual($live);
 
     // Most of these are of the page itself, so someone who was told gets all of it.
-    ApplyRollbackAction::run($page, $version, acceptPartial: true);
+    ApplyRollbackAction::run($page, $version, acceptPartial: true, restoreAddress: true);
 
     expect(wordsAndAddresses($this->copies->stateOf($page)))->toBe(wordsAndAddresses($staged))
         ->and($this->copies->stateOf($copy))->toEqual($staged);
@@ -301,7 +302,7 @@ it('takes nothing off the page that a version has nothing of when it does not sa
         ->and($restored['terms'])->toEqual($live['terms'])->toHaveCount(1)
         ->and($restored['propertyValues'])->toEqual($live['propertyValues'])->toHaveCount(1)
         ->and(array_column($restored['translations'], 'title'))->toBe(['New words'])
-        ->and(array_column($preview->fields, 'path'))->toEqualCanonicalizing(['translations', 'pageUrls']);
+        ->and(array_column($preview->fields, 'path'))->toEqualCanonicalizing(['translations']);
 });
 
 it('compares a version with the one before it of the same copy, and the first of a copy with the page', function (): void {

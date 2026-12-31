@@ -781,10 +781,10 @@ function latestPageVersion(Page $page): int
 }
 
 /** Brings a version back the way History does, and says whether the page took it. */
-function restorePageVersion(Page $page, int $version): bool
+function restorePageVersion(Page $page, int $version, bool $restoreAddress = false): bool
 {
     try {
-        ApplyRollbackAction::run($page, $version, acceptPartial: true);
+        ApplyRollbackAction::run($page, $version, acceptPartial: true, restoreAddress: $restoreAddress);
     } catch (RollbackBlocked) {
         return false;
     }
@@ -846,7 +846,7 @@ it('refuses restoring an earlier slug of a never-published page while a live pag
     expect($activityId)->toBeGreaterThan(0)
         ->and($childUrls)->each->toContain('/renamed-parent/');
 
-    expect(restorePageVersion($parent->refresh(), $originalVersion))->toBeFalse()
+    expect(restorePageVersion($parent->refresh(), $originalVersion, restoreAddress: true))->toBeFalse()
         ->and($parent->translations()->firstOrFail()->slug)->toBe('renamed-parent');
 
     auth()->logout();
@@ -859,7 +859,7 @@ it('refuses restoring an earlier slug of a never-published page while a live pag
 
     expect(revertPageActivity($parent->refresh(), $activityId)->messageKey)->toBe('capell-admin::event-sourcing.revert_changed_since')
         ->and($parent->translations()->firstOrFail()->slug)->toBe('renamed-parent')
-        ->and(restorePageVersion($parent->refresh(), $originalVersion))->toBeTrue()
+        ->and(restorePageVersion($parent->refresh(), $originalVersion, restoreAddress: true))->toBeTrue()
         ->and($parent->translations()->firstOrFail()->slug)->toBe($original);
 });
 

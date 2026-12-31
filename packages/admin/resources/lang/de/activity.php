@@ -27,6 +27,7 @@ return [
     'open_resource' => 'Geändertes öffnen',
     'package' => 'Paket',
     'revert_description' => 'Dadurch werden die gespeicherten alten Werte wiederhergestellt.',
+    'revert_shows_page' => 'Diese Seite ist zurzeit ausgeblendet. Wenn Sie zurücksetzen, ist sie für Besucher sofort wieder sichtbar.',
     'revert_failed' => 'Protokolleintrag konnte nicht zurückgesetzt werden',
     'revert_fields' => 'Zurückzusetzende Felder',
     'revert_fields_help' => 'Nur die ausgewählten Felder werden wiederhergestellt. Felder, die eine paketspezifische Behandlung brauchen, sind hier nicht auswählbar.',

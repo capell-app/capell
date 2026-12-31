@@ -135,7 +135,7 @@ it('keeps the other addresses of a page when the version has words but no addres
     expect(resolve(RollbackService::class)->targetStateAt($page->uuid, $first)['pageUrls'])->toBe([])
         ->and(notesBeforeRestore(BuildRollbackPreviewAction::run($page, $first)))->toBe(['version_without_addresses']);
 
-    ApplyRollbackAction::run($page, $first);
+    ApplyRollbackAction::run($page, $first, restoreAddress: true);
 
     expect($page->pageUrls()->whereNull('type')->sole()->url)->toBe('/about')
         ->and($page->pageUrls()->where('type', UrlTypeEnum::Redirect)->pluck('url')->all())->toContain('/old-site/about.html', '/who-we-are')

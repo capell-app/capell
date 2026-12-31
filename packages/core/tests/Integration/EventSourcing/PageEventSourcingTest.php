@@ -158,7 +158,7 @@ it('answers at its address after a restore when the page moved away and back bef
         return resolve(RollbackService::class)->currentVersion($page->uuid);
     };
     $addressAfterRestoring = function (int $version) use ($page): array {
-        ApplyRollbackAction::run($page->refresh(), $version);
+        ApplyRollbackAction::run($page->refresh(), $version, restoreAddress: true);
 
         return $page->pageUrls()->whereNull('type')->pluck('url')->all();
     };
@@ -269,7 +269,7 @@ it('surfaces an empty-url-snapshot collision as a blocked rollback', function ()
     $rollbackBlocked = null;
 
     try {
-        ApplyRollbackAction::run($pageA->fresh(), $targetVersion);
+        ApplyRollbackAction::run($pageA->fresh(), $targetVersion, restoreAddress: true);
     } catch (RollbackBlocked $exception) {
         $rollbackBlocked = $exception;
     }
@@ -428,7 +428,7 @@ it('blocks a rollback whose url would collide with another page', function (): v
         'url' => 'shared-slug',
     ]);
 
-    $preview = BuildRollbackPreviewAction::run($pageA->fresh(), $targetVersion);
+    $preview = BuildRollbackPreviewAction::run($pageA->fresh(), $targetVersion, restoreAddress: true);
 
     expect($preview->isBlocked())->toBeTrue();
     expect($preview->blockingIssues()[0]->code)->toBe('page_url_conflict');
@@ -474,7 +474,7 @@ it('does not go back to an address that another page takes after the preview was
         ]);
     });
 
-    expect(fn (): mixed => ApplyRollbackAction::run($page->fresh(), $targetVersion))->toThrow(RollbackBlocked::class)
+    expect(fn (): mixed => ApplyRollbackAction::run($page->fresh(), $targetVersion, restoreAddress: true))->toThrow(RollbackBlocked::class)
         ->and($isTaken)->toBeTrue()
         ->and($address->fresh()->url)->toBe('moved-slug');
 });
@@ -496,7 +496,7 @@ it('waits for its turn in the page tree before it holds an address, when a versi
         }
     });
 
-    ApplyRollbackAction::run($page->fresh(), $targetVersion, acceptPartial: true);
+    ApplyRollbackAction::run($page->fresh(), $targetVersion, acceptPartial: true, restoreAddress: true);
 
     $turn = array_find_key($queries, static fn (string $sql): bool => str_contains($sql, TableName::resolve('site_domain_claim_locks')));
     $address = array_find_key($queries, static fn (string $sql): bool => str_contains($sql, TableName::resolve('page_urls')));
