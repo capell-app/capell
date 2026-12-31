@@ -7,6 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- Leaving an edit, create or settings screen with unsaved changes asks first, also where Capell sits in your application’s own panel. Before, only the page editor and a few other screens asked there, and typed words were lost. **Set up your site** asks too. Your application’s own screens keep the setting of your panel.
 - Only the newest Capell version gets fixes, including security fixes. The security policy, the READMEs and the guides promised 24 months for every 1.x version; all of them now say the same, and the support policy is the one page about it. The compatibility page starts with one table of what Capell supports: PHP, databases, browsers, Windows, hosting and the languages of the admin.
 - The empty **Meta title** box of a page says what is used instead. Before, it showed `:site`.
 - When an admin screen breaks, it says so inside the admin, with the sidebar, the search and the time of the fault. Before, it showed the site’s error page. With debug on, you still see the exception.
