@@ -178,11 +178,13 @@ trait CanReplicatePage
     private function withTextEditorsAsSaved(Schema $item, array $row, ?Translation $original): array
     {
         foreach ($item->getFlatComponents(withActions: false, withHidden: true) as $field) {
-            if (! $field instanceof RichEditor) {
+            $statePath = $field instanceof RichEditor ? $field->getStatePath() : null;
+
+            if ($statePath === null) {
                 continue;
             }
 
-            $path = Str::after($field->getStatePath(), $item->getStatePath() . '.');
+            $path = Str::after($statePath, $item->getStatePath() . '.');
 
             if (! is_array(data_get($row, $path))) {
                 continue;
