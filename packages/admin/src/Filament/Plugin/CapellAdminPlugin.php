@@ -225,6 +225,8 @@ class CapellAdminPlugin implements Plugin
     #[Override]
     public function register(Panel $panel): void
     {
+        $this->askBeforeUnsavedChangesAreLost($panel);
+
         // Installed packages start next, and some register admin routes at once.
         if ($this->embedded) {
             AdminPanelEntrypoint::embedIn($panel);
@@ -721,6 +723,17 @@ class CapellAdminPlugin implements Plugin
             },
             scopes: EditPage::class,
         );
+    }
+
+    /**
+     * Capell's own screens ask before typed work is left behind, whoever made the panel. The
+     * application's other screens keep the panel's setting: one that asks everywhere still does.
+     */
+    private function askBeforeUnsavedChangesAreLost(Panel $panel): void
+    {
+        if (! $panel->hasUnsavedChangesAlerts()) {
+            $panel->unsavedChangesAlerts(CapellScreen::isCurrent(...));
+        }
     }
 
     /**

@@ -30,6 +30,9 @@ final class HostPanelProvider extends PanelProvider
 
     public static string $id = 'backoffice';
 
+    /** Whether the host asks before unsaved changes are left, on its own account. */
+    public static bool $unsavedChangesAlerts = false;
+
     #[Override]
     public function panel(Panel $panel): Panel
     {
@@ -40,6 +43,7 @@ final class HostPanelProvider extends PanelProvider
             ->id(self::$id)
             ->path('backoffice')
             ->login()
+            ->unsavedChangesAlerts(self::$unsavedChangesAlerts)
             ->brandName(self::BRAND)
             ->pages([HostDashboard::class])
             ->resources([HostUserResource::class])
