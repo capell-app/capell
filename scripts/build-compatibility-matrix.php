@@ -15,8 +15,9 @@ declare(strict_types=1);
  *   lock update does not make the page stale;
  * - tested versions: the Test All matrix (scripts/test-all/TestAllMatrix.php) and
  *   every workflow in .github/workflows that runs Pest, itself or through a workflow it calls;
- * - lines and release dates: the `## vX.Y.0 - YYYY-MM-DD` headings in CHANGELOG.md;
- * - security dates: docs/operations/support-lines.json, when it exists.
+ * - lines and release dates: the `## vX.Y.0 - YYYY-MM-DD` headings in CHANGELOG.md.
+ *
+ * Only the newest version gets fixes, so no line has an end date for them.
  *
  * The current line is described from the working tree. Older lines keep the row
  * recorded in docs/operations/compatibility.json when they were current, so the
@@ -104,7 +105,6 @@ function compatibilityBuildMatrix(string $root): array
     $locked = compatibilityLockedVersions($root);
     $legs = compatibilityCiLegs($root);
     $releases = compatibilityMinorReleases($root);
-    $supportLines = compatibilitySupportLines($root);
 
     if ($releases === []) {
         throw new RuntimeException('CHANGELOG.md has no `## vX.Y.0 - YYYY-MM-DD` heading.');
@@ -115,9 +115,8 @@ function compatibilityBuildMatrix(string $root): array
 
     $current = [
         'line' => $currentLine,
-        'status' => $supportLines[$currentLine]['status'] ?? 'current',
+        'status' => 'current',
         'released' => $releases[$currentLine],
-        'security_until' => $supportLines[$currentLine]['security_until'] ?? null,
         'php' => [
             'allowed' => $phpConstraint,
             'tested' => $legs['php'],
@@ -157,8 +156,7 @@ function compatibilityBuildMatrix(string $root): array
             continue;
         }
 
-        $previous['status'] = $supportLines[$line]['status'] ?? 'earlier line';
-        $previous['security_until'] = $supportLines[$line]['security_until'] ?? ($previous['security_until'] ?? null);
+        $previous['status'] = 'earlier line';
         $lines[$line] = $previous;
     }
 
@@ -381,45 +379,6 @@ function compatibilityMinorReleases(string $root): array
 }
 
 /**
- * @return array<string, array{status?: string, security_until?: string}>
- */
-function compatibilitySupportLines(string $root): array
-{
-    $path = $root . '/docs/operations/support-lines.json';
-
-    if (! is_file($path)) {
-        return [];
-    }
-
-    $decoded = compatibilityReadJson($path);
-    $entries = array_is_list($decoded) ? $decoded : ($decoded['lines'] ?? []);
-    $lines = [];
-
-    foreach (is_array($entries) ? $entries : [] as $entry) {
-        if (! is_array($entry)) {
-            continue;
-        }
-
-        if (! is_string($entry['line'] ?? null)) {
-            continue;
-        }
-
-        $status = is_string($entry['status'] ?? null) ? $entry['status'] : null;
-
-        if (($entry['lts'] ?? false) === true && $status !== null && ! str_contains(strtolower($status), 'lts')) {
-            $status .= ' (LTS)';
-        }
-
-        $lines[$entry['line']] = array_filter([
-            'status' => $status,
-            'security_until' => is_string($entry['security_until'] ?? null) ? $entry['security_until'] : null,
-        ], is_string(...));
-    }
-
-    return $lines;
-}
-
-/**
  * @return list<array<string, mixed>>
  */
 function compatibilityPreviousLines(string $root): array
@@ -530,6 +489,7 @@ function compatibilityTildeCeiling(array $parts): string
  */
 function compatibilityRenderMarkdown(array $matrix): string
 {
+    $current = $matrix['lines'][0];
     $summary = [];
     $phpRows = [];
 
@@ -542,11 +502,9 @@ function compatibilityRenderMarkdown(array $matrix): string
             compatibilityAllowedTested($line['laravel']['allowed'], implode(', ', $line['laravel']['tested'])),
             compatibilityAllowedTested($line['filament']['allowed'], implode(', ', $line['filament']['tested'])),
             implode(', ', array_map(compatibilityDatabaseLabel(...), $line['databases'])),
-            is_string($line['security_until'] ?? null) ? compatibilityFormatDate($line['security_until']) : 'See the [support policy](support-policy.md)',
+            $line === $current ? sprintf('Newest %s version only', $line['line']) : sprintf('None: update to Capell %s', $current['line']),
         ];
     }
-
-    $current = $matrix['lines'][0];
 
     foreach ($current['php']['versions'] as $version) {
         $phpRows[] = [
@@ -559,12 +517,39 @@ function compatibilityRenderMarkdown(array $matrix): string
         ];
     }
 
+    $supportedPhp = array_column(array_filter(
+        $current['php']['versions'],
+        static fn (array $version): bool => $version['allowed'] && $version['tested'],
+    ), 'version');
+
+    // One table for everything somebody checks before choosing Capell. Name a host here only once Capell was run on it.
+    $supported = [
+        ['PHP', implode(' and ', $supportedPhp)],
+        ['Laravel', implode(', ', $current['laravel']['tested'])],
+        ['Filament', implode(', ', $current['filament']['tested'])],
+        ['Databases', implode(', ', array_map(compatibilityDatabaseLabel(...), $current['databases'])) . '. These are the versions the tests run on.'],
+        ['Browsers', 'For the admin: the two newest versions of Chrome, Edge, Firefox and Safari.'],
+        ['Windows', 'Only through the [Windows Subsystem for Linux](../getting-started/local-development.md#windows) (WSL 2). Running Capell on Windows itself is not tested.'],
+        ['Hosting', 'A server that meets the [hosting checklist](production-checklist.md#hosting-checklist). Capell was tried on [Laravel Cloud](deploy-on-laravel-cloud.md); that guide marks the steps nobody has run yet. No other host was tested by name.'],
+        ['Admin language', 'English. A German translation comes with Capell; a text that is not translated yet appears in English.'],
+        ['PHP memory', 'Capell itself installs and runs with a `memory_limit` of 128 MB. Extensions can need more; [PHP memory](marketplace-hosting.md#php-memory) has the limits that are enough with every extension installed.'],
+    ];
+
     $markdown = <<<'MD'
         # Compatibility matrix
 
         Use this page to check what Capell runs on before you install, upgrade PHP, or upgrade Laravel or Filament.
 
         <!-- Generated by scripts/build-compatibility-matrix.php. Do not edit by hand: run `php scripts/build-compatibility-matrix.php` and commit the result. -->
+
+        ## What Capell supports
+
+        MD;
+
+    $markdown .= PHP_EOL . compatibilityTable(['Subject', 'Supported'], $supported);
+
+    $markdown .= PHP_EOL . <<<'MD'
+        Only the newest Capell version gets fixes, including security fixes. See the [support policy](support-policy.md).
 
         **Allowed** is what Composer lets you install: the constraint in Capell's aggregate `composer.json`. **Tested** is what Capell's continuous integration runs the test suite on. A version can be allowed but not tested; it may work, but no Capell test has proved it. A PHP version that is both is supported: a fault on it is a fault in Capell.
 
@@ -573,7 +558,7 @@ function compatibilityRenderMarkdown(array $matrix): string
         MD;
 
     $markdown .= PHP_EOL . compatibilityTable(
-        ['Line', 'Status', 'Line started', 'PHP allowed / tested', 'Laravel allowed / tested', 'Filament allowed / tested', 'Databases in CI', 'Security fixes until'],
+        ['Line', 'Status', 'Line started', 'PHP allowed / tested', 'Laravel allowed / tested', 'Filament allowed / tested', 'Databases in CI', 'Fixes'],
         $summary,
     );
 
@@ -582,18 +567,11 @@ function compatibilityRenderMarkdown(array $matrix): string
 
     return $markdown . <<<'MD'
 
-        ## Browsers, memory and Windows
-
-        - **Browsers:** the admin supports the two newest versions of Chrome, Edge, Firefox and Safari.
-        - **Memory:** Capell itself installs and runs with a PHP `memory_limit` of 128 MB. Extensions can need more; [PHP memory](marketplace-hosting.md#php-memory) has the limits that are enough with every extension installed.
-        - **Windows:** Capell runs on Windows through the [Windows Subsystem for Linux](../getting-started/local-development.md#windows) (WSL 2). Running it on Windows itself is not tested.
-
         ## How to read this page
 
         - Pull requests and the merge queue install the versions in `composer.lock`, which tracks the newest Laravel and Filament releases in the tested major. The lowest version a constraint allows is not tested unless this page says so.
         - **Line started** is the date of the line's `## vX.Y.0` heading in `CHANGELOG.md`, not the date of the line's first tag.
         - **Databases in CI** are the engines continuous integration runs. MySQL and SQLite run the full test suite; PostgreSQL and MariaDB run narrower portability and MariaDB groups. Production needs one of them; SQLite uses the library bundled with PHP.
-        - Capell's support dates do not follow PHP, Laravel or Filament end-of-life dates. The [support policy](support-policy.md) explains what each line receives.
         - The [installation requirements](../getting-started/install.md#requirements) list the PHP extensions and services an install needs.
 
         MD;

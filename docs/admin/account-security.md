@@ -23,4 +23,4 @@ If you suspect a compromise or need to take the public site offline fast, use **
 
 ## Keep the platform patched
 
-Apply Capell updates promptly; security fixes ship on the current line. See [Upgrading](../operations/upgrading.md). If you discover a potential vulnerability, contact your developer — do not open a public issue.
+Apply Capell updates promptly; only the newest version gets security fixes. See [Upgrading](../operations/upgrading.md). If you discover a potential vulnerability, contact your developer — do not open a public issue.
