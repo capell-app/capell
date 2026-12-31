@@ -216,7 +216,10 @@ trait CanReplicatePage
                 $row['content'] = $original->translations()->where('language_id', $row['language_id'] ?? null)->first()?->content;
             }
 
-            $row = [...$row, ...$written, 'meta' => [...(array) ($row['meta'] ?? []), ...(array) ($written['meta'] ?? [])]];
+            // A hidden twin of a field, as a package's edit-only section has, makes Filament write null for the
+            // one that is shown. A field the person emptied is empty in the raw state too, so it stays empty.
+            $meta = array_filter((array) ($written['meta'] ?? []), fn (mixed $value): bool => $value !== null);
+            $row = [...$row, ...$written, 'meta' => [...(array) ($row['meta'] ?? []), ...$meta]];
             $stored = $original->translations()->where('language_id', $row['language_id'] ?? null)->first();
             $rows[$key] = $this->withTextEditorsAsSaved($item, $row, $stored);
         }
