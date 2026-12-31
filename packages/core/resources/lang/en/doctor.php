@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 return [
     'config_files' => [
-        'found' => 'Published config file(s) detected: :files.',
+        'found' => 'Published config files detected: :files.',
         'label' => 'Config files',
         'none' => 'No published Capell config files detected (defaults in use).',
         'remediation' => 'Keep published config files in sync when upgrading.',
@@ -51,14 +51,14 @@ return [
         'label' => 'Installed Capell packages',
         'none' => 'No installed Capell packages were detected.',
         'remediation' => 'Run php artisan capell:install and choose the required packages.',
-        'passed' => ':count package(s) are marked installed.',
+        'passed' => 'Packages marked as installed: :count.',
     ],
     'manifests' => [
         'label' => 'Manifest v3 contracts',
         'remediation' => 'Run php artisan capell:extension-audit.',
         'passed' => 'No extension manifest contract errors found.',
-        'errors' => ':count manifest contract error(s).',
-        'warnings' => ':count manifest contract warning(s).',
+        'errors' => 'Manifest contract errors: :count.',
+        'warnings' => 'Manifest contract warnings: :count.',
     ],
     'morph_map' => [
         'label' => 'Morph map is complete',
@@ -82,7 +82,7 @@ return [
         'skipped' => 'Skipped until page URL, site domain, site, and language tables exist.',
         'passed' => 'Every page URL has a matching active site domain.',
         'remediation' => 'Run php artisan capell:doctor --repair-page-url-domains or rerun the relevant site/demo installer.',
-        'missing' => ':count page URL(s) are missing matching active site domains. Examples: :examples.',
+        'missing' => 'Page URLs without a matching active site domain: :count. Examples: :examples.',
     ],
     'runtime_role' => [
         'label' => 'Runtime role provider graph is isolated',
@@ -109,8 +109,8 @@ return [
         'missing_remediation' => 'Install the listed tools on the server, or perform those operations during your build and deploy the result. Set CAPELL_SERVER_SIDE_TOOLING=true when the server must run them itself.',
         'needed_for_composer' => 'installing and removing extensions',
         'needed_for_npm' => 'rebuilding frontend assets from the admin',
-        'missing' => 'Executable(s) not found on PATH: :binaries.',
-        'missing_information' => 'Executable(s) not found on PATH: :binaries. This installation is not configured to run that tooling on the server, so it is reported for information only.',
+        'missing' => 'Executables not found on PATH: :binaries.',
+        'missing_information' => 'Executables not found on PATH: :binaries. This installation is not configured to run that tooling on the server, so it is reported for information only.',
     ],
     'seed_data' => [
         'no_sites' => 'No sites found',
@@ -127,10 +127,10 @@ return [
         'no_driver' => 'Cache store [:store] has no resolvable driver; skipping the shared-store check.',
         'shared' => 'Cache store [:store] uses the [:driver] driver, which can be shared between nodes.',
         'single_node' => 'Cache store [:store] uses the node-local [:driver] driver, which is safe because this installation is configured for a single application node.',
-        'local' => 'Cache store [:store] uses the [:driver] driver, which is local to one node. This is safe on a single server, but behind a load balancer Capell\'s locks stop being global — two nodes could run an upgrade and its migrations at the same time.',
+        'local' => "Cache store [:store] uses the [:driver] driver, which is local to one node. This is safe on a single server, but behind a load balancer Capell's locks stop being global: two nodes could run an upgrade and its migrations at the same time.",
     ],
     'storage_disks' => [
-        'not_writable' => 'Disk(s) not writable: :disks.',
+        'not_writable' => 'Disks not writable: :disks.',
         'checked' => 'Disks checked (some not configured in filesystems.disks): :disks.',
         'none' => 'none',
         'label' => 'Storage disks are writable',
@@ -144,10 +144,10 @@ return [
         'invalid_remediation' => 'Run php artisan capell:frontend-after-install --apply to regenerate it.',
         'empty' => 'The generated Capell Vite input manifest has no application entries.',
         'not_included' => 'Generated Capell Vite entries are not included in the application Vite configuration.',
-        'passed' => ':count generated Capell Vite input(s) are integrated.',
+        'passed' => 'Generated Capell Vite inputs that are integrated: :count.',
     ],
     'admin_access' => [
-        'passed' => ':count configured user(s) have effective admin panel access.',
+        'passed' => 'Configured users with effective admin panel access: :count.',
         'label' => 'Admin user access',
         'invalid_model' => 'The configured auth provider user model is invalid.',
         'no_table' => 'The users table does not exist.',
@@ -160,7 +160,7 @@ return [
         'role_without_panel' => 'Nobody with a Capell role can open the panel.',
         'role_without_panel_remediation' => 'Let those people in from canAccessPanel() on your User model.',
         'filament_user_remediation' => 'Outside a local machine Filament lets in only a User model that implements Filament\\Models\\Contracts\\FilamentUser. Add it, with a canAccessPanel() method that lets those people in.',
-        'role_passed' => ':count account(s) with a Capell role can open the panel.',
+        'role_passed' => 'Accounts with a Capell role that can open the panel: :count.',
     ],
     'package' => [
         'label' => 'Package doctor: :command',
