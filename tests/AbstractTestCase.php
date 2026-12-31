@@ -192,8 +192,11 @@ abstract class AbstractTestCase extends TestCase
         try {
             $this->restoreSkeletonEnvironment();
         } finally {
-            parent::tearDown();
-            $this->restoreMorphMap();
+            try {
+                parent::tearDown();
+            } finally {
+                $this->restoreMorphMap();
+            }
         }
     }
 
