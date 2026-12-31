@@ -94,7 +94,7 @@ return [
     'settings' => [
         'what_changes' => [
             'question' => 'Was kann ich in den Einstellungen ändern?',
-            'answer' => 'Wie der Admin-Bereich arbeitet, welche Bilder Seiten verwenden dürfen und was Dashboard und Berichte zeigen. Name, Adresse und Sprachen einer Website finden Sie bei den Websites.',
+            'answer' => 'Wie die Verwaltung arbeitet, welche Bilder Seiten verwenden dürfen und was Dashboard und Berichte zeigen. Name, Adresse und Sprachen einer Website finden Sie bei den Websites.',
             'words' => 'einstellung optionen konfigurieren einrichten name e-mail sprache',
         ],
         'visitor_impact' => [

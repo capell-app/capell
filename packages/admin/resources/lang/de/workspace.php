@@ -50,7 +50,7 @@ return [
     ],
     'banner' => [
         'editing_in' => 'Bearbeitung im Arbeitsbereich: :name',
-        'exit' => 'Zur Live-Website wechseln',
+        'exit' => 'Zur veröffentlichten Website wechseln',
     ],
     'compare' => [
         'after' => 'Arbeitsbereich',
@@ -135,13 +135,13 @@ return [
     'publish' => [
         'bypass_window' => 'Außerhalb des Veröffentlichungsfensters veröffentlichen',
         'ready' => 'Keine Konflikte erkannt. Beim Veröffentlichen geht dieser Arbeitsbereich online.',
-        'rebase_conflicts' => '{1} :count Datensatz wurde seit dem Öffnen dieses Arbeitsbereichs auf der Live-Website geändert.|[2,*] :count Datensätze wurden seit dem Öffnen dieses Arbeitsbereichs auf der Live-Website geändert.',
-        'url_collisions' => '{1} :count URL-Kollision mit der aktuellen Live-Website.|[2,*] :count URL-Kollisionen mit der aktuellen Live-Website.',
+        'rebase_conflicts' => '{1} :count Datensatz wurde seit dem Öffnen dieses Arbeitsbereichs auf der veröffentlichten Website geändert.|[2,*] :count Datensätze wurden seit dem Öffnen dieses Arbeitsbereichs auf der veröffentlichten Website geändert.',
+        'url_collisions' => '{1} :count URL-Kollision mit der veröffentlichten Website.|[2,*] :count URL-Kollisionen mit der veröffentlichten Website.',
         'window_closed' => 'Das Veröffentlichungsfenster ist derzeit geschlossen.',
         'window_next' => 'Das nächste Fenster öffnet am :at.',
     ],
     'rollback' => [
-        'modal_description' => 'Die ausgewählte Fassung wird als Live-Website wiederhergestellt. Geben Sie den Grund ein, um fortzufahren.',
+        'modal_description' => 'Die ausgewählte Fassung wird als veröffentlichte Website wiederhergestellt. Geben Sie den Grund ein, um fortzufahren.',
         'modal_heading' => 'Auf frühere Fassung zurücksetzen',
         'reason' => 'Grund für das Zurücksetzen',
     ],
@@ -160,7 +160,7 @@ return [
     'switcher' => [
         'header' => 'Aktiver Arbeitsbereich',
         'live' => 'Veröffentlichte Website',
-        'live_description' => 'Die öffentliche Live-Fassung',
+        'live_description' => 'Die Fassung, die Besucher sehen',
         'manage' => 'Arbeitsbereiche verwalten',
     ],
     'switcher_tools' => [
@@ -173,7 +173,7 @@ return [
         'operator' => 'Operator',
         'operator_description' => 'Die Website reibungslos am Laufen halten, mit Zustandsprüfungen und Wartung.',
         'open' => 'Arbeitsbereiche öffnen',
-        'modal_heading' => 'Workspaces',
+        'modal_heading' => 'Arbeitsbereiche',
         'modal_description' => 'Ein Arbeitsbereich bündelt Capell-Werkzeuge für eine Art von Arbeit. Wählen Sie einen, um nur seine Werkzeuge zu sehen, oder „Alle Werkzeuge“ für alles, was Ihr Konto nutzen kann.',
         'groups_label' => 'Arbeitsbereich wählen',
         'selected_label' => 'Arbeitsbereich :workspace',
@@ -197,7 +197,7 @@ return [
         'approvals_required' => 'Erforderliche Freigaben',
         'approvals_required_helper' => 'Anzahl der Freigaben, die vor der Veröffentlichung dieses Arbeitsbereichs nötig sind. Standard ist 2; erhöhen Sie den Wert bei riskanteren Veröffentlichungen.',
         'roles_label' => 'Wer was tun darf',
-        'roles_overview' => "<ul class=\"list-disc pl-4 space-y-1 text-sm\">\n            <li><strong>workspace_editor</strong>: kann Arbeitsbereiche erstellen, bearbeiten und zur Prüfung einreichen.</li>\n            <li><strong>workspace_reviewer</strong>: kann eingereichte Arbeitsbereiche freigeben oder ablehnen.</li>\n            <li><strong>workspace_release_manager</strong>: kann freigeben, ablehnen und freigegebene Arbeitsbereiche online veröffentlichen.</li>\n        </ul><p class=\"mt-2 text-sm text-gray-500\">Rollen werden je Website im Tab „Berechtigungen“ der Website vergeben. Mit Shield (Admin → Rollen) können Sie jeder Rolle eigene Berechtigungen hinzufügen.</p>",
+        'roles_overview' => "<ul class=\"list-disc pl-4 space-y-1 text-sm\">\n            <li><strong>workspace_editor</strong>: kann Arbeitsbereiche erstellen, bearbeiten und zur Prüfung einreichen.</li>\n            <li><strong>workspace_reviewer</strong>: kann eingereichte Arbeitsbereiche freigeben oder ablehnen.</li>\n            <li><strong>workspace_release_manager</strong>: kann freigeben, ablehnen und freigegebene Arbeitsbereiche online veröffentlichen.</li>\n        </ul><p class=\"mt-2 text-sm text-gray-500\">Rollen werden je Website im Tab „Berechtigungen“ der Website vergeben. Mit Shield (Verwaltung → Rollen) können Sie jeder Rolle eigene Berechtigungen hinzufügen.</p>",
         'section_description' => 'Legen Sie fest, wie viele Freigaben dieser Arbeitsbereich vor der Veröffentlichung braucht und welche Rollen beteiligt sind.',
         'title' => 'Freigabeablauf',
     ],

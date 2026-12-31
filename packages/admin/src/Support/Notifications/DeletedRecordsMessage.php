@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Support\Notifications;
 
 use Capell\Admin\Filament\ListKit\ListKit;
+use Capell\Core\Support\Content\RecordTypeName;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
@@ -14,7 +15,6 @@ use Filament\Tables\Filters\BaseFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Str;
 use Livewire\Component;
 
 /**
@@ -64,7 +64,7 @@ final class DeletedRecordsMessage
             return $notification;
         }
 
-        $label = Str::lower($resource::getPluralModelLabel());
+        $label = RecordTypeName::inSentence($resource::getPluralModelLabel());
         $body = (string) $notification->getBody();
         // Beneath the name of a record that was kept, "it" would mean that one.
         $line = $body === ''

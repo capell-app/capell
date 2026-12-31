@@ -31,7 +31,7 @@ return [
     'goes_live' => 'Wird veröffentlicht am',
     'not_scheduled' => 'Nicht geplant',
     'preview' => 'Vorschau',
-    'published_label' => 'Live seit',
+    'published_label' => 'Online seit',
     'published_on' => 'Veröffentlicht am',
     'publishing_actions' => 'Aktionen zum Veröffentlichen',
     'publish_now' => 'Jetzt veröffentlichen',

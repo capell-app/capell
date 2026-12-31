@@ -29,7 +29,7 @@ return [
     'changed_by' => 'Geändert von',
     'system_actor' => 'System',
     'system_actor_help' => 'Außerhalb der Verwaltung gespeichert (zum Beispiel durch einen Import oder einen Konsolenbefehl).',
-    'import_actor' => 'Seed oder Import',
+    'import_actor' => 'Einrichtung oder Import',
     'import_actor_help' => 'Beim Importieren oder Befüllen der Website-Inhalte entstanden, nicht durch die Bearbeitung einer Person.',
     'publish_actor' => 'Veröffentlichung',
     'publish_actor_help' => 'Erfasst, als Änderungen von anderer Stelle veröffentlicht wurden, etwa aus einem Arbeitsbereich.',

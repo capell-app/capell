@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 return [
     'formatted_heading_too_long' => 'Die formatierte Überschrift ist mit ihren Tags länger als :max Zeichen. Kürzen Sie sie.',
-    'site_has_retained_records' => 'Diese Website kann nicht endgültig gelöscht werden, weil sie Einträge enthält, die aufbewahrt werden müssen: :records. Gib sie frei oder verschiebe sie zuerst auf eine andere Website.',
+    'site_has_retained_records' => 'Diese Website kann nicht endgültig gelöscht werden, weil sie Einträge enthält, die aufbewahrt werden müssen: :records. Geben Sie sie frei oder verschieben Sie sie zuerst auf eine andere Website.',
     'language_fallback_cycle' => 'Diese Sprache greift bereits auf die aktuelle als Ersatz zurück, daher würde diese Wahl eine Schleife erzeugen. Wählen Sie eine andere.',
     'language_fallback_self' => 'Eine Sprache kann nicht ihre eigene Ersatzsprache sein. Wählen Sie eine andere oder lassen Sie das Feld leer, damit nicht übersetzte Seiten als nicht gefunden angezeigt werden.',
     'site_spec_site_name_raced' => 'Website :id mit dem Namen „:name“ wurde angelegt, während dieser Import lief. Es wurden keine Änderungen vorgenommen. Führen Sie den Import erneut aus, um diese Website zu aktualisieren.',

@@ -8,7 +8,7 @@ return [
     'saved_meanwhile' => ':name hat diesen Entwurf geändert, nachdem Sie ihn geöffnet haben',
     'gone_meanwhile' => 'Dieser Entwurf wurde veröffentlicht oder verworfen, nachdem Sie ihn geöffnet haben',
     'saved_meanwhile_body' => 'Ihre Änderungen bleiben erhalten. Sehen Sie sich zuerst die neuere Fassung an und entscheiden Sie dann, ob Sie Ihre wiederherstellen.',
-    'unseen_body' => 'Geändert: :changes. Es ist nichts live gegangen, und was Sie eingegeben haben, bleibt erhalten. Sehen Sie sich zuerst die Änderungen an.',
+    'unseen_body' => 'Geändert: :changes. Es ist nichts online gegangen, und was Sie eingegeben haben, bleibt erhalten. Sehen Sie sich zuerst die Änderungen an.',
     'look_at_changes' => 'Änderungen ansehen',
     'live_changed_title' => 'Die veröffentlichte Seite wurde geändert, nachdem dieser Entwurf begonnen wurde',
     'live_changed_body' => 'Jemand hat geändert: :changes. Wenn Sie diesen Entwurf veröffentlichen, werden diese Änderungen ersetzt. Im Verlauf können Sie zu ihnen zurückkehren.',

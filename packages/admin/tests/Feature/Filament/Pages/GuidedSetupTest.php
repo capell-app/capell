@@ -36,6 +36,7 @@ use Capell\Core\Support\FirstRun\SitePublicationMilestones;
 use Capell\Core\Support\Install\InstallSiteName;
 use Capell\Core\Support\Publishing\PublishSentinel;
 use Capell\Core\Support\SiteSpec\SiteSpecApplierRegistry;
+use Capell\Core\Support\SiteSpec\SiteSpecPresetRegistry;
 use Capell\Tests\Support\ClipboardScriptRunner;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Capell\Tests\Support\FilamentNotificationSnapshots;
@@ -193,6 +194,24 @@ it('offers installed page sets, defaults to the install suite and counts the cho
 
     $page->set('data.presetKey', 'studio')->assertSet('data.pageSlugs', ['work', 'services', 'about', 'contact']);
     expect(array_keys($page->instance()->pageOptions()))->toBe(['home', 'work', 'services', 'about', 'contact']);
+});
+
+it('names the kinds of website in German', function (): void {
+    $this->actingAsAdmin();
+    guidedSetupSite();
+    app()->setLocale('de');
+
+    Livewire::test(GuidedSetup::class)
+        ->assertSee(['Dienstleistung', 'Laden', 'Atelier oder Agentur', 'Startseite, Produkte, Über uns, Anfahrt und Kontakt'])
+        ->assertDontSee(['Service business', 'Shop front', 'Home, Work, Services']);
+});
+
+it('names a kind of website in English as its page set does', function (): void {
+    $texts = require dirname(__DIR__, 4) . '/resources/lang/en/setup.php';
+
+    foreach (resolve(SiteSpecPresetRegistry::class)->all() as $preset) {
+        expect($texts['presets'][$preset->key] ?? null)->toBe(['label' => $preset->label, 'description' => $preset->description]);
+    }
 });
 
 it('creates the chosen pages as private drafts and offers to open the homepage or publish', function (): void {

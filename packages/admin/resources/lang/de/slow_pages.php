@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 return [
     'heading' => 'Langsame Seiten',
-    'description' => 'Langsamer als :visitor s für Besucher oder :admin s im Adminbereich, in den letzten 7 Tagen. Kopien, die Cloudflare oder gespeicherte Dateien ausliefern, werden nicht gezählt.',
+    'description' => 'Langsamer als :visitor s für Besucher oder :admin s in der Verwaltung, in den letzten 7 Tagen. Kopien, die Cloudflare oder gespeicherte Dateien ausliefern, werden nicht gezählt.',
     'found' => ':count Seite war in den letzten 7 Tagen langsam. Die langsamste: :page, :seconds s.|:count Seiten waren in den letzten 7 Tagen langsam. Die langsamste: :page, :seconds s.',
     'found_remediation' => 'Die Liste unten sagt, was jede Seite wahrscheinlich langsam macht und was zu tun ist.',
     'show' => 'Langsame Seiten ansehen',

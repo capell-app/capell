@@ -17,6 +17,7 @@ use Capell\Admin\Support\Activity\ActivityPageAccess;
 use Capell\Admin\Support\Activity\DefaultActivityDecorator;
 use Capell\Admin\Support\Activity\Readable\ReadableChanges;
 use Capell\Admin\Support\Permissions\CapellAbility;
+use Capell\Core\Support\Content\RecordTypeName;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Filament\Actions\Action;
 use Filament\Forms\Components\CheckboxList;
@@ -31,7 +32,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\HtmlString;
-use Illuminate\Support\Str;
 use Spatie\Activitylog\Models\Activity;
 
 final class ActivitiesTable
@@ -231,7 +231,7 @@ final class ActivitiesTable
 
         foreach ($types as $type) {
             $class = Relation::getMorphedModel((string) $type) ?? (string) $type;
-            $options[(string) $type] = Str::headline(class_basename($class));
+            $options[(string) $type] = RecordTypeName::one($class);
         }
 
         return $options;

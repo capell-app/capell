@@ -110,6 +110,10 @@ final class BlueprintSubjectOptions
             BlueprintSubjectEnum::Page->getKey() => __('capell-admin::generic.page'),
             BlueprintSubjectEnum::Site->getKey() => __('capell-admin::generic.site'),
             BlueprintSubjectEnum::Theme->getKey() => __('capell-admin::generic.theme'),
+            // Subjects from first-party packages, whose own names are read before the person's language is known.
+            'navigation' => __('capell-core::record_types.one.navigation'),
+            'section' => __('capell-core::record_types.one.section'),
+            'widget' => __('capell-core::record_types.one.widget'),
             default => $descriptor->label,
         };
     }

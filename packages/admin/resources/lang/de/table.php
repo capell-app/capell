@@ -178,8 +178,8 @@ return [
     'version' => 'Version',
     'layout_switch_to_grid' => 'Als Raster anzeigen',
     'layout_switch_to_list' => 'Als Liste anzeigen',
-    'built_in_types' => 'Integrierte Typen',
+    'built_in_types' => 'Mitgelieferte Blueprints',
     'built_in_types_all' => 'Alle anzeigen',
-    'built_in_types_only' => 'Nur integrierte',
-    'built_in_types_hidden' => 'Integrierte ausblenden',
+    'built_in_types_only' => 'Nur mitgelieferte',
+    'built_in_types_hidden' => 'Mitgelieferte ausblenden',
 ];

@@ -105,7 +105,7 @@ return [
     'save_as_draft_modal_heading' => 'Als Entwurf speichern',
     'save_as_draft_modal_submit' => 'Entwurf speichern',
     'save_as_draft_tooltip' => 'Ihre Änderungen in einem Entwurf speichern. Die Seite, die Besucher sehen, ändert sich erst beim Veröffentlichen.',
-    'site_health_tooltip' => 'Öffnet die Diagnose für Cache, statische Ausgabe, Frontend-Optimierung und Server-Bereitschaft.',
+    'site_health_tooltip' => 'Öffnet die Diagnose für Cache, statische Ausgabe, Frontend-Optimierung und Server.',
     'site_tools' => 'Werkzeuge',
     'sitemap' => 'Sitemap',
     'take_over_content_lock' => 'Bearbeitung übernehmen',

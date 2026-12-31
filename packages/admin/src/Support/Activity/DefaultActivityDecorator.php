@@ -7,6 +7,7 @@ namespace Capell\Admin\Support\Activity;
 use Capell\Admin\Contracts\Activity\ActivityDecorator;
 use Capell\Admin\Data\Activity\ActivityPresentationData;
 use Capell\Core\Support\Activity\ActivityLogCompat;
+use Capell\Core\Support\Content\RecordTypeName;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use Spatie\Activitylog\Models\Activity;
@@ -64,7 +65,7 @@ final class DefaultActivityDecorator implements ActivityDecorator
             return __('capell-admin::activity.subject_missing');
         }
 
-        $type = Str::headline(class_basename($subject));
+        $type = RecordTypeName::one($subject);
         $title = $subject->getAttribute('name') ?? $subject->getAttribute('title');
 
         // A name reads as "Language: French"; with no name the record number stands in ("Language #4").

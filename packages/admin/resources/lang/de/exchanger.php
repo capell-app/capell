@@ -22,7 +22,7 @@ return [
     'cancel_session_confirm_title' => 'Importsitzung abbrechen?',
     'cancel_success' => 'Importsitzung abgebrochen',
     'collision_none' => 'Kein Konflikt',
-    'collision_url_live' => 'Konflikt mit Live-URL',
+    'collision_url_live' => 'Adresse ist auf der Website schon vergeben',
     'collision_url_workspace' => 'Konflikt mit URL im Arbeitsbereich',
     'column_action' => 'Aktion',
     'column_alternatives' => 'Alternativen',
