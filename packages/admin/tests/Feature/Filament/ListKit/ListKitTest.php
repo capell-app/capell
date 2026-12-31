@@ -15,6 +15,7 @@ use Capell\Admin\Settings\AdminSettings;
 use Capell\Admin\Tests\Fixtures\ListKit\ListKitFixturePage;
 use Capell\Admin\Tests\Fixtures\ListKit\ListKitFixtureResource;
 use Capell\Admin\Tests\Fixtures\ListKit\RenderedListKitTiles;
+use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
@@ -159,7 +160,9 @@ function moreFiltersOf(Testable $list): ?Section
 }
 
 it('keeps four filters in sight and the rest closed under "More filters"', function (string $page, array $inSight): void {
-    Site::factory()->count(2)->create();
+    // Site is offered where there is a second one, and language where a site has a second one.
+    Site::factory()->create();
+    Site::factory()->withTranslations(Language::factory()->count(2)->create())->create();
 
     $list = Livewire::test($page)->assertSuccessful();
 

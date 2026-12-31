@@ -8,19 +8,18 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User;
 use Illuminate\Support\Facades\Schema;
 
-final class PersonWithUuid extends User
-{
-    use HasFactory;
-    use HasUuids;
-}
-
-it('asks the model of the users where their table is not there yet', function (string $model, bool $whole): void {
+it('asks the model of the users where their table is not there yet', function (bool $whole): void {
     // Bug caught: a new application with UUID keys passed the check, because its own migrations had not run.
     Schema::shouldReceive('hasTable')->with('users')->andReturnFalse();
-    config(['auth.providers.users.model' => $model]);
+    $withUuid = new class extends User
+    {
+        use HasFactory;
+        use HasUuids;
+    };
+    config(['auth.providers.users.model' => $whole ? User::class : $withUuid::class]);
 
     expect(UserKeyType::isWholeNumber())->toBe($whole);
 })->with([
-    'whole numbers' => [User::class, true],
-    'UUIDs' => [PersonWithUuid::class, false],
+    'whole numbers' => [true],
+    'UUIDs' => [false],
 ]);

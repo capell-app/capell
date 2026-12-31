@@ -96,8 +96,9 @@ final class OwnedApplicationPaths
      */
     private function relocate(array $paths): array
     {
-        return array_map(fn (string $target): string => str_starts_with($target, $this->publicPath . DIRECTORY_SEPARATOR)
-            ? $this->root . '/public' . substr($target, strlen($this->publicPath))
+        // Providers worked out where they publish to when they booted, in the folder every test shares.
+        return array_map(fn (string $target): string => str_starts_with($target, $this->basePath . DIRECTORY_SEPARATOR)
+            ? $this->root . substr($target, strlen($this->basePath))
             : $target, $paths);
     }
 }

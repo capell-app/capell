@@ -284,9 +284,9 @@ it('records page recovery only after the actual blockers are cleared', function 
 
 it('retains recovery for an authorised same-site replacement page', function (): void {
     $this->actingAsDeveloper();
-    Schema::table('pages', static function (Blueprint $table): void {
-        $table->unsignedBigInteger('workspace_id')->default(0);
-    });
+    // MySQL keeps the column when an earlier test added it.
+    Schema::hasColumn('pages', 'workspace_id')
+        || Schema::table('pages', static fn (Blueprint $table) => $table->unsignedBigInteger('workspace_id')->default(0));
     $language = Language::factory()->createOne();
     $site = Site::factory()->language($language)->createOne();
     $page = Page::withoutEvents(fn () => Page::factory()->site($site)->withTranslations($language)->createOne(['name' => 'Replacement', 'uuid' => 'a715f0e9-2746-46c7-8ea8-0a61a22bd230', 'visible_from' => PublishSentinel::draftValue()]));

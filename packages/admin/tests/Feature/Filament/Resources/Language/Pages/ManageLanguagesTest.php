@@ -409,7 +409,8 @@ it('can delete language', function (): void {
 });
 
 it('can not delete language if it is used', function (): void {
-    $language = Language::factory()->createOne();
+    // The message is safe HTML, so the apostrophe in a name arrives as an entity.
+    $language = Language::factory()->createOne(['name' => "Côte d'Ivoire"]);
     Site::factory()->language($language)->create();
 
     Livewire::test(ManageLanguages::class)
@@ -418,7 +419,7 @@ it('can not delete language if it is used', function (): void {
         ->callAction(TestAction::make(DeleteAction::class)->table($language))
         ->assertNotified(__(
             'capell-admin::message.language_not_deletable',
-            ['name' => $language->name],
+            ['name' => e($language->name)],
         ))
         ->assertCountTableRecords(1);
 

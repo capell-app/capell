@@ -60,4 +60,20 @@ it('keeps the technical part of a real error message and nothing the site was wo
         'Invalid token EXAMPLEKEY51HxAbCdEfGhIjKl for host payments.example.com',
         'Invalid token […] for host […]',
     ],
+    'a whole row that a database repeats' => [
+        'SQLSTATE[23502]: Not null violation: 7 null value in column "title" violates not-null constraint DETAIL: Failing row contains (12, open, table, null)',
+        'SQLSTATE[23502]: Not null violation: 7 null value in column […] constraint […] row contains […]',
+    ],
+    'a whole row on its own' => [
+        'Failing row contains (12, open, table, null)',
+        '[…] row contains […]',
+    ],
+    'a label in German' => [
+        'Kennwort: open table',
+        '[…]',
+    ],
+    'a label with the wide colon' => [
+        'password：open table',
+        '[…]',
+    ],
 ]);

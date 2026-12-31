@@ -28,6 +28,9 @@ it('serves somebody who is signed in to a panel with a guard of its own', functi
     assert($guard instanceof SessionGuard);
     Role::findOrCreate('panel_user', 'web');
     $user = $this->createUserWithRole('panel_user');
+    // Shield 4.4 asks for the sign-in role under the guard of the panel, 4.3 under any.
+    $user->assignRole(Role::findOrCreate('panel_user', 'admin'));
+
     auth()->shouldUse('web');
 
     $this->withSession([$guard->getName() => $user->getAuthIdentifier()])

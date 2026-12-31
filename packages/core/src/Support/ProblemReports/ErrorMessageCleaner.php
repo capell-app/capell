@@ -40,7 +40,7 @@ final class ErrorMessageCleaner
     private const string QUOTES = '"\'`„“”‚‘’«»‹›';
 
     /** What stands after "password:", "user =" or "[token] =>" is never kept, not even when it is made of technical words. */
-    private const string NAMES_A_PRIVATE_VALUE = '~((?:passwor[dt]|passphrase|passwd|pwd|secret|token|key|credentials|user|username|login|e?mail|host|port|database|authorization)[' . self::QUOTES . '\])]*\s*(?!::)[:=]+>?).*$~isu';
+    private const string NAMES_A_PRIVATE_VALUE = '~((?:passwor[dt]|passphrase|passwd|kennwort|pwd|secret|token|key|credentials|user|username|login|e?mail|host|port|database|authorization)[' . self::QUOTES . '\])]*\s*(?!::)[:=：]+>?).*$~isu';
 
     /** The code of the database itself: "[1045]" right after the state, or the number after the first words. */
     private const string DATABASE_CODE = '~^SQLSTATE\[\w{5}\](?::?\s+\[\d{1,4}\]|:[^:\d]*:\s+\d{1,4})(?![^\s:])~u';
@@ -59,6 +59,9 @@ final class ErrorMessageCleaner
 
         // From here on a database message repeats the statement with the values in it.
         $message = preg_split('~\s\((?:Connection|SQL|Host|Database)\s?:|[\r\n]|\s\{"~i', $message)[0] ?? '';
+
+        // PostgreSQL repeats the whole row in brackets.
+        $message = (string) preg_replace('~(\brow contains )\(.*$~isu', '$1' . self::REMOVED, $message);
 
         $message = (string) preg_replace(self::NAMES_A_PRIVATE_VALUE, '$1 ' . self::REMOVED, $message);
         $message = $this->withoutTextInBrackets($this->withoutQuotedText($message));
