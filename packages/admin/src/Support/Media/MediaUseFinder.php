@@ -196,11 +196,11 @@ final class MediaUseFinder
         }
 
         foreach (PagePropertyValue::query()->withoutGlobalScopes()->where('media_id', $media->getKey())->distinct()->pluck('page_id') as $pageId) {
-            $add((new Page)->getMorphClass(), $pageId);
+            $add(Page::class, $pageId);
         }
 
         foreach (TermPropertyValue::query()->withoutGlobalScopes()->where('media_id', $media->getKey())->distinct()->pluck('term_id') as $termId) {
-            $add((new Term)->getMorphClass(), $termId);
+            $add(Term::class, $termId);
         }
 
         foreach (ContentGraphEdge::query()->withoutGlobalScopes()
@@ -215,7 +215,8 @@ final class MediaUseFinder
 
             foreach ($rows as $row) {
                 if ($model instanceof Model && $row !== null) {
-                    $add($model->getMorphClass(), $row);
+                    // Not the morph name: a model without one throws when asked.
+                    $add($model::class, $row);
                 } else {
                     // A setting, or a table nothing is known about.
                     $holders[($table === TableName::physical('settings') ? 'settings' : $table) . '#' . $row] = null;

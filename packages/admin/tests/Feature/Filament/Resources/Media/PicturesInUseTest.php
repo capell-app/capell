@@ -13,6 +13,8 @@ use Capell\Core\Models\ContentGraphEdge;
 use Capell\Core\Models\Media;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
+use Capell\Core\Models\Term;
+use Capell\Core\Models\TermPropertyValue;
 use Capell\Core\Support\Media\MediaUse;
 use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
@@ -102,6 +104,13 @@ it('counts a picture a package records that it shows', function (): void {
     expect(MediaUse::isUsed($this->picture))->toBeTrue()
         ->and(DeleteMediaAction::run($this->picture))->not->toBeNull()
         ->and($this->picture->refresh()->trashed())->toBeFalse();
+});
+
+it('lists a term that holds the picture, which has no morph name', function (): void {
+    $term = Term::factory()->createOne(['name' => 'Linen']);
+    TermPropertyValue::factory()->create(['term_id' => $term->id, 'value_text' => null, 'media_id' => $this->picture->id]);
+
+    expect(resolve(MediaUseFinder::class)->for($this->picture)->total())->toBe(1);
 });
 
 it('looks again at the moment of deleting, after the screen has said the picture was free', function (): void {
