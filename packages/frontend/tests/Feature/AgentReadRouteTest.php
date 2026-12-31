@@ -111,3 +111,16 @@ it('refuses the agent read API while the estate is in static maintenance', funct
         File::delete(resolve(MaintenanceManifestStore::class)->path());
     }
 });
+
+it('says what is missing to whoever opens an address without it', function (string $path, string $missing): void {
+    $domain = SiteDomain::factory()->default()->create();
+
+    // A browser's own request, which Laravel would otherwise send back to the page before.
+    $this->get($domain->full_url . $path, ['Accept' => 'text/html'])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors([$missing])
+        ->assertHeader('Cache-Control', 'no-store, private');
+})->with([
+    'the list of pages' => ['/agent/v1/pages', 'set'],
+    'the search' => ['/agent/v1/search', 'q'],
+]);
