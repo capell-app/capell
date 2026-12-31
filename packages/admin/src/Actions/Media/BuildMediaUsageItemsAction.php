@@ -10,9 +10,11 @@ use Capell\Core\Models\AssetAttachment;
 use Capell\Core\Models\Media;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PagePropertyValue;
+use Capell\Core\Models\Site;
 use Capell\Core\Models\Term;
 use Capell\Core\Models\TermPropertyValue;
 use Capell\Core\Support\Content\RecordTypeName;
+use Capell\Core\Support\Media\MediaUse;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Filament\Resources\Resource;
 use Illuminate\Database\Eloquent\Builder;
@@ -42,7 +44,10 @@ final class BuildMediaUsageItemsAction
         $items = [];
         $owner = $media->model;
 
-        if ($owner instanceof Model) {
+        // A site only keeps a file in its library; that is not a place the file is used.
+        $isLibraryFile = $owner instanceof Site && in_array($media->collection_name, MediaUse::LIBRARY_COLLECTIONS, true);
+
+        if ($owner instanceof Model && ! $isLibraryFile) {
             $items[] = $this->usageItem(
                 label: (string) __('capell-admin::media.attached_to'),
                 model: $owner,

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Capell\Admin\Actions\Media\BuildMediaUsageItemsAction;
 use Capell\Admin\Actions\Media\DeleteMediaAction;
 use Capell\Admin\Actions\Media\RepairMediaHealthAction;
 use Capell\Admin\Enums\MediaHealthRepairEnum;
@@ -74,7 +75,9 @@ it('says why a picture in use cannot be deleted, lists the places and offers Rep
         ->assertSee($reason)
         ->assertSee(['About us', 'Visit', 'Opening times']);
 
-    expect($editor->html())->toContain('/pages/' . $pages[0]->getKey() . '/edit');
+    expect($editor->html())->toContain('/pages/' . $pages[0]->getKey() . '/edit')
+        // The site keeps the file in its library, which is not a fourth place.
+        ->and(collect(BuildMediaUsageItemsAction::run($this->picture))->pluck('title')->all())->toBe(['About us', 'Visit', 'Opening times']);
 });
 
 it('counts a picture pasted into text as in use, and lists where', function (): void {

@@ -20,7 +20,8 @@ final class DeleteMediaTableAction
         return Action::make('delete-media')
             ->label(__('capell-admin::media_usage.delete'))
             ->icon(Heroicon::OutlinedTrash)
-            ->color('danger')
+            // Grey while switched off, so it does not look like something to press.
+            ->color(fn (Media $record): string => resolve(MediaUseFinder::class)->for($record)->preventsDeletion() ? 'gray' : 'danger')
             ->authorize(fn (Media $record): bool => Gate::allows('delete', $record))
             ->visible(fn (Media $record): bool => ! $record->trashed())
             ->disabled(fn (Media $record): bool => resolve(MediaUseFinder::class)->for($record)->preventsDeletion())

@@ -499,8 +499,7 @@ class MediaTable implements TableConfigurator
                 // Usage is plain text: the health badge is the one badge, shown only when there is something to fix.
                 TextColumn::make('card_usage')
                     ->label(__('capell-admin::table.usage'))
-                    ->state(fn (Media $record): string => self::usageLabel($record))
-                    ->description(self::keptReason(...))
+                    ->state(fn (Media $record): string => self::keptReason($record) ?? self::usageLabel($record))
                     ->color('gray')
                     ->tooltip(fn (Media $record): string => (int) $record->getAttribute('tracked_usage_count') === 0
                         ? self::noTrackedUsageTooltip()
