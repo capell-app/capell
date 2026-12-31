@@ -11,7 +11,6 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Console\VendorPublishCommand;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\ServiceProvider;
 
 /** An application folder of its own for the real frontend install and upgrade, whose Laravel commands can be made to fail. */
 final readonly class FrontendLifecycleHost
@@ -20,18 +19,7 @@ final readonly class FrontendLifecycleHost
 
     public function __construct(Application $application)
     {
-        $shared = $application->basePath() . DIRECTORY_SEPARATOR;
         $this->paths = new OwnedApplicationPaths($application);
-
-        // Providers worked out where they publish to when they booted, in the folder every test shares.
-        foreach (ServiceProvider::$publishGroups as $tag => $targets) {
-            ServiceProvider::$publishGroups[$tag] = array_map(
-                fn (string $target): string => str_starts_with($target, $shared)
-                    ? $this->paths->root . DIRECTORY_SEPARATOR . substr($target, strlen($shared))
-                    : $target,
-                $targets,
-            );
-        }
 
         // The test case has added these without their migration files, which the commands run themselves.
         DB::table('settings')->where('group', 'frontend')->delete();
