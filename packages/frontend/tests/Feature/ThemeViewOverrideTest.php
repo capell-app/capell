@@ -11,7 +11,9 @@ use Capell\Core\Models\Theme;
 use Capell\Core\Support\Manifest\CapellManifestData;
 use Capell\Core\Support\PackageRegistry\CapellPackageRegistry;
 use Capell\Core\Support\Themes\ThemeChromeRegistry;
+use Capell\Frontend\Actions\RenderHtmlContentAction;
 use Capell\Frontend\Events\FrontendRenderPreparing;
+use Capell\Frontend\Facades\Frontend;
 use Capell\Frontend\Support\View\ThemeChainResolver;
 use Capell\Tests\Support\ScriptFixture;
 use Illuminate\Support\Facades\Cache;
@@ -196,3 +198,20 @@ it('shows a child theme view in place of its parent theme view', function (): vo
 
     $this->followingRedirects()->get('/', ['HTTP_HOST' => 'localhost'])->assertOk()->assertSee('Footer from the parent theme');
 });
+
+// A theme prints the hero text of the home page as it is stored, and an old copy stored the editor's document.
+it('serves the home page when a theme prints a hero text that is not text', function (array $hero, string $printed): void {
+    $directory = activateScaffoldedTheme('studio-north', $this->files->root);
+    $footer = $directory . '/resources/views/components/footer/index.blade.php';
+    File::ensureDirectoryExists(dirname($footer));
+    File::append($footer, '<div id="hero">{{ ' . RenderHtmlContentAction::class . '::run(data_get(' . Frontend::class . '::page()?->translation, "meta.hero")) }}</div>');
+    $translation = Page::query()->firstOrFail()->translations()->firstOrFail();
+    $translation->update(['meta' => [...(array) $translation->meta, 'hero' => $hero]]);
+
+    $this->followingRedirects()->get('/', ['HTTP_HOST' => 'localhost'])
+        ->assertOk()
+        ->assertSee('<div id="hero">' . $printed . '</div>', false);
+})->with([
+    'a stored editor document' => [['type' => 'doc', 'content' => [['type' => 'paragraph', 'content' => [['type' => 'text', 'text' => 'Come early']]]]], '<p>Come early</p>'],
+    'anything else' => [['unexpected' => 'value'], ''],
+]);

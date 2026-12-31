@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Core\Actions\Content;
 
+use Capell\Core\Support\Content\StoredEditorDocument;
 use Capell\Core\Support\Json\JsonCodec;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
@@ -51,6 +52,9 @@ class ExtractTextContentAction
         if ($content === null) {
             return '';
         }
+
+        // A stored editor document holds words between the names of its parts; only the words are text.
+        $content = StoredEditorDocument::asHtml($content);
 
         if (is_string($content)) {
             $decoded = JsonCodec::decodeArray($content);

@@ -54,6 +54,16 @@
         },
         {
             "repo": "current",
+            "file": "packages/admin/src/Filament/Actions/Table/ReplicatePageAction.php",
+            "actions": [
+                "Action"
+            ],
+            "reasons": [
+                "custom action maker"
+            ]
+        },
+        {
+            "repo": "current",
             "file": "packages/admin/src/Filament/Actions/Table/ReplicateSiteAction.php",
             "actions": [
                 "Action"
