@@ -1965,6 +1965,9 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             ->icon('heroicon-o-clock')
             ->visible(fn (): bool => $this->hasVersionHistory())
             ->slideOver()
+            // Focus the panel itself. Left alone it takes the first control in the list, and a
+            // heading off to the right on a phone scrolls Restore out of sight.
+            ->extraModalWindowAttributes(['autofocus' => true, 'tabindex' => '-1'])
             ->modalHeading(__('capell-admin::event-sourcing.version_history'))
             ->modalDescription(fn (): string => resolve(EventSourcedRestoreAccess::class)->allowsRestore($this->record)
                 ? (string) __('capell-admin::event-sourcing.version_history_description')
