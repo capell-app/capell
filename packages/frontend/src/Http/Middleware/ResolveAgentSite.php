@@ -12,7 +12,9 @@ use Capell\Core\Support\Agent\AgentSchema;
 use Capell\Core\Support\SiteAccess\SiteAccessPolicyRegistry;
 use Capell\Frontend\Support\Loader\SiteLoader;
 use Closure;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\Response;
 
 final class ResolveAgentSite
@@ -35,10 +37,20 @@ final class ResolveAgentSite
         abort_if($policy?->active === true || $policy?->configurationAvailable === false, 404);
         $request->attributes->set('capell.agent.domain', $domain);
 
-        $response = $next($request);
+        $response = $this->sayWhatIsWrong($next($request));
         $response->headers->set('X-Capell-Agent-Schema', (string) AgentSchema::VERSION);
         $response->headers->set('Cache-Control', $response->isSuccessful() ? 'public, max-age=60' : 'no-store');
 
         return $response;
+    }
+
+    /** These addresses have no form to go back to, so whoever asks reads what is missing instead of being sent to another page. */
+    private function sayWhatIsWrong(Response $response): Response
+    {
+        $exception = $response->exception ?? null;
+
+        return $exception instanceof ValidationException
+            ? new JsonResponse(['message' => $exception->getMessage(), 'errors' => $exception->errors()], $exception->status)
+            : $response;
     }
 }

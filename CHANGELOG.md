@@ -8,6 +8,10 @@ the `Update Changelog` workflow.
 ## Unreleased
 
 - Only the newest Capell version gets fixes, including security fixes. The security policy, the READMEs and the guides promised 24 months for every 1.x version; all of them now say the same, and the support policy is the one page about it. The compatibility page starts with one table of what Capell supports: PHP, databases, browsers, Windows, hosting and the languages of the admin.
+- The empty **Meta title** box of a page says what is used instead. Before, it showed `:site`.
+- When an admin screen breaks, it says so inside the admin, with the sidebar, the search and the time of the fault. Before, it showed the site’s error page. With debug on, you still see the exception.
+- `/agent/v1/pages` and `/agent/v1/search` answer 422 and name what is missing when a browser opens them without it. Before, they led to the home page.
+- Saving a theme also refreshes the stored pages that get it through their layout. Before, only sites with that theme of their own were refreshed.
 - On a server that runs only the public role, `capell:doctor` names the extensions whose providers it leaves out because their `capell.json` lists them for the admin only. An extension that visitors need shows up there instead of going missing without a word.
 - In **Set up your site**, the name of every step can be read. A long name now goes onto a second line; before, the last one was cut off.
 - A server that runs only the public role (`CAPELL_RUNTIME_ROLE=public`) starts with Welcome Tour installed. It answered every request with an error, because Laravel loaded providers that extensions keep for the admin. A provider that `capell.json` lists only under `admin` or `install` is now left out there, also when its class name does not show that it is for the admin. A provider listed under `admin` or `install` that visitors also need has to be listed under `runtime`, `frontend` or `auth` as well. Password Policy has to be newer than 1.1.19 for it, so Composer updates both together. On a site that uses local checkouts of the packages, run `CAPELL_RUNTIME_ROLE=combined php artisan capell:package-cache` once.

@@ -40,6 +40,7 @@ return [
             'spatie/laravel-medialibrary',
             'spatie/laravel-permission',
             'spatie/laravel-settings',
+            'symfony/error-handler',
             'symfony/http-foundation',
             'symfony/http-kernel',
             'symfony/routing',
