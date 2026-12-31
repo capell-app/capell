@@ -128,7 +128,9 @@ it('says that a hidden page goes live before it is restored', function (): void 
 
     Livewire::test(EventSourcedHistoryRelationManager::class, ['ownerRecord' => $this->page->fresh(), 'pageClass' => EditPage::class])
         ->mountAction(TestAction::make('rollback')->table($this->version))
-        ->assertMountedActionModalSee(__('capell::message.version_goes_live'));
+        ->assertMountedActionModalSee(__('capell::message.version_goes_live'))
+        ->assertMountedActionModalSee(__('capell-admin::event-sourcing.live_straight_away'))
+        ->assertMountedActionModalDontSee(__('capell-admin::event-sourcing.not_published'));
 });
 
 it('gives a language brought back an address with one slash, whatever its parent address starts with', function (): void {

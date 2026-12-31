@@ -7,6 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- **Revert** of an **Unpublish** in the activity log makes the page visible again, and says so before you confirm. Before, nothing happened. The restore window no longer says **Not published** of a page that the restore puts live, the version buttons stand in front of each row, and somebody who may not restore is told whom to ask.
 - Only the newest Capell version gets fixes, including security fixes. The security policy, the READMEs and the guides promised 24 months for every 1.x version; all of them now say the same, and the support policy is the one page about it. The compatibility page starts with one table of what Capell supports: PHP, databases, browsers, Windows, hosting and the languages of the admin.
 - The empty **Meta title** box of a page says what is used instead. Before, it showed `:site`.
 - When an admin screen breaks, it says so inside the admin, with the sidebar, the search and the time of the fault. Before, it showed the site’s error page. With debug on, you still see the exception.

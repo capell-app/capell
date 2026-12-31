@@ -17,6 +17,7 @@ use Capell\Core\EventSourcing\Rollback\RollbackService;
 use Capell\Core\EventSourcing\Support\EventSourcedRegistry;
 use Capell\Core\Models\PageRevision;
 use Capell\Core\Support\Permissions\SiteAccess;
+use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -36,6 +37,9 @@ final class EventSourcedActivityRevertHandler implements ActivityRevertHandler
 {
     /** A save writes its entry and its version one after the other. */
     private const int SAME_SAVE_SECONDS = 5;
+
+    /** How far back to look for the page as it was: more versions than any one action writes. */
+    private const int VERSIONS_OF_ONE_ACTION = 10;
 
     public function __construct(
         private readonly EventSourcedRegistry $registry,
@@ -84,7 +88,7 @@ final class EventSourcedActivityRevertHandler implements ActivityRevertHandler
             return ActivityRevertResultData::failed('capell-admin::event-sourcing.revert_changed_since');
         }
 
-        $version = $this->resolveVersion($model, $selection->activityId);
+        $version = $this->resolveVersion($model, $selection->activityId, $selection->beforeValues);
 
         if ($version === null) {
             return ActivityRevertResultData::failed('capell-admin::event-sourcing.revert_no_revision');
@@ -147,18 +151,53 @@ final class EventSourcedActivityRevertHandler implements ActivityRevertHandler
             ->whereIn('version', RecordSaves::versionsAfter($model, 0)->select('aggregate_version'));
     }
 
-    private function resolveVersion(Model&EventSourced $model, int|string $activityId): ?int
+    /**
+     * The last version that holds the page as it was before the entry. One press, such as Unpublish, can write more
+     * than one version, so every version written since the entry is passed over unless it already holds the old values.
+     *
+     * @param  array<string, mixed>  $before  the old values of the fields to revert
+     */
+    private function resolveVersion(Model&EventSourced $model, int|string $activityId, array $before): ?int
     {
-        $versions = $this->versionsOf($model)->reorder('version', 'desc')->limit(2)->get(['version', 'occurred_at']);
-        $last = $versions->first();
-        $occurredAt = $this->occurredAt($activityId);
+        $versions = $this->versionsOf($model)->reorder('version', 'desc')->limit(self::VERSIONS_OF_ONE_ACTION)->get(['version', 'occurred_at']);
+        $occurredAt = $this->occurredAt($activityId)?->copy()->startOfSecond();
 
-        // The last version is the one the entry's own save wrote, unless it is older than the entry. The one before it
-        // holds the page as it was.
-        $before = $occurredAt instanceof CarbonInterface && $last?->occurred_at?->greaterThanOrEqualTo($occurredAt->copy()->startOfSecond())
-            ? $versions->get(1)
-            : $last;
+        foreach ($versions as $index => $version) {
+            // Written before the entry, so it cannot be part of what the entry did.
+            if (! $occurredAt instanceof CarbonInterface || $version->occurred_at?->greaterThanOrEqualTo($occurredAt) !== true) {
+                return (int) $version->version;
+            }
 
-        return $before === null ? null : (int) $before->version;
+            $attributes = resolve(RollbackService::class)->targetStateAt($model->aggregateUuid(), (int) $version->version)['attributes'] ?? [];
+            $comparable = array_intersect_key($before, $attributes);
+
+            // Saves within one second cannot be told apart by time, so the values decide.
+            if ($comparable === [] ? $index > 0 : $this->holds($attributes, $comparable)) {
+                return (int) $version->version;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     * @param  array<string, mixed>  $values
+     */
+    private function holds(array $attributes, array $values): bool
+    {
+        return array_all($values, function (mixed $value, string $key) use ($attributes): bool {
+            $recorded = $attributes[$key];
+
+            if ($value === null || $recorded === null) {
+                return $value === $recorded;
+            }
+
+            if (in_array($key, ['visible_from', 'visible_until'], true)) {
+                return CarbonImmutable::parse($value)->equalTo(CarbonImmutable::parse($recorded));
+            }
+
+            return is_scalar($value) && is_scalar($recorded) ? (string) $value === (string) $recorded : $value === $recorded;
+        });
     }
 }

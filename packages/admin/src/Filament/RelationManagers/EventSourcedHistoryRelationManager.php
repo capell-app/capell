@@ -6,6 +6,7 @@ namespace Capell\Admin\Filament\RelationManagers;
 
 use BackedEnum;
 use Capell\Admin\Actions\Pages\ResolvePageEditorLockAction;
+use Capell\Admin\Data\Activity\ReadableChangeData;
 use Capell\Admin\Data\Activity\ReadableChangesData;
 use Capell\Admin\Data\Pages\PageEditorLockRequestData;
 use Capell\Admin\Enums\PageEditorLockOperation;
@@ -23,6 +24,7 @@ use Capell\Core\EventSourcing\Rollback\Actions\ApplyRollbackAction;
 use Capell\Core\EventSourcing\Rollback\Actions\BuildRollbackPreviewAction;
 use Capell\Core\EventSourcing\Rollback\Actions\CompareWithPreviousVersionAction;
 use Capell\Core\EventSourcing\Rollback\RollbackIssueData;
+use Capell\Core\EventSourcing\Rollback\RollbackPreviewData;
 use Capell\Core\EventSourcing\Rollback\RollbackService;
 use Capell\Core\EventSourcing\Rollback\VersionComparisonData;
 use Capell\Core\Models\Language;
@@ -33,6 +35,7 @@ use Filament\Notifications\Notification;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Enums\RecordActionsPosition;
 use Filament\Tables\Table;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
@@ -151,7 +154,8 @@ final class EventSourcedHistoryRelationManager extends RelationManager
             ->recordActions([
                 $this->compareAction(),
                 $this->rollbackAction($headVersion, $activeContentVersion),
-            ]);
+                // In front of the columns, so that they are in reach on a phone and with long German headings.
+            ], position: RecordActionsPosition::BeforeColumns);
     }
 
     /**
@@ -310,6 +314,21 @@ final class EventSourcedHistoryRelationManager extends RelationManager
             resolve(RollbackChangeSetMapper::class)->comparisonToChangeSet($this->comparison($record), '', '')->fields,
             $this->getOwnerRecord()::class,
         );
+    }
+
+    /** An empty publishing date reads "Not published", which is wrong in a box that says the page goes live. */
+    private function restoreChanges(ReadableChangesData $readable, RollbackPreviewData $preview): ReadableChangesData
+    {
+        if (! in_array('version_goes_live', array_column($preview->warnings(), 'code'), true)) {
+            return $readable;
+        }
+
+        return new ReadableChangesData(array_map(
+            static fn (ReadableChangeData $change): ReadableChangeData => $change->sentence === __('capell-admin::event-sourcing.not_published')
+                ? new ReadableChangeData($change->label, sentence: (string) __('capell-admin::event-sourcing.live_straight_away'), sentenceSaysAll: true)
+                : $change,
+            $readable->changes,
+        ), $readable->technical);
     }
 
     private function compareAction(): Action
@@ -518,7 +537,7 @@ final class EventSourcedHistoryRelationManager extends RelationManager
 
                 return new HtmlString(view('capell-admin::event-sourcing.rollback-preview', [
                     'preview' => $preview,
-                    'readable' => resolve(ReadableChanges::class)->from($changeSet->fields, $page::class),
+                    'readable' => $this->restoreChanges(resolve(ReadableChanges::class)->from($changeSet->fields, $page::class), $preview),
                     'direction' => $direction,
                     'targetVersion' => $record->version,
                     'targetActor' => $record->actor instanceof Model
