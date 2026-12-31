@@ -296,7 +296,7 @@ it('puts a page back at its place while somebody makes a new page at the same ad
         giveTimeToFinish($told);
     });
 
-    ApplyRollbackAction::run(Page::query()->findOrFail($page->getKey()), $version, acceptPartial: true);
+    ApplyRollbackAction::run(Page::query()->findOrFail($page->getKey()), $version, acceptPartial: true, restoreAddress: true);
     expect($other)->toBeGreaterThan(0);
     pcntl_waitpid($other, $status);
 
@@ -319,7 +319,7 @@ it('makes a new page while somebody goes back to a version at the same address, 
             DB::setDefaultConnection('new_page_two');
 
             try {
-                ApplyRollbackAction::run(Page::query()->findOrFail($page->getKey()), $version, acceptPartial: true);
+                ApplyRollbackAction::run(Page::query()->findOrFail($page->getKey()), $version, acceptPartial: true, restoreAddress: true);
                 file_put_contents($told, 'restored');
             } catch (RollbackBlocked) {
                 file_put_contents($told, 'refused');
