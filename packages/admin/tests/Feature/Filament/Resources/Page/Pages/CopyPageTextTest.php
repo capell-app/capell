@@ -63,7 +63,7 @@ function copyFrom(Page $page, bool $header): Page
         ? Livewire::test(EditPage::class, ['record' => $page->id])
         : Livewire::test(ListPages::class);
     $action = $header ? HeaderReplicatePageAction::class : TestAction::make(RowReplicatePageAction::class)->table($page);
-    $component->mountAction($action)->assertFormFieldIsHidden('visible_from')->callMountedAction()->assertHasNoActionErrors();
+    $component->mountAction($action)->callMountedAction()->assertHasNoActionErrors();
 
     return Page::query()->whereKeyNot($page->id)->latest('id')->firstOrFail();
 }
@@ -116,6 +116,14 @@ it('copies the text of a page type that shows no text editor', function (): void
     $page = pageToCopy(['english' => COPIED_ENGLISH], ['blueprint_id' => $blueprint->id]);
 
     expect(storedContent(copyFrom($page, true), $this->english))->toBe(COPIED_ENGLISH);
+});
+
+it('asks for no publish date on the copy form', function (): void {
+    $page = pageToCopy(['english' => COPIED_ENGLISH]);
+
+    Livewire::test(EditPage::class, ['record' => $page->id])
+        ->mountAction(HeaderReplicatePageAction::class)
+        ->assertFormFieldIsHidden('visible_from');
 });
 
 it('says the copy is a draft and links to it from the list', function (): void {
