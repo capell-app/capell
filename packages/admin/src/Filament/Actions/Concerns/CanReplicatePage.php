@@ -7,17 +7,28 @@ namespace Capell\Admin\Filament\Actions\Concerns;
 use Capell\Admin\Actions\ReplicatePageAction;
 use Capell\Admin\Data\Configurators\ConfiguratorContextData;
 use Capell\Admin\Enums\ConfiguratorTypeEnum;
+use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Filament\Actions;
 use Capell\Admin\Filament\Components\Forms\Page\TranslationsRepeater;
 use Capell\Admin\Filament\Configurators\Pages\DefaultPageConfigurator;
+use Capell\Admin\Filament\Resources\Pages\PageResource;
+use Capell\Admin\Support\AdminSurfaceLookup;
 use Capell\Admin\Support\Configurators\ConfiguratorResolver;
+use Capell\Admin\Support\Editor\StoredHtml\StoredHtmlDocument;
 use Capell\Admin\Support\Filament\RawState;
 use Capell\Admin\Support\Pages\PagePublishSentinel;
 use Capell\Core\Exceptions\PageUrlCollisionException;
+use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Page;
+use Capell\Core\Models\Translation;
+use Capell\Core\Support\Publishing\PageReviewGuard;
 use Closure;
 use DateTimeInterface;
+use Filament\Forms\Components\RichEditor;
 use Filament\Schemas\Schema;
+use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 trait CanReplicatePage
@@ -27,6 +38,7 @@ trait CanReplicatePage
         $result = $action->process(function (Page $record, array $data) use ($action, $schema): void {
             $rawState = RawState::array($schema->getRawState());
             $data['translations'] = is_array($rawState['translations'] ?? null) ? $rawState['translations'] : [];
+            $data['translations'] = $this->translationsAsSaved($schema, $record, $data['translations']);
 
             // The copy's languages are created from this data, not through the form's own relationship.
             $data = TranslationsRepeater::withoutUnwritten($schema, $data);
@@ -65,17 +77,35 @@ trait CanReplicatePage
     }
 
     /**
-     * A copy made by someone whose changes to a live page need review starts as a draft
-     * (see ReplicatePageAction), and the notification says so.
+     * The copy starts as a draft (see ReplicatePageAction) and the notification says what that means for this person.
      */
     protected function replicatePageSuccessTitle(): string
     {
         $replica = $this->getReplica();
         $visibleFrom = $replica?->getAttribute('visible_from');
 
-        return $visibleFrom instanceof DateTimeInterface && PagePublishSentinel::isDraftValue($visibleFrom)
-            ? (string) __('capell-admin::message.replicate_success_draft')
-            : (string) __('capell-admin::message.replicate_success', ['name' => $this->getRecordTitle()]);
+        if (! $replica instanceof Model || ! $visibleFrom instanceof DateTimeInterface || ! PagePublishSentinel::isDraftValue($visibleFrom)) {
+            return (string) __('capell-admin::message.replicate_success', ['name' => $this->getRecordTitle()]);
+        }
+
+        $actor = auth()->user();
+
+        return $actor instanceof Authenticatable && PageReviewGuard::mayPublish($actor, $replica)
+            ? (string) __('capell-admin::message.replicate_success_draft_unpublished')
+            : (string) __('capell-admin::message.replicate_success_draft');
+    }
+
+    protected function replicaEditUrl(Page $replica): string
+    {
+        $type = $replica->blueprint()->first();
+        $configuredResource = $type instanceof Blueprint ? ($type->admin['resource'] ?? null) : null;
+        $resourceClass = AdminSurfaceLookup::resource(ResourceEnum::Page, $configuredResource);
+
+        if ($resourceClass === '0') {
+            $resourceClass = PageResource::class;
+        }
+
+        return $resourceClass::getUrl('edit', ['record' => $replica]);
     }
 
     /**
@@ -109,5 +139,62 @@ trait CanReplicatePage
             $schema->operation('replicate'),
             new ConfiguratorContextData(target: ConfiguratorTypeEnum::Page, operation: 'replicate'),
         );
+    }
+
+    /**
+     * The languages as Save would store them. The raw form state holds a text editor's document, not the text,
+     * but it also holds what the form does not show, so it stays underneath what the fields write.
+     *
+     * @param  array<array-key, mixed>  $rows
+     * @return array<array-key, mixed>
+     */
+    private function translationsAsSaved(Schema $schema, Page $original, array $rows): array
+    {
+        foreach (TranslationsRepeater::inForm($schema)?->getItems() ?? [] as $key => $item) {
+            $written = $item->getState(shouldCallHooksBefore: false);
+            $row = is_array($rows[$key] ?? null) ? $rows[$key] : [];
+
+            // A page type without a body has no editor to write the text, so the stored text is copied.
+            if (! array_key_exists('content', $written) && is_array($row['content'] ?? null)) {
+                $row['content'] = $original->translations()->where('language_id', $row['language_id'] ?? null)->first()?->content;
+            }
+
+            $row = [...$row, ...$written, 'meta' => [...(array) ($row['meta'] ?? []), ...(array) ($written['meta'] ?? [])]];
+            $stored = $original->translations()->where('language_id', $row['language_id'] ?? null)->first();
+            $rows[$key] = $this->withTextEditorsAsSaved($item, $row, $stored);
+        }
+
+        return $rows;
+    }
+
+    /**
+     * A field the copy window does not show writes nothing above, so its editor's document is still there.
+     * Nobody changed it, so it gets the text the original stores, as Save leaves it. Where the original holds
+     * no such text, the editor says what Save would store.
+     *
+     * @param  array<array-key, mixed>  $row
+     * @return array<array-key, mixed>
+     */
+    private function withTextEditorsAsSaved(Schema $item, array $row, ?Translation $original): array
+    {
+        foreach ($item->getFlatComponents(withActions: false, withHidden: true) as $field) {
+            $statePath = $field instanceof RichEditor ? $field->getStatePath() : null;
+
+            if ($statePath === null) {
+                continue;
+            }
+
+            $path = Str::after($statePath, $item->getStatePath() . '.');
+
+            if (! is_array(data_get($row, $path))) {
+                continue;
+            }
+
+            $stored = data_get($original, $path);
+
+            data_set($row, $path, is_string($stored) && StoredHtmlDocument::fromStored($stored) === null ? $stored : $field->getState());
+        }
+
+        return $row;
     }
 }

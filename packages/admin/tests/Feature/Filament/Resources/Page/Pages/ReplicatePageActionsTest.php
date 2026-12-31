@@ -33,7 +33,7 @@ beforeEach(function (): void {
         $this->page->translations()->create([
             'language_id' => $language->id,
             'title' => 'Public title ' . $language->id,
-            'content' => json_encode(['type' => 'doc', 'content' => [['type' => 'paragraph', 'attrs' => ['textAlign' => 'start'], 'content' => [['type' => 'text', 'text' => 'Original content']]]]], JSON_THROW_ON_ERROR),
+            'content' => '<p>Original content</p>',
             'meta' => ['slug' => 'atlas-parent', 'description' => 'Original description'],
         ]);
     }
