@@ -13,5 +13,7 @@ return [
     'ask_an_administrator' => 'Fragen Sie die Person, die diese Website betreibt, wenn Sie Zugriff brauchen.',
     'missing_title' => 'Dies gibt es nicht mehr',
     'missing_message' => 'Vielleicht wurde es gelöscht oder verschoben. Nutzen Sie das Suchfeld oder die Seitenleiste, um das Gesuchte zu finden.',
+    'broken_title' => 'Diese Seite wurde nicht geöffnet',
+    'broken_message' => 'Um :time ist in Capell etwas schiefgegangen. Es ging nichts verloren. Öffnen Sie die Seite erneut. Passiert es wieder, sagen Sie der Person, die Ihre Website betreut, Bescheid und nennen Sie die Uhrzeit.',
     'back_to_dashboard' => 'Zurück zum Dashboard',
 ];

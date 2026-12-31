@@ -6,7 +6,7 @@ New here? Follow the five [getting-started](getting-started/index.md) pages: ins
 
 For a local Docker environment, see [Mac and Windows local development](getting-started/local-development.md).
 
-The public Foundation line is **1.x**. Read the [support window and LTS policy](operations/support-policy.md) for security coverage, upgrade commitments and dates still to be confirmed.
+The public Foundation line is **1.x**. [What Capell supports](operations/compatibility.md#what-capell-supports) lists PHP versions, databases, browsers and hosts. Only the newest version gets fixes; see the [support policy](operations/support-policy.md).
 
 ## Choose Your Path
 

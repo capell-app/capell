@@ -19,6 +19,7 @@ it('links the install guide to the hosting help and gives the memory figures of 
         ->and($installGuide)
         ->toContain('../operations/troubleshooting.md#install-and-hosting')
         ->toContain('../operations/production-checklist.md#hosting-checklist')
+        ->toContain('../operations/compatibility.md#what-capell-supports')
         ->and($checklist)
         ->toContain('troubleshooting.md#queue-worker')
         ->toContain('troubleshooting.md#scheduler')

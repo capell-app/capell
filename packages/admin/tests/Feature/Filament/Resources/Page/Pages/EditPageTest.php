@@ -1167,6 +1167,15 @@ it('saves translation SEO text', function (): void {
         ]);
 });
 
+it('shows no variable name in an empty search title box', function (): void {
+    $language = Language::factory()->createOne();
+    $page = Page::factory()->recycle($language)->withTranslations()->create();
+
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->assertSuccessful()
+        ->assertDontSeeHtml('placeholder=":site"');
+});
+
 it('escapes select changer labels', function (): void {
     $parent = Page::factory()
         ->withTranslations()

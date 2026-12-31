@@ -1,31 +1,20 @@
-# Capell support window and LTS policy
+# Capell support policy
 
-Use this policy to plan a Foundation upgrade or a client maintenance agreement. The current public Foundation line is **1.x**. It covers Core, Admin, Frontend and Marketplace, and the version-aligned `capell-app/capell` aggregate.
+**Only the newest Capell version gets fixes, including security fixes.** An older version gets none, and no version has a fixed term of support. When a fix comes out, update to the version that carries it.
 
-The commitments below come from the repository's [security policy](../../SECURITY.md), [changelog](https://github.com/capell-app/capell/blob/main/CHANGELOG.md), Composer manifests and [extension API versioning policy](../packages/extension-api-versioning.md). Where those sources do not establish a fact, this page says so and states no date or window.
+This page is the one place that says how long Capell is supported. It covers Core, Admin, Frontend, Marketplace and the `capell-app/capell` package that installs them together. The current public line is **1.x**. For PHP, databases, browsers and hosts, see [What Capell supports](compatibility.md#what-capell-supports).
 
-## Supported Foundation lines and dates
+## What this means for you
 
-| Line           | Status                                                                   | Release date evidence                                                                                          | Security coverage                                                                                                              | Bug-fix end date                                             |
-| -------------- | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------ |
-| Foundation 1.x | Current public line                                                      | The changelog records the 1.0.0 public re-baseline on 11 July 2026; later minors need their own release dates. | Each 1.x minor receives at least 24 months from its release date. The latest 1.x minor remains supported while 1.x is current. | No bug-fix window or end date is established for 1.x minors. |
-| 2.x (planned)  | Compatibility planning exists; no supported release is established here. | No release of a next major has been published, so it has no release date.                                      | No security window is established until a release exists.                                                                      | No bug-fix window is established until a release exists.     |
+- Update when a new version comes out. [Upgrading Capell](upgrading.md) shows how, and the [changelog](https://github.com/capell-app/capell/blob/main/CHANGELOG.md) says what changed.
+- Keep all Capell packages on the same version. If you find a fault, update them together first, then check whether it is still there.
+- A fix has shipped when it stands under a version number in the changelog. An `Unreleased` entry has not.
+- No Capell version is a long-term support (LTS) version.
+- Report a vulnerability as the [security policy](../../SECURITY.md#reporting-a-vulnerability) says. It also gives the times we aim for.
 
-After the next major release, the latest 1.x minor receives security fixes for at least 12 months. The 24-month commitment for each minor also remains in force. Upgrade all installed Foundation packages together to the same supported release before requesting a fix, as required by the security policy.
+## Optional packages
 
-Release dates for later 1.x minors are recorded in the changelog. The end-of-life date for the latest 1.x minor cannot be stated until the next major is released.
-
-The 11 July 2026 date identifies the public re-baseline. It does not establish the publication date of a later package version or the deployment date of any application. Use the affected package's release notes and tag when identifying a fix. An `Unreleased` changelog entry does not establish that a fix has shipped.
-
-## LTS designation and optional packages
-
-The security commitment above applies to Foundation 1.x. The repository does not establish a separate long-term support (LTS) designation or a longer LTS bug-fix window.
-
-No Foundation line is designated LTS yet; this page will name one when it is. Until then, do not describe a line as LTS.
-
-Optional packages have their own versions and maturity. A Foundation support window does not establish the support lifetime or compatibility of every optional package.
-
-For an optional package, read its Composer constraints on Core to see which Foundation releases it supports, and its published release notes where they exist. This page does not state release dates or support windows for optional packages.
+An optional package has a version number of its own. Here too, only the newest version of the package gets fixes. Read its Composer constraints on Core to see which Capell versions it runs with, and its release notes where they exist.
 
 ## One public version line
 
@@ -39,13 +28,11 @@ The extension API version is separate from the Foundation release version. A pac
 
 ## Roadmap
 
-The [public roadmap](https://capell.app/roadmap) lists what Capell plans to build next. It is the place to look for upcoming work. It does not change the support windows above, and a roadmap item is not a release date unless the roadmap gives one. A feature that has shipped is recorded in the changelog and release notes, not by the roadmap alone.
+The [public roadmap](https://capell.app/roadmap) lists what Capell plans to build next. It is the place to look for upcoming work. A roadmap item is not a release date unless the roadmap gives one. A feature that has shipped is recorded in the changelog and release notes, not by the roadmap alone.
 
 ## PHP, Laravel and Filament compatibility
 
 The aggregate [Composer manifest](../../composer.json) currently requires PHP `^8.4`, Laravel `^13.0` and Filament `^5.12.1`. The [installation requirements](../getting-started/install.md#requirements) describe the required runtime and extensions. The [Core support policy](../../packages/core/README.md#requirements-and-support-policy) covers the declared dependency ranges and says that an upstream dependency reaching end of life may require a dependency upgrade to receive a safe fix. These constraints do not promise adoption of an upstream release on a particular date.
-
-Capell's own support dates are not derived from upstream PHP, Laravel or Filament end dates.
 
 ## Upgrade and deprecation promise
 
@@ -67,4 +54,5 @@ The upgrade tooling records work and reports compatibility findings. It does not
 - [Upgrading Capell](upgrading.md)
 - [Public roadmap](https://capell.app/roadmap)
 - [Extension API versioning](../packages/extension-api-versioning.md)
+- [What Capell supports](compatibility.md#what-capell-supports)
 - [Security reporting](../../SECURITY.md#reporting-a-vulnerability)
