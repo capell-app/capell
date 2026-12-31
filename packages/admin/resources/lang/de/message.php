@@ -240,6 +240,7 @@ return [
     'remove_widget_confirmation' => 'Dieses Widget aus dem Layout entfernen?',
     'replicate_success' => 'Replikation abgeschlossen.',
     'replicate_success_draft' => 'Kopie als Entwurf gespeichert. Die Veröffentlichung muss geprüft werden. Bitten Sie daher jemanden, der Seiten veröffentlichen darf.',
+    'replicate_success_draft_unpublished' => 'Kopie als Entwurf gespeichert. Besucher sehen sie erst, wenn Sie sie veröffentlichen.',
     'required_translation_languages_missing' => 'Folgende erforderliche Sprachen fehlen: :languages.',
     'resource_deleted' => 'Ressource gelöscht.',
     'resource_expired' => 'Diese Seite ist abgelaufen und Besucher können sie nicht mehr sehen.',

@@ -241,6 +241,7 @@ return [
     'remove_widget_confirmation' => 'Remove this widget from the layout?',
     'replicate_success' => 'Replication complete.',
     'replicate_success_draft' => 'Copy saved as a draft. Publishing it needs review, so ask someone who can publish pages.',
+    'replicate_success_draft_unpublished' => 'Copy saved as a draft. Visitors cannot see it until you publish it.',
     'required_translation_languages_missing' => 'The following required languages are missing: :languages.',
     'resource_deleted' => 'Resource deleted.',
     'resource_expired' => 'This page has expired and visitors can no longer see it.',

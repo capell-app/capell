@@ -21,6 +21,8 @@ class PublishSchema
     private static function getCreateSchema(): Grid
     {
         return Grid::make()
+            // A copy is always a draft, so the copy form has no date to promise.
+            ->hidden(fn (string $operation): bool => $operation === 'replicate')
             ->schema([
                 PublishDatesGrid::getVisibleFromField(),
             ]);
