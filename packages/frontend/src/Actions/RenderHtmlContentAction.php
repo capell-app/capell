@@ -10,9 +10,10 @@ use Capell\Core\Support\Content\StoredEditorDocument;
 use Capell\Frontend\Support\SafeHtml;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
+use Stringable;
 
 /**
- * @method static SafeHtml run(string $content, array $context = [])
+ * @method static SafeHtml run(mixed $content, array $context = [])
  */
 class RenderHtmlContentAction
 {
@@ -22,10 +23,12 @@ class RenderHtmlContentAction
     /**
      * @param  array<string, mixed>  $context
      */
-    public function handle(string $content, array $context = []): SafeHtml
+    public function handle(mixed $content, array $context = []): SafeHtml
     {
         // Every theme's content view prints text through here, so a stored editor document is read here.
-        $content = (string) StoredEditorDocument::asHtml($content);
+        // An old copy stored a hero text as the document itself, which themes pass on as an array.
+        $content = StoredEditorDocument::asHtml($content);
+        $content = is_scalar($content) || $content instanceof Stringable ? (string) $content : '';
 
         return SafeHtml::sanitize(
             $this->interpolateTokens($content, $context),
