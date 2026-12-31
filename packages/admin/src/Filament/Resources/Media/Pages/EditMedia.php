@@ -13,8 +13,10 @@ use Capell\Admin\Filament\Components\Forms\FileUpload;
 use Capell\Admin\Filament\Concerns\HasConfigurableFormActionPosition;
 use Capell\Admin\Filament\Concerns\HasPrimaryHeaderAction;
 use Capell\Admin\Filament\Concerns\SavesAllOrNothing;
+use Capell\Admin\Filament\Resources\Media\Actions\DeleteMediaTableAction;
 use Capell\Admin\Filament\Resources\Media\MediaResource;
 use Capell\Admin\Filament\Resources\Media\Schemas\VideoWordsSchema;
+use Capell\Admin\Filament\Resources\Media\Tables\MediaTable;
 use Capell\Admin\Support\AdminSurfaceLookup;
 use Capell\Admin\Support\Filament\RawState;
 use Capell\Admin\Support\Media\MediaDisplay;
@@ -553,6 +555,11 @@ class EditMedia extends EditRecord
         }
 
         return [
+            // Side by side: a file in use cannot be deleted, and replacing it is the way on.
+            MediaTable::replaceFileAction()->record(fn (): Media => $this->record),
+            DeleteMediaTableAction::make()
+                ->record(fn (): Media => $this->record)
+                ->after(fn () => $this->redirect(MediaResource::getUrl())),
             ...collect(app()->tagged(MediaEditActionExtender::TAG))
                 ->flatMap(fn (MediaEditActionExtender $extender): array => $extender->getHeaderActions($this))
                 ->all(),

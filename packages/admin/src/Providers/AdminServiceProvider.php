@@ -299,6 +299,7 @@ use Capell\Admin\Support\Media\AdminUploadDeletion;
 use Capell\Admin\Support\Media\AdminUploadGrantRepository;
 use Capell\Admin\Support\Media\LegacyAwareAdminMediaFieldFactory;
 use Capell\Admin\Support\Media\MediaDuplicateIndex;
+use Capell\Admin\Support\Media\MediaUseFinder;
 use Capell\Admin\Support\Navigation\AdminNavigationBadgeCountCache;
 use Capell\Admin\Support\Navigation\AdminNavigationOrganiser;
 use Capell\Admin\Support\Navigation\NavigationGroupResolver;
@@ -641,6 +642,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         $this->registerLivewireSiteScope();
 
         $this->app->scoped(PaletteRequestState::class);
+        $this->app->scoped(MediaUseFinder::class);
         $this->app->scoped(PageAddressReasons::class);
         $this->app->scoped(LivewireSiteScope::class);
         $this->app->scoped(ListAdminTranslationLocalesAction::class);

@@ -6,6 +6,7 @@ namespace Capell\Admin\Filament\Resources\Media\Actions;
 
 use Capell\Admin\Actions\Media\RepairMediaHealthAction;
 use Capell\Admin\Enums\MediaHealthRepairEnum;
+use Capell\Admin\Support\Media\MediaUseFinder;
 use Capell\Admin\Support\Notifications\DeletedRecordsMessage;
 use Capell\Core\Models\Media;
 use Filament\Actions\BulkAction;
@@ -83,11 +84,7 @@ final class RepairMediaHealthBulkAction
                 if ($result->skipped !== []) {
                     $unreadable = $result->unreadableTable === null ? '' : __('capell-admin::bulk_actions.media_repair_unreadable_table', ['table' => e($result->unreadableTable)]) . "\n";
                     $notification->body($unreadable . implode("\n", array_map(
-                        fn (array $row): string => sprintf(
-                            '• #%d — %s',
-                            $row['id'],
-                            self::repairReasonLabel($row['reason']),
-                        ),
+                        fn (array $row): string => self::skippedLine($row['id'], $row['reason'], $records->find($row['id'])),
                         $result->skipped,
                     )));
                 }
@@ -100,6 +97,25 @@ final class RepairMediaHealthBulkAction
                 $notification->send();
             })
             ->deselectRecordsAfterCompletion();
+    }
+
+    /** Which file stayed, by name where this person may have it, and why. */
+    private static function skippedLine(int $id, string $reason, mixed $record): string
+    {
+        if ($reason !== 'in_use' || ! $record instanceof Media) {
+            return sprintf('• #%d — %s', $id, self::repairReasonLabel($reason));
+        }
+
+        $use = resolve(MediaUseFinder::class)->for($record);
+
+        return '• ' . e(__('capell-admin::media_usage.kept_in_use', [
+            'name' => $record->name,
+            'reason' => match (true) {
+                ! $use->certain => __('capell-admin::media_usage.cannot_tell'),
+                $use->total() > 0 => $use->summary(),
+                default => self::repairReasonLabel($reason),
+            },
+        ]));
     }
 
     private static function repairReasonLabel(string $reason): string

@@ -1,6 +1,7 @@
 @php
     use Capell\Admin\Actions\Media\BuildMediaUsageItemsAction;
     use Capell\Admin\Actions\Media\CountOmittedMediaUsageAction;
+    use Capell\Admin\Support\Media\MediaUseFinder;
     use Capell\Core\Models\Media;
 
     /** @var Media|null $record */
@@ -8,9 +9,33 @@
     $showAll = (bool) ($getLivewire()->showAllMediaUsage ?? false);
     $items = BuildMediaUsageItemsAction::run($usageMedia, $showAll);
     $omitted = $showAll ? 0 : CountOmittedMediaUsageAction::run($usageMedia);
+    $use = $usageMedia instanceof Media ? resolve(MediaUseFinder::class)->for($usageMedia) : null;
+    $reason = $use?->reason($usageMedia->isFileBacked());
+
+    // Places the list above does not know, such as an address pasted into a page's words.
+    // Compared with the whole list, so one left for "show all" is not brought forward.
+    $listed = array_column(BuildMediaUsageItemsAction::run($usageMedia, true), 'url', 'title');
+    foreach ($use->places ?? [] as $place) {
+        if (! array_key_exists($place->title, $listed)) {
+            $items[] = ['label' => __('capell-admin::media.used_on'), 'title' => $place->title, 'url' => $place->url];
+        }
+    }
 @endphp
 
-@if ($items === [])
+@if ($reason !== null)
+    <p class="mb-3 text-sm font-medium text-gray-950 dark:text-white" role="status" data-capell-media-kept>
+        {{ $reason }}
+    </p>
+@endif
+
+@if ($use !== null && $use->hidden > 0)
+    <p class="mb-3 text-sm text-gray-600 dark:text-gray-300">
+        {{ trans_choice('capell-admin::media_usage.hidden_places', $use->hidden, ['count' => $use->hidden]) }}
+    </p>
+@endif
+
+@if ($items === [] && $reason !== null)
+@elseif ($items === [])
     <p class="text-sm text-gray-500 dark:text-gray-400">{{ __('capell-admin::media.no_usage') }}</p>
 @else
     <div

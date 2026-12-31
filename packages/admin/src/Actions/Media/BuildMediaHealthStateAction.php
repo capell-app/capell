@@ -7,6 +7,7 @@ namespace Capell\Admin\Actions\Media;
 use Capell\Admin\Data\Media\MediaHealthStateData;
 use Capell\Admin\Support\Media\MediaDuplicateIndex;
 use Capell\Admin\Support\Media\MediaOwnerUsage;
+use Capell\Admin\Support\Media\MediaUseFinder;
 use Capell\Core\Models\Media;
 use Capell\Core\Support\Media\MediaUse;
 use Capell\Core\Support\Permissions\SiteAccess;
@@ -35,7 +36,8 @@ final class BuildMediaHealthStateAction
     /** The count covers what this person can open; a file another site uses is still in use. */
     private function isUsedOutOfSight(Media $media): bool
     {
-        return (bool) ($media->getAttributes()['is_used'] ?? MediaUse::isUsed($media));
+        return (bool) ($media->getAttributes()['is_used'] ?? MediaUse::isUsed($media))
+            || in_array((int) $media->getKey(), resolve(MediaUseFinder::class)->linkedKeys(), true);
     }
 
     private function usageCount(Media $media): int

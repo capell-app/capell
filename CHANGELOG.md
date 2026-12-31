@@ -7,6 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- A picture in use is no longer a puzzle on **Media**. **Delete** stands there switched off and says why, for example “Used on 3 pages, so it cannot be deleted”, the places are listed with links (places you cannot open are only counted), and **Replace file** beside it changes the picture everywhere at once. A picture nothing uses can now be deleted on its own, not only several at once; it goes to the trash. A picture whose address is pasted into a text, or that an extension records as shown, counts as in use, is no longer called unused, and the server refuses to delete it.
 - Only the newest Capell version gets fixes, including security fixes. The security policy, the READMEs and the guides promised 24 months for every 1.x version; all of them now say the same, and the support policy is the one page about it. The compatibility page starts with one table of what Capell supports: PHP, databases, browsers, Windows, hosting and the languages of the admin.
 - The empty **Meta title** box of a page says what is used instead. Before, it showed `:site`.
 - When an admin screen breaks, it says so inside the admin, with the sidebar, the search and the time of the fault. Before, it showed the site’s error page. With debug on, you still see the exception.
