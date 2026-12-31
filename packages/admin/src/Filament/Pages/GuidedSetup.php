@@ -55,6 +55,7 @@ use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
+use Filament\Pages\Concerns\HasUnsavedDataChangesAlert;
 use Filament\Pages\Page as FilamentPage;
 use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\Utilities\Set;
@@ -80,6 +81,8 @@ use Throwable;
  */
 class GuidedSetup extends FilamentPage
 {
+    use HasUnsavedDataChangesAlert;
+
     /**
      * The commands the developer track shows, each with the example arguments it is shown with.
      * The test checks every one is a registered Artisan command, so a renamed command fails it. {site}
@@ -839,6 +842,12 @@ class GuidedSetup extends FilamentPage
         return (string) __('capell-admin::setup.contact_form_preview_on_page', ['page' => $page, 'fields' => $fields]);
     }
 
+    /** A custom page asks only when it says so itself: the answers typed here are not saved until the pages are created. */
+    protected function hasUnsavedDataChangesAlert(): bool
+    {
+        return true;
+    }
+
     /** @return array<Action> */
     #[Override]
     protected function getHeaderActions(): array
@@ -965,6 +974,8 @@ class GuidedSetup extends FilamentPage
         }
 
         $this->finish($site);
+        // What was typed is saved now.
+        $this->rememberData();
     }
 
     /**

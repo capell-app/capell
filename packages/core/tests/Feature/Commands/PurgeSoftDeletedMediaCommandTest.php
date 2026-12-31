@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
 
 it('force-deletes media soft-deleted past the retention window', function (): void {
@@ -161,4 +162,18 @@ it('keeps every file and names the table when one cannot be read', function (): 
     }
 
     expect(Media::withTrashed()->whereKey($stale->id)->exists())->toBeTrue();
+});
+
+it('keeps a file somebody restored while the others were being purged', function (): void {
+    [$first, $restored] = Media::factory()->count(2)->model(Page::factory()->create())->create(['deleted_at' => now()->subDays(40)]);
+    $first::deleting(static function (Media $media) use ($first, $restored): void {
+        if ($media->is($first)) {
+            DB::table($restored->getTable())->where('id', $restored->id)->update(['deleted_at' => null]);
+        }
+    });
+
+    artisanCommand('capell:purge-soft-deleted-media')->assertExitCode(0);
+
+    expect(Media::withTrashed()->whereKey($first->id)->exists())->toBeFalse()
+        ->and(Media::query()->whereKey($restored->id)->exists())->toBeTrue();
 });

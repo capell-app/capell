@@ -39,6 +39,11 @@ final class VideoPosterObserver
             $shown = self::shown($group->map(static fn (Media $item): ?string => $item->videoPoster()?->path)->filter()->all(), $group->modelKeys());
 
             foreach ($group as $item) {
+                // Somebody may have restored it since the list was made.
+                if (! Media::query()->withoutGlobalScopes()->useWritePdo()->whereKey($item->getKey())->whereNotNull('deleted_at')->exists()) {
+                    continue;
+                }
+
                 $poster = $item->videoPoster();
 
                 if ($poster instanceof VideoPosterData && ! in_array($poster->path, $shown, true) && ! self::isRemoved($poster)) {

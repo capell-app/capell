@@ -1367,3 +1367,22 @@ it('lets the name of each setup step wrap, so none is cut off', function (): voi
     expect((string) file_get_contents(dirname(__DIR__, 4) . '/resources/css/capell-admin.css'))
         ->toContain('.capell-guided-setup-wizard .fi-sc-wizard-header-step-text');
 });
+
+it('asks before leaving with what was typed, and not once the pages are created', function (): void {
+    $this->actingAsAdmin();
+    guidedSetupSite();
+
+    $hash = static fn (mixed $data): string => md5((string) str((string) json_encode($data, JSON_UNESCAPED_UNICODE))->replace('\\', ''));
+
+    // The page carries the script that asks; its component holds what counts as saved.
+    $this->get(GuidedSetup::getUrl())->assertOk()->assertSee('setUpFilamentUnsavedDataChangesAlert', false);
+
+    $screen = Livewire::test(GuidedSetup::class);
+    expect($screen->get('savedDataHash'))->toBe($hash($screen->get('data')));
+
+    $screen->fillForm(['presetKey' => 'service-business', 'siteName' => 'Hartley Bookings', 'pageSlugs' => ['contact']]);
+    expect($screen->get('savedDataHash'))->not->toBe($hash($screen->get('data')));
+
+    $screen->call('createPages')->assertSet('created', true);
+    expect($screen->get('savedDataHash'))->toBe($hash($screen->get('data')));
+});

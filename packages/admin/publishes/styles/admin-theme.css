@@ -5381,6 +5381,7 @@ html.fi{min-height:100dvh}
 .ms-1{margin-inline-start:var(--spacing)}
 .ms-3{margin-inline-start:calc(var(--spacing) * 3)}
 .ms-auto{margin-inline-start:auto}
+.me-2{margin-inline-end:calc(var(--spacing) * 2)}
 .mt-0\.5{margin-top:calc(var(--spacing) * .5)}
 .mt-1{margin-top:var(--spacing)}
 .mt-1\.5{margin-top:calc(var(--spacing) * 1.5)}
