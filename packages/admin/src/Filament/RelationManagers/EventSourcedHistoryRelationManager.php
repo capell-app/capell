@@ -25,8 +25,10 @@ use Capell\Core\EventSourcing\Rollback\Actions\CompareWithPreviousVersionAction;
 use Capell\Core\EventSourcing\Rollback\RollbackIssueData;
 use Capell\Core\EventSourcing\Rollback\RollbackService;
 use Capell\Core\EventSourcing\Rollback\VersionComparisonData;
+use Capell\Core\Models\Language;
 use Capell\Core\Models\PageRevision;
 use Filament\Actions\Action;
+use Filament\Forms\Components\Checkbox;
 use Filament\Notifications\Notification;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Support\Icons\Heroicon;
@@ -420,6 +422,46 @@ final class EventSourcedHistoryRelationManager extends RelationManager
         return RollbackDirection::forVersions($record->version, $activeContentVersion);
     }
 
+    /**
+     * What a restore leaves as it is unless asked: the web address of now, and the languages added since the version.
+     *
+     * @return list<Checkbox>
+     */
+    private function restoreChoices(PageRevision $record): array
+    {
+        $page = $this->getOwnerRecord();
+
+        if (! $page instanceof EventSourced) {
+            return [];
+        }
+
+        try {
+            $preview = BuildRollbackPreviewAction::run($page, $record->version);
+        } catch (EventSourcingException) {
+            return [];
+        }
+
+        $choices = [];
+
+        if ($preview->oldAddresses !== []) {
+            $choices[] = Checkbox::make('restore_address')
+                ->label(__('capell-admin::event-sourcing.restore_old_address', [
+                    'address' => implode(', ', array_unique(array_column($preview->oldAddresses, 'new'))),
+                ]))
+                ->helperText(__('capell-admin::event-sourcing.restore_old_address_help'));
+        }
+
+        if ($preview->addedLanguageIds !== []) {
+            $choices[] = Checkbox::make('remove_added_languages')
+                ->label(__('capell-admin::event-sourcing.restore_remove_languages', [
+                    'languages' => Language::query()->whereKey($preview->addedLanguageIds)->orderBy('name')->pluck('name')->implode(', '),
+                ]))
+                ->helperText(__('capell-admin::event-sourcing.restore_remove_languages_help'));
+        }
+
+        return $choices;
+    }
+
     private function rollbackAction(int $headVersion, int $activeContentVersion): Action
     {
         return Action::make('rollback')
@@ -451,6 +493,8 @@ final class EventSourcedHistoryRelationManager extends RelationManager
                 $this->directionFor($record, $activeContentVersion)->helpKey(),
                 ['version' => $record->version],
             ))
+            // The old address and the removal of later languages come back only when ticked.
+            ->schema(fn (PageRevision $record): array => $this->restoreChoices($record))
             ->modalContent(function (PageRevision $record) use ($activeContentVersion): ?HtmlString {
                 $page = $this->getOwnerRecord();
 
@@ -483,7 +527,7 @@ final class EventSourcedHistoryRelationManager extends RelationManager
                     'targetDate' => $record->occurred_at,
                 ])->render());
             })
-            ->action(function (PageRevision $record) use ($activeContentVersion): void {
+            ->action(function (PageRevision $record, array $data) use ($activeContentVersion): void {
                 $page = $this->getOwnerRecord();
 
                 if (! $page instanceof EventSourced) {
@@ -499,8 +543,11 @@ final class EventSourcedHistoryRelationManager extends RelationManager
                 // Re-check before applying so a blocked or no-op restore never
                 // records a pointless PageRolledBack event — the modal may have
                 // been open while the page changed underneath it.
+                $restoreAddress = (bool) ($data['restore_address'] ?? false);
+                $removeAddedLanguages = (bool) ($data['remove_added_languages'] ?? false);
+
                 try {
-                    $preview = BuildRollbackPreviewAction::run($page, $record->version);
+                    $preview = BuildRollbackPreviewAction::run($page, $record->version, $restoreAddress, $removeAddedLanguages);
                 } catch (EventSourcingException) {
                     Notification::make()
                         ->danger()
@@ -535,7 +582,7 @@ final class EventSourcedHistoryRelationManager extends RelationManager
 
                 try {
                     // The modal showed what the version leaves as it is, and when its words may never have been published.
-                    ApplyRollbackAction::run($page, $record->version, acceptPartial: true);
+                    ApplyRollbackAction::run($page, $record->version, acceptPartial: true, restoreAddress: $restoreAddress, removeAddedLanguages: $removeAddedLanguages);
 
                     // The page editor reloads on this, so its form holds the
                     // restored content and a later save cannot write the old back.
