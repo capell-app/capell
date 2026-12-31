@@ -420,7 +420,9 @@ class GuidedSetup extends FilamentPage
                         ->label(__('capell-admin::setup.create_pages'))
                         ->submit('createPages')
                         ->color('primary'))
-                    ->skippable(false),
+                    ->skippable(false)
+                    // capell-admin.css lets each step's name wrap.
+                    ->extraAttributes(['class' => 'capell-guided-setup-wizard']),
             ]);
     }
 

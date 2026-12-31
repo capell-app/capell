@@ -1338,3 +1338,13 @@ it('takes one email address or phone number for visitors, and repeats it before 
 
     expect((string) $site->pages()->homePage()->firstOrFail()->translations()->firstOrFail()->content)->toContain('Call us on <a href="tel:02079460018">020 7946 0018</a>');
 });
+
+it('lets the name of each setup step wrap, so none is cut off', function (): void {
+    $this->actingAsAdmin();
+    guidedSetupSite();
+
+    Livewire::test(GuidedSetup::class)->assertSeeHtml('capell-guided-setup-wizard');
+
+    expect((string) file_get_contents(dirname(__DIR__, 4) . '/resources/css/capell-admin.css'))
+        ->toContain('.capell-guided-setup-wizard .fi-sc-wizard-header-step-text');
+});
