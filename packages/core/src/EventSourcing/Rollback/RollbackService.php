@@ -415,15 +415,16 @@ final class RollbackService
 
         foreach ($page->translations as $translation) {
             if (! in_array($translation->language_id, $withAddress, false)) {
-                UpdatePageUrlAction::run($page->site, $translation, $page->getParentUrl($translation->language));
+                // A record's own parent address can start with two slashes, such as that of an article under its blog page.
+                UpdatePageUrlAction::run($page->site, $translation, '/' . ltrim($page->getParentUrl($translation->language), '/'));
             }
         }
 
         // Nobody has visited a staged copy, so it has no address to forward.
         $forwards = ! PageReviewGuard::isStagedCopy($page) && resolve(PageUrlRewriteContext::class)->automaticRedirectsAllowed();
 
-        // The pages below move with it.
-        if ($isMoved) {
+        // The pages below move with it. Records without a hierarchy have none, and their address is already written.
+        if ($isMoved && $page::hasPageHierarchy()) {
             SetupPageUrlsAction::run($page, automaticRedirectsAllowed: $forwards);
         }
 

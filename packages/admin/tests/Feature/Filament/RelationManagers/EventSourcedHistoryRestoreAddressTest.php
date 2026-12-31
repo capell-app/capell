@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Capell\Admin\Filament\RelationManagers\EventSourcedHistoryRelationManager;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
+use Capell\Core\Actions\GetPageUrlPathAction;
 use Capell\Core\Actions\ResolvePublicPageByUrlAction;
 use Capell\Core\Enums\UrlTypeEnum;
 use Capell\Core\EventSourcing\Rollback\RollbackService;
@@ -128,4 +129,25 @@ it('says that a hidden page goes live before it is restored', function (): void 
     Livewire::test(EventSourcedHistoryRelationManager::class, ['ownerRecord' => $this->page->fresh(), 'pageClass' => EditPage::class])
         ->mountAction(TestAction::make('rollback')->table($this->version))
         ->assertMountedActionModalSee(__('capell::message.version_goes_live'));
+});
+
+it('gives a language brought back an address with one slash, whatever its parent address starts with', function (): void {
+    $both = PageRevision::query()->where('page_uuid', $this->page->uuid)
+        ->where('version', resolve(RollbackService::class)->currentVersion($this->page->uuid))
+        ->firstOrFail();
+    $this->page->translations()->where('language_id', $this->german->getKey())->firstOrFail()->delete();
+    $this->page->pageUrls()->where('language_id', $this->german->getKey())->delete();
+    saveVersionOf($this->page);
+    // As an article's parent address is under its blog page.
+    app()->instance(GetPageUrlPathAction::class, new class
+    {
+        public function handle(): string
+        {
+            return '//blog';
+        }
+    });
+
+    restoreVersionWith($this->page, $both);
+
+    expect($this->page->pageUrls()->where('language_id', $this->german->getKey())->whereNull('type')->sole()->url)->toBe('/blog/seeboote');
 });
