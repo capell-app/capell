@@ -1,6 +1,6 @@
 # Upgrading Capell
 
-Check the [support window and LTS policy](support-policy.md) for supported Foundation lines, security coverage and stable API deprecation commitments before choosing a target release.
+Upgrade to the newest version: only that one gets fixes, including security fixes. The [support policy](support-policy.md) also says how long a stable API keeps working.
 
 ## From the Upgrade page
 

@@ -107,12 +107,12 @@ When using the foundation aggregate instead of the split Core package, use `vend
 
 ## Support matrix
 
-| Foundation line     | PHP                                     | Laravel                                 | Security support                                                           |
-| ------------------- | --------------------------------------- | --------------------------------------- | -------------------------------------------------------------------------- |
-| 1.x current release | 8.4+                                    | 13.x                                    | While 1.x is current, and at least 12 months after the next major release. |
-| Earlier 1.x minors  | See the release's Composer constraints. | See the release's Composer constraints. | At least 24 months from each minor's release.                              |
+| Capell version | PHP                                      | Laravel                                  | Fixes                       |
+| -------------- | ---------------------------------------- | ---------------------------------------- | --------------------------- |
+| Newest 1.x     | 8.4+                                     | 13.x                                     | Yes                         |
+| Earlier 1.x    | See that version's Composer constraints. | See that version's Composer constraints. | None: update to the newest. |
 
-The latest 1.x minor also retains its existing 24-month commitment. The 1.x end-of-life date depends on the next major's release date and will be published when that date is known. The security policy in [SECURITY.md](../../SECURITY.md) governs vulnerability reporting and support.
+Only the newest Capell version gets fixes, including security fixes. See the [support policy](../operations/support-policy.md). The [security policy](../../SECURITY.md) says how to report a vulnerability.
 
 ## Related guides
 

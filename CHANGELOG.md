@@ -7,6 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- Only the newest Capell version gets fixes, including security fixes. The security policy, the READMEs and the guides promised 24 months for every 1.x version; all of them now say the same, and the support policy is the one page about it. The compatibility page starts with one table of what Capell supports: PHP, databases, browsers, Windows, hosting and the languages of the admin.
 - When `capell:install` stops, it ends with a short text to ask for help with and the address of a form on GitHub that is filled in with it. The text holds the versions, the kind of database, the step and the technical words of the error, without paths, names, addresses, keys or passwords. You read it first and decide whether to send it. An error before the first step, such as a database that does not answer, now says what to do next too. **Set up your site** shows the same text when it stops, to read, change and copy.
 - **Report a problem** names the version of Capell where `capell-app/capell` is installed. Before, it said “development version” there.
 - The README, the package pages and the guides name one package to start with: `capell-app/capell`. Core, Admin, Frontend and Marketplace are parts of it and installed with it.

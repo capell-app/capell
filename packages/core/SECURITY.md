@@ -2,7 +2,7 @@
 
 ## Supported Versions
 
-Each Capell 1.x minor receives security fixes for at least 24 months from its release date. The latest 1.x minor remains supported while 1.x is the current major. After the next major release, the latest 1.x minor receives security fixes for at least 12 months; the existing 24-month commitment for each minor also remains in force. The end-of-life date therefore cannot be stated until the next major is released. Upgrade all installed Capell foundation packages together to the same supported release before requesting a fix.
+Only the newest Capell version gets fixes, including security fixes. An older version gets none: update all Capell packages together to the newest one before you ask for a fix. See the [support policy](https://docs.capell.app/operations/support-policy/).
 
 ## Reporting a Vulnerability
 

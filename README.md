@@ -163,7 +163,7 @@ Read these before production:
 
 Required PHP extensions and writable paths are listed in the [Install guide](docs/getting-started/install.md). The shipped product line is 1.x; use the latest compatible tag rather than a branch name in customer applications. The `capell-app/capell` package is the version-aligned aggregate of Core, Admin, Frontend and Marketplace, and the one package to require.
 
-For the shipped 1.x line, each minor receives security fixes for at least 24 months from its release date. The latest 1.x minor remains supported while 1.x is current and for at least 12 months after the next major release; the 24-month minimum still applies. See the [support window and LTS policy](docs/operations/support-policy.md) and [security policy](SECURITY.md) for the exact contract.
+Only the newest Capell version gets fixes, including security fixes. An older version gets none: update all Capell packages together to the newest one before you ask for a fix. See the [support policy](docs/operations/support-policy.md) and the [security policy](SECURITY.md). Browsers, hosts and languages are on [What Capell supports](docs/operations/compatibility.md#what-capell-supports).
 
 ## Pricing, support, security, and licence
 

@@ -4,7 +4,6 @@
             "line": "1.0",
             "status": "current",
             "released": "2026-07-11",
-            "security_until": null,
             "php": {
                 "allowed": "^8.4",
                 "tested": [
