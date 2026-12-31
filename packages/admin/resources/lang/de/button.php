@@ -136,6 +136,7 @@ return [
     'get_more_extensions' => 'Weitere Erweiterungen holen',
     'send_for_review' => 'Zur Prüfung senden',
     'schedule' => 'Planen',
+    'open_copy' => 'Kopie öffnen',
     'open_page' => 'Seite öffnen',
     'visual_editor' => 'Visueller Editor',
 ];

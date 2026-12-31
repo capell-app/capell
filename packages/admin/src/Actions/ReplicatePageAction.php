@@ -12,7 +12,6 @@ use Capell\Core\Models\Translation;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Capell\Core\Support\Publishing\PageReviewGuard;
 use Capell\Core\Support\Slug\SlugGenerator;
-use Illuminate\Contracts\Auth\Authenticatable;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 use RuntimeException;
@@ -45,13 +44,10 @@ class ReplicatePageAction
 
             $model->fill($data);
 
-            // A copy of a live page is live too, and duplicating saves it at once; when publishing
-            // needs review for this person, the copy starts as a draft instead (see PageReviewGuard).
+            // A copy of a live page would be live too, and nobody has read it yet, so it starts as a draft.
             // $model is an unsaved working copy, so the page itself is unchanged. A copy made inside an
             // open workspace is staged there and goes live with the workspace, so its dates are kept.
-            $actor = auth()->user();
-
-            if ($actor instanceof Authenticatable && ! PageReviewGuard::stagesNewRecords() && PageReviewGuard::requiresReview($actor, $model)) {
+            if (! PageReviewGuard::stagesNewRecords()) {
                 $model->visible_from = PagePublishSentinel::draftValue();
                 $model->visible_until = null;
             }

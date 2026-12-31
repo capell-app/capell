@@ -16,6 +16,7 @@ use Filament\Actions\Action;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\RichEditor\Actions\LinkAction;
 use Filament\Forms\Components\RichEditor as FilamentRichEditor;
+use Filament\Forms\Components\RichEditor\EditorCommand;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Component;
@@ -41,7 +42,48 @@ final class LinkBox
             ->modalSubmitActionLabel(static fn (array $arguments): string => self::isNew($arguments)
                 ? (string) __('capell-admin::link_box.add')
                 : (string) __('capell-admin::link_box.save'))
-            ->schema(static fn (array $arguments, FilamentRichEditor $component): array => self::fields($component, self::isNew($arguments)));
+            ->schema(static fn (array $arguments, FilamentRichEditor $component): array => self::fields($component, self::isNew($arguments)))
+            ->after(static fn (array $arguments, array $data, FilamentRichEditor $component) => self::carryOnBehindLink($arguments, $data, $component));
+    }
+
+    /**
+     * Filament leaves the linked words selected and the toolbar button in focus, so the next words typed replace them.
+     * The cursor goes behind the link instead, and what is typed there is not part of it.
+     *
+     * @param  array<string, mixed>  $arguments
+     * @param  array<string, mixed>  $data
+     */
+    private static function carryOnBehindLink(array $arguments, array $data, FilamentRichEditor $editor): void
+    {
+        $selection = $arguments['editorSelection'] ?? null;
+
+        // Only words that were selected: a cursor inside a link being changed stays where it is.
+        if (blank($data['url'] ?? null) || ($selection['type'] ?? null) !== 'text' || $selection['anchor'] === $selection['head']) {
+            return;
+        }
+
+        $end = max($selection['anchor'], $selection['head']);
+
+        $editor->runCommands(
+            [EditorCommand::make('focus'), EditorCommand::make('unsetMark', arguments: ['link'])],
+            editorSelection: ['type' => 'text', 'anchor' => $end, 'head' => $end],
+        );
+
+        // When the box closes, Filament gives the focus back to the toolbar button. It is passed on to the words then.
+        $editor->getLivewire()->js(<<<'JS'
+            const passOn = ({ target }) => {
+                const words = target.matches?.('[data-rich-editor-tool="link"]')
+                    ? target.closest('.fi-fo-rich-editor')?.querySelector('.tiptap')
+                    : null
+
+                if (words) {
+                    document.removeEventListener('focusin', passOn)
+                    words.focus({ preventScroll: true })
+                }
+            }
+            document.addEventListener('focusin', passOn)
+            setTimeout(() => document.removeEventListener('focusin', passOn), 3000)
+            JS);
     }
 
     /** @return array<Component> */

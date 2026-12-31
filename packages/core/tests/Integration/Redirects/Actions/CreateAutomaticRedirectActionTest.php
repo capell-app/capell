@@ -98,3 +98,17 @@ it('leaves every earlier address one step from the page, also when it goes back 
 
     expect($addresses())->toBe(['/three' => '/one', '/two' => '/one']);
 });
+
+it('moves a page on when older data gives another page one of its old addresses as well', function (): void {
+    $language = Language::factory()->createOne();
+    $page = Page::factory()->createOne();
+    $other = Page::factory()->site($page->site)->createOne();
+    CreateAutomaticRedirectAction::run($page, $language, '/one', '/two');
+    // Saving a second use of an address is refused today, so only older data can hold one.
+    PageUrl::factory()->site($page->site)->language($language)->page($other)->state(['url' => '/one'])->makeOne()->saveQuietly();
+
+    CreateAutomaticRedirectAction::run($page, $language, '/two', '/three');
+
+    expect(PageUrl::query()->where('url', '/one')->sole()->pageable_id)->toBe($other->id)
+        ->and(PageUrl::query()->where('url', '/two')->sole()->target_url)->toBe('/three');
+});

@@ -82,7 +82,8 @@ class CreateAutomaticRedirectAction
             // The loaded page spares the observer looking it up for each one.
             $redirect->setRelation('page', $page);
 
-            if ($redirect->url === $currentUrl) {
+            // Older data can hold one address twice. The page that has it now keeps it, and this rename goes on.
+            if ($redirect->url === $currentUrl || ($redirect->status && $this->hasConflictingActiveSource($page, $language, $redirect->url))) {
                 $redirect->delete();
             } else {
                 $redirect->update(['target_url' => $currentUrl]);

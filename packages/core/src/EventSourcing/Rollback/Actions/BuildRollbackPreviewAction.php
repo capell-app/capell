@@ -25,8 +25,13 @@ final class BuildRollbackPreviewAction
         private readonly RollbackService $rollbackService,
     ) {}
 
-    public function handle(Model&EventSourced $model, int $toVersion): RollbackPreviewData
-    {
-        return $this->rollbackService->buildPreview($model, $toVersion);
+    public function handle(
+        Model&EventSourced $model,
+        int $toVersion,
+        bool $restoreAddress = false,
+        bool $removeAddedLanguages = false,
+        bool $restoreDates = false,
+    ): RollbackPreviewData {
+        return $this->rollbackService->buildPreview($model, $toVersion, $restoreAddress, $removeAddedLanguages, $restoreDates);
     }
 }
