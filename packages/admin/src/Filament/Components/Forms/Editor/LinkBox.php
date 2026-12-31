@@ -68,6 +68,22 @@ final class LinkBox
             [EditorCommand::make('focus'), EditorCommand::make('unsetMark', arguments: ['link'])],
             editorSelection: ['type' => 'text', 'anchor' => $end, 'head' => $end],
         );
+
+        // When the box closes, Filament gives the focus back to the toolbar button. It is passed on to the words then.
+        $editor->getLivewire()->js(<<<'JS'
+            const passOn = ({ target }) => {
+                const words = target.matches?.('[data-rich-editor-tool="link"]')
+                    ? target.closest('.fi-fo-rich-editor')?.querySelector('.tiptap')
+                    : null
+
+                if (words) {
+                    document.removeEventListener('focusin', passOn)
+                    words.focus({ preventScroll: true })
+                }
+            }
+            document.addEventListener('focusin', passOn)
+            setTimeout(() => document.removeEventListener('focusin', passOn), 3000)
+            JS);
     }
 
     /** @return array<Component> */

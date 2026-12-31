@@ -5,6 +5,8 @@ declare(strict_types=1);
 use Capell\Admin\Filament\Components\Forms\Editor\LinkBox;
 use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\RichEditor\EditorCommand;
+use Filament\Schemas\Contracts\HasSchemas;
+use Livewire\Component;
 
 /*
  * After "Add link" the next words typed must follow the link, neither replacing the linked words nor joining it.
@@ -18,6 +20,11 @@ function commandsAfterLinking(array $selection, ?string $url): array
 {
     $sent = [];
     $editor = Mockery::mock(RichEditor::class)->makePartial();
+    $livewire = Mockery::mock(Component::class, HasSchemas::class)->makePartial();
+    $livewire->shouldReceive('js')->andReturnUsing(function (string $script) use (&$sent): void {
+        $sent[] = ['script' => str_contains($script, 'data-rich-editor-tool="link"')];
+    });
+    $editor->shouldReceive('getLivewire')->andReturn($livewire);
     $editor->shouldReceive('runCommands')->andReturnUsing(function (array $commands, ?array $editorSelection = null) use (&$sent): void {
         $sent[] = [
             'commands' => array_map(static fn (EditorCommand $command): string => $command->toArray()['name'], $commands),
@@ -39,6 +46,9 @@ it('puts the cursor behind the linked words and ends the link there', function (
     expect(commandsAfterLinking(['type' => 'text', 'anchor' => 12, 'head' => 7], '/boats'))->toBe([[
         'commands' => ['focus', 'unsetMark'],
         'selection' => ['type' => 'text', 'anchor' => 12, 'head' => 12],
+    ], [
+        // The toolbar button gets the focus back when the box closes, and passes it on.
+        'script' => true,
     ]]);
 });
 
