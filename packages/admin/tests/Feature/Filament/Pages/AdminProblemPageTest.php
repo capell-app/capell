@@ -5,12 +5,14 @@ declare(strict_types=1);
 use BezhanSalleh\FilamentShield\Support\Utils;
 use Capell\Admin\Enums\RolePreset;
 use Capell\Admin\Filament\Pages\AdminProblemPage;
+use Capell\Admin\Filament\Pages\SiteHealthPage;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Filament\Resources\Users\UserResource;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
@@ -170,4 +172,30 @@ it('names no one the person could not see in the Users list when sites are kept 
         $registrar->forgetCachedPermissions();
         config(['permission.teams' => false]);
     }
+});
+
+it('keeps the sidebar when a screen breaks, and shows none of the fault', function (): void {
+    config(['app.debug' => false]);
+    test()->actingAsAdmin();
+    Event::listen('composing: capell-admin::filament.pages.site-health', static fn () => throw new RuntimeException('secret table name'));
+
+    test()->get(SiteHealthPage::getUrl())
+        ->assertInternalServerError()
+        ->assertSee('data-admin-problem="500"', escape: false)
+        ->assertSee('fi-sidebar', escape: false)
+        ->assertSee(__('capell-admin::problem.back_to_dashboard'))
+        ->assertDontSee('secret table name');
+});
+
+it('leaves the sign-in and a developer with debug on their own answers', function (): void {
+    config(['app.debug' => false]);
+    test()->get(PageResource::getUrl('index'))->assertRedirect();
+
+    config(['app.debug' => true]);
+    test()->actingAsAdmin();
+    Event::listen('composing: capell-admin::filament.pages.site-health', static fn () => throw new RuntimeException('for the developer'));
+
+    test()->get(SiteHealthPage::getUrl())
+        ->assertInternalServerError()
+        ->assertDontSee(__('capell-admin::problem.broken_title'));
 });

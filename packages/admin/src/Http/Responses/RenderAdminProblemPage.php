@@ -10,7 +10,10 @@ use Capell\Core\Enums\Install\InstallMode;
 use Filament\Facades\Filament;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
+use Illuminate\Auth\AuthenticationException;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Livewire\Features\SupportAutoInjectedAssets\SupportAutoInjectedAssets;
 use Livewire\Features\SupportScriptsAndAssets\SupportScriptsAndAssets;
 use Livewire\Mechanisms\FrontendAssets\FrontendAssets;
@@ -19,30 +22,32 @@ use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Throwable;
 
 /**
- * Renders "access denied" and "not found" inside the admin, keeping the sidebar and
- * search, for a signed-in person on an admin screen. Anything else (Livewire updates,
+ * Renders "access denied", "not found" and a screen that broke inside the admin, keeping the
+ * sidebar and search, for a signed-in person on an admin screen. With debug on, the developer
+ * gets the exception of a screen that broke. Anything else (Livewire updates,
  * JSON, guests, other panels, the public site) falls through to the stock error page.
  * An embedded install keeps the host's own error pages: the admin panel there is the
  * host's, and Capell does not read the host's roles or name its accounts.
  */
 final class RenderAdminProblemPage
 {
-    public function __invoke(HttpExceptionInterface $exception, Request $request): ?Response
+    public function __invoke(Throwable $exception, Request $request): ?Response
     {
-        $status = $exception->getStatusCode();
+        $status = $this->status($exception);
 
-        if (InstallMode::isEmbedded() || ! in_array($status, [403, 404], true) || ! $this->isAdminScreenRequest($request)) {
+        if ($status === null || InstallMode::isEmbedded() || ! $this->isAdminScreenRequest($request)) {
             return null;
         }
 
-        $panel = Filament::getPanel(AdminPanelEntrypoint::PANEL, isStrict: false);
-        $user = Filament::auth()->user();
-
-        if (! $panel instanceof Panel || ! $user instanceof FilamentUser || ! $user->canAccessPanel($panel)) {
-            return null;
-        }
-
+        // Whatever broke the screen, such as a database that does not answer, can break this too.
         try {
+            $panel = Filament::getPanel(AdminPanelEntrypoint::PANEL, isStrict: false);
+            $user = Filament::auth()->user();
+
+            if (! $panel instanceof Panel || ! $user instanceof FilamentUser || ! $user->canAccessPanel($panel)) {
+                return null;
+            }
+
             $request->attributes->set(AdminProblemPage::STATUS_ATTRIBUTE, $status);
             $response = app()->call([new AdminProblemPage, '__invoke']);
 
@@ -54,6 +59,24 @@ final class RenderAdminProblemPage
         }
 
         return $response instanceof Response ? $response->setStatusCode($status) : null;
+    }
+
+    private function status(Throwable $exception): ?int
+    {
+        $status = match (true) {
+            $exception instanceof HttpExceptionInterface => $exception->getStatusCode(),
+            // Each of these is an answer of its own: the sign-in, the form again, or a finished response.
+            $exception instanceof AuthenticationException,
+            $exception instanceof ValidationException,
+            $exception instanceof HttpResponseException => null,
+            default => 500,
+        };
+
+        return match ($status) {
+            403, 404 => $status,
+            500 => config('app.debug') === true ? null : 500,
+            default => null,
+        };
     }
 
     /** Livewire adds its scripts only to a page that answers 200, and without them the admin's layout stays invisible. */
