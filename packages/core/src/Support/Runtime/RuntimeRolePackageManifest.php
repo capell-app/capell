@@ -63,7 +63,7 @@ final class RuntimeRolePackageManifest extends PackageManifest
             $manifest = $this->files->getRequire($this->runtimeManifestPath);
 
             if (is_array($manifest)) {
-                return $this->manifest = $this->withoutPackagesOnTheirWay($this->filterManifest($manifest), null);
+                return $this->manifest = $this->withoutPackagesOnTheirWay($this->policy->filterLaravelPackages($manifest, $this->role, null), null);
             }
         }
 
@@ -84,7 +84,7 @@ final class RuntimeRolePackageManifest extends PackageManifest
             } catch (Throwable) {
                 // A read-only bootstrap/cache cannot hold the rebuilt source manifest, and the
                 // existing one is known to be stale: derive the current manifest in memory.
-                return $this->manifest = $this->withoutPackagesOnTheirWay($this->filterManifest($this->buildInMemory()), $savedList);
+                return $this->manifest = $this->withoutPackagesOnTheirWay($this->policy->filterLaravelPackages($this->buildInMemory(), $this->role, $this->vendorPath), $savedList);
             }
         }
 
@@ -208,34 +208,7 @@ final class RuntimeRolePackageManifest extends PackageManifest
             return [];
         }
 
-        return $this->filterManifest($source);
-    }
-
-    /**
-     * @param  array<string, mixed>  $source
-     * @return array<string, mixed>
-     */
-    private function filterManifest(array $source): array
-    {
-        $manifest = [];
-
-        foreach ($source as $package => $configuration) {
-            if (! is_string($package)) {
-                continue;
-            }
-
-            if (! is_array($configuration)) {
-                continue;
-            }
-
-            $filtered = $this->policy->filterLaravelPackage($package, $configuration, $this->role);
-
-            if (is_array($filtered)) {
-                $manifest[$package] = $filtered;
-            }
-        }
-
-        return $manifest;
+        return $this->policy->filterLaravelPackages($source, $this->role, $this->vendorPath);
     }
 
     private function invalidateOpcache(string $path): void
