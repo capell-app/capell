@@ -78,6 +78,10 @@ test.describe('editor to anonymous golden path', () => {
             })
 
             expect(response?.status()).toBe(200)
+            // Before Livewire listens, a click on the button only loads the sign-in page again.
+            await adminPage.waitForFunction(
+                () => (window.Livewire?.all?.() ?? []).length > 0,
+            )
             await adminPage.getByLabel(/email/i).first().fill(admin.email)
             await adminPage
                 .locator('input[type="password"]')

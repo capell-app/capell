@@ -36,6 +36,7 @@ use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
 use Capell\Core\Models\Theme;
 use Capell\Core\Support\FirstRun\GuidedSetupLogo;
+use Capell\Core\Support\Install\InstallHelp;
 use Capell\Core\Support\Install\InstallSiteName;
 use Capell\Core\Support\Media\StorableUploadRule;
 use Capell\Core\Support\Permissions\SiteAccess;
@@ -138,6 +139,17 @@ class GuidedSetup extends FilamentPage
     /** The site was published but the logo held back since setup is still waiting to be attached. */
     #[Locked]
     public bool $logoPending = false;
+
+    /** What the person can ask for help with after an error. They read and change it in their own browser. */
+    #[Locked]
+    public ?string $helpTitle = null;
+
+    #[Locked]
+    public ?string $helpText = null;
+
+    /** Counts the errors, so the fields show the text of the last one and not the one edited before. */
+    #[Locked]
+    public int $helpNumber = 0;
 
     protected static bool $shouldRegisterNavigation = false;
 
@@ -575,6 +587,7 @@ class GuidedSetup extends FilamentPage
         abort_unless($awaiting instanceof Site && (int) $awaiting->getKey() === $this->siteId, 403);
 
         $site = $this->site();
+        $this->withdrawHelp();
 
         try {
             PublishGuidedSetupSiteAction::run($site, $actor);
@@ -592,13 +605,15 @@ class GuidedSetup extends FilamentPage
                 ->send();
 
             return;
-        } catch (GuidedSetupLogoNotAttachedException) {
+        } catch (GuidedSetupLogoNotAttachedException $logoNotAttached) {
             $this->sitePublished = true;
             $this->logoPending = true;
+            $this->offerHelp(InstallHelp::SETUP_LOGO, $logoNotAttached->getPrevious() ?? $logoNotAttached);
             Notification::make()->warning()->title((string) __('capell-admin::setup.logo_not_attached'))->persistent()->send();
 
             return;
         } catch (SiteSpecPublishRefusedException $refused) {
+            $this->offerHelp(InstallHelp::SETUP_PUBLISH, $refused);
             Notification::make()
                 ->danger()
                 ->title((string) __('capell-admin::setup.publish_failed', ['page' => $refused->firstPageName() ?? (string) __('capell-admin::setup.step_pages')]))
@@ -607,6 +622,7 @@ class GuidedSetup extends FilamentPage
 
             return;
         } catch (Throwable $throwable) {
+            $this->offerHelp(InstallHelp::SETUP_PUBLISH, $throwable);
             Notification::make()->danger()->title((string) __('capell-admin::setup.publish_error'))->body(FailureReason::of($throwable)->toHtml())->persistent()->send();
 
             return;
@@ -634,10 +650,12 @@ class GuidedSetup extends FilamentPage
     {
         $site = $this->site();
         abort_unless(AttachGuidedSetupLogoAction::pending($site), 403);
+        $this->withdrawHelp();
 
         try {
             AttachGuidedSetupLogoAction::run($site);
         } catch (Throwable $throwable) {
+            $this->offerHelp(InstallHelp::SETUP_LOGO, $throwable);
             Notification::make()->warning()->title((string) __('capell-admin::setup.logo_not_attached'))->body(FailureReason::of($throwable)->toHtml())->persistent()->send();
 
             return;
@@ -899,9 +917,24 @@ class GuidedSetup extends FilamentPage
         ];
     }
 
+    private function offerHelp(string $step, Throwable $throwable): void
+    {
+        $help = InstallHelp::for($step, $throwable->getMessage());
+        $this->helpTitle = $help->title;
+        $this->helpText = $help->report;
+        $this->helpNumber++;
+    }
+
+    private function withdrawHelp(): void
+    {
+        $this->helpTitle = null;
+        $this->helpText = null;
+    }
+
     private function runSetup(GuidedSetupInputData $input, ?string $logo): void
     {
         $site = $this->site();
+        $this->withdrawHelp();
 
         try {
             CompleteGuidedSetupAction::run($input, $site, $logo);
@@ -919,6 +952,7 @@ class GuidedSetup extends FilamentPage
             return;
         } catch (Throwable $throwable) {
             GuidedSetupLogo::discard($logo);
+            $this->offerHelp(InstallHelp::SETUP_CREATE_PAGES, $throwable);
             Notification::make()
                 ->danger()
                 ->title((string) __('capell-admin::setup.create_failed', ['reason' => FailureReason::of($throwable)->toHtml()]))

@@ -289,9 +289,9 @@ it('still says where the words are, without the button, where the other editor d
     $page = pageThatOpens(fromParts: true, content: '<p></p>');
 
     if ($isCopy) {
-        DatabaseSchema::table('pages', static function (TableBlueprint $table): void {
-            $table->unsignedBigInteger('workspace_id')->default(0);
-        });
+        // MySQL keeps the column when an earlier test added it.
+        DatabaseSchema::hasColumn('pages', 'workspace_id')
+            || DatabaseSchema::table('pages', static fn (TableBlueprint $table) => $table->unsignedBigInteger('workspace_id')->default(0));
         Page::query()->whereKey($page->getKey())->toBase()->update(['workspace_id' => 7]);
         expect(PageReviewGuard::isStagedCopy($page->refresh()))->toBeTrue();
     }

@@ -1,6 +1,6 @@
 {
     "name": "capell-app/core",
-    "description": "Laravel CMS content, publishing, extension, install, and upgrade foundations for Capell.",
+    "description": "Content, publishing, extension, install, and upgrade foundations for Capell CMS. Part of capell-app/capell and installed with it.",
     "type": "library",
     "keywords": [
         "capell",

@@ -1,8 +1,24 @@
 @php
     use Capell\Admin\Enums\SaveButtonEnum;
+    use Capell\Core\Support\Install\InstallHelp;
 @endphp
 
 <x-filament-panels::page>
+    @if ($helpText !== null)
+        <x-capell-admin::problem-reports.prepared-message
+            wire:key="setup-help-{{ $helpNumber }}"
+            x-init="$el.scrollIntoView({ block: 'start', behavior: 'smooth' })"
+            data-setup-help
+            style="max-width: 48rem"
+            :form-url="InstallHelp::formUrl()"
+            :message-title="$helpTitle"
+            :message-body="$helpText"
+            :heading="__('capell-core::install_help.heading')"
+            :description="__('capell-core::install_help.setup_description')"
+            :text-label="__('capell-core::install_help.report')"
+        />
+    @endif
+
     @if ($created)
         {{-- The last step: publish, change a line, bring the earlier version back. Each row ticks itself from the page's history. --}}
         @php

@@ -33,6 +33,7 @@ use Capell\Core\Models\PageRevision;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Theme;
 use Capell\Core\Support\FirstRun\SitePublicationMilestones;
+use Capell\Core\Support\Install\InstallHelp;
 use Capell\Core\Support\Install\InstallSiteName;
 use Capell\Core\Support\Publishing\PublishSentinel;
 use Capell\Core\Support\SiteSpec\SiteSpecApplierRegistry;
@@ -650,6 +651,44 @@ it('tells the person what to do next without showing internal error text when cr
     expect(expectPresent(FilamentNotificationSnapshots::pull()->last())->getTitle())
         ->toContain((string) __('capell-admin::setup.create_failed', ['reason' => '']))
         ->not->toContain('secret table detail');
+});
+
+it('gives the person a text to ask for help with when creation breaks, and takes it away once it works', function (): void {
+    Exceptions::fake();
+    $this->actingAsAdmin();
+    guidedSetupSite();
+    $breaks = true;
+    Site::updating(function () use (&$breaks): void {
+        throw_if($breaks, RuntimeException::class, "SQLSTATE[HY000]: General error: 1 no such table: hartley_sites in /home/petra/hartley/database.sqlite (Connection: sqlite, SQL: update sites set name = 'Hartley Bookings')");
+    });
+
+    $page = Livewire::test(GuidedSetup::class)
+        ->assertDontSeeHtml('data-setup-help')
+        ->fillForm(['presetKey' => 'service-business', 'siteName' => 'Hartley Bookings'])
+        ->call('createPages')
+        ->assertSeeHtml('data-setup-help')
+        ->assertSee(__('capell-core::install_help.heading'))
+        ->assertSeeHtml(InstallHelp::formUrl());
+
+    expect((string) $page->get('helpText'))->toContain('SQLSTATE[HY000]')->toContain('no such table')
+        ->toContain(InstallHelp::SETUP_CREATE_PAGES)
+        ->not->toContain('artley')->not->toContain('petra');
+
+    $breaks = false;
+    $page->call('createPages')
+        ->assertSet('created', true)
+        ->assertDontSeeHtml('data-setup-help');
+});
+
+it('offers no help for an answer that already says where to go', function (): void {
+    $this->actingAsAdmin();
+    guidedSetupSite();
+
+    $first = Livewire::test(GuidedSetup::class)->fillForm(['presetKey' => 'service-business', 'siteName' => 'Hartley Bookings']);
+    $second = Livewire::test(GuidedSetup::class)->fillForm(['presetKey' => 'service-business', 'siteName' => 'Hartley Bookings']);
+    $first->call('createPages')->assertSet('created', true);
+
+    $second->call('createPages')->assertSet('created', false)->assertSet('helpText', null);
 });
 
 it("does not take the installer's public home page as a sign the site has gone live", function (): void {

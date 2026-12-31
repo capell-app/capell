@@ -495,9 +495,9 @@ it('uses the compatible workflow label on the workspace row', function (): void 
 
 it('shows the persisted workspace draft without an installed draft handler', function (): void {
     test()->actingAsAdmin();
-    Schema::table('pages', function (Blueprint $table): void {
-        $table->unsignedBigInteger('workspace_id')->default(0);
-    });
+    // MySQL keeps the column when an earlier test added it.
+    Schema::hasColumn('pages', 'workspace_id')
+        || Schema::table('pages', static fn (Blueprint $table) => $table->unsignedBigInteger('workspace_id')->default(0));
     $page = Page::factory()->create(['visible_from' => now()->subDay()]);
     $page->forceFill(['workspace_id' => 42])->save();
     PageWorkflowState::query()->updateOrCreate(['page_uuid' => $page->uuid], ['status' => PageWorkflowStatus::Draft]);
@@ -512,9 +512,9 @@ it('shows the persisted workspace draft without an installed draft handler', fun
 
 it('lets the handler reject a terminal workspace even for a persisted draft record', function (): void {
     test()->actingAsAdmin();
-    Schema::table('pages', function (Blueprint $table): void {
-        $table->unsignedBigInteger('workspace_id')->default(0);
-    });
+    // MySQL keeps the column when an earlier test added it.
+    Schema::hasColumn('pages', 'workspace_id')
+        || Schema::table('pages', static fn (Blueprint $table) => $table->unsignedBigInteger('workspace_id')->default(0));
     $page = Page::factory()->create(['visible_from' => now()->subDay()]);
     $page->forceFill(['workspace_id' => 42])->save();
     PageWorkflowState::query()->updateOrCreate(['page_uuid' => $page->uuid], ['status' => PageWorkflowStatus::Draft]);

@@ -30,15 +30,15 @@ For a site with a **Service** post type, a `price` custom field and posts at add
    ```
 
    The last command also installs Migration Assistant, which WordPress Importer requires.
-3. Create one page per post in Admin, or import the WXR export with [WordPress Importer](../packages/README.md). Run it first without `--execute` to preview, then with the target IDs. `--type-id` must be a blueprint of type `page`: use the ID of the **Service** blueprint from the previous guide. The ID depends on what your install created, so print it with this command:
+3. Create one page per post in Admin, or import the WXR export with [WordPress Importer](https://docs.capell.app/packages/wordpress-importer/). Run it first without `--execute` to preview, then with the target IDs. `--type-id` must be a blueprint of type `page`: use the ID of the **Service** blueprint from the previous guide. The ID depends on what your install created, so print it with the first command and put it in place of `<ID>` in the last:
 
    ```bash
    php artisan tinker --execute='echo Capell\Core\Models\Blueprint::where("key", "service")->value("id");'
    php artisan wordpress-importer:import site.xml
-   php artisan wordpress-importer:import site.xml --execute --site-id=1 --layout-id=1 --type-id=10 --actor-id=1
+   php artisan wordpress-importer:import site.xml --execute --site-id=1 --layout-id=1 --type-id=<ID> --actor-id=1
    ```
 
-   Imported pages get an address from their title, so `/services/logo-design/` becomes `/logo-design`, and URL Manager adds a 301 from the old address.
+   The new address is the slug alone, so `/services/logo-design/` becomes `/logo-design`, and URL Manager adds a 301 from the old address.
 4. The import does not copy custom fields. Open each imported service in Admin and enter its **Price**, because the public page shows an empty price until you do.
 5. Replace each shortcode with a widget or Blade component.
 6. Request each old address anonymously and check it redirects to the new page:

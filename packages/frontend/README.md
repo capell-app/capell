@@ -33,7 +33,7 @@ Frontend does not own:
 
 ## Install
 
-Frontend depends on `capell-app/core` and is optional — omit it for headless setups. The recommended path is `composer require capell-app/core` → `php artisan capell:install`, which adds Frontend when you select it. To add it manually to an existing Capell app:
+Frontend is part of `capell-app/capell` and is installed with it. The recommended path is `composer require capell-app/capell` → `php artisan capell:install`, which asks only for your email. To add Frontend to an application whose packages you chose by hand:
 
 ```bash
 composer require capell-app/frontend

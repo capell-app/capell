@@ -30,7 +30,7 @@ return [
     'embedded' => [
         'force_refused' => '--panel installiert in eine bereits laufende Anwendung und löscht nie Daten, daher kann es nicht mit --force kombiniert werden.',
         'option_refused' => ':option kann nicht mit --panel kombiniert werden. Installieren Sie zuerst Capell in das Panel und fügen Sie dann Erweiterungen und Themes in der Verwaltung hinzu.',
-        'panel_unknown' => 'Kein einzelner Filament-Panel-Provider in app/Providers/Filament passt zu „:panel“. Gefundene Panels: :panels.',
+        'panel_unknown' => 'Kein einzelner Filament-Panel-Provider in app/Providers/Filament passt zu „:panel“. Gefundene Panels: :panels. Geben Sie eines davon mit --panel an.',
         'admin_email_required' => '--panel benötigt --admin-email mit der E-Mail-Adresse eines vorhandenen Kontos. Capell fügt der Host-Anwendung nie Konten hinzu.',
         'admin_email_unknown' => 'Kein Konto verwendet :email. Übergeben Sie mit --admin-email die E-Mail-Adresse eines vorhandenen Kontos. Capell fügt der Host-Anwendung nie Konten hinzu.',
         'already_installed' => 'Capell ist bereits in das Panel :panel installiert. Es wurde nichts geändert.',
@@ -38,7 +38,7 @@ return [
         'config_cached' => 'Die Konfiguration ist im Cache, daher würden die Installationsschritte CAPELL_PANEL_MODE=embedded nicht sehen und die Rollen der Host-Anwendung ändern. Führen Sie php artisan config:clear aus und dann den Befehl erneut.',
         'mode_env_missing' => 'Diese Anwendung hat keine .env-Datei. Setzen Sie CAPELL_PANEL_MODE=embedded in ihrer Umgebung und führen Sie dann den Befehl erneut aus.',
         'mode_set' => '✓ CAPELL_PANEL_MODE=embedded in .env gesetzt',
-        'patch_no_target' => 'Der Panel-Provider wurde nicht gefunden.',
+        'patch_no_target' => 'Der Panel-Provider wurde nicht gefunden. Prüfen Sie das Panel, das --panel nennt, und führen Sie den Befehl erneut aus.',
         'patch_customised' => 'Das Panel registriert CapellAdminPlugin bereits ohne ->embedded(), oder seine panel()-Methode ist keine einzelne return $panel->...-Kette. Fügen Sie ->plugin(CapellAdminPlugin::make()->embedded()) von Hand hinzu und führen Sie dann den Befehl erneut aus.',
         'starter_users_refused' => '{1} :count Startkonto übersprungen: Eine eingebettete Installation fügt der Host-Anwendung nie Konten hinzu.|[2,*] :count Startkonten übersprungen: Eine eingebettete Installation fügt der Host-Anwendung nie Konten hinzu.',
         'intro' => 'Capell wird in das Panel :panel installiert (:path).',
