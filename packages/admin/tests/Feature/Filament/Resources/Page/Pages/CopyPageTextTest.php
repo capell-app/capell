@@ -3,8 +3,11 @@
 declare(strict_types=1);
 
 use Capell\Admin\Actions\MutateContentPresenterAction;
+use Capell\Admin\Contracts\Extenders\PageSchemaExtender;
+use Capell\Admin\Enums\PageTranslationSchemaHookEnum;
 use Capell\Admin\Filament\Actions\Page\ReplicatePageAction as HeaderReplicatePageAction;
 use Capell\Admin\Filament\Actions\Table\ReplicatePageAction as RowReplicatePageAction;
+use Capell\Admin\Filament\Resources\Pages\Actions\BulkPublishPagesBulkAction;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Filament\Resources\Pages\Pages\ListPages;
@@ -21,7 +24,11 @@ use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Capell\Tests\Support\FilamentNotificationSnapshots;
 use Filament\Actions\Action;
 use Filament\Actions\Testing\TestAction;
+use Filament\Forms\Components\RichEditor;
 use Filament\Notifications\Notification;
+use Filament\Schemas\Components\Group;
+use Filament\Schemas\Schema;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 
@@ -168,3 +175,61 @@ it('reads a stored editor document as its text, so opening and saving keeps it',
         ->and(MutateContentPresenterAction::run($document, ContentStructure::Blocks))->toBe([['type' => 'content', 'data' => ['content' => '<p>Every day.</p>']]])
         ->and(MutateContentPresenterAction::run('{"type":"doc"}'))->not->toBe('<p></p>');
 });
+
+/** A package's text editors in a page's settings: one the copy window shows, and two it does not. */
+function extenderWithTextEditors(): PageSchemaExtender
+{
+    return new class implements PageSchemaExtender
+    {
+        public function extendRelationManagers(Model $record, array $relationManagers): array
+        {
+            return $relationManagers;
+        }
+
+        public function extendTabs(Schema $schema, array $tabs): array
+        {
+            return $tabs;
+        }
+
+        public function extendTranslationComponentsForHook(Schema $schema, PageTranslationSchemaHookEnum $hook): array
+        {
+            return $hook !== PageTranslationSchemaHookEnum::AfterTitle ? [] : [
+                RichEditor::make('meta.shown_text'),
+                RichEditor::make('meta.hero')->hiddenOn('replicate'),
+                Group::make([RichEditor::make('no_results')])->statePath('meta')->hiddenOn('replicate'),
+            ];
+        }
+
+        public function extendSidebarComponents(Schema $schema): array
+        {
+            return [];
+        }
+    };
+}
+
+it('stores what every text editor of the page form would save, also one the copy window does not show', function (bool $header): void {
+    app()->bind('test.text-editors', extenderWithTextEditors(...));
+    app()->tag(['test.text-editors'], PageSchemaExtender::TAG);
+
+    $page = pageToCopy(['english' => COPIED_ENGLISH, 'german' => COPIED_GERMAN]);
+    $texts = ['shown_text' => COPIED_GERMAN, 'hero' => COPIED_ENGLISH, 'no_results' => '<p>Nothing <em>yet</em></p>'];
+
+    foreach ($page->translations as $translation) {
+        $translation->update(['meta' => [...(array) $translation->meta, ...$texts]]);
+    }
+
+    $copy = copyFrom($page, $header);
+
+    Livewire::test(ListPages::class)
+        ->selectTableRecords([$copy->id])
+        ->callAction(TestAction::make(BulkPublishPagesBulkAction::class)->table()->bulk())
+        ->assertHasNoActionErrors();
+
+    expect(PagePublishSentinel::isDraftValue($copy->fresh()?->visible_from))->toBeFalse()
+        ->and($copy->translations()->get())->toHaveCount(2);
+
+    foreach ($copy->translations()->get() as $translation) {
+        expect(array_intersect_key((array) $translation->meta, $texts))->toEqual($texts)
+            ->and($translation->meta['some_package_setting'] ?? null)->toBe('kept');
+    }
+})->with(['edit screen' => true, 'list' => false]);

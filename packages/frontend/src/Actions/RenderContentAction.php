@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Capell\Frontend\Actions;
 
 use Capell\Core\Enums\ContentStructure;
+use Capell\Core\Support\Content\StoredEditorDocument;
 use Capell\Frontend\Contracts\FrontendSettingsReaderInterface;
 use Capell\Frontend\Contracts\HtmlMinifier;
-use Capell\Frontend\Support\Content\StoredEditorDocument;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 

@@ -2,10 +2,12 @@
 
 declare(strict_types=1);
 
+use Capell\Core\Actions\Content\ExtractTextContentAction;
 use Capell\Core\Enums\ContentStructure;
+use Capell\Core\Support\Content\StoredEditorDocument;
 use Capell\Frontend\Actions\BuildPublicContentDataAction;
 use Capell\Frontend\Actions\RenderContentAction;
-use Capell\Frontend\Support\Content\StoredEditorDocument;
+use Capell\Frontend\Actions\RenderHtmlContentAction;
 
 /** The text of a copied page as it was once stored, here with what a visitor must never get. */
 function storedEditorDocument(): string
@@ -51,4 +53,11 @@ it('leaves a document that a block keeps as a setting of its own', function (): 
     $blocks = [['type' => 'quote', 'data' => ['note' => json_decode(storedEditorDocument(), true)]]];
 
     expect(StoredEditorDocument::asHtml($blocks))->toBe($blocks);
+});
+
+// A theme has a content view of its own, and lists and search descriptions read text only.
+it('reads a stored document as words where a theme renders text and where a list shortens it', function (): void {
+    expect(RenderHtmlContentAction::run(__(storedEditorDocument(), ['title' => 'x']))->toHtml())->toContain('<strong>day</strong>')->not->toContain('"type"')
+        ->and(ExtractTextContentAction::run(storedEditorDocument(), decode: true, withoutSettings: true))->toContain('Every day boats')
+        ->not->toContain('heading')->not->toContain('paragraph')->not->toContain('start');
 });

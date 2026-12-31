@@ -14,17 +14,21 @@ use Capell\Admin\Filament\Configurators\Pages\DefaultPageConfigurator;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Support\AdminSurfaceLookup;
 use Capell\Admin\Support\Configurators\ConfiguratorResolver;
+use Capell\Admin\Support\Editor\StoredHtml\StoredHtmlDocument;
 use Capell\Admin\Support\Filament\RawState;
 use Capell\Admin\Support\Pages\PagePublishSentinel;
 use Capell\Core\Exceptions\PageUrlCollisionException;
 use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Page;
+use Capell\Core\Models\Translation;
 use Capell\Core\Support\Publishing\PageReviewGuard;
 use Closure;
 use DateTimeInterface;
+use Filament\Forms\Components\RichEditor;
 use Filament\Schemas\Schema;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 trait CanReplicatePage
@@ -155,9 +159,40 @@ trait CanReplicatePage
                 $row['content'] = $original->translations()->where('language_id', $row['language_id'] ?? null)->first()?->content;
             }
 
-            $rows[$key] = [...$row, ...$written, 'meta' => [...(array) ($row['meta'] ?? []), ...(array) ($written['meta'] ?? [])]];
+            $row = [...$row, ...$written, 'meta' => [...(array) ($row['meta'] ?? []), ...(array) ($written['meta'] ?? [])]];
+            $stored = $original->translations()->where('language_id', $row['language_id'] ?? null)->first();
+            $rows[$key] = $this->withTextEditorsAsSaved($item, $row, $stored);
         }
 
         return $rows;
+    }
+
+    /**
+     * A field the copy window does not show writes nothing above, so its editor's document is still there.
+     * Nobody changed it, so it gets the text the original stores, as Save leaves it. Where the original holds
+     * no such text, the editor says what Save would store.
+     *
+     * @param  array<array-key, mixed>  $row
+     * @return array<array-key, mixed>
+     */
+    private function withTextEditorsAsSaved(Schema $item, array $row, ?Translation $original): array
+    {
+        foreach ($item->getFlatComponents(withActions: false, withHidden: true) as $field) {
+            if (! $field instanceof RichEditor) {
+                continue;
+            }
+
+            $path = Str::after($field->getStatePath(), $item->getStatePath() . '.');
+
+            if (! is_array(data_get($row, $path))) {
+                continue;
+            }
+
+            $stored = data_get($original, $path);
+
+            data_set($row, $path, is_string($stored) && StoredHtmlDocument::fromStored($stored) === null ? $stored : $field->getState());
+        }
+
+        return $row;
     }
 }

@@ -6,6 +6,7 @@ namespace Capell\Frontend\Actions;
 
 use Capell\Core\Contracts\Security\SanitizesPublicHtml;
 use Capell\Core\Enums\HtmlSanitizerProfile;
+use Capell\Core\Support\Content\StoredEditorDocument;
 use Capell\Frontend\Support\SafeHtml;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
@@ -23,6 +24,9 @@ class RenderHtmlContentAction
      */
     public function handle(string $content, array $context = []): SafeHtml
     {
+        // Every theme's content view prints text through here, so a stored editor document is read here.
+        $content = (string) StoredEditorDocument::asHtml($content);
+
         return SafeHtml::sanitize(
             $this->interpolateTokens($content, $context),
             fn (string $html): string => resolve(SanitizesPublicHtml::class)->sanitize($html, HtmlSanitizerProfile::RichText),

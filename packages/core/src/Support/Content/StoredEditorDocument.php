@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Capell\Frontend\Support\Content;
+namespace Capell\Core\Support\Content;
 
 /**
  * Copying a page once stored the text editor's document instead of the text. The upgrade puts that right,

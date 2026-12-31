@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Capell\Frontend\Http\View;
 
 use Capell\Core\Enums\AssetComponentEnum;
+use Capell\Core\Support\Content\StoredEditorDocument;
 use Capell\Frontend\Contracts\FrontendContextReader;
 use Capell\Frontend\Data\PublicPageResultsData;
-use Capell\Frontend\Support\Content\StoredEditorDocument;
 use Illuminate\View\View;
 
 final readonly class PublicPageResultsViewComposer
