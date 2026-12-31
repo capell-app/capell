@@ -17,6 +17,7 @@ use Illuminate\Validation\ValidationException;
 use Livewire\Features\SupportAutoInjectedAssets\SupportAutoInjectedAssets;
 use Livewire\Features\SupportScriptsAndAssets\SupportScriptsAndAssets;
 use Livewire\Mechanisms\FrontendAssets\FrontendAssets;
+use Symfony\Component\ErrorHandler\Error\FatalError;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Throwable;
@@ -69,6 +70,8 @@ final class RenderAdminProblemPage
             $exception instanceof AuthenticationException,
             $exception instanceof ValidationException,
             $exception instanceof HttpResponseException => null,
+            // Out of memory, say: drawing the admin needs more, and a second stop leaves a blank page.
+            $exception instanceof FatalError => null,
             default => 500,
         };
 

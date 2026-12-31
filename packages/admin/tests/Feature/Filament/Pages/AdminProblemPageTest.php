@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\Event;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
+use Symfony\Component\ErrorHandler\Error\FatalError;
 
 uses(CreatesAdminUser::class);
 
@@ -198,4 +199,14 @@ it('leaves the sign-in and a developer with debug on their own answers', functio
     test()->get(SiteHealthPage::getUrl())
         ->assertInternalServerError()
         ->assertDontSee(__('capell-admin::problem.broken_title'));
+});
+
+it('leaves a screen that ran out of memory to the plain error page', function (): void {
+    config(['app.debug' => false]);
+    test()->actingAsAdmin();
+    Event::listen('composing: capell-admin::filament.pages.site-health', static fn () => throw new FatalError('Allowed memory size exhausted', 0, ['type' => E_ERROR, 'file' => __FILE__, 'line' => __LINE__]));
+
+    test()->get(SiteHealthPage::getUrl())
+        ->assertInternalServerError()
+        ->assertDontSee('data-admin-problem', escape: false);
 });
