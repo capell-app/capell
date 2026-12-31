@@ -12,6 +12,7 @@ use Capell\Core\Models\Theme;
 use Capell\Core\Support\Content\PageHeading;
 use Capell\Frontend\Contracts\FrontendContextReader;
 use Capell\Frontend\Data\PublicContentData;
+use Capell\Frontend\Support\Content\StoredEditorDocument;
 use Capell\Frontend\Support\View\PublicModelMeta;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
@@ -51,6 +52,8 @@ final class BuildPublicContentDataAction
             ->filter(fn (mixed $value): bool => is_scalar($value) || $value instanceof Stringable)
             ->map(fn (mixed $value): string => (string) $value)
             ->all();
+
+        $content = StoredEditorDocument::asHtml($content);
 
         // A page keeps its content as it was written until somebody saves it, also after the way to edit it was changed.
         $blocks = RenderContentAction::storedBlocks($content);

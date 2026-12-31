@@ -7,6 +7,7 @@ namespace Capell\Frontend\Http\View;
 use Capell\Core\Enums\AssetComponentEnum;
 use Capell\Frontend\Contracts\FrontendContextReader;
 use Capell\Frontend\Data\PublicPageResultsData;
+use Capell\Frontend\Support\Content\StoredEditorDocument;
 use Illuminate\View\View;
 
 final readonly class PublicPageResultsViewComposer
@@ -20,7 +21,7 @@ final readonly class PublicPageResultsViewComposer
         $view->with('renderData', new PublicPageResultsData(
             component: $page->meta['component'] ?? AssetComponentEnum::Page->value,
             componentItem: $page->meta['component_item'] ?? AssetComponentEnum::Card->value,
-            noResultsText: $translation?->meta['no_results'] ?? null,
+            noResultsText: StoredEditorDocument::asHtml($translation?->meta['no_results'] ?? null),
         ));
     }
 }

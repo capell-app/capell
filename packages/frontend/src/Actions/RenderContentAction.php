@@ -7,6 +7,7 @@ namespace Capell\Frontend\Actions;
 use Capell\Core\Enums\ContentStructure;
 use Capell\Frontend\Contracts\FrontendSettingsReaderInterface;
 use Capell\Frontend\Contracts\HtmlMinifier;
+use Capell\Frontend\Support\Content\StoredEditorDocument;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 
@@ -45,6 +46,8 @@ class RenderContentAction
         if ($content === null || $content === '' || (is_array($content) && $content === [])) {
             return $asArray ? [] : '';
         }
+
+        $content = StoredEditorDocument::asHtml($content);
 
         // A page keeps its content as it was written until somebody saves it, also after the way to edit it was changed.
         $blocks = self::storedBlocks($content);
