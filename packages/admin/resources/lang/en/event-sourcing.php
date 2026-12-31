@@ -30,7 +30,7 @@ return [
     'restore_help_back' => "This saves version :version's content as a new version. Nothing is deleted: your current content stays in the history, so you can return to it any time.",
     'restore_help_forward' => "This re-applies version :version's content as a new version. Nothing is deleted, so you can move back again at any time.",
     'restore_old_address' => 'Also bring back the old address: :address',
-    'restore_old_address_help' => 'The address the page has now then sends visitors on to the old one. Pages below it move too. Leave this off to keep the address as it is.',
+    'restore_old_address_help' => "Today's address then sends visitors on to the old one. Pages below it move too.",
     'restore_remove_languages' => 'Also remove the languages added since: :languages',
     'restore_remove_languages_help' => 'Their words and web addresses are removed. Leave this off to keep them.',
     'changed_by' => 'Changed by',

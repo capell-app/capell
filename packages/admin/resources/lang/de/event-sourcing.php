@@ -28,7 +28,7 @@ return [
     'restore_help_back' => 'Dabei wird der Inhalt der Fassung :version als neue Fassung gespeichert. Nichts wird gelöscht: Ihr aktueller Inhalt bleibt im Verlauf, sodass Sie jederzeit zu ihm zurückkehren können.',
     'restore_help_forward' => 'Dabei wird der Inhalt der Fassung :version erneut als neue Fassung übernommen. Nichts wird gelöscht, Sie können also jederzeit wieder zurückgehen.',
     'restore_old_address' => 'Auch die alte Adresse zurückholen: :address',
-    'restore_old_address_help' => 'Wer die heutige Adresse aufruft, wird dann zur alten weitergeleitet. Untergeordnete Seiten ziehen mit um. Ohne Häkchen bleibt die Adresse, wie sie ist.',
+    'restore_old_address_help' => 'Die heutige Adresse leitet dann zur alten weiter. Untergeordnete Seiten ziehen mit um.',
     'restore_remove_languages' => 'Auch die seither hinzugefügten Sprachen entfernen: :languages',
     'restore_remove_languages_help' => 'Ihre Texte und Webadressen werden entfernt. Ohne Häkchen bleiben sie erhalten.',
     'changed_by' => 'Geändert von',
