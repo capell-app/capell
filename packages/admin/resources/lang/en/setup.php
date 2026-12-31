@@ -119,4 +119,18 @@ return [
     'try_it_finish_disabled' => 'Finish each step above first, or choose Skip for now.',
     'try_it_finished' => 'Setup finished. You can bring back any earlier version of a page from its History.',
     'no_presets' => 'No page sets are installed, so there is nothing to create here. Add pages from the Pages screen instead.',
+    'presets' => [
+        'service-business' => [
+            'label' => 'Service business',
+            'description' => 'Home, About, Services, Reviews and Contact for a business that sells its time and skill, such as a trade, clinic or consultancy.',
+        ],
+        'shop-front' => [
+            'label' => 'Shop front',
+            'description' => 'Home, Products, About, Visit us and Contact for a business that sells goods. Add the shop extension later to take orders online.',
+        ],
+        'studio' => [
+            'label' => 'Studio',
+            'description' => 'Home, Work, Services, About and Contact for a creative or design studio that wins work by showing it.',
+        ],
+    ],
 ];

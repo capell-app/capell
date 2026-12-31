@@ -74,6 +74,10 @@ return [
     ],
     'preview' => [
         'current' => 'Vorschau: :device, :mode',
+        'sample_brand' => 'Theme-Vorschau',
+        'sample_headline' => 'Gestalten Sie die Website, bevor Sie speichern',
+        'sample_body' => 'So wirken Ihre Änderungen an Marke, Flächen, Kopfbereich, Fußbereich und eigenem CSS, bevor Sie sie speichern.',
+        'sample_footer' => 'Vorschau des Theme-Editors',
     ],
     'schema_labels' => [
         'layout' => 'Layout',

@@ -6,12 +6,12 @@ namespace Capell\Admin\Actions\Extensions;
 
 use Capell\Admin\Support\Navigation\ExtensionPageMenu;
 use Capell\Core\Facades\CapellCore;
+use Capell\Core\Support\Content\RecordTypeName;
 use Composer\InstalledVersions;
 use Filament\Facades\Filament;
 use Filament\Pages\Page;
 use Filament\Resources\Resource;
 use Illuminate\Contracts\Support\Htmlable;
-use Illuminate\Support\Str;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 use ReflectionClass;
@@ -146,7 +146,7 @@ final class ResolveExtensionAdminLinksAction
                 'label' => $this->plain($resource::getNavigationLabel()),
                 'url' => $resource::getUrl(),
                 'description' => __('capell-admin::generic.extension_link_resource', [
-                    'items' => Str::lower($this->plain($resource::getPluralModelLabel())),
+                    'items' => RecordTypeName::inSentence($this->plain($resource::getPluralModelLabel())),
                 ]),
             ];
         } catch (Throwable) {

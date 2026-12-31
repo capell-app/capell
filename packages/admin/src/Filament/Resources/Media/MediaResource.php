@@ -118,6 +118,18 @@ class MediaResource extends SiteScopedResource implements DeclaresListKit
     }
 
     #[Override]
+    public static function getPluralModelLabel(): string
+    {
+        return (string) __('capell-admin::model_labels.media');
+    }
+
+    #[Override]
+    public static function getModelLabel(): string
+    {
+        return (string) __('capell-admin::model_labels.media_item');
+    }
+
+    #[Override]
     public static function getNavigationLabel(): string
     {
         return (string) __('capell-admin::navigation.media');

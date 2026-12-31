@@ -28,8 +28,6 @@ final readonly class PackageCacheFreshness
 
     public const string REBUILD_FAILED_FILE = 'capell-package-cache.stale';
 
-    public const string REMEDIATION = 'If Composer was stopped before it finished, run composer install first. Then run php artisan capell:package-cache in the release and reload PHP-FPM or restart Octane and the queue workers.';
-
     private ComposerInstallIdentity $identity;
 
     public function __construct(
@@ -125,18 +123,18 @@ final readonly class PackageCacheFreshness
         $contents = @file_get_contents($path);
         $class = is_string($contents) ? trim($contents) : '';
 
-        return $class !== '' ? $class : 'an unknown error';
+        return $class !== '' ? $class : (string) __('capell-core::doctor.package_cache.unknown_error');
     }
 
     /** One sentence an operator can act on, for the state given. */
     public function describe(PackageCacheState $state): string
     {
         return match ($state) {
-            PackageCacheState::Current => 'The Capell package cache matches the installed Composer packages.',
-            PackageCacheState::Missing => 'No Capell package cache has been built, so production web requests refuse to boot.',
-            PackageCacheState::Stale => 'The installed Composer packages changed after the Capell package cache was built, so new packages are missing from the site and removed ones are left out.',
-            PackageCacheState::Incomplete => PackagesLeftOutException::describe($this->leftOut()),
-            PackageCacheState::RebuildFailed => sprintf('The automatic rebuild of the Capell package cache after composer install failed with %s, so the cache may still describe the packages installed before.', $this->rebuildFailure() ?? 'an unknown error'),
+            PackageCacheState::Current => (string) __('capell-core::doctor.package_cache.current'),
+            PackageCacheState::Missing => (string) __('capell-core::doctor.package_cache.missing'),
+            PackageCacheState::Stale => (string) __('capell-core::doctor.package_cache.stale'),
+            PackageCacheState::Incomplete => (string) __('capell-core::doctor.package_cache.incomplete', ['packages' => implode(', ', $this->leftOut()), 'names' => implode(' ', $this->leftOut())]),
+            PackageCacheState::RebuildFailed => (string) __('capell-core::doctor.package_cache.rebuild_failed', ['error' => $this->rebuildFailure() ?? (string) __('capell-core::doctor.package_cache.unknown_error')]),
         };
     }
 

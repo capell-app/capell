@@ -62,9 +62,9 @@ final readonly class DiskCapacityHealthCheck implements HealthCheck
             status: $healthy ? HealthStatus::Healthy : HealthStatus::Failed,
             severity: $healthy ? HealthSeverity::Info : HealthSeverity::Critical,
             summary: $healthy
-                ? sprintf('%s free; minimum %s.', self::humanBytes($freeBytes), self::humanBytes($this->minimumFreeBytes))
-                : sprintf('%s free; minimum %s; shortfall %s.', self::humanBytes($freeBytes), self::humanBytes($this->minimumFreeBytes), self::humanBytes($shortfall)),
-            remediation: $healthy ? null : 'Free disk capacity or move storage before continuing write-heavy operations.',
+                ? (string) __('capell-core::doctor.disk_capacity.passed', ['free' => self::humanBytes($freeBytes), 'minimum' => self::humanBytes($this->minimumFreeBytes)])
+                : (string) __('capell-core::doctor.disk_capacity.short', ['free' => self::humanBytes($freeBytes), 'minimum' => self::humanBytes($this->minimumFreeBytes), 'shortfall' => self::humanBytes($shortfall)]),
+            remediation: $healthy ? null : (string) __('capell-core::doctor.disk_capacity.remediation'),
             metrics: ['freeBytes' => $freeBytes, 'minimumFreeBytes' => $this->minimumFreeBytes, 'shortfallBytes' => $shortfall],
         );
     }

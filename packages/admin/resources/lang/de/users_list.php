@@ -1,0 +1,87 @@
+<?php
+
+declare(strict_types=1);
+
+return [
+    'columns' => [
+        'avatar' => 'Avatar',
+        'status' => 'Status',
+        'two_factor' => 'Zwei-Faktor',
+        'last_signed_in' => 'Zuletzt angemeldet',
+    ],
+    'status' => [
+        'invited' => 'Eingeladen',
+        'active' => 'Aktiv',
+        'no_admin_access' => 'Kein Zugriff auf die Verwaltung',
+    ],
+    'no_site_yet' => 'Kann noch keine Website öffnen',
+    'cannot_work_filter' => 'Hat eine Rolle, kann aber noch nicht arbeiten',
+    'tiles' => [
+        'super_admins' => 'Super-Admins',
+        'editors' => 'Redakteure',
+        'pending_invites' => 'Offene Einladungen',
+        'no_admin_access' => 'Kein Zugriff auf die Verwaltung',
+        'two_factor_off' => 'Zwei-Faktor aus',
+        'inactive' => 'Inaktiv',
+    ],
+    'account_actions' => [
+        'menu' => 'Weitere Aktionen',
+        'links_off' => 'Anmeldelinks sind für diese Website ausgeschaltet.',
+        'email_link' => [
+            'label' => 'Anmeldelink per E-Mail senden',
+            'heading' => 'Anmeldelink per E-Mail senden?',
+            'description' => 'Wir senden an :email einen Link zur Anmeldung ohne Passwort. Er gilt einmal und läuft in :minutes Minuten ab. Jeder frühere Link wird ungültig.',
+            'submit' => 'Link per E-Mail senden',
+            'sent' => 'Anmeldelink gesendet',
+            'logged' => 'Anmeldelink per E-Mail gesendet',
+        ],
+        'copy_link' => [
+            'label' => 'Anmeldelink kopieren',
+            'heading' => 'Anmeldelink',
+            'description' => 'Jeder mit diesem Link kann sich innerhalb von :minutes Minuten einmal als :name anmelden. Geben Sie ihn nur an diese Person weiter. Beim Erstellen wird jeder frühere Link ungültig; der Vorgang wird im Aktivitätsprotokoll vermerkt.',
+            'field' => 'Link',
+            'copied' => 'Link kopiert',
+            'close' => 'Schließen',
+            'logged' => 'Anmeldelink erstellt',
+        ],
+        'reset_password' => [
+            'label' => 'Zurücksetzen des Passworts erzwingen',
+            'heading' => 'Zurücksetzen des Passworts erzwingen?',
+            'description' => 'Das aktuelle Passwort wird sofort ungültig. Wir senden an :email einen Link, um ein neues zu wählen, und erneut eine E-Mail, sobald es geändert wurde.',
+            'submit' => 'Passwort zurücksetzen',
+            'sent' => 'Passwort zurückgesetzt und E-Mail gesendet',
+            'logged' => 'Zurücksetzen des Passworts erzwungen',
+            'failed' => 'Die E-Mail zum Zurücksetzen konnte nicht gesendet werden, daher bleibt das Passwort unverändert. Prüfen Sie die E-Mail-Einstellungen und versuchen Sie es erneut.',
+        ],
+    ],
+    'two_factor_on' => 'Zwei-Faktor-Anmeldung ist aktiviert',
+    'two_factor_off' => 'Zwei-Faktor-Anmeldung ist deaktiviert',
+    'never_signed_in' => 'Nie',
+    'inactive_filter' => 'Seit :days Tagen keine Anmeldung',
+    'two_factor_reminder' => [
+        'label' => 'An Zwei-Faktor-Anmeldung erinnern',
+        'heading' => 'An die Aktivierung der Zwei-Faktor-Anmeldung erinnern?',
+        'description' => 'Wir senden eine E-Mail an jede ausgewählte Person, die sich ohne zweiten Faktor anmeldet. Übersprungen werden Personen, die die Zwei-Faktor-Anmeldung bereits nutzen, deren Einladung noch offen ist oder die im letzten Tag erinnert wurden.',
+        'submit' => 'Erinnerungen senden',
+        'sent' => '{0} Keine Erinnerungen gesendet|{1} Erinnerung an 1 Person gesendet|[2,*] Erinnerungen an :count Personen gesendet',
+        'skipped' => '{1} 1 Person übersprungen: nutzt bereits Zwei-Faktor, hat die Einladung nicht angenommen oder wurde heute erinnert.|[2,*] :count Personen übersprungen: Sie nutzen bereits Zwei-Faktor, haben die Einladung nicht angenommen oder wurden heute erinnert.',
+        'mail' => [
+            'subject' => 'Zwei-Faktor-Anmeldung für :site aktivieren',
+            'greeting' => 'Hallo,',
+            'intro' => ':requester bittet Sie, die Zwei-Faktor-Anmeldung für Ihr Konto bei :site zu aktivieren.',
+            'why' => 'Dann brauchen Sie zum Anmelden zusätzlich einen Code von Ihrem Telefon. Ein gestohlenes Passwort allein reicht also nicht, um Ihr Konto zu öffnen.',
+            'action_profile' => 'Profil öffnen',
+            'action_sign_in' => 'Anmelden',
+            'how_profile' => 'Richten Sie in Ihrem Profil die Zwei-Faktor-Anmeldung ein und folgen Sie den Schritten.',
+            'how_sign_in' => 'Öffnen Sie nach der Anmeldung Ihr Profil und richten Sie die Zwei-Faktor-Anmeldung ein.',
+        ],
+    ],
+    'account_not_yours_to_change' => 'Sie können dieses Konto nicht ändern. Bitten Sie einen Super-Admin, die Änderung vorzunehmen.',
+    'role_beyond_yours' => 'Sie können dieses Konto nicht ändern, weil es eine Rolle hat, die mehr erlaubt als Ihre: :roles.',
+    'protection' => [
+        'own_account' => 'Sie können Ihr eigenes Konto nicht löschen. Bitten Sie einen anderen Super-Admin darum.',
+        'last_super_admin' => 'Damit würde der letzte Super-Admin entfernt und niemand könnte die Website verwalten. Geben Sie zuerst einer anderen Person die Rolle „Super-Admin“.',
+        'last_super_admin_role' => 'Dies ist der einzige Super-Admin. Geben Sie einer anderen Person die Rolle „Super-Admin“, bevor Sie sie hier entziehen.',
+        'super_admin_role_rename' => 'Die Rolle „Super-Admin“ kann nicht umbenannt werden: Alle Super-Admins würden sofort ihren Zugriff verlieren.',
+    ],
+];

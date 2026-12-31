@@ -1,0 +1,48 @@
+<?php
+
+declare(strict_types=1);
+
+return [
+    'one' => [
+        'article' => 'Artikel',
+        'blueprint' => 'Blueprint',
+        'form' => 'Formular',
+        'language' => 'Sprache',
+        'layout' => 'Layout',
+        'media' => 'Medium',
+        'navigation' => 'Menü',
+        'page' => 'Seite',
+        'page_url' => 'Seiten-URL',
+        'redirect' => 'Weiterleitung',
+        'role' => 'Rolle',
+        'section' => 'Abschnitt',
+        'site' => 'Website',
+        'site_domain' => 'Domain der Website',
+        'tag' => 'Tag',
+        'theme' => 'Theme',
+        'translation' => 'Übersetzung',
+        'user' => 'Benutzer',
+        'widget' => 'Widget',
+    ],
+    'many' => [
+        'article' => 'Artikel',
+        'blueprint' => 'Blueprints',
+        'form' => 'Formulare',
+        'language' => 'Sprachen',
+        'layout' => 'Layouts',
+        'media' => 'Medien',
+        'navigation' => 'Menüs',
+        'page' => 'Seiten',
+        'page_url' => 'Seiten-URLs',
+        'redirect' => 'Weiterleitungen',
+        'role' => 'Rollen',
+        'section' => 'Abschnitte',
+        'site' => 'Websites',
+        'site_domain' => 'Domains der Website',
+        'tag' => 'Tags',
+        'theme' => 'Themes',
+        'translation' => 'Übersetzungen',
+        'user' => 'Benutzer',
+        'widget' => 'Widgets',
+    ],
+];

@@ -28,3 +28,13 @@ it('only calls the Capell styles part of the build when the Vite configuration r
     'added below a pattern that looks like a comment' => ["const trim = (path) => path.replace(/\\/*\$/, '');\nexport default { input: [...capellViteInputs(), 'resources/css/app.css'] };", true],
     'only in a comment' => ["// input: [...capellViteInputs()]\nexport default { input: ['resources/css/app.css'] };", false],
 ]);
+
+it('says in German how to add the files to the Vite configuration', function (): void {
+    File::put(base_path('vite.config.js'), "export default { input: ['resources/css/app.css'] };");
+    app()->setLocale('de');
+
+    expect((new ViteInputsCheck)->check()->remediation)
+        ->toStartWith('Importieren Sie capellViteInputs aus')
+        ->toContain('...capellViteInputs()')
+        ->toContain('capell-vite-inputs.js');
+});

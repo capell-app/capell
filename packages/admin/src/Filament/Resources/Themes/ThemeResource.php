@@ -85,6 +85,18 @@ class ThemeResource extends Resource
     }
 
     #[Override]
+    public static function getPluralModelLabel(): string
+    {
+        return (string) __('capell-admin::model_labels.themes');
+    }
+
+    #[Override]
+    public static function getModelLabel(): string
+    {
+        return (string) __('capell-admin::model_labels.theme');
+    }
+
+    #[Override]
     public static function getNavigationLabel(): string
     {
         return (string) __('capell-admin::navigation.themes');

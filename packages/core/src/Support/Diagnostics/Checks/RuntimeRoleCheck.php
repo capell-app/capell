@@ -59,15 +59,15 @@ final class RuntimeRoleCheck extends AbstractDoctorCheck
         if (! $selection->valid) {
             return $this->failed(
                 $evidence,
-                sprintf('CAPELL_RUNTIME_ROLE [%s] is invalid; Capell fell back to the combined role.', $selection->configuredValue),
-                'Set CAPELL_RUNTIME_ROLE to combined, public, or authoring, then restart every PHP and Octane process.',
+                (string) __('capell-core::doctor.runtime_role.invalid', ['value' => $selection->configuredValue]),
+                (string) __('capell-core::doctor.runtime_role.invalid_remediation'),
             );
         }
 
         // An embedded install leaves the host's bootstrap/app.php alone, so Laravel's own package manifest and cache
         // paths are the right ones there and the generated role manifests go unused.
         if ($role === RuntimeRole::Combined && InstallMode::isEmbedded() && ! RuntimeRoleBootstrap::isConfigured($this->application)) {
-            return $this->passed($evidence, 'Capell runs inside this application and uses its own provider list.');
+            return $this->passed($evidence, (string) __('capell-core::doctor.runtime_role.embedded'));
         }
 
         $missingPaths = array_values(array_filter($requiredPaths, static fn (string $path): bool => ! is_file($path)));
@@ -77,15 +77,15 @@ final class RuntimeRoleCheck extends AbstractDoctorCheck
             if ($role === RuntimeRole::Combined && count($missingPaths) === count($requiredPaths)) {
                 return $this->passed(
                     $evidence,
-                    'The backward-compatible combined runtime is active without generated split-role manifests.',
-                    'Run php artisan capell:package-cache during deployment before selecting public or authoring.',
+                    (string) __('capell-core::doctor.runtime_role.combined'),
+                    (string) __('capell-core::doctor.runtime_role.combined_remediation'),
                 );
             }
 
             return $this->failed(
                 $evidence,
-                sprintf('Generated provider manifests for the [%s] runtime role are incomplete.', $role->value),
-                'Run php artisan capell:package-cache in the release artefact, then restart every process for this role.',
+                (string) __('capell-core::doctor.runtime_role.incomplete', ['role' => $role->value]),
+                (string) __('capell-core::doctor.runtime_role.incomplete_remediation'),
             );
         }
 
@@ -96,8 +96,8 @@ final class RuntimeRoleCheck extends AbstractDoctorCheck
         if ($metadata === null || $packages === null || $services === null) {
             return $this->failed(
                 $evidence,
-                sprintf('Generated provider manifests for the [%s] runtime role are not valid PHP arrays.', $role->value),
-                'Rebuild the release artefact with php artisan capell:package-cache.',
+                (string) __('capell-core::doctor.runtime_role.unreadable', ['role' => $role->value]),
+                (string) __('capell-core::doctor.runtime_role.unreadable_remediation'),
             );
         }
 
@@ -135,6 +135,7 @@ final class RuntimeRoleCheck extends AbstractDoctorCheck
             ));
             $evidence['authoring_packages'] = array_values(array_unique($authoringPackages));
             $evidence['authoring_providers'] = array_values(array_unique($authoringProviders));
+            $evidence['providers_left_out'] = $this->providersLeftOutByManifest();
 
             if ($authoringPackages !== []) {
                 $errors[] = 'The public package manifest contains authoring-only packages.';
@@ -160,15 +161,23 @@ final class RuntimeRoleCheck extends AbstractDoctorCheck
 
             return $this->failed(
                 $evidence,
-                sprintf('The [%s] runtime role does not match its generated provider contract.', $role->value),
-                'Rebuild role manifests with php artisan capell:package-cache and restart every process for this role. Set CAPELL_RUNTIME_ROLE=combined to roll back without changing code or data.',
+                (string) __('capell-core::doctor.runtime_role.mismatch', ['role' => $role->value]),
+                (string) __('capell-core::doctor.runtime_role.mismatch_remediation'),
             );
         }
 
-        return $this->passed(
-            $evidence,
-            sprintf('The immutable [%s] runtime role matches its generated provider and cache manifests.', $role->value),
-        );
+        $message = (string) __('capell-core::doctor.runtime_role.passed', ['role' => $role->value]);
+        $leftOut = $evidence['providers_left_out'] ?? [];
+
+        if ($leftOut !== []) {
+            $message .= ' ' . __('capell-core::doctor.runtime_role.left_out', ['providers' => implode('; ', array_map(
+                static fn (string $package, array $providers): string => sprintf('%s (%s)', $package, implode(', ', $providers)),
+                array_keys($leftOut),
+                $leftOut,
+            ))]);
+        }
+
+        return $this->passed($evidence, $message);
     }
 
     #[Override]
@@ -179,19 +188,35 @@ final class RuntimeRoleCheck extends AbstractDoctorCheck
             : $this->severity();
     }
 
+    /** @return array<string, list<string>> */
+    private function providersLeftOutByManifest(): array
+    {
+        // Laravel's full list, before any role filtered it.
+        $source = $this->application->bootstrapPath('cache/packages.php');
+
+        if (! $this->application->bound(PackageManifest::class) || ! is_file($source)) {
+            return [];
+        }
+
+        return $this->policy->providersLeftOutByManifest(
+            $this->readArray($source) ?? [],
+            $this->application->make(PackageManifest::class)->vendorPath,
+        );
+    }
+
     /** @param array<string, mixed> $evidence */
     private function passed(array $evidence, string $message, ?string $remediation = null): DoctorCheckResultData
     {
         if ($this->providerListEditedSinceConfigCache()) {
             return $this->failed(
                 [...$evidence, 'provider_list_edited_since_config_cache' => true],
-                'bootstrap/providers.php was edited after the configuration was cached, so the edit has not taken effect.',
-                'Run php artisan config:clear, or php artisan config:cache to cache the current list.',
+                (string) __('capell-core::doctor.runtime_role.providers_edited'),
+                (string) __('capell-core::doctor.runtime_role.providers_edited_remediation'),
             );
         }
 
         return new DoctorCheckResultData(
-            label: 'Runtime role provider graph is isolated',
+            label: (string) __('capell-core::doctor.runtime_role.label'),
             passed: true,
             message: $message,
             remediation: $remediation,
@@ -223,7 +248,7 @@ final class RuntimeRoleCheck extends AbstractDoctorCheck
     private function failed(array $evidence, string $message, string $remediation): DoctorCheckResultData
     {
         return new DoctorCheckResultData(
-            label: 'Runtime role provider graph is isolated',
+            label: (string) __('capell-core::doctor.runtime_role.label'),
             passed: false,
             message: $message,
             remediation: $remediation,

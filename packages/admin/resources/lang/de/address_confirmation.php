@@ -23,7 +23,7 @@ return [
     'page' => [
         'title' => 'E-Mail-Adresse bestätigen',
         'submit' => 'Diese Adresse bestätigen',
-        'back' => 'Zum Adminbereich',
+        'back' => 'Zur Verwaltung',
         'ready' => [
             'heading' => 'E-Mail-Adresse bestätigen',
             'body' => 'Bestätigen Sie mit der Schaltfläche, dass diese Adresse Ihnen gehört. Sie werden dadurch nicht angemeldet.',

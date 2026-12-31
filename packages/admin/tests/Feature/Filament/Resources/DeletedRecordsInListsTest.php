@@ -886,3 +886,9 @@ it('withholds inaccessible historical descendants without disclosing their exist
         ->and($parent->fresh()->trashed())->toBeFalse()
         ->and($child->fresh()->trashed())->toBeTrue();
 })->group('restore-review');
+
+it('keeps the capital of a German noun when a list of deleted records is empty', function (): void {
+    app()->setLocale('de');
+
+    deletedIn(ListPages::class)->assertSee('Keine gelöschten Seiten');
+});

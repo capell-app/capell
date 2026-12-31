@@ -95,7 +95,7 @@ final class BuildServerSettingsRecommendationsAction
         return new ServerSettingRecommendationData(
             ServerSettingFlag::OpcacheMemory,
             'opcache.memory_consumption',
-            sprintf('%d of %d MB', intdiv((int) $settings->opcacheMemoryUsedBytes, self::MIB), intdiv((int) $settings->opcacheMemoryBytes, self::MIB)),
+            (string) __('capell-core::health.measured.megabytes', ['used' => intdiv((int) $settings->opcacheMemoryUsedBytes, self::MIB), 'limit' => intdiv((int) $settings->opcacheMemoryBytes, self::MIB)]),
             (string) (intdiv((int) $settings->opcacheMemoryBytes, self::MIB) * 2),
         );
     }
@@ -109,7 +109,7 @@ final class BuildServerSettingsRecommendationsAction
         return new ServerSettingRecommendationData(
             ServerSettingFlag::OpcacheInternedStrings,
             'opcache.interned_strings_buffer',
-            sprintf('%d of %d MB', intdiv((int) $settings->internedUsedBytes, self::MIB), intdiv((int) $settings->internedBufferBytes, self::MIB)),
+            (string) __('capell-core::health.measured.megabytes', ['used' => intdiv((int) $settings->internedUsedBytes, self::MIB), 'limit' => intdiv((int) $settings->internedBufferBytes, self::MIB)]),
             (string) (intdiv((int) $settings->internedBufferBytes, self::MIB) * 2),
         );
     }
@@ -133,7 +133,7 @@ final class BuildServerSettingsRecommendationsAction
         return new ServerSettingRecommendationData(
             ServerSettingFlag::OpcacheMaxFiles,
             'opcache.max_accelerated_files',
-            sprintf('%d of %d files', $settings->cachedScripts, $settings->maxAcceleratedFiles),
+            (string) __('capell-core::health.measured.files', ['used' => $settings->cachedScripts, 'limit' => $settings->maxAcceleratedFiles]),
             (string) $target,
         );
     }

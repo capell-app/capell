@@ -123,6 +123,12 @@ class UserResource extends Resource implements DeclaresListKit
     }
 
     #[Override]
+    public static function getModelLabel(): string
+    {
+        return (string) __('capell-admin::model_labels.user');
+    }
+
+    #[Override]
     public static function getNavigationLabel(): string
     {
         return (string) (__('capell-admin::navigation.users'));

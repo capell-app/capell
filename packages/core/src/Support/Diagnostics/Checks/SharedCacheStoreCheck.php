@@ -35,7 +35,7 @@ final class SharedCacheStoreCheck extends AbstractDoctorCheck
 
     protected function run(bool $installSummary): DoctorCheckResultData
     {
-        $label = 'Cache store can be shared between nodes';
+        $label = (string) __('capell-core::doctor.shared_cache.label');
         $storeName = (string) config('cache.default');
         $driver = (string) config(sprintf('cache.stores.%s.driver', $storeName));
         $multiNode = config('capell.multi_node', false) === true;
@@ -45,7 +45,7 @@ final class SharedCacheStoreCheck extends AbstractDoctorCheck
             return new DoctorCheckResultData(
                 $label,
                 true,
-                sprintf('Cache store [%s] has no resolvable driver; skipping the shared-store check.', $storeName),
+                (string) __('capell-core::doctor.shared_cache.no_driver', ['store' => $storeName]),
                 severity: $this->severity(),
                 evidence: $evidence,
             );
@@ -55,7 +55,7 @@ final class SharedCacheStoreCheck extends AbstractDoctorCheck
             return new DoctorCheckResultData(
                 $label,
                 true,
-                sprintf('Cache store [%s] uses the [%s] driver, which can be shared between nodes.', $storeName, $driver),
+                (string) __('capell-core::doctor.shared_cache.shared', ['store' => $storeName, 'driver' => $driver]),
                 severity: $this->severity(),
                 evidence: $evidence,
             );
@@ -65,7 +65,7 @@ final class SharedCacheStoreCheck extends AbstractDoctorCheck
             return new DoctorCheckResultData(
                 $label,
                 true,
-                sprintf('Cache store [%s] uses the node-local [%s] driver, which is safe because this installation is configured for a single application node.', $storeName, $driver),
+                (string) __('capell-core::doctor.shared_cache.single_node', ['store' => $storeName, 'driver' => $driver]),
                 severity: $this->severity(),
                 evidence: $evidence,
             );
@@ -74,12 +74,8 @@ final class SharedCacheStoreCheck extends AbstractDoctorCheck
         return new DoctorCheckResultData(
             $label,
             false,
-            sprintf(
-                'Cache store [%s] uses the [%s] driver, which is local to one node. This is safe on a single server, but behind a load balancer Capell\'s locks stop being global — two nodes could run an upgrade and its migrations at the same time.',
-                $storeName,
-                $driver,
-            ),
-            'Point CACHE_STORE at a shared Redis or Memcached instance, or set CAPELL_MULTI_NODE=false when this installation runs on one application node.',
+            (string) __('capell-core::doctor.shared_cache.local', ['store' => $storeName, 'driver' => $driver]),
+            (string) __('capell-core::doctor.shared_cache.remediation'),
             severity: $this->severity(),
             evidence: $evidence,
         );

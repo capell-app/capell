@@ -51,6 +51,18 @@ class LanguageResource extends Resource
     }
 
     #[Override]
+    public static function getPluralModelLabel(): string
+    {
+        return (string) __('capell-admin::model_labels.languages');
+    }
+
+    #[Override]
+    public static function getModelLabel(): string
+    {
+        return (string) __('capell-admin::model_labels.language');
+    }
+
+    #[Override]
     public static function getNavigationLabel(): string
     {
         return (string) (__('capell-admin::navigation.languages'));

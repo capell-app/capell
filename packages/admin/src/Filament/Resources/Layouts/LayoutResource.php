@@ -149,6 +149,12 @@ class LayoutResource extends SiteScopedResource implements ValidatesDelete
     }
 
     #[Override]
+    public static function getModelLabel(): string
+    {
+        return (string) __('capell-admin::model_labels.layout');
+    }
+
+    #[Override]
     public static function getNavigationLabel(): string
     {
         return (string) (__('capell-admin::navigation.layouts'));

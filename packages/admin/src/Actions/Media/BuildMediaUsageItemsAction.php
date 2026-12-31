@@ -12,6 +12,7 @@ use Capell\Core\Models\Page;
 use Capell\Core\Models\PagePropertyValue;
 use Capell\Core\Models\Term;
 use Capell\Core\Models\TermPropertyValue;
+use Capell\Core\Support\Content\RecordTypeName;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Filament\Resources\Resource;
 use Illuminate\Database\Eloquent\Builder;
@@ -142,7 +143,7 @@ final class BuildMediaUsageItemsAction
             return (string) $name;
         }
 
-        return sprintf('%s #%s', Str::headline(class_basename($model)), $model->getKey());
+        return sprintf('%s #%s', RecordTypeName::one($model), $model->getKey());
     }
 
     private function resourceUrl(Model $model): ?string

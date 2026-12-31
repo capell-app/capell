@@ -30,10 +30,10 @@ final class DatabaseBackupBinariesCheck extends AbstractDoctorCheck
 
     protected function run(bool $installSummary): DoctorCheckResultData
     {
-        $label = 'Database backup binaries are available';
+        $label = (string) __('capell-core::doctor.backup_binaries.label');
 
         if (config('capell-backup.enabled', false) !== true) {
-            return new DoctorCheckResultData($label, true, 'Backups are disabled, so no backup binaries are required.', severity: $this->severity());
+            return new DoctorCheckResultData($label, true, (string) __('capell-core::doctor.backup_binaries.disabled'), severity: $this->severity());
         }
 
         $connectionName = (string) config('capell-backup.connection') ?: (string) config('database.default');
@@ -49,7 +49,7 @@ final class DatabaseBackupBinariesCheck extends AbstractDoctorCheck
             return new DoctorCheckResultData(
                 $label,
                 true,
-                sprintf('Connection [%s] uses the [%s] driver, which needs no external backup binary.', $connectionName, $driver !== '' ? $driver : 'unknown'),
+                (string) __('capell-core::doctor.backup_binaries.not_needed', ['connection' => $connectionName, 'driver' => $driver !== '' ? $driver : 'unknown']),
                 severity: $this->severity(),
             );
         }
@@ -67,17 +67,17 @@ final class DatabaseBackupBinariesCheck extends AbstractDoctorCheck
             $evidence[$configKey] = $resolved ?? false;
 
             if ($resolved === null) {
-                $missing[] = sprintf('%s (set %s)', $binary, $configKey);
+                $missing[] = (string) __('capell-core::doctor.backup_binaries.setting', ['binary' => $binary, 'key' => $configKey]);
             }
         }
 
         return $missing === []
-            ? new DoctorCheckResultData($label, true, sprintf('Backup binaries for the [%s] driver were found.', $driver), severity: $this->severity(), evidence: $evidence)
+            ? new DoctorCheckResultData($label, true, (string) __('capell-core::doctor.backup_binaries.found', ['driver' => $driver]), severity: $this->severity(), evidence: $evidence)
             : new DoctorCheckResultData(
                 $label,
                 false,
-                sprintf('Backups are enabled but these executables were not found: %s.', implode('; ', $missing)),
-                'Install the database client tools on the server, or set the listed config keys to their absolute paths.',
+                (string) __('capell-core::doctor.backup_binaries.missing', ['binaries' => implode('; ', $missing)]),
+                (string) __('capell-core::doctor.backup_binaries.remediation'),
                 severity: $this->severity(),
                 evidence: $evidence,
             );

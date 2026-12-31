@@ -81,27 +81,27 @@ final class BuildThemeDoctorReportAction
             $manifest = $this->manifestLoader->load($manifestPath);
         } catch (Throwable $throwable) {
             return new DoctorCheckResultData(
-                label: 'Theme manifest',
+                label: (string) __('capell-core::doctor.theme.manifest_label'),
                 passed: false,
                 message: $throwable->getMessage(),
-                remediation: 'Run php artisan capell:make:theme ' . $theme . ' --local or fix capell.json.',
+                remediation: (string) __('capell-core::doctor.theme.manifest_remediation', ['command' => sprintf('php artisan capell:make:theme %s --local', $theme)]),
             );
         }
 
         if ($manifest->kind !== 'theme') {
-            return new DoctorCheckResultData('Theme manifest', false, 'Manifest kind is not theme.', 'Set "kind" to "theme".');
+            return new DoctorCheckResultData((string) __('capell-core::doctor.theme.manifest_label'), false, (string) __('capell-core::doctor.theme.manifest_kind'), (string) __('capell-core::doctor.theme.manifest_kind_remediation'));
         }
 
         if ($manifest->themeKey !== $theme) {
             return new DoctorCheckResultData(
-                label: 'Theme manifest',
+                label: (string) __('capell-core::doctor.theme.manifest_label'),
                 passed: false,
-                message: sprintf('Manifest themeKey is [%s], expected [%s].', (string) $manifest->themeKey, $theme),
-                remediation: 'Update capell.json or run the doctor with the manifest theme key.',
+                message: (string) __('capell-core::doctor.theme.manifest_key', ['found' => (string) $manifest->themeKey, 'expected' => $theme]),
+                remediation: (string) __('capell-core::doctor.theme.manifest_key_remediation'),
             );
         }
 
-        return new DoctorCheckResultData('Theme manifest', true, 'Manifest is valid for theme [' . $theme . '].');
+        return new DoctorCheckResultData((string) __('capell-core::doctor.theme.manifest_label'), true, (string) __('capell-core::doctor.theme.manifest_passed', ['theme' => $theme]));
     }
 
     private function checkComposerJson(string $themePath): DoctorCheckResultData
@@ -109,10 +109,10 @@ final class BuildThemeDoctorReportAction
         $composerPath = rtrim($themePath, DIRECTORY_SEPARATOR) . '/composer.json';
 
         if (! File::exists($composerPath)) {
-            return new DoctorCheckResultData('Theme composer.json', false, 'Missing composer.json.', 'Theme packages should be Composer path packages.');
+            return new DoctorCheckResultData((string) __('capell-core::doctor.theme.composer_label'), false, (string) __('capell-core::doctor.theme.composer_missing'), (string) __('capell-core::doctor.theme.composer_remediation'));
         }
 
-        return new DoctorCheckResultData('Theme composer.json', true, 'Composer package metadata exists.');
+        return new DoctorCheckResultData((string) __('capell-core::doctor.theme.composer_label'), true, (string) __('capell-core::doctor.theme.composer_passed'));
     }
 
     private function checkViewsDirectory(string $themePath): DoctorCheckResultData
@@ -120,10 +120,10 @@ final class BuildThemeDoctorReportAction
         $viewsPath = rtrim($themePath, DIRECTORY_SEPARATOR) . '/resources/views';
 
         if (! File::isDirectory($viewsPath)) {
-            return new DoctorCheckResultData('Theme views', false, 'Missing resources/views directory.', 'Add at least one view that replaces a view of the parent theme, at the same path.');
+            return new DoctorCheckResultData((string) __('capell-core::doctor.theme.views_label'), false, (string) __('capell-core::doctor.theme.views_missing'), (string) __('capell-core::doctor.theme.views_remediation'));
         }
 
-        return new DoctorCheckResultData('Theme views', true, 'Theme views directory exists.');
+        return new DoctorCheckResultData((string) __('capell-core::doctor.theme.views_label'), true, (string) __('capell-core::doctor.theme.views_passed'));
     }
 
     private function checkSafeAssetUrls(string $themePath): DoctorCheckResultData
@@ -131,7 +131,7 @@ final class BuildThemeDoctorReportAction
         $viewsPath = rtrim($themePath, DIRECTORY_SEPARATOR) . '/resources/views';
 
         if (! File::isDirectory($viewsPath)) {
-            return new DoctorCheckResultData('Theme asset URLs', true, 'Skipped because resources/views does not exist.');
+            return new DoctorCheckResultData((string) __('capell-core::doctor.theme.assets_label'), true, (string) __('capell-core::doctor.theme.assets_skipped'));
         }
 
         $unsafeFiles = Collection::make(File::allFiles($viewsPath))
@@ -147,14 +147,14 @@ final class BuildThemeDoctorReportAction
 
         if ($unsafeFiles !== []) {
             return new DoctorCheckResultData(
-                label: 'Theme asset URLs',
+                label: (string) __('capell-core::doctor.theme.assets_label'),
                 passed: false,
-                message: 'Root-relative asset URLs found in: ' . implode(', ', $unsafeFiles) . '.',
-                remediation: "Use @frontendAsset('path/from/public.css') for public theme assets.",
+                message: (string) __('capell-core::doctor.theme.assets_unsafe', ['files' => implode(', ', $unsafeFiles)]),
+                remediation: (string) __('capell-core::doctor.theme.assets_remediation'),
             );
         }
 
-        return new DoctorCheckResultData('Theme asset URLs', true, 'No root-relative asset URLs found in Blade views.');
+        return new DoctorCheckResultData((string) __('capell-core::doctor.theme.assets_label'), true, (string) __('capell-core::doctor.theme.assets_passed'));
     }
 
     /**
@@ -166,24 +166,35 @@ final class BuildThemeDoctorReportAction
     {
         return array_map(fn (array $rule): DoctorCheckResultData => $this->identified(
             new DoctorCheckResultData(
-                label: $rule['label'],
+                label: $this->publicOutputRuleLabel($rule['id']),
                 passed: $rule['violations'] === [],
                 message: $rule['violations'] === []
-                    ? 'No public view breaks this rule.'
+                    ? (string) __('capell-core::doctor.theme.rule_passed')
                     : implode('; ', $rule['violations']) . '.',
                 remediation: $rule['violations'] === []
                     ? null
-                    : 'Pass only public render data to the view. See ' . PublicOutputRules::DOCS_URL,
+                    : (string) __('capell-core::doctor.theme.rule_remediation', ['url' => PublicOutputRules::DOCS_URL]),
             ),
             'theme.public-output.' . $rule['id'],
             DoctorCheckSeverity::Critical,
         ), new PublicOutputRules()->check($themePath));
     }
 
+    private function publicOutputRuleLabel(string $rule): string
+    {
+        return (string) match ($rule) {
+            'editing-controls' => __('capell-core::doctor.theme_rules.editing-controls'),
+            'record-details' => __('capell-core::doctor.theme_rules.record-details'),
+            'queries' => __('capell-core::doctor.theme_rules.queries'),
+            'diagnostics' => __('capell-core::doctor.theme_rules.diagnostics'),
+            default => $rule,
+        };
+    }
+
     private function checkRuntimeRegistry(string $theme, string $themePath): DoctorCheckResultData
     {
         if (! app()->bound(ThemeRegistry::class)) {
-            return new DoctorCheckResultData('Theme runtime registry', true, 'ThemeRegistry is not bound in this runtime.');
+            return new DoctorCheckResultData((string) __('capell-core::doctor.theme.registry_label'), true, (string) __('capell-core::doctor.theme.registry_unbound'));
         }
 
         $registry = resolve(ThemeRegistry::class);
@@ -197,14 +208,14 @@ final class BuildThemeDoctorReportAction
 
         if (! $registry->has($theme)) {
             return new DoctorCheckResultData(
-                label: 'Theme runtime registry',
+                label: (string) __('capell-core::doctor.theme.registry_label'),
                 passed: false,
-                message: 'Theme [' . $theme . '] is not registered at runtime.',
-                remediation: 'For local themes, register the ThemeDefinitionData with ThemeRegistry unconditionally from the provider.',
+                message: (string) __('capell-core::doctor.theme.registry_missing', ['theme' => $theme]),
+                remediation: (string) __('capell-core::doctor.theme.registry_remediation'),
             );
         }
 
-        return new DoctorCheckResultData('Theme runtime registry', true, 'Theme is registered at runtime.');
+        return new DoctorCheckResultData((string) __('capell-core::doctor.theme.registry_label'), true, (string) __('capell-core::doctor.theme.registry_passed'));
     }
 
     private function bootstrapRuntimeProviders(string $theme, string $themePath): ?DoctorCheckResultData
@@ -222,7 +233,7 @@ final class BuildThemeDoctorReportAction
 
                 if ($unregistered || ! $lifecycle->commerciallyAuthorised($name, $packages)) {
                     return new DoctorCheckResultData(
-                        label: 'Theme runtime registry',
+                        label: (string) __('capell-core::doctor.theme.registry_label'),
                         passed: false,
                         message: $unregistered
                             ? (string) __('capell-core::health.doctor.theme_providers_unregistered', ['theme' => $theme])

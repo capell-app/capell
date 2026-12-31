@@ -60,7 +60,7 @@ return [
         'still_counts_account_wide' => 'Was Sie hier auch wählen, die Person behält die Rollen, die für das ganze Konto gelten: :roles. Um auch diese zu entziehen, verwenden Sie „Rolle auf allen Websites ändern“.',
         'takes_away_account_wide' => 'Damit entfallen auch die Rollen, die für das ganze Konto gelten: :roles.',
         'takes_away_gone_sites' => 'Damit entfällt auch, was die Person auf Websites tun durfte, die im Papierkorb liegen oder gelöscht sind.',
-        'lets_in' => 'Die Person kann sich jetzt nicht anmelden. Mit einer Rolle, die im Adminbereich gilt, kann sie sich nach dieser Änderung anmelden.',
+        'lets_in' => 'Die Person kann sich jetzt nicht anmelden. Mit einer Rolle, die für die Verwaltung gilt, kann sie sich nach dieser Änderung anmelden.',
         'change_submit' => 'Rolle ändern',
         'remove_all' => 'Von allen Websites entfernen',
         'remove_all_heading' => ':name von allen Websites entfernen?',
