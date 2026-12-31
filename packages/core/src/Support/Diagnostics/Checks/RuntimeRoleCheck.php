@@ -135,6 +135,7 @@ final class RuntimeRoleCheck extends AbstractDoctorCheck
             ));
             $evidence['authoring_packages'] = array_values(array_unique($authoringPackages));
             $evidence['authoring_providers'] = array_values(array_unique($authoringProviders));
+            $evidence['providers_left_out'] = $this->providersLeftOutByManifest();
 
             if ($authoringPackages !== []) {
                 $errors[] = 'The public package manifest contains authoring-only packages.';
@@ -165,10 +166,18 @@ final class RuntimeRoleCheck extends AbstractDoctorCheck
             );
         }
 
-        return $this->passed(
-            $evidence,
-            (string) __('capell-core::doctor.runtime_role.passed', ['role' => $role->value]),
-        );
+        $message = (string) __('capell-core::doctor.runtime_role.passed', ['role' => $role->value]);
+        $leftOut = $evidence['providers_left_out'] ?? [];
+
+        if ($leftOut !== []) {
+            $message .= ' ' . __('capell-core::doctor.runtime_role.left_out', ['providers' => implode('; ', array_map(
+                static fn (string $package, array $providers): string => sprintf('%s (%s)', $package, implode(', ', $providers)),
+                array_keys($leftOut),
+                $leftOut,
+            ))]);
+        }
+
+        return $this->passed($evidence, $message);
     }
 
     #[Override]
@@ -177,6 +186,22 @@ final class RuntimeRoleCheck extends AbstractDoctorCheck
         return ($result->evidence['provider_list_edited_since_config_cache'] ?? false) === true
             ? DoctorCheckSeverity::Warning
             : $this->severity();
+    }
+
+    /** @return array<string, list<string>> */
+    private function providersLeftOutByManifest(): array
+    {
+        // Laravel's full list, before any role filtered it.
+        $source = $this->application->bootstrapPath('cache/packages.php');
+
+        if (! $this->application->bound(PackageManifest::class) || ! is_file($source)) {
+            return [];
+        }
+
+        return $this->policy->providersLeftOutByManifest(
+            $this->readArray($source) ?? [],
+            $this->application->make(PackageManifest::class)->vendorPath,
+        );
     }
 
     /** @param array<string, mixed> $evidence */

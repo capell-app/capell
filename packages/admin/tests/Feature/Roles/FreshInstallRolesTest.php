@@ -63,3 +63,15 @@ it('opens each default role from a fresh install without the permission grid', f
         ->assertDontSee(__('capell-admin::role_editor.search_placeholder'))
         ->assertActionHidden('resetRolePermissions');
 })->with(RolePreset::cases());
+
+it('names a role in the German upgrade notes as the role list shows it', function (RolePreset $preset, string $shown): void {
+    $this->actingAsAdmin();
+    app()->setLocale('de');
+
+    Livewire::test(ListRoles::class)->assertTableColumnFormattedStateSet('name', $shown, Role::findByName($preset->roleName()));
+
+    expect((string) __('capell-admin::message.administrator_permissions_gained'))->toContain('„' . $shown . '“');
+})->with([
+    'Author' => [RolePreset::Author, 'Author'],
+    'Editor' => [RolePreset::Editor, 'Editor'],
+]);

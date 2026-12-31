@@ -121,6 +121,52 @@ final class RuntimeRoleProviderPolicy
     }
 
     /**
+     * The providers Composer offers Laravel that capell.json lists for the admin and for nobody else, which the
+     * public role therefore leaves out. Those the role leaves out by their name are the admin's own and not named.
+     *
+     * @param  array<array-key, mixed>  $packages
+     * @return array<string, list<string>>
+     */
+    public function providersLeftOutByManifest(array $packages, string $vendorPath): array
+    {
+        $leftOut = [];
+
+        foreach ($packages as $package => $configuration) {
+            if (! is_string($package)) {
+                continue;
+            }
+
+            if (! is_array($configuration)) {
+                continue;
+            }
+
+            if ($this->isAuthoringPackage($package)) {
+                continue;
+            }
+
+            $declared = $this->declaredProviders($vendorPath . '/' . $package . '/capell.json');
+
+            if (! $declared instanceof ExtensionProviderData) {
+                continue;
+            }
+
+            $providers = array_values(array_filter(
+                array_intersect(
+                    array_filter((array) ($configuration['providers'] ?? []), is_string(...)),
+                    array_diff($declared->admin, $this->extensionProviders($declared, RuntimeRole::Public)),
+                ),
+                fn (string $provider): bool => ! $this->isAuthoringProvider($provider),
+            ));
+
+            if ($providers !== []) {
+                $leftOut[$package] = $providers;
+            }
+        }
+
+        return $leftOut;
+    }
+
+    /**
      * @param  list<string>  $providers
      * @return list<string>
      */
@@ -198,19 +244,24 @@ final class RuntimeRoleProviderPolicy
     /** @return list<string> */
     private function declaredAuthoringProviders(string $manifestPath): array
     {
-        $manifest = is_file($manifestPath) ? json_decode((string) file_get_contents($manifestPath), true) : null;
-        $buckets = is_array($manifest) ? ($manifest['providers'] ?? null) : null;
+        $providers = $this->declaredProviders($manifestPath);
 
-        if (! is_array($buckets)) {
+        if (! $providers instanceof ExtensionProviderData) {
             return [];
         }
-
-        $providers = ExtensionProviderData::fromArray($buckets);
 
         return array_values(array_diff(
             [...$providers->admin, ...$providers->install],
             $this->extensionProviders($providers, RuntimeRole::Public),
         ));
+    }
+
+    private function declaredProviders(string $manifestPath): ?ExtensionProviderData
+    {
+        $manifest = is_file($manifestPath) ? json_decode((string) file_get_contents($manifestPath), true) : null;
+        $buckets = is_array($manifest) ? ($manifest['providers'] ?? null) : null;
+
+        return is_array($buckets) ? ExtensionProviderData::fromArray($buckets) : null;
     }
 
     /** @param array<string, mixed> $configuration */

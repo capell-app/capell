@@ -54,10 +54,9 @@ final class ViteInputsCheck extends AbstractDoctorCheck
                 (string) __('capell-core::doctor.vite.label'),
                 false,
                 (string) __('capell-core::doctor.vite.not_included'),
-                sprintf(
-                    "Import capellViteInputs from './%s' and spread ...capellViteInputs() into the Laravel Vite input array.",
-                    PackageInstallRoot::relativeToApplication('capell-app/frontend', 'resources/js/capell-vite-inputs.js'),
-                ),
+                (string) __('capell-core::doctor.vite.not_included_remediation', [
+                    'path' => './' . PackageInstallRoot::relativeToApplication('capell-app/frontend', 'resources/js/capell-vite-inputs.js'),
+                ]),
             );
         }
 

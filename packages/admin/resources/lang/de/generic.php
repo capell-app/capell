@@ -843,7 +843,7 @@ return [
     'extension_details_latest' => 'Neueste Version',
     'extension_details_status' => 'Status',
     'extension_details_up_to_date' => 'Auf dem neuesten Stand',
-    'marketplace_setup_guide_after' => 'Laden Sie danach diese Seite neu. Aus „Weitere Erweiterungen“ wird „Erweiterungs-Marketplace“, wo Sie eine Erweiterung wählen. Auf einem wie oben eingerichteten Server installiert Capell sie für Sie.',
+    'marketplace_setup_guide_after' => 'Laden Sie danach diese Seite neu. Aus „Weitere Erweiterungen holen“ wird „Erweiterungs-Marketplace“, wo Sie eine Erweiterung wählen. Auf einem wie oben eingerichteten Server installiert Capell sie für Sie.',
     'marketplace_setup_guide_description' => 'Mit dem Paket Capell Marketplace auf Ihrem Server können Sie auf dieser Seite Erweiterungen suchen und installieren. Jemand mit Serverzugang führt diese Schritte einmal in dem Ordner aus, aus dem diese Website läuft. Wenn Sie über Git oder eine Build-Pipeline bereitstellen, nehmen Sie die Änderungen dort vor, stellen Sie sie bereit und lassen Sie Schritt 3 aus: Erweiterungen werden dann über Ihre Bereitstellung hinzugefügt.',
     'marketplace_setup_install' => '2. Datenbanktabellen und Einstellungen anlegen',
     'marketplace_setup_reload' => '4. Einstellungen neu laden',

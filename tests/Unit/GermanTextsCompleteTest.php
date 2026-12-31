@@ -69,3 +69,25 @@ it('gives a person who works in German every text in German', function (): void 
 
     expect($missing)->toBe([], 'These still show in English');
 });
+
+/*
+ * Laravel fills `:theme` wherever it stands, inside `capell:make:theme` too, and the command in the advice is then
+ * one nobody can run. A value that is part of a command is passed in as a whole, or under another name.
+ */
+it('has no text whose own value also stands inside a word', function (string $english, string $german): void {
+    $wrong = [];
+
+    foreach (['en' => textsOf($english), 'de' => textsOf($german)] as $locale => $texts) {
+        foreach ($texts as $key => $text) {
+            preg_match_all('/(?<!\pL):([a-z_]+)/iu', $text, $blanks);
+
+            foreach (array_unique($blanks[1]) as $blank) {
+                if (preg_match('/\pL:' . $blank . '/iu', $text) === 1) {
+                    $wrong[$locale . ' ' . $key] = $text;
+                }
+            }
+        }
+    }
+
+    expect($wrong)->toBe([]);
+})->with(germanTextFiles());

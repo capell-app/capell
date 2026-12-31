@@ -67,6 +67,7 @@ return [
         'missing' => 'Morph map missing aliases: :aliases.',
     ],
     'package_cache' => [
+        'unknown_error' => 'an unknown error',
         'not_built' => 'No Capell package cache has been built; outside production Capell discovers packages on each boot.',
         'build' => 'Run php artisan capell:package-cache during deployment.',
         'label' => 'Package cache matches the installed Composer packages',
@@ -85,6 +86,7 @@ return [
         'missing' => 'Page URLs without a matching active site domain: :count. Examples: :examples.',
     ],
     'runtime_role' => [
+        'left_out' => 'Not loaded here, as capell.json lists these for the admin only: :providers. If visitors need one, the extension has to list it under runtime, frontend or auth as well.',
         'label' => 'Runtime role provider graph is isolated',
         'invalid_remediation' => 'Set CAPELL_RUNTIME_ROLE to combined, public, or authoring, then restart every PHP and Octane process.',
         'embedded' => 'Capell runs inside this application and uses its own provider list.',
@@ -138,6 +140,7 @@ return [
         'passed' => 'All configured storage disks are writable.',
     ],
     'vite' => [
+        'not_included_remediation' => "Import capellViteInputs from ':path' and spread ...capellViteInputs() into the Laravel Vite input array.",
         'label' => 'Capell Vite inputs are integrated',
         'none' => 'No generated Capell Vite inputs require integration.',
         'invalid' => 'The generated Capell Vite input manifest is invalid.',
@@ -171,7 +174,7 @@ return [
         'contract' => 'Package doctor checks must provide stable IDs and native severity.',
     ],
     'theme' => [
-        'manifest_remediation' => 'Run php artisan capell:make:theme :theme --local or fix capell.json.',
+        'manifest_remediation' => 'Run :command or fix capell.json.',
         'manifest_kind' => 'Manifest kind is not theme.',
         'manifest_kind_remediation' => 'Set "kind" to "theme".',
         'manifest_key' => 'Manifest themeKey is [:found], expected [:expected].',

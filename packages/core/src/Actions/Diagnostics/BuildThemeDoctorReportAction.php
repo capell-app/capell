@@ -84,7 +84,7 @@ final class BuildThemeDoctorReportAction
                 label: (string) __('capell-core::doctor.theme.manifest_label'),
                 passed: false,
                 message: $throwable->getMessage(),
-                remediation: (string) __('capell-core::doctor.theme.manifest_remediation', ['theme' => $theme]),
+                remediation: (string) __('capell-core::doctor.theme.manifest_remediation', ['command' => sprintf('php artisan capell:make:theme %s --local', $theme)]),
             );
         }
 

@@ -123,7 +123,7 @@ final readonly class PackageCacheFreshness
         $contents = @file_get_contents($path);
         $class = is_string($contents) ? trim($contents) : '';
 
-        return $class !== '' ? $class : 'an unknown error';
+        return $class !== '' ? $class : (string) __('capell-core::doctor.package_cache.unknown_error');
     }
 
     /** One sentence an operator can act on, for the state given. */
@@ -134,7 +134,7 @@ final readonly class PackageCacheFreshness
             PackageCacheState::Missing => (string) __('capell-core::doctor.package_cache.missing'),
             PackageCacheState::Stale => (string) __('capell-core::doctor.package_cache.stale'),
             PackageCacheState::Incomplete => (string) __('capell-core::doctor.package_cache.incomplete', ['packages' => implode(', ', $this->leftOut()), 'names' => implode(' ', $this->leftOut())]),
-            PackageCacheState::RebuildFailed => (string) __('capell-core::doctor.package_cache.rebuild_failed', ['error' => $this->rebuildFailure() ?? 'an unknown error']),
+            PackageCacheState::RebuildFailed => (string) __('capell-core::doctor.package_cache.rebuild_failed', ['error' => $this->rebuildFailure() ?? (string) __('capell-core::doctor.package_cache.unknown_error')]),
         };
     }
 

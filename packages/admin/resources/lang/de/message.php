@@ -14,7 +14,7 @@ return [
     'upgrade_site_for_roles_label' => 'Rollen ohne Website der einzigen vorhandenen Website zuordnen',
     'upgrade_site_for_roles_given' => '{1} 1 Person hatte eine Rolle, aber keine Website. Ihre Rolle gilt jetzt auf :site. Ändern können Sie das unter „Benutzer“.|[2,*] :count Personen hatten eine Rolle, aber keine Website. Ihre Rollen gelten jetzt auf :site. Ändern können Sie das unter „Benutzer“.',
     'upgrade_site_for_roles_logged' => 'Ein Upgrade hat der Rolle :roles ihre Website gegeben: :site',
-    'page_site_unsupported_languages' => 'Klären Sie vor dem Speichern die Inhalte in nicht unterstützten Sprachen: Wechseln Sie zurück zu einer passenden Website oder bestätigen Sie „Website-Sprachen verwenden“.',
+    'page_site_unsupported_languages' => 'Klären Sie vor dem Speichern die Inhalte in nicht unterstützten Sprachen: Wechseln Sie zurück zu einer passenden Website oder bestätigen Sie „Sprachen der Website verwenden“.',
     'page_site_choices_cleared' => 'Prüfen Sie nach dem Wechsel der Website die Auswahl auf der Seite',
     'extension_panel_topology_refresh' => 'Änderungen an der Panel-Struktur erfordern einen Neustart der Anwendung.',
     'extension_panel_refresh_deferred' => 'Das Panel :panel bleibt nicht verfügbar; neue Oberflächen werden erst nach einem Neustart der Anwendung bereitgestellt.',

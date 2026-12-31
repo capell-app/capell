@@ -67,6 +67,7 @@ return [
         'missing' => 'In der Morph-Map fehlen diese Aliase: :aliases.',
     ],
     'package_cache' => [
+        'unknown_error' => 'ein unbekannter Fehler',
         'not_built' => 'Es gibt keinen Paket-Cache von Capell. Außerhalb des Live-Betriebs sucht Capell die Pakete bei jedem Start.',
         'build' => 'Führen Sie php artisan capell:package-cache bei jedem Deployment aus.',
         'label' => 'Paket-Cache passt zu den installierten Composer-Paketen',
@@ -85,6 +86,7 @@ return [
         'missing' => 'Adressen von Seiten ohne passende aktive Domain: :count. Beispiele: :examples.',
     ],
     'runtime_role' => [
+        'left_out' => 'Hier nicht geladen: In capell.json stehen diese nur für die Verwaltung: :providers. Braucht sie auch jemand, der die Website besucht, muss die Erweiterung sie zusätzlich unter runtime, frontend oder auth aufführen.',
         'label' => 'Laufzeitrolle lädt nur ihre eigenen Provider',
         'invalid_remediation' => 'Setzen Sie CAPELL_RUNTIME_ROLE auf combined, public oder authoring und starten Sie dann alle PHP- und Octane-Prozesse neu.',
         'embedded' => 'Capell läuft in Ihrer Anwendung und verwendet deren Provider-Liste.',
@@ -138,6 +140,7 @@ return [
         'passed' => 'In alle eingerichteten Speicher kann geschrieben werden.',
     ],
     'vite' => [
+        'not_included_remediation' => 'Importieren Sie capellViteInputs aus „:path“ und fügen Sie ...capellViteInputs() in das Array „input“ des Laravel-Plugins für Vite ein.',
         'label' => 'Frontend-Dateien von Capell sind in Vite eingebunden',
         'none' => 'Es gibt keine Dateien von Capell, die eingebunden werden müssen.',
         'invalid' => 'Die von Capell erzeugte Liste der Vite-Dateien ist ungültig.',
@@ -171,7 +174,7 @@ return [
         'contract' => 'Die Prüfungen des Pakets brauchen eine feste ID und eine Angabe zur Schwere.',
     ],
     'theme' => [
-        'manifest_remediation' => 'Führen Sie php artisan capell:make:theme :theme --local aus oder berichtigen Sie capell.json.',
+        'manifest_remediation' => 'Führen Sie :command aus oder berichtigen Sie capell.json.',
         'manifest_kind' => 'Im Manifest ist als „kind“ nicht theme angegeben.',
         'manifest_kind_remediation' => 'Setzen Sie „kind“ auf „theme“.',
         'manifest_key' => 'Im Manifest steht als themeKey [:found], erwartet wird [:expected].',
