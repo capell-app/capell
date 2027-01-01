@@ -7,7 +7,7 @@ return [
     'work_first_choose_site_queue' => 'Wählen Sie eine Website, um ihre vollständige Aufgabenliste zu öffnen.',
     'work_first_page_total' => '{1} :count Seite|[0,*] :count Seiten',
     'work_first_assigned_total' => '{1} :count Aufgabe|[0,*] :count Aufgaben',
-    'work_first_drafts_total' => '{1} :count unfertiger Entwurf|[0,*] :count unfertige Entwürfe',
+    'work_first_drafts_total' => '{1} :count Entwurf|[0,*] :count Entwürfe',
     'work_first_content_status' => 'Status der Inhalte',
     'work_first_recently_updated' => 'Kürzlich aktualisierte Seiten',
     'work_first_view_all_pages' => 'Alle Seiten ansehen',

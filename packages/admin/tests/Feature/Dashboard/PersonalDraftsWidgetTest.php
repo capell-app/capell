@@ -218,5 +218,8 @@ it('says that a draft waits for review when an extension holds a request for it'
 
     Livewire::test(PersonalDraftsWidget::class)
         ->assertSee(__('capell-admin::dashboard.work_first_reason_waiting_review'))
+        // The count stands over it, so it must not call it unfinished.
+        ->assertSee('1 draft')
+        ->assertDontSee('unfinished draft')
         ->assertDontSee(__('capell-admin::dashboard.work_first_reason_draft'));
 });
