@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { megabytes } from '../../resources/js/components/fit-photo.js'
 import {
     addPhotos,
-    megabytes,
     photoProblem,
     startTextImages,
     takeWords,
@@ -77,9 +77,38 @@ test('a photo that is too big is refused with its size and the limit, and is not
     )
 
     assert.deepEqual(box.said, [
+        'form-processing-started',
+        'form-processing-finished',
         'This photo is 10.6 MB. Your site accepts photos up to 2 MB.',
     ])
     assert.equal(editor.text(), 'Hello')
+    assert.equal(editor.listeners.size, 0)
+})
+
+test('a photo that is too big is made smaller first, and lands where it was put however much is typed meanwhile', async () => {
+    const editor = textBox('Hello')
+    const box = settings()
+    const smaller = photo(1_500_000)
+    const sent = []
+    let fitted
+    const added = addPhotos(
+        editor,
+        [photo(10_600_000)],
+        5,
+        box,
+        async (file) => sent.push(file) && { type: 'image' },
+        () => new Promise((resolve) => (fitted = resolve)),
+    )
+
+    // Saving waits already, and writing goes on.
+    assert.deepEqual(box.said, ['form-processing-started'])
+    editor.write(0, 'Hi! ')
+    fitted([smaller])
+    await added
+
+    assert.deepEqual(sent, [smaller])
+    assert.equal(editor.text(), 'Hi! Hello#')
+    assert.equal(box.said.at(-2), 'form-processing-finished')
 })
 
 test('a photo just over the limit does not read as the same size as the limit', () => {

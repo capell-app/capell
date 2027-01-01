@@ -1,4 +1,5 @@
 @php
+    use Capell\Admin\Support\Media\LibraryUploadRule;
     use Filament\Support\Facades\FilamentAsset;
 
     $siteName = $this->currentSiteName();
@@ -8,7 +9,7 @@
 <div
     x-load
     x-load-src="{{ FilamentAsset::getAlpineComponentSrc('capell-media-drop-upload', 'capell-admin') }}"
-    x-data="capellMediaDropUpload()"
+    x-data="capellMediaDropUpload({ maxBytes: {{ LibraryUploadRule::maximumKilobytes() * 1024 }} })"
     x-on:dragover.window="dragOver($event)"
     x-on:dragleave.window="dragLeave($event)"
     x-on:drop.window="drop($event)"

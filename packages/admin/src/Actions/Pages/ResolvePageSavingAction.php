@@ -66,10 +66,17 @@ final class ResolvePageSavingAction
         }
 
         $isScheduled = $isLive ? $draft?->goes_live_at !== null : $standing === PageStandingEnum::Scheduled;
+        // A change to what waits for its date goes live on that date. One that missed its date waits for somebody to publish it.
+        $keepsItsDate = $isLive ? $draft?->goes_live_at?->isFuture() === true : $isScheduled;
         $savesAtOnce = $isLive && ! $draft instanceof PageDraft;
+        [$main, $other] = match (true) {
+            $savesAtOnce => [SaveButtonEnum::Save, SaveMenuEnum::SaveAsDraft],
+            $keepsItsDate => [SaveButtonEnum::SaveDraft, SaveButtonEnum::Publish],
+            default => [SaveButtonEnum::Publish, SaveMenuEnum::SaveDraft],
+        };
 
-        return new PageSavingData($standing, $savesAtOnce ? SaveButtonEnum::Save : SaveButtonEnum::Publish, array_values(array_filter([
-            $savesAtOnce ? SaveMenuEnum::SaveAsDraft : SaveMenuEnum::SaveDraft,
+        return new PageSavingData($standing, $main, array_values(array_filter([
+            $other,
             // The line has Change and Cancel then.
             $isScheduled ? null : SaveMenuEnum::Schedule,
             $isLive ? SaveMenuEnum::Unpublish : null,

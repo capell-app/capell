@@ -58,7 +58,9 @@ it('says when a page goes live and comes down, and leaves the dates to who may p
 
     $saving = ResolvePageSavingAction::run($page, $this->desk->editor);
 
-    expect(($this->ways)($saving))->toBe([PageStandingEnum::Scheduled, SaveButtonEnum::Publish, [SaveMenuEnum::SaveDraft], true])
+    expect(($this->ways)($saving))->toBe([PageStandingEnum::Scheduled, SaveButtonEnum::SaveDraft, [SaveButtonEnum::Publish], true])
+        ->and($saving->mainLabel())->toBe('Save')
+        ->and($saving->shortcut())->toBe(SaveButtonEnum::SaveDraft)
         ->and($saving->line?->text)->toBe('Goes live 3 January 2027, 09:00. Comes down 31 January 2027, 18:00')
         ->and($saving->line?->canChangeSchedule)->toBeTrue()
         ->and(ResolvePageSavingAction::run($page, $this->desk->author)->line?->canChangeSchedule)->toBeFalse();

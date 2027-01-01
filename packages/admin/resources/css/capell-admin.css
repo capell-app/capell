@@ -317,6 +317,57 @@
     }
 }
 
+/* Pages on a phone: the menu of a row stays at the right edge while the columns scroll under it. It holds the way into
+   the visual editor too, and a tap on the row edits the page. An open menu is moved out of the table, so what is in it
+   has a rule of its own. */
+@media (min-width: 40rem) {
+    .capell-row-action-narrow {
+        display: none;
+    }
+}
+
+@media (max-width: 39.99rem) {
+    .capell-pages-table .capell-row-action-wide {
+        display: none;
+    }
+
+    .capell-pages-table .fi-ta-row > .fi-ta-cell:has(> .fi-ta-actions) {
+        position: sticky;
+        inset-inline-end: 0;
+        z-index: 1;
+        background-color: var(--color-white);
+        box-shadow: -0.5rem 0 0.5rem -0.5rem rgb(0 0 0 / 15%);
+    }
+
+    .dark .capell-pages-table .fi-ta-row > .fi-ta-cell:has(> .fi-ta-actions) {
+        background-color: var(--color-gray-900);
+    }
+
+    .capell-pages-table .fi-ta-row .fi-ta-actions .fi-icon-btn {
+        width: 2.75rem;
+        height: 2.75rem;
+    }
+}
+
+/* What a thumb aims at on a phone is 44 pixels high: the dates of a page, and the versions in History. */
+@media (max-width: 39.99rem) {
+    .capell-page-saving-line .fi-link,
+    .capell-versions-table .fi-ta-actions .fi-link {
+        min-width: 2.75rem;
+        min-height: 2.75rem;
+    }
+
+    .capell-page-saving-line .fi-link > .fi-link-label,
+    .capell-versions-table .fi-ta-actions .fi-link > .fi-link-label {
+        align-self: center;
+    }
+
+    .capell-versions-table .fi-ta-actions {
+        justify-content: flex-start;
+        gap: 1rem;
+    }
+}
+
 /* A file is on its way: these buttons wait for it, and say so when they are pressed. */
 .capell-waits-for-uploads:is([data-capell-uploading] *) {
     cursor: progress;

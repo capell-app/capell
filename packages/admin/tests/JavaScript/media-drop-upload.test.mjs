@@ -2,7 +2,10 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import capellMediaDropUpload from '../../resources/js/components/media-drop-upload.js'
 
-function fixture(t, { openModal = false, uploadFails = false } = {}) {
+function fixture(
+    t,
+    { openModal = false, uploadFails = false, ...settings } = {},
+) {
     const previousDocument = globalThis.document
     globalThis.document = {
         querySelector: (selector) =>
@@ -13,7 +16,7 @@ function fixture(t, { openModal = false, uploadFails = false } = {}) {
     })
 
     const calls = []
-    const component = Object.assign(capellMediaDropUpload(), {
+    const component = Object.assign(capellMediaDropUpload(settings), {
         $wire: {
             uploadMultiple: (name, files, done, failed) => {
                 calls.push({ name, files })
@@ -53,8 +56,7 @@ test('uploads files dropped on the page to the current site', async (t) => {
     const { component, calls } = fixture(t)
     const event = dropEvent()
 
-    component.drop(event)
-    await Promise.resolve()
+    await component.drop(event)
 
     assert.equal(event.prevented, true)
     assert.deepEqual(
@@ -63,10 +65,25 @@ test('uploads files dropped on the page to the current site', async (t) => {
     )
 })
 
-test('says so when dropped files do not arrive, and takes the next drop', (t) => {
+test('sends a large photo after it was made smaller', async (t) => {
+    const smaller = { name: 'beach.jpg', size: 1 }
+    const { component, calls } = fixture(t, {
+        maxBytes: 2000,
+        fit: async (files, limits) =>
+            files[0].name === 'beach.jpg' && limits.maxBytes === 2000
+                ? [smaller]
+                : files,
+    })
+
+    await component.drop(dropEvent())
+
+    assert.deepEqual(calls[0], { name: 'droppedFiles', files: [smaller] })
+})
+
+test('says so when dropped files do not arrive, and takes the next drop', async (t) => {
     const { component, calls } = fixture(t, { uploadFails: true })
 
-    component.drop(dropEvent())
+    await component.drop(dropEvent())
 
     assert.deepEqual(
         calls.map((call) => call.name),

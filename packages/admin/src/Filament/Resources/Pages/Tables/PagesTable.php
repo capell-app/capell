@@ -121,15 +121,25 @@ class PagesTable implements TableConfigurator
             ->filtersFormSchema(static::getFiltersFormSchema(...))
             ->columnManagerColumns(3)
             ->recordClasses(self::recordClasses(...))
+            // On a phone capell-admin.css keeps the menu of each row in sight, and a tap on the row edits the page.
+            ->extraAttributes(['class' => 'capell-pages-table'], merge: true)
             ->recordActions([
                 RestorePageAction::make(),
-                EditAction::make()->url(self::getJourneyRecordUrl(...))->hidden(self::hasDeletedType(...)),
+                EditAction::make()->url(self::getJourneyRecordUrl(...))->hidden(self::hasDeletedType(...))
+                    ->extraAttributes(['class' => 'capell-row-action-wide']),
                 Action::make('visual-editor')
                     ->label(__('capell-admin::button.visual_editor'))
                     ->icon('heroicon-o-window')
                     ->url(self::getVisualEditorUrl(...))
+                    ->extraAttributes(['class' => 'capell-row-action-wide'])
                     ->visible(static fn (PageModel $record): bool => self::getVisualEditorUrl($record) !== null),
                 ActionGroup::make([
+                    Action::make('visual-editor-in-menu')
+                        ->label(__('capell-admin::button.visual_editor'))
+                        ->icon('heroicon-o-window')
+                        ->url(self::getVisualEditorUrl(...))
+                        ->extraAttributes(['class' => 'capell-row-action-narrow'])
+                        ->visible(static fn (PageModel $record): bool => self::getVisualEditorUrl($record) !== null),
                     VisitUrlAction::make(),
                     Action::make('edit-layout')
                         ->label(__('capell-admin::button.edit_layout'))

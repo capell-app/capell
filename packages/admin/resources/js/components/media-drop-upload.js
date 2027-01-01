@@ -1,3 +1,5 @@
+import { fitPhotos } from './fit-photo.js'
+
 /**
  * Capell Admin — drop files on the media page to upload them to the current site.
  *
@@ -16,7 +18,10 @@ export function hasOpenModal(root) {
     return Boolean(root?.querySelector?.('.fi-modal.fi-modal-open'))
 }
 
-export default function capellMediaDropUpload() {
+export default function capellMediaDropUpload({
+    maxBytes = 0,
+    fit = fitPhotos,
+} = {}) {
     return {
         dragging: false,
         uploading: false,
@@ -50,7 +55,7 @@ export default function capellMediaDropUpload() {
             }
         },
 
-        drop(event) {
+        async drop(event) {
             this.dragging = false
 
             if (!this.handles(event)) {
@@ -66,9 +71,13 @@ export default function capellMediaDropUpload() {
             }
 
             this.uploading = true
+
+            // The browser empties the list of a drop as soon as this waits, so it is copied before.
+            const fitted = await fit(Array.from(files), { maxBytes })
+
             this.$wire.uploadMultiple(
                 'droppedFiles',
-                files,
+                fitted,
                 () =>
                     this.$wire
                         .uploadDroppedFiles()
