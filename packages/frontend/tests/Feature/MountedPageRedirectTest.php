@@ -244,3 +244,28 @@ it('refuses unsafe stored redirect targets on an anonymous request', function (s
     expect($response->headers->get('Location'))->toBeNull()
         ->and($redirect->refresh()->hit_count)->toBe(0);
 })->with(['/\\evil.example', 'https://site@evil.example'])->with([false, true])->with([false, true]);
+
+it('lets no browser keep the redirect of a moved page, so moving it back does not send visitors in circles', function (bool $siteUrls): void {
+    config([
+        'capell-frontend.html_cache' => false,
+        'capell-frontend.write_html_cache' => false,
+        'capell-frontend.use_site_domain_for_urls' => $siteUrls,
+        'capell-redirects.auto_redirects.enabled' => true,
+        'capell-redirects.auto_redirects.status_code' => 301,
+    ]);
+    app()->instance(RedirectResolver::class, resolve(PageUrlRedirectResolver::class));
+    [$site, $english, $french, $englishDomain] = mountedRedirectSite();
+    $parentA = mountedRedirectPage($site, [$english, $french], 'parent-a', 'English parent A', 'Parent français A');
+    $parentB = mountedRedirectPage($site, [$english, $french], 'parent-b', 'English parent B', 'Parent français B');
+    $child = mountedRedirectPage($site, [$english, $french], 'child', 'English child marker', 'Marqueur enfant français', $parentA);
+
+    $child->update(['parent_id' => $parentB->id]);
+
+    $moved = $this->get($englishDomain->full_url . '/parent-a/child')->assertStatus(301);
+
+    expect($moved->headers->get('Cache-Control'))->toContain('no-cache')->toContain('private');
+
+    $child->update(['parent_id' => $parentA->id]);
+
+    $this->get($englishDomain->full_url . '/parent-a/child')->assertOk();
+})->with(['site addresses' => true, 'plain addresses' => false]);

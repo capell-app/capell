@@ -430,12 +430,15 @@ final class ResolvePublicPageRequestAction
             return null;
         }
 
-        if (! $redirectDecision->useSiteDomain) {
-            return redirect($redirectDecision->targetUrl, $redirectDecision->statusCode);
-        }
-
         // Site URL rewriting would duplicate a resolved mount or replace an external origin.
-        return new RedirectResponse($this->onRequestedDomain($site, $language, $redirectDecision->targetUrl), $redirectDecision->statusCode);
+        $response = $redirectDecision->useSiteDomain
+            ? new RedirectResponse($this->onRequestedDomain($site, $language, $redirectDecision->targetUrl), $redirectDecision->statusCode)
+            : redirect($redirectDecision->targetUrl, $redirectDecision->statusCode);
+
+        // A page can go back to an address it had. A browser that kept the move would then go in circles.
+        $response->headers->set('Cache-Control', 'private, no-cache');
+
+        return $response;
     }
 
     private function onRequestedDomain(Site $site, Language $language, string $url): string
