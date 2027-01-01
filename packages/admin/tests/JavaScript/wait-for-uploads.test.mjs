@@ -142,6 +142,8 @@ function pageEditor({
             pondHeard.processfilestart?.()
             this.chosen = name
         },
+        /** A file is chosen that the box never begins to send. */
+        pick: () => heard.change({ target: file }),
         start() {
             sent.status = 3
             heard['form-processing-started']({ target: form })
@@ -245,6 +247,22 @@ function pageEditor({
             sent.status = 5
             box.state = state
         },
+        /** The box refuses the file itself, and has told the person why. */
+        refuse() {
+            sent.status = 8
+            pondHeard.error({ main: 'Too large', isSaid: true })
+        },
+        /** A photo is made smaller before it is sent. */
+        fit() {
+            let finish
+            const until = new Promise((resolve) => (finish = resolve))
+            heard['capell-photo-fitting']({ target: form, detail: { until } })
+
+            return async () => {
+                finish()
+                await until
+            }
+        },
         fail() {
             sent.status = 6
             pondHeard.error()
@@ -304,6 +322,40 @@ test('a photo that does not arrive is mentioned, and the one that was there stay
     page.start()
     page.arrive()
     assert.deepEqual(page.box.state, { two: 'new.jpg' })
+})
+
+test('Publish waits while a photo is made smaller', async () => {
+    const page = pageEditor()
+    const finish = page.fit()
+
+    assert.equal(page.press(), false)
+    await finish()
+    assert.equal(page.press(), true)
+})
+
+test('a picture that was refused for its size is not mentioned twice, and the one that was there stays', () => {
+    const page = pageEditor({ stored: { one: 'old.jpg' } })
+    page.choose('new.gif')
+    page.box.state = {}
+    page.refuse()
+
+    assert.deepEqual(page.said, [])
+    assert.deepEqual({ ...page.box.state }, { one: 'old.jpg' })
+    assert.equal(page.press(), true)
+})
+
+test('two pictures refused one after the other leave Publish free, for nothing takes the stored one out', () => {
+    const page = pageEditor({ stored: { one: 'old.jpg' }, isSlow: true })
+
+    for (let time = 0; time < 2; time++) {
+        page.pick()
+        page.refuse()
+        assert.equal(page.press(), false)
+        page.wait(20)
+        assert.equal(page.press(), true)
+    }
+
+    assert.deepEqual({ ...page.box.state }, { one: 'old.jpg' })
 })
 
 test('a form that was closed during an upload holds nothing back', () => {

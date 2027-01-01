@@ -3,6 +3,11 @@
     use Filament\Support\Icons\Heroicon;
 @endphp
 
+{{-- Said by fit-uploads.js. --}}
+<template
+    data-capell-picture-too-large="{{ __('capell-admin::media.picture_too_large') }}"
+></template>
+
 {{-- Shown by keep-words-when-signed-out.js. --}}
 <div
     class="capell-signed-out-notice"

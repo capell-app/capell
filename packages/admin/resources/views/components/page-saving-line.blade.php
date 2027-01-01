@@ -3,7 +3,7 @@
     actions `discardPageDraft`, `schedulePage` and `cancelPageSchedule`.
 --}}
 <div
-    class="mb-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm dark:border-white/10 dark:bg-gray-900"
+    class="capell-page-saving-line mb-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm dark:border-white/10 dark:bg-gray-900"
     role="status"
     data-page-saving-line
 >
