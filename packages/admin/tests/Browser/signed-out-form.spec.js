@@ -81,6 +81,11 @@ for (const [name, { open, within = (page) => page }] of Object.entries(forms))
         const field = () => within(page).getByLabel('Name').first()
         const save = () =>
             within(page).getByRole('button', { name: /^Save/ }).first().click()
+        const saved = () =>
+            page
+                .locator('.fi-no-notification')
+                .filter({ hasText: 'Saved' })
+                .first()
         const before = await field().inputValue()
         const typed = `${before} typed`
         await field().fill(typed)
@@ -97,6 +102,14 @@ for (const [name, { open, within = (page) => page }] of Object.entries(forms))
             message.getByRole('link', { name: 'Sign in in a new tab' }).click(),
         ])
         await signInTab.waitForLoadState('networkidle')
+        // The form keeps its words by itself. Doing so during the sign-in must not end that sign-in again.
+        signInTab.on('request', (request) => {
+            if (request.postData()?.includes('"method":"authenticate"'))
+                page.evaluate(() => {
+                    const form = document.querySelector('[data-typed-work]')
+                    if (form) window.Alpine.$data(form).keep()
+                })
+        })
         await signIn(signInTab)
         await signInTab.close()
         await page.bringToFront()
@@ -105,6 +118,9 @@ for (const [name, { open, within = (page) => page }] of Object.entries(forms))
         await expect(message).toContainText('You are signed in again')
         await expect(field()).toHaveValue(typed)
         await save()
+        // The message also goes when the form keeps its words by itself, so wait until the save is done: the
+        // browser rightly asks when a page is left before that.
+        await expect(saved()).toBeVisible()
         await expect(message).toBeHidden()
 
         await open(page)
@@ -113,4 +129,5 @@ for (const [name, { open, within = (page) => page }] of Object.entries(forms))
 
         await field().fill(before)
         await save()
+        await expect(saved()).toBeVisible()
     })

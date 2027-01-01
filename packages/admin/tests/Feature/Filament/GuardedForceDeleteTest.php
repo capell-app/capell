@@ -89,7 +89,7 @@ it('can permanently delete an unused layout', function (bool $bulk): void {
     expect(Layout::withTrashed()->find($layout->id))->toBeNull();
 })->with(['single' => false, 'bulk' => true]);
 
-it('blocks the entire bulk selection when an individual record is not authorised', function (): void {
+it('keeps a layout the person may not delete for good, and says so, when several are selected', function (): void {
     $layouts = Layout::factory()->count(2)->create();
     $layouts->each->delete();
 
@@ -105,7 +105,7 @@ it('blocks the entire bulk selection when an individual record is not authorised
         ->filterTable('trashed', true)
         ->selectTableRecords($layouts)
         ->callAction(TestAction::make(ForceDeleteBulkAction::class)->table()->bulk())
-        ->assertForbidden();
+        ->assertNotified();
 
-    expect(Layout::withTrashed()->whereKey($layouts->modelKeys())->count())->toBe(2);
+    expect(Layout::withTrashed()->whereKey($layouts->modelKeys())->pluck('id')->all())->toBe([$layouts->last()->id]);
 });

@@ -12,6 +12,7 @@ use Capell\Core\Actions\ContentLocks\AcquireContentLockAction;
 use Capell\Core\Actions\ContentLocks\FindConflictingContentLockAction;
 use Capell\Core\Actions\ContentLocks\ForceContentLockAction;
 use Capell\Core\Models\ContentLock;
+use Capell\Core\Support\PageTree\PageTreeLock;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
@@ -57,9 +58,13 @@ final class ResolvePageEditorLockAction
     {
         $inspection = $this->inspect($request);
 
-        return $inspection->isBlocked()
-            ? $inspection
-            : $this->open($request);
+        if ($inspection->isBlocked()) {
+            return $inspection;
+        }
+
+        PageTreeLock::waitUntilFree((new ContentLock)->getConnection());
+
+        return $this->open($request);
     }
 
     private function takeOver(PageEditorLockRequestData $request): PageEditorLockResultData

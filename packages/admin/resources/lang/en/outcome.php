@@ -63,7 +63,7 @@ return [
         'denied' => 'You do not have the right to do this. Ask an administrator.',
         'gone' => 'It is no longer there. Someone else may have deleted it. Reload the list.',
         'in_use' => 'Something else still uses it. Remove it there first, then try again.',
-        'busy' => 'Someone else was changing the same thing at that moment. Wait a few seconds, then try again.',
+        'busy' => 'Something else was changing this at the same moment. Wait a few seconds, then try again.',
         'unexplained' => 'A rule of this site or of an extension stopped it and gave no reason. Ask the person who looks after your site.',
     ],
 ];

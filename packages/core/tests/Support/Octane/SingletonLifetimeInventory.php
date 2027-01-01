@@ -29,6 +29,7 @@ use Capell\Admin\Support\InstalledPanelRuntime;
 use Capell\Admin\Support\Livewire\ContainWidgetRenderFailure;
 use Capell\Admin\Support\Livewire\SayWhyItFailed;
 use Capell\Admin\Support\Livewire\StoppedSave;
+use Capell\Admin\Support\Livewire\WaitBeforeChanging;
 use Capell\Admin\Support\LivewireRouteComponentClass;
 use Capell\Admin\Support\MarketingStudio\MarketingStudioActionRegistry;
 use Capell\Admin\Support\Notifications\AdminNotificationGroupRegistry;
@@ -96,6 +97,7 @@ use Capell\Core\Support\Packages\InstalledRuntimeLifecycle;
 use Capell\Core\Support\Packages\PackageSurfaceRegistrar;
 use Capell\Core\Support\PageTree\PageTreeLock;
 use Capell\Core\Support\Permissions\AccessReadMemo;
+use Capell\Core\Support\Permissions\AskedTogether;
 use Capell\Core\Support\Presentation\PresentationPresetRegistry;
 use Capell\Core\Support\Privacy\PrivacySubjectRegistry;
 use Capell\Core\Support\PublicRead\PublicListingRegistry;
@@ -326,6 +328,7 @@ final class SingletonLifetimeInventory
         return [
             SiteOwnedHosts::class => 'Site-domain answers live in a WeakMap keyed by the request object and are dropped by the tagged per-operation reset, which also runs before every queued job because a worker keeps one request object for all of them.',
             StoppedSave::class => 'The component whose save the database stopped is held only while handle() runs and cleared in finally before every return, retry and throw, so nothing outlives a form update or crosses requests.',
+            WaitBeforeChanging::class => 'A count of the form updates that are running, raised before one starts and lowered in finally. It names no request, person or record.',
             SayWhyItFailed::class => 'The method a component runs is held in a WeakMap keyed by that component and dropped when the call ends. How deep each connection was and whether something was committed start empty with every call, so nothing answers for another request.',
             SelectionOutcome::class => 'What became of each record of a selection, in a WeakMap keyed by the action object of the request, so an entry goes with that action.',
             VideoPosterObserver::class => 'A flag raised only around one delete inside purge() and lowered in finally. It names no request, person or record.',
@@ -336,6 +339,7 @@ final class SingletonLifetimeInventory
             SignalDispatchGuard::class => 'Weak application and fibre keys isolate in-flight reporting; finally releases completed dispatches without retaining request containers.',
             HasModelRelations::class => 'This trait provides a deliberate boot registry shared by every operation.',
             ActivityMaintenanceLock::class => 'The still-held check is set only while run() holds the lock and cleared before it returns or throws, so nothing outlives a rollup or prune or crosses requests.',
+            AskedTogether::class => 'The rows of a list and what was asked about them, in a WeakMap keyed by the records that list read, so an entry goes with its records. Each question names the person, the site and the right, so nothing answers for another person or request.',
             PageTreeLock::class => 'Connections whose change to the page tree is in progress, held weakly by the connection object. An entry is set only while run() holds the row lock and removed in finally, so nothing outlives a change or crosses requests.',
             PublicRenderDataScope::class => 'Render-local data set only inside during(), which restores the previous value in finally, so nothing outlives a public render or crosses requests.',
             StaticPageArtifactStore::class => 'Ownership lock files this process holds, set only while their flock is held and removed in finally, so a nested write re-enters its own lock and nothing outlives the write.',

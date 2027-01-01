@@ -293,6 +293,7 @@ use Capell\Admin\Support\Livewire\SayWhyItFailed;
 use Capell\Admin\Support\Livewire\ShortCircuitingPersistentMiddleware;
 use Capell\Admin\Support\Livewire\ShowUnplacedMessages;
 use Capell\Admin\Support\Livewire\StoppedSave;
+use Capell\Admin\Support\Livewire\WaitBeforeChanging;
 use Capell\Admin\Support\Locale\SiteOwnLocale;
 use Capell\Admin\Support\Makers\AdminBladeComponentMaker;
 use Capell\Admin\Support\Makers\AdminConfiguratorMaker;
@@ -990,6 +991,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         on('update', TypedText::arriving(...));
         on('flush-state', ContainWidgetRenderFailure::flush(...));
         on('flush-state', SayWhyItFailed::flush(...));
+        Event::listen(TransactionBeginning::class, WaitBeforeChanging::transactionBegan(...));
         Event::listen(TransactionBeginning::class, SayWhyItFailed::transactionBegan(...));
         on('exception', static function (mixed $component, Throwable $throwable, callable $stopPropagation): void {
             StoppedSave::note($component, $throwable);
