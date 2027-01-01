@@ -170,6 +170,7 @@ return [
     'layout_cloned_for_page' => 'Layout für diese Seite geklont.',
     'layout_does_not_match_page_site' => 'Dieses Layout kann der Website dieser Seite nicht zugewiesen werden.',
     'layout_no_longer_assigned_to_page' => 'Diese Seite verwendet dieses Layout nicht mehr.',
+    'layout_used_by_other_sites' => 'Auch andere Websites verwenden das. Bitten Sie einen Administrator.',
     'layout_used_by_pages_body' => '{1} Ihre Änderungen hier wirken sich auf diese Seite aus.|[2,*] Ihre Änderungen hier wirken sich auf jede Seite mit diesem Layout aus.',
     'layout_used_by_pages_heading' => '{1} Dieses Layout wird von 1 Seite verwendet.|[2,*] Dieses Layout wird von :count Seiten verwendet.',
     'layout_shared_with_other_pages_body' => '{1} Änderungen hier wirken sich auch auf diese andere Seite aus. Um nur diese Seite zu ändern, klonen Sie zuerst das Layout.|[2,*] Änderungen hier wirken sich auf alle anderen Seiten mit diesem Layout aus. Klonen Sie es, wenn diese Seite eine eigene Fassung braucht.',

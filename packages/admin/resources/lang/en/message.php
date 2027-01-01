@@ -171,6 +171,7 @@ return [
     'layout_cloned_for_page' => 'Layout cloned for this page.',
     'layout_does_not_match_page_site' => 'This layout cannot be assigned to that page site.',
     'layout_no_longer_assigned_to_page' => 'This page no longer uses that layout.',
+    'layout_used_by_other_sites' => 'Other sites use this too. Ask an administrator.',
     'layout_used_by_pages_body' => '{1} Changes you make here will affect this page.|[2,*] Changes you make here will affect every page using this layout.',
     'layout_used_by_pages_heading' => '{1} This layout is used by 1 page.|[2,*] This layout is used by :count pages.',
     'layout_shared_with_other_pages_body' => '{1} Changes here also affect that page. To change only this page, clone the layout first.|[2,*] Changes here affect every other page using this layout. Clone it if this page needs its own version.',

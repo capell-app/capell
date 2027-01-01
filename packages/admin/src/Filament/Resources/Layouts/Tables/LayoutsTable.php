@@ -20,6 +20,7 @@ use Capell\Admin\Filament\Components\Tables\Columns\NameColumn;
 use Capell\Admin\Filament\Components\Tables\Columns\SiteColumn;
 use Capell\Admin\Filament\Components\Tables\Columns\StatusIconColumn;
 use Capell\Admin\Filament\Contracts\TableConfigurator;
+use Capell\Admin\Filament\Resources\Layouts\LayoutResource;
 use Capell\Admin\Filament\Resources\Layouts\Pages\ListLayouts;
 use Capell\Admin\Filament\Resources\Pages\Tables\PagesTable;
 use Capell\Admin\Filament\Resources\Sites\SiteResource;
@@ -32,6 +33,7 @@ use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\Layout;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Theme;
+use Capell\Core\Support\Permissions\AskedTogether;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Capell\Core\Support\TableName;
 use Filament\Actions\Action;
@@ -47,6 +49,7 @@ use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
+use Illuminate\Auth\Access\Response;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Database\Query\Expression as ExpressionContract;
 use Illuminate\Contracts\View\Factory;
@@ -80,10 +83,11 @@ class LayoutsTable implements TableConfigurator
                 RestoreBulkAction::make()
                     ->successNotification(RestoredPhotosMessage::addTo(...))
                     ->failureNotification(RestoredPhotosMessage::addTo(...))
-                    ->authorizeIndividualRecords('restore'),
-                ForceDeleteBulkAction::make(),
+                    ->authorizeIndividualRecords(static fn (Layout $record): Response => LayoutResource::getAuthorizationResponse('restore', $record)),
+                ForceDeleteBulkAction::make()
+                    ->authorizeIndividualRecords(static fn (Layout $record): Response => LayoutResource::getAuthorizationResponse('forceDelete', $record)),
                 DeleteBulkAction::make()
-                    ->authorizeIndividualRecords('delete')
+                    ->authorizeIndividualRecords(static fn (Layout $record): Response => LayoutResource::getAuthorizationResponse('delete', $record))
                     ->modalContent(fn (EloquentCollection|Collection|LazyCollection $records): Factory|\Illuminate\Contracts\View\View => view('capell-admin::components.record-deletion-impact', [
                         'impact' => resolve(BuildLayoutDeletionImpactAction::class)->handleMany($records),
                     ]))
@@ -158,7 +162,10 @@ class LayoutsTable implements TableConfigurator
             ->select([
                 TableName::resolve('layouts') . '.*',
                 self::getUsesCountSelect($query, 'pages_count'),
-            ]);
+            ])
+            ->afterQuery(static function (mixed $layouts): void {
+                AskedTogether::rows(is_iterable($layouts) ? $layouts : []);
+            });
     }
 
     /** @return array<int, mixed> */

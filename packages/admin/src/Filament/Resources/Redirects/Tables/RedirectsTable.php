@@ -97,7 +97,8 @@ class RedirectsTable implements TableConfigurator
                     ->authorizeIndividualRecords('delete'),
                 RestoreBulkAction::make()
                     ->authorizeIndividualRecords('restore'),
-                ForceDeleteBulkAction::make(),
+                ForceDeleteBulkAction::make()
+                    ->authorizeIndividualRecords('forceDelete'),
             ])
             ->emptyStateHeading(__('capell-admin::generic.no_redirects'));
     }
