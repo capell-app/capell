@@ -256,7 +256,7 @@ it('keeps the refused words when the other tab goes on writing and saves again',
 
     // The reloaded editor offers them, and they go back in the form as they were.
     Livewire::test(PageScratchDraftPanel::class, ['pageId' => $page->id, 'currentContext' => 'page-editor'])
-        ->assertSee('You have unsaved changes from');
+        ->assertSee('You have unsaved work from');
     openTab($page)
         ->call('restoreEditorScratchDraft', $page->id, $kept->payload, $kept->id, $kept->revision, $kept->content_hash)
         ->assertSchemaStateSet(['name' => 'Refused words']);
@@ -293,7 +293,7 @@ it('leaves what the other tab has not published yet alone when this tab is refus
     // A tab opened again shows the page and offers the words.
     openTab($page)->assertSchemaStateSet(['name' => 'Newer words']);
     Livewire::test(PageScratchDraftPanel::class, ['pageId' => $page->id, 'currentContext' => 'page-editor'])
-        ->assertSee('You have unsaved changes from');
+        ->assertSee('You have unsaved work from');
 
     $newer->call('save')->assertHasNoFormErrors();
     expect(KeptPageForms::sole()['name'])->toBe('Refused, typed on')

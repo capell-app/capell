@@ -10,6 +10,7 @@ enum PageEditorScratchDraftStatus: string
     case Discarded = 'discarded';
     case Locked = 'locked';
     case Saved = 'saved';
+    case TooLarge = 'too_large';
     case Unauthenticated = 'unauthenticated';
     case Unauthorized = 'unauthorized';
 }

@@ -9,9 +9,19 @@ const source = await readFile(
     'utf8',
 )
 
-const personOfPage = await readFile(
-    new URL('../../resources/js/filament/person-of-page.js', import.meta.url),
-    'utf8',
+// What the component imports from the folder beside its own, by the address the browser asks for.
+const imported = Object.fromEntries(
+    await Promise.all(
+        [...source.matchAll(/from '\.\.(\/filament\/[\w-]+\.js)'/g)].map(
+            async ([, path]) => [
+                path,
+                await readFile(
+                    new URL(`../../resources/js${path}`, import.meta.url),
+                    'utf8',
+                ),
+            ],
+        ),
+    ),
 )
 
 // localhost is a secure context, which the component needs for Web Locks and
@@ -83,12 +93,11 @@ async function open(page, heartbeatAnswer) {
             })
         }
 
-        // The component imports it from the folder beside its own.
-        if (url.pathname === '/filament/person-of-page.js') {
+        if (imported[url.pathname] !== undefined) {
             return route.fulfill({
                 status: 200,
                 contentType: 'text/javascript',
-                body: personOfPage,
+                body: imported[url.pathname],
             })
         }
 

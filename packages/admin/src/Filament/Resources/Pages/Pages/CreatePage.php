@@ -29,6 +29,10 @@ use Capell\Admin\Support\Pages\NewPageReview;
 use Capell\Admin\Support\Pages\PageCreationRecovery;
 use Capell\Admin\Support\Pages\PagePublishSentinel;
 use Capell\Admin\Support\Pages\PageTypeAccess;
+use Capell\Admin\Support\Publishing\SavingMoment;
+use Capell\Admin\Support\Publishing\ScheduleTime;
+use Capell\Admin\Support\TypedWork\SecretFields;
+use Capell\Core\Actions\EditorScratchDrafts\SaveEditorScratchDraftAction;
 use Capell\Core\Actions\GetEditPageResourceUrlAction;
 use Capell\Core\Contracts\Pageable;
 use Capell\Core\Models\EditorScratchDraft;
@@ -36,6 +40,7 @@ use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Permissions\SiteAccess;
+use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Notifications\Notification;
@@ -78,6 +83,14 @@ class CreatePage extends CreateRecord implements HasPageResource
 
     #[Locked]
     public bool $creationRecoveryConflict = false;
+
+    /** The time at which this form was last kept for this person alone. */
+    #[Locked]
+    public ?string $creationKeptAt = null;
+
+    /** Why this form was not kept, as a sentence. */
+    #[Locked]
+    public ?string $creationNotKept = null;
 
     /** A host's panel need not ask before somebody leaves with unsaved words; the page editor always does. */
     protected ?bool $hasUnsavedDataChangesAlert = true;
@@ -162,8 +175,16 @@ class CreatePage extends CreateRecord implements HasPageResource
             $this->creationRecoverySite = $site;
         }
 
-        $data = $this->withKeptUploads($this->withKeptImages($this->data));
-        $revision = resolve(PageCreationRecovery::class)->save(
+        $data = $this->withKeptUploads($this->withKeptImages(SecretFields::leftOut($this->data, $this->getSchema('form'))));
+        $recovery = $this->creationRecoveries();
+
+        if (SaveEditorScratchDraftAction::isTooLarge($data)) {
+            $this->creationNotKept = (string) __('capell-admin::page_saving.not_kept_too_large');
+
+            return;
+        }
+
+        $revision = $recovery->save(
             $this->recoveryUser(),
             $site,
             app()->getLocale(),
@@ -173,7 +194,7 @@ class CreatePage extends CreateRecord implements HasPageResource
         );
         if ($revision === null) {
             $newContext = 'page-create:' . Str::uuid();
-            $revision = resolve(PageCreationRecovery::class)->save(
+            $revision = $recovery->save(
                 $this->recoveryUser(),
                 $site,
                 app()->getLocale(),
@@ -192,7 +213,10 @@ class CreatePage extends CreateRecord implements HasPageResource
 
         if ($revision !== null) {
             $this->creationRecoveryRevision = $revision;
+            $this->creationKeptAt = SavingMoment::brief(CarbonImmutable::now(), $this->creationZone());
         }
+
+        $this->creationNotKept = $revision === null ? (string) __('capell-admin::page_saving.not_kept') : null;
 
         unset($this->creationRecovery);
     }
@@ -202,7 +226,7 @@ class CreatePage extends CreateRecord implements HasPageResource
     {
         $site = $this->recoverySiteId();
 
-        return $site === null ? null : resolve(PageCreationRecovery::class)->find($this->recoveryUser(), $site, app()->getLocale(), $this->creationRecoveryContext);
+        return $site === null ? null : $this->creationRecoveries()->find($this->recoveryUser(), $site, app()->getLocale(), $this->creationRecoveryContext);
     }
 
     public function restoreCreationRecovery(int $id, ?string $revision, string $hash): void
@@ -221,13 +245,35 @@ class CreatePage extends CreateRecord implements HasPageResource
             $this->creationRecoveryConflict = false;
         }
 
-        $this->restoreRecoveredFormState($this->withUploadsBack($draft->payload, $this->data));
+        $site = $draft->site_id;
+        $this->useDraftImages($draft->payload['_capell_draft_images'] ?? null);
+
+        if (! $this->restoreRecoveredFormState($this->withUploadsBack($draft->payload, $this->data))) {
+            return;
+        }
+
+        // From here on it is what is typed in this tab, so it is not offered again and goes when the page is saved.
+        if ($draft->context !== $this->creationRecoveryContext) {
+            $this->creationRecoveries()->discardSession($this->recoveryUser(), $site, app()->getLocale(), $this->creationRecoveryContext, $this->creationRecoveryRevision);
+            $this->creationRecoveryContext = $draft->context;
+            $this->creationRecoveryRevision = $draft->revision;
+            $this->creationRecoverySite = $site;
+            $this->creationRecoveryConflict = false;
+        }
+
+        unset($this->creationRecovery);
+    }
+
+    /** The time zone of the site the page is for. */
+    public function creationZone(): string
+    {
+        return ScheduleTime::zoneFor(new Page(['site_id' => $this->recoverySiteId()]));
     }
 
     public function discardCreationRecovery(int $id, ?string $revision, string $hash): void
     {
         $site = $this->recoverySiteId();
-        $discarded = $site !== null && resolve(PageCreationRecovery::class)->discard($this->recoveryUser(), $site, app()->getLocale(), $id, $revision === '' ? null : $revision, $hash);
+        $discarded = $site !== null && $this->creationRecoveries()->discard($this->recoveryUser(), $site, app()->getLocale(), $id, $revision === '' ? null : $revision, $hash);
         unset($this->creationRecovery);
         if (! $discarded) {
             Notification::make('creation-recovery-changed')->warning()->title(__('capell-admin::scratch_drafts.recovery_changed'))->send();
@@ -510,8 +556,9 @@ class CreatePage extends CreateRecord implements HasPageResource
             notifyCache: true,
         ));
         if ($this->creationRecoverySite !== null) {
-            resolve(PageCreationRecovery::class)->discardSession($this->recoveryUser(), $this->creationRecoverySite, app()->getLocale(), $this->creationRecoveryContext, $this->creationRecoveryRevision);
+            $this->creationRecoveries()->discardSession($this->recoveryUser(), $this->creationRecoverySite, app()->getLocale(), $this->creationRecoveryContext, $this->creationRecoveryRevision);
             $this->creationRecoveryRevision = null;
+            $this->creationKeptAt = null;
         }
     }
 
@@ -523,6 +570,12 @@ class CreatePage extends CreateRecord implements HasPageResource
     private function authoringData(): array
     {
         return TranslationsRepeater::withoutUnwritten($this->getSchema('form'), is_array($this->data) ? $this->data : []);
+    }
+
+    /** A new article is not offered where somebody makes a page. */
+    private function creationRecoveries(): PageCreationRecovery
+    {
+        return resolve(PageCreationRecovery::class)->of(static::getResource()::getModel());
     }
 
     private function recoverySiteId(): ?int

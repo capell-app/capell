@@ -17,6 +17,7 @@ use Capell\Admin\Exceptions\PanelTopologyRefreshRequiredException;
 use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Filament\Actions\CreateAction;
 use Capell\Admin\Filament\AvatarProviders\InlineSvgAvatarProvider;
+use Capell\Admin\Filament\Concerns\KeepsTypedWork;
 use Capell\Admin\Filament\GlobalSearch\CapellGlobalSearchProvider;
 use Capell\Admin\Filament\Pages\AbstractPackageSettingsPage;
 use Capell\Admin\Filament\Pages\Auth\AcceptInvitation;
@@ -77,6 +78,7 @@ use Filament\Pages\Enums\SubNavigationPosition;
 use Filament\Pages\Page as FilamentPage;
 use Filament\Pages\SettingsPage as FilamentSettingsPage;
 use Filament\Panel;
+use Filament\Resources\Events\RecordSaved;
 use Filament\Resources\Pages\ListRecords;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
@@ -91,11 +93,14 @@ use Filament\Widgets\Widget;
 use Filament\Widgets\WidgetConfiguration;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Database\Eloquent\Builder as BuilderContract;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Filesystem\Filesystem;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\View\View;
 use LaraZeus\SpatieTranslatable\SpatieTranslatablePlugin;
+use Livewire\Component;
 use Livewire\Livewire;
 use LogicException;
 use Override;
@@ -344,6 +349,7 @@ class CapellAdminPlugin implements Plugin
         );
 
         $this->autosavePageEditor($panel);
+        $this->keepTypedWork($panel);
         $this->loadFormScript($panel);
 
         $panel->renderHook(
@@ -665,6 +671,7 @@ class CapellAdminPlugin implements Plugin
                 hook: fn (): mixed => CapellScreen::isCurrent() ? EditRecordAfterHeading::render() : null,
             );
         $this->autosavePageEditor($panel);
+        $this->keepTypedWork($panel);
         $this->loadFormScript($panel);
     }
 
@@ -705,6 +712,36 @@ class CapellAdminPlugin implements Plugin
         );
     }
 
+    /** On every screen with {@see KeepsTypedWork}: the line that says when the words were kept, and the question to who comes back. */
+    private function keepTypedWork(Panel $panel): void
+    {
+        $hooks = [
+            PanelsRenderHook::PAGE_HEADER_HEADING_AFTER => 'capell-admin::filament.pages.typed-work',
+            PanelsRenderHook::PAGE_HEADER_WIDGETS_BEFORE => 'capell-admin::filament.pages.typed-work-left',
+        ];
+
+        foreach ($hooks as $name => $view) {
+            $panel->renderHook(
+                name: $name,
+                hook: function () use ($view): ?View {
+                    $screen = Livewire::current();
+
+                    return $screen instanceof Component && method_exists($screen, 'typedWorkNotice')
+                        ? view($view, ['notice' => $screen->typedWorkNotice()])
+                        : null;
+                },
+            );
+        }
+
+        Event::listen(RecordSaved::class, static function (mixed ...$event): void {
+            $screen = $event['page'] ?? $event[2] ?? null;
+
+            if (is_object($screen) && method_exists($screen, 'forgetTypedWork')) {
+                $screen->forgetTypedWork();
+            }
+        });
+    }
+
     /** The page editor's badge beside the name, and the timer that autosaves a few seconds after typing stops. */
     private function autosavePageEditor(Panel $panel): void
     {
@@ -718,6 +755,25 @@ class CapellAdminPlugin implements Plugin
                         'standing' => $editor->standing(),
                         'preview' => $editor->previewBadge(),
                         'hasPreview' => $editor->hasPreview(),
+                        'kept' => $editor->keptWork(),
+                        'problem' => $editor->workNotKept(),
+                    ])
+                    : null;
+            },
+            scopes: EditPage::class,
+        );
+
+        $panel->renderHook(
+            name: PanelsRenderHook::PAGE_HEADER_WIDGETS_BEFORE,
+            hook: function (): ?View {
+                $editor = Livewire::current();
+                $record = $editor instanceof EditPage ? $editor->getRecord() : null;
+
+                return $record instanceof Model
+                    ? view('capell-admin::filament.pages.page-unsaved-work', [
+                        'pageId' => (int) $record->getKey(),
+                        'recordClass' => $record::class,
+                        'currentContext' => $editor->scratchDraftContext,
                     ])
                     : null;
             },
