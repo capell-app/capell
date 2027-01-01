@@ -68,6 +68,10 @@
     @endif
 
     @if ($facts !== [])
-        <p class="text-xs text-gray-500 dark:text-gray-400">{{ implode(' · ', $facts) }}</p>
+        <p
+            class="text-xs text-gray-500 dark:text-gray-400"
+            {{-- A file name can be longer than a phone is wide. --}}
+            style="overflow-wrap: anywhere"
+        >{{ implode(' · ', $facts) }}</p>
     @endif
 </div>

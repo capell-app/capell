@@ -69,6 +69,12 @@ function offeredPictures(string $search = ''): array
     return array_values(array_filter($search === '' ? $field->getOptions() : $field->getSearchResults($search), is_string(...)));
 }
 
+/** @return list<string> */
+function namesOffered(string $search = ''): array
+{
+    return array_map(static fn (string $entry): string => trim(html_entity_decode(strip_tags($entry))), offeredPictures($search));
+}
+
 it('puts a picture of Media on a page without a copy, and keeps it when the page is saved again', function (): void {
     $files = Media::query()->count();
 
@@ -86,10 +92,10 @@ it('offers the pictures of the page’s own site only, and finds them by name', 
     config()->set('filesystems.disks.closed', ['driver' => 'local', 'root' => storage_path('app/closed')]);
     keepInMedia($this->site, 'Private')->forceFill(['disk' => 'closed'])->saveQuietly();
 
-    expect(offeredPictures())->toEqualCanonicalizing(['Harbour', 'Market'])
-        ->and(offeredPictures('ark'))->toBe(['Market'])
-        ->and(offeredPictures('Theirs'))->toBe([])
-        ->and(offeredPictures('%'))->toBe([]);
+    expect(namesOffered())->toEqualCanonicalizing(['Harbour', 'Market'])
+        ->and(namesOffered('ark'))->toBe(['Market'])
+        ->and(namesOffered('Theirs'))->toBe([])
+        ->and(namesOffered('%'))->toBe([]);
 });
 
 it('refuses the number of another site’s picture, also when the field is not shown', function (): void {
@@ -202,4 +208,14 @@ it('names the picture of Media in the history, never one of a package with the s
     }
 
     expect(resolve(ChangedValue::class)->text('meta.image_media_id', $this->picture->id))->toBe('Harbour');
+});
+
+it('shows each offered picture beside its name, and never runs what somebody put in a name', function (): void {
+    $this->picture->update(['name' => 'Harbour <img src=x onerror=alert(1)>']);
+
+    [$entry] = offeredPictures();
+
+    expect($entry)->toContain($this->picture->refresh()->getAvailableUrl(['small', 'thumbnail']))
+        ->and($entry)->not->toContain('<img src=x')
+        ->and($entry)->toContain(e('<img src=x onerror=alert(1)>'));
 });

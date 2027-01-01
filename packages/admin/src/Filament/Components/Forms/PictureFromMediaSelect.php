@@ -31,7 +31,10 @@ final class PictureFromMediaSelect extends Select
         $this
             ->label(__('capell-admin::media_usage.from_media'))
             ->placeholder(__('capell-admin::media_usage.from_media_placeholder'))
+            ->helperText(__('capell-admin::media_usage.from_media_help'))
             ->searchable()
+            // Each entry is the picture and its name. A name is escaped where the entry is made.
+            ->allowHtml()
             ->live()
             ->options(fn (Get $get): array => $this->pictures($this->siteId($get)))
             ->getSearchResultsUsing(fn (string $search, Get $get): array => $this->pictures($this->siteId($get), $search))
@@ -53,6 +56,15 @@ final class PictureFromMediaSelect extends Select
     private static function find(mixed $state): ?Media
     {
         return is_numeric($state) ? SiteAccess::current()->query(Media::class)->find((int) $state) : null;
+    }
+
+    /** A file from a phone is called IMG_1234, so people need to see it to choose it. */
+    private function entry(Media $picture): string
+    {
+        // On one line, also where the page's stylesheet makes every picture a block.
+        return '<span style="display:inline-flex;align-items:center;gap:0.5rem">'
+            . '<img src="' . e($picture->getAvailableUrl([MediaConversionEnum::Small->value, MediaConversionEnum::Thumbnail->value])) . '" alt="" width="40" height="40" loading="lazy" style="flex:none;width:2.5rem;height:2.5rem;object-fit:cover;border-radius:0.25rem" />'
+            . '<span>' . e(MediaDisplay::name($picture)) . '</span></span>';
     }
 
     private function siteId(Get $get): ?int
@@ -83,7 +95,7 @@ final class PictureFromMediaSelect extends Select
         $pictures = [];
 
         foreach ($query->latest('id')->limit(self::SHOWN_AT_ONCE)->get() as $picture) {
-            $pictures[(int) $picture->getKey()] = MediaDisplay::name($picture);
+            $pictures[(int) $picture->getKey()] = $this->entry($picture);
         }
 
         return $pictures;
@@ -94,7 +106,7 @@ final class PictureFromMediaSelect extends Select
         $picture = self::find($value);
 
         if ($picture instanceof Media && PictureInMedia::mayBeShownOn($picture, $siteId)) {
-            return MediaDisplay::name($picture);
+            return $this->entry($picture);
         }
 
         $record = $this->getRecord();
@@ -104,6 +116,6 @@ final class PictureFromMediaSelect extends Select
             return null;
         }
 
-        return $picture instanceof Media ? MediaDisplay::name($picture) : (string) __('capell-admin::event-sourcing.record_not_available');
+        return e($picture instanceof Media ? MediaDisplay::name($picture) : (string) __('capell-admin::event-sourcing.record_not_available'));
     }
 }

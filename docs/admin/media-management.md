@@ -22,7 +22,7 @@ Uploaded files are served from your site's own address, so Capell refuses types 
 _Not in Capell 1.0.100: it comes with the release after it._
 
 1. Open the page and choose **Add image**.
-2. Choose one in **Picture from Media** and save. Type part of its name to find it.
+2. Choose one in **Picture from Media** and save. The list shows each picture beside its name; type part of the name to find one.
 
 The page shows that one picture, not a copy, with the description and caption it has in **Media**. Several pages can use it. When you replace the file in **Media**, all of them show the new one. To upload a new picture instead, take the chosen one out first.
 

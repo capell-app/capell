@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 return [
     'upload_photo' => 'Upload a photo',
-    'choose_or_upload_photo' => 'Choose from Media or upload a photo',
+    'choose_or_upload_photo' => 'Media or upload a photo',
     'from_media' => 'Picture from Media',
+    'from_media_help' => 'Only pictures added in Media. One that was uploaded on a page is not in this list.',
     'from_media_placeholder' => 'Choose a picture',
     'from_media_refused' => 'This picture is not in Media for this site. Choose another one.',
     'upload_file_only' => 'Upload a file (not kept in Media)',

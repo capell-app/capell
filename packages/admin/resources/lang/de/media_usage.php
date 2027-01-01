@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 return [
     'upload_photo' => 'Foto hochladen',
-    'choose_or_upload_photo' => 'Aus „Medien“ wählen oder Foto hochladen',
+    'choose_or_upload_photo' => '„Medien“ oder Foto hochladen',
     'from_media' => 'Bild aus „Medien“',
+    'from_media_help' => 'Nur Bilder, die in „Medien“ hinzugefügt wurden. Eines, das auf einer Seite hochgeladen wurde, steht nicht in dieser Liste.',
     'from_media_placeholder' => 'Bild wählen',
     'from_media_refused' => 'Dieses Bild ist für diese Website nicht in „Medien“. Wählen Sie ein anderes.',
     'upload_file_only' => 'Datei hochladen (wird nicht in „Medien“ gespeichert)',
