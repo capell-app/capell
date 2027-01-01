@@ -28,14 +28,18 @@ final class SeedRolePresetRolesAction
     use AsFake;
     use AsObject;
 
-    public function handle(bool $syncExisting = true, ?RolePreset $only = null): void
+    /** @param  list<string>  $without  permissions a role made now is not given */
+    public function handle(bool $syncExisting = true, ?RolePreset $only = null, array $without = []): void
     {
         // A default role belongs to every site, whichever site is selected while it is made.
-        PermissionTeamContext::run(null, fn () => $this->seed($syncExisting, $only instanceof RolePreset ? [$only] : RolePreset::cases()));
+        PermissionTeamContext::run(null, fn () => $this->seed($syncExisting, $only instanceof RolePreset ? [$only] : RolePreset::cases(), $without));
     }
 
-    /** @param  array<array-key, RolePreset>  $presets */
-    private function seed(bool $syncExisting, array $presets): void
+    /**
+     * @param  array<array-key, RolePreset>  $presets
+     * @param  list<string>  $without
+     */
+    private function seed(bool $syncExisting, array $presets, array $without): void
     {
         $guardName = (string) config('auth.defaults.guard', 'web');
         $registrar = resolve(PermissionRegistrar::class);
@@ -58,10 +62,10 @@ final class SeedRolePresetRolesAction
 
             $role->syncPermissions(Permission::query()
                 ->where('guard_name', $guardName)
-                ->whereIn('name', [
+                ->whereIn('name', array_diff([
                     ...ResolveDefaultRolePermissionsAction::run($preset->roleName(), $guardName),
                     ...ResolvePackagePermissionsHeldByRoleAction::run($role),
-                ])
+                ], $without))
                 ->get());
         }
     }

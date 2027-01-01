@@ -2,11 +2,14 @@
 
 declare(strict_types=1);
 
+use Capell\Admin\Actions\ReplicatePageAction;
+use Capell\Admin\Contracts\Extenders\PageCopyFormExtender;
 use Capell\Admin\Filament\Actions\Page\ReplicatePageAction as HeaderReplicatePageAction;
 use Capell\Admin\Filament\Actions\Table\ReplicatePageAction as RowReplicatePageAction;
 use Capell\Admin\Filament\Components\Forms\Page\SiteSelect;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Filament\Resources\Pages\Pages\ListPages;
+use Capell\Admin\Tests\Fixtures\RecordingPageCopyExtender;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Layout;
 use Capell\Core\Models\Page;
@@ -245,7 +248,7 @@ it('chooses replicate suffixes independently for each language including manual 
     PageUrl::factory()->createOne([
         'site_id' => $this->page->site_id,
         'language_id' => $last->language_id,
-        'url' => '/atlas-parent-copy',
+        'url' => '/atlas-parent-2',
         'is_manual' => true,
         'status' => true,
         'pageable_type' => null,
@@ -259,7 +262,7 @@ it('chooses replicate suffixes independently for each language including manual 
 
     $copy = Page::query()->whereKeyNot($this->page->id)->sole();
     foreach ($copy->translations as $translation) {
-        expect($translation->slug)->toBe($translation->language_id === $last->language_id ? 'atlas-parent-copy-2' : 'atlas-parent-copy');
+        expect($translation->slug)->toBe($translation->language_id === $last->language_id ? 'atlas-parent-3' : 'atlas-parent-2');
     }
 
     expect($copy->pageUrls)->toHaveCount(2);
@@ -295,7 +298,7 @@ it('replicates nested and home urls with the existing language paths', function 
         ->and($copy->translations)->toHaveCount(2)
         ->and($copy->pageUrls)->toHaveCount(2);
     foreach ($copy->pageUrls as $url) {
-        expect($url->url)->toBe($nested ? '/parent-' . $url->language_id . '/atlas-parent-copy' : '/copy');
+        expect($url->url)->toBe($nested ? '/parent-' . $url->language_id . '/atlas-parent-2' : '/public-title-' . $url->language_id . '-2');
     }
 })->with([
     'header nested' => [true, true],
@@ -303,3 +306,66 @@ it('replicates nested and home urls with the existing language paths', function 
     'header home' => [true, false],
     'row home' => [false, false],
 ]);
+
+it('numbers the copy and its address, and the next copy after it', function (): void {
+    $first = ReplicatePageAction::run($this->page, resolve(ReplicatePageAction::class)->getDefaults($this->page));
+    $second = ReplicatePageAction::run($this->page, resolve(ReplicatePageAction::class)->getDefaults($this->page));
+    $ofTheCopy = ReplicatePageAction::run($first, resolve(ReplicatePageAction::class)->getDefaults($first->refresh()));
+
+    expect([$first->name, $second->name, $ofTheCopy->name])->toBe(['Atlas parent (2)', 'Atlas parent (3)', 'Atlas parent (4)'])
+        ->and($first->translations()->firstOrFail()->slug)->toBe('atlas-parent-2')
+        ->and($second->translations()->firstOrFail()->slug)->toBe('atlas-parent-3')
+        ->and($ofTheCopy->translations()->firstOrFail()->slug)->toBe('atlas-parent-4');
+});
+
+it('keeps a number that is part of the name', function (): void {
+    $this->page->update(['name' => 'Room 101']);
+
+    expect(ReplicatePageAction::run($this->page)->name)->toBe('Room 101 (2)');
+});
+
+it('calls the button Copy', function (string $locale, string $label, bool $header): void {
+    app()->setLocale($locale);
+    $component = $header
+        ? Livewire::test(EditPage::class, ['record' => $this->page->id])
+        : Livewire::test(ListPages::class);
+    $action = $header ? HeaderReplicatePageAction::class : TestAction::make(RowReplicatePageAction::class)->table($this->page);
+
+    $component->mountAction($action);
+    $mounted = $component->instance()->getMountedAction();
+
+    expect([$mounted->getLabel(), $mounted->getModalSubmitAction()->getLabel()])->toBe([$label, $label])
+        ->and(mb_strtolower((string) $mounted->getModalHeading()))->toContain(mb_strtolower($label));
+})->with([['en', 'Copy'], ['de', 'Kopieren']])->with(['header' => true, 'row' => false]);
+
+it('lets an extender add choices to the copy window and act on the copy', function (bool $header): void {
+    app()->instance(RecordingPageCopyExtender::class, $extender = new RecordingPageCopyExtender);
+    app()->tag(RecordingPageCopyExtender::class, PageCopyFormExtender::TAG);
+
+    $component = $header
+        ? Livewire::test(EditPage::class, ['record' => $this->page->id])
+        : Livewire::test(ListPages::class);
+    $action = $header ? HeaderReplicatePageAction::class : TestAction::make(RowReplicatePageAction::class)->table($this->page);
+
+    $component->mountAction($action)
+        ->assertActionDataSet(['acme_own_things' => true])
+        ->setActionData(['acme_own_things' => false])
+        ->callMountedAction()
+        ->assertHasNoFormErrors();
+
+    expect($extender->copies)->toHaveCount(1)
+        ->and($extender->copies[0][0])->toBe($this->page->id)
+        ->and($extender->copies[0][1])->not->toBe($this->page->id)
+        ->and($extender->copies[0][2])->toBeFalse();
+})->with(['header' => true, 'row' => false]);
+
+it('leaves no copy behind when an extender fails', function (): void {
+    app()->instance(RecordingPageCopyExtender::class, new RecordingPageCopyExtender(fails: true));
+    app()->tag(RecordingPageCopyExtender::class, PageCopyFormExtender::TAG);
+
+    $before = Page::query()->count();
+
+    expect(fn () => Livewire::test(ListPages::class)->callAction(TestAction::make(RowReplicatePageAction::class)->table($this->page)))
+        ->toThrow(RuntimeException::class, 'The extender failed.')
+        ->and(Page::query()->count())->toBe($before);
+});
