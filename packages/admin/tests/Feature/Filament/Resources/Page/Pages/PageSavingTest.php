@@ -250,6 +250,36 @@ it('changes a date from the line above the form, for a draft and for a page that
     expect($page->refresh()->visible_from?->toDateTimeString())->toBe('2027-01-06 09:00:00');
 });
 
+it('saves a change to what has a date for that date, and publishes it now only when asked to', function (): void {
+    $sale = $this->desk->pageNamed('Sale', ['visible_from' => '2027-01-03 09:00:00']);
+
+    $form = ($this->open)($sale)
+        ->assertActionHasLabel('saveDraft', 'Save')
+        ->assertActionHasLabel('save', 'Publish now')
+        ->set('data.name', 'Winter sale')
+        ->callAction('saveDraft')
+        ->assertNotified('Saved. Goes live 3 January 2027, 09:00.');
+
+    expect($sale->refresh()->name)->toBe('Winter sale')
+        ->and($sale->visible_from?->toDateTimeString())->toBe('2027-01-03 09:00:00')
+        ->and($sale->publishVisibilityState())->toBe(PublishVisibilityStateEnum::scheduled);
+
+    // The first button in the bar is Save, and Publish now is in the menu of its arrow.
+    $bar = $form->instance()->getCachedHeaderActions();
+    expect($bar[0]->getName())->toBe('saveDraft')
+        ->and(array_keys($bar[1]->getFlatActions()))->toContain('save');
+
+    $form->callAction('save');
+    expect($sale->refresh()->publishVisibilityState())->toBe(PublishVisibilityStateEnum::published);
+});
+
+it('offers Publish again for a draft that missed its date', function (): void {
+    ($this->open)()->set('data.name', 'Winter hours')->callAction('schedulePage', ['goes_live' => '2027-01-03 09:00:00', 'comes_down' => null]);
+    Date::setTestNow('2027-01-03 09:10:00');
+
+    ($this->open)()->assertActionHasLabel('save', 'Publish')->assertActionHasLabel('saveDraft', 'Save draft');
+});
+
 it('offers what was typed after an older version was restored', function (): void {
     ($this->open)()->set('data.name', 'Winter hours')->call('reloadAfterVersionRestore', $this->page->id)->assertRedirect();
 
@@ -306,7 +336,7 @@ it('says that a dated draft goes live at its date when it is saved, and what its
         ->assertSeeHtml('aria-label="Cancel the dates"')
         ->set('data.name', 'Winter opening hours')
         ->callAction('saveDraft')
-        ->assertNotified('Draft saved. It goes live 3 January 2027, 09:00.');
+        ->assertNotified('Saved. Goes live 3 January 2027, 09:00.');
 
     // An author may not publish it: the date is dropped, and nothing says that it goes live.
     ($this->as)($this->author);
