@@ -172,7 +172,7 @@ final class EditSection extends EditRecord
 ```
 
 - A few seconds after the last change, and when the tab is hidden or closed, the form is kept for this person alone. The record, its versions and what visitors see do not change.
-- When somebody else has saved the record since, the offer says so. A screen with `SavesAllOrNothing` or `KeepsNewerSaves` also asks whose is right when continued work would replace a field they changed.
+- When somebody else has saved the record since, the offer says so, and saving continued work asks first. A screen with `SavesAllOrNothing` or `KeepsNewerSaves` asks when a field that both changed would be replaced. Every other screen asks before its save, and an action that stores the form in another way calls `$this->askBeforeReplacingNewerSave('thatMethod')` inside what catches a `Halt`.
 - Saving the screen clears it. An action that stores the form in another way calls `$this->forgetTypedWork()` afterwards.
 - Only somebody who may still edit the record can read or continue it. Passwords, and fields whose name ends in `password`, `secret`, `token` or `api_key`, are never kept.
 - The browser sends at most 64 KB while a tab closes. On a longer form of your own, the words of the last three seconds can be lost; the page editor leaves a copy in the browser for that.
