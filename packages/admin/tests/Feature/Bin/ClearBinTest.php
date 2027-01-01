@@ -100,6 +100,15 @@ it('reads a broken number of days as thirty', function (mixed $days): void {
     expect(Bin::days())->toBe(30);
 })->with([-1, 'soon', null]);
 
+it('clears nothing early when the number of days is absurdly long', function (): void {
+    $page = pageDeletedAt('2026-04-30 12:00:00');
+    config()->set('capell-admin.bin.days', str_repeat('9', 20));
+
+    ClearBinAction::run();
+
+    expect(isInTheBin($page))->toBeTrue();
+});
+
 it('gives what a package brings later its own thirty days, however long the site has cleared its pages', function (): void {
     clearsSinceLongAgo();
     $page = pageDeletedAt('2025-06-01 12:00:00');

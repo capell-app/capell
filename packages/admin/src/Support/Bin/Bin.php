@@ -29,6 +29,9 @@ final class Bin
 {
     private const int DAYS = 30;
 
+    /** A hundred years. Far longer numbers run over in the reckoning, and the limit would lie in the future. */
+    private const int MOST_DAYS = 36500;
+
     /** @var array<class-string<Model>, Closure(Model): bool> */
     private array $kept = [];
 
@@ -68,7 +71,7 @@ final class Bin
         }
 
         // Anything else that is not a number of days must never shorten the time: "1 month" is not 1 day.
-        return (is_int($days) || is_string($days)) && ctype_digit((string) $days) ? (int) $days : self::DAYS;
+        return (is_int($days) || is_string($days)) && ctype_digit((string) $days) ? min((int) $days, self::MOST_DAYS) : self::DAYS;
     }
 
     /** Null while nothing is ever cleared away, and below zero when it stayed longer because something uses it. */

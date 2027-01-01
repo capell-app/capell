@@ -226,3 +226,18 @@ it('shows the bin as cards on a phone, so its buttons are in reach, and the list
     expect(pagesInTheBin()->instance()->getTable()->isStackedOnMobile())->toBeTrue()
         ->and(Livewire::test(ListPages::class)->instance()->getTable()->isStackedOnMobile())->toBeFalse();
 });
+
+it('keeps Bring back in the card of a deleted page on a phone, and deleting for good in its menu', function (): void {
+    $page = Page::factory()->createOne();
+    $page->delete();
+
+    $bin = pagesInTheBin()
+        ->assertActionVisible(TestAction::make('restore')->table($page))
+        ->assertActionVisible(TestAction::make('forceDelete')->table($page))
+        ->assertActionHidden(TestAction::make('delete')->table($page));
+    $classes = static fn (string $name): string => (string) ($bin->instance()->getTable()->getAction($name)?->getExtraAttributes()['class'] ?? '');
+
+    // A phone hides what has this class.
+    expect($classes('edit'))->toContain('capell-row-action-wide')
+        ->and($classes('restore'))->not->toContain('capell-row-action-wide');
+});
