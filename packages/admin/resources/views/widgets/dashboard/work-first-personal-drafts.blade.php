@@ -38,6 +38,7 @@
                     {{ match ($item->reason) {
                         'changes_requested' => __('capell-admin::dashboard.work_first_reason_requested_changes'),
                         'draft' => __('capell-admin::dashboard.work_first_reason_draft'),
+                        'waiting_review' => __('capell-admin::dashboard.work_first_reason_waiting_review'),
                         default => __('capell-admin::dashboard.work_first_reason_assigned'),
                     } }} · {{ $item->siteName }}
                 </p>

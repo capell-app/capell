@@ -839,9 +839,8 @@ it('lists the record an image is attached to under Used on instead of an Open ow
     $media = createEditableImageMedia();
 
     Livewire::test(EditMedia::class, ['record' => $media->getRouteKey()])
-        ->assertSee(__('capell-admin::media.usage_heading'))
-        ->assertSee(__('capell-admin::media.attached_to'))
-        ->assertSee('Media owner')
+        // The kind stands before the name, instead of a heading above every row.
+        ->assertSeeInOrder([__('capell-admin::media.usage_heading'), 'Page', 'Media owner'])
         ->assertDontSee(__('capell-admin::media.open_owner'));
 });
 

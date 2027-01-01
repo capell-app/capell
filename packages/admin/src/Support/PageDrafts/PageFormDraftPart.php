@@ -28,6 +28,9 @@ final class PageFormDraftPart implements PageDraftPart
     /** Stored for a record that records no versions, such as an article: when it was last saved. */
     public const string SAVED_AT_KEY = '_capell_record_saved_at';
 
+    /** What a record without versions held then, as a hash. */
+    public const string SAVED_STATE_KEY = '_capell_saved_state';
+
     #[Override]
     public function key(): string
     {

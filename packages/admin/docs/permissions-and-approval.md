@@ -141,6 +141,8 @@ Pictures on live pages follow the same review as the page. `Capell\Core\Support\
 
 A package's record that visitors only meet as part of another, such as a section placed on a page, implements `Capell\Core\Contracts\Media\ShownThroughRecords` and returns the records it is placed on. A package with a file library of its own asks `MediaReviewGuard::firstNeedingReview()` with the records that use a file.
 
+A package that makes a record while a page is copied, such as a layout for the copy, adds its pictures inside `MediaReviewGuard::forNewRecord($record, fn () => ...)`. Only pictures on that record, made in the same request, are let through. Every other record keeps its review.
+
 ## Redirects
 
 A redirect sends visitors on as soon as it is saved. Adding one, changing one and importing them therefore need the page URL `Delete` permission as well as `Create`, `Update` or `Import`. Of the roles Capell creates, only `admin` and `super_admin` hold it; Authors and Editors hold the others for page addresses. Changing the address of a page still offers to redirect the old address to that page.

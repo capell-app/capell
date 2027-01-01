@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Filament\Livewire;
 
+use Capell\Admin\Support\PageDrafts\SavedSinceSentence;
 use Capell\Admin\Support\Publishing\ScheduleTime;
 use Capell\Core\Contracts\Pageable;
 use Capell\Core\Models\EditorScratchDraft;
@@ -72,6 +73,15 @@ final class PageScratchDraftPanel extends Component
             ->where('expires_at', '>', CarbonImmutable::now('UTC'))
             ->latest('saved_at')->latest('id')
             ->first();
+    }
+
+    /** Who saved the page after these words were typed, as a sentence, so nobody continues without knowing it. */
+    #[Computed]
+    public function savedSince(): ?string
+    {
+        $page = $this->page();
+
+        return $this->draft instanceof EditorScratchDraft && $page instanceof Model ? SavedSinceSentence::for($page, $this->draft->payload) : null;
     }
 
     public function restore(?int $draftId = null, ?string $revision = null, ?string $contentHash = null): void
@@ -143,7 +153,7 @@ final class PageScratchDraftPanel extends Component
     public function refreshDraft(int $pageId): void
     {
         if ($pageId === $this->pageId) {
-            unset($this->draft);
+            unset($this->draft, $this->savedSince);
         }
     }
 

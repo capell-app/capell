@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Capell\Admin\Support\Editor\StoredHtml;
 
 use Filament\Forms\Components\RichEditor\RichContentRenderer;
+use Tiptap\Core\Mark;
+use Tiptap\Core\Node;
 
 /**
  * Stored HTML may say `<td>£4.20</td>`, where the editor needs a paragraph in
@@ -162,10 +164,71 @@ final class StoredHtmlDocument
         return self::recall($document, $written) ?? self::placeCaptions($renderer->toHtml());
     }
 
+    /**
+     * The document that a stored text is, when it can be nothing else: text a person typed is always stored
+     * inside HTML, so only an editor's state that was stored unwritten reads as `{"type":"doc","content":[…]}`.
+     *
+     * @return EditorNode|null
+     */
+    public static function fromStored(mixed $stored): ?array
+    {
+        if (is_string($stored)) {
+            $stored = str_starts_with(ltrim($stored), '{') ? json_decode($stored, true) : null;
+        }
+
+        $isDocument = is_array($stored)
+            && ($stored['type'] ?? null) === 'doc'
+            && is_array($stored['content'] ?? null)
+            && array_is_list($stored['content'])
+            && array_diff(array_keys($stored), ['type', 'content', 'attrs']) === []
+            && array_all($stored['content'], static fn (mixed $node): bool => is_array($node) && is_string($node['type'] ?? null));
+
+        return $isDocument ? $stored : null;
+    }
+
+    /**
+     * What Save stores for this document: the stored HTML it remembers, or else what the editor writes.
+     * Unlike `toHtml()`, blocks of a package stay blocks and pictures keep their address. Null when the
+     * editor here does not know every kind of block and mark in it, as without the plugin that wrote them.
+     *
+     * @param  EditorNode  $document
+     */
+    public static function toStoredHtml(array $document): ?string
+    {
+        $editor = RichContentRenderer::make(self::loosen($document))->plugins([new StoredHtmlPlugin])->getEditor();
+        $written = self::placeCaptions($editor->getHTML());
+        $recalled = self::recall($document, $written);
+
+        if ($recalled !== null) {
+            return $recalled;
+        }
+
+        $known = array_map(static fn (Node|Mark $extension): string => $extension::$name, [...$editor->schema->nodes, ...$editor->schema->marks]);
+
+        return array_diff(self::typesIn($document), $known) === [] ? $written : null;
+    }
+
     /** The PHP editor writes everything in a table inside its body, where a caption may not stand. */
     public static function placeCaptions(string $html): string
     {
         return preg_replace('~<tbody>(<caption>.*?</caption>)~s', '$1<tbody>', $html) ?? $html;
+    }
+
+    /**
+     * The kinds of nodes and marks a document holds.
+     *
+     * @param  EditorNode  $node
+     * @return list<string>
+     */
+    private static function typesIn(array $node): array
+    {
+        $types = [(string) ($node['type'] ?? '')];
+
+        foreach ([...self::children($node), ...(array) ($node['marks'] ?? [])] as $child) {
+            $types = [...$types, ...(is_array($child) ? self::typesIn($child) : [])];
+        }
+
+        return $types;
     }
 
     /**

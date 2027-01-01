@@ -197,6 +197,12 @@ trait SharesPageDraft
                     // It still replaces what somebody changed on the live page, so whoever publishes it is asked.
                     ...($this->liveChangesSinceDraft === [] ? [] : Arr::only($kept, [PageFormDraftPart::VERSION_KEY, PageFormDraftPart::SAVED_AT_KEY])),
                 ]);
+
+                // Continued work that a colleague's save came after: whoever publishes it from this tab is asked as well.
+                if ($this->editorSinceContinued() !== null && $this->pageDraft() instanceof PageDraft) {
+                    $this->liveChangesSinceDraft = $this->changedSinceDraft($this->pageDraft());
+                }
+
                 $this->discardEditorScratchDraft();
             });
         } catch (PageDraftSavedMeanwhileException $pageDraftSavedMeanwhileException) {

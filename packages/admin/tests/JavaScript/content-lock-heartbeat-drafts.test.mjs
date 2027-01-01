@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import heartbeatSource from '../../resources/js/components/content-lock-heartbeat.js'
+import { printOfWords } from '../../resources/js/filament/words.js'
 
 const PAGE_KEY = 'capell:page-editor:7:12:en'
 const OTHER_PAGE_KEY = 'capell:page-editor:7:99:en'
@@ -400,3 +401,104 @@ for (const [label, factory] of sources) {
         })
     }
 }
+
+test('words the server offers are not offered a second time from the browser', async () => {
+    const stored = async (config) => {
+        const { storage } = await mount(heartbeatSource, undefined, { config })
+        return storage.keys().filter((key) => key.includes(':emergency:'))
+    }
+
+    assert.equal((await stored({ keptOnServerAt: Date.now() })).length, 0)
+    // The last words never reached the server, so the browser still offers them.
+    assert.ok((await stored({ keptOnServerAt: Date.now() - 60000 })).length > 0)
+    assert.ok((await stored({})).length > 0)
+})
+
+const comeBack = (copies, config = {}) => {
+    const keptOnServerAt = Date.now() - 60000
+    const storage = new MemoryStorage()
+    copies.forEach(({ after, ...copy }, index) =>
+        storage.setItem(
+            `${PAGE_KEY}:emergency:${index}`,
+            JSON.stringify({
+                version: 1,
+                data: { title: 'the last words' },
+                savedAt: keptOnServerAt + after,
+                revision: String(index),
+                ...copy,
+            }),
+        ),
+    )
+    const before = globalThis.window
+    const classes = new Set()
+    const classList = {
+        toggle: (name, isOn) =>
+            isOn ? classes.add(name) : classes.delete(name),
+    }
+    const document = { documentElement: { classList } }
+    globalThis.window = { localStorage: storage, document }
+    const component = heartbeatSource({
+        storageKey: PAGE_KEY,
+        offersOwnCopy: true,
+        keptOnServerAt,
+        ...config,
+    })
+    component.$wire = { data: { title: 'stored' } }
+    const asked = component.readStoredLocalDraft()
+    globalThis.window = before
+
+    return {
+        asked: asked?.title ?? null,
+        left: storage.keys().length,
+        first: [...classes].join(' ') || null,
+    }
+}
+
+test('words typed just after the server kept the form stay in the browser', () => {
+    // The server said it has these words, or got them after this copy was made.
+    assert.equal(comeBack([{ after: 1500, autosaved: true }]).left, 0)
+    assert.equal(comeBack([{ after: -500, autosaved: false }]).left, 0)
+    // It never said so for these, and they are asked about before its own earlier ones.
+    assert.deepEqual(comeBack([{ after: 1500, autosaved: false }]), {
+        asked: 'the last words',
+        left: 1,
+        first: 'capell-browser-asks-first',
+    })
+})
+
+test('words that reached the server as the tab closed are not asked about twice', () => {
+    const keptOnServerPrint = printOfWords({ title: 'the last words' })
+
+    assert.equal(comeBack([{ after: 900 }], { keptOnServerPrint }).left, 0)
+    assert.equal(
+        comeBack([{ after: 900, data: { title: 'and one more' } }], {
+            keptOnServerPrint,
+        }).asked,
+        'and one more',
+    )
+})
+
+test('only the last words of a tab are asked about', () => {
+    const words = (title, after, tab) => ({ data: { title }, after, tab })
+
+    assert.deepEqual(
+        comeBack([words('first', 900, 'a'), words('last', 1900, 'a')]),
+        { asked: 'last', left: 1, first: 'capell-browser-asks-first' },
+    )
+    // Two tabs hold different work, so neither is dropped for the other.
+    assert.deepEqual(
+        comeBack([words('one', 900, 'a'), words('other', 1900, 'b')]),
+        { asked: 'other', left: 2, first: 'capell-browser-asks-first' },
+    )
+})
+
+test('a copy of another tab is no older copy of what the server has', () => {
+    const copy = { after: -3000, tab: 'b' }
+
+    assert.deepEqual(comeBack([copy], { keptOnServerTab: 'a' }), {
+        asked: 'the last words',
+        left: 1,
+        first: 'capell-server-asks-first',
+    })
+    assert.equal(comeBack([copy], { keptOnServerTab: 'b' }).left, 0)
+})

@@ -1,3 +1,4 @@
+import { keepWordsOnLeave } from './keep-words-on-leave.js'
 import { keepWordsWhenSignedOut } from './keep-words-when-signed-out.js'
 import { waitForUploads } from './wait-for-uploads.js'
 
@@ -106,6 +107,8 @@ export function keepWordsOfNewLanguages(livewire) {
 
 if (typeof window !== 'undefined' && !window.capellKeepsNewerState) {
     window.capellKeepsNewerState = true
+    window.capellKeepWordsOnLeave = (wire, method, isNamed = false) =>
+        keepWordsOnLeave(wire, method, document, isNamed)
     const followUploads = waitForUploads()
 
     const install = () => {

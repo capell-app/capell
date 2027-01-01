@@ -9,6 +9,7 @@ use Capell\Core\EventSourcing\Models\StoredEvent;
 use Capell\Core\EventSourcing\Support\EventSourcedRegistry;
 use Capell\Core\Models\Contracts\Translatable;
 use Capell\Core\Models\PageRevision;
+use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Query\Builder;
@@ -50,6 +51,43 @@ final class RecordSaves
             ->where(static fn (Builder $query): Builder => $query
                 ->whereNull(self::WORKSPACE)
                 ->orWhereIn(self::WORKSPACE, array_values(array_unique([self::workspaceOf($record), ...$workspaces]))));
+    }
+
+    /**
+     * The saves of the record after it was at this version, or after this time for one that records no versions.
+     * The newest comes first. A save nobody was signed in for has no editor.
+     *
+     * @param  list<int>  $workspaces  other workspaces to count too, with 0 for the page itself
+     * @return list<array{editor: int|string|null, at: DateTimeInterface}>
+     */
+    public static function since(Model $record, int $version, int $savedAt, array $workspaces = []): array
+    {
+        if (self::version($record) > 0) {
+            // Each version holds the whole page, so only who saved it and when is read.
+            return array_values(self::versionsAfter($record, $version, $workspaces)
+                ->orderByDesc('aggregate_version')
+                ->get(['meta_data', 'created_at'])
+                ->map(static fn (object $saved): array => ['editor' => self::editorOf($saved->meta_data), 'at' => CarbonImmutable::parse($saved->created_at)])
+                ->all());
+        }
+
+        // The words are saved in rows of their own, which name who saved them.
+        $rows = [$record, ...($record instanceof Translatable ? $record->translations()->get()->all() : [])];
+        $saves = [];
+
+        foreach ($rows as $row) {
+            $rowSavedAt = $row->getAttribute('updated_at');
+
+            if ($rowSavedAt instanceof DateTimeInterface && $rowSavedAt->getTimestamp() > $savedAt) {
+                // Not every record says who saved it.
+                $editor = $row->getAttributes()['updated_by'] ?? null;
+                $saves[] = ['editor' => is_int($editor) || is_string($editor) ? $editor : null, 'at' => $rowSavedAt];
+            }
+        }
+
+        usort($saves, static fn (array $one, array $other): int => $other['at'] <=> $one['at']);
+
+        return $saves;
     }
 
     /** The versions of this record alone. One that does not say whose it is counts as the page's. */
@@ -133,6 +171,15 @@ final class RecordSaves
     public static function latest(Model $record): int
     {
         return self::version($record) ?: (int) self::savedAt($record)?->getTimestamp();
+    }
+
+    /** Who recorded a version, from what it says about itself. */
+    public static function editorOf(mixed $metaData): int|string|null
+    {
+        $metaData = is_string($metaData) ? json_decode($metaData, true) : null;
+        $editor = is_array($metaData) ? ($metaData[CapellAggregateRoot::META_ACTOR_ID] ?? null) : null;
+
+        return is_int($editor) || is_string($editor) ? $editor : null;
     }
 
     /** Its versions are kept under this. A record of a kind that has no such column, such as a menu, keeps none. */

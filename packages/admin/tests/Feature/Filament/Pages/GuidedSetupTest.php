@@ -1367,3 +1367,54 @@ it('lets the name of each setup step wrap, so none is cut off', function (): voi
     expect((string) file_get_contents(dirname(__DIR__, 4) . '/resources/css/capell-admin.css'))
         ->toContain('.capell-guided-setup-wizard .fi-sc-wizard-header-step-text');
 });
+
+it('asks before leaving with what was typed, and not once the pages are created', function (): void {
+    $this->actingAsAdmin();
+    guidedSetupSite();
+
+    $hash = static fn (mixed $data): string => md5((string) str((string) json_encode($data, JSON_UNESCAPED_UNICODE))->replace('\\', ''));
+
+    // The page carries the script that asks; its component holds what counts as saved.
+    $this->get(GuidedSetup::getUrl())->assertOk()->assertSee('setUpFilamentUnsavedDataChangesAlert', false);
+
+    $screen = Livewire::test(GuidedSetup::class);
+    expect($screen->get('savedDataHash'))->toBe($hash($screen->get('data')));
+
+    $screen->fillForm(['presetKey' => 'service-business', 'siteName' => 'Hartley Bookings', 'pageSlugs' => ['contact']]);
+    expect($screen->get('savedDataHash'))->not->toBe($hash($screen->get('data')));
+
+    $screen->call('createPages')->assertSet('created', true);
+    expect($screen->get('savedDataHash'))->toBe($hash($screen->get('data')));
+});
+
+it('skips at once when nothing was typed', function (): void {
+    $this->actingAsAdmin();
+    $site = guidedSetupSite();
+
+    Livewire::test(GuidedSetup::class)
+        ->mountAction('skip')
+        ->assertActionNotMounted();
+
+    expect(data_get($site->refresh()->meta, 'guided_setup.skipped_at'))->not->toBeNull();
+});
+
+it('asks before skipping throws away typed answers', function (): void {
+    $this->actingAsAdmin();
+    $site = guidedSetupSite();
+
+    $page = Livewire::test(GuidedSetup::class)
+        ->set('data.tagline', 'Fresh bread every morning')
+        ->mountAction('skip')
+        ->assertActionMounted('skip');
+
+    expect($page->instance()->getMountedAction()?->getModalHeading())->toBe(__('capell-admin::setup.skip_confirm_heading'));
+
+    expect(data_get($site->refresh()->meta, 'guided_setup.skipped_at'))->toBeNull();
+
+    $saved = $page->get('savedDataHash');
+    $page->callMountedAction();
+
+    // What was typed is let go, so the browser does not ask a second time while leaving.
+    expect(data_get($site->refresh()->meta, 'guided_setup.skipped_at'))->not->toBeNull()
+        ->and($page->get('savedDataHash'))->not->toBe($saved);
+});

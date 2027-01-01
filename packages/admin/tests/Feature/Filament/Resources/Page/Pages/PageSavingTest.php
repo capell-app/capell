@@ -67,7 +67,7 @@ it('offers unsaved work to whoever comes back, and takes it back or drops it', f
     ($this->open)()->set('data.name', 'Winter hours');
     $reopened = ($this->open)()->assertSet('data.name', 'Opening hours');
     $panel = Livewire::test(PageScratchDraftPanel::class, ['pageId' => $this->page->id, 'currentContext' => $reopened->get('scratchDraftContext')])
-        ->assertSee('You have unsaved changes from today 14:10');
+        ->assertSee('You have unsaved work from today 14:10');
     $kept = EditorScratchDraft::query()->sole();
 
     $panel->call('restore', $kept->id, $kept->revision, $kept->content_hash)->assertDispatched('page-scratch-draft-restored');

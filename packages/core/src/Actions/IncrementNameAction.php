@@ -7,7 +7,7 @@ namespace Capell\Core\Actions;
 use Lorisleiva\Actions\Action;
 
 /**
- * Increments a trailing number in a string, or appends one if absent.
+ * Increments a trailing "(n)", or appends "(2)". Any other number is part of the name.
  */
 final class IncrementNameAction extends Action
 {
@@ -19,11 +19,6 @@ final class IncrementNameAction extends Action
             $num = (int) $matches[2] + 1;
 
             return sprintf('%s (%d)', $base, $num);
-        }
-
-        // If name ends with a number but not in parentheses, treat as new
-        if (preg_match('/^(.*?)(\d+)$/', $name, $matches)) {
-            return sprintf('%s (%d)', trim($matches[1]), ((int) $matches[2]) + 1);
         }
 
         // Default: add ' (2)'

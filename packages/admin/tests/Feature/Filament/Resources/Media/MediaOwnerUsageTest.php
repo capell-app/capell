@@ -125,7 +125,7 @@ it('says a file is used when only a site the person cannot open uses it', functi
 
     Livewire::test(ListMedia::class)
         ->assertTableColumnStateSet('usage_count', 0, $shared)
-        ->assertTableColumnFormattedStateSet('usage_count', 'Used on a site you cannot open', $shared)
+        ->assertTableColumnFormattedStateSet('usage_count', 'Used on 1 page', $shared)
         ->filterTable('tracked_use', 'unused')
         ->assertCanSeeTableRecords([$spare])
         ->assertCanNotSeeTableRecords([$shared]);

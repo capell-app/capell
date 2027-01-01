@@ -20,6 +20,8 @@ Create a Laravel application with the free Capell 1.x CMS packages and sign in t
 
 You need Node.js only to [change a theme's own styles or scripts](#without-nodejs).
 
+Hosts, browsers, Windows and the languages of the admin are on [What Capell supports](../operations/compatibility.md#what-capell-supports).
+
 Required PHP extensions: `fileinfo`, `intl`, `mbstring`, `openssl`, `curl`, `simplexml`, `PDO`, and either `gd` or `imagick`. Enable the PDO driver for the database you selected: `pdo_sqlite` for SQLite, `pdo_mysql` for MySQL or MariaDB, or `pdo_pgsql` for PostgreSQL.
 
 <a id="fresh-laravel-application"></a>

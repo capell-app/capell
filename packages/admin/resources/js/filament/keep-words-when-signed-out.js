@@ -66,7 +66,8 @@ export function keepWordsWhenSignedOut(livewire, page = document) {
     }
 
     const isSignIn = (url) => {
-        const signIn = notice()?.dataset.signIn
+        const signIn = page.querySelector('[data-capell-signed-out]')?.dataset
+            .signIn
 
         return (
             Boolean(signIn) &&
@@ -97,7 +98,12 @@ export function keepWordsWhenSignedOut(livewire, page = document) {
         })
         onRedirect(({ url, preventDefault }) => {
             // Livewire takes this for the end of the page, so its buttons would stay busy for good.
-            if (isSignIn(url) && signedOut(preventDefault)) request.cancel()
+            if (!isSignIn(url)) return
+            if (isPageEditor()) {
+                preventDefault()
+                page.defaultView?.dispatchEvent(new Event('capell-signed-out'))
+                request.cancel()
+            } else if (signedOut(preventDefault)) request.cancel()
         })
         onSuccess(() => {
             if (notice()?.hidden === false) show('')
