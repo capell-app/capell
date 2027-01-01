@@ -59,7 +59,7 @@ it('mounts with the requested locale and restores that locale draft', function (
         'locale' => 'fr',
     ])
         ->assertSet('locale', 'fr')
-        ->assertSee('Restore')
+        ->assertSee('Continue')
         ->call('restore')
         ->assertDispatched(
             'page-scratch-draft-restored',
@@ -83,7 +83,7 @@ it('does not read or mutate a draft for an editor without update authorization',
     Livewire::test(PageScratchDraftPanel::class, [
         'pageId' => $page->getKey(),
     ])
-        ->assertDontSee('Restore')
+        ->assertDontSee('Continue')
         ->call('restore')
         ->assertNotDispatched('page-scratch-draft-restored')
         ->call('discard')
@@ -103,10 +103,10 @@ it('discards the current editor draft and notifies the editor', function (): voi
     Livewire::test(PageScratchDraftPanel::class, [
         'pageId' => $page->getKey(),
     ])
-        ->assertSee('Restore')
+        ->assertSee('Continue')
         ->call('discard')
         ->assertNotified(__('capell-admin::scratch_drafts.discarded'))
-        ->assertDontSee('Restore');
+        ->assertDontSee('Continue');
 
     expect(EditorScratchDraft::query()
         ->forEditor($editor, $page, app()->getLocale(), 'page-editor')
@@ -120,13 +120,13 @@ it('refreshes the panel when its page draft update event is received', function 
 
     $panel = Livewire::test(PageScratchDraftPanel::class, [
         'pageId' => $page->getKey(),
-    ])->assertSee('Restore');
+    ])->assertSee('Continue');
 
     $draft->delete();
 
     $panel
         ->dispatch('page-scratch-draft-updated', pageId: $page->getKey())
-        ->assertDontSee('Restore');
+        ->assertDontSee('Continue');
 });
 
 it('saves updated edit data and dispatches the panel refresh event', function (): void {
@@ -243,7 +243,7 @@ it('refuses to discard a recovery snapshot that changed after it was displayed',
     Livewire::test(PageScratchDraftPanel::class, ['pageId' => $page->getKey()])
         ->call('discard', $draft->id, $previousRevision, $draft->content_hash)
         ->assertNotified(__('capell-admin::scratch_drafts.recovery_changed'))
-        ->assertSee('Restore');
+        ->assertSee('Continue');
 
     expect($draft->fresh())->not->toBeNull()
         ->and($draft->refresh()->revision)->not->toBe($previousRevision);
@@ -254,15 +254,15 @@ it('refreshes and explains when another editor removed the displayed recovery', 
     $editor = test()->authenticatedUser();
     $draft = saveEditorScratchDraft($page, $editor, app()->getLocale(), ['name' => 'Interrupted']);
     $panel = Livewire::test(PageScratchDraftPanel::class, ['pageId' => $page->getKey()])
-        ->assertSee('Restore');
+        ->assertSee('Continue');
 
     $draft->delete();
 
     $panel->call($action, $draft->id, $draft->revision, $draft->content_hash)
         ->assertNotDispatched('page-scratch-draft-restored')
         ->assertNotified(__('capell-admin::scratch_drafts.recovery_changed'))
-        ->assertDontSee('Restore')
-        ->assertDontSee(__('capell-admin::scratch_drafts.discard'));
+        ->assertDontSee('Continue')
+        ->assertDontSee(__('capell-admin::page_saving.discard'));
 })->with(['restore', 'discard']);
 
 it('goes on keeping words in an editor that was open during an update', function (): void {
@@ -380,5 +380,5 @@ it('offers a page draft when the editor names the page class', function (): void
     Livewire::test(PageScratchDraftPanel::class, [
         'pageId' => $page->getKey(),
         'recordClass' => Page::class,
-    ])->assertSee('Restore');
+    ])->assertSee('Continue');
 });

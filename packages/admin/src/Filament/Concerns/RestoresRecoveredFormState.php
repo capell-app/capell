@@ -7,6 +7,7 @@ namespace Capell\Admin\Filament\Concerns;
 use Capell\Admin\Filament\Components\Forms\TranslationsRepeater;
 use Capell\Admin\Support\Editor\StoredHtml\TypedText;
 use Capell\Admin\Support\Filament\RecoverableSchemaComponents;
+use Capell\Admin\Support\TypedWork\SecretFields;
 use Filament\Notifications\Notification;
 use Illuminate\Database\Eloquent\Model;
 
@@ -29,7 +30,7 @@ trait RestoresRecoveredFormState
     protected function restoreRecoveredFormState(array $state, bool $isReadByThisForm = false): bool
     {
         $current = $this->data;
-        $this->data = $state;
+        $this->data = $isReadByThisForm ? $state : SecretFields::putBack($state, $current ?? [], $this->getSchema('form'));
 
         unset($this->cachedSchemas['form']);
 
