@@ -160,3 +160,9 @@ it('finds a name however it was pasted', function (string $name, Closure $text):
     'inside another address' => [fn (string $address): string => '<img src="/resize?w=200&amp;src=' . rawurlencode('https://example.test' . implode('/', array_map(rawurlencode(...), explode('/', $address)))) . '&amp;q=80">'],
     'in a style' => [fn (string $address): string => 'a{background:url(' . $address . ')}b{color:red}'],
 ]);
+
+// A screen can ask about a blank record before it is saved, and a file that is not stored has no folder to look for.
+it('finds no link to a file that is not stored yet', function (): void {
+    expect(MediaLinkedInText::linksTo([new Media]))->toBe([])
+        ->and(MediaLinkedInText::keysAmong([new Media]))->toBe([]);
+});
