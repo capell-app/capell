@@ -30,10 +30,10 @@ final class KeepPictureOnItsSiteAction
         }
 
         $siteId = PictureInMedia::siteOf($page);
-        $picture = Media::query()->withTrashed()->find($pictureId);
+        $picture = Media::query()->withoutGlobalScopes()->useWritePdo()->find($pictureId);
 
-        // A picture in the trash may come back. One that is gone for good shows nothing.
-        if (! $picture instanceof Media || PictureInMedia::belongsTo($picture, $siteId)) {
+        // A picture in the trash may come back. A number that Media does not know goes: a later upload can get it.
+        if ($picture instanceof Media && PictureInMedia::belongsTo($picture, $siteId)) {
             return;
         }
 

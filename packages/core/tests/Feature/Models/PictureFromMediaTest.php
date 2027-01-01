@@ -214,3 +214,15 @@ it('does not fetch another site’s picture for a page that only names it while 
 
     expect(PictureInMedia::namedBy($page->refresh()))->toBeNull()->and(Media::query()->count())->toBe($files);
 });
+
+it('does not show a later upload on a page that was stored with a number Media did not know', function (): void {
+    $unknown = (int) Media::query()->withoutGlobalScopes()->max('id') + 1;
+    $page = Page::factory()->createOne([
+        'site_id' => $this->site->id,
+        'meta' => ['image_source' => ['type' => 'media'], 'image_media_id' => $unknown],
+    ]);
+
+    DB::table($this->picture->getTable())->where('id', $this->picture->id)->update(['id' => $unknown]);
+
+    expect(pictureShownOn($page))->toBe([null, null]);
+});
