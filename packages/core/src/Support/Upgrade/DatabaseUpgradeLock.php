@@ -120,10 +120,14 @@ final class DatabaseUpgradeLock
         try {
             $this->delete($name, $token);
         } catch (Throwable) {
-            // Losing the release is survivable: the next upgrade sees that nobody works, or the expiry frees it.
-        } finally {
-            $this->proof->letGo($token);
+            // Losing the release is survivable: the file stays, unlocked, so the next upgrade here sees that nobody
+            // works. Elsewhere the expiry frees it.
+            $this->proof->unlock($token);
+
+            return;
         }
+
+        $this->proof->letGo($token);
     }
 
     /**

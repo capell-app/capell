@@ -72,7 +72,7 @@ php artisan capell:upgrade --force --no-interaction
 
 `--force` skips the question Laravel asks on a production site, where the answer already chosen is **No**. Without it, pressing Enter stops the upgrade.
 
-If the upgrade is stopped in the middle, because the server ended it or your connection closed, run the second line again: it starts at once and does what is still missing, and the site stays closed until you open it in step 6. See ["Another upgrade is running"](#troubleshooting) if it refuses.
+If the upgrade is stopped in the middle, because the server ended it or your connection closed, run the second line again: it starts at once and does what is still missing, and the site stays closed until you open it in step 6. See [Troubleshooting](#troubleshooting) if it says "Another upgrade is running", "Duplicate column" or "already exists".
 
 **5. Build the styles and scripts.** Without this, pages can show without their styles.
 

@@ -57,6 +57,13 @@ final class UpgradeProcessProof
 
     public function letGo(string $token): void
     {
+        $this->unlock($token);
+        $this->forget($token);
+    }
+
+    /** Leaves the file, which then proves to the next upgrade that this one has ended. */
+    public function unlock(string $token): void
+    {
         $handle = self::$held[$token] ?? null;
         unset(self::$held[$token]);
 
@@ -65,8 +72,6 @@ final class UpgradeProcessProof
             flock($handle, LOCK_UN);
             fclose($handle);
         }
-
-        $this->forget($token);
     }
 
     public function forget(string $token): void

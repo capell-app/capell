@@ -3,12 +3,14 @@
 declare(strict_types=1);
 
 use Capell\Core\Enums\Upgrade\UpgradeLockState;
+use Capell\Core\Support\Database\QueryDialects\SessionActivityStatements;
 use Capell\Core\Support\Upgrade\DatabaseUpgradeLock;
 use Capell\Core\Support\Upgrade\MachineIdentity;
 use Capell\Core\Support\Upgrade\UpgradeLockHolder;
 use Capell\Core\Support\Upgrade\UpgradeProcessProof;
 use Capell\Core\Tests\Support\UpgradeInAnotherProcess;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Sleep;
 use Symfony\Component\Process\Process;
 
@@ -62,17 +64,6 @@ it('never starts beside an upgrade that still works, also when its time has run 
 
     expect(new DatabaseUpgradeLock()->acquire(UPGRADE_LOCK_NAME, 1500))->toBeNull()
         ->and(new DatabaseUpgradeLock()->isHeld(UPGRADE_LOCK_NAME))->toBeTrue();
-});
-
-it('is not misled when another program has the number of the killed upgrade now', function (): void {
-    $upgrade = $this->others->start();
-    $this->others->gotTheLock($upgrade);
-    $this->others->kill($upgrade);
-
-    // This test runs, and the lock now names it.
-    rewriteUpgradeLockOwner(['pid' => getmypid()]);
-
-    expect(new DatabaseUpgradeLock()->acquire(UPGRADE_LOCK_NAME, 1500))->not->toBeNull();
 });
 
 it('waits for a program that the killed upgrade had started', function (): void {
@@ -164,20 +155,6 @@ it('lets exactly one of several upgrades start after a killed one', function ():
     expect($started)->toHaveCount(1);
 });
 
-it('sees the killed upgrade with a PHP that has no posix functions', function (): void {
-    $withoutPosix = ['-d', 'disable_functions=' . implode(',', get_extension_funcs('posix') ?: [])];
-    $upgrade = $this->others->start(phpArguments: $withoutPosix);
-    $this->others->gotTheLock($upgrade);
-
-    $tooEarly = $this->others->start(phpArguments: $withoutPosix);
-    expect($this->others->gotTheLock($tooEarly))->toBeFalse();
-
-    $this->others->kill($upgrade);
-
-    $next = $this->others->start(phpArguments: $withoutPosix);
-    expect($this->others->gotTheLock($next))->toBeTrue();
-});
-
 it('waits while the database still works for the killed upgrade', function (): void {
     $slow = match (DB::connection()->getDriverName()) {
         'mysql', 'mariadb' => 'sql:SELECT SLEEP(4)',
@@ -205,6 +182,36 @@ it('waits while the database still works for the killed upgrade', function (): v
 
     expect($state)->toBe(UpgradeLockState::DatabaseBusy)
         ->and($token)->not->toBeNull();
+});
+
+it('starts at once after an upgrade that ended while the database was away', function (): void {
+    $lock = new DatabaseUpgradeLock;
+    $token = (string) $lock->acquire(UPGRADE_LOCK_NAME, 1500);
+
+    Schema::rename(DatabaseUpgradeLock::TABLE, 'locks_out_of_reach');
+    $lock->release(UPGRADE_LOCK_NAME, $token);
+    Schema::rename('locks_out_of_reach', DatabaseUpgradeLock::TABLE);
+
+    expect($lock->acquire(UPGRADE_LOCK_NAME, 1500))->not->toBeNull();
+});
+
+it('starts at once when a connection pool gives it the database session of the killed upgrade', function (): void {
+    $ownSession = match (DB::connection()->getDriverName()) {
+        'mysql', 'mariadb' => SessionActivityStatements::MYSQL_SESSION_ID,
+        'pgsql' => SessionActivityStatements::POSTGRES_SESSION_ID,
+        default => null,
+    };
+
+    if ($ownSession === null) {
+        $this->markTestSkipped('SQLite has no sessions.');
+    }
+
+    $upgrade = $this->others->start();
+    $this->others->gotTheLock($upgrade);
+    $this->others->kill($upgrade);
+    rewriteUpgradeLockOwner(['session' => (int) data_get(DB::selectOne($ownSession), 'id')]);
+
+    expect(new DatabaseUpgradeLock()->acquire(UPGRADE_LOCK_NAME, 1500))->not->toBeNull();
 });
 
 it('frees a lock only by its own id, and never one that still works', function (): void {

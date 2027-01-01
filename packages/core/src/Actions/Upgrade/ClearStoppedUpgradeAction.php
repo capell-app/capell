@@ -10,6 +10,7 @@ use Capell\Core\Models\UpgradeRun;
 use Capell\Core\Support\TableName;
 use Capell\Core\Support\Upgrade\DatabaseUpgradeLock;
 use Capell\Core\Support\Upgrade\UpgradeLockHolder;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Schema;
 use Lorisleiva\Actions\Concerns\AsFake;
@@ -36,12 +37,19 @@ final class ClearStoppedUpgradeAction
             ? $lock->clearStopped(CacheEnum::UpgradeLock->value)
             : $lock->free(CacheEnum::UpgradeLock->value, $freedByPerson);
 
-        if ($stopped instanceof UpgradeLockHolder && Schema::hasTable(TableName::resolve('capell_upgrade_runs'))
+        // An upgrade is written down before it takes the lock, so any that started later is another one. A lock can also
+        // be gone without its upgrade having been closed here: then the time limit tells which ones are over.
+        $startedBy = match (true) {
+            $stopped instanceof UpgradeLockHolder => $stopped->since,
+            $lock->isHeld(CacheEnum::UpgradeLock->value) => null,
+            default => CarbonImmutable::now()->subSeconds(RunCapellUpgradeAction::UPGRADE_LOCK_SECONDS),
+        };
+
+        if ($startedBy instanceof CarbonImmutable && Schema::hasTable(TableName::resolve('capell_upgrade_runs'))
             && Schema::hasTable(TableName::resolve('capell_upgrade_run_events'))) {
-            // An upgrade is written down before it takes the lock, so any that started later is another one.
             UpgradeRun::query()
                 ->where('status', UpgradeRunStatus::Running)
-                ->where('started_at', '<=', $stopped->since)
+                ->where('started_at', '<=', $startedBy)
                 ->when($ownRunId !== null, static fn (Builder $query): Builder => $query->whereKeyNot($ownRunId))
                 ->get()
                 ->each(static fn (UpgradeRun $run): UpgradeRun => MarkUpgradeRunFinishedAction::run(

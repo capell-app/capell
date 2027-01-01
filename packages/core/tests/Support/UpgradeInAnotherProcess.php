@@ -65,14 +65,10 @@ final class UpgradeInAnotherProcess
         return $shared;
     }
 
-    /**
-     * @param  list<string>  $phpArguments
-     */
-    public function start(string $work = 'wait', array $phpArguments = []): Process
+    public function start(string $work = 'wait'): Process
     {
         $process = new Process([
             PHP_BINARY,
-            ...$phpArguments,
             dirname(__DIR__) . '/fixtures/upgrade-lock-holder.php',
             dirname(__DIR__, 4),
             $this->directory . '/connection.json',

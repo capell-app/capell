@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Capell\Core\Actions\Upgrade\ClearStoppedUpgradeAction;
 use Capell\Core\Actions\Upgrade\CreateUpgradeRunAction;
 use Capell\Core\Console\Commands\UpgradeCommand;
 use Capell\Core\Data\Upgrade\UpgradeReadinessReportData;
@@ -52,6 +53,17 @@ it('does the upgrade that a killed one left undone, says so, and closes the kill
     expect($killed->refresh()->status)->toBe(UpgradeRunStatus::Failed)
         ->and(UpgradeRun::query()->latest('id')->value('status'))->toBe(UpgradeRunStatus::Succeeded)
         ->and(new DatabaseUpgradeLock()->isHeld('capell:upgrade'))->toBeFalse();
+});
+
+it('closes an upgrade in the history whose lock went away earlier, and leaves one that has just started', function (): void {
+    $longGone = upgradeThatNeverEnded();
+    $longGone->forceFill(['started_at' => now()->subHour()])->save();
+    $justStarted = upgradeThatNeverEnded();
+
+    ClearStoppedUpgradeAction::run();
+
+    expect($longGone->refresh()->status)->toBe(UpgradeRunStatus::Failed)
+        ->and($justStarted->refresh()->status)->toBe(UpgradeRunStatus::Running);
 });
 
 it('refuses beside an upgrade on another server until a person frees exactly that lock', function (): void {
