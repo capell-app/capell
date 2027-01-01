@@ -602,7 +602,7 @@ Upgrade state is split between two responsibilities:
 | `capell_upgrade_runs`       | One row per upgrade operation: queued, running, succeeded, failed, or manual-required. Stores user, options, stage, failure reason, manual commands, readiness warnings/errors, and a safe output excerpt. |
 | `capell_upgrade_run_events` | Append-only timeline for readiness checks, queue decisions, phase changes, warnings, errors, success events, and safe output excerpts.                                                                     |
 | `capell_upgrade_log`        | Step/version ledger only. Keeps `UpgradeStepContract` outcomes and package version snapshots.                                                                                                              |
-| `capell_upgrade_locks`      | Database-backed mutual exclusion for upgrades and rollbacks. Names the process that holds it, so the next upgrade on the same server replaces the row of a killed one at once.                              |
+| `capell_upgrade_locks`      | Database-backed mutual exclusion for upgrades and rollbacks. Names the process that holds it, so the next upgrade on the same server replaces the row of a killed one at once.                             |
 
 Do not use `capell_upgrade_log` for queue state or admin operation status. A run can fail before a step writes to the ledger, and an admin needs to see that failure even when no upgrade step reached the log.
 
