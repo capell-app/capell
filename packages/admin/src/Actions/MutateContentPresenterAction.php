@@ -70,6 +70,11 @@ class MutateContentPresenterAction
 
     private function normalizeRichEditorDocument(mixed $content): mixed
     {
+        // Copies of pages once stored the editor's document itself; read as words, it would be saved as "doc".
+        if (is_string($content) && ($document = StoredHtmlDocument::fromStored($content)) !== null) {
+            return StoredHtmlDocument::toStoredHtml($document) ?? StoredHtmlDocument::toHtml($document);
+        }
+
         if (! is_array($content) || ($content['type'] ?? null) !== 'doc') {
             return $content;
         }

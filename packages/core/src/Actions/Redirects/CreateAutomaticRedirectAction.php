@@ -29,6 +29,8 @@ class CreateAutomaticRedirectAction
             return false;
         }
 
+        $this->pointEarlierRedirectsAt($page, $language, $currentUrl);
+
         if ($this->hasManualRedirect($page, $language, $oldUrl)) {
             return false;
         }
@@ -53,6 +55,40 @@ class CreateAutomaticRedirectAction
         );
 
         return true;
+    }
+
+    /**
+     * An address the page had before the last one still points at the last one, which would send a visitor twice. And
+     * where the page goes back to an address it had, the redirect from that address would lead away from itself.
+     *
+     * @template TDeclaringModel of \Illuminate\Database\Eloquent\Model
+     *
+     * @param  Pageable<TDeclaringModel>  $page
+     */
+    private function pointEarlierRedirectsAt(Pageable $page, Language $language, string $currentUrl): void
+    {
+        $redirects = $page->pageUrls()
+            ->where('language_id', $language->getKey())
+            ->where('site_id', $page->site_id)
+            ->autoRedirects()
+            ->whereNotNull('target_url')
+            ->get();
+
+        foreach ($redirects as $redirect) {
+            if (! $redirect instanceof PageUrl) {
+                continue;
+            }
+
+            // The loaded page spares the observer looking it up for each one.
+            $redirect->setRelation('page', $page);
+
+            // Older data can hold one address twice. The page that has it now keeps it, and this rename goes on.
+            if ($redirect->url === $currentUrl || ($redirect->status && $this->hasConflictingActiveSource($page, $language, $redirect->url))) {
+                $redirect->delete();
+            } else {
+                $redirect->update(['target_url' => $currentUrl]);
+            }
+        }
     }
 
     private function configuredStatusCode(): RedirectStatusCodeEnum

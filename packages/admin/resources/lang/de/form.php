@@ -293,6 +293,7 @@ return [
     'meta_title' => [
         'label' => 'Meta-Titel',
         'helper' => 'Verwenden Sie Variablen wie :site, damit der Titel zum Inhalt der Website passt.',
+        'empty_helper' => 'Bleibt das Feld leer, werden der Titel der Seite und der Name der Website verwendet.',
     ],
     'meta_title_after_text' => 'Text nach dem Meta-Titel',
     'mobile' => 'Handy',

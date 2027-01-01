@@ -161,6 +161,24 @@ class CapellAdminManager
         );
     }
 
+    /**
+     * A panel that stands on the dashboard without being added in Edit dashboard, for everyone its
+     * canView() allows. A dashboard somebody has arranged keeps what they chose.
+     *
+     * @param  class-string<Widget>  $widgetClass
+     */
+    public function registerDefaultDashboardPanel(string $widgetClass): void
+    {
+        $this->registerDashboardFilamentWidget($widgetClass, DashboardEnum::Main);
+        $this->dashboardWidgetRegistry->registerByDefault($widgetClass);
+    }
+
+    /** @return list<class-string<Widget>> */
+    public function getDefaultDashboardPanels(): array
+    {
+        return $this->dashboardWidgetRegistry->byDefault();
+    }
+
     /** @return list<class-string<Widget>> */
     public function getDashboardFilamentWidgetsByRegion(DashboardEnum $dashboard, DashboardRegionEnum $region): array
     {

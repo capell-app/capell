@@ -4,8 +4,12 @@ declare(strict_types=1);
 
 namespace Capell\Core\EventSourcing\Rollback;
 
+use Capell\Core\Actions\SetupPageUrlsAction;
+use Capell\Core\Actions\UpdatePageUrlAction;
+use Capell\Core\Contracts\Pageable;
 use Capell\Core\Contracts\Publishing\SchedulesPublication;
 use Capell\Core\Events\FrontendSurrogateKeysInvalidated;
+use Capell\Core\Events\PageUrlsRewritten;
 use Capell\Core\EventSourcing\Aggregates\CapellAggregateRoot;
 use Capell\Core\EventSourcing\Contracts\CarriesAggregateState;
 use Capell\Core\EventSourcing\Contracts\CarriesRollbackOrigin;
@@ -20,6 +24,7 @@ use Capell\Core\Exceptions\PageUrlCollisionException;
 use Capell\Core\Models\Page;
 use Capell\Core\Support\PageTree\PageTreeLock;
 use Capell\Core\Support\Publishing\PageReviewGuard;
+use Capell\Core\Support\Url\PageUrlRewriteContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
@@ -47,9 +52,14 @@ final class RollbackService
         private readonly StoredEventRepository $storedEventRepository,
     ) {}
 
-    public function buildPreview(Model&EventSourced $model, int $toVersion): RollbackPreviewData
-    {
-        return PageReviewGuard::runInRecordContext($model, function () use ($model, $toVersion): RollbackPreviewData {
+    public function buildPreview(
+        Model&EventSourced $model,
+        int $toVersion,
+        bool $restoreAddress = false,
+        bool $removeAddedLanguages = false,
+        bool $restoreDates = false,
+    ): RollbackPreviewData {
+        return PageReviewGuard::runInRecordContext($model, function () use ($model, $toVersion, $restoreAddress, $removeAddedLanguages, $restoreDates): RollbackPreviewData {
             $recorded = $this->recordedStateAt($model->aggregateUuid(), $toVersion);
             $currentState = $model->eventSourcedSerializer()->capture($model);
             $restorable = RestorableState::of(
@@ -57,11 +67,15 @@ final class RollbackService
                 $currentState,
                 recordedIn: $recorded['workspaceId'],
                 ownWorkspace: (int) ($model->getAttributes()['workspace_id'] ?? 0),
+                restoreAddress: $restoreAddress,
+                removeAddedLanguages: $removeAddedLanguages,
+                restoreDates: $restoreDates,
             );
+            $state = $this->withValuesOfKeptLanguages($model, $restorable->state, $currentState, $removeAddedLanguages ? [] : $restorable->addedLanguageIds);
             $serializer = $model->eventSourcedSerializer();
             [$targetState, $limits] = $serializer instanceof PageStateSerializer && $model instanceof Page
-                ? $serializer->restorable($model, $restorable->state)
-                : [$restorable->state, []];
+                ? $serializer->restorable($model, $state)
+                : [$state, []];
 
             return new RollbackPreviewData(
                 toVersion: $toVersion,
@@ -76,6 +90,8 @@ final class RollbackService
                 targetState: $targetState,
                 isPartial: $restorable->isPartial,
                 mayBeOfStagedCopy: $restorable->mayBeOfStagedCopy,
+                oldAddresses: $restorable->oldAddresses,
+                addedLanguageIds: $restorable->addedLanguageIds,
             );
         });
     }
@@ -87,10 +103,19 @@ final class RollbackService
      * @param  bool  $acceptPartial  the person was shown that the version brings back only part of the record, or that
      *                               it may be of a staged copy. Without that such a version is refused: it can hold
      *                               words that nobody has reviewed.
+     * @param  bool  $restoreAddress  also bring back the old web address, with a redirect from the one of now
+     * @param  bool  $removeAddedLanguages  also remove the languages added since the version
+     * @param  bool  $restoreDates  also take the page offline when the dates of the version do, as undoing its publishing asks
      */
-    public function apply(Model&EventSourced $model, int $toVersion, bool $acceptPartial = false): RollbackPreviewData
-    {
-        $preview = PageReviewGuard::runInRecordContext($model, fn (): RollbackPreviewData => $this->restore($model, $toVersion, $acceptPartial));
+    public function apply(
+        Model&EventSourced $model,
+        int $toVersion,
+        bool $acceptPartial = false,
+        bool $restoreAddress = false,
+        bool $removeAddedLanguages = false,
+        bool $restoreDates = false,
+    ): RollbackPreviewData {
+        $preview = PageReviewGuard::runInRecordContext($model, fn (): RollbackPreviewData => $this->restore($model, $toVersion, $acceptPartial, $restoreAddress, $removeAddedLanguages, $restoreDates));
 
         // The restore ran with model events off, so what visitors were served is cleared here.
         if ($model instanceof SchedulesPublication) {
@@ -225,9 +250,15 @@ final class RollbackService
             : $headVersion;
     }
 
-    private function restore(Model&EventSourced $model, int $toVersion, bool $acceptPartial): RollbackPreviewData
-    {
-        $preview = $this->buildPreview($model, $toVersion);
+    private function restore(
+        Model&EventSourced $model,
+        int $toVersion,
+        bool $acceptPartial,
+        bool $restoreAddress,
+        bool $removeAddedLanguages,
+        bool $restoreDates,
+    ): RollbackPreviewData {
+        $preview = $this->buildPreview($model, $toVersion, $restoreAddress, $removeAddedLanguages, $restoreDates);
 
         if ($preview->isBlocked()) {
             throw new RollbackBlocked($preview->blockingIssues());
@@ -246,7 +277,7 @@ final class RollbackService
         }
 
         try {
-            DB::transaction(function () use ($model, $toVersion, $preview): void {
+            DB::transaction(function () use ($model, $toVersion, $preview, $restoreAddress): void {
                 $this->takeTurn($model, $preview->targetState);
 
                 // Somebody else may have taken an address since the preview, and the restore writes with model events off.
@@ -267,7 +298,14 @@ final class RollbackService
                         ->persist());
                 }
 
-                $serializer->restore($model, $preview->targetState);
+                $moves = $restoreAddress ? $preview->oldAddresses : [];
+                $isMoved = $restoreAddress && $model instanceof Pageable && $this->isMoved($serializer->capture($model), $preview->targetState);
+
+                $serializer->restore($model, $this->atCurrentAddresses($preview->targetState, $moves));
+
+                if ($model instanceof Pageable) {
+                    $this->settleAddresses($model, $moves, $isMoved);
+                }
 
                 // The record as it is now: it may have kept words or addresses the version does not have.
                 $versions->recordingFor($model, static fn () => $model->eventSourcedAggregate()::retrieve($model->aggregateUuid())
@@ -285,6 +323,121 @@ final class RollbackService
         }
 
         return $preview;
+    }
+
+    /**
+     * A property value for one language belongs to its translation, so those of a language that stays do too.
+     *
+     * @param  array<string, mixed>  $state
+     * @param  array<string, mixed>  $currentState
+     * @param  list<int>  $languageIds
+     * @return array<string, mixed>
+     */
+    private function withValuesOfKeptLanguages(Model $model, array $state, array $currentState, array $languageIds): array
+    {
+        if ($languageIds === [] || ! $model instanceof Page || ! is_array($state['propertyValues'] ?? null)) {
+            return $state;
+        }
+
+        $translationIds = $model->translations()->whereIn('language_id', $languageIds)->pluck('id')->all();
+        $state['propertyValues'] = [
+            ...$state['propertyValues'],
+            ...array_values(array_filter(
+                (array) ($currentState['propertyValues'] ?? []),
+                static fn (array $value): bool => in_array($value['translation_id'], $translationIds, false),
+            )),
+        ];
+
+        return $state;
+    }
+
+    /**
+     * Whether the slug or parent page changes, and with them the addresses of the pages below.
+     *
+     * @param  array<string, mixed>  $currentState
+     * @param  array<string, mixed>  $targetState
+     */
+    private function isMoved(array $currentState, array $targetState): bool
+    {
+        $place = static fn (array $state): array => [
+            data_get($state, 'attributes.parent_id'),
+            collect((array) ($state['translations'] ?? []))
+                ->mapWithKeys(static fn (mixed $translation): array => [(int) data_get($translation, 'language_id') => data_get($translation, 'meta.slug')])
+                ->sortKeys()
+                ->all(),
+        ];
+
+        [$parent, $slugs] = $place($currentState);
+        [$targetParent, $targetSlugs] = $place($targetState);
+
+        return $parent !== $targetParent || array_intersect_key($slugs, $targetSlugs) !== array_intersect_key($targetSlugs, $slugs);
+    }
+
+    /**
+     * An old address is not written with the rest of the version: it is changed afterwards, as by hand.
+     *
+     * @param  array<string, mixed>  $state
+     * @param  array<int, array{old: string, new: string}>  $moves
+     * @return array<string, mixed>
+     */
+    private function atCurrentAddresses(array $state, array $moves): array
+    {
+        foreach ((array) ($state['pageUrls'] ?? []) as $index => $url) {
+            $move = $moves[(int) data_get($url, 'language_id')] ?? null;
+
+            if ($move !== null && data_get($url, 'type') === null) {
+                $state['pageUrls'][$index]['url'] = $move['old'];
+            }
+        }
+
+        return $state;
+    }
+
+    /**
+     * Gives every language an address, moves the main one where the old one was asked for, and forwards visitors from
+     * the address they had. Every record with a web address, such as an article of a package, goes this way.
+     *
+     * @param  Pageable<Model>&Model  $page
+     * @param  array<int, array{old: string, new: string}>  $moves
+     */
+    private function settleAddresses(Pageable&Model $page, array $moves, bool $isMoved): void
+    {
+        $page->refresh()->load(['translations.language', 'pageUrls', 'site']);
+
+        foreach ($page->pageUrls->whereNull('type') as $url) {
+            if (isset($moves[$url->language_id])) {
+                $url->fill(['url' => $moves[$url->language_id]['new']])->save();
+            }
+        }
+
+        // A language brought back has no address of now.
+        $withAddress = $page->pageUrls->whereNull('type')->pluck('language_id')->all();
+
+        foreach ($page->translations as $translation) {
+            if (! in_array($translation->language_id, $withAddress, false)) {
+                // A record's own parent address can start with two slashes, such as that of an article under its blog page.
+                UpdatePageUrlAction::run($page->site, $translation, '/' . ltrim($page->getParentUrl($translation->language), '/'));
+            }
+        }
+
+        // Nobody has visited a staged copy, so it has no address to forward.
+        $forwards = ! PageReviewGuard::isStagedCopy($page) && resolve(PageUrlRewriteContext::class)->automaticRedirectsAllowed();
+
+        // The pages below move with it. Records without a hierarchy have none, and their address is already written.
+        if ($isMoved && $page::hasPageHierarchy()) {
+            SetupPageUrlsAction::run($page, automaticRedirectsAllowed: $forwards);
+        }
+
+        if ($moves === [] || ! $forwards) {
+            return;
+        }
+
+        event(new PageUrlsRewritten(
+            page: $page,
+            urlChanges: $moves,
+            descendantUrlChanges: [],
+            automaticRedirectsAllowed: true,
+        ));
     }
 
     /**

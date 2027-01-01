@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 return [
+    'copy' => 'Copy',
     'add_icon' => 'Add an icon',
     'use_site_languages' => 'Use site languages',
     'edit_user' => 'Edit user',
@@ -92,7 +93,6 @@ return [
     'remove' => 'Remove',
     'remove_package' => 'Remove package',
     'clear_search_and_filters' => 'Clear search and filters',
-    'replicate_page' => 'Replicate page',
     'reset_role_permissions' => 'Reset permissions',
     'resubmit_for_review' => 'Resubmit for review',
     'revisions' => 'Versions (:count)',
@@ -137,6 +137,7 @@ return [
     'get_more_extensions' => 'Get more extensions',
     'send_for_review' => 'Send for review',
     'schedule' => 'Schedule',
+    'open_copy' => 'Open the copy',
     'open_page' => 'Open page',
     'visual_editor' => 'Visual editor',
 ];

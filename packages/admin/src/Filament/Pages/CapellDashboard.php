@@ -1397,6 +1397,8 @@ class CapellDashboard extends Dashboard
             PersonalDraftsWidget::class,
             ...($editor ? [DashboardApprovalsTable::class, DashboardScheduledPublishingTable::class] : []),
             DashboardRecentChangesTable::class,
+            // Panels that extensions put here, after the person's own work. Each is drawn only where canView() allows.
+            ...CapellAdmin::getDefaultDashboardPanels(),
         ];
     }
 

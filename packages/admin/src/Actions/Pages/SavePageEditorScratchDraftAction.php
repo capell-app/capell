@@ -35,6 +35,10 @@ final class SavePageEditorScratchDraftAction
             return new PageEditorScratchDraftResultData(PageEditorScratchDraftStatus::Unauthorized);
         }
 
+        if (SaveEditorScratchDraftAction::isTooLarge($input->payload)) {
+            return new PageEditorScratchDraftResultData(PageEditorScratchDraftStatus::TooLarge);
+        }
+
         // Asked before the transaction starts, so that the lock is the first thing in it: see LockPageDraftAction.
         $page = SiteAccess::forActor($input->user)->query($input->page::class)->whereKey($input->page->getKey())->lockForUpdate();
 

@@ -112,19 +112,18 @@ class ThemeObserver
         DB::afterCommit(static fn () => GenerateThemeImageAction::dispatch((int) $theme->getKey(), $signature));
     }
 
+    /** A page shows the theme of its layout before the theme of its site, so both kinds of site are refreshed. */
     private function purgeFrontendCdnCache(Theme $theme): void
     {
-        $query = Site::query();
+        $layoutSiteIds = $theme->layouts()->distinct()->pluck('site_id');
 
-        if (! $theme->default) {
-            $query->where('theme_id', $theme->getKey());
-        }
+        // The default theme, and a layout without a site, can be shown by every site.
+        $siteIds = $theme->default || $layoutSiteIds->contains(null)
+            ? Site::query()->pluck('id')
+            : $theme->sites()->pluck('id')->merge($layoutSiteIds)->unique();
 
-        $siteIds = $query
-            ->pluck('id')
+        event(new FrontendSurrogateKeysInvalidated(array_values($siteIds
             ->map(fn (int $siteId): string => 'site-' . $siteId)
-            ->all();
-
-        event(new FrontendSurrogateKeysInvalidated($siteIds));
+            ->all())));
     }
 }

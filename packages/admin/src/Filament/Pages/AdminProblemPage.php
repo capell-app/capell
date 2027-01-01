@@ -18,7 +18,7 @@ use Override;
 
 /**
  * Shown inside the admin, with its sidebar and search, when a signed-in person opens
- * a screen their role does not include or a record that no longer exists. It is never
+ * a screen their role does not include, a record that no longer exists or a screen that broke. It is never
  * routed or listed: RenderAdminProblemPage mounts it in place of the stock error page.
  */
 final class AdminProblemPage extends FilamentPage
@@ -45,7 +45,9 @@ final class AdminProblemPage extends FilamentPage
 
     public function mount(): void
     {
-        $this->status = request()->attributes->get(self::STATUS_ATTRIBUTE) === 403 ? 403 : 404;
+        $status = request()->attributes->get(self::STATUS_ATTRIBUTE);
+        $this->status = in_array($status, [403, 500], true) ? $status : 404;
+
         $this->isSetupDone = $this->status === 403 && request()->attributes->get(self::SETUP_DONE_ATTRIBUTE) === true;
     }
 
@@ -56,13 +58,20 @@ final class AdminProblemPage extends FilamentPage
             return __('capell-admin::problem.setup_done_title');
         }
 
-        return $this->status === 403
-            ? __('capell-admin::problem.denied_title')
-            : __('capell-admin::problem.missing_title');
+        return match ($this->status) {
+            403 => __('capell-admin::problem.denied_title'),
+            500 => __('capell-admin::problem.broken_title'),
+            default => __('capell-admin::problem.missing_title'),
+        };
     }
 
     public function getMessage(): string
     {
+        if ($this->status === 500) {
+            // The time is what the person who reads the log looks for.
+            return __('capell-admin::problem.broken_message', ['time' => now()->format('H:i')]);
+        }
+
         if ($this->status !== 403) {
             return __('capell-admin::problem.missing_message');
         }

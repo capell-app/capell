@@ -32,7 +32,7 @@ it('offers the unsaved words in a box that can be read in dark mode', function (
     Livewire::test(CreatePage::class)->set('data.site_id', $site->id)->set('data.name', 'Unfinished');
 
     Livewire::test(CreatePage::class)
-        ->assertSee(__('capell-admin::scratch_drafts.title'))
+        ->assertSee('You have unsaved work from')
         ->assertSeeHtml('dark:bg-gray-900');
 });
 
@@ -41,10 +41,10 @@ it('recovers incomplete creation data after a reload without creating a page', f
     $first = Livewire::test(CreatePage::class)->set('data.site_id', $site->id)->set('data.name', 'Unfinished');
     $draft = EditorScratchDraft::query()->where('context', $first->instance()->creationRecoveryContext)->sole();
     expect($draft->payload['name'])->toBe('Unfinished')
-        ->and($draft->expires_at->diffInHours($draft->saved_at, true))->toBe(168.0)
+        ->and($draft->expires_at->diffInHours($draft->saved_at, true))->toBe(2160.0)
         ->and(Page::query()->count())->toBe(0);
     $second = Livewire::test(CreatePage::class)->set('data.site_id', $site->id)
-        ->assertSee(__('capell-admin::scratch_drafts.restore'));
+        ->assertSee(__('capell-admin::page_saving.restore'));
     $second->call('restoreCreationRecovery', $draft->id, $draft->revision, $draft->content_hash)
         ->assertSet('data.name', 'Unfinished');
     expect($draft->fresh())->not->toBeNull();
@@ -169,14 +169,14 @@ it('offers the committed current creation draft when an older browser snapshot s
     $component->snapshot = $olderSnapshot;
     $component->set('data.name', 'New unsaved')
         ->assertSet('creationRecoveryConflict', true)
-        ->assertSee(__('capell-admin::scratch_drafts.restore'));
+        ->assertSee(__('capell-admin::page_saving.restore'));
     expect($draft->refresh()->payload['name'])->toBe('Committed');
     $newContext = $component->instance()->creationRecoveryContext;
     expect(EditorScratchDraft::query()->where('context', $newContext)->sole()->payload['name'])->toBe('New unsaved');
     $component->call('restoreCreationRecovery', $draft->id, $draft->revision, $draft->content_hash)
         ->set('data.name', 'Continued');
-    expect($draft->refresh()->payload['name'])->toBe('Committed')
-        ->and(EditorScratchDraft::query()->where('context', $newContext)->sole()->payload['name'])->toBe('Continued');
+    // The person chose to continue it in place of this form, so there is one copy, and it goes when the page is made.
+    expect($draft->refresh()->payload['name'])->toBe('Continued')->and(EditorScratchDraft::query()->count())->toBe(1);
 });
 
 it('starts a new creation recovery after its own expired row was pruned', function (): void {

@@ -70,27 +70,14 @@ final class MediaLinkedInText
      */
     public static function recordsLinkingTo(Media $media): iterable
     {
-        $names = self::names([$media]);
-        $table = null;
-        $found = [];
-        $isOnSite = false;
+        $links = self::linksTo([$media], $unreadable);
+        $isOnSite = $unreadable !== null;
 
-        try {
-            foreach (StoredText::rows($table) as [$key, $text]) {
-                if (self::keysIn($text, $names) !== []) {
-                    $found[(string) $table][] = $key;
-                }
-            }
-        } catch (Throwable $throwable) {
-            report($throwable);
-            $isOnSite = true;
-        }
-
-        foreach ($found as $name => $keys) {
+        foreach ($links[(int) $media->getKey()] ?? [] as $name => $keys) {
             $model = StoredText::modelFor($name);
 
             if ($model instanceof Model) {
-                yield from $model->newQueryWithoutScopes()->whereKey(array_values(array_unique($keys)))->get();
+                yield from $model->newQueryWithoutScopes()->whereKey($keys)->get();
             } else {
                 $isOnSite = $isOnSite || $name === TableName::physical('settings');
             }
@@ -102,6 +89,41 @@ final class MediaLinkedInText
     }
 
     /**
+     * Where stored text links to each of the files: the rows by table, read once for all of them.
+     *
+     * @param  iterable<Media>  $media
+     * @param  string|null  $unreadable  set to the table that could not be read, or '' when the tables could not be listed, so no file can be ruled out
+     * @return array<int, array<string, list<int|string|null>>> only files with a link, by media key
+     */
+    public static function linksTo(iterable $media, ?string &$unreadable = null): array
+    {
+        $names = self::names(is_array($media) ? $media : iterator_to_array($media, false));
+        $links = [];
+        $table = null;
+
+        if ($names === []) {
+            return [];
+        }
+
+        try {
+            foreach (StoredText::rows($table) as [$row, $text]) {
+                foreach (array_keys(self::keysIn($text, $names)) as $key) {
+                    $links[$key][(string) $table][] = $row;
+                }
+            }
+        } catch (Throwable $throwable) {
+            report($throwable);
+            // Without a table's name the list of tables could not be made: that rules out no file either.
+            $unreadable = $table ?? '';
+        }
+
+        return array_map(static fn (array $tables): array => array_map(
+            static fn (array $rows): array => array_values(array_unique($rows)),
+            $tables,
+        ), $links);
+    }
+
+    /**
      * @param  array<array-key, Media>  $media
      * @return array<string, array<int, string>> file names without extension, by folder then media key
      */
@@ -110,6 +132,11 @@ final class MediaLinkedInText
         $names = [];
 
         foreach ($media as $file) {
+            // A blank record has no folder yet, and no text can link to it.
+            if (! $file->exists) {
+                continue;
+            }
+
             $paths = PathGeneratorFactory::create($file);
 
             foreach ([$paths->getPath($file), $paths->getPathForConversions($file), $paths->getPathForResponsiveImages($file)] as $folder) {

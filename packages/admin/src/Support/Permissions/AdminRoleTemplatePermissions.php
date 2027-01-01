@@ -94,7 +94,7 @@ final class AdminRoleTemplatePermissions implements RoleTemplatePermissions
     private function author(): array
     {
         return [
-            ...$this->affixes('Page', ['view_any', 'view', 'create', 'update', 'edit_content', 'edit_layout']),
+            ...$this->affixes('Page', ['view_any', 'view', 'create', 'update', 'edit_content', 'edit_layout', 'replicate']),
             ...$this->affixes('PageUrl', ['view_any', 'view', 'create', 'update']),
             ...$this->affixes('Media', ['view_any', 'view', 'create', 'update']),
             // Menus are site structure, so they start at Administrator. Authors and Editors see only

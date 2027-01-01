@@ -147,6 +147,9 @@ final readonly class RefreshAdminPanelUpgradeTask implements UpgradeTaskContract
 
         $defaults = ResolveDefaultRolePermissionsAction::run($administrator->name, $administrator->guard_name);
 
+        // Copying pages joined the default roles later, and an upgrade gives it to nobody.
+        $defaults = array_diff($defaults, [ResourceEnum::Page->permission('replicate')]);
+
         return $defaults !== [] && array_diff($defaults, $administrator->permissions()->pluck('name')->all()) === [];
     }
 

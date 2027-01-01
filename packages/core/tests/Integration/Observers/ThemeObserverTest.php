@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 use Capell\Core\Actions\GenerateThemeImageAction;
 use Capell\Core\Actions\InvalidateGeneratedThemeImageAction;
+use Capell\Core\Events\FrontendSurrogateKeysInvalidated;
 use Capell\Core\Events\ThemeColorsUpdated;
+use Capell\Core\Models\Layout;
+use Capell\Core\Models\Site;
 use Capell\Core\Models\Theme;
 use Capell\Core\Support\CapellCoreHelper;
 use Illuminate\Support\Facades\Event;
@@ -293,3 +296,24 @@ function pixelHex(GdImage $image, int $xPosition, int $yPosition): string
 
     return sprintf('#%02x%02x%02x', $colors['red'], $colors['green'], $colors['blue']);
 }
+
+it('refreshes the stored pages of every site that shows a saved theme through its own choice or a layout', function (bool $sharedLayout): void {
+    $theme = Theme::factory()->createOne(['default' => false]);
+    $other = Theme::factory()->createOne(['default' => false]);
+    $bySite = Site::factory()->createOne(['theme_id' => $theme->getKey()]);
+    $byLayout = Site::factory()->createOne(['theme_id' => $other->getKey()]);
+    $neither = Site::factory()->createOne(['theme_id' => $other->getKey()]);
+    Layout::factory()->createOne(['theme_id' => $theme->getKey(), 'site_id' => $sharedLayout ? null : $byLayout->getKey()]);
+
+    Event::fake([FrontendSurrogateKeysInvalidated::class]);
+    $theme->update(['name' => 'New look']);
+
+    $refreshed = Event::dispatched(FrontendSurrogateKeysInvalidated::class)
+        ->flatMap(fn (array $arguments): array => $arguments[0]->surrogateKeys);
+
+    expect($refreshed)->toContain('site-' . $bySite->getKey(), 'site-' . $byLayout->getKey())
+        ->and($refreshed->contains('site-' . $neither->getKey()))->toBe($sharedLayout);
+})->with([
+    'a layout of one site' => [false],
+    'a layout every site can use' => [true],
+]);

@@ -4,11 +4,8 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Filament\Actions\Page;
 
-use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Filament\Actions\Concerns\CanReplicatePage;
-use Capell\Admin\Filament\Resources\Pages\PageResource;
-use Capell\Admin\Support\AdminSurfaceLookup;
-use Capell\Core\Models\Blueprint;
+use Capell\Admin\Filament\Actions\Concerns\NamesItselfCopy;
 use Capell\Core\Models\Page;
 use Filament\Actions\ReplicateAction;
 use Filament\Support\Enums\Width;
@@ -17,30 +14,24 @@ use Override;
 class ReplicatePageAction extends ReplicateAction
 {
     use CanReplicatePage;
+    use NamesItselfCopy;
 
     #[Override]
     protected function setUp(): void
     {
         parent::setUp();
 
+        $this->nameItselfCopy();
+
         $this->slideOver()
             ->groupedIcon('heroicon-o-square-2-stack')
             ->modalWidth(Width::ScreenLarge)
             ->closeModalByClickingAway(false)
             ->successNotificationTitle(fn (self $action): string => $action->replicatePageSuccessTitle())
-            ->successRedirectUrl(function (Page $replica): string {
-                $type = $replica->blueprint()->first();
-                $configuredResource = $type instanceof Blueprint ? ($type->admin['resource'] ?? null) : null;
-                $resourceClass = AdminSurfaceLookup::resource(ResourceEnum::Page, $configuredResource);
-
-                if ($resourceClass === '0') {
-                    $resourceClass = PageResource::class;
-                }
-
-                return $resourceClass::getUrl('edit', ['record' => $replica]);
-            })
+            ->successRedirectUrl(fn (self $action, Page $replica): string => $action->replicaEditUrl($replica))
             ->schema($this->replicatePageSchema(...))
             ->fillForm($this->replicatePageFillForm(...))
+            ->afterFormFilled($this->replicatePageAfterFormFilled(...))
             ->action($this->replicatePageAction(...));
     }
 }

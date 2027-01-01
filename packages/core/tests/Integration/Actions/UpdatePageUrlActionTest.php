@@ -127,7 +127,7 @@ it('saves after restoring an older slug with a redirect preceding the canonical 
     $canonical->forceFill(['url' => '/newer'])->saveQuietly();
     PageAggregate::retrieve($this->page->uuid)->recordRevision($serializer->capture($this->page))->persist();
 
-    ApplyRollbackAction::run($this->page->fresh(), $targetVersion);
+    ApplyRollbackAction::run($this->page->fresh(), $targetVersion, restoreAddress: true);
 
     // Restore identifies rows by path and can recreate the older canonical row.
     $canonical = $this->page->pageUrls()->whereNull('type')->firstOrFail();

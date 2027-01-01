@@ -7,7 +7,12 @@ name: MariaDB proofs
 # nightly so a change in the mariadb image is caught within a day. Run it by hand with
 # workflow_dispatch; docs/packages/database-and-migrations.md has the local commands.
 
+# A required check on main. On a pull request the job is skipped, which counts as passed: a
+# required check that never reports would keep every pull request out of the queue.
+
 on:
+  pull_request:
+    branches: [main]
   merge_group:
     types: [checks_requested]
   push:
@@ -26,6 +31,7 @@ concurrency:
 jobs:
   mariadb-proofs:
     name: Opt-in proofs on MariaDB 11.8
+    if: ${{ github.event_name != 'pull_request' }}
     runs-on: ubuntu-latest
     # A hang ceiling only, never a speed assertion.
     timeout-minutes: 20

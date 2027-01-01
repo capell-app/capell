@@ -25,6 +25,8 @@ use Illuminate\Support\Facades\Facade;
  * @method static void registerDashboardFilamentWidget(string $widgetClass, DashboardEnum ...$dashboards)
  * @method static void registerDashboardPanel(DashboardRegionEnum $region, string $widgetClass, DashboardEnum ...$dashboards)
  * @method static list<class-string<Widget>> getDashboardFilamentWidgets(DashboardEnum $dashboard)
+ * @method static void registerDefaultDashboardPanel(string $widgetClass)
+ * @method static list<class-string<Widget>> getDefaultDashboardPanels()
  * @method static list<class-string<Widget>> getDashboardFilamentWidgetsByRegion(DashboardEnum $dashboard, DashboardRegionEnum $region)
  * @method static void registerMarketingStudioAction(MarketingStudioActionData $action)
  * @method static array<string, list<MarketingStudioActionData>> getMarketingStudioActions()

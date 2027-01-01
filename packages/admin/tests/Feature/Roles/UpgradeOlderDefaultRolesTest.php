@@ -105,6 +105,16 @@ function upgradeFrom(array $rolePermissions): void
     SyncCapellPermissionsAction::run(PermissionSyncMode::Upgrade);
 }
 
+/**
+ * A new role's whole default list, less copying pages, which an upgrade gives to nobody.
+ *
+ * @return list<string>
+ */
+function defaultsAnUpgradeGives(string $role): array
+{
+    return array_values(array_diff(ResolveDefaultRolePermissionsAction::run($role, 'web'), ['Replicate:Page']));
+}
+
 /** @return list<string> */
 function roleHolds(string $role): array
 {
@@ -195,7 +205,7 @@ it('gives a site that had no Author role one that can do everything a new Author
 
     upgradeFrom($rolePermissions);
 
-    expect(roleHolds('author'))->toEqualCanonicalizing(ResolveDefaultRolePermissionsAction::run('author', 'web'))
+    expect(roleHolds('author'))->toEqualCanonicalizing(defaultsAnUpgradeGives('author'))
         ->and(array_values(array_diff(AUTHOR_FROM_1_0_92, roleHolds('author'))))->toBe([]);
 
     $author = personOnSiteWith('author');
@@ -219,7 +229,7 @@ it('gives a missing Author role its permissions even when one site made a role o
     upgradeFrom(['admin' => ADMIN_TO_1_0_91]);
 
     $shared = Role::query()->where('name', 'author')->whereNull('team_id')->firstOrFail();
-    expect($shared->permissions()->pluck('name')->all())->toEqualCanonicalizing(ResolveDefaultRolePermissionsAction::run('author', 'web'))
+    expect($shared->permissions()->pluck('name')->all())->toEqualCanonicalizing(defaultsAnUpgradeGives('author'))
         ->and($onlyHere->permissions()->count())->toBe(0);
 });
 

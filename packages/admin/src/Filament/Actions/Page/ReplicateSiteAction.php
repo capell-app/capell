@@ -6,6 +6,7 @@ namespace Capell\Admin\Filament\Actions\Page;
 
 use Capell\Admin\Actions\Cache\QueueStaticSiteGenerationAction;
 use Capell\Admin\Filament\Actions\Concerns\CanReplicateSite;
+use Capell\Admin\Filament\Actions\Concerns\NamesItselfCopy;
 use Capell\Admin\Filament\Resources\Sites\Pages\EditSite;
 use Capell\Core\Models\Site;
 use Filament\Actions\Action;
@@ -17,11 +18,14 @@ use Override;
 class ReplicateSiteAction extends ReplicateAction
 {
     use CanReplicateSite;
+    use NamesItselfCopy;
 
     #[Override]
     protected function setUp(): void
     {
         parent::setUp();
+
+        $this->nameItselfCopy();
 
         $submitAction = $this->getModalSubmitAction();
 

@@ -510,7 +510,6 @@ it('documents one public distribution and commercial licensing story', function 
 
     expect($readme)
         ->toContain('The free Capell CMS packages are MIT-licensed and install from public Packagist repositories without a Capell account.')
-        ->toContain('For the shipped 1.x line')
         ->toContain('The free Capell CMS packages are MIT-licensed')
         ->toContain('Paid marketplace packages remain commercially licensed')
         ->not->toContain('not published through a public source repository')
@@ -524,13 +523,35 @@ it('documents one public distribution and commercial licensing story', function 
         ->and($installMatrix)
         ->toContain('Capell 1.x demo')
         ->toContain('Install the free Capell CMS packages')
-        ->toContain('Paid Marketplace packages use separate commercial terms and entitlement-scoped Composer access')
-        ->and($supportPolicy)
-        ->toContain('Each Capell 1.x minor receives security fixes for at least 24 months from its release date')
-        ->toContain('at least 12 months after the next major release');
+        ->toContain('Paid Marketplace packages use separate commercial terms and entitlement-scoped Composer access');
 
     foreach ([$readme, $install, $installMatrix, $supportPolicy] as $publicDocument) {
         expect($publicDocument)->not->toContain('0.0.x');
+    }
+});
+
+it('promises fixes for the newest version only, wherever it speaks of support', function (): void {
+    $root = dirname(__DIR__, 2);
+    $promises = [
+        $root . '/README.md',
+        $root . '/SECURITY.md',
+        $root . '/docs/operations/support-policy.md',
+        $root . '/docs/packages/extension-api-versioning.md',
+        ...glob($root . '/packages/*/README.md') ?: [],
+        ...glob($root . '/packages/*/SECURITY.md') ?: [],
+    ];
+
+    foreach ($promises as $path) {
+        expect((string) file_get_contents($path))->toMatch('/only the newest [^.]*version gets fixes/i', $path);
+    }
+
+    // A buyer plans maintenance by these pages: none may promise a term, or fixes for an older version.
+    $pages = Finder::create()->files()->in([$root . '/docs', $root . '/packages'])->exclude(['vendor', 'node_modules'])->name('*.md');
+
+    foreach ([$root . '/README.md', $root . '/SECURITY.md', ...array_keys(iterator_to_array($pages))] as $page) {
+        expect((string) file_get_contents($page))
+            ->not->toMatch('/(?:security|bug)[ -]fix[^.\n|]*\b\d+[ -](?:month|year)/i', $page)
+            ->not->toMatch('/\bLTS (?:policy|line|version|release)/', $page);
     }
 });
 

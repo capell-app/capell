@@ -24,7 +24,11 @@ const editor = (t, { framed = false, form = { text: 'Published' } } = {}) => {
     const watchers = {}
     const closed = []
     let answered, sent, finished
+    const left = []
     globalThis.window = {
+        addEventListener: (name, listener) => (listeners[name] = listener),
+        removeEventListener() {},
+        capellKeepWordsOnLeave: (wire, method) => left.push(method),
         dispatchEvent: (event) => {
             assert.equal(event.type, 'close-notification')
             closed.push(event.detail.id)
@@ -59,6 +63,7 @@ const editor = (t, { framed = false, form = { text: 'Published' } } = {}) => {
     const state = new Function('$wire', `return (${attribute('x-data')})`)(
         $wire,
     )
+    state.$dispatch = () => {}
     const scope = new Function(
         'state',
         '$wire',
@@ -80,6 +85,11 @@ const editor = (t, { framed = false, form = { text: 'Published' } } = {}) => {
     }
 
     return {
+        leave: () => {
+            listeners.pagehide()
+
+            return left
+        },
         $wire,
         state,
         closed,
@@ -620,7 +630,10 @@ test('the badge says where the page stands and never that something is being sav
 test('Preview shows as soon as something is typed, and keeps its place otherwise', (t) => {
     const page = editor(t)
     // The page has nothing to preview when it opens.
-    const classes = attribute('x-bind:class').replace('@js($hasPreview)', 'false')
+    const classes = attribute('x-bind:class').replace(
+        '@js($hasPreview)',
+        'false',
+    )
     const isInvisible = () =>
         new Function('state', '$wire', `with (state) { return (${classes}) }`)(
             page.state,
@@ -632,4 +645,15 @@ test('Preview shows as soon as something is typed, and keeps its place otherwise
     page.change('Something typed')
     page.fire('input')
     assert.equal(isInvisible(), false)
+})
+
+test('a tab that closes sends what was typed in its last seconds, and nothing that is kept', async (t) => {
+    const page = editor(t)
+    assert.deepEqual(page.leave(), [])
+    page.fire('input')
+    assert.deepEqual(page.leave(), ['autosave'])
+    page.wait()
+    await Promise.resolve()
+    await Promise.resolve()
+    assert.deepEqual(page.leave(), ['autosave'])
 })

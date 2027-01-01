@@ -10,6 +10,7 @@ use Capell\Core\EventSourcing\Events\PageRolledBack;
 use Capell\Core\Models\Page;
 use Capell\Frontend\Actions\PurgeCdnCacheByPageAction;
 use Capell\Frontend\Support\Cache\FrontendCacheInvalidationObserver;
+use Capell\Frontend\Support\Cache\PublicUrlMissCache;
 
 final readonly class PurgeCdnCacheOnPageRollbackSubscriber implements EventSubscriber
 {
@@ -31,6 +32,8 @@ final readonly class PurgeCdnCacheOnPageRollbackSubscriber implements EventSubsc
             return;
         }
 
+        // A restore runs with model events off, so a page it puts on the site would stay "not found" for a while.
+        PublicUrlMissCache::invalidate();
         resolve(FrontendCacheInvalidationObserver::class)->saved($page);
         PurgeCdnCacheByPageAction::run($page);
     }
