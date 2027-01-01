@@ -110,7 +110,7 @@ it('takes a shared picture from one block only, and deletes it with the last', f
         ->and($page->fresh()->getMedia('media'))->toBeEmpty();
 });
 
-it('gives a duplicated block the same picture, and its own once replaced', function (): void {
+it('gives a duplicated block the same picture, and its own once replaced', function (int $replaced, array $expected): void {
     $form = Livewire::test(ContentBlockPictureForm::class, ['record' => Page::factory()->createOne(), 'stored' => pictureBlocks(1)]);
     choosePicture($form, 0, 'one')->call('save');
     $form = reopen($form);
@@ -118,9 +118,13 @@ it('gives a duplicated block the same picture, and its own once replaced', funct
     $form->callAction(TestAction::make('clone')->schemaComponent('content')->arguments(['item' => blockKeys($form)[0]]));
     $form->call('save')->assertHasNoErrors();
     $form = reopen($form);
-    expect(shownPictures($form))->toBe(['one', 'one']);
+    expect(shownPictures($form))->toBe(['one', 'one'])
+        ->and(array_unique(array_column(array_column(array_column($form->get('stored'), 'data'), '__capell'), 'instance_id')))->toHaveCount(2);
 
-    choosePicture($form, 1, 'two')->call('save');
+    choosePicture($form, $replaced, 'two')->call('save');
 
-    expect(shownPictures(reopen($form)))->toBe(['one', 'two']);
-});
+    expect(shownPictures(reopen($form)))->toBe($expected);
+})->with([
+    'the copy is replaced' => [1, ['one', 'two']],
+    'the original is replaced' => [0, ['two', 'one']],
+]);
