@@ -7,6 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- An extension can put its panel on the dashboard from the start, for the people who may see it. A dashboard you have arranged stays as it is.
 - In **Set up your site**, **Skip for now** asks first when you have entered something, because skipping does not keep it. With nothing entered, it skips at once.
 - Each content block keeps its own picture. Before, the blocks of a page shared one. A picture stored earlier still shows in the blocks until you replace or remove it there.
 - A picture in use is no longer a puzzle on **Media**. **Delete** stands there switched off and says why, for example “Used on 3 pages, so it cannot be deleted”, the places are listed with links (places you cannot open are only counted), and **Replace file** beside it changes the picture everywhere at once. A picture nothing uses can now be deleted on its own, not only several at once; it goes to the trash. A picture whose address is pasted into a text, or that an extension records as shown, counts as in use, is no longer called unused, and the server refuses to delete it. When Capell cannot read a place that might use it, nothing counts as unused. A picture kept only by publishing history says so. Before you delete, Capell says that it does not check earlier versions of pages, which would lose the picture.

@@ -20,6 +20,9 @@ class DashboardFilamentWidgetRegistry extends AbstractKeyedRegistry
     /** @var array<string, DashboardRegionEnum> */
     private array $regions = [];
 
+    /** @var array<class-string<Widget>, true> */
+    private array $standingByDefault = [];
+
     /** @var array<string, DashboardWidgetSectionEnum>|null */
     private ?array $contributedSections = null;
 
@@ -67,6 +70,22 @@ class DashboardFilamentWidgetRegistry extends AbstractKeyedRegistry
         foreach ($dashboards as $dashboard) {
             $this->regions[$dashboard->value . ':' . $widgetClass] = $region;
         }
+    }
+
+    /** @param class-string<Widget> $widgetClass */
+    public function registerByDefault(string $widgetClass): void
+    {
+        $this->register($widgetClass, DashboardEnum::Main);
+        $this->standingByDefault[$widgetClass] = true;
+    }
+
+    /** @return list<class-string<Widget>> */
+    public function byDefault(): array
+    {
+        return array_values(array_filter(
+            $this->forDashboard(DashboardEnum::Main),
+            fn (string $widgetClass): bool => isset($this->standingByDefault[$widgetClass]),
+        ));
     }
 
     /** @return list<class-string<Widget>> */
