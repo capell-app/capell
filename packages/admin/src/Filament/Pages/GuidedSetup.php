@@ -552,6 +552,9 @@ class GuidedSetup extends FilamentPage
             return;
         }
 
+        // The answers are let go on purpose, so the browser must not ask again while leaving.
+        $this->rememberData();
+
         // Skipping closes the wizard for good, so the notice says where the setup carries on: the site's settings.
         Notification::make()
             ->success()
@@ -857,6 +860,12 @@ class GuidedSetup extends FilamentPage
                 ->label(__('capell-admin::setup.skip'))
                 ->color('gray')
                 ->visible(fn (): bool => ! $this->created)
+                // Skipping closes the setup for good, so it asks first where something would be lost.
+                ->requiresConfirmation()
+                ->modalHidden(fn (): bool => ! $this->hasUnsavedAnswers())
+                ->modalHeading(__('capell-admin::setup.skip_confirm_heading'))
+                ->modalDescription(__('capell-admin::setup.skip_confirm_body'))
+                ->modalSubmitActionLabel(__('capell-admin::setup.skip_confirm_button'))
                 ->action(fn () => $this->skip()),
         ];
     }
@@ -887,6 +896,16 @@ class GuidedSetup extends FilamentPage
             'importer' => $importer,
             'links' => $this->developerLinks(),
         ]];
+    }
+
+    /** Whether the answers differ from the ones the page opened with, by the same measure as the browser's question. */
+    private function hasUnsavedAnswers(): bool
+    {
+        $opened = $this->savedDataHash;
+        $this->rememberData();
+        [$now, $this->savedDataHash] = [$this->savedDataHash, $opened];
+
+        return $now !== $opened;
     }
 
     /** A theme keeps one main colour for all its sites, so the person hears it when another site changes too. */

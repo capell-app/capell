@@ -5,6 +5,9 @@ declare(strict_types=1);
 return [
     'title' => 'Website einrichten',
     'skip' => 'Vorerst überspringen',
+    'skip_confirm_heading' => 'Überspringen und Angaben verwerfen?',
+    'skip_confirm_body' => 'Ihre Angaben werden nicht gespeichert. Sie können Ihre Website später in ihren Einstellungen einrichten.',
+    'skip_confirm_button' => 'Überspringen und verwerfen',
     'skipped' => 'Einrichtung übersprungen. Richten Sie Ihre Website jederzeit in ihren Einstellungen weiter ein.',
     'step_business' => 'Wofür ist diese Website?',
     'business_help' => 'Danach richten sich die Seiten und Texte, mit denen Sie beginnen. Sie können jede Seite später ändern.',

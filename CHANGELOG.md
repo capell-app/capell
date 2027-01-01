@@ -7,6 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- In **Set up your site**, **Skip for now** asks first when you have entered something, because skipping does not keep it. With nothing entered, it skips at once.
 - A picture in use is no longer a puzzle on **Media**. **Delete** stands there switched off and says why, for example “Used on 3 pages, so it cannot be deleted”, the places are listed with links (places you cannot open are only counted), and **Replace file** beside it changes the picture everywhere at once. A picture nothing uses can now be deleted on its own, not only several at once; it goes to the trash. A picture whose address is pasted into a text, or that an extension records as shown, counts as in use, is no longer called unused, and the server refuses to delete it. When Capell cannot read a place that might use it, nothing counts as unused. A picture kept only by publishing history says so. Before you delete, Capell says that it does not check earlier versions of pages, which would lose the picture.
 - Copying a page keeps its meta description, also with an SEO package installed. Before, the copy had none.
 - A page’s history no longer opens pushed to one side on a phone in German, where **Restore** was out of sight. It now opens at its start, with **Restore** and **Changes** in view.
