@@ -28,6 +28,7 @@ use Capell\Admin\Support\AdminSurfaceLookup;
 use Capell\Admin\Support\Pages\NewPageReview;
 use Capell\Admin\Support\Pages\PageCreationRecovery;
 use Capell\Admin\Support\Pages\PagePublishSentinel;
+use Capell\Admin\Support\Pages\PageTypeAccess;
 use Capell\Admin\Support\Publishing\SavingMoment;
 use Capell\Admin\Support\Publishing\ScheduleTime;
 use Capell\Admin\Support\TypedWork\SecretFields;
@@ -50,6 +51,7 @@ use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
@@ -512,6 +514,20 @@ class CreatePage extends CreateRecord implements HasPageResource
 
         $data['site_id'] ??= request('site_id')
             ?? SiteAccess::current()->query($model)->default()->first()?->id;
+
+        // The form offers no choice of page type: it is the resource's own. Another one, named by the request, must
+        // be open to this person.
+        $typeId = (int) ($data['blueprint_id'] ?? 0);
+
+        if (
+            $typeId !== 0
+            && $typeId !== (int) Page::getDefaultType(static::getResource()::getResourceName())?->getKey()
+            && ! PageTypeAccess::allows($typeId, (int) $data['site_id'])
+        ) {
+            $attribute = (string) __('capell-admin::form.page_type');
+
+            throw ValidationException::withMessages(['data.blueprint_id' => __('validation.in', ['attribute' => $attribute])]);
+        }
 
         // Publishing on creation needs review for this person, so the page starts as a draft
         // whichever way the form was submitted.

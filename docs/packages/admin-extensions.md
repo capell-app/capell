@@ -188,7 +188,11 @@ CapellAdmin::registerDashboardFilamentWidget(ExampleHealthWidget::class, Dashboa
 
 Widgets should implement `Capell\Admin\Contracts\CapellFilamentWidgetContract` when they participate in Capell dashboard settings.
 
-People add package widgets to their dashboard themselves. The exception is a Getting started list: register it with `CapellAdmin::registerDashboardPanel(DashboardRegionEnum::Setup, …, DashboardEnum::Main)` and give the class a negative `$sort`. It then stands first on the dashboard of everyone whose `canView()` is true, unless they took it off in **Edit dashboard**, so return `false` once the person has done or hidden its steps, or can do none of them. While a site is being set up, Capell's own list takes that place.
+People add package widgets to their dashboard themselves, with two exceptions.
+
+A panel that should stand there from the start is registered with `CapellAdmin::registerDefaultDashboardPanel(ExampleSpeedWidget::class)`. It appears for everyone whose `canView()` is true. A dashboard somebody has arranged keeps what they chose, and they can add the panel in **Edit dashboard**.
+
+The other is a Getting started list: register it with `CapellAdmin::registerDashboardPanel(DashboardRegionEnum::Setup, …, DashboardEnum::Main)` and give the class a negative `$sort`. It then stands first on the dashboard of everyone whose `canView()` is true, unless they took it off in **Edit dashboard**, so return `false` once the person has done or hidden its steps, or can do none of them. While a site is being set up, Capell's own list takes that place.
 
 ## User Menu Items
 

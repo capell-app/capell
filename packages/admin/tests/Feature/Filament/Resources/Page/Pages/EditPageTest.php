@@ -1677,9 +1677,9 @@ it('default content block uses a simplified content-only schema', function (): v
         ->all();
 
     // The content block keeps only its own fields; presentation-settings
-    // wrappers (internal __capell* keys) are added to other blocks only.
-    expect($componentNames)->toBe(['content', 'media', 'mediaAlign', 'mediaOrdering'])
-        ->and(array_filter($componentNames, fn (string $name): bool => str_starts_with($name, '__capell')))->toBe([]);
+    // wrappers (internal __capell* keys) are added to other blocks only. The
+    // hidden identity tells its picture apart from the other blocks' pictures.
+    expect($componentNames)->toBe(['__capell.instance_id', 'content', 'media', 'mediaAlign', 'mediaOrdering']);
 });
 
 it('can convert content blocks back to html from the More menu, not from a link on the content field', function (): void {

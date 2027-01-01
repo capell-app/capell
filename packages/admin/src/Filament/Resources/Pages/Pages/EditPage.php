@@ -777,6 +777,9 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             'content_structure_override' => $contentStructure->value,
         ])->save();
         $this->record->refresh();
+        // The open form holds the choice the page had when it was opened. Saving reads the words back by it,
+        // so an old one would give the new editor words in the other editor's shape.
+        $this->data['content_structure_override'] = $contentStructure->value;
         $this->rememberSavedState();
 
         $translations = $this->withKeptImages($this->data ?? [])['translations'] ?? [];

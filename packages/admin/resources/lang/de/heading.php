@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 return [
+    'copy_record' => ':name kopieren',
     'add_group' => 'Gruppe hinzufügen',
     'add_sub_page' => 'Seite unter „:page“ hinzufügen',
     'broken_links' => 'Defekte Links',

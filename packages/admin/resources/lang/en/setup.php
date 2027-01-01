@@ -5,6 +5,9 @@ declare(strict_types=1);
 return [
     'title' => 'Set up your site',
     'skip' => 'Skip for now',
+    'skip_confirm_heading' => 'Skip setup and lose your answers?',
+    'skip_confirm_body' => 'What you have entered here is not saved. You can set up your site later from its settings.',
+    'skip_confirm_button' => 'Skip and lose answers',
     'skipped' => 'Setup skipped. Carry on setting up your site from its settings whenever you are ready.',
     'step_business' => 'What is this site for?',
     'business_help' => 'This picks the pages and wording you start with. You can change every page afterwards.',

@@ -9,10 +9,14 @@ use Capell\Admin\Enums\ContentMediaOrderingEnum;
 use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Filament\Components\Forms\ContentEditor;
 use Capell\Admin\Filament\Components\Forms\MediaLibraryFileUpload;
+use Capell\Admin\Filament\Components\Forms\SpatieMediaLibraryFileUpload;
 use Capell\Core\Enums\MediaAlignment;
 use Filament\Forms\Components\Builder\Block;
 use Filament\Forms\Components\Field;
+use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Select;
+use Filament\Schemas\Components\Utilities\Get;
+use Illuminate\Support\Str;
 
 class ContentFilamentWidget implements FilamentWidget
 {
@@ -27,6 +31,10 @@ class ContentFilamentWidget implements FilamentWidget
             ->label(__('capell-admin::widget.content'))
             ->icon('heroicon-m-bars-3-bottom-left')
             ->schema([
+                // A block that has just been added needs its identity before its picture is stored.
+                Hidden::make('__capell.instance_id')
+                    ->default(fn (): string => (string) Str::uuid()),
+
                 ContentEditor::make(editor: CapellAdmin::settings()->html_editor)
                     ->hiddenLabel(),
 
@@ -50,7 +58,14 @@ class ContentFilamentWidget implements FilamentWidget
     {
         // Stored names stay generated: an uploaded file's own name could
         // overwrite another site's image in a shared directory.
-        return MediaLibraryFileUpload::make('media')
+        $field = MediaLibraryFileUpload::make('media')
             ->label(__('capell-admin::widget.content_media'));
+
+        // A package's own picker keeps a reference in the block itself, so only the library box needs telling.
+        if ($field instanceof SpatieMediaLibraryFileUpload) {
+            $field->keptPerBlock(static fn (Get $get): mixed => $get('__capell.instance_id'));
+        }
+
+        return $field;
     }
 }

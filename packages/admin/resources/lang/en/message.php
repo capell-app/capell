@@ -239,7 +239,7 @@ return [
     'redirect_source_must_start_with_slash' => 'The redirect source must start with a slash.',
     'remove_container_confirmation' => 'Remove this container and its widgets from the layout?',
     'remove_widget_confirmation' => 'Remove this widget from the layout?',
-    'replicate_success' => 'Replication complete.',
+    'replicate_success' => 'Copy made.',
     'replicate_success_draft' => 'Copy saved as a draft. Publishing it needs review, so ask someone who can publish pages.',
     'replicate_success_draft_unpublished' => 'Copy saved as a draft. Visitors cannot see it until you publish it.',
     'required_translation_languages_missing' => 'The following required languages are missing: :languages.',

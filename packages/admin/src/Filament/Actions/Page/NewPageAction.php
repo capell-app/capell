@@ -12,6 +12,7 @@ use Capell\Admin\Data\Pages\QuickCreatePageData;
 use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Support\AdminSurfaceLookup;
+use Capell\Admin\Support\Pages\PageTypeAccess;
 use Capell\Core\Actions\GetEditPageResourceUrlAction;
 use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Page;
@@ -168,7 +169,9 @@ final class NewPageAction extends Action
         $blueprintId = filled($data['blueprint_id'] ?? null) ? (int) $data['blueprint_id'] : null;
 
         // Only a type this form offers may be used; a type cannot be smuggled in from elsewhere.
-        if ($blueprintId !== null && ! array_key_exists($blueprintId, $types)) {
+        $siteId = $parent instanceof Page ? (int) $parent->site_id : (int) $data['site_id'];
+
+        if ($blueprintId !== null && (! array_key_exists($blueprintId, $types) || ! PageTypeAccess::allows($blueprintId, $siteId))) {
             $attribute = (string) __('capell-admin::form.page_template');
 
             throw ValidationException::withMessages(['blueprint_id' => __('validation.in', ['attribute' => $attribute])]);
@@ -177,11 +180,11 @@ final class NewPageAction extends Action
         // The title doubles as the address; both can be changed in the editor, which opens straight
         // after, and the page stays a draft until it is published there. The turn in the page tree comes before
         // anything is read, so an address somebody else took a moment ago is seen as taken.
-        return PageTreeLock::run((new Page)->getConnection(), function () use ($data, $blueprintId, $parent): Page {
+        return PageTreeLock::run((new Page)->getConnection(), function () use ($data, $blueprintId, $parent, $siteId): Page {
             $page = QuickCreatePageAction::run(new QuickCreatePageData(
                 title: (string) $data['name'],
                 slug: null,
-                siteId: $parent instanceof Page ? (int) $parent->site_id : (int) $data['site_id'],
+                siteId: $siteId,
                 languageId: (int) $data['language_id'],
                 blueprintId: $blueprintId,
                 parentId: $parent?->id,
@@ -325,9 +328,14 @@ final class NewPageAction extends Action
             ->pageType()
             ->adminResource($this->getPageResource()::getResourceName())
             ->hiddenSystemGroup()
+            ->with('roleRestrictions')
             ->ordered()
             ->get()
             ->reject(fn (Blueprint $type): bool => $this->isUnderParent && ($type->admin['without_parent_page'] ?? false) === true)
+            // A type kept for other roles, on every site the person may use. Only a restricted type is worth loading the sites for.
+            ->filter(fn (Blueprint $type): bool => ! $type->isRoleRestricted() || $this->sites()->isEmpty() || $this->sites()->contains(
+                fn (Site $site): bool => PageTypeAccess::allows((int) $type->getKey(), (int) $site->getKey()),
+            ))
             ->pluck('name', 'id')
             ->all();
 
