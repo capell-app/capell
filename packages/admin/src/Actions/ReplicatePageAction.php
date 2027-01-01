@@ -120,10 +120,9 @@ class ReplicatePageAction
         }
 
         $sites = SiteAccess::forActor($actor);
-        $parent = $copy->parent_id === null ? null : Page::query()->find($copy->parent_id);
-
         throw_unless(
-            $sites->canSiteId((int) $copy->site_id) && (! $parent instanceof Page || $sites->canSiteId((int) $parent->site_id)),
+            $sites->canSiteId((int) $copy->site_id)
+                && ($copy->parent_id === null || $sites->query(Page::class)->whereKey($copy->parent_id)->exists()),
             AuthorizationException::class,
         );
     }
