@@ -28,6 +28,10 @@ uses(CreatesAdminUser::class)->group('page');
  * needs a database in a file and no transaction around the test.
  */
 beforeEach(function (): void {
+    if (DB::connection()->getDriverName() !== 'sqlite') {
+        $this->markTestSkipped('Only SQLite lets one writer in at a time; the other databases wait by themselves.');
+    }
+
     $this->writer = null;
     DB::connection()->getSchemaBuilder()->hasTable('pages');
     $this->previous = DB::getDefaultConnection();
@@ -51,6 +55,10 @@ beforeEach(function (): void {
 });
 
 afterEach(function (): void {
+    if (DB::connection()->getDriverName() !== 'sqlite') {
+        return;
+    }
+
     $this->writer?->stop(0);
     DB::setDefaultConnection($this->previous);
     DB::purge('waiting');
