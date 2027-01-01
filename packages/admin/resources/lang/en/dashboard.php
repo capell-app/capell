@@ -97,6 +97,7 @@ return [
     'work_first_reason_assigned' => 'Assigned',
     'work_first_reason_requested_changes' => 'Changes requested',
     'work_first_reason_draft' => 'Your draft',
+    'work_first_reason_waiting_review' => 'Waiting for review',
     'work_first_drafts_empty' => 'You have no unfinished drafts.',
     'work_first_nothing_waiting' => 'Nothing is waiting for you',
     'work_first_nothing_waiting_description' => 'Your drafts, pages waiting for review, scheduled pages and recent edits appear here. Start with New page.',

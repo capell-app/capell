@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Capell\Admin\Actions\Dashboard\BuildPersonalDraftsAction;
 use Capell\Admin\Contracts\Dashboard\DashboardWorkDataProvider;
+use Capell\Admin\Contracts\Dashboard\DraftsSentForReview;
 use Capell\Admin\Data\Dashboard\DashboardWorkData;
 use Capell\Admin\Enums\DashboardEnum;
 use Capell\Admin\Enums\DashboardRegionEnum;
@@ -200,4 +201,22 @@ it('registers the actors own work in the setup region, not only analytics', func
     expect(PersonalDraftsWidget::canView())->toBeTrue()
         ->and(CapellAdmin::getDashboardFilamentWidgetsByRegion(DashboardEnum::Main, DashboardRegionEnum::Setup))
         ->toContain(PersonalDraftsWidget::class, ApprovalsWidget::class);
+});
+
+it('says that a draft waits for review when an extension holds a request for it', function (): void {
+    test()->actingAsAdmin();
+    $page = Page::factory()->createOne(['name' => 'Own draft', 'visible_from' => PublishSentinel::draftValue()]);
+    $page->forceFill(['created_by' => test()->authenticatedUser()->getAuthIdentifier()])->saveQuietly();
+    app()->instance(DraftsSentForReview::class, new class implements DraftsSentForReview
+    {
+        #[Override]
+        public function waitingAmong(array $pages): array
+        {
+            return array_map(static fn (Page $page): int => (int) $page->getKey(), $pages);
+        }
+    });
+
+    Livewire::test(PersonalDraftsWidget::class)
+        ->assertSee(__('capell-admin::dashboard.work_first_reason_waiting_review'))
+        ->assertDontSee(__('capell-admin::dashboard.work_first_reason_draft'));
 });

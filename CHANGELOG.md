@@ -7,6 +7,8 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- A page that visitors have not seen opens with its text boxes open, also when its layout is built from sections. Before, a new page could show only a closed line, **Page text** (**Seitentext**).
+- **Your work** on the Dashboard says **Waiting for review** (**Zur Prüfung**) for a draft you sent, instead of **Your draft**. For extensions: bind `DraftsSentForReview` to say which drafts wait.
 - **Save** works after you change a page between blocks and HTML. Before, it could answer with an error until the screen was opened again.
 - An extension can put its panel on the dashboard from the start, for the people who may see it. A dashboard you have arranged stays as it is.
 - In **Set up your site**, **Skip for now** asks first when you have entered something, because skipping does not keep it. With nothing entered, it skips at once.

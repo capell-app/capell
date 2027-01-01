@@ -97,6 +97,7 @@ return [
     'work_first_reason_assigned' => 'Zugewiesen',
     'work_first_reason_requested_changes' => 'Änderungen angefordert',
     'work_first_reason_draft' => 'Ihr Entwurf',
+    'work_first_reason_waiting_review' => 'Zur Prüfung',
     'work_first_drafts_empty' => 'Sie haben keine unfertigen Entwürfe.',
     'work_first_nothing_waiting' => 'Nichts wartet auf Sie',
     'work_first_nothing_waiting_description' => 'Hier erscheinen Ihre Entwürfe, Seiten, die auf Prüfung warten, geplante Seiten und letzte Änderungen. Beginnen Sie mit „Neue Seite“.',
