@@ -331,8 +331,8 @@ final class NewPageAction extends Action
             ->ordered()
             ->get()
             ->reject(fn (Blueprint $type): bool => $this->isUnderParent && ($type->admin['without_parent_page'] ?? false) === true)
-            // A type kept for other roles, on every site the person may use.
-            ->filter(fn (Blueprint $type): bool => $this->sites()->contains(
+            // A type kept for other roles, on every site the person may use. With no site yet there is nothing to ask about.
+            ->filter(fn (Blueprint $type): bool => $this->sites()->isEmpty() || $this->sites()->contains(
                 fn (Site $site): bool => PageTypeAccess::allows((int) $type->getKey(), (int) $site->getKey()),
             ))
             ->pluck('name', 'id')
