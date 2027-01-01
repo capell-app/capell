@@ -226,6 +226,7 @@ it('rejects page meta keys that have their own validated field, naming the field
     'noindex' => ['noindex', 'initialVisibility'],
     'visibility' => ['visibility', 'pages.0.visibility'],
     'image_id' => ['image_id', 'media.images'],
+    'image_media_id' => ['image_media_id', 'media.images'],
 ]);
 
 it('refuses a formatted heading that is longer than the page form takes, before anything is imported', function (string $key): void {

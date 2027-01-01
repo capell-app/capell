@@ -307,7 +307,7 @@ final class ValidateSiteSpecAction
     {
         return match ($metaKey) {
             'visibility' => sprintf('pages.%s.visibility', $pageIndex),
-            'image_id' => 'media.images',
+            'image_id', 'image_media_id' => 'media.images',
             default => 'initialVisibility (it sets the page indexing for the whole import)',
         };
     }
