@@ -6,6 +6,7 @@ namespace Capell\Admin\Support\Livewire;
 
 use Capell\Admin\Exceptions\SavedMeanwhileException;
 use Capell\Admin\Filament\Concerns\SavesAllOrNothing;
+use Capell\Core\Exceptions\PageTreeBusyException;
 use Capell\Core\Support\Database\ConcurrencyErrors;
 use Closure;
 use Filament\Actions\Contracts\HasActions;
@@ -148,7 +149,7 @@ final class StoppedSave
 
             // The database let go in time for this run: the words are kept, and "not saved" would be untrue.
             if (! $onlyKeptWords || ! self::$hasKeptWords) {
-                self::tell($isUndone, $body, $messageId);
+                self::tell($isUndone, $body, $messageId, $throwable);
             }
 
             return $result;
@@ -197,9 +198,15 @@ final class StoppedSave
         return self::isStopped($throwable) && self::isForm($component);
     }
 
+    /** Whether the form saves all or nothing, so that it is asked again, or told, here and nowhere else. */
+    public static function savesAllOrNothing(mixed $component): bool
+    {
+        return is_object($component) && in_array(SavesAllOrNothing::class, class_uses_recursive($component), true);
+    }
+
     private static function isStopped(Throwable $throwable): bool
     {
-        return $throwable instanceof SavedMeanwhileException || ConcurrencyErrors::caused($throwable);
+        return $throwable instanceof SavedMeanwhileException || $throwable instanceof PageTreeBusyException || ConcurrencyErrors::caused($throwable);
     }
 
     /** @phpstan-assert-if-true HasActions|HasSchemas $component */
@@ -232,7 +239,7 @@ final class StoppedSave
     /** Whether the form saves all or nothing, and answers yes. */
     private static function answers(object $component, string $question): bool
     {
-        return in_array(SavesAllOrNothing::class, class_uses_recursive($component), true)
+        return self::savesAllOrNothing($component)
             && $component->{$question}() === true;
     }
 
@@ -257,7 +264,7 @@ final class StoppedSave
      */
     private static function nameMessage(object $component, string $kind): string
     {
-        if (! in_array(SavesAllOrNothing::class, class_uses_recursive($component), true)) {
+        if (! self::savesAllOrNothing($component)) {
             return $kind;
         }
 
@@ -270,8 +277,15 @@ final class StoppedSave
         return $id;
     }
 
-    private static function tell(bool $isUndone, ?string $body, string $id): void
+    private static function tell(bool $isUndone, ?string $body, string $id, Throwable $throwable): void
     {
+        // It never got its turn, so nothing was saved, and its own sentence says all there is to say.
+        if ($throwable instanceof PageTreeBusyException) {
+            Notification::make($id)->title($throwable->whyForPeople())->warning()->persistent()->send();
+
+            return;
+        }
+
         Notification::make($id)
             ->title($isUndone ? __('capell-admin::message.save_stopped') : __('capell-admin::message.save_may_be_incomplete'))
             ->body($isUndone ? $body ?? __('capell-admin::message.save_stopped_body') : __('capell-admin::message.save_may_be_incomplete_body'))

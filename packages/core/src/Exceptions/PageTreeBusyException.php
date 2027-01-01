@@ -9,8 +9,8 @@ use RuntimeException;
 use Throwable;
 
 /**
- * Thrown when a page could not be created, moved, deleted or restored because someone else's change to
- * the pages had not finished within a short wait. Nothing was saved, and the same request can be sent again.
+ * Thrown when a page could not be created, moved, deleted or restored because another change had
+ * not finished within a short wait. Nothing was saved, and the same request can be sent again.
  */
 final class PageTreeBusyException extends RuntimeException implements TellsPeopleWhy
 {

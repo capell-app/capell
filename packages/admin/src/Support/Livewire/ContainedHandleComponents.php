@@ -25,10 +25,10 @@ final class ContainedHandleComponents extends HandleComponents
     #[Override]
     public function update($snapshot, $updates, $calls)
     {
-        return StoppedSave::handle(
+        return WaitBeforeChanging::during(fn (): array => StoppedSave::handle(
             fn (array $calls): array => parent::update($snapshot, $updates, $calls),
             is_array($calls) ? $calls : [],
-        );
+        ));
     }
 
     /**

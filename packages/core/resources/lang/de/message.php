@@ -126,7 +126,7 @@ return [
     'version_not_restorable' => 'Diese Fassung hat etwas geändert, das auch andere Seiten anzeigen. Sie kann daher nicht von dieser Seite aus wiederhergestellt werden.',
     'partial_version' => 'Diese Fassung enthält möglicherweise nur einen Teil der Seite oder Texte, die nie veröffentlicht wurden. Öffnen Sie den Verlauf der Seite, um zu sehen, was sie zurückbringt, und stellen Sie sie dort wieder her.',
     'copy_out_of_reach' => 'Eine Fassung dieser Kopie kann nur wiederherstellen, wer ihren Arbeitsbereich nutzen darf.',
-    'page_tree_busy' => 'Jemand anderes fügt gerade etwas hinzu, verschiebt oder löscht etwas. Deshalb wurde dies nicht gespeichert. Warten Sie einige Sekunden und versuchen Sie es dann noch einmal.',
+    'page_tree_busy' => 'Das dauert länger als üblich und wurde deshalb nicht gespeichert. Ihr Text ist noch da. Versuchen Sie es gleich noch einmal.',
     'restore_cancelled' => 'Etwas, das dazugehört, lässt sich nicht mehr wiederherstellen oder wurde inzwischen geändert. Laden Sie die Liste neu und versuchen Sie es noch einmal. Bleibt es dabei, fragen Sie einen Administrator.',
     'restore_address_taken' => 'Eine andere Seite verwendet diese Adresse jetzt: :addresses. Ändern Sie die Adresse dieser Seite und stellen Sie dann die gelöschte wieder her.',
     'page_address_taken' => 'Eine andere Seite derselben Website und Sprache verwendet die Adresse :address. Ändern Sie eine der beiden Adressen und versuchen Sie es dann noch einmal.',
