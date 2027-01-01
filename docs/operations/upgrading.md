@@ -72,6 +72,8 @@ php artisan capell:upgrade --force --no-interaction
 
 `--force` skips the question Laravel asks on a production site, where the answer already chosen is **No**. Without it, pressing Enter stops the upgrade.
 
+If the upgrade is stopped in the middle, because the server ended it or your connection closed, run the second line again: it starts at once and does what is still missing, and the site stays closed until you open it in step 6. See ["Another upgrade is running"](#troubleshooting) if it refuses.
+
 **5. Build the styles and scripts.** Without this, pages can show without their styles.
 
 ```bash
@@ -86,7 +88,7 @@ php artisan up
 php artisan capell:runtime-refresh --no-interaction
 ```
 
-Then open a few public pages and the admin.
+Then open a few public pages and the admin. If you use HTML Cache, pages that take long to build can say "This page is being prepared" for some minutes after an upgrade; they appear once they are built.
 
 The upgrade walks every installed package, core and approved add-ons alike. You don't need a separate command per package. The Upgrade page in the admin shows the same commands with `--no-clear-cache`; see [CI / automated deploys](#ci--automated-deploys) for a deploy that runs them.
 
@@ -94,7 +96,7 @@ The upgrade walks every installed package, core and approved add-ons alike. You 
 
 Going back means putting the files, the database and Composer's lock file back together. Any one of them alone leaves a site that does not start or loses content. Everything written since the backup is lost.
 
-1. Run `php artisan down`. If `php artisan` no longer starts, stop the site at the web server.
+1. Run `php artisan down`. If `php artisan` no longer starts, stop the site at the web server. Stop the queue worker as well, and start it again at the end: a worker keeps the version it started with, and jobs of the other version fail in it.
 2. Put `composer.json`, `composer.lock`, `database/migrations`, `database/settings` and the rest of your application's files back from version control or the backup, and copy `storage/` from the backup over the one that is there. Replacing the whole folder would end maintenance mode too early. The upgrade adds files to the two `database` folders, so remove the ones that were not there before.
 3. Delete what Capell cached for the newer version. The older one cannot read it and may not start:
 
@@ -106,6 +108,8 @@ Going back means putting the files, the database and Composer's lock file back t
 5. Restore the database backup into an **empty** database. Restoring over the upgraded one keeps the newer tables, and the next upgrade stops at them.
 6. If you use HTML Cache, empty `public/page-cache`. Its pages were made by the newer version.
 7. Finish with steps 5 and 6 of the [standard flow](#standard-flow).
+
+Without a backup, a single migration can be taken back only while the newer files are still in place, and only with the number of its batch, which the `batch` column of the `migrations` table shows: `php artisan migrate:rollback --force --batch=<number> --path=database/migrations/<file>.php`. Without `--batch`, Laravel looks only at the newest batch, says "Migration not found" and changes nothing. What the migration deleted does not come back.
 
 ## The page tree is checked, and repaired where that is safe
 
@@ -598,7 +602,7 @@ Upgrade state is split between two responsibilities:
 | `capell_upgrade_runs`       | One row per upgrade operation: queued, running, succeeded, failed, or manual-required. Stores user, options, stage, failure reason, manual commands, readiness warnings/errors, and a safe output excerpt. |
 | `capell_upgrade_run_events` | Append-only timeline for readiness checks, queue decisions, phase changes, warnings, errors, success events, and safe output excerpts.                                                                     |
 | `capell_upgrade_log`        | Step/version ledger only. Keeps `UpgradeStepContract` outcomes and package version snapshots.                                                                                                              |
-| `capell_upgrade_locks`      | Database-backed mutual exclusion for upgrades and rollbacks. Expired rows can be replaced safely after a hard process kill.                                                                                |
+| `capell_upgrade_locks`      | Database-backed mutual exclusion for upgrades and rollbacks. Names the process that holds it, so the next upgrade on the same server replaces the row of a killed one at once.                              |
 
 Do not use `capell_upgrade_log` for queue state or admin operation status. A run can fail before a step writes to the ledger, and an admin needs to see that failure even when no upgrade step reached the log.
 
@@ -826,7 +830,7 @@ Keep downgrade protection enabled for ordinary deploys. Pass `--force-downgrade`
 
 Use `--no-clear-cache` only when the deployment pipeline clears and rebuilds its runtime caches afterwards. With optional HTML Cache installed, follow the [stale public HTML refresh procedure](troubleshooting.md#published-pages-still-show-old-content) before purging an edge cache. `php artisan optimize` alone does not refresh public HTML.
 
-Exit code is `0` on success, `1` on failure (including lock contention and downgrade without `--force-downgrade`).
+Exit code is `0` on success, `75` when another upgrade holds the lock, and `1` on any other failure (including a downgrade without `--force-downgrade`).
 
 ## Pre-upgrade checklist
 
@@ -836,10 +840,14 @@ Exit code is `0` on success, `1` on failure (including lock contention and downg
 
 ## Troubleshooting
 
-**"Another upgrade is running"** — another upgrade or rollback holds the coordination
-lock. A database-backed lock expires automatically within 25 minutes after a hard
-process kill. On the one-time legacy fallback path, inspect the configured cache lock;
-do not delete a lock while an upgrade could still be active.
+**"Another upgrade is running"** or **"Another upgrade holds the lock"**: the message names the process, its server and since when, and what to do.
+
+- An upgrade that was killed on the same server does not stop the next one, which starts at once.
+- If the upgrade still works, or a program it started does, wait until it has ended. It keeps the lock however long it takes.
+- If the database still works on the last change of a killed upgrade, try again a few minutes later.
+- If the upgrade ran on another server or in another container, nobody can see from here whether it still runs. The lock then ends 25 minutes after it was taken. If you know that the upgrade is gone, run the command from the message, `php artisan capell:upgrade --free-lock=<id>`, and then the upgrade. Two upgrades at once can damage the database, so look at the other server first.
+
+On a server where PHP cannot read which start of the system it runs in, such as Windows, the same 25 minutes count. During the one-time upgrade from a version without the lock table, the lock is in the configured cache and ends by itself as well.
 
 **Admin shows manual required** — check the readiness timeline on the Upgrade page. Common causes are `QUEUE_CONNECTION=sync`, a missing `jobs` table for the database queue driver, or an unwritable `storage/framework/cache` directory.
 

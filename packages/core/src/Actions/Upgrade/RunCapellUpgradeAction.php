@@ -18,6 +18,7 @@ use Capell\Core\Enums\Upgrade\UpgradeStepStatus;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Support\Upgrade\DatabaseUpgradeLock;
 use Capell\Core\Support\Upgrade\NullUpgradeReporter;
+use Capell\Core\Support\Upgrade\UpgradeLockHolder;
 use Capell\Core\Support\Upgrade\UpgradePipelineIo;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\File;
@@ -38,7 +39,8 @@ final class RunCapellUpgradeAction
     /** The stored event of a run that ended without recording versions. The version audit reads it. */
     public const string VERSION_LEDGER_SKIPPED = 'Version ledger phase skipped.';
 
-    public function handle(UpgradeRunOptions $options, ?UpgradeReporter $reporter = null): int
+    /** @param  int|null  $runId  the record of this upgrade in the history, where it has one */
+    public function handle(UpgradeRunOptions $options, ?UpgradeReporter $reporter = null, ?int $runId = null): int
     {
         $io = new UpgradePipelineIo($reporter ?? new NullUpgradeReporter);
 
@@ -47,12 +49,17 @@ final class RunCapellUpgradeAction
         // only global if the configured store is shared, which is not something
         // this code can assume.
         $lock = resolve(DatabaseUpgradeLock::class);
-        $token = $lock->acquire(CacheEnum::UpgradeLock->value, self::UPGRADE_LOCK_SECONDS, owner: gethostname() ?: null);
+        $stopped = ClearStoppedUpgradeAction::run(ownRunId: $runId);
+        $token = $lock->acquire(CacheEnum::UpgradeLock->value, self::UPGRADE_LOCK_SECONDS);
 
         if ($token === null) {
-            $io->error('Another upgrade is running. Aborting. If no upgrade is active, the lock frees itself within 25 minutes of a hard process kill.');
+            $io->error($lock->holder(CacheEnum::UpgradeLock->value)?->message() ?? (string) __('capell-core::upgrade.lock.nameless'));
 
             return self::UPGRADE_LOCKED;
+        }
+
+        if ($stopped instanceof UpgradeLockHolder) {
+            $io->warn($stopped->stoppedMessage());
         }
 
         try {

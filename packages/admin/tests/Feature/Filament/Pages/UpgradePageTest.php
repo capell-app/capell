@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Capell\Admin\Actions\Upgrade\QueueCapellUpgradeAction;
 use Capell\Admin\Enums\CapellPermission;
 use Capell\Admin\Enums\PageEnum;
 use Capell\Admin\Filament\Pages\UpgradePage;
@@ -13,6 +14,7 @@ use Capell\Core\Enums\Upgrade\UpgradeReadinessResult;
 use Capell\Core\Enums\Upgrade\UpgradeRunStatus;
 use Capell\Core\Models\UpgradeRun;
 use Capell\Core\Support\Upgrade\DatabaseUpgradeLock;
+use Capell\Core\Tests\Support\StoppedUpgrade;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Queue;
@@ -155,6 +157,24 @@ it('shows the manual upgrade command instead of running inline when queue is syn
         ->assertSee('php artisan capell:upgrade --force --no-clear-cache');
 
     expect(UpgradeRun::query()->where('status', UpgradeRunStatus::ManualRequired)->exists())->toBeTrue();
+});
+
+it('starts a new upgrade after one that was killed, instead of waiting for it for ever', function (): void {
+    $this->freezeSecond();
+    Queue::fake();
+    config(['queue.default' => 'database']);
+    ensureJobsTableExistsForUpgradeTests();
+    $killed = queuedUpgradeRun();
+    $killed->forceFill(['status' => UpgradeRunStatus::Running, 'started_at' => now()])->save();
+    StoppedUpgrade::onThisServer();
+
+    $result = QueueCapellUpgradeAction::run();
+    StoppedUpgrade::tidyUp();
+
+    expect($result->runId)->not->toBe((int) $killed->getKey())
+        ->and($result->runStatus)->toBe(UpgradeRunStatus::Queued)
+        ->and($killed->refresh()->status)->toBe(UpgradeRunStatus::Failed);
+    Queue::assertPushed(RunCapellUpgradeJob::class, 1);
 });
 
 it('requires execute permission before queueing upgrades', function (): void {

@@ -7,6 +7,8 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- **An upgrade that was killed no longer keeps the site closed for up to 25 minutes.** Run `php artisan capell:upgrade --force` again: it starts at once and does what is still missing. An upgrade that still works keeps its lock, also when it takes longer than 25 minutes. If it ran on another server or in another container, the message says where, since when, and the command that frees the lock. The Upgrade page can start an upgrade again after one was killed; before, it waited for that one for ever.
+- `capell:upgrade` says so when visitors still see that the site is closed, and names the next command.
 - **A photo straight from your phone goes in, also where the server takes only 2 MB.** A photo that is too large is made smaller in your browser before it is sent, and turned the right way up: in a text, as the picture of a page or an article, and on **Media**. Pictures that fit already, drawings, GIFs and pictures one can see through stay as they are. What still does not fit is refused with a message that says what to do and can be read whole on a phone.
 - On a scheduled page or article the main button is **Save** (**Speichern**). It keeps the date and says so, for example “Saved. Goes live 5 January, 09:00.” **Publish now** stands under the arrow. Before, the main button published at once.
 - Sending a page for review lets go of it. Somebody who may publish can do so while your tab is still open. If you then type on, you are told who has saved it since, and your words are kept.

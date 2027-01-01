@@ -121,11 +121,13 @@ final class BuildUpgradeReadinessReportAction
             // Read the lock rather than taking it. Acquiring a real lock here, even
             // for a moment, made the readiness report reject the very upgrade it was
             // being asked to clear.
-            if (resolve(DatabaseUpgradeLock::class)->isHeld(CacheEnum::UpgradeLock->value)) {
+            $lock = resolve(DatabaseUpgradeLock::class);
+
+            if ($lock->isHeld(CacheEnum::UpgradeLock->value)) {
                 return new UpgradeReadinessCheckData(
                     key: 'cache_lock',
                     passed: false,
-                    message: (string) __('capell-core::upgrade.readiness.coordination_held'),
+                    message: trim(__('capell-core::upgrade.readiness.coordination_held') . ' ' . $lock->holder(CacheEnum::UpgradeLock->value)?->message()),
                     blocking: true,
                 );
             }

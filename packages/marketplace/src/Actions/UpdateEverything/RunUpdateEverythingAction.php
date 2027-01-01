@@ -8,17 +8,25 @@ use Capell\Admin\Actions\Upgrade\ReadLatestUpgradeSnapshotAction;
 use Capell\Admin\Data\Upgrade\UpgradeAdvisorySnapshotData;
 use Capell\Admin\Data\Upgrade\UpgradeNoticeData;
 use Capell\Core\Actions\Upgrade\RunCapellUpgradeAction;
+use Capell\Core\Console\Commands\UpgradeCommand;
 use Capell\Core\Enums\CacheEnum;
+use Capell\Core\Enums\Database\DatabaseFamily;
+use Capell\Core\Enums\Upgrade\UpgradeLockState;
 use Capell\Core\Enums\Upgrade\UpgradeStage;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\UpgradeRun;
 use Capell\Core\Models\UpgradeRunEvent;
 use Capell\Core\Support\Composer\ComposerProcessEnvironment;
 use Capell\Core\Support\Composer\ComposerStateSnapshot;
+use Capell\Core\Support\Database\DatabasePlatformRegistry;
+use Capell\Core\Support\Database\QueryDialects\SessionActivityStatements;
 use Capell\Core\Support\Json\JsonCodec;
 use Capell\Core\Support\Process\ArtisanProcessEnvironment;
 use Capell\Core\Support\Process\ArtisanSubprocessRunner;
 use Capell\Core\Support\Upgrade\DatabaseUpgradeLock;
+use Capell\Core\Support\Upgrade\MachineIdentity;
+use Capell\Core\Support\Upgrade\UpgradeLockHolder;
+use Capell\Core\Support\Upgrade\UpgradeProcessProof;
 use Capell\Marketplace\Actions\RedactMarketplaceDiagnosticContextAction;
 use Capell\Marketplace\Actions\RestoreComposerStateAction;
 use Capell\Marketplace\Actions\SnapshotComposerStateAction;
@@ -435,8 +443,8 @@ final class RunUpdateEverythingAction
     }
 
     /**
-     * The lock of an upgrade that was killed stays until it runs out, so a taken-up run waits for that instead of leaving
-     * the site closed.
+     * An upgrade that was killed on this server does not stop the next one. Where its end cannot be seen, or a part of it
+     * still works, a taken-up run waits instead of leaving the site closed.
      *
      * @return array{0: int, 1: string, 2: bool} The last one says whether another upgrade held the lock.
      */
@@ -445,7 +453,7 @@ final class RunUpdateEverythingAction
         $waited = 0;
 
         while (true) {
-            $answer = $this->command(['capell:upgrade', '--force', '--no-interaction'], self::UPGRADE_SECONDS);
+            $answer = $this->command(['capell:upgrade', '--force', '--no-interaction'], self::UPGRADE_SECONDS, [UpgradeCommand::STEP_OF_ANOTHER_PROGRAM => '1']);
 
             if ($answer[0] !== RunCapellUpgradeAction::UPGRADE_LOCKED || $waited > RunCapellUpgradeAction::UPGRADE_LOCK_SECONDS) {
                 return [$answer[0], $answer[1], $waited > 0];
@@ -611,16 +619,17 @@ final class RunUpdateEverythingAction
 
     /**
      * @param  list<string>  $arguments
+     * @param  array<string, string>  $environment
      * @return array{0: int, 1: string}
      */
-    private function command(array $arguments, int $timeoutSeconds): array
+    private function command(array $arguments, int $timeoutSeconds, array $environment = []): array
     {
         $lines = [];
 
         try {
             $exitCode = $this->artisan->run($arguments, static function (string $line) use (&$lines): void {
                 $lines[] = $line;
-            }, $timeoutSeconds);
+            }, $timeoutSeconds, $environment);
         } catch (Throwable $throwable) {
             $lines[] = $throwable->getMessage();
             $exitCode = 1;
@@ -693,6 +702,14 @@ final class RunUpdateEverythingAction
             RestoreComposerStateAction::class,
             RunCapellUpgradeAction::class,
             DatabaseUpgradeLock::class,
+            UpgradeProcessProof::class,
+            MachineIdentity::class,
+            UpgradeLockHolder::class,
+            UpgradeLockState::class,
+            SessionActivityStatements::class,
+            DatabasePlatformRegistry::class,
+            DatabaseFamily::class,
+            UpgradeCommand::class,
             CacheEnum::class,
             SnapshotComposerStateAction::class,
             RedactMarketplaceDiagnosticContextAction::class,

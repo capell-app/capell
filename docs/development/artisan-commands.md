@@ -73,6 +73,7 @@ php artisan capell:upgrade --only-steps --force-step=2026_05_01_example
 | `--skip-steps`      | Skip registered upgrade steps                                   |
 | `--only-migrations` | Run only the migration phase                                    |
 | `--only-steps`      | Run only registered upgrade steps                               |
+| `--free-lock=`      | Let go of the lock of an upgrade that was stopped elsewhere     |
 | `--force-step=*`    | Re-run a specific step ID                                       |
 
 ### `capell:rollback`
