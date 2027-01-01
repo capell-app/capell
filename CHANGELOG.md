@@ -8,7 +8,9 @@ the `Update Changelog` workflow.
 ## Unreleased
 
 - The button is now **Copy** (**Kopieren**), not Replicate. A copied page is numbered, such as “Prices (2)”, and so is its address. A number that belongs to the name, as in “Room 101”, is kept.
-- On new sites, everyone who may create pages may copy them. Sites that are already set up keep their roles as they are.
+- On new sites, everyone who may create pages may copy them; a copy starts as a draft. Sites with stored roles keep them as they are. Where the default roles come from the code, as on embedded installs, existing Authors may now copy too.
+- A new page or a copy can no longer be given a page type that is kept for other roles, and **New page** no longer lists such types.
+- A copied page keeps its pictures: the main picture, the social picture and the photos in its blocks. The copy gets files of its own. Before, it had none.
 - A page can only be copied onto a site you may edit.
 - Copying a page keeps its meta description, also with an SEO package installed. Before, the copy had none.
 - A page’s history no longer opens pushed to one side on a phone in German, where **Restore** was out of sight. It now opens at its start, with **Restore** and **Changes** in view.

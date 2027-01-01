@@ -379,6 +379,13 @@ final class SiteAccessQueryAllowList
             // Generic replication also serves system callers. This reload is
             // restricted to the supplied record's key; the Admin action's policy
             // authorises that record before invoking the aggregate operation.
+            // The copy action has already authorised the page being copied. Only its own files, and those of its
+            // translations, are read, and they are written to the new copy.
+            'packages/admin/src/Actions/ReplicatePageAction.php' => [
+                'copyMedia|$from->media()->with(\'translations\')->get()',
+                'copyMedia|$picture->translations',
+                'copyMedia|$own->translations()->save($words->replicate())',
+            ],
             'packages/admin/src/Actions/ReplicateModelAction.php' => ['handle|$className::findOrFail($record->getKey())'],
             'packages/admin/src/Actions/CheckTranslationCompletenessAction.php' => ['getDefaultTranslation|$translatable->translations()->getQuery()'],
             'packages/admin/src/Actions/Publishing/BuildPublishReadinessAction.php' => ['blockers|$record->translations()->exists()', 'blockers|$record->pageUrls()->enabled()->exists()', 'blockers|$record->layout()->exists()'],

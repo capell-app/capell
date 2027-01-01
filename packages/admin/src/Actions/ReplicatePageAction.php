@@ -6,6 +6,7 @@ namespace Capell\Admin\Actions;
 
 use Capell\Admin\Support\Pages\PagePublishSentinel;
 use Capell\Core\Actions\IncrementNameAction;
+use Capell\Core\Models\Media;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Translation;
@@ -14,6 +15,7 @@ use Capell\Core\Support\Publishing\PageReviewGuard;
 use Capell\Core\Support\Slug\SlugGenerator;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
@@ -46,6 +48,12 @@ class ReplicatePageAction
             throw_if($model === null, RuntimeException::class, 'Page could not be refreshed for replication.');
 
             // A form can carry more than the page: an extender's own choices stay out of the model.
+            // The copy window offers no choice of page type, so a request that names another one is refused.
+            throw_if(
+                isset($data['blueprint_id']) && (int) $data['blueprint_id'] !== (int) $page->blueprint_id,
+                AuthorizationException::class,
+            );
+
             $model->fill(Arr::only($data, $model->getFillable()));
             $this->refuseSitesOutOfReach($model);
 
@@ -79,6 +87,9 @@ class ReplicatePageAction
 
                 $replica->load('translations');
             }
+
+            // After the translations, so that a taken address is refused before any file is copied.
+            $this->copyPictures($page, $replica);
 
             return $replica;
         });
@@ -125,6 +136,42 @@ class ReplicatePageAction
                 && ($copy->parent_id === null || $sites->query(Page::class)->whereKey($copy->parent_id)->exists()),
             AuthorizationException::class,
         );
+    }
+
+    /**
+     * An uploaded picture belongs to one record, so the copy gets files of its own: the page's pictures, and the
+     * photos in the blocks of each language, which its translation holds.
+     */
+    private function copyPictures(Page $original, Page $copy): void
+    {
+        $this->copyMedia($original, $copy);
+
+        foreach ($original->translations as $translation) {
+            $own = $copy->translations->firstWhere('language_id', $translation->language_id);
+
+            if ($own instanceof Translation) {
+                $this->copyMedia($translation, $own);
+            }
+        }
+    }
+
+    private function copyMedia(Page|Translation $from, Page|Translation $to): void
+    {
+        foreach ($from->media()->with('translations')->get() as $picture) {
+            // A picture that has lost its file has nothing to copy, and must not stop the page from being copied.
+            if (! Storage::disk($picture->disk)->exists($picture->getPathRelativeToRoot())) {
+                continue;
+            }
+
+            $own = $picture->copy($to, $picture->collection_name, $picture->disk);
+
+            // A package's own media model may keep its words elsewhere.
+            if ($picture instanceof Media && $own instanceof Media) {
+                foreach ($picture->translations as $words) {
+                    $own->translations()->save($words->replicate());
+                }
+            }
+        }
     }
 
     /** The original's address, without the number it got when it was a copy itself. */
