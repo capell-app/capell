@@ -566,3 +566,13 @@
         width: auto;
     }
 }
+
+/* Why a file cannot be deleted is a sentence, so it wraps under the switched-off Delete. */
+.capell-media-delete-reason .fi-dropdown-list-item-label {
+    white-space: normal;
+}
+
+/* It is there to be read, so it is not faded like the switched-off Delete above it. */
+.capell-media-delete-reason.fi-disabled {
+    opacity: 1;
+}

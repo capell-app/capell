@@ -11,18 +11,23 @@ use Capell\Admin\Support\Editor\StoredHtml\StoredHtmlDocument;
 use Capell\Core\Enums\ExtensionHealthAlertSeverity;
 use Capell\Core\Enums\UrlTypeEnum;
 use Capell\Core\Facades\CapellCore;
+use Capell\Core\Models\AssetAttachment;
+use Capell\Core\Models\ContentGraphEdge;
 use Capell\Core\Models\ExtensionHealthAlert;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Media;
 use Capell\Core\Models\PageDraft;
+use Capell\Core\Models\PagePropertyValue;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\RoleAssignment;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
 use Capell\Core\Models\SlowPageDay;
+use Capell\Core\Models\TermPropertyValue;
 use Capell\Core\Models\Translation;
 use Capell\Core\Support\Activity\ActivityLogCompat;
 use Capell\Core\Support\Json\JsonCodec;
+use Capell\Core\Support\Media\MediaUse;
 use Capell\Core\Support\Permissions\DeveloperTools;
 use Capell\Core\Support\Permissions\HostUserType;
 use Capell\Core\Support\Permissions\SiteAccess;
@@ -161,6 +166,19 @@ final class SiteAccessQueryAllowList
             // Compensation checks the captured primary key for any surviving owner,
             // including a trashed row or an owner outside the actor's current grants.
             // Scoping this existence check could delete another site's live files.
+            // Whether a file is in use is a question about every site, so a picture another site shows is never deleted.
+            // Places this person may not open are only counted: SiteAccess::canUseRecord() decides what is named.
+            'packages/admin/src/Actions/Media/DeleteMediaAction.php' => [
+                'handle|' . Media::class . '::query()->withoutGlobalScopes()->lockForUpdate()->whereKey($media->getKey())->first()',
+            ],
+            'packages/admin/src/Support/Media/MediaUseFinder.php' => [
+                'primeAll|' . Media::class . '::query()->withoutGlobalScopes()->get()',
+                'holders|' . AssetAttachment::class . '::query()->withoutGlobalScopes()->where(\'asset_type\', $media->getMorphClass())->where(\'asset_id\', (string) $media->getKey())->toBase()->get([\'related_type\', \'related_id\'])',
+                'holders|' . PagePropertyValue::class . '::query()->withoutGlobalScopes()->where(\'media_id\', $media->getKey())->distinct()->pluck(\'page_id\')',
+                'holders|' . TermPropertyValue::class . '::query()->withoutGlobalScopes()->where(\'media_id\', $media->getKey())->distinct()->pluck(\'term_id\')',
+                'holders|' . ContentGraphEdge::class . "::query()->withoutGlobalScopes()->whereIn('target_type', " . MediaUse::class . '::morphTypes($media))->where(\'target_id\', $media->getKey())->toBase()->get([\'source_type\', \'source_id\'])',
+                'records|$model->newQueryWithoutScopes()->whereKey($some)->get()',
+            ],
             'packages/admin/src/Actions/Media/UploadSiteMediaAction.php' => ['cleanAttempt|' . Media::class . '::query()->withTrashed()->useWritePdo()->whereKey($attempt->mediaId)->exists()'],
             // Not a query: the text box's own reader of what is typed, which holds no records.
             'packages/admin/src/Support/Editor/StoredHtml/StoredHtmlStateCast.php' => [

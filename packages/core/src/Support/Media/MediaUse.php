@@ -11,6 +11,7 @@ use Capell\Core\Enums\MediaCollectionEnum;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Facades\CapellDatabase;
 use Capell\Core\Models\AssetAttachment;
+use Capell\Core\Models\ContentGraphEdge;
 use Capell\Core\Models\Media;
 use Capell\Core\Models\PagePropertyValue;
 use Capell\Core\Models\Site;
@@ -27,9 +28,10 @@ use Illuminate\Database\QueryException;
 /**
  * The one rule for whether a media file is in use, on any site and whoever asks.
  *
- * A file is in use when content is attached to it, when a page or term property holds it, or when the record it was
- * added to still exists, in the bin or not. A file a site only keeps in its library is not in use by that. When the
- * kind of record is not known here, or cannot be read, the file counts as in use, so it is kept.
+ * A file is in use when content is attached to it, when a page or term property holds it, when a package records that
+ * it shows it, or when the record it was added to still exists, in the bin or not. A file a site only keeps in its library is not in use by that. When the
+ * kind of record is not known here, or cannot be read, the file counts as in use, so it is kept. An address pasted into
+ * text is found by {@see MediaLinkedInText}, which has to read the text and so is asked separately.
  *
  * @internal
  */
@@ -211,7 +213,24 @@ final class MediaUse
      */
     private static function uses(Builder $query): array
     {
-        return [...self::references($query), self::ownerRow($query)->selectRaw('1')];
+        return [...self::references($query), self::recordedByPackage($query), self::ownerRow($query)->selectRaw('1')];
+    }
+
+    /**
+     * A package records the files its own records show, such as a picture placed in a widget, in the content graph.
+     * The graph can lag behind the content, so it decides what may not be deleted, not what may leave the trash.
+     *
+     * @param  Builder<Media>  $query
+     */
+    private static function recordedByPackage(Builder $query): QueryBuilder
+    {
+        $media = $query->getModel();
+        $edges = new ContentGraphEdge;
+
+        return $edges->newQueryWithoutScopes()->toBase()
+            ->selectRaw('1')
+            ->whereIn($edges->qualifyColumn('target_type'), self::morphTypes($media))
+            ->whereColumn($edges->qualifyColumn('target_id'), $query->qualifyColumn($media->getKeyName()));
     }
 
     /**

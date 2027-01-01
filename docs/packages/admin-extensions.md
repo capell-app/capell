@@ -148,6 +148,16 @@ CapellAdmin::contributeToAdminSurface(
 
 The `group` and `name` pair is the lookup slot other package code can use through `CapellAdmin::getResource($group, $name)`. Use a stable name instead of relying on class names when a package wants to replace or extend a known resource slot.
 
+## Asking before unsaved changes are lost
+
+Capell asks before somebody leaves an edit, create or settings screen with unsaved changes, on every screen whose class is in the `Capell\` namespace, also in an application's own panel. A screen in your own namespace is not covered: it follows the panel's `->unsavedChangesAlerts()` setting. To ask whatever the panel says, add this to each edit and create page:
+
+```php
+protected ?bool $hasUnsavedDataChangesAlert = true;
+```
+
+A custom page with a form also needs Filament's `HasUnsavedDataChangesAlert` trait. Override `hasUnsavedDataChangesAlert()` to return `true`, keep the form's state in `$data`, and call `$this->rememberData()` after you save.
+
 ## Dashboard Widgets
 
 Use dashboard slots rather than hardcoded admin registration:

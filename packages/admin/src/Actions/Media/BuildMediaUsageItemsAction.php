@@ -5,14 +5,17 @@ declare(strict_types=1);
 namespace Capell\Admin\Actions\Media;
 
 use Capell\Admin\Support\AdminSurfaceLookup;
+use Capell\Admin\Support\Media\MediaUseFinder;
 use Capell\Core\Contracts\Pageable;
 use Capell\Core\Models\AssetAttachment;
 use Capell\Core\Models\Media;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PagePropertyValue;
+use Capell\Core\Models\Site;
 use Capell\Core\Models\Term;
 use Capell\Core\Models\TermPropertyValue;
 use Capell\Core\Support\Content\RecordTypeName;
+use Capell\Core\Support\Media\MediaUse;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Filament\Resources\Resource;
 use Illuminate\Database\Eloquent\Builder;
@@ -31,7 +34,7 @@ final class BuildMediaUsageItemsAction
     public const int DEFAULT_LIMIT = 12;
 
     /**
-     * @return list<array{label: string, title: string, url: string|null}>
+     * @return list<array{label: string, type: string, title: string, url: string|null}>
      */
     public function handle(?Media $media, bool $showAll = false): array
     {
@@ -42,7 +45,10 @@ final class BuildMediaUsageItemsAction
         $items = [];
         $owner = $media->model;
 
-        if ($owner instanceof Model) {
+        // A site only keeps a file in its library; that is not a place the file is used.
+        $isLibraryFile = $owner instanceof Site && in_array($media->collection_name, MediaUse::LIBRARY_COLLECTIONS, true);
+
+        if ($owner instanceof Model && ! $isLibraryFile) {
             $items[] = $this->usageItem(
                 label: (string) __('capell-admin::media.attached_to'),
                 model: $owner,
@@ -123,13 +129,14 @@ final class BuildMediaUsageItemsAction
     }
 
     /**
-     * @return array{label: string, title: string, url: string|null}
+     * @return array{label: string, type: string, title: string, url: string|null}
      */
     private function usageItem(string $label, Model $model): array
     {
         return [
             'label' => $label,
-            'title' => $this->modelTitle($model),
+            'type' => RecordTypeName::one($model),
+            'title' => MediaUseFinder::placeName($this->modelTitle($model), $model),
             'url' => $this->resourceUrl($model),
         ];
     }
