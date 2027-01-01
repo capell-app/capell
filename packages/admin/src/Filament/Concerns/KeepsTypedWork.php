@@ -7,6 +7,8 @@ namespace Capell\Admin\Filament\Concerns;
 use Capell\Admin\Filament\Resources\Pages\Pages\CreatePage;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Support\Livewire\FormContent;
+use Capell\Admin\Support\Livewire\NewerSave;
+use Capell\Admin\Support\Livewire\StoredRecord;
 use Capell\Admin\Support\PageDrafts\PageFormDraftPart;
 use Capell\Admin\Support\PageDrafts\SavedSinceSentence;
 use Capell\Admin\Support\Pages\RecordSaves;
@@ -17,20 +19,28 @@ use Capell\Admin\Support\TypedWork\TypedWorkStore;
 use Capell\Core\Actions\EditorScratchDrafts\SaveEditorScratchDraftAction;
 use Capell\Core\Models\EditorScratchDraft;
 use Carbon\CarbonImmutable;
+use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
+use Filament\Support\Exceptions\Halt;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\On;
 
 /**
  * Add this to an edit or create screen, and what somebody types there is kept for them alone until they save. Who
  * comes back is asked whether to continue. {@see EditPage} and {@see CreatePage} have their own, with drafts of a page.
  *
  * A save of the screen clears it. An action that stores the form in another way calls `forgetTypedWork()` afterwards.
+ *
+ * Continued words that are older than what is stored are not saved before the person says so. A screen with
+ * {@see KeepsNewerSaves} asks in its own way. Every other screen is asked by this trait, before its save, and an action
+ * that stores the form in another way calls `askBeforeReplacingNewerSave()` first.
  *
  * @property-read EditorScratchDraft|null $typedWorkLeftBehind
  */
@@ -45,6 +55,23 @@ trait KeepsTypedWork
     /** What KeepsNewerSaves remembers of the form as it was opened, so that a save of continued words is asked about. */
     private const string TYPED_OPENED_KEY = '_capell_opened_form';
 
+    /** What StoredRecord said when the words were typed, kept for a screen without KeepsNewerSaves. */
+    private const string TYPED_STORED_KEY = '_capell_stored_state';
+
+    /** Whether the words on the screen were continued from before somebody's save. */
+    #[Locked]
+    public bool $typedWorkIsOlder = false;
+
+    /** What was stored when the person was asked, and which save waits for the answer. */
+    #[Locked]
+    public ?string $typedWorkAskedAbout = null;
+
+    #[Locked]
+    public string $typedWorkWaitingSave = 'save';
+
+    #[Locked]
+    public ?string $typedWorkQuestion = null;
+
     /** When this tab's words were last kept, as it is said to the person. */
     #[Locked]
     public ?string $typedWorkKeptAt = null;
@@ -57,9 +84,11 @@ trait KeepsTypedWork
     #[Locked]
     public ?string $typedWorkStoredForm = null;
 
-    /** @var array<string, int|null> Where the record stood then: its version, and when it was last saved. */
+    /** @var array<string, int|string|null> Where the record stood then: its version, and when it was last saved. */
     #[Locked]
     public array $typedWorkOpenedOn = [];
+
+    private ?string $typedWorkMayReplace = null;
 
     public function dehydrateKeepsTypedWork(): void
     {
@@ -129,7 +158,10 @@ trait KeepsTypedWork
         $this->leaveOutDeletedFiles();
         $store->takeOver($work, $this->typedWorkTab());
         // They were typed on the record as it was then. Left again, they still say who has saved it since.
-        $this->typedWorkOpenedOn = Arr::only($work->payload, [PageFormDraftPart::VERSION_KEY, PageFormDraftPart::SAVED_AT_KEY]);
+        $this->typedWorkOpenedOn = Arr::only($work->payload, [PageFormDraftPart::VERSION_KEY, PageFormDraftPart::SAVED_AT_KEY, self::TYPED_STORED_KEY]);
+        $typedOn = $work->payload[self::TYPED_STORED_KEY] ?? null;
+        $record = $this->typedWorkRecord();
+        $this->typedWorkIsOlder = is_string($typedOn) && $record instanceof Model && StoredRecord::state($record) !== $typedOn;
         $opened = $work->payload[self::TYPED_OPENED_KEY] ?? null;
 
         if (is_array($opened) && $this->typedWorkOpenedForm() !== null) {
@@ -155,6 +187,18 @@ trait KeepsTypedWork
         if (! $isDiscarded) {
             $this->sayTypedWorkChanged();
         }
+    }
+
+    /** The answer to the question. If somebody saved once more after it was asked, it is asked again. */
+    #[On('capell-save-over-newer-kept')]
+    public function saveOverNewerWork(string $form): void
+    {
+        if ($form !== $this->getId() || $this->typedWorkAskedAbout === null) {
+            return;
+        }
+
+        $this->typedWorkMayReplace = $this->typedWorkAskedAbout;
+        $this->{$this->typedWorkWaitingSave}();
     }
 
     /** What this person left here on another visit. */
@@ -189,11 +233,80 @@ trait KeepsTypedWork
 
         DB::afterCommit(function () use ($store): void {
             $store?->forget($this->typedWorkTab());
+            $this->typedWorkIsOlder = false;
+            $this->typedWorkAskedAbout = null;
+
+            if ($this->typedWorkQuestion !== null) {
+                $this->dispatch('close-notification', id: $this->typedWorkQuestion);
+                $this->typedWorkQuestion = null;
+            }
+
             $this->typedWorkKeptAt = null;
             $this->typedWorkProblem = null;
             // Read again once the save is through with the form.
             $this->typedWorkStoredForm = null;
         });
+    }
+
+    /** Filament calls this first in a save, so nothing is stored yet. */
+    protected function callHook(string $hook): void
+    {
+        if ($hook === 'beforeValidate') {
+            $this->askBeforeReplacingNewerSave();
+        }
+
+        parent::callHook($hook);
+    }
+
+    /**
+     * For an action that stores the form in another way than `save()`: call it inside what catches a Halt.
+     *
+     * @param  string  $save  the method of this screen that a yes calls
+     *
+     * @throws Halt when continued words are older than what is stored, and the person has not said yet
+     */
+    protected function askBeforeReplacingNewerSave(string $save = 'save'): void
+    {
+        $record = $this->typedWorkRecord();
+
+        // A screen with KeepsNewerSaves asks about the fields that both changed.
+        if (! $this->typedWorkIsOlder || ! $record instanceof Model || $this->asksAboutNewerSaves()) {
+            return;
+        }
+
+        $stored = StoredRecord::state($record);
+
+        if ($this->typedWorkMayReplace === $stored) {
+            return;
+        }
+
+        if ($this->typedWorkQuestion !== null) {
+            $this->dispatch('close-notification', id: $this->typedWorkQuestion);
+        }
+
+        $this->typedWorkAskedAbout = $stored;
+        $this->typedWorkWaitingSave = $save;
+        $this->typedWorkQuestion = NewerSave::MESSAGE . '-' . Str::uuid();
+
+        NewerSave::of($record, $stored, 0)
+            ->ask($this->typedWorkQuestion, [], $this->newerSaveUrlOfTypedWork($record), Action::make('saveMineAnyway')
+                ->dispatch('capell-save-over-newer-kept', ['form' => $this->getId()])
+                ->close())
+            ->send();
+
+        throw (new Halt)->rollBackDatabaseTransaction();
+    }
+
+    /** Where the newer version can be seen beside this one. */
+    private function newerSaveUrlOfTypedWork(Model $record): string
+    {
+        return static::getResource()::getUrl('edit', ['record' => $record]);
+    }
+
+    /** Whether the screen has KeepsNewerSaves, which asks about the fields that both changed. */
+    private function asksAboutNewerSaves(): bool
+    {
+        return in_array(KeepsNewerSaves::class, class_uses_recursive(static::class), true);
     }
 
     private function typedWorkStore(bool $isSaved = false): ?TypedWorkStore
@@ -238,13 +351,14 @@ trait KeepsTypedWork
         $this->typedWorkOpenedOn = $record instanceof Model ? [
             PageFormDraftPart::VERSION_KEY => RecordSaves::version($record),
             PageFormDraftPart::SAVED_AT_KEY => RecordSaves::savedAt($record)?->getTimestamp(),
+            ...($this->asksAboutNewerSaves() ? [] : [self::TYPED_STORED_KEY => StoredRecord::state($record)]),
         ] : [];
     }
 
     /** @return list<string> */
     private function typedWorkMeta(): array
     {
-        return [self::DRAFT_UPLOADS_KEY, self::TYPED_IMAGES_KEY, PageFormDraftPart::VERSION_KEY, PageFormDraftPart::SAVED_AT_KEY, self::TYPED_OPENED_KEY];
+        return [self::DRAFT_UPLOADS_KEY, self::TYPED_IMAGES_KEY, PageFormDraftPart::VERSION_KEY, PageFormDraftPart::SAVED_AT_KEY, self::TYPED_OPENED_KEY, self::TYPED_STORED_KEY];
     }
 
     /** @return array<string, mixed>|null */
