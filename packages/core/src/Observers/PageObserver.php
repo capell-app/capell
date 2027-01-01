@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Core\Observers;
 
 use Capell\Core\Actions\AssertPageRestoreUrlsAvailableAction;
+use Capell\Core\Actions\ContentGraph\PruneContentGraphEdgesAction;
 use Capell\Core\Actions\ContentGraph\RebuildContentGraphForModelAction;
 use Capell\Core\Actions\KeepPageBuiltFromBlocksAction;
 use Capell\Core\Actions\Media\KeepPictureOnItsSiteAction;
@@ -97,6 +98,8 @@ class PageObserver
             $page->pageUrls()->withTrashed()->forceDelete();
             // Translations are MorphMany — force-delete any soft-deleted rows too.
             $page->translations()->withTrashed()->forceDelete();
+            // Otherwise Media counts its pictures as used for ever. In the trash it keeps them: it may come back.
+            PruneContentGraphEdgesAction::run($page);
         } else {
             SoftDeletePageUrlsAction::run($page);
             // Cascade soft-delete to translations so PageObserver::restored()

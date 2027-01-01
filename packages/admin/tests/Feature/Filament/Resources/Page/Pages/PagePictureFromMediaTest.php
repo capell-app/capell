@@ -160,6 +160,36 @@ it('says in Media where the picture is used, and refuses to delete it', function
         ->and($this->picture->refresh()->trashed())->toBeFalse();
 });
 
+it('lets a picture go once the page that showed it is deleted for good, with the pages beneath it', function (): void {
+    $beneath = Page::factory()->site($this->site)->parent($this->page)->withTranslations()->createOne();
+    choosePicture($this->picture)->call('save')->assertHasNoFormErrors();
+    choosePicture($this->picture, $beneath)->call('save')->assertHasNoFormErrors();
+    defer()->invoke();
+    expect(DeleteMediaAction::run($this->picture)?->preventsDeletion())->toBeTrue();
+
+    $this->page->refresh()->forceDelete();
+    defer()->invoke();
+
+    expect(Page::query()->withTrashed()->whereKey([$this->page->id, $beneath->id])->exists())->toBeFalse()
+        ->and(DeleteMediaAction::run($this->picture))->toBeNull()
+        ->and(Media::query()->whereKey($this->picture->id)->exists())->toBeFalse();
+});
+
+it('keeps the picture of a page that is only in the trash, so that the page comes back with it', function (): void {
+    choosePicture($this->picture)->call('save')->assertHasNoFormErrors();
+    defer()->invoke();
+
+    $this->page->refresh()->delete();
+    defer()->invoke();
+
+    expect(DeleteMediaAction::run($this->picture)?->preventsDeletion())->toBeTrue()
+        ->and(Media::query()->whereKey($this->picture->id)->exists())->toBeTrue();
+
+    Page::query()->onlyTrashed()->whereKey($this->page->id)->sole()->restore();
+
+    expect(pictureOf($this->page))->toBe($this->picture->id);
+});
+
 it('refuses to delete a picture that only a draft of a page names', function (): void {
     PageDraft::query()->forceCreate([
         'site_id' => $this->site->id, 'record_type' => $this->page->getMorphClass(), 'record_id' => $this->page->id,
