@@ -122,6 +122,24 @@ test('the page waits from the moment a file is chosen or dropped, before the box
     }
 })
 
+test('the form is let go when its box is taken away while the photo is made smaller', async (t) => {
+    const chosen = photo()
+    const { told, mine } = screen(t, chosen)
+
+    await fitChosen(chosen, { query }, async () => {
+        mine.closest = () => null
+
+        return photo(1000)
+    })
+
+    assert.ok(
+        told.some(
+            ([form, name]) =>
+                form === 'mine' && name === 'form-processing-finished',
+        ),
+    )
+})
+
 test('a picture that cannot be made to fit is refused with its name, its size and the limit', async (t) => {
     const chosen = photo(3 * LIMIT, 'image/gif')
     const { said, told } = screen(t, chosen)

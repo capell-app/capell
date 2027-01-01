@@ -184,3 +184,24 @@ test('many photos chosen together are opened one after the other', async () => {
     assert.equal(asked.atOnce, 1)
     assert.ok(photos.every(({ size }) => size <= LIMIT))
 })
+
+test('a photo the browser never answers for is given back, and the next one is still made smaller', async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] })
+    const stuck = file(3 * LIMIT)
+    const answers = Promise.all([
+        fitPhoto(stuck, { maxBytes: LIMIT }, () => new Promise(() => {})),
+        fitPhoto(file(3 * LIMIT), { maxBytes: LIMIT }, darkroom().open),
+    ])
+    let isAnswered = false
+    answers.then(() => (isAnswered = true))
+
+    for (let second = 0; second < 90 && !isAnswered; second++) {
+        t.mock.timers.tick(1000)
+        await new Promise((resolve) => setImmediate(resolve))
+    }
+
+    assert.ok(isAnswered, 'The photos still wait.')
+    const [given, next] = await answers
+    assert.equal(given, stuck)
+    assert.ok(next.size <= LIMIT)
+})

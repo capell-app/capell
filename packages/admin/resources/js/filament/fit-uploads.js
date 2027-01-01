@@ -54,10 +54,10 @@ function holdForm(file) {
     const box = [...document.querySelectorAll('.filepond--root')].find((one) =>
         filesIn(one).some(({ source }) => source === file),
     )
+    // The box can be taken away meanwhile, and its form still has to hear that the wait is over.
+    const form = box?.closest('form')
     const tell = (name) =>
-        box
-            ?.closest('form')
-            ?.dispatchEvent(new CustomEvent(name, { detail: {} }))
+        form?.dispatchEvent(new CustomEvent(name, { detail: {} }))
 
     tell('form-processing-started')
     holdUntilSent(box)

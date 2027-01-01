@@ -10,6 +10,8 @@ const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp']
 // Where a moving PNG or WebP says so: near its start, ahead of the picture itself.
 const MOVING = { 'image/png': 'acTL', 'image/webp': 'ANIM' }
 const START = 65536
+// A browser short of memory can leave a photo without any answer. The ones after it do not wait for it for good.
+const LONGEST = 30000
 
 /** In the megabytes a phone shows, rounded up, so a photo just over the limit never reads as the same size as it. */
 export function megabytes(bytes) {
@@ -129,6 +131,16 @@ async function makeSmaller(file, { maxBytes, types }, open) {
     }
 }
 
+/** The smaller photo, or the file as it was when none has come in time. */
+function inTime(work, file) {
+    let clock
+    const late = new Promise((resolve) => {
+        clock = setTimeout(() => resolve(file), LONGEST)
+    })
+
+    return Promise.race([work, late]).finally(() => clearTimeout(clock))
+}
+
 // One at a time: ten photos opened together are more than a phone can hold.
 let line = Promise.resolve()
 
@@ -138,8 +150,11 @@ export function fitPhoto(file, { maxBytes, types = [] }, open = openPhoto) {
         return Promise.resolve(file)
 
     const fitted = line.then(() =>
-        makeSmaller(file, { maxBytes, types: types ?? [] }, open).catch(
-            () => file,
+        inTime(
+            makeSmaller(file, { maxBytes, types: types ?? [] }, open).catch(
+                () => file,
+            ),
+            file,
         ),
     )
 
