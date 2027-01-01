@@ -85,7 +85,7 @@ both URL fields unchanged.
 | Mechanism | What it restores | Persistence boundary |
 | --- | --- | --- |
 | Editor undo/redo | Recent editor state, such as Layout Builder's container and widget snapshots. | Layout Builder applies a snapshot to its current editor state and marks it modified; this is not a page-event rollback. Save through the editor to persist the result. |
-| Private scratch recovery | An author's unsaved form payload, scoped by user, site, record, locale and editor context. | Scratch data is stored separately with an expiry. Admin restores it into the page form; restoring scratch does not save the page or append a rollback event. |
+| Private scratch recovery | An author's unsaved form payload, scoped by user, site, record, locale and editor context. | Scratch data is stored separately and cleared after 90 days without a return. Admin restores it into the page form; restoring scratch does not save the page or append a rollback event. |
 | Persisted page rollback | A selected historical page state and its owned relationships. | Core compares and validates the target, validates again on apply, then restores it and appends `PageRolledBack`. Later history remains available. |
 
 For example, undo a recent widget move in the editor; recover an interrupted page edit from private scratch; use persisted rollback when already-saved page content must return to an earlier version. These mechanisms have different scopes and are not interchangeable history stores.
@@ -119,6 +119,14 @@ Rollback restores content state, not unrelated operational data. For example, pa
 
 ### What a restore leaves as it is
 
+A restore brings back the words, pictures and settings of a version. It keeps what visitors and other people rely on now:
+
+- **The web address**, with the slug, parent page and position that make it. `ApplyRollbackAction` changes it only with `restoreAddress: true`, the box **Also bring back the old address** in the History drawer. The address the page had then redirects to the old one, as after a change by hand.
+- **Languages added since the version**, with their words, addresses and property values. `removeAddedLanguages: true`, the box **Also remove the languages added since**, removes them.
+- **The publication dates**, when those of the version would take a page offline that visitors can open now. The preview says so.
+
+The preview names what these boxes would do in `oldAddresses` and `addedLanguageIds`. Reverting an entry of the activity log keeps both, but brings back the address when the entry is a move and the dates (`restoreDates: true`) when it is a change of dates. A version that puts a hidden page live says so first.
+
 A version without words does not say that the page had none, and a version of a staged copy does not say where the live page belongs. `RestorableState` takes such things out of the target state, so the page keeps its own, and adds a warning to the preview. The History drawer shows it before the restore.
 
 | The version | What the page keeps |
@@ -126,7 +134,7 @@ A version without words does not say that the page had none, and a version of a 
 | Is of another copy: a staged copy's version on the live page, or the other way round | Its site, parent page, position, slugs, addresses and publication dates, the languages only it has, and everything the version has nothing of |
 | Holds no words | The same, and its words and editing mode |
 | Is one of the two above, or from before a publish replaced the page's translations, and there are property values for one language | All its property values |
-| Holds words but no addresses | Its addresses. The main one changes with the slug or parent page of the version |
+| Holds words but no addresses | Its addresses |
 | Does not say whose it is, where a package can stage copies | Its terms, property values and other sections of which the version has none |
 
 The first two are partial versions: the page would not be as it was then, and the words can be ones that nobody has reviewed. `ApplyRollbackAction` refuses them unless it is called with `acceptPartial: true`, which says that the person has seen the warnings. Code that restores without asking, such as the revert in the activity log, leaves that out.

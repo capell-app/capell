@@ -65,3 +65,47 @@ it('serves the restored version publicly without any version history or authorin
         ->not->toContain((string) __('capell-admin::event-sourcing.rollback_summary', ['version' => $revision->version]))
         ->and(resolve(PublicHtmlSafetyInspector::class)->containsAuthoringSurface($content))->toBeFalse();
 });
+
+it('keeps serving the present address after a restore, and forwards it when the old one is asked for', function (): void {
+    config()->set('capell-frontend.write_html_cache', false);
+    Cache::flush();
+
+    $language = Language::factory()->createOne(['code' => 'en']);
+    $site = Site::factory()
+        ->language($language)
+        ->withTranslations(languages: $language, siteDomainData: [
+            'default' => true,
+            'domain' => 'restore-address.test',
+            'scheme' => 'http',
+            'path' => null,
+        ])
+        ->create();
+    $page = Page::factory()
+        ->site($site)
+        ->type(Blueprint::factory()->page()->create(['meta' => ['content_structure' => 'html']]))
+        ->layout(Layout::factory()->default()->create())
+        ->withTranslations(languages: $language, data: ['title' => 'Boats', 'content' => '<p>Rowing boats only.</p>'], slug: 'old-boats')
+        ->create();
+    defer()->invoke();
+    $page->load(['translations', 'pageUrls']);
+    $page->save();
+
+    $version = resolve(RollbackService::class)->currentVersion($page->uuid);
+
+    $words = $page->translations()->firstOrFail();
+    $words->update(['content' => '<p>Sailing boats too.</p>', 'meta' => [...(array) $words->meta, 'slug' => 'lake-boats']]);
+
+    defer()->invoke();
+    $page->refresh()->load(['translations', 'pageUrls'])->save();
+
+    ApplyRollbackAction::run($page->refresh(), $version);
+    defer()->invoke();
+
+    $this->get('http://restore-address.test/lake-boats')->assertOk()->assertSee('Rowing boats only.');
+
+    ApplyRollbackAction::run($page->refresh(), $version, restoreAddress: true);
+    defer()->invoke();
+
+    $this->get('http://restore-address.test/old-boats')->assertOk()->assertSee('Rowing boats only.');
+    $this->get('http://restore-address.test/lake-boats')->assertRedirect('http://restore-address.test/old-boats');
+});

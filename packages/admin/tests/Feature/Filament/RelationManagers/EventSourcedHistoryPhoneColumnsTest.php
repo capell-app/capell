@@ -44,3 +44,16 @@ function versionHistoryHeaders(string $html, bool $hiddenOnPhone): array
 
     return $headers;
 }
+
+it('puts the focus on the history panel itself, so a phone does not scroll to a column heading', function (): void {
+    // Catches: opening History focusing the "When" heading, which in German sits far enough right to push Restore off screen.
+    test()->actingAsAdmin();
+    $page = Page::factory()->site(Site::factory()->withTranslations()->createOne())->createOne();
+
+    $action = Livewire::test(EditPage::class, ['record' => $page->getKey()])
+        ->mountAction('versionHistory')
+        ->instance()
+        ->getMountedAction();
+
+    expect($action?->getExtraModalWindowAttributes())->toMatchArray(['autofocus' => true, 'tabindex' => '-1']);
+});

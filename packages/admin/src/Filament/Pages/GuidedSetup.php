@@ -55,6 +55,7 @@ use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
+use Filament\Pages\Concerns\HasUnsavedDataChangesAlert;
 use Filament\Pages\Page as FilamentPage;
 use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\Utilities\Set;
@@ -80,6 +81,8 @@ use Throwable;
  */
 class GuidedSetup extends FilamentPage
 {
+    use HasUnsavedDataChangesAlert;
+
     /**
      * The commands the developer track shows, each with the example arguments it is shown with.
      * The test checks every one is a registered Artisan command, so a renamed command fails it. {site}
@@ -549,6 +552,9 @@ class GuidedSetup extends FilamentPage
             return;
         }
 
+        // The answers are let go on purpose, so the browser must not ask again while leaving.
+        $this->rememberData();
+
         // Skipping closes the wizard for good, so the notice says where the setup carries on: the site's settings.
         Notification::make()
             ->success()
@@ -839,6 +845,12 @@ class GuidedSetup extends FilamentPage
         return (string) __('capell-admin::setup.contact_form_preview_on_page', ['page' => $page, 'fields' => $fields]);
     }
 
+    /** A custom page asks only when it says so itself: the answers typed here are not saved until the pages are created. */
+    protected function hasUnsavedDataChangesAlert(): bool
+    {
+        return true;
+    }
+
     /** @return array<Action> */
     #[Override]
     protected function getHeaderActions(): array
@@ -848,6 +860,12 @@ class GuidedSetup extends FilamentPage
                 ->label(__('capell-admin::setup.skip'))
                 ->color('gray')
                 ->visible(fn (): bool => ! $this->created)
+                // Skipping closes the setup for good, so it asks first where something would be lost.
+                ->requiresConfirmation()
+                ->modalHidden(fn (): bool => ! $this->hasUnsavedAnswers())
+                ->modalHeading(__('capell-admin::setup.skip_confirm_heading'))
+                ->modalDescription(__('capell-admin::setup.skip_confirm_body'))
+                ->modalSubmitActionLabel(__('capell-admin::setup.skip_confirm_button'))
                 ->action(fn () => $this->skip()),
         ];
     }
@@ -878,6 +896,16 @@ class GuidedSetup extends FilamentPage
             'importer' => $importer,
             'links' => $this->developerLinks(),
         ]];
+    }
+
+    /** Whether the answers differ from the ones the page opened with, by the same measure as the browser's question. */
+    private function hasUnsavedAnswers(): bool
+    {
+        $opened = $this->savedDataHash;
+        $this->rememberData();
+        [$now, $this->savedDataHash] = [$this->savedDataHash, $opened];
+
+        return $now !== $opened;
     }
 
     /** A theme keeps one main colour for all its sites, so the person hears it when another site changes too. */
@@ -965,6 +993,8 @@ class GuidedSetup extends FilamentPage
         }
 
         $this->finish($site);
+        // What was typed is saved now.
+        $this->rememberData();
     }
 
     /**

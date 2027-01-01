@@ -27,6 +27,7 @@ return [
     'open_resource' => 'Open resource',
     'package' => 'Package',
     'revert_description' => 'This will restore the recorded old values on the affected record.',
+    'revert_shows_page' => 'This page is hidden now. If you revert, visitors can see it again straight away.',
     'revert_failed' => 'Activity log entry could not be reverted',
     'revert_fields' => 'Fields to revert',
     'revert_fields_help' => 'Only selected fields will be restored. Fields that need a package-specific handler are not selectable here.',

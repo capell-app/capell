@@ -293,6 +293,7 @@ return [
     'meta_title' => [
         'label' => 'Meta title',
         'helper' => 'Use variables such as :site to keep the title in sync with site content.',
+        'empty_helper' => 'Leave empty to use the page’s title and the site’s name.',
     ],
     'meta_title_after_text' => 'Text shown after meta title',
     'mobile' => 'Mobile',

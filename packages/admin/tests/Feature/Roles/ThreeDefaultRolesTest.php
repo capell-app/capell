@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Capell\Admin\Actions\ReplicatePageAction;
 use Capell\Admin\Actions\Users\ApplyRoleTemplateAction;
 use Capell\Admin\Actions\Users\InviteUserAction;
 use Capell\Admin\Enums\CapellPermission;
@@ -352,4 +353,26 @@ it('says in plain words what each role can do', function (): void {
         ->assertSee(RolePreset::Editor->description())
         ->assertSee(__('capell-admin::role_presets.administrator.can.people'))
         ->assertSee(__('capell-admin::role_presets.administrator.cannot.other_sites'));
+});
+
+it('lets everyone who may create pages copy them', function (RolePreset $preset): void {
+    superAdminActor();
+    $person = personWithRole($preset, $this->site);
+    $page = Page::factory()->createOne(['site_id' => $this->site->id]);
+    $this->actingAs($person);
+
+    PermissionTeamContext::run($this->site->getKey(), function () use ($person, $page): void {
+        expect($person->can('create', Page::class))->toBeTrue()
+            ->and($person->can('replicate', $page))->toBeTrue();
+    }, $person);
+})->with([RolePreset::Author, RolePreset::Editor, RolePreset::Administrator]);
+
+it('refuses a copy onto a site the person may not edit', function (): void {
+    superAdminActor();
+    $person = personWithRole(RolePreset::Author, $this->site);
+    $page = Page::factory()->createOne(['site_id' => $this->site->id]);
+    $this->actingAs($person);
+
+    expect(fn (): Page => ReplicatePageAction::run($page, ['site_id' => $this->other->id]))->toThrow(AuthorizationException::class)
+        ->and(Page::query()->where('site_id', $this->other->id)->exists())->toBeFalse();
 });

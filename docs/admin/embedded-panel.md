@@ -160,6 +160,7 @@ A name passed to `embedded()` wins over the configuration value. If your panel n
 | Site scope, lockdown, admin language and request profiling, on Capell's screens only | Dashboard and its widgets                                          |
 | Its default sort, on Capell's own tables only                                        | Navigation groups, order and sidebar layout                        |
 | Filament's notification bell, for people with a Capell role, when you have none      | Your resources' tables and create actions                          |
+| Asking before unsaved changes are lost, on Capell's screens only                     | Your screens keep your panel's `unsavedChangesAlerts()` setting    |
 |                                                                                      | User menu and avatars                                              |
 
 Capell's own dashboard, its Users and Roles screens and its dashboard widgets are not added.

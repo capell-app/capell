@@ -6,7 +6,8 @@ Site Health shows whether the site is ready for visitors. Every upgrade keeps a 
 
 | I need to...                                          | Read                                                     |
 | ----------------------------------------------------- | -------------------------------------------------------- |
-| Check what Capell runs on                             | [Compatibility matrix](compatibility.md)                 |
+| Check what Capell runs on, and which hosts            | [Compatibility matrix](compatibility.md)                 |
+| See which versions get fixes                          | [Support policy](support-policy.md)                      |
 | Check what must run and what to monitor in production | [Production checklist](production-checklist.md)          |
 | Put a new install on a public domain                  | [Going live](going-live.md)                              |
 | Deploy on Laravel Cloud                               | [Deploy on Laravel Cloud](deploy-on-laravel-cloud.md)    |
@@ -73,7 +74,7 @@ After enabling or disabling Lockdown, clear runtime caches and verify public rou
 
 ## Upgrades
 
-Check the [support window and LTS policy](support-policy.md) for the Foundation line, security coverage and upgrade commitments before planning maintenance.
+Only the newest version gets fixes, including security fixes, so plan for regular updates. See the [support policy](support-policy.md).
 
 Standard host upgrade flow:
 

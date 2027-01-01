@@ -148,6 +148,36 @@ CapellAdmin::contributeToAdminSurface(
 
 The `group` and `name` pair is the lookup slot other package code can use through `CapellAdmin::getResource($group, $name)`. Use a stable name instead of relying on class names when a package wants to replace or extend a known resource slot.
 
+## Asking before unsaved changes are lost
+
+Capell asks before somebody leaves an edit, create or settings screen with unsaved changes, on every screen whose class is in the `Capell\` namespace, also in an application's own panel. A screen in your own namespace is not covered: it follows the panel's `->unsavedChangesAlerts()` setting. To ask whatever the panel says, add this to each edit and create page:
+
+```php
+protected ?bool $hasUnsavedDataChangesAlert = true;
+```
+
+A custom page with a form also needs Filament's `HasUnsavedDataChangesAlert` trait. Override `hasUnsavedDataChangesAlert()` to return `true`, keep the form's state in `$data`, and call `$this->rememberData()` after you save.
+
+## Keeping what somebody types
+
+What somebody types in the page editor, on a new page, and on every screen that extends `EditPage` or `CreatePage`, is kept as their private draft. It is offered when they come back. Any other edit or create page gets the same with one line:
+
+```php
+use Capell\Admin\Filament\Concerns\KeepsTypedWork;
+
+final class EditSection extends EditRecord
+{
+    use KeepsTypedWork;
+}
+```
+
+- A few seconds after the last change, and when the tab is hidden or closed, the form is kept for this person alone. The record, its versions and what visitors see do not change.
+- When somebody else has saved the record since, the offer says so, and saving continued work asks first. A screen with `SavesAllOrNothing` or `KeepsNewerSaves` asks when a field that both changed would be replaced. Every other screen asks before its save, and an action that stores the form in another way calls `$this->askBeforeReplacingNewerSave('thatMethod')` inside what catches a `Halt`.
+- Saving the screen clears it. An action that stores the form in another way calls `$this->forgetTypedWork()` afterwards.
+- Only somebody who may still edit the record can read or continue it. Passwords, and fields whose name ends in `password`, `secret`, `token` or `api_key`, are never kept.
+- The browser sends at most 64 KB while a tab closes. On a longer form of your own, the words of the last three seconds can be lost; the page editor leaves a copy in the browser for that.
+- A form above 2 MB is not kept, and the screen says so. Work nobody came back for is cleared after 90 days.
+
 ## Dashboard Widgets
 
 Use dashboard slots rather than hardcoded admin registration:
@@ -158,7 +188,11 @@ CapellAdmin::registerDashboardFilamentWidget(ExampleHealthWidget::class, Dashboa
 
 Widgets should implement `Capell\Admin\Contracts\CapellFilamentWidgetContract` when they participate in Capell dashboard settings.
 
-People add package widgets to their dashboard themselves. The exception is a Getting started list: register it with `CapellAdmin::registerDashboardPanel(DashboardRegionEnum::Setup, …, DashboardEnum::Main)` and give the class a negative `$sort`. It then stands first on the dashboard of everyone whose `canView()` is true, unless they took it off in **Edit dashboard**, so return `false` once the person has done or hidden its steps, or can do none of them. While a site is being set up, Capell's own list takes that place.
+People add package widgets to their dashboard themselves, with two exceptions.
+
+A panel that should stand there from the start is registered with `CapellAdmin::registerDefaultDashboardPanel(ExampleSpeedWidget::class)`. It appears for everyone whose `canView()` is true. A dashboard somebody has arranged keeps what they chose, and they can add the panel in **Edit dashboard**.
+
+The other is a Getting started list: register it with `CapellAdmin::registerDashboardPanel(DashboardRegionEnum::Setup, …, DashboardEnum::Main)` and give the class a negative `$sort`. It then stands first on the dashboard of everyone whose `canView()` is true, unless they took it off in **Edit dashboard**, so return `false` once the person has done or hidden its steps, or can do none of them. While a site is being set up, Capell's own list takes that place.
 
 ## User Menu Items
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Filament\Resources\Activities\Tables;
 
 use Capell\Admin\Actions\Activity\BuildActivityChangeSetAction;
+use Capell\Admin\Actions\Activity\BuildActivityRevertWarningAction;
 use Capell\Admin\Actions\Activity\DeleteActivityLogAction;
 use Capell\Admin\Actions\Activity\RevertActivityAction;
 use Capell\Admin\Data\Activity\ActivityChangedFieldData;
@@ -260,7 +261,10 @@ final class ActivitiesTable
                 ->color('danger')
                 ->requiresConfirmation()
                 ->modalHeading(__('capell-admin::activity.revert_heading'))
-                ->modalDescription(__('capell-admin::activity.revert_description'))
+                ->modalDescription(fn (): string => implode(' ', array_filter([
+                    BuildActivityRevertWarningAction::run($record),
+                    (string) __('capell-admin::activity.revert_description'),
+                ])))
                 ->schema([
                     CheckboxList::make('selectedPaths')
                         ->label(__('capell-admin::activity.revert_fields'))

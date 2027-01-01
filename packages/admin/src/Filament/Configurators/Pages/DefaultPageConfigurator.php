@@ -537,6 +537,7 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
             ->visible(static fn (?Model $record): bool => ! $record instanceof Model || ! method_exists($record, 'trashed') || ! $record->trashed());
     }
 
+    /** The page editor asks above its form, where it is seen on a phone too. This stays for an editor of another kind. */
     protected function scratchDraftPanel(Schema $schema): Livewire
     {
         $record = $schema->getRecord();
@@ -547,7 +548,7 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
             'currentContext' => $schema->getLivewire() instanceof EditPage
                 ? $schema->getLivewire()->scratchDraftContext
                 : null,
-        ]);
+        ])->hidden($schema->getLivewire() instanceof EditPage);
     }
 
     protected function featuredImageField(?Schema $schema = null): Component
@@ -787,7 +788,7 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
                 ->schema([
                     TextInput::make('title')
                         ->label(__('capell-admin::form.meta_title.label'))
-                        ->placeholder(':site')
+                        ->helperText(__('capell-admin::form.meta_title.empty_helper'))
                         ->maxLength(255),
                     TextInput::make('keywords')
                         ->label(__('capell-admin::form.meta_keywords.label'))

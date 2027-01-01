@@ -20,7 +20,12 @@ function form({ isPageEditor = false, answers = [] } = {}) {
         setAttribute: (name, value) => (meta[name] = value),
     }
     const listeners = {}
+    const events = []
     const page = {
+        defaultView: {
+            addEventListener() {},
+            dispatchEvent: (event) => events.push(event.type),
+        },
         addEventListener: (name, callback) => (listeners[name] = callback),
         querySelector: (selector) =>
             ({
@@ -67,6 +72,7 @@ function form({ isPageEditor = false, answers = [] } = {}) {
     }
 
     return {
+        events,
         asked,
         cancelled,
         held,
@@ -155,4 +161,13 @@ test('leaves every other failure alone, and lets the page editor say it itself',
         true,
     )
     assert.equal(editor.shown(), null)
+})
+
+test('the page editor stays too when an answer leads to the sign-in screen, and is told why', async () => {
+    const page = form({ isPageEditor: true })
+
+    assert.equal(await page.send('redirect', { url: SIGN_IN }), true)
+    assert.deepEqual(page.events, ['capell-signed-out'])
+    assert.deepEqual(page.cancelled, ['redirect'])
+    assert.equal(page.shown(), null)
 })

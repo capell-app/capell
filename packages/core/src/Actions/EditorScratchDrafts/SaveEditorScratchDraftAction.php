@@ -20,8 +20,17 @@ final class SaveEditorScratchDraftAction
 
     public const int DEFAULT_TTL_MINUTES = 60 * 24 * 7;
 
-    /** For words somebody typed on a page that exists: they stay until that person uses or deletes them. */
-    public const int KEPT_TTL_MINUTES = 60 * 24 * 365 * 5;
+    /** For words somebody typed: they stay until that person uses or deletes them, or has not come back for 90 days. */
+    public const int KEPT_TTL_MINUTES = 60 * 24 * 90;
+
+    /** More than this is not kept: it would make every pause in typing slow, and no page of text comes near it. */
+    public const int MAX_BYTES = 2 * 1024 * 1024;
+
+    /** @param  array<string, mixed>  $payload */
+    public static function isTooLarge(array $payload): bool
+    {
+        return strlen(json_encode($payload, JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE)) > self::MAX_BYTES;
+    }
 
     /**
      * @param  array<string, mixed>  $payload
