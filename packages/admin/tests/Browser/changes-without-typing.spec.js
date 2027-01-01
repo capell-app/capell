@@ -237,7 +237,7 @@ test('a picture taken out after words were kept is kept too', async ({
     await expect(remove).toBeVisible()
     await page
         .locator('[data-unsaved-changes]')
-        .getByRole('button', { name: 'Restore', exact: true })
+        .getByRole('button', { name: 'Continue', exact: true })
         .click()
     await expect(title).toHaveValue(/ at dusk$/)
     await expect(remove).toHaveCount(0)

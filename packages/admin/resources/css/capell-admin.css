@@ -200,10 +200,8 @@
 }
 
 /* The server and the browser can each hold words: one question at a time, for the newer ones first. */
-[data-capell-asks-first='browser'] .capell-page-unsaved-work,
-[data-capell-asks-first='server']:has(
-        .capell-page-unsaved-work [data-unsaved-changes]
-    )
+.capell-browser-asks-first .capell-page-unsaved-work,
+.capell-server-asks-first:has(.capell-page-unsaved-work [data-unsaved-changes])
     [data-browser-copy] {
     display: none !important;
 }

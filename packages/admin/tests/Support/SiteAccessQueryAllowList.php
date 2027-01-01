@@ -442,10 +442,10 @@ final class SiteAccessQueryAllowList
                 'resolvePageRecord|$query->with([\'blueprint\', \'translations.language\'])',
                 // Filament's Livewire hydrate hook, not Model::hydrate(): it re-authorises the editor on every update.
                 'hydrate|parent::hydrate()',
-                // Filament resolves and authorises this record; only when its own translations were saved, and by whom, is read.
-                'savesSince|$this->record->translations()->get()->all()',
             ],
             'packages/admin/src/Support/Pages/RecordSaves.php' => [
+                // The page this calls it for has authorised this record; only when its own translations were saved, and by whom, is read.
+                'since|$record->translations()->get()->all()',
                 // The editor or its Publish panel has authorised this record; only the save time of its own translations is read.
                 'savedAt|$record->translations()->latest(\'updated_at\')->first()?->getAttribute(\'updated_at\')',
                 // The same authorised record; its own translations and the photos on it and them leave as a hash only.

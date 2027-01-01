@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Capell\Admin\Filament\Livewire\PageScratchDraftPanel;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
+use Capell\Admin\Support\Pages\PagePublishSentinel;
 use Capell\Admin\Support\Pages\RecordSaves;
 use Capell\Admin\Tests\Fixtures\KeepsTypedWorkEditUser;
 use Capell\Core\Enums\ContentStructure;
@@ -19,6 +20,7 @@ use Filament\Notifications\NotificationMailbox;
 use Illuminate\Support\Facades\Date;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use Spatie\EventSourcing\StoredEvents\Models\EloquentStoredEvent;
 
 uses(CreatesAdminUser::class)->group('page');
 
@@ -266,5 +268,40 @@ it('still asks when continued work went into the draft of a live page first', fu
     expect($page->refresh()->name)->toBe('Theirs')->and(EditorScratchDraft::query()->count())->toBe(0);
 
     $editor->call('save')->assertActionMounted('publishOverLiveChanges');
+    expect($page->refresh()->name)->toBe('Theirs');
+});
+
+it('sets the chosen date once the question about a colleague is answered', function (): void {
+    $page = continuedWorkPage();
+    $page->forceFill(['visible_from' => PagePublishSentinel::draftValue()])->saveQuietly();
+    $goesLive = now()->addDays(2)->startOfMinute();
+
+    $editor = continueWork($page->refresh())
+        ->callAction('schedulePage', ['goes_live' => $goesLive->toDateTimeString()])
+        ->assertActionMounted('replaceNewerSave');
+    expect($page->refresh()->name)->toBe('Theirs')->and($page->visible_from?->toDateTimeString())->not->toBe($goesLive->toDateTimeString());
+
+    $editor->callMountedAction()->assertHasNoErrors()->assertActionNotMounted('replaceNewerSave');
+    expect($page->refresh()->name)->toBe('Mine')->and($page->visible_from?->toDateTimeString())->toBe($goesLive->toDateTimeString());
+});
+
+it('asks about the copy in the browser of a record that records no versions, such as an article', function (): void {
+    $author = test()->authenticatedUser();
+    $page = Page::factory()->withTranslations()->createOne();
+    EloquentStoredEvent::query()->delete();
+    $opened = Livewire::test(EditPage::class, ['record' => $page->getKey()])->assertSet('wordsBeganOn', 0);
+    $data = [...$opened->get('data'), 'name' => 'Last words'];
+    $savedAt = $opened->get('wordsBeganAfterSaveAt');
+
+    test()->actingAs(test()->createUserWithRole('super_admin', ['name' => 'Ada Colleague']));
+    $this->travel(1)->hours();
+    Livewire::test(EditPage::class, ['record' => $page->getKey()])->set('data.name', 'Theirs')->call('save');
+    EloquentStoredEvent::query()->delete();
+    test()->actingAs($author);
+    $this->travel(1)->hours();
+
+    Livewire::test(EditPage::class, ['record' => $page->getKey()])
+        ->call('restoreBrowserCopy', $data, 0, null, $savedAt)
+        ->call('save')->assertActionMounted('replaceNewerSave');
     expect($page->refresh()->name)->toBe('Theirs');
 });

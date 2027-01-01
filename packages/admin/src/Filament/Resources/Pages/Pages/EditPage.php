@@ -301,6 +301,10 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     #[Locked]
     public ?int $wordsBeganOn = null;
 
+    /** When a record without versions, such as an article, was last saved before the words in this form were begun. */
+    #[Locked]
+    public ?int $wordsBeganAfterSaveAt = null;
+
     /** Whether this person said that the continued words may replace what somebody else has saved since. */
     #[Locked]
     public bool $replacesNewerSave = false;
@@ -959,6 +963,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         }
 
         $this->wordsBeganOn = $this->continuedFrom[self::AUTOSAVE_PAGE_VERSION_KEY] ?? $this->pageVersionOpen;
+        $this->wordsBeganAfterSaveAt = $this->wordsBeganOn === 0 ? ($this->continuedFrom[self::AUTOSAVE_RECORD_SAVED_AT_KEY] ?? $this->recordSavedAtOpen) : null;
         $hash = $this->hashOfContent();
         $this->isFormKept = $hash === ($this->keptFormHash ?? $this->storedFormHash);
 
@@ -1107,9 +1112,10 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
      * @param  array<string, mixed>  $data
      * @param  int|null  $version  what the page stood at when these words were begun
      * @param  string|null  $tab  the tab they were typed in
+     * @param  int|null  $savedAt  when a record without versions was last saved by then
      * @return bool whether the form took it, so the browser knows whether it may let go of its copy
      */
-    public function restoreBrowserCopy(array $data, ?int $version = null, ?string $tab = null): bool
+    public function restoreBrowserCopy(array $data, ?int $version = null, ?string $tab = null, ?int $savedAt = null): bool
     {
         $user = $this->currentUser();
 
@@ -1121,7 +1127,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
 
         $this->knowFilesOfOwnWords();
 
-        return $this->runInRecordContext(function () use ($data, $version, $tab): bool {
+        return $this->runInRecordContext(function () use ($data, $version, $tab, $savedAt): bool {
             $data = $this->withKeptImages($this->withLanguagesOfRecord($this->withoutAutosaveMeta($data)));
 
             if (! $this->restoreRecoveredFormState($this->withUploadsBack($data, $this->data))) {
@@ -1130,9 +1136,11 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
 
             $this->leaveOutDeletedFiles();
             $this->restoresOverPageDraft();
-            $this->continuedFrom = $version !== null && $version >= 0 && $version < $this->pageVersionOpen
-                ? [self::AUTOSAVE_PAGE_VERSION_KEY => $version, self::AUTOSAVE_RECORD_SAVED_AT_KEY => 0]
-                : [];
+            $this->continuedFrom = match (true) {
+                $version !== null && $version >= 0 && $version < $this->pageVersionOpen => [self::AUTOSAVE_PAGE_VERSION_KEY => $version, self::AUTOSAVE_RECORD_SAVED_AT_KEY => 0],
+                $version === 0 && $savedAt !== null && $savedAt < (int) $this->recordSavedAtOpen => [self::AUTOSAVE_PAGE_VERSION_KEY => 0, self::AUTOSAVE_RECORD_SAVED_AT_KEY => $savedAt],
+                default => [],
+            };
             $this->replacesNewerSave = false;
             $this->autosavedAt = null;
             $this->saveScratchDraft();
@@ -1460,6 +1468,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
                     'saveVersion' => $this->saveWithoutPublishing(notify: true),
                     'saveAsDraft' => $this->saveAsDraft(),
                     'saveAsDraftWithLocation' => $this->saveAsDraftWithLocation($waiting['data'] ?? []),
+                    'schedule' => $this->scheduleAsOneVersion($waiting['data'] ?? []),
                     default => null,
                 };
 
@@ -1969,18 +1978,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             ])
             ->modalSubmitActionLabel(SaveMenuEnum::Schedule->getLabel())
             ->action(function (array $data, Action $action): void {
-                $schedule = fn (): bool => $this->schedulePage($data['goes_live'] ?? null, $data['comes_down'] ?? null);
-
-                // Where it saves the page as well, the words and the dates are one version.
-                if ($this->standing() === PageStandingEnum::Live) {
-                    $isScheduled = $schedule();
-                } else {
-                    // The form's own look comes after this save has started its transaction.
-                    $this->rememberStored();
-                    $isScheduled = $this->recordingOneVersion($schedule);
-                }
-
-                if (! $isScheduled) {
+                if (! $this->scheduleAsOneVersion($data)) {
                     $action->halt();
                 }
             });
@@ -2260,6 +2258,27 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         }
 
         return $isSaved;
+    }
+
+    /** @param  array<string, mixed>  $data  the dates somebody chose */
+    private function scheduleAsOneVersion(array $data): bool
+    {
+        $schedule = fn (): bool => $this->schedulePage($data['goes_live'] ?? null, $data['comes_down'] ?? null);
+
+        if ($this->standing() === PageStandingEnum::Live) {
+            return $schedule();
+        }
+
+        // Asked before the save starts, so that the answer still knows the dates.
+        if ($this->canChangePublication() && ! $this->isFormRefused() && $this->isNewerSaveAskedAbout('schedule', $data)) {
+            return false;
+        }
+
+        // It saves the page as well: the words and the dates are one version. The form's own look comes after this save
+        // has started its transaction.
+        $this->rememberStored();
+
+        return $this->recordingOneVersion($schedule);
     }
 
     /** Saves the form, then sets the dates. When they are refused, nothing of it stands. */

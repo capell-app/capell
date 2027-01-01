@@ -430,7 +430,12 @@ const comeBack = (copies, config = {}) => {
         ),
     )
     const before = globalThis.window
-    const document = { documentElement: { dataset: {} } }
+    const classes = new Set()
+    const classList = {
+        toggle: (name, isOn) =>
+            isOn ? classes.add(name) : classes.delete(name),
+    }
+    const document = { documentElement: { classList } }
     globalThis.window = { localStorage: storage, document }
     const component = heartbeatSource({
         storageKey: PAGE_KEY,
@@ -445,7 +450,7 @@ const comeBack = (copies, config = {}) => {
     return {
         asked: asked?.title ?? null,
         left: storage.keys().length,
-        first: document.documentElement.dataset.capellAsksFirst ?? null,
+        first: [...classes].join(' ') || null,
     }
 }
 
@@ -457,7 +462,7 @@ test('words typed just after the server kept the form stay in the browser', () =
     assert.deepEqual(comeBack([{ after: 1500, autosaved: false }]), {
         asked: 'the last words',
         left: 1,
-        first: 'browser',
+        first: 'capell-browser-asks-first',
     })
 })
 
@@ -478,12 +483,12 @@ test('only the last words of a tab are asked about', () => {
 
     assert.deepEqual(
         comeBack([words('first', 900, 'a'), words('last', 1900, 'a')]),
-        { asked: 'last', left: 1, first: 'browser' },
+        { asked: 'last', left: 1, first: 'capell-browser-asks-first' },
     )
     // Two tabs hold different work, so neither is dropped for the other.
     assert.deepEqual(
         comeBack([words('one', 900, 'a'), words('other', 1900, 'b')]),
-        { asked: 'other', left: 2, first: 'browser' },
+        { asked: 'other', left: 2, first: 'capell-browser-asks-first' },
     )
 })
 
@@ -493,7 +498,7 @@ test('a copy of another tab is no older copy of what the server has', () => {
     assert.deepEqual(comeBack([copy], { keptOnServerTab: 'a' }), {
         asked: 'the last words',
         left: 1,
-        first: 'server',
+        first: 'capell-server-asks-first',
     })
     assert.equal(comeBack([copy], { keptOnServerTab: 'b' }).left, 0)
 })

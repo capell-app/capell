@@ -65,7 +65,7 @@ export default function capellContentLockHeartbeat(config) {
         localDraftGeneration: 0,
         recoveredDraftKey: null,
         recoveredDraftRaw: null,
-        recoveredDraftOrigin: { version: null, tab: null },
+        recoveredDraftOrigin: { version: null, tab: null, recordSavedAt: null },
         formSelector: config.formSelector ?? '#form',
         localDraftDebounceMs: config.localDraftDebounceMs ?? 750,
         localDraftTtlMs: config.localDraftTtlMs ?? 86400000,
@@ -1004,6 +1004,7 @@ export default function capellContentLockHeartbeat(config) {
                 this.recoveredDraftOrigin = {
                     version: pageVersion ?? null,
                     tab: offered[0].draft.tab ?? null,
+                    recordSavedAt: offered[0].draft.recordSavedAt ?? null,
                 }
                 if (
                     typeof pageVersion === 'number' &&
@@ -1046,6 +1047,7 @@ export default function capellContentLockHeartbeat(config) {
             return {
                 pageVersion: this.$wire?.wordsBeganOn ?? this.pageVersionNow(),
                 tab: this.$wire?.scratchDraftContext ?? null,
+                recordSavedAt: this.$wire?.wordsBeganAfterSaveAt ?? null,
             }
         },
 
@@ -1069,11 +1071,16 @@ export default function capellContentLockHeartbeat(config) {
             if (!this.offersOwnCopy) return
             const page = window.document?.documentElement
             if (!page) return
-            if (savedAt === null || this.keptOnServerAt === null)
-                delete page.dataset.capellAsksFirst
-            else
-                page.dataset.capellAsksFirst =
-                    savedAt > this.keptOnServerAt ? 'browser' : 'server'
+            const isAsked = savedAt !== null && this.keptOnServerAt !== null
+            const isBrowsers = savedAt > this.keptOnServerAt
+            page.classList.toggle(
+                'capell-browser-asks-first',
+                isAsked && isBrowsers,
+            )
+            page.classList.toggle(
+                'capell-server-asks-first',
+                isAsked && !isBrowsers,
+            )
         },
 
         // Publishing the page oneself is not somebody else's save.
@@ -1115,12 +1122,14 @@ export default function capellContentLockHeartbeat(config) {
             // The page editor's server puts the copy back, so the blocks it replaces leave the screen first.
             if (this.offersOwnCopy) {
                 // Refused, the copy is the only place these words are, so it stays and is offered again.
-                const { version, tab } = this.recoveredDraftOrigin
+                const { version, tab, recordSavedAt } =
+                    this.recoveredDraftOrigin
                 if (
                     (await this.$wire.restoreBrowserCopy(
                         data,
                         version,
                         tab,
+                        recordSavedAt,
                     )) !== true
                 )
                     return
