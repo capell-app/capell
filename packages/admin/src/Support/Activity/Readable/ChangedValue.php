@@ -100,6 +100,11 @@ final class ChangedValue
             return (string) ($value ? __('capell-admin::generic.yes') : __('capell-admin::generic.no'));
         }
 
+        // A number of Core's own Media, also where a package brings a library that counts from 1 as well.
+        if ($path === 'meta.image_media_id' && is_numeric($value)) {
+            return $this->recordNames[$path . ':' . $value] ??= $this->nameOf($this->records(Media::class)->whereKey((int) $value)->first());
+        }
+
         if (isset(self::RECORDS[$path]) && is_numeric($value)) {
             return $this->recordName(self::RECORDS[$path], (int) $value);
         }
@@ -128,8 +133,11 @@ final class ChangedValue
     /** @param  class-string<Model>  $model */
     private function findRecordName(string $model, int $key): string
     {
-        $record = $model === Media::class ? $this->picture($key) : $this->records($model)->whereKey($key)->first();
+        return $this->nameOf($model === Media::class ? $this->picture($key) : $this->records($model)->whereKey($key)->first());
+    }
 
+    private function nameOf(?Model $record): string
+    {
         foreach (['name', 'title', 'file_name'] as $attribute) {
             $name = $record?->getAttribute($attribute);
 

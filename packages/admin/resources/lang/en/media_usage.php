@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 return [
     'upload_photo' => 'Upload a photo',
+    'choose_or_upload_photo' => 'Choose from Media or upload a photo',
+    'from_media' => 'Picture from Media',
+    'from_media_placeholder' => 'Choose a picture',
+    'from_media_refused' => 'This picture is not in Media for this site. Choose another one.',
     'upload_file_only' => 'Upload a file (not kept in Media)',
     'used_on_pages' => '{1} Used on 1 page|[2,*] Used on :count pages',
     'used_in_places' => '{1} Used in 1 place|[2,*] Used in :count places',

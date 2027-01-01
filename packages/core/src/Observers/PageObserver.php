@@ -7,6 +7,7 @@ namespace Capell\Core\Observers;
 use Capell\Core\Actions\AssertPageRestoreUrlsAvailableAction;
 use Capell\Core\Actions\ContentGraph\RebuildContentGraphForModelAction;
 use Capell\Core\Actions\KeepPageBuiltFromBlocksAction;
+use Capell\Core\Actions\Media\KeepPictureOnItsSiteAction;
 use Capell\Core\Actions\Properties\AssertRestoredPagePropertyValuesAreUniqueAction;
 use Capell\Core\Actions\Properties\ValidatePromotedPropertyValuesAction;
 use Capell\Core\Actions\PrunePageDeletionMembershipAction;
@@ -29,6 +30,11 @@ use InvalidArgumentException;
 class PageObserver
 {
     use RestoresSoftDeletedRelations;
+
+    public function saving(Page $page): void
+    {
+        KeepPictureOnItsSiteAction::run($page);
+    }
 
     public function creating(Page $page): void
     {

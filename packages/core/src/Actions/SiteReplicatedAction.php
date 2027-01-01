@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Core\Actions;
 
 use Aimeos\Nestedset\Collection as NestedsetCollection;
+use Capell\Core\Actions\Media\BringPictureToSiteAction;
 use Capell\Core\Actions\SiteDomains\NormalizeSiteDomainInputAction;
 use Capell\Core\Contracts\Pageable;
 use Capell\Core\Events\SiteReplicated;
@@ -13,6 +14,7 @@ use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Translation;
+use Capell\Core\Support\Media\PictureInMedia;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -31,11 +33,15 @@ class SiteReplicatedAction
     use AsFake;
     use AsObject;
 
+    /** @var array<int, int> the new site's copy of each picture its pages use from Media, by the number of the original */
+    private array $broughtPictures = [];
+
     /**
      * @param  array<string, mixed>  $formData
      */
     public function handle(Site $source, array $formData = []): Site
     {
+        $this->broughtPictures = [];
         $sourceSite = Site::query()->findOrFail((int) $source->getKey());
 
         $sourceAttributes = $sourceSite->getAttributes();
@@ -218,6 +224,12 @@ class SiteReplicatedAction
         $languages->each(function (Language $language) use ($page, $replica, $fallbackLanguageId): void {
             $this->replicatePageUrl($page, $replica, $language, $fallbackLanguageId);
         });
+
+        $pictureId = PictureInMedia::namedBy($page);
+
+        if ($pictureId !== null && $page->site_id !== null) {
+            $this->broughtPictures = BringPictureToSiteAction::run($replica, $pictureId, (int) $page->site_id, $this->broughtPictures);
+        }
 
         $replica->save();
 

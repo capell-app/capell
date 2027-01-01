@@ -7,10 +7,13 @@ namespace Capell\Admin\Filament\Components\Forms;
 use Capell\Admin\Support\Enums\EnumPresentationRegistry;
 use Capell\Admin\Support\Media\LibraryUploadRule;
 use Capell\Core\Enums\ImageSourceType;
+use Capell\Core\Enums\MediaCollectionEnum;
 use Capell\Core\Settings\CoreSettings;
 use Capell\Core\Support\Media\ImageSourcePolicyResolver;
 use Capell\Core\Support\Media\ImageSourcePresets;
 use Capell\Core\Support\Media\ImageUrlPolicy;
+use Capell\Core\Support\Media\PagePicture;
+use Capell\Core\Support\Media\PictureInMedia;
 use Closure;
 use Filament\Actions\Action;
 use Filament\Forms\Components\BaseFileUpload;
@@ -24,6 +27,7 @@ use Filament\Schemas\Components\Image;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use Override;
 use Throwable;
@@ -58,6 +62,8 @@ class ImageSourcePicker extends Group
     protected bool $isCompact = false;
 
     protected bool $mediaFieldOnlyUploads = false;
+
+    protected bool $choosesFromMedia = false;
 
     #[Override]
     public static function make(array|Closure|string $schema = []): static
@@ -136,6 +142,19 @@ class ImageSourcePicker extends Group
         return $this;
     }
 
+    /**
+     * Lets people choose a picture that the record's site has in Media, and names it in the record's settings beside the
+     * source ({@see PictureInMedia}). For a record that belongs to a site and shows its picture through
+     * {@see PagePicture}.
+     */
+    public function choosesFromMedia(bool $condition = true): static
+    {
+        $this->choosesFromMedia = $condition;
+        $this->rebuildImageSourceSchema();
+
+        return $this;
+    }
+
     public function hiddenLabel(bool $condition = true): static
     {
         return $this;
@@ -166,17 +185,17 @@ class ImageSourcePicker extends Group
         // ID-based adapters persist a reference beside the source descriptor
         // (e.g. meta.image_id). Relationship-backed uploaders keep their state.
         if ($mediaField->getName() === $this->mediaName . '_id') {
-            $prefix = str_contains($this->sourceStatePath, '.')
-                ? Str::beforeLast($this->sourceStatePath, '.') . '.'
-                : '';
-
-            $mediaField->statePath($prefix . $mediaField->getName())
+            $mediaField->statePath($this->siblingPath($mediaField->getName()))
                 // Without this the label is built from the field name and reads "Image id".
                 ->label(Str::headline($this->mediaName));
         }
 
         // Core's own media field only uploads. A package can bind one that also lets people pick from Media.
         $this->mediaFieldOnlyUploads = $mediaField instanceof BaseFileUpload;
+
+        $fromMedia = $this->choosesFromMedia && in_array(ImageSourceType::Media, $this->allowedSources, true)
+            ? $this->fromMediaField($typePath, $defaultSource)
+            : null;
 
         $fields = [
             $this->sourceSelector($typePath, $defaultSource),
@@ -212,7 +231,13 @@ class ImageSourcePicker extends Group
                 ->dehydrated(static fn (Get $get): bool => ($get($typePath) ?? $defaultSource) === ImageSourceType::Upload->value)
                 ->columnSpanFull(),
             $mediaField,
+            ...($fromMedia instanceof PictureFromMediaSelect ? [$fromMedia] : []),
         ];
+
+        // One picture at a time: the upload box comes back when the picture from Media is taken out.
+        if ($fromMedia instanceof PictureFromMediaSelect) {
+            $mediaField->visible(static fn (Get $get): bool => blank($get($fromMedia->getName())));
+        }
 
         $this
             ->columns(1)
@@ -229,27 +254,41 @@ class ImageSourcePicker extends Group
     protected function compactSchema(array $fields, string $typePath, string $urlPath, string $uploadPath, string $mediaPath, string $defaultSource): array
     {
         $choosingPath = $this->sourceStatePath . '_choosing';
+        [$selector, $urlField, $uploadField, $mediaField] = $fields;
+        $fromMedia = $fields[4] ?? null;
+        $fromMediaPath = $fromMedia instanceof PictureFromMediaSelect ? $fromMedia->getName() : null;
+        $isFromMedia = (static fn (Get $get): bool => $fromMediaPath !== null && filled($get($fromMediaPath)));
         $hasImage = (static fn (Get $get): bool => match ((string) ($get($typePath) ?? $defaultSource)) {
             ImageSourceType::Url->value => filled($get($urlPath)),
             ImageSourceType::Upload->value => filled($get($uploadPath)),
-            default => filled($get($mediaPath)),
+            default => $isFromMedia($get) || filled($get($mediaPath)),
         });
         $isChoosing = static fn (Get $get): bool => (bool) $get($choosingPath);
-
-        [$selector, $urlField, $uploadField, $mediaField] = $fields;
 
         // The source choice and an empty input show only while choosing. A set
         // upload or library image keeps its own preview, so it stays visible.
         $selector->visible($isChoosing);
         $urlField->visible($isChoosing);
         $uploadField->visible(static fn (Get $get): bool => $isChoosing($get) || $hasImage($get));
-        $mediaField->visible(static fn (Get $get): bool => $isChoosing($get) || $hasImage($get));
+        $mediaField->visible(static fn (Get $get): bool => ! $isFromMedia($get) && ($isChoosing($get) || $hasImage($get)));
 
         // Hidden while not choosing, but still saved, so Remove clears the image.
         $selector->dehydratedWhenHidden();
         $urlField->dehydratedWhenHidden();
         $uploadField->dehydratedWhenHidden();
         $mediaField->dehydratedWhenHidden()->saveRelationshipsWhenHidden();
+
+        if ($fromMedia instanceof PictureFromMediaSelect) {
+            $offered = $this->mediaFieldOnlyUploads;
+            $fromMedia
+                ->visible(static fn (Get $get): bool => $isChoosing($get) && ($offered || $isFromMedia($get)))
+                ->dehydratedWhenHidden()
+                ->afterStateUpdated(static function (mixed $state, Set $set) use ($choosingPath): void {
+                    if (filled($state)) {
+                        $set($choosingPath, false);
+                    }
+                });
+        }
 
         return [
             Hidden::make($choosingPath)
@@ -262,9 +301,19 @@ class ImageSourcePicker extends Group
                 ->imageHeight('6rem')
                 ->visible(static fn (Get $get): bool => ! $isChoosing($get) && $hasImage($get)
                     && ($get($typePath) ?? $defaultSource) === ImageSourceType::Url->value),
+            ...($fromMediaPath !== null ? [
+                Image::make(
+                    static fn (Get $get): string => PictureFromMediaSelect::previewUrl($get($fromMediaPath)),
+                    __('capell-admin::form.image'),
+                )
+                    ->imageHeight('6rem')
+                    ->visible(static fn (Get $get): bool => ! $isChoosing($get) && $isFromMedia($get)
+                        && self::selectedSourceStoresMedia((string) ($get($typePath) ?? $defaultSource))),
+            ] : []),
             $selector,
             $urlField,
             $uploadField,
+            ...($fromMedia instanceof PictureFromMediaSelect ? [$fromMedia] : []),
             $mediaField,
             Actions::make([
                 Action::make('addImage')
@@ -295,25 +344,49 @@ class ImageSourcePicker extends Group
                     ->color('danger')
                     ->size('sm')
                     ->visible($hasImage)
-                    ->action(static function (Set $set) use ($urlPath, $uploadPath, $mediaPath, $choosingPath): void {
+                    ->action(static function (Set $set) use ($urlPath, $uploadPath, $mediaPath, $fromMediaPath, $choosingPath): void {
                         $set($urlPath, null);
                         $set($uploadPath, null);
                         $set($mediaPath, null);
+
+                        if ($fromMediaPath !== null) {
+                            $set($fromMediaPath, null);
+                        }
+
                         $set($choosingPath, false);
                     }),
             ])->key($this->sourceStatePath . '-image-actions'),
         ];
     }
 
+    /** Only a picture that the page shows is stored, so a link or a file in its place leaves none in use. */
+    protected function fromMediaField(string $typePath, string $defaultSource): PictureFromMediaSelect
+    {
+        $path = $this->siblingPath(PictureInMedia::keyFor(MediaCollectionEnum::from($this->mediaName)));
+        $isShown = static fn (Get $get, mixed $state): bool => filled($state)
+            && self::selectedSourceStoresMedia((string) ($get($typePath) ?? $defaultSource));
+        $offered = $this->mediaFieldOnlyUploads;
+
+        return PictureFromMediaSelect::make($path)
+            ->visible(static fn (Get $get): bool => $offered || filled($get($path)))
+            ->visibleJs($this->sourceVisibilityJs($typePath, ImageSourceType::Media, $defaultSource))
+            ->dehydrateStateUsing(static fn (Get $get, mixed $state): ?int => $isShown($get, $state) ? (int) $state : null)
+            ->dehydrated(static fn (mixed $state, ?Model $record): bool => filled($state)
+                || ($record instanceof Model && PictureInMedia::namedBy($record) !== null))
+            ->columnSpanFull();
+    }
+
+    /** A setting stored beside the source descriptor. */
+    protected function siblingPath(string $name): string
+    {
+        return (str_contains($this->sourceStatePath, '.') ? Str::beforeLast($this->sourceStatePath, '.') . '.' : '') . $name;
+    }
+
     /** The media field's state path, relative to this picker. */
     protected function mediaStatePath(Field $mediaField): string
     {
         if ($mediaField->getName() === $this->mediaName . '_id') {
-            $prefix = str_contains($this->sourceStatePath, '.')
-                ? Str::beforeLast($this->sourceStatePath, '.') . '.'
-                : '';
-
-            return $prefix . $mediaField->getName();
+            return $this->siblingPath($mediaField->getName());
         }
 
         return $mediaField->getName();
@@ -357,9 +430,11 @@ class ImageSourcePicker extends Group
         return collect($this->allowedSources)
             ->sortBy(static fn (ImageSourceType $source): int => in_array($source, $order, true) ? (int) array_search($source, $order, true) : count($order))
             ->mapWithKeys(fn (ImageSourceType $source): array => [$source->value => match ($source) {
-                ImageSourceType::Media => $this->mediaFieldOnlyUploads
-                    ? (string) __('capell-admin::media_usage.upload_photo')
-                    : (string) __('capell-admin::form.image_source_option_media'),
+                ImageSourceType::Media => match (true) {
+                    ! $this->mediaFieldOnlyUploads => (string) __('capell-admin::form.image_source_option_media'),
+                    $this->choosesFromMedia => (string) __('capell-admin::media_usage.choose_or_upload_photo'),
+                    default => (string) __('capell-admin::media_usage.upload_photo'),
+                },
                 ImageSourceType::Upload => $this->mediaFieldOnlyUploads && in_array(ImageSourceType::Media, $this->allowedSources, true)
                     ? (string) __('capell-admin::media_usage.upload_file_only')
                     : (string) __('capell-admin::form.image_source_option_upload'),

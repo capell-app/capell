@@ -6,10 +6,12 @@ namespace Capell\Admin\Actions;
 
 use Capell\Admin\Support\Pages\PagePublishSentinel;
 use Capell\Core\Actions\IncrementNameAction;
+use Capell\Core\Actions\Media\BringPictureToSiteAction;
 use Capell\Core\Models\Media;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Translation;
+use Capell\Core\Support\Media\PictureInMedia;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Capell\Core\Support\Publishing\PageReviewGuard;
 use Capell\Core\Support\Slug\SlugGenerator;
@@ -145,6 +147,13 @@ class ReplicatePageAction
     private function copyPictures(Page $original, Page $copy): void
     {
         $this->copyMedia($original, $copy);
+        $pictureId = PictureInMedia::namedBy($original);
+
+        // On its own site the copy names the same picture in Media. Another site gets the picture too.
+        if ($pictureId !== null && $original->site_id !== null && (int) $copy->site_id !== (int) $original->site_id) {
+            BringPictureToSiteAction::run($copy, $pictureId, (int) $original->site_id);
+            $copy->save();
+        }
 
         foreach ($original->translations as $translation) {
             $own = $copy->translations->firstWhere('language_id', $translation->language_id);

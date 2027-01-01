@@ -12,7 +12,8 @@ use Spatie\MediaLibrary\Support\PathGenerator\PathGeneratorFactory;
 use Throwable;
 
 /**
- * Finds the files whose own public address somebody pasted into stored text: a page's words, a menu, a setting.
+ * Finds the files that stored text uses: by their own public address, pasted into a page's words, a menu or a setting,
+ * or by their number, in the settings of a page, a draft or a copy held for review ({@see PictureInMedia}).
  *
  * The text is read once however many files are asked about, bin included, so the cost follows the amount of text.
  *
@@ -50,7 +51,7 @@ final class MediaLinkedInText
 
         try {
             foreach (StoredText::each($table) as $text) {
-                $found += self::keysIn($text, $names);
+                $found += self::keysIn($text, $names) + self::namedIn($text, $keys);
             }
         } catch (Throwable $throwable) {
             report($throwable);
@@ -97,7 +98,9 @@ final class MediaLinkedInText
      */
     public static function linksTo(iterable $media, ?string &$unreadable = null): array
     {
-        $names = self::names(is_array($media) ? $media : iterator_to_array($media, false));
+        $media = is_array($media) ? $media : iterator_to_array($media, false);
+        $keys = array_values(array_map(static fn (Media $file): int => (int) $file->getKey(), $media));
+        $names = self::names($media);
         $links = [];
         $table = null;
 
@@ -107,7 +110,7 @@ final class MediaLinkedInText
 
         try {
             foreach (StoredText::rows($table) as [$row, $text]) {
-                foreach (array_keys(self::keysIn($text, $names)) as $key) {
+                foreach (array_keys(self::keysIn($text, $names) + self::namedIn($text, $keys)) as $key) {
                     $links[$key][(string) $table][] = $row;
                 }
             }
@@ -185,6 +188,17 @@ final class MediaLinkedInText
         }
 
         return $found;
+    }
+
+    /**
+     * @param  list<int>  $keys
+     * @return array<int, true>
+     */
+    private static function namedIn(string $text, array $keys): array
+    {
+        $named = PictureInMedia::namedIn($text);
+
+        return $named === [] ? [] : array_fill_keys(array_intersect($named, $keys), true);
     }
 
     /** The text as a reader sees it: JSON writes / as \/ and é as \u00e9, and HTML writes & as &amp;. */

@@ -39,6 +39,17 @@ final class VisitorMedia
         return $conversionsDisk === null || $conversionsDisk === '' || (is_string($conversionsDisk) && self::isPublicDisk($conversionsDisk));
     }
 
+    /** @return list<string> */
+    public static function publicDisks(): array
+    {
+        $disks = config('filesystems.disks');
+
+        return array_values(array_filter(
+            array_map(strval(...), array_keys(is_array($disks) ? $disks : [])),
+            self::isPublicDisk(...),
+        ));
+    }
+
     private static function isPublicDisk(string $disk): bool
     {
         $config = config('filesystems.disks.' . $disk);

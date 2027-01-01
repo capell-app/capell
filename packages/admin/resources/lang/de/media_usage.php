@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 return [
     'upload_photo' => 'Foto hochladen',
+    'choose_or_upload_photo' => 'Aus „Medien“ wählen oder Foto hochladen',
+    'from_media' => 'Bild aus „Medien“',
+    'from_media_placeholder' => 'Bild wählen',
+    'from_media_refused' => 'Dieses Bild ist für diese Website nicht in „Medien“. Wählen Sie ein anderes.',
     'upload_file_only' => 'Datei hochladen (wird nicht in „Medien“ gespeichert)',
     'used_on_pages' => '{1} Auf 1 Seite verwendet|[2,*] Auf :count Seiten verwendet',
     'used_in_places' => '{1} An 1 Stelle verwendet|[2,*] An :count Stellen verwendet',
