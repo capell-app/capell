@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace Capell\Admin\Filament\Components\Forms\Page;
 
 use Capell\Admin\Contracts\Pages\PageWordsEditor;
+use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Support\Pages\TextBoxWords;
+use Capell\Core\Enums\PublishVisibilityStateEnum;
+use Capell\Core\Models\Contracts\Publishable;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\Field;
@@ -18,7 +21,8 @@ use Filament\Schemas\Components\Section;
 
 /**
  * The text boxes of a page whose words are in a package's editor: one line that says where the
- * words are, with the button that goes there when the editor names one, and the boxes closed below it. The button is left
+ * words are, with the button that goes there when the editor names one, and the boxes below it. They are closed on a page
+ * visitors see; on one they have never seen, somebody is still writing it. The button is left
  * out where the editor does not open, on a copy that waits in a workspace for example. A box that holds
  * words is never closed away: while any of them does, all of them show.
  */
@@ -79,7 +83,7 @@ final class TextBoxesFold
             ->compact()
             ->columnSpanFull()
             ->collapsible()
-            ->collapsed(static fn (Section $component): bool => ! self::holdsWords($component))
+            ->collapsed(static fn (Section $component): bool => self::isSeen($component->getLivewire()) && ! self::holdsWords($component))
             ->headerActions($editorUrl === null || $editor->buttonLabel() === '' ? [] : [
                 Action::make('openWordsEditor')
                     ->label($editor->buttonLabel())
@@ -95,6 +99,14 @@ final class TextBoxesFold
                 'x-init' => self::openOnWords($component),
             ])
             ->schema(array_values($textBoxes));
+    }
+
+    /** The component's own record is a translation, so the page is asked of the form. */
+    private static function isSeen(object $form): bool
+    {
+        $page = $form instanceof EditPage ? $form->getRecord() : null;
+
+        return ! $page instanceof Publishable || $page->publishVisibilityState() !== PublishVisibilityStateEnum::draft;
     }
 
     private static function holdsWords(Section $section): bool

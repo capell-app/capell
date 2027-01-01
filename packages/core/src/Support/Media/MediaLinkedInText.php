@@ -132,6 +132,11 @@ final class MediaLinkedInText
         $names = [];
 
         foreach ($media as $file) {
+            // A blank record has no folder yet, and no text can link to it.
+            if (! $file->exists) {
+                continue;
+            }
+
             $paths = PathGeneratorFactory::create($file);
 
             foreach ([$paths->getPath($file), $paths->getPathForConversions($file), $paths->getPathForResponsiveImages($file)] as $folder) {

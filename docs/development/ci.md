@@ -357,8 +357,8 @@ in `MERGE_QUEUE_APP_ID` and `MERGE_QUEUE_APP_PRIVATE_KEY` repository secrets.
 The workflow creates a short-lived installation token for each run. The
 `ready-to-merge` label must exist. Verify the App can enqueue and required
 checks run before relying on the queue. The `main` ruleset requires
-`PHP Quality (8.4)` and `Merge queue full matrix`; both, and `actionlint`, run
-on `merge_group`. Any further required check must also report on `merge_group`.
+`PHP Quality (8.4)`, `Merge queue full matrix` and `Opt-in proofs on MariaDB
+11.8`; all of them, and `actionlint`, run on `merge_group`. Any further required check must also report on `merge_group`.
 Hosted Actions billing or credential restrictions can prevent the worker from
 running; local checks do not produce the required merge-group status.
 

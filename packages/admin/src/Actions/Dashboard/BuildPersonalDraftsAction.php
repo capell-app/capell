@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Actions\Dashboard;
 
+use Capell\Admin\Contracts\Dashboard\DraftsSentForReview;
 use Capell\Admin\Data\Dashboard\DashboardWorkData;
 use Capell\Admin\Data\Dashboard\DashboardWorkItemData;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
@@ -95,6 +96,7 @@ final class BuildPersonalDraftsAction
 
         EloquentCollection::make($listed)->loadMissing('blueprint');
         $items = [];
+        $waiting = app()->bound(DraftsSentForReview::class) ? resolve(DraftsSentForReview::class)->waitingAmong($listed) : [];
 
         foreach ($listed as $page) {
             $items[] = new DashboardWorkItemData(
@@ -102,7 +104,7 @@ final class BuildPersonalDraftsAction
                 siteId: (int) $page->site_id,
                 siteName: (string) $page->site->name,
                 title: $page->name,
-                reason: 'draft',
+                reason: in_array((int) $page->getKey(), $waiting, true) ? 'waiting_review' : 'draft',
                 deadline: null,
                 updatedAt: $page->updated_at?->toIso8601String(),
                 editUrl: Gate::forUser($actor)->allows('update', $page) ? GetEditPageResourceUrlAction::run($page) : null,
