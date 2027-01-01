@@ -9,7 +9,12 @@
 --}}
 <div
     role="status"
-    x-data="{ hasFailed: false }"
+    x-data="{ hasFailed: false, isAway: false, watching: null }"
+    x-init="
+        watching = new IntersectionObserver(([line]) => (isAway = ! line.isIntersecting), { rootMargin: '-64px 0px 0px' })
+        watching.observe($el)
+    "
+    x-bind:class="{ 'capell-kept-work-away': isAway }"
     x-on:capell-work-not-kept.window="hasFailed = true"
     x-on:capell-work-kept.window="hasFailed = false"
     {{ $attributes->class(['capell-kept-work']) }}

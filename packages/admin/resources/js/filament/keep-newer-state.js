@@ -107,8 +107,8 @@ export function keepWordsOfNewLanguages(livewire) {
 
 if (typeof window !== 'undefined' && !window.capellKeepsNewerState) {
     window.capellKeepsNewerState = true
-    window.capellKeepWordsOnLeave = (wire, method) =>
-        keepWordsOnLeave(wire, method)
+    window.capellKeepWordsOnLeave = (wire, method, isNamed = false) =>
+        keepWordsOnLeave(wire, method, document, isNamed)
     const followUploads = waitForUploads()
 
     const install = () => {

@@ -248,7 +248,7 @@
             () => document.visibilityState === 'hidden' && flush(),
         )
         // A tab that closes does not send what is still on its way.
-        whenLeft = () => (timer !== null || unsaved) && window.capellKeepWordsOnLeave?.($wire, 'autosave')
+        whenLeft = () => (timer !== null || unsaved) && window.capellKeepWordsOnLeave?.($wire, 'autosave', true)
         window.addEventListener('pagehide', whenLeft)
         $wire.$watch('data', () => formChanged())
         $wire.$watch('wordsAreNotKept', (areNotKept) => {

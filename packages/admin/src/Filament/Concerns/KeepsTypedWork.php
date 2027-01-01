@@ -42,6 +42,9 @@ trait KeepsTypedWork
 
     private const string TYPED_IMAGES_KEY = '_capell_draft_images';
 
+    /** What KeepsNewerSaves remembers of the form as it was opened, so that a save of continued words is asked about. */
+    private const string TYPED_OPENED_KEY = '_capell_opened_form';
+
     /** When this tab's words were last kept, as it is said to the person. */
     #[Locked]
     public ?string $typedWorkKeptAt = null;
@@ -89,6 +92,7 @@ trait KeepsTypedWork
             ...$form,
             ...($this->draftImages === [] ? [] : [self::TYPED_IMAGES_KEY => $this->draftImages]),
             ...$this->typedWorkOpenedOn,
+            ...($this->typedWorkOpenedForm() === null ? [] : [self::TYPED_OPENED_KEY => $this->typedWorkOpenedForm()]),
         ];
 
         if (SaveEditorScratchDraftAction::isTooLarge($payload)) {
@@ -124,6 +128,21 @@ trait KeepsTypedWork
 
         $this->leaveOutDeletedFiles();
         $store->takeOver($work, $this->typedWorkTab());
+        // They were typed on the record as it was then. Left again, they still say who has saved it since.
+        $this->typedWorkOpenedOn = Arr::only($work->payload, [PageFormDraftPart::VERSION_KEY, PageFormDraftPart::SAVED_AT_KEY]);
+        $opened = $work->payload[self::TYPED_OPENED_KEY] ?? null;
+
+        if (is_array($opened) && $this->typedWorkOpenedForm() !== null) {
+            // The save compares with what this person had before them when they typed, and asks where both changed one field.
+            $this->openedForm = [
+                ...($this->openedForm ?? []),
+                'fields' => is_array($opened['fields'] ?? null) ? $opened['fields'] : [],
+                'stored' => (string) ($opened['stored'] ?? ''),
+                'note' => (int) ($opened['note'] ?? 0),
+                'at' => (int) ($opened['at'] ?? 0),
+            ];
+        }
+
         unset($this->typedWorkLeftBehind);
         $this->typedWorkKeptAt = SavingMoment::brief(CarbonImmutable::parse((string) $work->getRawOriginal('saved_at'), 'UTC'), $this->typedWorkZone());
     }
@@ -225,7 +244,19 @@ trait KeepsTypedWork
     /** @return list<string> */
     private function typedWorkMeta(): array
     {
-        return [self::DRAFT_UPLOADS_KEY, self::TYPED_IMAGES_KEY, PageFormDraftPart::VERSION_KEY, PageFormDraftPart::SAVED_AT_KEY];
+        return [self::DRAFT_UPLOADS_KEY, self::TYPED_IMAGES_KEY, PageFormDraftPart::VERSION_KEY, PageFormDraftPart::SAVED_AT_KEY, self::TYPED_OPENED_KEY];
+    }
+
+    /** @return array<string, mixed>|null */
+    private function typedWorkOpenedForm(): ?array
+    {
+        // Only a screen with KeepsNewerSaves has it.
+        $opened = get_object_vars($this)['openedForm'] ?? null;
+
+        // Not even a mark of a password is stored.
+        return is_array($opened)
+            ? [...$opened, 'fields' => SecretFields::leftOut($opened['fields'] ?? [], $this->getSchema('form')), 'unseen' => []]
+            : null;
     }
 
     private function sayTypedWorkChanged(): void

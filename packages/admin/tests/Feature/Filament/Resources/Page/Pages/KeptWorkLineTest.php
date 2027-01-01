@@ -36,11 +36,11 @@ it('says when the words were kept, and takes it back once the page is saved', fu
     $page = Page::factory()->withTranslations()->createOne();
 
     Livewire::test(EditPage::class, ['record' => $page->getKey()])
-        ->assertDontSee('Saved as your draft')
+        ->assertDontSee('Kept for you at')
         ->set('data.name', 'Half a thought')->call('autosave')
-        ->assertSee('Saved as your draft, 10:42')
+        ->assertSee('Kept for you at 10:42. Visitors do not see this yet.')
         ->call('save')
-        ->assertDontSee('Saved as your draft');
+        ->assertDontSee('Kept for you at');
 
     expect(EditorScratchDraft::query()->count())->toBe(0);
 });
@@ -50,11 +50,11 @@ it('says plainly that words which are too many were not kept, and leaves the ear
     $editor = Livewire::test(EditPage::class, ['record' => $page->getKey()])->set('data.name', 'Short')->call('autosave');
 
     $editor->set('data.name', str_repeat('a', SaveEditorScratchDraftAction::MAX_BYTES + 1))->call('autosave')
-        ->assertSee('Not saved as your draft: there is too much on this page.')
-        ->assertDontSee('Saved as your draft,');
+        ->assertSee('Not kept: there is too much on this page.')
+        ->assertDontSee('Kept for you at');
 
     expect(EditorScratchDraft::query()->sole()->payload['name'])->toBe('Short');
-    $editor->set('data.name', 'Short again')->call('autosave')->assertDontSee('Not saved as your draft: there');
+    $editor->set('data.name', 'Short again')->call('autosave')->assertDontSee('Not kept: there');
 });
 
 it('refuses a form above the limit for everybody who keeps one', function (): void {
@@ -97,7 +97,7 @@ it('says when a new page was kept, and offers it no more once it was continued a
     $this->travelTo(now()->setTime(10, 42));
     $site = Site::factory()->withTranslations()->createOne();
     Livewire::test(CreatePage::class)->set('data.site_id', $site->id)->set('data.name', 'Unfinished')
-        ->assertSee('Saved as your draft, 10:42');
+        ->assertSee('Kept for you at 10:42. Visitors do not see this yet.');
 
     $draft = EditorScratchDraft::query()->sole();
     $second = Livewire::test(CreatePage::class)->set('data.site_id', $site->id)

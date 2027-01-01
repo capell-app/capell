@@ -1,9 +1,16 @@
 import { personOfPage } from './person-of-page.js'
+import { printOfWords } from './words.js'
 
 // A tab that closes takes the requests it is still preparing with it, so words typed in its last seconds would be
-// lost. This sends them in a request the browser finishes by itself. The browser takes no more than 64 KB in that way:
-// a larger form was kept a few seconds earlier, when the typing last stopped.
-export function keepWordsOnLeave(wire, method = null, page = document) {
+// lost. This sends them in a request the browser finishes by itself. The browser takes no more than 64 KB in that way,
+// so the page editor also leaves a copy in the browser. The server is told what the browser calls these words
+// (isNamed), and that copy is not offered when they arrived.
+export function keepWordsOnLeave(
+    wire,
+    method = null,
+    page = document,
+    isNamed = false,
+) {
     const component = wire?.__instance
     if (!component) return false
 
@@ -35,7 +42,15 @@ export function keepWordsOnLeave(wire, method = null, page = document) {
                             component.getEncodedSnapshotWithLatestChildrenMergedIn(),
                         updates: component.getUpdates(),
                         calls: method
-                            ? [{ method, params: [], metadata: {} }]
+                            ? [
+                                  {
+                                      method,
+                                      params: isNamed
+                                          ? [printOfWords(wire.data)]
+                                          : [],
+                                      metadata: {},
+                                  },
+                              ]
                             : [],
                     },
                 ],

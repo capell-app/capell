@@ -93,6 +93,7 @@
         <x-filament::callout
             x-cloak
             x-show="localDraftAvailable"
+            data-browser-copy
             role="status"
             aria-live="polite"
             color="info"

@@ -11,4 +11,10 @@ use Capell\Admin\Filament\Resources\Users\Pages\EditUser;
 final class KeepsTypedWorkEditUser extends EditUser
 {
     use KeepsTypedWork;
+
+    /** This screen is not registered, so it has no address of its own. */
+    protected function newerSaveUrl(): string
+    {
+        return '/';
+    }
 }

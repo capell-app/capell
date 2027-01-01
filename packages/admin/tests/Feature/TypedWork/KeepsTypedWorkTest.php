@@ -26,9 +26,9 @@ beforeEach(function (): void {
 it('keeps what is typed on any edit screen for its author, and offers it to them alone', function (): void {
     $author = test()->authenticatedUser();
     Livewire::test(KeepsTypedWorkEditUser::class, ['record' => $this->person->getKey()])
-        ->call('keepTypedWork')->assertDontSee('Saved as your draft')
+        ->call('keepTypedWork')->assertDontSee('Kept for you at')
         ->set('data.name', 'Half a name')->call('keepTypedWork')->call('keepTypedWork')
-        ->assertSee('Saved as your draft, 10:42')
+        ->assertSee('Kept for you at 10:42. Visitors do not see this yet.')
         ->assertDontSee('You have unsaved work from');
 
     $work = EditorScratchDraft::query()->sole();
@@ -48,7 +48,7 @@ it('keeps what is typed on any edit screen for its author, and offers it to them
         ->assertSet('data.name', 'Half a name')
         ->assertDontSee('You have unsaved work from')
         ->call('save')->assertHasNoErrors()
-        ->assertDontSee('Saved as your draft');
+        ->assertDontSee('Kept for you at');
 
     expect(EditorScratchDraft::query()->count())->toBe(0)->and($this->person->refresh()->getAttribute('name'))->toBe('Half a name');
 });
@@ -116,7 +116,7 @@ it('shows and keeps nothing for somebody who may not change the record any more'
 
 it('keeps a record that is not made yet, with every language, until it is made', function (): void {
     $first = Livewire::test(KeepsTypedWorkCreateSite::class)->set('data.name', 'A new site')->call('keepTypedWork')
-        ->assertSee('Saved as your draft, 10:42');
+        ->assertSee('Kept for you at 10:42. Visitors do not see this yet.');
     $work = EditorScratchDraft::query()->sole();
 
     expect($work->record_id)->toBe(0)->and($work->payload['translations'] ?? null)->toEqual($first->get('data.translations'));

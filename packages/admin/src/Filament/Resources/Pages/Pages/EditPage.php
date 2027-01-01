@@ -237,6 +237,9 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
      */
     private const string AUTOSAVE_IMAGES_KEY = '_capell_draft_images';
 
+    /** What the browser calls these words. */
+    private const string AUTOSAVE_PRINT_KEY = '_capell_print';
+
     /** Stored by earlier versions: the tab a refused autosave came from. */
     private const string AUTOSAVE_REFUSED_KEY = '_capell_refused_in';
 
@@ -282,6 +285,29 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     /** When this person last typed here on another visit, in milliseconds: the browser does not offer the same words again. */
     #[Locked]
     public ?int $wordsLeftAt = null;
+
+    /** What the browser called those words when it sent them while the tab closed, so it knows its own copy of them. */
+    #[Locked]
+    public ?string $wordsLeftPrint = null;
+
+    #[Locked]
+    public ?string $wordsLeftTab = null;
+
+    /** @var array<string, mixed> What the page held when words that were continued here were typed, until they are saved. */
+    #[Locked]
+    public array $continuedFrom = [];
+
+    /** The version of the page that the words in this form were begun on. */
+    #[Locked]
+    public ?int $wordsBeganOn = null;
+
+    /** Whether this person said that the continued words may replace what somebody else has saved since. */
+    #[Locked]
+    public bool $replacesNewerSave = false;
+
+    /** @var array{save?: string, data?: array<string, mixed>} The save that waits for that answer. */
+    #[Locked]
+    public array $waitingSave = [];
 
     /** The form as this tab last loaded or stored it, as a hash. A form that still equals it holds nothing unsaved. */
     #[Locked]
@@ -387,6 +413,8 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     /** @var array{0: array<string, mixed>|null, 1: string}|null the form that was read last in this request, and its hash */
     private ?array $hashedForm = null;
 
+    private ?string $printOfWords = null;
+
     /** Whether the save in progress was to change what visitors see. */
     private bool $wasGoingLive = false;
 
@@ -437,7 +465,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     {
         $this->scratchDraftContext = $this->contextOfThisTab();
         parent::mount($record);
-        $this->wordsLeftAt = $this->whenWordsWereLeft();
+        $this->lookForWordsLeft();
 
         $this->rememberSavedState();
 
@@ -775,7 +803,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     {
         $this->authorizeAccess();
 
-        if ($this->isSaveBlockedByContentLock() || $this->isSaveBlockedByNewerSave()) {
+        if ($this->isSaveBlockedByContentLock() || $this->isSaveBlockedByNewerSave() || $this->isNewerSaveAskedAbout('saveAsDraft')) {
             return;
         }
 
@@ -807,7 +835,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     {
         $this->authorizeAccess();
 
-        if ($this->isSaveBlockedByContentLock() || $this->isSaveBlockedByNewerSave()) {
+        if ($this->isSaveBlockedByContentLock() || $this->isSaveBlockedByNewerSave() || $this->isNewerSaveAskedAbout('saveAsDraftWithLocation', $data)) {
             return;
         }
 
@@ -906,9 +934,13 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
      * never saves the page, so it never publishes and records no version.
      *
      * The browser may send it in one request with a save, and it runs after that save then.
+     *
+     * @param  string|null  $print  what the browser calls these words, sent while the tab closes
      */
-    public function autosave(): void
+    public function autosave(?string $print = null): void
     {
+        $this->printOfWords = $print !== null && preg_match('/^[0-9a-z-]{1,40}$/', $print) === 1 ? $print : null;
+
         $user = $this->currentUser();
 
         if ($this->isTrashedRecord() || ! $user instanceof Authenticatable || ! Gate::forUser($user)->allows('update', $this->record)) {
@@ -926,6 +958,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             $this->storedFormHash = $this->hashOfContent();
         }
 
+        $this->wordsBeganOn = $this->continuedFrom[self::AUTOSAVE_PAGE_VERSION_KEY] ?? $this->pageVersionOpen;
         $hash = $this->hashOfContent();
         $this->isFormKept = $hash === ($this->keptFormHash ?? $this->storedFormHash);
 
@@ -1031,6 +1064,10 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
 
         $this->restoresOverPageDraft();
         $this->autosavedAt = now()->toIso8601String();
+        $this->continuedFrom = $draft instanceof EditorScratchDraft
+            ? Arr::only($draft->payload, [self::AUTOSAVE_PAGE_VERSION_KEY, self::AUTOSAVE_RECORD_SAVED_AT_KEY, self::AUTOSAVE_SAVED_STATE_KEY])
+            : [];
+        $this->replacesNewerSave = false;
 
         // From here on they are what is typed in this tab, so nobody is asked about them again.
         if ($draft instanceof EditorScratchDraft && $draft->context !== $this->scratchDraftContext) {
@@ -1068,9 +1105,11 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
      * the blocks it replaces are still on screen then, and would write blocks without a type into the form.
      *
      * @param  array<string, mixed>  $data
+     * @param  int|null  $version  what the page stood at when these words were begun
+     * @param  string|null  $tab  the tab they were typed in
      * @return bool whether the form took it, so the browser knows whether it may let go of its copy
      */
-    public function restoreBrowserCopy(array $data): bool
+    public function restoreBrowserCopy(array $data, ?int $version = null, ?string $tab = null): bool
     {
         $user = $this->currentUser();
 
@@ -1082,7 +1121,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
 
         $this->knowFilesOfOwnWords();
 
-        return $this->runInRecordContext(function () use ($data): bool {
+        return $this->runInRecordContext(function () use ($data, $version, $tab): bool {
             $data = $this->withKeptImages($this->withLanguagesOfRecord($this->withoutAutosaveMeta($data)));
 
             if (! $this->restoreRecoveredFormState($this->withUploadsBack($data, $this->data))) {
@@ -1091,10 +1130,29 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
 
             $this->leaveOutDeletedFiles();
             $this->restoresOverPageDraft();
+            $this->continuedFrom = $version !== null && $version >= 0 && $version < $this->pageVersionOpen
+                ? [self::AUTOSAVE_PAGE_VERSION_KEY => $version, self::AUTOSAVE_RECORD_SAVED_AT_KEY => 0]
+                : [];
+            $this->replacesNewerSave = false;
+            $this->autosavedAt = null;
             $this->saveScratchDraft();
+
+            if ($this->autosavedAt !== null) {
+                $this->dropEarlierWordsOf($tab);
+            }
 
             return true;
         });
+    }
+
+    /** "Discard browser changes": the earlier words of the same tab go too, or they would be asked about next. */
+    public function discardBrowserCopy(?string $tab = null): void
+    {
+        $user = $this->currentUser();
+
+        if ($user instanceof Authenticatable && Gate::forUser($user)->allows('update', $this->record)) {
+            $this->dropEarlierWordsOf($tab);
+        }
     }
 
     /**
@@ -1166,7 +1224,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         $this->authorizeAccess();
         $this->formWasSaved = false;
 
-        if ($this->isFormRefused()) {
+        if ($this->isFormRefused() || $this->isNewerSaveAskedAbout('save')) {
             return;
         }
 
@@ -1296,7 +1354,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         $this->authorizeAccess();
 
         // A page in the bin is restored first.
-        if ($this->isTrashedRecord() || $this->isDraftNotShown() || $this->isSaveBlockedByContentLock() || $this->isSaveBlockedByNewerSave()) {
+        if ($this->isTrashedRecord() || $this->isDraftNotShown() || $this->isSaveBlockedByContentLock() || $this->isSaveBlockedByNewerSave() || $this->isNewerSaveAskedAbout('saveAndPublish')) {
             return;
         }
 
@@ -1338,7 +1396,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         $this->authorizeAccess();
         $this->formWasSaved = false;
 
-        if ($this->isFormRefused()) {
+        if ($this->isFormRefused() || $this->isNewerSaveAskedAbout('saveVersion')) {
             return false;
         }
 
@@ -1379,6 +1437,37 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             ->send();
 
         $this->redirect(static::getResource()::getUrl('edit', ['record' => $this->record]));
+    }
+
+    /** Asked once, when words that were continued would replace what somebody else has saved since they were typed. */
+    public function replaceNewerSaveAction(): Action
+    {
+        return Action::make('replaceNewerSave')
+            ->modalHeading(fn (): string => __('capell-admin::page_saving.replace_newer_title', ['name' => $this->editorSinceContinued() ?? __('capell-admin::scratch_drafts.someone')]))
+            ->modalDescription(fn (): string => __('capell-admin::page_saving.replace_newer_body', ['name' => $this->editorSinceContinued() ?? __('capell-admin::scratch_drafts.someone')]))
+            ->modalIcon('heroicon-o-exclamation-triangle')
+            ->modalIconColor('warning')
+            ->modalSubmitActionLabel(__('capell-admin::page_saving.replace_newer'))
+            ->requiresConfirmation()
+            ->action(function (Action $action): void {
+                $waiting = $this->waitingSave;
+                $this->waitingSave = [];
+                $this->replacesNewerSave = true;
+
+                match ($waiting['save'] ?? null) {
+                    'save' => $this->save(),
+                    'saveAndPublish' => $this->saveAndPublish(),
+                    'saveVersion' => $this->saveWithoutPublishing(notify: true),
+                    'saveAsDraft' => $this->saveAsDraft(),
+                    'saveAsDraftWithLocation' => $this->saveAsDraftWithLocation($waiting['data'] ?? []),
+                    default => null,
+                };
+
+                // The live page can have a question of its own, and that one takes the place of this.
+                if ($this->liveChanges !== []) {
+                    $action->halt();
+                }
+            });
     }
 
     /** Asked when the live page changed after the draft was started, before the draft replaces those changes. */
@@ -2364,17 +2453,36 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         return (bool) $class::showsForRecord($this->getRecord());
     }
 
-    private function whenWordsWereLeft(): ?int
+    private function lookForWordsLeft(): void
     {
-        $savedAt = SiteAccess::current()->query(EditorScratchDraft::class)
+        $words = $this->wordsOfOwnTabs()->latest('saved_at')->latest('id')->first();
+
+        // Autosaves keep their time in UTC, whatever the site's own time zone is.
+        $this->wordsLeftAt = $words instanceof EditorScratchDraft ? CarbonImmutable::parse((string) $words->getRawOriginal('saved_at'), 'UTC')->getTimestampMs() : null;
+        $print = $words?->payload[self::AUTOSAVE_PRINT_KEY] ?? null;
+        $this->wordsLeftPrint = is_string($print) ? $print : null;
+        $this->wordsLeftTab = $words?->context;
+    }
+
+    /** @return Builder<EditorScratchDraft> what this person has kept of this page, in any tab */
+    private function wordsOfOwnTabs(): Builder
+    {
+        return SiteAccess::current()->query(EditorScratchDraft::class)
             ->where('user_id', $this->currentUser()?->getAuthIdentifier())->where('site_id', $this->record->site_id)
             ->where('record_type', $this->record->getMorphClass())->where('record_id', $this->record->getKey())
             ->where('locale', app()->getLocale())
-            ->where('context', 'like', self::AUTOSAVE_CONTEXT . '%')->where('expires_at', '>', now())
-            ->max('saved_at');
+            ->where('context', 'like', self::AUTOSAVE_CONTEXT . '%')->where('expires_at', '>', now());
+    }
 
-        // Autosaves keep their time in UTC, whatever the site's own time zone is.
-        return is_string($savedAt) ? CarbonImmutable::parse($savedAt, 'UTC')->getTimestampMs() : null;
+    /** The browser's copy of a tab's last words was answered for, so the earlier ones the server has of that tab are not asked about too. */
+    private function dropEarlierWordsOf(?string $tab): void
+    {
+        if ($tab === null || $tab === $this->scratchDraftContext) {
+            return;
+        }
+
+        $this->withAutosavesLocked(fn () => $this->wordsOfOwnTabs()->where('context', $tab)->lockForUpdate()->get()->each->delete());
+        $this->dispatch('page-scratch-draft-updated', pageId: (int) $this->record->getKey());
     }
 
     /** The browser's own copy names an upload that has gone since. The words kept here say where its file is. */
@@ -2508,7 +2616,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             return;
         }
 
-        $payload = $this->formToKeep();
+        $payload = [...$this->formToKeep(), ...($this->printOfWords === null ? [] : [self::AUTOSAVE_PRINT_KEY => $this->printOfWords])];
 
         $result = $this->withAutosavesLocked(fn (): PageEditorScratchDraftResultData => SavePageEditorScratchDraftAction::run(new PageEditorScratchDraftInputData(
             page: $this->record,
@@ -2548,6 +2656,8 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             ...$this->withKeptUploads($this->withKeptImages($form)),
             ...($this->draftImages !== [] ? [self::AUTOSAVE_IMAGES_KEY => $this->draftImages] : []),
             ...$this->autosaveBase(),
+            // Left again, they still say who has saved the page since they were typed.
+            ...$this->continuedFrom,
         ];
     }
 
@@ -2720,7 +2830,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
 
         $handler = PageReviewGuard::handler();
 
-        if ($handler === null || ! is_callable([$handler, 'stageForReview']) || ! PageReviewGuard::canStage($this->record) || $this->isSaveBlockedByContentLock() || $this->isSaveBlockedByNewerSave()) {
+        if ($handler === null || ! is_callable([$handler, 'stageForReview']) || ! PageReviewGuard::canStage($this->record) || $this->isSaveBlockedByContentLock() || $this->isSaveBlockedByNewerSave() || $this->isNewerSaveAskedAbout('saveAsDraft')) {
             return false;
         }
 
@@ -2833,6 +2943,43 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         return true;
     }
 
+    /**
+     * Whether this save waits for an answer first: the form holds words that were continued, and somebody else has saved
+     * the page since they were typed. The line that offered them said so, but that can be long ago.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function isNewerSaveAskedAbout(string $save, array $data = []): bool
+    {
+        if ($this->replacesNewerSave || $this->editorSinceContinued() === null) {
+            return false;
+        }
+
+        $this->runInRecordContext(fn () => $this->saveScratchDraft());
+        $this->waitingSave = ['save' => $save, 'data' => $data];
+        $this->dispatch('close-notification', id: 'editor-scratch-draft-older');
+        // In place of the button that was pressed: beneath it the question would not be found, and nobody would be asked.
+        $this->mountedActions === [] ? $this->mountAction('replaceNewerSave') : $this->replaceMountedAction('replaceNewerSave');
+
+        return true;
+    }
+
+    /** The name of somebody else who saved the page after the words that were continued here were typed. */
+    private function editorSinceContinued(): ?string
+    {
+        // A package has put its copy in the page's place, to hold this form: that was asked before it did.
+        if ($this->continuedFrom === [] || $this->isStandInRecord() || $this->stillHolds($this->continuedFrom[self::AUTOSAVE_SAVED_STATE_KEY] ?? null)) {
+            return null;
+        }
+
+        $version = $this->continuedFrom[self::AUTOSAVE_PAGE_VERSION_KEY] ?? null;
+        $savedAt = $this->continuedFrom[self::AUTOSAVE_RECORD_SAVED_AT_KEY] ?? null;
+
+        return is_int($version) && ($version > 0 || is_int($savedAt))
+            ? $this->runInRecordContext(fn (): ?string => $this->otherEditorAmong($this->savesSince($version, is_int($savedAt) ? $savedAt : 0)))
+            : null;
+    }
+
     private function reloadAction(): Action
     {
         return Action::make('reload')
@@ -2845,7 +2992,13 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     /** The name of somebody else who saved the page after this form was loaded from it. */
     private function otherEditorSinceOpen(): ?string
     {
-        foreach ($this->runInRecordContext(fn (): array => $this->savesSinceOpen()) as ['editor' => $editor]) {
+        return $this->otherEditorAmong($this->runInRecordContext(fn (): array => $this->savesSinceOpen()));
+    }
+
+    /** @param  list<array{editor: int|string|null, at: DateTimeInterface}>  $saves */
+    private function otherEditorAmong(array $saves): ?string
+    {
+        foreach ($saves as ['editor' => $editor]) {
             // A save nobody was signed in for, such as a scheduled job, is not another editor.
             if ($editor !== null && ! $this->isCurrentUser($editor)) {
                 return ResolveContentLockHolderNameAction::run(Auth::getProvider()->retrieveById($editor));
@@ -3454,6 +3607,8 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
                     'localDraftSession' => self::AUTOSAVE_CONTEXT,
                     'offersOwnCopy' => true,
                     'keptOnServerAt' => $this->wordsLeftAt,
+                    'keptOnServerPrint' => $this->wordsLeftPrint,
+                    'keptOnServerTab' => $this->wordsLeftTab,
                     'pageVersion' => $this->pageVersionOpen,
                     'localDraftOlderMessage' => (string) __('capell-admin::scratch_drafts.local_older'),
                     'localDraftOwnOlderMessage' => (string) __('capell-admin::scratch_drafts.local_older_own'),
@@ -3612,6 +3767,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             $payload[self::AUTOSAVE_RECORD_SAVED_AT_KEY],
             $payload[self::AUTOSAVE_SAVED_STATE_KEY],
             $payload[self::AUTOSAVE_IMAGES_KEY],
+            $payload[self::AUTOSAVE_PRINT_KEY],
             $payload[self::AUTOSAVE_REFUSED_KEY],
             $payload[self::AUTOSAVE_REFUSED_COPY_KEY],
             $payload[self::AUTOSAVE_RESTORED_KEY],
@@ -3792,6 +3948,13 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         $this->isTooLargeToKeep = false;
         // The save around it can still be undone, and then the words are kept as before.
         DB::afterCommit(function (): void {
+            if ($this->continuedFrom !== []) {
+                // It says what the next save will replace, and that save is done.
+                $this->dispatch('close-notification', id: 'editor-scratch-draft-older');
+            }
+
+            $this->continuedFrom = [];
+            $this->replacesNewerSave = false;
             $this->keptFormHash = null;
         });
 

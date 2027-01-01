@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { keepWordsOnLeave } from '../../resources/js/filament/keep-words-on-leave.js'
+import { printOfWords } from '../../resources/js/filament/words.js'
 
-function leave(elements, method) {
+function leave(elements, method, isNamed = false) {
     const sent = []
     const page = {
         defaultView: {
@@ -12,13 +13,14 @@ function leave(elements, method) {
         querySelector: (selector) => elements[selector] ?? null,
     }
     const wire = {
+        data: { name: 'Last words' },
         __instance: {
             getEncodedSnapshotWithLatestChildrenMergedIn: () => 'snapshot',
             getUpdates: () => ({ 'data.name': 'Last words' }),
         },
     }
 
-    assert.equal(keepWordsOnLeave(wire, method, page), true)
+    assert.equal(keepWordsOnLeave(wire, method, page, isNamed), true)
 
     return sent
 }
@@ -59,4 +61,13 @@ test('a page without the form sends nothing', () => {
         keepWordsOnLeave(undefined, 'autosave', { defaultView: {} }),
         false,
     )
+})
+
+test('the page editor says what the browser calls the words it sends', () => {
+    const [[, options]] = leave({}, 'autosave', true)
+    const { params } = JSON.parse(options.body).components[0].calls[0]
+
+    assert.deepEqual(params, [printOfWords({ name: 'Last words' })])
+    assert.match(params[0], /^[0-9a-z-]{1,40}$/)
+    assert.notEqual(params[0], printOfWords({ name: 'Last word' }))
 })

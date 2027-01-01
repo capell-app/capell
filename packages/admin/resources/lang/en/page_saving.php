@@ -74,9 +74,12 @@ return [
     'unsaved_discard_body' => 'They are deleted. You cannot undo this.',
     'saved_since' => ':name has saved this since. If you continue, your next save replaces that.',
     'saved_since_own' => 'You have saved this since. If you continue, your next save replaces that.',
-    'kept' => 'Saved as your draft, :time',
-    'not_kept' => 'Not saved as your draft. Your text is still in this window, so leave it open.',
-    'not_kept_too_large' => 'Not saved as your draft: there is too much on this page. Save it yourself before you leave.',
+    'replace_newer_title' => 'Replace what :name saved?',
+    'replace_newer_body' => ':name has saved this page since you typed your text. Saving puts your text in its place. The page history still has theirs.',
+    'replace_newer' => 'Save mine',
+    'kept' => 'Kept for you at :time. Visitors do not see this yet.',
+    'not_kept' => 'Not kept yet. Your text is still in this window, so leave it open.',
+    'not_kept_too_large' => 'Not kept: there is too much on this page. Save it yourself before you leave.',
 
     // A draft that was to go live by itself.
     'schedule_stopped_title' => '":page" does not go live by itself any more',

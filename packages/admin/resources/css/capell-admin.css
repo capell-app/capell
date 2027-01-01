@@ -179,6 +179,35 @@
     color: var(--danger-600);
 }
 
+/* Once the line has scrolled away, work that is not kept is said at the top of the window. */
+.capell-kept-work-away .capell-kept-work-problem {
+    position: fixed;
+    inset-inline: 0;
+    top: 4.5rem;
+    z-index: 20;
+    width: fit-content;
+    max-width: calc(100vw - 2rem);
+    margin-inline: auto;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--danger-600);
+    border-radius: 0.5rem;
+    background-color: white;
+}
+
+.dark .capell-kept-work-away .capell-kept-work-problem {
+    border-color: var(--danger-400);
+    background-color: var(--gray-900);
+}
+
+/* The server and the browser can each hold words: one question at a time, for the newer ones first. */
+[data-capell-asks-first='browser'] .capell-page-unsaved-work,
+[data-capell-asks-first='server']:has(
+        .capell-page-unsaved-work [data-unsaved-changes]
+    )
+    [data-browser-copy] {
+    display: none !important;
+}
+
 .dark .capell-kept-work-problem {
     color: var(--danger-400);
 }
