@@ -6,6 +6,7 @@ namespace Capell\Core\Support\PageTree;
 
 use Capell\Core\Enums\Database\DatabaseFamily;
 use Capell\Core\Exceptions\PageTreeBusyException;
+use Capell\Core\Exceptions\UnsupportedDatabaseDriver;
 use Capell\Core\Support\Database\DatabasePlatformRegistry;
 use Capell\Core\Support\Database\QueryDialects\LockWaitStatements;
 use Capell\Core\Support\TableName;
@@ -88,7 +89,9 @@ final class PageTreeLock
      */
     public static function waitToBegin(Connection $connection): void
     {
-        self::waitForSqlite($connection, 'COMMIT', 'BEGIN IMMEDIATE TRANSACTION');
+        if ($connection->transactionLevel() === 1 && self::isSqlite($connection)) {
+            self::waitForSqlite($connection, 'COMMIT', 'BEGIN IMMEDIATE TRANSACTION');
+        }
     }
 
     /**
@@ -98,7 +101,7 @@ final class PageTreeLock
      */
     public static function waitUntilFree(Connection $connection): void
     {
-        if ($connection->transactionLevel() === 0 && self::family($connection) === DatabaseFamily::Sqlite) {
+        if ($connection->transactionLevel() === 0 && self::isSqlite($connection)) {
             self::waitForSqlite($connection, 'BEGIN IMMEDIATE TRANSACTION', 'ROLLBACK');
         }
     }
@@ -189,6 +192,16 @@ final class PageTreeLock
             DatabaseFamily::PostgreSql => LockWaitStatements::POSTGRES_SET,
             DatabaseFamily::Sqlite => LockWaitStatements::SQLITE_SET,
         }, $wait));
+    }
+
+    /** A host can have a connection of its own to a database that Capell does not know; there is nothing to wait for there. */
+    private static function isSqlite(Connection $connection): bool
+    {
+        try {
+            return self::family($connection) === DatabaseFamily::Sqlite;
+        } catch (UnsupportedDatabaseDriver) {
+            return false;
+        }
     }
 
     private static function family(Connection $connection): DatabaseFamily

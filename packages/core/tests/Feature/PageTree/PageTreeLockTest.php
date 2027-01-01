@@ -107,3 +107,12 @@ it('says that it was not saved in words that fit a page and a section alike, and
     'English' => ['en', 'it was not saved', 'pages', 'omeone else'],
     'German' => ['de', 'nicht gespeichert', 'Seiten', 'emand anderes'],
 ]);
+
+it('leaves a connection of the host alone when Capell does not know its database', function (): void {
+    $connection = new Connection(new PDO('sqlite::memory:'), config: ['driver' => 'sqlsrv']);
+    PageTreeLock::waitUntilFree($connection);
+    $connection->beginTransaction();
+    PageTreeLock::waitToBegin($connection);
+
+    expect($connection->transactionLevel())->toBe(1);
+});

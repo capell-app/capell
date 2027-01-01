@@ -38,7 +38,7 @@ final class WaitBeforeChanging
     {
         $connection = $event->connection;
 
-        if (self::$requests === 0 || $connection->getDriverName() !== 'sqlite' || $connection->transactionLevel() !== 1 || ! SayWhyItFailed::isOurs()) {
+        if (self::$requests === 0 || $connection->transactionLevel() !== 1 || ! SayWhyItFailed::isOurs()) {
             return;
         }
 
