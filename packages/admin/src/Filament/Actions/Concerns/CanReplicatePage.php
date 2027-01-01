@@ -22,6 +22,7 @@ use Capell\Core\Exceptions\PageUrlCollisionException;
 use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Translation;
+use Capell\Core\Support\PageTree\PageTreeLock;
 use Capell\Core\Support\Publishing\PageReviewGuard;
 use Closure;
 use DateTimeInterface;
@@ -56,7 +57,8 @@ trait CanReplicatePage
 
             try {
                 // One transaction for the copy and what extenders add to it, so a failure leaves nothing.
-                $action->replica = $record->getConnection()->transaction(function () use ($record, $data): Page {
+                // It takes its turn before it reads anything: a page added meanwhile would stop it halfway.
+                $action->replica = PageTreeLock::run($record->getConnection(), function () use ($record, $data): Page {
                     $copy = ReplicatePageAction::run($record, $data);
 
                     foreach ($this->pageCopyExtenders() as $extender) {

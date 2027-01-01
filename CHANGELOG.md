@@ -7,6 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- On SQLite, a button that saves, publishes, moves, copies or deletes waits by itself while something else writes, such as the scheduler. Before, one person alone could read “Someone else is adding, moving or deleting something”. If it takes longer than ten seconds, the message says so, what you typed stays, and one more click does it.
 - Continue old words after somebody else has saved, and **Save** asks first. This now holds on every edit page that keeps what is typed.
 - A page that visitors have not seen opens with its text boxes open, also when its layout is built from sections. Before, a new page could show only a closed line, **Page text** (**Seitentext**).
 - **Your work** on the Dashboard says **Waiting for review** (**Zur Prüfung**) for a draft you sent, instead of **Your draft**. The count above it says **drafts**, no longer **unfinished drafts**. For extensions: bind `DraftsSentForReview` to say which drafts wait.
