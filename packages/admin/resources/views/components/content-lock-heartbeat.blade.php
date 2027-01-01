@@ -38,6 +38,7 @@
     x-data="capellContentLockHeartbeat(@js($config))"
     x-init="init()"
     x-on:content-lock-taken-over.window="if (Number($event.detail.pageId) === {{ $config['pageId'] }}) clearConflict()"
+    x-on:content-lock-let-go.window="if (Number($event.detail.pageId) === {{ $config['pageId'] }}) $data.letGoOfPage?.()"
     x-on:content-lock-reloading.window="if (Number($event.detail.pageId) === {{ $config['pageId'] }}) keepLockForReload()"
     x-on:page-editor-save-acknowledged.window="if (Number($event.detail.pageId) === {{ $config['pageId'] }}) markEditorSaved($event.detail.data)"
     x-on:page-scratch-context-changed.window="if (Number($event.detail.pageId) === {{ $config['pageId'] }}) changeDraftSession($event.detail.context)"

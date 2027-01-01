@@ -128,7 +128,25 @@ it('opens the details of every page, with the editor that holds its words beside
     Livewire::test(ListPages::class)
         ->assertTableActionHasLabel('visual-editor', 'Visual editor', $parts)
         ->assertTableActionHasUrl('visual-editor', partsUrl($parts), $parts)
-        ->assertTableActionHasUrl('visual-editor', partsUrl($text), $text);
+        ->assertTableActionHasUrl('visual-editor', partsUrl($text), $text)
+        // A phone shows the menu of the row only, and the styles that keep it in sight hang on this class.
+        ->assertTableActionHasUrl('visual-editor-in-menu', partsUrl($text), $text)
+        ->assertSeeHtml('capell-pages-table');
+});
+
+it('leads from the form of a page to its visual editor, for who may use it', function (): void {
+    $this->actingAsAdmin();
+    $page = pageThatOpens(fromParts: false);
+    $form = static fn (): Testable => Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
+
+    wordsEditorForPages(offered: false);
+    $form()->assertActionHidden('visualEditor');
+
+    wordsEditorForPages();
+    $form()->assertActionVisible('visualEditor')
+        ->assertActionHasLabel('visualEditor', 'Visual editor')
+        ->assertActionHasUrl('visualEditor', partsUrl($page))
+        ->assertSeeHtml('href="' . partsUrl($page) . '"');
 });
 
 it('opens the details from the dashboard and the site menu too', function (): void {

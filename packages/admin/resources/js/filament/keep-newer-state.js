@@ -1,3 +1,4 @@
+import { fitUploads } from './fit-uploads.js'
 import { keepWordsOnLeave } from './keep-words-on-leave.js'
 import { keepWordsWhenSignedOut } from './keep-words-when-signed-out.js'
 import { waitForUploads } from './wait-for-uploads.js'
@@ -110,6 +111,7 @@ if (typeof window !== 'undefined' && !window.capellKeepsNewerState) {
     window.capellKeepWordsOnLeave = (wire, method, isNamed = false) =>
         keepWordsOnLeave(wire, method, document, isNamed)
     const followUploads = waitForUploads()
+    fitUploads()
 
     const install = () => {
         followUploads(window.Livewire)

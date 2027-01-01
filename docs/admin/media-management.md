@@ -94,7 +94,8 @@ original exception from a failed replacement.
 - Allowed file types and size limits come from your media configuration and host upload limits (`upload_max_filesize`, `post_max_size`). Ask your developer if an upload is rejected.
 - Most films need 50 MB or more. While the site takes less, **Add media** says so. In **Settings → Site health**, open **Nothing to do** at the end: **Upload size** names each setting to raise, with its value now: `upload_max_filesize` and `post_max_size` in `php.ini`, or `media-library.max_file_size`, `livewire.temporary_file_upload.rules` and `files.max_upload_mb` in the configuration. A pasted link needs none of them.
 - The picture field on a page and **Replace file** say how large a file can be. Every upload box refuses a JPG, PNG, GIF or WebP file that does not open as a picture, and says so.
-- A photo added to a page's text, with **Add image** or by pasting or dropping it, is checked before it is sent. One that is too big is refused with its size and the site's limit. The limit is the smallest of the host upload limits, Livewire's temporary upload rule (12 MB unless changed) and `files.max_upload_mb`.
+- A photo that is over the limit is made smaller in the browser before it is sent, and turned the right way up. Its long side is then at most 2,560 pixels, and it arrives as a JPEG. This holds for texts, page and article pictures and **Media**. A picture that fits is not touched. GIF, SVG, AVIF and pictures one can see through are never changed: one that is too large is refused with its size, the limit and what to do.
+- A photo added to a page's text, with **Add image** or by pasting or dropping it, is checked before it is sent. The limit is the smallest of the host upload limits, Livewire's temporary upload rule (12 MB unless changed) and `files.max_upload_mb`.
 
 ## How it works (developers)
 
