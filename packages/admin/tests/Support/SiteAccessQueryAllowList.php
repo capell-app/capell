@@ -62,6 +62,12 @@ final class SiteAccessQueryAllowList
             'packages/admin/src/Support/Bin/UndoTicket.php' => [
                 'recordsOf|(new $class())->newQueryWithoutScopes()->whereKey($key)->first()',
             ],
+            // The scheduler has nobody signed in and empties the bin of every site. It shows nobody anything.
+            'packages/admin/src/Actions/ClearBinAction.php' => [
+                'expired|$model->newQueryWithoutScopes()->whereNotNull($model->qualifyColumn(\'deleted_at\'))->where($model->qualifyColumn(\'deleted_at\'), \'<=\', $before)',
+                'hasOtherCopies|$record->newQueryWithoutScopes()->where(\'uuid\', $attributes[\'uuid\'])->whereKeyNot($record->getKey())->exists()',
+                'hasPictureUsedElsewhere|' . Media::class . "::query()->whereIn('model_type', " . MediaUse::class . '::morphTypes($record))->where(\'model_id\', $record->getKey())->get()',
+            ],
             // The scheduler has nobody signed in. The weekly message about slow pages covers every site and goes only to
             // administrators of every site, which SlowPagesEmailTest proves. Site health itself lists one chosen site.
             'packages/admin/src/Actions/SlowPages/SendSlowPagesEmailAction.php' => [
