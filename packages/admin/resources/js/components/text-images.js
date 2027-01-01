@@ -4,17 +4,13 @@
  * Filament locks the text while a photo uploads, so anything typed meanwhile is
  * lost, and it says nothing when the server turns the photo away. This takes the
  * photo first: the text stays open, the photo lands where it was put however much
- * is typed after it, and a photo that is too big is refused with its size and the
- * site's limit. Text copied together with its pictures is still left to Filament.
+ * is typed after it, and a photo that is too big is made smaller, or refused with
+ * its size and the site's limit. Text copied together with its pictures is still left to Filament.
  */
+import { fitPhotos, megabytes } from './fit-photo.js'
 import { tidyPastedText } from './word-paste.js'
 
 const BOX = '[data-text-images]'
-
-/** Rounded up, so a photo just over the limit never reads as the same size as it. */
-export function megabytes(bytes) {
-    return String(Math.max(Math.ceil(bytes / 100000) / 10, 0.1))
-}
 
 export function photoProblem(files, { types, maxBytes, messages }) {
     for (const file of files) {
@@ -85,23 +81,23 @@ export async function uploadPhoto(file, { key, statePath, wire }) {
 
 export async function addPhotos(
     editor,
-    files,
+    chosen,
     position,
     settings,
     upload = uploadPhoto,
+    fit = fitPhotos,
 ) {
     const { form, messages, refuse, tellBox, tellForm } = settings
-    const problem = photoProblem(files, settings)
+    const notPhotos = photoProblem(chosen, { ...settings, maxBytes: 0 })
 
-    if (problem) {
-        return refuse(problem)
+    if (notPhotos) {
+        return refuse(notPhotos)
     }
 
     const place = followPosition(editor, position)
 
-    // Saving waits for the photo. Writing does not.
+    // Saving waits for the photo, also while it is made smaller. Writing does not.
     tellForm('form-processing-started', { message: messages.uploading })
-    tellBox('rich-editor-uploading-file')
 
     // The page stops an upload that has made no progress for a minute. Where it has said so itself, once is enough.
     let isSaid = false
@@ -110,6 +106,19 @@ export async function addPhotos(
     }
 
     form?.addEventListener('capell-upload-given-up', givenUp)
+
+    const files = await fit(chosen, settings)
+    const problem = photoProblem(files, settings)
+
+    if (problem || editor.isDestroyed) {
+        form?.removeEventListener('capell-upload-given-up', givenUp)
+        place.stop()
+        tellForm('form-processing-finished')
+
+        return problem ? refuse(problem) : undefined
+    }
+
+    tellBox('rich-editor-uploading-file')
 
     const results = await Promise.allSettled(
         files.map((file) => upload(file, settings)),

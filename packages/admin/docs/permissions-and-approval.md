@@ -29,8 +29,9 @@ The main button says what happens. `Capell\Admin\Actions\Pages\ResolvePageSaving
 | New, or not on the site | **Publish**                       | **Save draft** |
 | Live, no draft          | **Save**: visitors see it at once | **Save draft** |
 | Live, with a draft      | **Publish**                       | **Save draft** |
+| Has a date to go live   | **Save**: the date stays          | **Save draft** |
 
-There is one button, with an arrow. The arrow holds **Save draft** (**Save as draft** on a live page), **Schedule** and **Unpublish** (live page). Below a line are Sitemap, Replicate, Delete and what extensions add, and below another line the developer tools. Every save and publish goes into History by itself. Cmd/Ctrl+S does **Save** on a live page and **Save draft** everywhere else, so it never puts something live that was not live before.
+There is one button, with an arrow. The arrow holds **Save draft** (**Save as draft** on a live page), **Schedule** and **Unpublish** (live page). For a page or a draft that has a date, the arrow holds **Publish now**. Below a line are Sitemap, Replicate, Delete and what extensions add, and below another line the developer tools. Every save and publish goes into History by itself. Cmd/Ctrl+S does **Save** on a live page and **Save draft** everywhere else, so it never puts something live that was not live before.
 
 A page has one draft, shared by everybody who may edit the page. A live page with a draft opens on it and says "You have changes that are not live", who saved it and when. **Discard** asks once and brings back the live words. If the live page changed after the draft began, Publish names what changed and asks first.
 

@@ -19,6 +19,14 @@ const CONTENT_LOCK_CONTROL_SELECTOR = [
 // One failed check is often a blip, so the editor only stops for the second in a row.
 const FAILED_CHECKS_BEFORE_LOCK = 2
 
+// The page draws this part of itself again after a button, and what starts then must know that the page was let go.
+const letGoOn = new Map()
+const letGoOf = (screen) => {
+    if (!letGoOn.has(screen)) letGoOn.set(screen, { is: false, hash: null })
+
+    return letGoOn.get(screen)
+}
+
 export default function capellContentLockHeartbeat(config) {
     return {
         // Raise this, and the number content-lock-heartbeat.blade.php asks for, when the notices there
@@ -102,11 +110,16 @@ export default function capellContentLockHeartbeat(config) {
         canRequestTakeover: Boolean(config.initialConflict),
         released: false,
         keepsLock: false,
+        // Sent for review: the page is let go until something is typed here again.
+        letGo: { is: false, hash: null },
+        isGone: false,
+        heartbeatUnderWay: null,
         draftsCleared: false,
         requestHookCleanup: null,
 
         init() {
             this.initialDataHash = this.dataHash()
+            if (this.$wire?.$id) this.letGo = letGoOf(this.$wire.$id)
             this.lastDurableDataHash = this.initialDataHash
             this.setAsideOwnCopy()
             this.localDraft = this.readStoredLocalDraft()
@@ -161,6 +174,7 @@ export default function capellContentLockHeartbeat(config) {
                                 ),
                             )
                         this.queueLocalDraft()
+                        this.holdAgainIfChanged()
                         this.heartbeat()
                     })
                 })
@@ -228,7 +242,12 @@ export default function capellContentLockHeartbeat(config) {
                 return
             }
 
-            const queueDraft = () => this.queueLocalDraft()
+            const queueDraft = (event) => {
+                this.queueLocalDraft()
+                // A field that a script draws again sends these as well, and nobody typed in it.
+                if (event?.isTrusted) this.holdAgain()
+                else this.holdAgainIfChanged()
+            }
 
             this.form.addEventListener('input', queueDraft)
             this.form.addEventListener('change', queueDraft)
@@ -300,13 +319,18 @@ export default function capellContentLockHeartbeat(config) {
         },
 
         heartbeat() {
-            if (this.released || this.heartbeatUrl === '') {
+            if (
+                this.isGone ||
+                this.released ||
+                this.letGo.is ||
+                this.heartbeatUrl === ''
+            ) {
                 return
             }
 
             const requestId = ++this.heartbeatRequestId
 
-            window
+            this.heartbeatUnderWay = window
                 .fetch(this.heartbeatUrl, {
                     method: 'POST',
                     credentials: 'same-origin',
@@ -442,6 +466,9 @@ export default function capellContentLockHeartbeat(config) {
         },
 
         destroy() {
+            // Its checks would hold the page for a tab that has let it go, or has left it.
+            this.isGone = true
+            this.stop()
             if (typeof this.requestHookCleanup === 'function')
                 this.requestHookCleanup()
             this.requestHookCleanup = null
@@ -451,7 +478,8 @@ export default function capellContentLockHeartbeat(config) {
             if (
                 this.timer !== null ||
                 this.heartbeatUrl === '' ||
-                this.released
+                this.released ||
+                this.letGo.is
             ) {
                 return
             }
@@ -1327,6 +1355,53 @@ export default function capellContentLockHeartbeat(config) {
             } catch {
                 this.localDraftUnavailable = true
             }
+        },
+
+        // The work is with somebody else now. This tab stays open and can be typed in, but holds the page no longer.
+        async letGoOfPage() {
+            if (this.released || this.readOnly) return
+            this.letGo.is = true
+            this.letGo.hash = this.dataHash()
+            this.heartbeatRequestId++
+            this.stop()
+            // A check that left before this takes the page again on its way, so it is answered first.
+            await this.heartbeatUnderWay
+            if (!this.letGo.is || this.releaseUrl === '') return
+            const formData = new FormData()
+            formData.append('_token', this.csrfToken)
+            const person = personOfPage()
+            if (person) formData.append('_capell_person', person)
+            await window
+                .fetch(this.releaseUrl, {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { Accept: 'application/json' },
+                    body: formData,
+                })
+                .catch(() => {})
+            // Typed while the page was being let go: it is taken again after that.
+            if (!this.letGo.is) {
+                const { isGone } = this
+                this.isGone = false
+                this.heartbeat()
+                this.isGone = isGone
+            }
+        },
+
+        // Somebody types on: the page is theirs again, or the answer says who has it now.
+        holdAgain() {
+            if (this.isGone || !this.letGo.is) return
+            this.letGo.is = false
+            this.startHeartbeat()
+            this.heartbeat()
+            // It may have been saved or published meanwhile, and then they hear so before they write more.
+            this.$wire?.lookForNewerSave?.()
+        },
+
+        // A choice in a list, a tag or a picture is no typing, so the form is compared as well.
+        holdAgainIfChanged() {
+            if (this.letGo.is && this.dataHash() !== this.letGo.hash)
+                this.holdAgain()
         },
 
         // Letting go while the page reloads would let the person just taken over from have it back.

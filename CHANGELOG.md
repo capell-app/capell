@@ -7,6 +7,11 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- **A photo straight from your phone goes in, also where the server takes only 2 MB.** A photo that is too large is made smaller in your browser before it is sent, and turned the right way up: in a text, as the picture of a page or an article, and on **Media**. Pictures that fit already, drawings, GIFs and pictures one can see through stay as they are. What still does not fit is refused with a message that says what to do and can be read whole on a phone.
+- On a scheduled page or article the main button is **Save** (**Speichern**). It keeps the date and says so, for example “Saved. Goes live 5 January, 09:00.” **Publish now** stands under the arrow. Before, the main button published at once.
+- Sending a page for review lets go of it. Somebody who may publish can do so while your tab is still open. If you then type on, you are told who has saved it since, and your words are kept.
+- **Visual editor** (**Visueller Editor**) is under the arrow of the page’s own edit screen. On a phone it is in the menu of each row in **Pages**, and that menu stays in sight.
+- On a phone, a page’s **History** (**Verlauf**) shows who, when, what and **Restore** without swiping to the side. **Restore**, and **Change** and **Cancel** of the date, are easier to hit.
 - Continue old words after somebody else has saved, and **Save** asks first. This now holds on every edit page that keeps what is typed.
 - **Shared layouts can only be changed by somebody who has every site that uses them.** A layout without a site can still be seen and used by everybody, and its content edited. Changing, deleting or restoring it takes the same right on each site whose pages use it. Anybody else reads “Other sites use this too. Ask an administrator.” (“Auch andere Websites verwenden das. Bitten Sie einen Administrator.”). Nothing changes on an install with one site, or for people with all sites. A site that was deleted does not count.
 - Deleting several layouts or redirects for good leaves out those you may not delete, and says so. Before, one of them stopped the whole selection with an error page.

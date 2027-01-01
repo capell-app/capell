@@ -74,7 +74,7 @@ it('tells the script for pasted photos the limit that really applies', function 
 
     expect($told['maxBytes'])->toBe(2_097_152)
         ->and($told['statePath'])->toBe('data.content')
-        ->and($told['messages']['size'])->toBe('This photo is :size MB. Your site accepts photos up to 2 MB. Choose a smaller one.')
+        ->and($told['messages']['size'])->toBe('This photo is :size MB. Your site accepts photos up to 2 MB. Save it as a JPG, or choose a smaller one.')
         ->and($told['messages']['type'])->toContain('PNG, JPG, GIF, WebP')
         ->and($told['messages']['lost'])->toContain(':count');
 });

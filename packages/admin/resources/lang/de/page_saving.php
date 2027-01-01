@@ -59,7 +59,7 @@ return [
     // What a save, a discard or a date did.
     'saved_live' => 'Gespeichert. Besucher sehen Ihre Änderungen jetzt.',
     'draft_saved' => 'Entwurf gespeichert. Besucher sehen ihn nicht.',
-    'dated_draft_saved' => 'Entwurf gespeichert. Er geht online: :date.',
+    'dated_draft_saved' => 'Gespeichert. Geht online: :date.',
     'unpublish_body' => 'Besucher sehen diese Seite dann nicht mehr.',
     'discard_title' => 'Entwurf verwerfen?',
     'discard_body' => 'Der Entwurf wird für alle gelöscht. Die Seite bleibt online, wie sie ist.',

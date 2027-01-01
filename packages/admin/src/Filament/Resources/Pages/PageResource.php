@@ -93,7 +93,7 @@ class PageResource extends SiteScopedResource implements DeclaresListKit, Valida
     public static function table(Table $table): Table
     {
         return ListKit::collapsibleFilters(static::configuredTable($table, ConfiguratorTypeEnum::Page))
-            ->extraAttributes(['data-tour-id' => 'welcome-tour-pages']);
+            ->extraAttributes(['data-tour-id' => 'welcome-tour-pages'], merge: true);
     }
 
     #[Override]

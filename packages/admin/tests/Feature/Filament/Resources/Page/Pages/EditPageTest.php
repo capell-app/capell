@@ -400,7 +400,7 @@ it('labels the primary button Publish only on a draft page', function (): void {
         ->assertActionVisible('saveDraft');
 });
 
-it('saves a scheduled page with Save draft and leaves its date alone', function (): void {
+it('saves a scheduled page with Save and leaves its date alone', function (): void {
     $page = Page::factory()->withTranslations()->createOne(['visible_from' => now()->addWeek()->startOfMinute(), 'visible_until' => null]);
     $visibleFrom = $page->visible_from?->toDateTimeString();
 
@@ -408,8 +408,9 @@ it('saves a scheduled page with Save draft and leaves its date alone', function 
         'record' => $page->getRouteKey(),
     ])
         ->assertActionVisible('save')
-        ->assertActionHasLabel('save', __('capell-admin::button.publish'))
+        ->assertActionHasLabel('save', __('capell-admin::publish_panel.publish_now'))
         ->assertActionVisible('saveDraft')
+        ->assertActionHasLabel('saveDraft', __('capell-admin::page_saving.save'))
         ->fillForm(['name' => 'Edited without publishing'])
         ->callAction('saveDraft')
         ->assertHasNoFormErrors()

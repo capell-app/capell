@@ -59,7 +59,7 @@ return [
     // What a save, a discard or a date did.
     'saved_live' => 'Saved. Visitors see your changes now.',
     'draft_saved' => 'Draft saved. Visitors do not see it.',
-    'dated_draft_saved' => 'Draft saved. It goes live :date.',
+    'dated_draft_saved' => 'Saved. Goes live :date.',
     'unpublish_body' => 'Visitors will no longer see this page.',
     'discard_title' => 'Discard the draft?',
     'discard_body' => 'The draft is deleted for everybody. The live page stays as it is.',
