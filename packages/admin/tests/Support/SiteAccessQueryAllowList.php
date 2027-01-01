@@ -58,6 +58,10 @@ final class SiteAccessQueryAllowList
                 'handle|' . Site::class . '::query()->whereKeyNot($site->getKey())->exists()',
                 'handle|' . Site::class . '::query()->whereKeyNot($site->getKey())->default()->exists()',
             ],
+            // Only what this person deleted a moment ago. Bringing it back asks for the site and the right again, which PagesInTheBinTest proves.
+            'packages/admin/src/Support/Bin/UndoTicket.php' => [
+                'recordsOf|(new $class())->newQueryWithoutScopes()->whereKey($key)->first()',
+            ],
             // The scheduler has nobody signed in. The weekly message about slow pages covers every site and goes only to
             // administrators of every site, which SlowPagesEmailTest proves. Site health itself lists one chosen site.
             'packages/admin/src/Actions/SlowPages/SendSlowPagesEmailAction.php' => [
