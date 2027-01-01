@@ -68,10 +68,15 @@ return [
     'draft_not_shown' => 'Dieses Formular kann den Entwurf dieser Seite nicht anzeigen, deshalb wurde nichts gespeichert. Verwerfen Sie zuerst den Entwurf.',
 
     // Unsaved work.
-    'unsaved' => 'Sie haben nicht gespeicherte Änderungen von :time',
-    'restore' => 'Wiederherstellen',
+    'unsaved' => 'Sie haben nicht gespeicherte Arbeit von :time',
+    'restore' => 'Weiterarbeiten',
     'restore_body' => 'Sie ersetzen, was jetzt im Formular steht.',
     'unsaved_discard_body' => 'Sie werden gelöscht. Das lässt sich nicht rückgängig machen.',
+    'saved_since' => ':name hat seitdem gespeichert. Wenn Sie weiterarbeiten, ersetzt Ihr nächstes Speichern das.',
+    'saved_since_own' => 'Sie haben seitdem gespeichert. Wenn Sie weiterarbeiten, ersetzt Ihr nächstes Speichern das.',
+    'kept' => 'Als Ihr Entwurf gesichert, :time',
+    'not_kept' => 'Nicht als Ihr Entwurf gesichert. Ihr Text steht noch in diesem Fenster, lassen Sie es also offen.',
+    'not_kept_too_large' => 'Nicht als Ihr Entwurf gesichert: Die Seite ist zu groß. Speichern Sie selbst, bevor Sie gehen.',
 
     // A draft that was to go live by itself.
     'schedule_stopped_title' => '„:page“ geht nicht mehr von selbst online',

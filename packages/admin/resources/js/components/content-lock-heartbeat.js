@@ -78,6 +78,7 @@ export default function capellContentLockHeartbeat(config) {
         // The page editor reopens with the copy its last visit left; other editors do not autosave.
         offersOwnCopy: Boolean(config.offersOwnCopy),
         pageVersion: config.pageVersion ?? null,
+        keptOnServerAt: config.keptOnServerAt ?? null,
         localDraftOlderMessage: config.localDraftOlderMessage ?? '',
         localDraftOwnOlderMessage: config.localDraftOwnOlderMessage ?? '',
         autosavedHash: null,
@@ -982,6 +983,7 @@ export default function capellContentLockHeartbeat(config) {
                 if (!storage) return null
                 const prefix = `${this.localDraftStorageKey}:`
                 const candidates = []
+                const offeredByServer = []
                 for (let index = 0; index < storage.length; index++) {
                     const key = storage.key(index)
                     if (
@@ -1011,8 +1013,10 @@ export default function capellContentLockHeartbeat(config) {
                         this.isStored(draft)
                     )
                         continue
-                    candidates.push({ key, raw, draft })
+                    if (this.isOfferedByServer(draft)) offeredByServer.push(key)
+                    else candidates.push({ key, raw, draft })
                 }
+                offeredByServer.forEach((key) => storage.removeItem(key))
                 candidates.sort(
                     (left, right) =>
                         left.draft.savedAt - right.draft.savedAt ||
@@ -1033,6 +1037,16 @@ export default function capellContentLockHeartbeat(config) {
             } catch {
                 return null
             }
+        },
+
+        // The page already offers these words from the server, which got them moments before or after this copy.
+        // Anything newer never reached it, and anything much older is of another visit: both are still offered.
+        isOfferedByServer(draft) {
+            return (
+                this.keptOnServerAt !== null &&
+                draft.savedAt >= this.keptOnServerAt - 10000 &&
+                draft.savedAt <= this.keptOnServerAt + 2000
+            )
         },
 
         // Publishing the page oneself is not somebody else's save.

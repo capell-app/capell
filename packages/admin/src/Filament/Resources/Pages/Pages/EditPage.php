@@ -100,6 +100,7 @@ use Capell\Admin\Support\Publishing\SavingMoment;
 use Capell\Admin\Support\Publishing\ScheduleTime;
 use Capell\Admin\Support\Publishing\SetupAdviceWarning;
 use Capell\Admin\Support\Schemas\AdminSchemaExtensionPipeline;
+use Capell\Admin\Support\TypedWork\SecretFields;
 use Capell\Core\Actions\EditorScratchDrafts\SaveEditorScratchDraftAction;
 use Capell\Core\Actions\GetEditPageResourceUrlAction;
 use Capell\Core\Actions\GetResourceFromBlueprintAction;
@@ -107,13 +108,11 @@ use Capell\Core\Contracts\Pageable;
 use Capell\Core\Contracts\Publishing\PageApprovals;
 use Capell\Core\Enums\ContentStructure;
 use Capell\Core\Enums\PublishVisibilityStateEnum;
-use Capell\Core\EventSourcing\Aggregates\CapellAggregateRoot;
 use Capell\Core\EventSourcing\Support\PageRevisionBatch;
 use Capell\Core\Exceptions\PageDraftNotPublishedException;
 use Capell\Core\Exceptions\PageDraftSavedMeanwhileException;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\Contracts\Publishable;
-use Capell\Core\Models\Contracts\Translatable;
 use Capell\Core\Models\EditorScratchDraft;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
@@ -230,7 +229,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     private const string AUTOSAVE_RECORD_SAVED_AT_KEY = PageFormDraftPart::SAVED_AT_KEY;
 
     /** Stored beside that time: what the record held, as a hash. */
-    private const string AUTOSAVE_SAVED_STATE_KEY = '_capell_saved_state';
+    private const string AUTOSAVE_SAVED_STATE_KEY = PageFormDraftPart::SAVED_STATE_KEY;
 
     /**
      * Stored with an autosave that has images added to its text: the draft's copy of
@@ -280,6 +279,10 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     #[Locked]
     public ?string $autosavedAt = null;
 
+    /** When this person last typed here on another visit, in milliseconds: the browser does not offer the same words again. */
+    #[Locked]
+    public ?int $wordsLeftAt = null;
+
     /** The form as this tab last loaded or stored it, as a hash. A form that still equals it holds nothing unsaved. */
     #[Locked]
     public ?string $storedFormHash = null;
@@ -323,6 +326,10 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     /** Who is editing the page now, while this person's own changes are refused because of it. */
     #[Locked]
     public ?string $notSavedBecauseOf = null;
+
+    /** Whether the form is larger than what is kept for somebody, so what was typed is only in this window. */
+    #[Locked]
+    public bool $isTooLargeToKeep = false;
 
     /** Who saved the page after this form last loaded or saved it, once a save was refused because of it. */
     #[Locked]
@@ -430,6 +437,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     {
         $this->scratchDraftContext = $this->contextOfThisTab();
         parent::mount($record);
+        $this->wordsLeftAt = $this->whenWordsWereLeft();
 
         $this->rememberSavedState();
 
@@ -952,6 +960,24 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     public function standing(): PageStandingEnum
     {
         return $this->saving()->standing;
+    }
+
+    /** When what is typed in this tab was last kept for this person alone. */
+    public function keptWork(): ?string
+    {
+        return $this->autosavedAt === null ? null : (string) __('capell-admin::page_saving.kept', [
+            'time' => SavingMoment::brief(CarbonImmutable::parse($this->autosavedAt), ScheduleTime::zoneFor($this->record)),
+        ]);
+    }
+
+    /** What to say while what was typed is only in this window. */
+    public function workNotKept(): ?string
+    {
+        return match (true) {
+            $this->isTooLargeToKeep => (string) __('capell-admin::page_saving.not_kept_too_large'),
+            $this->wordsAreNotKept, $this->notSavedBecauseOf !== null => (string) __('capell-admin::page_saving.not_kept'),
+            default => null,
+        };
     }
 
     /** @param array<string, mixed> $data */
@@ -2338,6 +2364,19 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         return (bool) $class::showsForRecord($this->getRecord());
     }
 
+    private function whenWordsWereLeft(): ?int
+    {
+        $savedAt = SiteAccess::current()->query(EditorScratchDraft::class)
+            ->where('user_id', $this->currentUser()?->getAuthIdentifier())->where('site_id', $this->record->site_id)
+            ->where('record_type', $this->record->getMorphClass())->where('record_id', $this->record->getKey())
+            ->where('locale', app()->getLocale())
+            ->where('context', 'like', self::AUTOSAVE_CONTEXT . '%')->where('expires_at', '>', now())
+            ->max('saved_at');
+
+        // Autosaves keep their time in UTC, whatever the site's own time zone is.
+        return is_string($savedAt) ? CarbonImmutable::parse($savedAt, 'UTC')->getTimestampMs() : null;
+    }
+
     /** The browser's own copy names an upload that has gone since. The words kept here say where its file is. */
     private function knowFilesOfOwnWords(): void
     {
@@ -2428,6 +2467,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         $this->autosavedAt = null;
         $this->keptFormHash = null;
         $this->notSavedBecauseOf = null;
+        $this->isTooLargeToKeep = false;
     }
 
     /** Read again only when the form has changed since: PHP sees at once that two copies of an array are the same one. */
@@ -2486,6 +2526,8 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             return;
         }
 
+        $this->isTooLargeToKeep = $result->status === PageEditorScratchDraftStatus::TooLarge;
+
         if (! $result->wasSaved()) {
             return;
         }
@@ -2500,7 +2542,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     private function formToKeep(): array
     {
         // The browser holds the form, so a list of files that is in it already is not one this server made.
-        $form = Arr::except($this->withoutAutosaveMeta($this->data ?? []), [self::DRAFT_UPLOADS_KEY]);
+        $form = SecretFields::leftOut(Arr::except($this->withoutAutosaveMeta($this->data ?? []), [self::DRAFT_UPLOADS_KEY]), $this->getSchema('form'));
 
         return [
             ...$this->withKeptUploads($this->withKeptImages($form)),
@@ -2904,42 +2946,12 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
      */
     private function savesSince(int $version, int $savedAt, ?int $refusedByCopy = null): array
     {
-        if (RecordSaves::version($this->record) > 0) {
-            // Each version holds the whole page, so only who saved it and when is read.
-            return array_values(RecordSaves::versionsAfter($this->record, $version, array_values(array_filter([$this->workspaceOpen, $refusedByCopy], is_int(...))))
-                ->orderByDesc('aggregate_version')
-                ->get(['meta_data', 'created_at'])
-                ->map(fn (object $version): array => ['editor' => $this->versionEditor($version->meta_data), 'at' => CarbonImmutable::parse($version->created_at)])
-                ->all());
-        }
-
         // A package made this copy a moment ago, to hold this form. Its time says nothing about the record itself.
-        if ($this->isStandInRecord()) {
+        if ($this->isStandInRecord() && RecordSaves::version($this->record) === 0) {
             return [];
         }
 
-        // The words are saved in rows of their own, which name who saved them.
-        $rows = [$this->record, ...($this->record instanceof Translatable ? $this->record->translations()->get()->all() : [])];
-        $saves = [];
-
-        foreach ($rows as $row) {
-            $rowSavedAt = $row->getAttribute('updated_at');
-
-            if ($rowSavedAt instanceof DateTimeInterface && $rowSavedAt->getTimestamp() > $savedAt) {
-                $editor = $row->getAttribute('updated_by');
-                $saves[] = ['editor' => is_int($editor) || is_string($editor) ? $editor : null, 'at' => $rowSavedAt];
-            }
-        }
-
-        return $saves;
-    }
-
-    private function versionEditor(mixed $metaData): int|string|null
-    {
-        $metaData = is_string($metaData) ? json_decode($metaData, true) : null;
-        $editor = is_array($metaData) ? ($metaData[CapellAggregateRoot::META_ACTOR_ID] ?? null) : null;
-
-        return is_int($editor) || is_string($editor) ? $editor : null;
+        return RecordSaves::since($this->record, $version, $savedAt, array_values(array_filter([$this->workspaceOpen, $refusedByCopy], is_int(...))));
     }
 
     private function isCurrentUser(int|string|null $editor): bool
@@ -3441,6 +3453,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
                     ...$session->configuration(),
                     'localDraftSession' => self::AUTOSAVE_CONTEXT,
                     'offersOwnCopy' => true,
+                    'keptOnServerAt' => $this->wordsLeftAt,
                     'pageVersion' => $this->pageVersionOpen,
                     'localDraftOlderMessage' => (string) __('capell-admin::scratch_drafts.local_older'),
                     'localDraftOwnOlderMessage' => (string) __('capell-admin::scratch_drafts.local_older_own'),
@@ -3585,7 +3598,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             ->orderByDesc('aggregate_version')
             ->get(['aggregate_version', 'meta_data']);
 
-        return (int) $versions->first(fn (object $version): bool => ! $this->isCurrentUser($this->versionEditor($version->meta_data)))?->aggregate_version;
+        return (int) $versions->first(fn (object $version): bool => ! $this->isCurrentUser(RecordSaves::editorOf($version->meta_data)))?->aggregate_version;
     }
 
     /**
@@ -3776,6 +3789,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
 
         $this->autosavedAt = null;
         $this->notSavedBecauseOf = null;
+        $this->isTooLargeToKeep = false;
         // The save around it can still be undone, and then the words are kept as before.
         DB::afterCommit(function (): void {
             $this->keptFormHash = null;

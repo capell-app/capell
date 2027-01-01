@@ -159,6 +159,30 @@
     white-space: nowrap;
 }
 
+/* Nothing to offer takes no room above the form. */
+.capell-page-unsaved-work:not(:has([data-unsaved-changes])) {
+    display: none;
+}
+
+.capell-kept-work {
+    min-height: 1.25rem;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    color: var(--gray-500);
+}
+
+.dark .capell-kept-work {
+    color: var(--gray-400);
+}
+
+.capell-kept-work-problem {
+    color: var(--danger-600);
+}
+
+.dark .capell-kept-work-problem {
+    color: var(--danger-400);
+}
+
 /* The main button and its arrow are one button in two parts. */
 .capell-page-editor
     .fi-header

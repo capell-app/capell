@@ -158,6 +158,24 @@ protected ?bool $hasUnsavedDataChangesAlert = true;
 
 A custom page with a form also needs Filament's `HasUnsavedDataChangesAlert` trait. Override `hasUnsavedDataChangesAlert()` to return `true`, keep the form's state in `$data`, and call `$this->rememberData()` after you save.
 
+## Keeping what somebody types
+
+What somebody types in the page editor, on a new page, and on every screen that extends `EditPage` or `CreatePage`, is kept as their private draft. It is offered when they come back. Any other edit or create page gets the same with one line:
+
+```php
+use Capell\Admin\Filament\Concerns\KeepsTypedWork;
+
+final class EditSection extends EditRecord
+{
+    use KeepsTypedWork;
+}
+```
+
+- A few seconds after the last change, and when the tab is hidden or closed, the form is kept for this person alone. The record, its versions and what visitors see do not change.
+- Saving the screen clears it. An action that stores the form in another way calls `$this->forgetTypedWork()` afterwards.
+- Only somebody who may still edit the record can read or continue it. Passwords, and fields whose name ends in `password`, `secret`, `token` or `api_key`, are never kept.
+- A form above 2 MB is not kept, and the screen says so. Work nobody came back for is cleared after 90 days.
+
 ## Dashboard Widgets
 
 Use dashboard slots rather than hardcoded admin registration:

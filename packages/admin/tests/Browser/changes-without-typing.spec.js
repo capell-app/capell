@@ -98,8 +98,8 @@ async function newPage(page) {
     await page.waitForURL(/\/admin\/pages\/\d+\/edit/)
     await ready(page)
 
-    const offer = page.getByText('You have unsaved changes from')
-    const browserOffer = page.getByText('Unsaved changes from this browser')
+    const offer = page.getByText('You have unsaved work from')
+    const browserOffer = page.getByText('You have unsaved work in this browser')
     const reopenWithoutOffer = async () => {
         asked.questions = 0
         await page.reload()

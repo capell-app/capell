@@ -31,10 +31,10 @@ it('shows and controls only the current editor recovery draft', function (): voi
 
     Livewire::test(PageScratchDraftPanel::class, ['pageId' => $page->getKey()])
         ->assertSuccessful()
-        ->assertSee('You have unsaved changes from')
-        ->assertSee('Restore')
+        ->assertSee('You have unsaved work from')
+        ->assertSee('Continue')
         ->call('discard')
-        ->assertDontSee('Restore');
+        ->assertDontSee('Continue');
 
     expect(EditorScratchDraft::query()->count())->toBe(0);
 });
@@ -44,7 +44,7 @@ it('shows no recovery card when there is nothing to restore', function (): void 
 
     Livewire::test(PageScratchDraftPanel::class, ['pageId' => $page->getKey()])
         ->assertSuccessful()
-        ->assertDontSee('You have unsaved changes from');
+        ->assertDontSee('You have unsaved work from');
 });
 
 it('says nothing about keeping words while somebody types', function (): void {
