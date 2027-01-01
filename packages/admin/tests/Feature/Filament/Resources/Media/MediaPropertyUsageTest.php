@@ -125,6 +125,6 @@ it('lists trashed pages whose properties still use a media item so the count and
 
     $items = collect(BuildMediaUsageItemsAction::run($media))->where('label', __('capell-admin::media.used_in_property'));
 
-    expect($items->pluck('title')->all())->toBe(['Retired catalogue'])
+    expect($items->pluck('title')->all())->toBe(['Retired catalogue (in the trash)'])
         ->and(CountOmittedMediaUsageAction::run($media))->toBe(0);
 });

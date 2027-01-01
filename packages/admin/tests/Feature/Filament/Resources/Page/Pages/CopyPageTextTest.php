@@ -25,8 +25,10 @@ use Capell\Tests\Support\FilamentNotificationSnapshots;
 use Filament\Actions\Action;
 use Filament\Actions\Testing\TestAction;
 use Filament\Forms\Components\RichEditor;
+use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Group;
+use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -232,4 +234,67 @@ it('stores what every text editor of the page form would save, also one the copy
         expect(array_intersect_key((array) $translation->meta, $texts))->toEqual($texts)
             ->and($translation->meta['some_package_setting'] ?? null)->toBe('kept');
     }
+})->with(['edit screen' => true, 'list' => false]);
+
+/** An SEO package shows the description a second time on the edit screen only, under the same state path. */
+function extenderWithHiddenTwinOfTheDescription(): PageSchemaExtender
+{
+    return new class implements PageSchemaExtender
+    {
+        public function extendRelationManagers(Model $record, array $relationManagers): array
+        {
+            return $relationManagers;
+        }
+
+        public function extendTabs(Schema $schema, array $tabs): array
+        {
+            return $tabs;
+        }
+
+        public function extendTranslationComponentsForHook(Schema $schema, PageTranslationSchemaHookEnum $hook): array
+        {
+            return $hook !== PageTranslationSchemaHookEnum::BeforeSearchMeta ? [] : [
+                Section::make()
+                    ->schema([Textarea::make('description')])
+                    ->statePath('meta')
+                    ->visibleOn(['edit', 'editOption']),
+            ];
+        }
+
+        public function extendSidebarComponents(Schema $schema): array
+        {
+            return [];
+        }
+    };
+}
+
+it('keeps the description when a package holds a hidden twin of its field', function (bool $header): void {
+    app()->bind('test.hidden-twin', extenderWithHiddenTwinOfTheDescription(...));
+    app()->tag(['test.hidden-twin'], PageSchemaExtender::TAG);
+
+    $copy = copyFrom(pageToCopy(['english' => COPIED_ENGLISH, 'german' => COPIED_GERMAN]), $header);
+
+    expect($copy->translations->map(fn (Translation $translation): mixed => $translation->meta['description'] ?? null)->all())
+        ->toBe(['About fish', 'About fish']);
+})->with(['edit screen' => true, 'list' => false]);
+
+it('leaves the description empty when the person empties it beside a hidden twin', function (bool $header): void {
+    app()->bind('test.hidden-twin', extenderWithHiddenTwinOfTheDescription(...));
+    app()->tag(['test.hidden-twin'], PageSchemaExtender::TAG);
+
+    $page = pageToCopy(['english' => COPIED_ENGLISH]);
+    $component = $header
+        ? Livewire::test(EditPage::class, ['record' => $page->id])
+        : Livewire::test(ListPages::class);
+    $action = $header ? HeaderReplicatePageAction::class : TestAction::make(RowReplicatePageAction::class)->table($page);
+    $component->mountAction($action);
+    $key = array_key_first($component->get('mountedActions.0.data.translations'));
+
+    $component->set('mountedActions.0.data.translations.' . $key . '.meta.description', '')
+        ->callMountedAction()
+        ->assertHasNoActionErrors();
+
+    $copy = Page::query()->whereKeyNot($page->id)->sole();
+
+    expect($copy->translations->sole()->meta['description'] ?? null)->toBeEmpty();
 })->with(['edit screen' => true, 'list' => false]);
