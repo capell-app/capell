@@ -25,6 +25,7 @@ use Capell\Core\Support\Media\MediaLinkedInText;
 use Capell\Core\Support\Media\MediaUse;
 use Capell\Core\Support\Permissions\PermissionTeamContext;
 use Capell\Core\Support\Permissions\SiteAccess;
+use Closure;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
@@ -39,6 +40,36 @@ use Illuminate\Database\Eloquent\Relations\Relation;
  */
 final class MediaReviewGuard
 {
+    /** @var list<string> the records {@see self::forNewRecord()} is adding pictures to at this moment */
+    private static array $newRecords = [];
+
+    /**
+     * Adds pictures, and their words, to a record that was made in this request, such as the layout of a copied page.
+     * No visitor sees the record yet, so a person who may not publish can add them too. Only this record is let
+     * through: any other stays held back meanwhile, and so does a record that was stored before. Do not pass a record
+     * that is already in use.
+     *
+     * @template TResult
+     *
+     * @param  Closure(): TResult  $addPictures
+     * @return TResult
+     */
+    public static function forNewRecord(Model $record, Closure $addPictures): mixed
+    {
+        if (! $record->wasRecentlyCreated) {
+            return $addPictures();
+        }
+
+        $before = self::$newRecords;
+        self::$newRecords[] = self::identify($record);
+
+        try {
+            return $addPictures();
+        } finally {
+            self::$newRecords = $before;
+        }
+    }
+
     public static function requiresReview(?Authenticatable $actor, Media $media): bool
     {
         return self::recordNeedingReview($actor, $media) instanceof Model;
@@ -75,7 +106,7 @@ final class MediaReviewGuard
 
         foreach ($holders as $holder) {
             foreach (self::shownRecords($holder) as $record) {
-                $key = $record::class . ':' . $record->getKey();
+                $key = self::identify($record);
 
                 if (isset($asked[$key])) {
                     continue;
@@ -178,9 +209,9 @@ final class MediaReviewGuard
      */
     private static function shownRecords(Model $holder, array $seen = []): iterable
     {
-        $key = $holder::class . ':' . $holder->getKey();
+        $key = self::identify($holder);
 
-        if (isset($seen[$key])) {
+        if (isset($seen[$key]) || in_array($key, self::$newRecords, true)) {
             return;
         }
 
@@ -247,6 +278,11 @@ final class MediaReviewGuard
             || $record instanceof Theme
             || $record instanceof Blueprint
             || $record instanceof Term;
+    }
+
+    private static function identify(Model $record): string
+    {
+        return $record::class . ':' . $record->getKey();
     }
 
     private static function isLive(Publishable $record): bool
