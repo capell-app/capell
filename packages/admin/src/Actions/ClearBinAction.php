@@ -52,22 +52,22 @@ final class ClearBinAction
             return $outcome;
         }
 
-        $since = BinClock::since();
+        BinClock::follow(Bin::models());
+
         $before = CarbonImmutable::instance(Date::now())->subDays($days);
-
-        if (! $since instanceof CarbonImmutable) {
-            BinClock::start();
-
-            return $outcome;
-        }
-
-        if ($since->greaterThan($before)) {
-            return $outcome;
-        }
-
         $end = Date::now()->addMinutes(self::MINUTES);
 
         foreach (Bin::models() as $class) {
+            $since = BinClock::since($class);
+            // Each kind has its own time: a package can arrive long after the site began to clear its pages.
+            if (! $since instanceof CarbonImmutable) {
+                continue;
+            }
+
+            if ($since->greaterThan($before)) {
+                continue;
+            }
+
             $model = new $class;
 
             // The newest first: what stands beneath a record was mostly made after it, and has to go before it.
@@ -112,14 +112,23 @@ final class ClearBinAction
                 $name = $record->getAttribute('name');
 
                 // One line of our own instead of the one the record writes about itself.
-                activity()->withoutLogs(static function () use ($record): void {
-                    $record->forceDelete();
+                $isGone = activity()->withoutLogs(static function () use ($record): bool {
+                    if ($record->forceDelete() !== true) {
+                        return false;
+                    }
 
                     // A page tells this by itself. Menus take an article out once they hear it is gone.
                     if ($record instanceof Pageable && ! $record instanceof Page) {
                         PageDeletedAction::run($record);
                     }
+
+                    return true;
                 });
+
+                // Something refused it, so it is still in the bin.
+                if ($isGone !== true) {
+                    return false;
+                }
 
                 activity()
                     ->tap(static function (Activity $activity) use ($record): void {

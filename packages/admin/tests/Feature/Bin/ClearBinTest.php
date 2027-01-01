@@ -3,17 +3,22 @@
 declare(strict_types=1);
 
 use Capell\Admin\Actions\ClearBinAction;
+use Capell\Admin\Filament\Resources\Pages\Pages\ListPages;
 use Capell\Admin\Support\Bin\Bin;
 use Capell\Admin\Support\Bin\BinClock;
 use Capell\Core\Models\AssetAttachment;
+use Capell\Core\Models\Layout;
 use Capell\Core\Models\Media;
 use Capell\Core\Models\Page;
 use Capell\Core\Support\Activity\ActivityLogCompat;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Support\Env;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Facades\Schema;
+use Livewire\Livewire;
 
 uses(CreatesAdminUser::class)->group('page');
 
@@ -81,7 +86,7 @@ it('never clears with 0 days, and starts the full time again when it is switched
     config()->set('capell-admin.bin.days', 0);
 
     ClearBinAction::run();
-    expect(isInTheBin($old))->toBeTrue()->and(BinClock::since())->toBeNull();
+    expect(isInTheBin($old))->toBeTrue()->and(BinClock::since(Page::class))->toBeNull();
 
     config()->set('capell-admin.bin.days', 30);
     ClearBinAction::run();
@@ -94,6 +99,44 @@ it('reads a broken number of days as thirty', function (mixed $days): void {
 
     expect(Bin::days())->toBe(30);
 })->with([-1, 'soon', null]);
+
+it('gives what a package brings later its own thirty days, however long the site has cleared its pages', function (): void {
+    clearsSinceLongAgo();
+    $page = pageDeletedAt('2025-06-01 12:00:00');
+    $layout = Layout::factory()->createOne();
+    $layout->delete();
+    Layout::onlyTrashed()->whereKey($layout->getKey())->toBase()->update(['deleted_at' => '2025-06-01 12:00:00']);
+    Bin::keeps(Layout::class);
+
+    ClearBinAction::run();
+
+    expect(isInTheBin($page))->toBeFalse()
+        ->and(Layout::onlyTrashed()->whereKey($layout->getKey())->exists())->toBeTrue()
+        ->and(Bin::daysLeft($layout->refresh()))->toBe(30);
+});
+
+it('never reads words in the environment as fewer days', function (string $written, int $days): void {
+    Env::getRepository()->set('CAPELL_BIN_DAYS', $written);
+
+    try {
+        $config = require dirname(__DIR__, 3) . '/config/capell-admin.php';
+    } finally {
+        Env::getRepository()->clear('CAPELL_BIN_DAYS');
+    }
+
+    config()->set('capell-admin.bin.days', $config['bin']['days']);
+
+    expect(Bin::days())->toBe($days);
+})->with([['1 month', 30], ['soon', 30], ['-5', 30], ['1.5', 30], ['0.5', 30], ['1e1', 30], ['true', 30], ['0', 0], ['', 0], ['false', 0], ['45', 45]]);
+
+it('does not say a page is cleared when something refused it', function (): void {
+    clearsSinceLongAgo();
+    $page = pageDeletedAt('2026-02-01 12:00:00');
+    Page::forceDeleting(static fn (): bool => false);
+
+    expect(ClearBinAction::run())->toBe(['cleared' => 0, 'kept' => 1, 'failed' => 0])
+        ->and(isInTheBin($page))->toBeTrue();
+});
 
 it('keeps a page while something stands beneath it, and while its picture is shown elsewhere', function (): void {
     clearsSinceLongAgo();
@@ -137,4 +180,22 @@ it('runs once a night, on one server', function (): void {
         ->and($event->onOneServer)->toBeTrue();
 
     expect(Artisan::call('capell:clear-bin'))->toBe(0);
+});
+
+it('finds the pages to clear through an index that begins with the day they were deleted', function (): void {
+    $first = array_map(static fn (array $index): string => $index['columns'][0] ?? '', Schema::getIndexes((new Page)->getTable()));
+
+    expect($first)->toContain('deleted_at');
+});
+
+it('says of a page that is past its days that something still uses it, and not that hours are left', function (): void {
+    test()->actingAsAdmin();
+    clearsSinceLongAgo();
+    $parent = pageDeletedAt('2026-02-01 12:00:00');
+    Page::query()->whereKey(Page::factory()->createOne()->getKey())->toBase()->update(['parent_id' => $parent->getKey()]);
+
+    Livewire::test(ListPages::class)->filterTable('trashed', false)
+        ->assertCanSeeTableRecords([$parent])
+        ->assertSee('once nothing uses it')
+        ->assertDontSee('Less than a day');
 });

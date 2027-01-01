@@ -11,6 +11,7 @@ use Capell\Admin\Support\Bin\RestoredAddressWords;
 use Capell\Admin\Support\Media\RestoredPhotosMessage;
 use Capell\Admin\Support\Pages\DeletedPageTypes;
 use Capell\Core\Actions\CollectPageRestoreCascadeIdsAction;
+use Capell\Core\Enums\PublishVisibilityStateEnum;
 use Capell\Core\Exceptions\PageRestoreSlugConflictException;
 use Capell\Core\Models\Page;
 use Capell\Core\Support\Url\FreeAddressesForRestore;
@@ -54,7 +55,13 @@ final class RestorePageAction extends RestoreAction
             $leavesPagesBehind ? (string) __('capell-admin::message.page_restore_historical_notice') : null,
             DeletedPageTypes::of($record, $ids)->beforeRestore(),
             RestoredAddressWords::before(FreeAddressesForRestore::plan($record, $ids)),
+            self::isSeenAtOnce($record) ? (string) __('capell-admin::bin.seen_at_once') : null,
         ])) ?: $question;
+    }
+
+    private static function isSeenAtOnce(Page $record): bool
+    {
+        return PublishVisibilityStateEnum::fromDates($record->visible_from, $record->visible_until, trashed: false) === PublishVisibilityStateEnum::published;
     }
 
     private function restorePage(Page $record): bool
@@ -79,7 +86,9 @@ final class RestorePageAction extends RestoreAction
 
         if ($result->restored && $result->notice !== null) {
             $this->successNotification(RestoredPhotosMessage::addTo(Notification::make()
-                ->title(__('capell-admin::message.record_restored'))
+                ->title($result->newAddress === null
+                    ? trans_choice('capell-admin::bin.undone', 1)
+                    : (string) __('capell-admin::bin.back_at', ['address' => $result->newAddress]))
                 ->body($result->notice)->warning()));
         }
 

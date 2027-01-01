@@ -163,6 +163,25 @@ it('shows neither the page of another site in the bin nor lets anybody undo it',
     pagesInTheBin()->assertCanNotSeeTableRecords([$foreign]);
 });
 
+it('does not offer an address that another page in the bin has', function (): void {
+    Date::setTestNow('2026-05-01 12:00:00');
+    $site = Site::factory()->createOne();
+    $language = Language::factory()->english()->createOne();
+    $about = pageAt($site, $language, 'about');
+    $second = pageAt($site, $language, 'about-2');
+    $about->delete();
+    $second->delete();
+    pageAt($site, $language, 'about');
+
+    pagesInTheBin()
+        ->mountAction(TestAction::make('restore')->table($about))
+        ->assertMountedActionModalSee('/about-3')
+        ->callMountedAction();
+
+    expect($about->refresh()->trashed())->toBeFalse()
+        ->and($about->pageUrls()->pluck('url')->all())->toBe(['/about-3']);
+});
+
 it('offers another address when a page has taken the old one, and overwrites nothing', function (): void {
     $site = Site::factory()->createOne();
     $language = Language::factory()->english()->createOne();
@@ -178,7 +197,8 @@ it('offers another address when a page has taken the old one, and overwrites not
         ->callMountedAction();
     $message = FilamentNotificationSnapshots::pull()->firstOrFail();
 
-    expect((string) $message->getBody())->toContain('/about-3')
+    expect((string) $message->getTitle())->toContain('/about-3')
+        ->and((string) $message->getBody())->toContain('/about-3')
         ->and($about->refresh()->trashed())->toBeFalse()
         ->and($team->refresh()->trashed())->toBeFalse()
         ->and($about->refresh()->pageUrls()->pluck('url')->all())->toBe(['/about-3'])
@@ -186,4 +206,23 @@ it('offers another address when a page has taken the old one, and overwrites not
         ->and($about->refresh()->translations()->firstOrFail()->slug)->toBe('about-3')
         ->and($newAbout->refresh()->pageUrls()->pluck('url')->all())->toBe(['/about'])
         ->and($second->refresh()->pageUrls()->pluck('url')->all())->toBe(['/about-2']);
+});
+
+it('says before it brings back a page that visitors see it at once, and only then', function (?string $from, ?string $until, bool $isSeen): void {
+    Date::setTestNow('2026-05-01 12:00:00');
+    $page = Page::factory()->createOne(['visible_from' => $from, 'visible_until' => $until]);
+    $page->delete();
+
+    $bin = pagesInTheBin()->mountAction(TestAction::make('restore')->table($page));
+
+    $isSeen ? $bin->assertMountedActionModalSee('Visitors') : $bin->assertMountedActionModalDontSee('Visitors');
+})->with([
+    'live' => ['2026-01-01 12:00:00', null, true],
+    'planned' => ['2026-06-01 12:00:00', null, false],
+    'over' => ['2026-01-01 12:00:00', '2026-04-01 12:00:00', false],
+]);
+
+it('shows the bin as cards on a phone, so its buttons are in reach, and the list as it was', function (): void {
+    expect(pagesInTheBin()->instance()->getTable()->isStackedOnMobile())->toBeTrue()
+        ->and(Livewire::test(ListPages::class)->instance()->getTable()->isStackedOnMobile())->toBeFalse();
 });

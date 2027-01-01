@@ -49,7 +49,11 @@ class DateColumn extends TextColumn
         $left = Bin::daysLeft($record);
         $lines = array_filter([
             is_string($name) && $name !== '' ? (string) __('capell-admin::bin.deleted_by', ['name' => $name]) : null,
-            $left === null ? null : trans_choice('capell-admin::bin.days_left', $left, ['count' => $left]),
+            match (true) {
+                $left === null => null,
+                $left < 0 => (string) __('capell-admin::bin.stays_while_used'),
+                default => trans_choice('capell-admin::bin.days_left', $left, ['count' => $left]),
+            },
         ]);
 
         return $lines === [] ? null : new HtmlString(implode('<br>', array_map(e(...), $lines)));

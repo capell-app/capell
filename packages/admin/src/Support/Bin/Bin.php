@@ -62,24 +62,31 @@ final class Bin
     {
         $days = config('capell-admin.bin.days', self::DAYS);
 
-        // Anything that is not a number of days must never shorten the time.
-        return is_numeric($days) && (int) $days >= 0 ? (int) $days : self::DAYS;
+        // "false", or nothing behind the name, switches the clearing off.
+        if ($days === false || $days === '') {
+            return 0;
+        }
+
+        // Anything else that is not a number of days must never shorten the time: "1 month" is not 1 day.
+        return (is_int($days) || is_string($days)) && ctype_digit((string) $days) ? (int) $days : self::DAYS;
     }
 
-    /** Null while nothing is ever cleared away. */
+    /** Null while nothing is ever cleared away, and below zero when it stayed longer because something uses it. */
     public static function daysLeft(Model $record): ?int
     {
         $deletedAt = CarbonImmutable::make($record->getAttribute('deleted_at'));
 
-        if (self::days() === 0 || ! $deletedAt instanceof CarbonImmutable || ! self::isKept($record)) {
+        $kind = array_find(self::models(), static fn (string $model): bool => $record instanceof $model);
+
+        if (self::days() === 0 || ! $deletedAt instanceof CarbonImmutable || $kind === null) {
             return null;
         }
 
         // What was in the bin before this site began to clear it has the full time from then.
-        $since = RequestReadMemo::remember(__METHOD__, static fn (): string => (string) BinClock::since()?->toIso8601String());
+        $since = RequestReadMemo::remember(__METHOD__ . $kind, static fn (): string => (string) BinClock::since($kind)?->toIso8601String());
         $since = $since === '' ? CarbonImmutable::instance(Date::now()) : CarbonImmutable::parse($since);
 
-        return max(0, (int) ceil(Date::now()->diffInDays($deletedAt->max($since)->addDays(self::days()))));
+        return max(-1, (int) ceil(Date::now()->diffInDays($deletedAt->max($since)->addDays(self::days()))));
     }
 
     public static function keptFor(): string
@@ -115,6 +122,8 @@ final class Bin
     public static function on(Table $table): Table
     {
         return $table
+            // On a phone the buttons would be off the screen, and nothing tells that they are there.
+            ->stackedOnMobile(static fn (HasTable $livewire): bool => self::isOpen($livewire))
             ->heading(static fn (HasTable $livewire): ?string => self::isOpen($livewire) ? (string) __('capell-admin::bin.name') : null)
             ->description(static fn (HasTable $livewire): ?string => self::isOpen($livewire) ? self::explanation() : null)
             ->modifyQueryUsing(static fn (Builder $query, HasTable $livewire): Builder => self::isOpen($livewire) && $query->getModel() instanceof Userstampable

@@ -200,9 +200,9 @@ return [
         'colors' => 'heroicon-o-swatch',
     ],
     // How many days deleted pages, articles, saved sections and menus stay in the bin. 0 keeps them until somebody
-    // deletes them for good.
+    // deletes them for good. Not turned into a number here: "1 month" would become 1 day.
     'bin' => [
-        'days' => (int) env('CAPELL_BIN_DAYS', 30),
+        'days' => env('CAPELL_BIN_DAYS', 30),
     ],
     'navigation_badge_counts' => false,
     // The media library opens as cards ('grid') or rows ('list') until a person picks a layout.

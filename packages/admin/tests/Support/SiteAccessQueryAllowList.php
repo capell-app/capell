@@ -58,6 +58,10 @@ final class SiteAccessQueryAllowList
                 'handle|' . Site::class . '::query()->whereKeyNot($site->getKey())->exists()',
                 'handle|' . Site::class . '::query()->whereKeyNot($site->getKey())->default()->exists()',
             ],
+            // Only a record of no site, which SiteAccess leaves out for everybody but a global person. Its policy is asked before anything changes, which the bin tests of menus and saved sections prove.
+            'packages/admin/src/Filament/Actions/RestoreRecordAction.php' => [
+                'sharedByAllSites|$record::query()->onlyTrashed()->whereNull(\'site_id\')->whereKey($record->getKey())->lockForUpdate()->first()',
+            ],
             // Only what this person deleted a moment ago. Bringing it back asks for the site and the right again, which PagesInTheBinTest proves.
             'packages/admin/src/Support/Bin/UndoTicket.php' => [
                 'recordsOf|(new $class())->newQueryWithoutScopes()->whereKey($key)->first()',

@@ -64,7 +64,7 @@ final class RestorePageCascadeAction
                     throw PageRestoreCancelledException::membersNotRestorable();
                 }
 
-                return new PageRestoreResultData(true, implode(' ', array_filter([$notice, e($deletedTypes->cameBack()), $addresses instanceof FreeAddressesForRestore ? e(RestoredAddressWords::after($addresses)) : null])) ?: null);
+                return new PageRestoreResultData(true, implode(' ', array_filter([$notice, e($deletedTypes->cameBack()), $addresses instanceof FreeAddressesForRestore ? e(RestoredAddressWords::after($addresses)) : null])) ?: null, newAddress: $addresses?->newAddressOf($locked));
             }), attempts: 3);
         } catch (PageRestoreCancelledException) {
             return new PageRestoreResultData(false);

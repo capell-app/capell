@@ -51,6 +51,19 @@ final class FreeAddressesForRestore
         return $this->moved !== [] || $this->lost !== [];
     }
 
+    /** The new address of one of these pages, or null when it keeps its own. */
+    public function newAddressOf(Page $page): ?string
+    {
+        $key = PageUrl::query()->withTrashed()
+            ->where('pageable_type', $page->getMorphClass())
+            ->where('pageable_id', $page->getKey())
+            ->whereKey(array_keys($this->addresses))
+            ->orderBy('id')
+            ->value('id');
+
+        return is_numeric($key) ? $this->addresses[(int) $key] : null;
+    }
+
     /** Stores the plan on the records in the bin. Call it in the transaction that brings them back. */
     public function apply(): void
     {
@@ -118,7 +131,7 @@ final class FreeAddressesForRestore
             [$word, $number] = [$parts[1], (int) $parts[2] + 1];
         }
 
-        while ($this->isTaken($url, $above . $word . '-' . $number, $coming)) {
+        while ($this->isTaken($url, $above . $word . '-' . $number, $coming) || $this->isKeptInTheBin($url, $above . $word . '-' . $number)) {
             $number++;
         }
 
@@ -138,6 +151,17 @@ final class FreeAddressesForRestore
                 $this->addresses[(int) $beneath->getKey()] = $above . $slug . substr($current, strlen($address));
             }
         }
+    }
+
+    /** One in the bin keeps its address for its own return, and the table refuses the same one deleted in the same second. */
+    private function isKeptInTheBin(PageUrl $url, string $address): bool
+    {
+        return PageUrl::onlyTrashed()
+            ->where('site_id', $url->site_id)
+            ->where('language_id', $url->language_id)
+            ->where('url', $address)
+            ->whereKeyNot($url->getKey())
+            ->exists();
     }
 
     /** @param  Collection<int, PageUrl>  $coming */
