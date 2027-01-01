@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Filament\Actions;
 
 use Capell\Admin\Filament\Actions\Concerns\CanReplicateRecord;
+use Capell\Admin\Filament\Actions\Concerns\NamesItselfCopy;
 use Capell\Admin\Filament\Contracts\HasPageResource;
 use Filament\Resources\Pages\CreateRecord;
 use Filament\Resources\Pages\EditRecord;
@@ -16,11 +17,14 @@ use Override;
 class ReplicateAction extends \Filament\Actions\ReplicateAction
 {
     use CanReplicateRecord;
+    use NamesItselfCopy;
 
     #[Override]
     protected function setUp(): void
     {
         parent::setUp();
+
+        $this->nameItselfCopy();
 
         $this->modalWidth(Width::Medium)
             ->groupedIcon('heroicon-o-square-2-stack')
