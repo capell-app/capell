@@ -8,6 +8,8 @@ the `Update Changelog` workflow.
 ## Unreleased
 
 - Continue old words after somebody else has saved, and **Save** asks first. This now holds on every edit page that keeps what is typed.
+- A page that visitors have not seen opens with its text boxes open, also when its layout is built from sections. Before, a new page could show only a closed line, **Page text** (**Seitentext**).
+- **Your work** on the Dashboard says **Waiting for review** (**Zur Prüfung**) for a draft you sent, instead of **Your draft**. The count above it says **drafts**, no longer **unfinished drafts**. For extensions: bind `DraftsSentForReview` to say which drafts wait.
 - **What you type is kept as your own draft, and you can see it.** A small line says “Kept for you at 10:42. Visitors do not see this yet.”, or says plainly that it was not kept, and then stays in sight while you scroll. When you come back, one question above the form offers **Continue** or **Discard**, and names a colleague who has saved the page since. If you continue, the first save that would replace their text asks once, by name. Words typed just before a tab closes are kept too. Nobody else can read the draft, and it goes when you save. This works for pages, articles and new pages. Work you did not come back to is cleared after 90 days; before, a new page’s was after 7 days and a page’s after five years. Passwords and tokens are never kept.
 - When your sign-in has ended, the page editor stays open with your text and says what to do. Before, it could jump to the sign-in screen and the last words were lost.
 - For extensions: any edit or create page keeps what is typed with one line, `use KeepsTypedWork;`.
