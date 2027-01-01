@@ -2,17 +2,11 @@
 
 declare(strict_types=1);
 
-use Capell\Admin\Filament\Components\Forms\Editor\ContentBuilder;
+use Capell\Admin\Tests\Fixtures\ContentBlockPictureForm;
 use Capell\Core\Models\Page;
-use Filament\Actions\Concerns\InteractsWithActions;
-use Filament\Actions\Contracts\HasActions;
 use Filament\Actions\Testing\TestAction;
-use Filament\Forms\Concerns\InteractsWithForms;
-use Filament\Forms\Contracts\HasForms;
-use Filament\Schemas\Schema;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
-use Livewire\Component;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 
@@ -21,43 +15,6 @@ beforeEach(function (): void {
     Storage::fake('public');
     config()->set('media-library.disk_name', 'public');
 });
-
-class ContentBlockPictureForm extends Component implements HasActions, HasForms
-{
-    use InteractsWithActions;
-    use InteractsWithForms;
-
-    public Page $record;
-
-    /** @var array<string, mixed> */
-    public array $data = [];
-
-    /** @var array<int, mixed> */
-    public array $stored = [];
-
-    /** @param array<int, mixed> $stored */
-    public function mount(Page $record, array $stored = []): void
-    {
-        $this->record = $record;
-        $this->stored = $stored;
-        $this->form->fill(['content' => $stored]);
-    }
-
-    public function form(Schema $schema): Schema
-    {
-        return $schema->statePath('data')->model($this->record)->components([ContentBuilder::make('content')]);
-    }
-
-    public function save(): void
-    {
-        $this->stored = $this->form->getState()['content'];
-    }
-
-    public function render(): string
-    {
-        return '<div>{{ $this->form }}<x-filament-actions::modals /></div>';
-    }
-}
 
 /** @return array<int, mixed> */
 function pictureBlocks(int $count): array
