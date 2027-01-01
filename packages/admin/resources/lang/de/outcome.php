@@ -63,7 +63,7 @@ return [
         'denied' => 'Dazu fehlt Ihnen das Recht. Fragen Sie einen Administrator.',
         'gone' => 'Der Eintrag ist nicht mehr da. Vielleicht hat ihn jemand anderes gelöscht. Laden Sie die Liste neu.',
         'in_use' => 'Der Eintrag wird noch an anderer Stelle verwendet. Entfernen Sie ihn zuerst dort und versuchen Sie es dann noch einmal.',
-        'busy' => 'Jemand anderes hat im selben Moment dasselbe geändert. Warten Sie einige Sekunden und versuchen Sie es dann noch einmal.',
+        'busy' => 'Im selben Moment wurde hier etwas anderes geändert. Warten Sie einige Sekunden und versuchen Sie es dann noch einmal.',
         'unexplained' => 'Eine Regel dieser Website oder einer Erweiterung hat das verhindert und keinen Grund genannt. Fragen Sie die Person, die Ihre Website betreut.',
     ],
 ];

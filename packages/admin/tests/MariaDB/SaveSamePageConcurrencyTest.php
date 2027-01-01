@@ -2,13 +2,18 @@
 
 declare(strict_types=1);
 
+use Capell\Admin\Filament\Actions\Table\ReplicatePageAction;
+use Capell\Admin\Filament\Resources\Pages\Actions\BulkMovePagesBulkAction;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
+use Capell\Admin\Filament\Resources\Pages\Pages\ListPages;
 use Capell\Admin\Tests\Support\KeptPageForms;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageDraft;
 use Capell\Core\Models\Translation;
+use Capell\Core\Support\PageTree\PageTreeLock;
 use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Filament\Actions\Testing\TestAction;
 use Filament\Notifications\NotificationMailbox;
 use Filament\Resources\Events\RecordSaved;
 use Illuminate\Database\DatabaseTransactionsManager;
@@ -345,3 +350,38 @@ it('says that the words are not kept while another process holds the page, and k
         ->and(PageDraft::of($this->page))->toBeNull()
         ->and(DB::transactionLevel())->toBe(0);
 });
+
+it('waits by itself while another process adds a page, does the change once and mentions nobody', function (string $change, array $stored): void {
+    $marks = $this->marks;
+    $page = $this->page;
+    $parent = $change === 'move' ? Page::factory()->createOne(['name' => 'Parent', 'site_id' => $page->site_id]) : null;
+    $screen = match ($change) {
+        'edit' => Livewire::test(EditPage::class, ['record' => $page->getKey()])->fillForm(['name' => 'Renamed']),
+        'move' => Livewire::test(ListPages::class)->selectTableRecords([$page])
+            ->mountAction(TestAction::make(BulkMovePagesBulkAction::class)->table()->bulk())->fillForm(['parent_id' => $parent?->getKey()]),
+        default => Livewire::test(ListPages::class)->mountAction(TestAction::make($change === 'copy' ? ReplicatePageAction::class : 'delete')->table($page)),
+    };
+    toldInThisWindow();
+
+    $other = inAnotherWindow(static function () use ($page, $marks): void {
+        PageTreeLock::run(DB::connection(), static function () use ($page, $marks): void {
+            Page::factory()->createOne(['name' => 'Added meanwhile', 'site_id' => $page->site_id, 'blueprint_id' => $page->blueprint_id, 'layout_id' => $page->layout_id]);
+            touch($marks . '-held');
+            time_nanosleep(1, 0);
+        });
+    });
+    expect(appears($marks . '-held'))->toBeTrue();
+
+    $change === 'edit' ? $screen->call('save') : $screen->callMountedAction();
+    pcntl_waitpid($other, $status);
+
+    expect(Page::query()->orderBy('name')->pluck('name')->all())->toBe($stored)
+        ->and(Page::query()->whereKey($page->getKey())->value('parent_id'))->toBe($parent?->getKey())
+        ->and(toldInThisWindow())->each->not->toBeIn([__('capell::message.page_tree_busy'), __('capell-admin::message.save_stopped'), __('capell-admin::message.save_may_be_incomplete')])
+        ->and(DB::transactionLevel())->toBe(0);
+})->with([
+    'edit' => ['edit', ['Added meanwhile', 'Renamed']],
+    'move' => ['move', ['Added meanwhile', 'Before', 'Parent']],
+    'delete' => ['delete', ['Added meanwhile']],
+    'copy' => ['copy', ['Added meanwhile', 'Before', 'Before (2)']],
+]);

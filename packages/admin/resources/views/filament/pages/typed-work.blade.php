@@ -19,6 +19,12 @@
         keep() {
             clearTimeout(this.timer)
             this.timer = null
+            // Signed out, nothing can be kept, and a late answer would end the new sign-in made in another tab.
+            if (document.querySelector('[data-capell-signed-out][data-state=out]:not([hidden])')) {
+                this.$dispatch('capell-work-not-kept')
+                this.soon()
+                return
+            }
             $wire.keepTypedWork().then(
                 () => {
                     this.isKept = this.timer === null
