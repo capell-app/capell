@@ -27,7 +27,7 @@
         "@capell-app/screenshot-tools": "file:../capell-screenshot-tools",
         "@playwright/test": "^1.66.1",
         "@tailwindcss/cli": "^4.3.5",
-        "eslint": "^8.56.0",
+        "eslint": "^10.17.0",
         "eslint-config-prettier": "^9.1.0",
         "playwright": "^1.60.0",
         "prettier": "^3.10.3",
