@@ -7,6 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- **Save** works after you change a page between blocks and HTML. Before, it could answer with an error until the screen was opened again.
 - An extension can put its panel on the dashboard from the start, for the people who may see it. A dashboard you have arranged stays as it is.
 - In **Set up your site**, **Skip for now** asks first when you have entered something, because skipping does not keep it. With nothing entered, it skips at once.
 - Each content block keeps its own picture. Before, the blocks of a page shared one. A picture stored earlier still shows in the blocks until you replace or remove it there.
