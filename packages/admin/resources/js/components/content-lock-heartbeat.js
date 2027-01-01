@@ -220,6 +220,11 @@ export default function capellContentLockHeartbeat(config) {
             this.heartbeat()
             this.startHeartbeat()
 
+            // An answer that leads to the sign-in screen says the same as a refused one.
+            window.addEventListener('capell-signed-out', () =>
+                this.handleSessionGone(),
+            )
+
             // Release only when the page really goes: beforeunload also fires
             // when the editor starts to close the tab and then chooses to stay.
             window.addEventListener('pagehide', () => {
