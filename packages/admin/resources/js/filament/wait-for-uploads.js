@@ -9,6 +9,8 @@ const SILENCE = 60000
 const ANSWER = 300000
 // A stored file that is on its way out of the form is looked for every 50 milliseconds, for half a minute at most.
 const LOOKS = 600
+// Without a request that takes it out, a box that refused a file keeps its stored one. Half a second shows that.
+const QUIET_LOOKS = 10
 // FilePond's numbers for a file that is being sent, and for one that waits for its turn.
 const ON_ITS_WAY = [3, 9]
 // What takes the file that an upload replaces out of the form.
@@ -184,6 +186,16 @@ export function waitForUploads(root = document) {
         true,
     )
 
+    // A photo that is made smaller first is on its way too. The one who does it says until when.
+    root.addEventListener(
+        'capell-photo-fitting',
+        ({ target: form, detail }) => {
+            begin(form)
+            detail.until.then(() => end(form))
+        },
+        true,
+    )
+
     root.addEventListener(
         'click',
         (event) => {
@@ -225,20 +237,34 @@ export function waitForUploads(root = document) {
             stored,
             // The request that takes the stored file out may still be under way, on a slow line for many seconds. The
             // buttons wait for its answer.
-            putBack(attempt = 0) {
+            putBack(attempt = 0, quiet = 0) {
                 // Another file was chosen meanwhile, and the stored one has to make room for it.
                 const isReplaced =
                     attempt > 0 &&
                     attempt < LOOKS &&
                     filesOnTheirWay(box).length > 0
 
+                const isTakenOut =
+                    !known.isRefused ||
+                    [...calls.values()].some(
+                        ({ fileKey }) => fileKey in (known.stored ?? {}),
+                    )
+
                 if (
                     known.stored &&
                     !isReplaced &&
                     holdsFile(box) &&
-                    attempt < LOOKS
+                    attempt < LOOKS &&
+                    quiet < QUIET_LOOKS
                 ) {
-                    setTimeout(() => known.putBack(attempt + 1), 50)
+                    setTimeout(
+                        () =>
+                            known.putBack(
+                                attempt + 1,
+                                isTakenOut ? 0 : quiet + 1,
+                            ),
+                        50,
+                    )
 
                     return
                 }
@@ -255,7 +281,8 @@ export function waitForUploads(root = document) {
             },
         }
         // A file that does not arrive and an upload that is stopped half-way both leave the form without the stored file.
-        const keep = (words) => {
+        const keep = (words, isRefused = false) => {
+            known.isRefused = isRefused
             begin(form)
             say(words, 'danger')
             known.putBack()
@@ -270,7 +297,12 @@ export function waitForUploads(root = document) {
             isPutBack = false
             givenUp.delete(file)
         })
-        box.pond.on('error', () => keep(button()?.getAttribute(FAILED)))
+        // A picture that is too large was refused with words of its own.
+        box.pond.on('error', (error) =>
+            error?.isSaid
+                ? keep(null, true)
+                : keep(button()?.getAttribute(FAILED)),
+        )
         // What was given up has been put back and mentioned already.
         box.pond.on(
             'processfileabort',
