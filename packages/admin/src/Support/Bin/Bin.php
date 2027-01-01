@@ -6,7 +6,9 @@ namespace Capell\Admin\Support\Bin;
 
 use Capell\Admin\Support\Notifications\DeletedRecordsMessage;
 use Capell\Core\Models\Contracts\Userstampable;
+use Capell\Core\Support\Permissions\RequestReadMemo;
 use Carbon\CarbonImmutable;
+use Closure;
 use Filament\Actions\Action;
 use Filament\Actions\RestoreAction;
 use Filament\Actions\RestoreBulkAction;
@@ -27,13 +29,27 @@ final class Bin
 {
     private const int DAYS = 30;
 
-    /** @var array<class-string<Model>, true> */
+    /** @var array<class-string<Model>, Closure(Model): bool> */
     private array $kept = [];
 
-    /** @param  class-string<Model>  $model */
-    public static function keeps(string $model): void
+    /**
+     * @param  class-string<Model>  $model
+     * @param  (Closure(Model): bool)|null  $isStillNeeded  whether one in the bin must not be cleared away yet, because something uses it
+     */
+    public static function keeps(string $model, ?Closure $isStillNeeded = null): void
     {
-        resolve(self::class)->kept[$model] = true;
+        resolve(self::class)->kept[$model] = $isStillNeeded ?? static fn (Model $record): bool => false;
+    }
+
+    /** @return list<class-string<Model>> */
+    public static function models(): array
+    {
+        return array_keys(resolve(self::class)->kept);
+    }
+
+    public static function isStillNeeded(Model $record): bool
+    {
+        return array_any(resolve(self::class)->kept, static fn (Closure $isStillNeeded, string $model): bool => $record instanceof $model && $isStillNeeded($record));
     }
 
     public static function isKept(Model $record): bool
@@ -59,7 +75,11 @@ final class Bin
             return null;
         }
 
-        return max(0, (int) ceil(Date::now()->diffInDays($deletedAt->addDays(self::days()))));
+        // What was in the bin before this site began to clear it has the full time from then.
+        $since = RequestReadMemo::remember(__METHOD__, static fn (): string => (string) BinClock::since()?->toIso8601String());
+        $since = $since === '' ? CarbonImmutable::instance(Date::now()) : CarbonImmutable::parse($since);
+
+        return max(0, (int) ceil(Date::now()->diffInDays($deletedAt->max($since)->addDays(self::days()))));
     }
 
     public static function keptFor(): string

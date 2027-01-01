@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Filament\Resources\Pages\Pages\ListPages;
+use Capell\Admin\Support\Bin\BinClock;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
@@ -124,6 +125,8 @@ it('undoes nothing for somebody else, after the right is gone, or a second time'
 });
 
 it('has one way to the bin, which says who deleted a page and how many days are left', function (): void {
+    Date::setTestNow('2026-01-01 12:00:00');
+    BinClock::start();
     Date::setTestNow('2026-05-01 12:00:00');
     $page = Page::factory()->withTranslations()->createOne();
     $page->delete();

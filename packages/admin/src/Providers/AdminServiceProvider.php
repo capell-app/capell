@@ -14,6 +14,7 @@ use Capell\Admin\Actions\SlowPages\SendSlowPagesEmailAction;
 use Capell\Admin\Actions\Users\ListAdminTranslationLocalesAction;
 use Capell\Admin\Console\Commands\CacheConfiguratorsCommand;
 use Capell\Admin\Console\Commands\CacheWidgetsCommand;
+use Capell\Admin\Console\Commands\ClearBinCommand;
 use Capell\Admin\Console\Commands\ClearCacheCommand;
 use Capell\Admin\Console\Commands\ClearConfiguratorsCacheCommand;
 use Capell\Admin\Console\Commands\ClearWidgetsCacheCommand;
@@ -543,6 +544,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
                 ClearConfiguratorsCacheCommand::class,
                 InstallCommand::class,
                 PublishResourcesCommand::class,
+                ClearBinCommand::class,
                 PruneAdminUploadGrantsCommand::class,
                 PublishDuePageDraftsCommand::class,
                 RefreshReportFindingsCommand::class,
@@ -2227,6 +2229,11 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
             })
                 ->name('capell:slow-pages-email')
                 ->weeklyOn(1, '08:00')
+                ->onOneServer();
+
+            $schedule->command('capell:clear-bin')
+                ->dailyAt('03:15')
+                ->withoutOverlapping()
                 ->onOneServer();
 
             $schedule->command('capell:purge-soft-deleted-media')

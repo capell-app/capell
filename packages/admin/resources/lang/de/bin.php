@@ -13,7 +13,7 @@ return [
     'kept' => 'Im Papierkorb.',
     'kept_for' => '{1}1 Tag lang im Papierkorb.|[2,*]:count Tage lang im Papierkorb.',
     'explanation' => 'Holen Sie zurück, was Sie brauchen. Es bleibt hier, bis es jemand endgültig löscht.',
-    'explanation_days' => '{1}Holen Sie zurück, was Sie brauchen. Es bleibt mindestens 1 Tag hier.|[2,*]Holen Sie zurück, was Sie brauchen. Es bleibt mindestens :count Tage hier.',
+    'explanation_days' => '{1}Holen Sie zurück, was Sie brauchen. Nach 1 Tag wird es endgültig gelöscht.|[2,*]Holen Sie zurück, was Sie brauchen. Nach :count Tagen wird es endgültig gelöscht.',
     'deleted_by' => 'Gelöscht von :name',
     'days_left' => '{0}Weniger als ein Tag übrig|{1}Noch 1 Tag|[2,*]Noch :count Tage',
     'undone' => '{1}Zurückgeholt|[2,*]:count zurückgeholt',
@@ -23,4 +23,5 @@ return [
     'address_offer' => 'Eine andere Seite verwendet die Adresse :old jetzt und behält sie. Diese Seite kommt unter :new zurück.',
     'address_changed' => 'Eine andere Seite verwendet die Adresse :old jetzt, deshalb ist diese Seite wieder da unter :new.',
     'old_address_lost' => 'Die frühere Adresse :address gehört jetzt einer anderen Seite und führt nicht mehr hierher.',
+    'cleared' => '{1}Nach 1 Tag aus dem Papierkorb entfernt: „:name“|[2,*]Nach :count Tagen aus dem Papierkorb entfernt: „:name“',
 ];
