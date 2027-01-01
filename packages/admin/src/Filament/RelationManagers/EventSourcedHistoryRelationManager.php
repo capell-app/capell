@@ -95,12 +95,15 @@ final class EventSourcedHistoryRelationManager extends RelationManager
 
         return $table
             ->recordTitleAttribute('summary')
+            // On a phone each version is a block of its own: what, who, when and its buttons, with nothing off to the side.
+            ->stackedOnMobile()
+            ->extraAttributes(['class' => 'capell-versions-table'], merge: true)
             // Eager-load the actor so the "Changed by" column does not N+1.
             ->modifyQueryUsing(fn (Builder $query): Builder => $query->with('actor')
                 ->addSelect(['is_not_restorable' => RecordSaves::notRestorable()])
                 ->whereNotIn('version', $this->unlistedVersions()))
             ->columns([
-                // Phones keep the summary, when and the live marker; the rest pushed those off the right edge.
+                // Phones leave out the number and the kind, which the summary says as well.
                 TextColumn::make('version')
                     ->label(__('capell-admin::event-sourcing.version'))
                     ->visibleFrom('md')
@@ -114,7 +117,6 @@ final class EventSourcedHistoryRelationManager extends RelationManager
                     ->wrap(),
                 TextColumn::make('actor.name')
                     ->label(__('capell-admin::event-sourcing.changed_by'))
-                    ->visibleFrom('sm')
                     // Null actor = console / unauthenticated save.
                     ->default(fn (PageRevision $record): string => $this->unattributedActorFor($record->versionSource()))
                     ->tooltip(fn (PageRevision $record): ?string => $record->actor === null

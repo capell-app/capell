@@ -101,6 +101,7 @@ use Capell\Admin\Support\Publishing\ScheduleTime;
 use Capell\Admin\Support\Publishing\SetupAdviceWarning;
 use Capell\Admin\Support\Schemas\AdminSchemaExtensionPipeline;
 use Capell\Admin\Support\TypedWork\SecretFields;
+use Capell\Core\Actions\ContentLocks\ReleaseContentLockAction;
 use Capell\Core\Actions\EditorScratchDrafts\SaveEditorScratchDraftAction;
 use Capell\Core\Actions\GetEditPageResourceUrlAction;
 use Capell\Core\Actions\GetResourceFromBlueprintAction;
@@ -1188,6 +1189,15 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     }
 
     /**
+     * Asked when somebody types on after they sent the page for review: it may have been published or changed since. The
+     * notice above the form then says so at once, and not only when they save.
+     */
+    public function lookForNewerSave(): void
+    {
+        $this->newerSaveBy = $this->otherEditorSinceOpen();
+    }
+
+    /**
      * The Publish panel beside the form changed the record in this same tab, so the form goes on from there.
      * A save made elsewhere before or after that is still newer than the form.
      */
@@ -1724,6 +1734,8 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             $actions[] = $this->place($this->prepareContributedAction($action), $this->contributedActionSlot($action, $contributed->all()));
         }
 
+        $actions[] = $this->place($this->visualEditorAction(), self::SLOT_MENU_PAGE);
+
         $hierarchy = $this->hasPageHierarchy();
 
         // Add sub-page is in the list of the page's children, whose button opens this action. A page
@@ -1950,6 +1962,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
 
                 if ($sender instanceof Authenticatable && $this->saveDraft(notify: false)) {
                     resolve(PageApprovals::class)->sendForReview($this->record, $sender);
+                    $this->letGoOfPage($sender);
                 }
             });
     }
@@ -2055,6 +2068,18 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
                 },
                 (string) __('capell-admin::message.unpublished_notification'),
             ));
+    }
+
+    /** The way into the editor of its own that a package offers for this page, for who may open it there. */
+    protected function visualEditorAction(): Action
+    {
+        $address = fn (): ?string => $this->record instanceof Page ? resolve(ResolvePageEditorProviderAction::class)->editorUrl($this->record) : null;
+
+        return Action::make('visualEditor')
+            ->label(__('capell-admin::button.visual_editor'))
+            ->icon('heroicon-o-window')
+            ->url($address)
+            ->visible(fn (): bool => $address() !== null);
     }
 
     /**
@@ -3693,6 +3718,13 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
                     'contentLockTakeoverLabel' => (string) __('capell-admin::button.take_over_content_lock'),
                 ],
             ]);
+    }
+
+    /** Whoever looks at it next can publish it while this tab is still open. Typing here again takes the page back. */
+    private function letGoOfPage(Authenticatable $sender): void
+    {
+        ReleaseContentLockAction::run($this->record, $sender);
+        $this->dispatch('content-lock-let-go', pageId: (int) $this->record->getKey());
     }
 
     private function takeOverContentLockAction(): Action
