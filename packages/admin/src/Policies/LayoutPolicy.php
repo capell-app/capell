@@ -7,6 +7,7 @@ namespace Capell\Admin\Policies;
 use Capell\Admin\Policies\Concerns\ResolvesShieldPermission;
 use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Models\Layout;
+use Capell\Core\Support\Permissions\SharedLayoutUse;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Illuminate\Foundation\Auth\User;
 use Spatie\Permission\Exceptions\PermissionDoesNotExist;
@@ -17,6 +18,9 @@ use Spatie\Permission\Exceptions\PermissionDoesNotExist;
  * Layouts are site-scoped: a user may only interact with layouts that belong
  * to a site on which they hold a role. The active team ID set by
  * SetSitePermissionScope ensures checkPermissionTo() checks are already scoped.
+ *
+ * A layout without a site is open to everybody to see and to use, and its content to edit. Changing, deleting or restoring
+ * it takes the same right on every site whose pages use it.
  *
  * Permission names are built via Shield so they match the host app's
  * `config/filament-shield.php` (case + separator).
@@ -54,21 +58,19 @@ class LayoutPolicy
     public function update(User $user, Layout $layout): bool
     {
         return resolve(UserAccess::class)->hasPermission($user, self::permission('update', $this->subject()))
-            && $this->canUseLayoutSite($user, $layout);
+            && $this->canChangeLayout($user, $layout, 'update');
     }
 
     public function editContent(User $user, Layout $layout): bool
     {
-        if ($this->hasPermission($user, self::permission('edit_content', $this->subject())) && $this->canUseLayoutSite($user, $layout)) {
-            return true;
-        }
-
-        return $this->update($user, $layout);
+        return ($this->hasPermission($user, self::permission('edit_content', $this->subject()))
+            || $this->hasPermission($user, self::permission('update', $this->subject())))
+            && $this->canUseLayoutSite($user, $layout);
     }
 
     public function editLayout(User $user, Layout $layout): bool
     {
-        if ($this->hasPermission($user, self::permission('edit_layout', $this->subject())) && $this->canUseLayoutSite($user, $layout)) {
+        if ($this->hasPermission($user, self::permission('edit_layout', $this->subject())) && $this->canChangeLayout($user, $layout, 'edit_layout')) {
             return true;
         }
 
@@ -78,7 +80,7 @@ class LayoutPolicy
     public function delete(User $user, Layout $layout): bool
     {
         return resolve(UserAccess::class)->hasPermission($user, self::permission('delete', $this->subject()))
-            && $this->canUseLayoutSite($user, $layout);
+            && $this->canChangeLayout($user, $layout, 'delete');
     }
 
     public function deleteAny(User $user): bool
@@ -89,7 +91,7 @@ class LayoutPolicy
     public function restore(User $user, Layout $layout): bool
     {
         return resolve(UserAccess::class)->hasPermission($user, self::permission('restore', $this->subject()))
-            && $this->canUseLayoutSite($user, $layout);
+            && $this->canChangeLayout($user, $layout, 'restore');
     }
 
     public function restoreAny(User $user): bool
@@ -100,7 +102,7 @@ class LayoutPolicy
     public function forceDelete(User $user, Layout $layout): bool
     {
         return resolve(UserAccess::class)->hasPermission($user, self::permission('force_delete', $this->subject()))
-            && $this->canUseLayoutSite($user, $layout);
+            && $this->canChangeLayout($user, $layout, 'force_delete');
     }
 
     public function forceDeleteAny(User $user): bool
@@ -136,5 +138,11 @@ class LayoutPolicy
     private function canUseLayoutSite(User $user, Layout $layout): bool
     {
         return SiteAccess::forActor($user)->canUseLayout($layout);
+    }
+
+    private function canChangeLayout(User $user, Layout $layout, string $affix): bool
+    {
+        return $this->canUseLayoutSite($user, $layout)
+            && ! SharedLayoutUse::byAnotherSite($user, $layout, self::permission($affix, $this->subject()));
     }
 }
