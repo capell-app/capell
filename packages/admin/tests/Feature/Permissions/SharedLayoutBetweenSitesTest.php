@@ -16,6 +16,7 @@ use Capell\Admin\Tests\Support\Models\TeamScopedPanelUser;
 use Capell\Core\Models\Layout;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
+use Capell\Core\Support\Permissions\SharedLayoutUse;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Capell\Tests\Support\FilamentNotificationSnapshots;
 use Filament\Notifications\Notification;
@@ -201,8 +202,13 @@ it('keeps a layout that another site uses when several are handled at once, and 
 it('asks the database as often for a long list of shared layouts as for a short one', function (): void {
     designer();
     $asked = [];
+    $queries = 0;
+    DB::listen(static function () use (&$queries): void {
+        $queries += in_array(SharedLayoutUse::class, array_column(debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS), 'class'), true) ? 1 : 0;
+    });
 
-    foreach ([3, 30] as $count) {
+    // The first visit of all sets up the roles, so the short list is opened twice.
+    foreach ([3, 3, 30] as $count) {
         DB::beginTransaction();
 
         for ($i = 0; $i < $count; $i++) {
@@ -210,11 +216,9 @@ it('asks the database as often for a long list of shared layouts as for a short 
         }
 
         signInWith([[$this->alpha, designer()]]);
-        DB::enableQueryLog();
-        DB::flushQueryLog();
+        $queries = 0;
         Livewire::test(ListLayouts::class)->set('tableRecordsPerPage', 50)->assertOk();
-        $asked[$count] = count(array_filter(array_column(DB::getQueryLog(), 'query'), static fn (string $sql): bool => str_contains($sql, 'exists') && str_contains($sql, '"layout_id"')));
-        DB::disableQueryLog();
+        $asked[$count] = $queries;
         auth()->logout();
         DB::rollBack();
     }

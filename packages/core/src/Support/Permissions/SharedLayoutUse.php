@@ -22,13 +22,17 @@ final class SharedLayoutUse
     public static function byAnotherSite(Authenticatable $actor, Layout $layout, string $permission): bool
     {
         // The stored site counts, and not one that a form is about to give it.
-        if (! $layout->exists || $layout->getOriginal('site_id') !== null || SiteAccess::forActor($actor)->isGlobal()) {
+        if (! $layout->exists || $layout->getOriginal('site_id') !== null) {
             return false;
         }
 
         $id = $actor->getAuthIdentifier();
         $who = implode('|', [$actor::class, is_scalar($id) ? $id : '', PermissionTeamContext::activeTeamId(), $permission]);
-        $ownSiteIds = AskedTogether::answer($layout, 'own sites|' . $who, static fn (): array => self::siteIdsWith($actor, $permission));
+        $ownSiteIds = AskedTogether::answer($layout, 'own sites|' . $who, static fn (): ?array => self::siteIdsWith($actor, $permission));
+
+        if ($ownSiteIds === null) {
+            return false;
+        }
 
         $used = AskedTogether::answer(
             $layout,
@@ -40,12 +44,17 @@ final class SharedLayoutUse
     }
 
     /**
-     * The open site, and every other site this person is assigned to and holds the permission on.
+     * The open site, and every other site this person is assigned to and holds the permission on. Null for somebody with all
+     * sites, and on an install with one site, where there is no other one to ask about.
      *
-     * @return list<int>
+     * @return list<int>|null
      */
-    private static function siteIdsWith(Authenticatable $actor, string $permission): array
+    private static function siteIdsWith(Authenticatable $actor, string $permission): ?array
     {
+        if (SiteAccess::forActor($actor)->isGlobal() || Site::query()->withoutGlobalScopes()->offset(1)->limit(1)->doesntExist()) {
+            return null;
+        }
+
         $access = resolve(UserAccess::class);
         $open = $access->assignedSiteIds($actor);
         $elsewhere = $access->assignedSiteIds($actor, acrossAllSites: true)->diff($open)->filter(
@@ -66,11 +75,6 @@ final class SharedLayoutUse
      */
     private static function usedOutside(array $layoutIds, array $ownSiteIds): array
     {
-        // With one site there is no other one to ask about, however many pages use the layout.
-        if (Site::query()->withoutGlobalScopes()->offset(1)->limit(1)->doesntExist()) {
-            return [];
-        }
-
         $layouts = Layout::query()->withoutGlobalScopes();
         $tables = [];
 
