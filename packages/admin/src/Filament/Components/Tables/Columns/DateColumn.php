@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Filament\Components\Tables\Columns;
 
 use Capell\Admin\Enums\FilamentColorEnum;
+use Capell\Admin\Support\Bin\Bin;
 use Capell\Core\Models\Contracts\Userstampable;
 use Carbon\CarbonImmutable;
 use Filament\Tables\Columns\TextColumn;
@@ -35,6 +36,23 @@ class DateColumn extends TextColumn
             'deleted_at' => $this->deletedAt(),
             default => $this->dateTimeTooltip(),
         };
+    }
+
+    /** Who deleted it and how long it can still be brought back, in sight on a phone too. */
+    private static function inTheBin(Model $record): ?HtmlString
+    {
+        if ($record->getAttribute('deleted_at') === null || ! Bin::isKept($record)) {
+            return null;
+        }
+
+        $name = $record instanceof Userstampable ? $record->loadMissing('destroyer')->destroyerUser()?->getAttribute('name') : null;
+        $left = Bin::daysLeft($record);
+        $lines = array_filter([
+            is_string($name) && $name !== '' ? (string) __('capell-admin::bin.deleted_by', ['name' => $name]) : null,
+            $left === null ? null : trans_choice('capell-admin::bin.days_left', $left, ['count' => $left]),
+        ]);
+
+        return $lines === [] ? null : new HtmlString(implode('<br>', array_map(e(...), $lines)));
     }
 
     private function createdAt(): TextColumn
@@ -68,6 +86,7 @@ class DateColumn extends TextColumn
         return $this->label(__('capell-admin::table.deleted_at'))
             ->toggleable()
             ->visible(fn (HasTable $livewire): bool => ($livewire->getTableFilterState('trashed')['value'] ?? null) !== null)
+            ->description(static fn (Model $record): ?HtmlString => self::inTheBin($record))
             ->formatStateUsing(function (Model $record): HtmlString|string {
                 $deletedAt = CarbonImmutable::make($record->getAttribute('deleted_at'));
                 if (! ($deletedAt instanceof CarbonImmutable)) {

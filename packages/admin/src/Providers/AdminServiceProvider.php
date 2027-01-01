@@ -215,6 +215,7 @@ use Capell\Admin\Support\Agent\AgentAdminToolInvocationService;
 use Capell\Admin\Support\Agent\AgentAdminToolRegistry;
 use Capell\Admin\Support\Agent\AgentPageReadinessWidget;
 use Capell\Admin\Support\Backup\NullPageExporter;
+use Capell\Admin\Support\Bin\Bin;
 use Capell\Admin\Support\Bridges\AdminBridgeRegistrar;
 use Capell\Admin\Support\Bridges\AdminBridgeRegistry;
 use Capell\Admin\Support\Bridges\AdminNotificationPreferencesUserResourceBridge;
@@ -658,6 +659,8 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         $events->listen(TransactionCommitted::class, [AdminUploadGrantTransactionListener::class, 'committed']);
         $events->listen(TransactionRolledBack::class, [AdminUploadGrantTransactionListener::class, 'rolledBack']);
 
+        $this->app->singleton(Bin::class);
+        Bin::keeps(Page::class);
         $this->app->singleton(AgentAdminAuthorization::class);
         $this->app->singleton(AgentAdminConfirmationStore::class);
         $this->app->singleton(AgentAdminPropertyValuePresenter::class);

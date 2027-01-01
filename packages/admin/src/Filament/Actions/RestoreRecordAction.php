@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Filament\Actions;
 
+use Capell\Admin\Support\Bin\Bin;
 use Capell\Admin\Support\Media\RestoredPhotosMessage;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Filament\Actions\RestoreAction;
@@ -18,6 +19,8 @@ final class RestoreRecordAction extends RestoreAction
     protected function setUp(): void
     {
         parent::setUp();
+
+        Bin::bringsBack($this);
 
         $this->successNotification(RestoredPhotosMessage::addTo(...))
             ->failureNotificationBody('<p>' . e(__('capell::message.restore_cancelled')) . '</p>')

@@ -1,0 +1,146 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Capell\Admin\Support\Bin;
+
+use Capell\Admin\Support\Notifications\DeletedRecordsMessage;
+use Capell\Core\Models\Contracts\Userstampable;
+use Carbon\CarbonImmutable;
+use Filament\Actions\Action;
+use Filament\Actions\RestoreAction;
+use Filament\Actions\RestoreBulkAction;
+use Filament\Resources\Pages\Page as ResourcePage;
+use Filament\Resources\Resource;
+use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Date;
+
+/**
+ * The bin of pages, articles, saved sections and menus: what is deleted waits there and can be brought back.
+ *
+ * A package adds its own records in a service provider, `Bin::keeps(Article::class)`, and its list, `Bin::on($table)`.
+ */
+final class Bin
+{
+    private const int DAYS = 30;
+
+    /** @var array<class-string<Model>, true> */
+    private array $kept = [];
+
+    /** @param  class-string<Model>  $model */
+    public static function keeps(string $model): void
+    {
+        resolve(self::class)->kept[$model] = true;
+    }
+
+    public static function isKept(Model $record): bool
+    {
+        return array_any(array_keys(resolve(self::class)->kept), static fn (string $model): bool => $record instanceof $model);
+    }
+
+    /** How many days a deleted record is kept. 0 keeps it until somebody deletes it for good. */
+    public static function days(): int
+    {
+        $days = config('capell-admin.bin.days', self::DAYS);
+
+        // Anything that is not a number of days must never shorten the time.
+        return is_numeric($days) && (int) $days >= 0 ? (int) $days : self::DAYS;
+    }
+
+    /** Null while nothing is ever cleared away. */
+    public static function daysLeft(Model $record): ?int
+    {
+        $deletedAt = CarbonImmutable::make($record->getAttribute('deleted_at'));
+
+        if (self::days() === 0 || ! $deletedAt instanceof CarbonImmutable || ! self::isKept($record)) {
+            return null;
+        }
+
+        return max(0, (int) ceil(Date::now()->diffInDays($deletedAt->addDays(self::days()))));
+    }
+
+    public static function keptFor(): string
+    {
+        return self::days() === 0
+            ? (string) __('capell-admin::bin.kept')
+            : trans_choice('capell-admin::bin.kept_for', self::days(), ['count' => self::days()]);
+    }
+
+    /**
+     * @template TAction of RestoreAction|RestoreBulkAction
+     *
+     * @param  TAction  $action
+     * @return TAction
+     */
+    public static function bringsBack(RestoreAction|RestoreBulkAction $action): RestoreAction|RestoreBulkAction
+    {
+        $isForMany = $action instanceof RestoreBulkAction;
+
+        if (! $isForMany) {
+            $action->successNotificationTitle(trans_choice('capell-admin::bin.undone', 1));
+        }
+
+        return $action
+            ->label($isForMany ? __('capell-admin::bin.bring_back_selected') : __('capell-admin::bin.bring_back'))
+            ->modalHeading(static fn (Action $action): string => (string) ($isForMany
+                ? __('capell-admin::bin.bring_back_selected')
+                : __('capell-admin::bin.bring_back_one', ['name' => $action->getRecordTitle()])))
+            ->modalSubmitActionLabel(__('capell-admin::bin.bring_back'));
+    }
+
+    /** Puts the way to the bin above a list, and the way out above the bin. The list needs the deleted filter. */
+    public static function on(Table $table): Table
+    {
+        return $table
+            ->heading(static fn (HasTable $livewire): ?string => self::isOpen($livewire) ? (string) __('capell-admin::bin.name') : null)
+            ->description(static fn (HasTable $livewire): ?string => self::isOpen($livewire) ? self::explanation() : null)
+            ->modifyQueryUsing(static fn (Builder $query, HasTable $livewire): Builder => self::isOpen($livewire) && $query->getModel() instanceof Userstampable
+                ? $query->with('destroyer')
+                : $query)
+            ->pushHeaderActions([
+                Action::make('bin')
+                    ->label(__('capell-admin::bin.name'))
+                    ->icon('heroicon-o-trash')
+                    ->color('gray')
+                    ->link()
+                    ->url(static fn (HasTable $livewire): ?string => self::listAddress($livewire, deleted: true))
+                    ->visible(static fn (HasTable $livewire): bool => ! self::isOpen($livewire) && self::listAddress($livewire, deleted: true) !== null),
+                Action::make('leave-bin')
+                    ->label(__('capell-admin::bin.leave'))
+                    ->icon('heroicon-o-arrow-left')
+                    ->color('gray')
+                    ->link()
+                    ->url(static fn (HasTable $livewire): ?string => self::listAddress($livewire, deleted: false))
+                    ->visible(static fn (HasTable $livewire): bool => self::isOpen($livewire) && self::listAddress($livewire, deleted: false) !== null),
+            ]);
+    }
+
+    /** Whether the list shows only what was deleted. */
+    public static function isOpen(HasTable $livewire): bool
+    {
+        $value = $livewire->getTableFilterState('trashed')['value'] ?? null;
+
+        return filled($value) && ! (bool) $value;
+    }
+
+    private static function explanation(): string
+    {
+        return self::days() === 0
+            ? (string) __('capell-admin::bin.explanation')
+            : trans_choice('capell-admin::bin.explanation_days', self::days(), ['count' => self::days()]);
+    }
+
+    private static function listAddress(HasTable $livewire, bool $deleted): ?string
+    {
+        $resource = $livewire instanceof ResourcePage ? $livewire::getResource() : null;
+
+        if ($resource === null || ! is_subclass_of($resource, Resource::class)) {
+            return null;
+        }
+
+        return $deleted ? DeletedRecordsMessage::url($resource) : $resource::getUrl('index');
+    }
+}
