@@ -45,7 +45,8 @@ final class SharedLayoutUse
 
     /**
      * The open site, and every other site this person is assigned to and holds the permission on. Null for somebody with all
-     * sites, and on an install with one site, where there is no other one to ask about.
+     * sites, and on an install with one site, where there is no other one to ask about. A deleted site shows nothing and
+     * nobody can be given a role on it, so it holds nobody back.
      *
      * @return list<int>|null
      */
@@ -65,7 +66,9 @@ final class SharedLayoutUse
             ),
         );
 
-        return array_values($open->merge($elsewhere)->unique()->sort()->all());
+        $deleted = Site::query()->withoutGlobalScopes()->whereNotNull('deleted_at')->pluck('id')->map(static fn (mixed $id): int => (int) $id);
+
+        return array_values($open->merge($elsewhere)->merge($deleted)->unique()->sort()->all());
     }
 
     /**

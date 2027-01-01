@@ -126,6 +126,16 @@ it('counts a page in the bin, which can come back', function (): void {
     expect(Gate::forUser(signInWith([[$this->alpha, designer()]]))->allows('update', $layout))->toBeFalse();
 });
 
+it('does not count a site that is deleted', function (): void {
+    $layout = layoutSharedBy($this->alpha, $this->beta);
+    $this->beta->delete();
+    $person = signInWith([[$this->alpha, designer()]]);
+
+    foreach (LAYOUT_CHANGES as $ability) {
+        expect(Gate::forUser($person)->allows($ability, $layout))->toBeTrue($ability);
+    }
+});
+
 it('asks for the right on each site that uses the layout, whichever of them is open', function (bool $mayChangeThere): void {
     $layout = layoutSharedBy($this->alpha, $this->beta);
     $there = $mayChangeThere ? designer() : Role::query()->where('name', RolePreset::Author->roleName())->firstOrFail();
