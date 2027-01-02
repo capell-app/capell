@@ -18,8 +18,13 @@ use Filament\Panel;
 use Filament\Support\Facades\FilamentView;
 use Filament\View\PanelsRenderHook;
 use Illuminate\Container\Container;
+use Illuminate\Database\Eloquent\Factories\Factory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Facade;
 use Illuminate\Support\Facades\Route;
 use Livewire\Component;
@@ -428,3 +433,158 @@ it('renders only authorised site commands when permission middleware is replaced
         $response->assertDontSee($url, false);
     }
 })->with([true, false]);
+
+it('reads each role once, however many permissions the roles hold', function (): void {
+    $site = Site::factory()->createOne();
+    $this->actingAs(SiteScopedUserFactory::create($site));
+    resolve(PermissionRegistrar::class)->setPermissionsTeamId($site->getKey());
+    $role = Role::findByName('test-site-member', 'web');
+    $rolesRead = 0;
+    Event::listen('eloquent.retrieved: ' . resolve(PermissionRegistrar::class)->getRoleClass(), static function () use (&$rolesRead): void {
+        $rolesRead++;
+    });
+    $readRoles = static function () use (&$rolesRead): int {
+        resolve(PermissionRegistrar::class)->getPermissions();
+        $rolesRead = 0;
+        resolve(PaletteAccess::class)->inSiteScope(static fn (): bool => true, false);
+
+        return $rolesRead;
+    };
+
+    $role->givePermissionTo(Permission::findOrCreate('View:First', 'web'));
+    $withFewPermissions = $readRoles();
+
+    foreach (range(1, 12) as $number) {
+        $role->givePermissionTo(Permission::findOrCreate('View:Extra' . $number, 'web'));
+    }
+
+    expect($readRoles())->toBe($withFewPermissions);
+});
+
+it('sees the same roles on every permission as the database holds after direct changes to the links', function (string $roleClass): void {
+    $site = Site::factory()->createOne();
+    $this->actingAs(SiteScopedUserFactory::create($site));
+    $registrar = resolve(PermissionRegistrar::class);
+    $registrar->setPermissionsTeamId($site->getKey());
+
+    $usualRoleClass = $registrar->getRoleClass();
+    $registrar->setRoleClass($roleClass);
+    $member = Role::findByName('test-site-member', 'web');
+    $other = Role::query()->create(['name' => 'palette-other-role', 'guard_name' => 'web']);
+    $shared = Permission::findOrCreate('View:Shared', 'web');
+    $taken = Permission::findOrCreate('View:Taken', 'web');
+    $given = Permission::findOrCreate('View:Given', 'web');
+    $nobody = Permission::findOrCreate('View:Nobody', 'web');
+    $member->givePermissionTo([$shared, $taken]);
+    $other->givePermissionTo($shared);
+
+    $registrar->getPermissions();
+
+    // Neither of these tells the permission cache that anything changed.
+    $member->permissions()->detach($taken);
+    $other->permissions()->attach($given);
+
+    /** @var array<string, list<int>> $seen */
+    $seen = resolve(PaletteAccess::class)->inSiteScope(
+        static fn (): array => $registrar->getPermissions()
+            ->mapWithKeys(static function (Model $permission): array {
+                assert($permission instanceof Permission);
+
+                return [$permission->name => $permission->roles->map(static fn (Model $role): int => (int) $role->getKey())->sort()->values()->all()];
+            })->all(),
+        [],
+    );
+    $registrar->setRoleClass($usualRoleClass);
+
+    expect($seen[$shared->name])->toBe([(int) $member->getKey(), (int) $other->getKey()])
+        ->and($seen[$taken->name])->toBe([])
+        ->and($seen[$given->name])->toBe([(int) $other->getKey()])
+        ->and($seen[$nobody->name])->toBe([]);
+})->with([
+    'the usual role model' => Role::class,
+    'a role model of the site itself' => fn (): string => (new class extends Role
+    {
+        /** @use HasFactory<Factory<self>> */
+        use HasFactory;
+    })::class,
+]);
+
+it('drops a cache of the permissions that says something else than the database', function (string $change): void {
+    $site = Site::factory()->createOne();
+    $this->actingAs(SiteScopedUserFactory::create($site));
+    $registrar = resolve(PermissionRegistrar::class);
+    $registrar->setPermissionsTeamId($site->getKey());
+
+    $member = Role::findByName('test-site-member', 'web');
+    $held = Permission::findOrCreate('View:Held', 'web');
+    $free = Permission::findOrCreate('View:Free', 'web');
+    $member->givePermissionTo($held);
+
+    $openScreen = static function () use ($registrar): void {
+        // Every request reads the shared cache anew.
+        $registrar->clearPermissionsCollection();
+        resolve(PaletteAccess::class)->inSiteScope(static fn (): bool => true, false);
+    };
+    $memberHolds = static function (string $name) use ($registrar, $member): bool {
+        $registrar->clearPermissionsCollection();
+        $permission = $registrar->getPermissions(['name' => $name])->first();
+
+        return $permission instanceof Permission && in_array($member->getKey(), $permission->roles->modelKeys(), true);
+    };
+
+    $openScreen();
+
+    // Nothing has changed, so the cache stays.
+    expect($registrar->getCacheRepository()->has($registrar->cacheKey))->toBeTrue();
+
+    // None of these tells the cache that anything changed, as when a request puts the old roles back after a save.
+    match ($change) {
+        'taken away' => $member->permissions()->detach($held),
+        'given' => $member->permissions()->attach($free),
+        'new permission' => $member->permissions()->attach(DB::table('permissions')->insertGetId(['name' => 'View:New', 'guard_name' => 'web'])),
+        default => throw new InvalidArgumentException($change),
+    };
+
+    $openScreen();
+
+    expect($memberHolds('View:Held'))->toBe($change !== 'taken away')
+        ->and($memberHolds('View:Free'))->toBe($change === 'given')
+        ->and($memberHolds('View:New'))->toBe($change === 'new permission');
+})->with(['taken away', 'given', 'new permission']);
+
+it('leaves the choice of roles to a permission model of the site itself', function (): void {
+    $site = Site::factory()->createOne();
+    $this->actingAs(SiteScopedUserFactory::create($site));
+    $registrar = resolve(PermissionRegistrar::class);
+    $registrar->setPermissionsTeamId($site->getKey());
+    Role::findByName('test-site-member', 'web')->givePermissionTo(Permission::findOrCreate('View:Chosen', 'web'));
+
+    $usualPermissionClass = $registrar->getPermissionClass();
+    $registrar->setPermissionClass((new class extends Permission
+    {
+        /** @use HasFactory<Factory<self>> */
+        use HasFactory;
+
+        protected $table = 'permissions';
+
+        /** @return BelongsToMany<Model, Model> */
+        #[Override]
+        public function roles(): BelongsToMany
+        {
+            return parent::roles()->where('name', '!=', 'test-site-member');
+        }
+    })::class);
+    $registrar->forgetCachedPermissions();
+
+    try {
+        $holders = resolve(PaletteAccess::class)->inSiteScope(static function () use ($registrar): ?int {
+            $permission = $registrar->getPermissions(['name' => 'View:Chosen'])->first();
+
+            return $permission instanceof Permission ? $permission->roles->count() : null;
+        }, null);
+    } finally {
+        $registrar->setPermissionClass($usualPermissionClass);
+    }
+
+    expect($holders)->toBe(0);
+});

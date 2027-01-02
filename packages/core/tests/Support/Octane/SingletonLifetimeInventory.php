@@ -14,6 +14,7 @@ use Capell\Admin\Support\AdminSurfaceContributionRegistry;
 use Capell\Admin\Support\AdminZoneRegistry;
 use Capell\Admin\Support\Agent\AgentAdminToolInvocationService;
 use Capell\Admin\Support\Agent\AgentAdminToolRegistry;
+use Capell\Admin\Support\Bin\Bin;
 use Capell\Admin\Support\Bridges\AdminBridgeRegistrar;
 use Capell\Admin\Support\Bridges\AdminBridgeRegistry;
 use Capell\Admin\Support\CapellAdminManager;
@@ -29,6 +30,7 @@ use Capell\Admin\Support\InstalledPanelRuntime;
 use Capell\Admin\Support\Livewire\ContainWidgetRenderFailure;
 use Capell\Admin\Support\Livewire\SayWhyItFailed;
 use Capell\Admin\Support\Livewire\StoppedSave;
+use Capell\Admin\Support\Livewire\WaitBeforeChanging;
 use Capell\Admin\Support\LivewireRouteComponentClass;
 use Capell\Admin\Support\MarketingStudio\MarketingStudioActionRegistry;
 use Capell\Admin\Support\Notifications\AdminNotificationGroupRegistry;
@@ -258,6 +260,7 @@ final class SingletonLifetimeInventory
             LatePanelRegistry::class => self::boot('The panels are made once for each application and hold no request state.'),
             AgentAdminToolRegistry::class => self::boot('Admin agent tools are package boot registrations and resolve actor scope per invocation.'),
             AgentAdminToolInvocationService::class => self::stateless('The invocation service retains only readonly registries and cache-backed confirmation collaborators.'),
+            Bin::class => self::boot('Which kinds of record the bin keeps, and what holds one back, are package boot registrations; records are read per call, never cached.'),
             ExtensionPageRegistry::class => self::boot('Extension pages are package boot registrations.'),
             AdminNotificationGroupRegistry::class => self::boot('Notification groups are package boot registrations.'),
             NotificationChannelRegistry::class => self::boot('Notification channels are package boot registrations; whether one is connected is asked each time.'),
@@ -327,6 +330,7 @@ final class SingletonLifetimeInventory
         return [
             SiteOwnedHosts::class => 'Site-domain answers live in a WeakMap keyed by the request object and are dropped by the tagged per-operation reset, which also runs before every queued job because a worker keeps one request object for all of them.',
             StoppedSave::class => 'The component whose save the database stopped is held only while handle() runs and cleared in finally before every return, retry and throw, so nothing outlives a form update or crosses requests.',
+            WaitBeforeChanging::class => 'A count of the form updates that are running, raised before one starts and lowered in finally. It names no request, person or record.',
             SayWhyItFailed::class => 'The method a component runs is held in a WeakMap keyed by that component and dropped when the call ends. How deep each connection was and whether something was committed start empty with every call, so nothing answers for another request.',
             SelectionOutcome::class => 'What became of each record of a selection, in a WeakMap keyed by the action object of the request, so an entry goes with that action.',
             VideoPosterObserver::class => 'A flag raised only around one delete inside purge() and lowered in finally. It names no request, person or record.',

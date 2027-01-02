@@ -331,7 +331,11 @@
         display: none;
     }
 
-    .capell-pages-table .fi-ta-row > .fi-ta-cell:has(> .fi-ta-actions) {
+    /* The bin shows cards, which do not scroll to the side. */
+    .capell-pages-table
+        .fi-ta-table:not(.fi-ta-table-stacked-on-mobile)
+        .fi-ta-row
+        > .fi-ta-cell:has(> .fi-ta-actions) {
         position: sticky;
         inset-inline-end: 0;
         z-index: 1;
@@ -339,7 +343,11 @@
         box-shadow: -0.5rem 0 0.5rem -0.5rem rgb(0 0 0 / 15%);
     }
 
-    .dark .capell-pages-table .fi-ta-row > .fi-ta-cell:has(> .fi-ta-actions) {
+    .dark
+        .capell-pages-table
+        .fi-ta-table:not(.fi-ta-table-stacked-on-mobile)
+        .fi-ta-row
+        > .fi-ta-cell:has(> .fi-ta-actions) {
         background-color: var(--color-gray-900);
     }
 

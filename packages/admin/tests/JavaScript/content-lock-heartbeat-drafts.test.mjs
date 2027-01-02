@@ -408,7 +408,11 @@ test('words the server offers are not offered a second time from the browser', a
         return storage.keys().filter((key) => key.includes(':emergency:'))
     }
 
-    assert.equal((await stored({ keptOnServerAt: Date.now() })).length, 0)
+    // A second later than the words themselves, which are written while this runs.
+    assert.equal(
+        (await stored({ keptOnServerAt: Date.now() + 1000 })).length,
+        0,
+    )
     // The last words never reached the server, so the browser still offers them.
     assert.ok((await stored({ keptOnServerAt: Date.now() - 60000 })).length > 0)
     assert.ok((await stored({})).length > 0)
