@@ -6,6 +6,7 @@ namespace Capell\Admin\Actions\Upgrade;
 
 use Capell\Admin\Jobs\RunCapellUpgradeJob;
 use Capell\Core\Actions\Upgrade\BuildUpgradeReadinessReportAction;
+use Capell\Core\Actions\Upgrade\ClearStoppedUpgradeAction;
 use Capell\Core\Actions\Upgrade\CreateUpgradeRunAction;
 use Capell\Core\Data\Upgrade\UpgradeQueueResultData;
 use Capell\Core\Data\Upgrade\UpgradeReadinessReportData;
@@ -101,6 +102,9 @@ final class QueueCapellUpgradeAction
         array $manualCommands,
         ?int $userId,
     ): UpgradeQueueResultData {
+        // An upgrade that was stopped is not running, whatever its record says.
+        ClearStoppedUpgradeAction::run();
+
         $activeRun = UpgradeRun::query()->active()->latest('created_at')->first();
 
         if ($activeRun instanceof UpgradeRun) {

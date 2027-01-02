@@ -15,6 +15,7 @@ use Capell\Core\Models\Language;
 use Capell\Core\Models\Media;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Theme;
+use Capell\Core\Support\Media\PictureInMedia;
 use Illuminate\Database\Eloquent\Model;
 
 final class SiteContentGraphExtractor implements ContentGraphExtractor
@@ -51,6 +52,12 @@ final class SiteContentGraphExtractor implements ContentGraphExtractor
 
             $media = $model->getAttribute($relationName);
             if (! $media instanceof Media) {
+                continue;
+            }
+
+            // One chosen from the site's Media is read from its settings when somebody asks where it is used. An entry here
+            // would outlive the choice, and would make every page of the site depend on the picture.
+            if ($media->collection_name === PictureInMedia::COLLECTION) {
                 continue;
             }
 

@@ -45,16 +45,18 @@ final class ExportSiteSpecMediaAction
         $images = [];
         $totalBytes = 0;
 
-        $candidates = [['slug' => null, 'media' => $site->getFirstMedia(MediaCollectionEnum::Logo->value)]];
+        $shownLogo = $site->logo;
+        $candidates = [['slug' => null, 'media' => $shownLogo instanceof Media ? $shownLogo : $site->getFirstMedia(MediaCollectionEnum::Logo->value)]];
 
         $slugs = $pageSlugsById;
         asort($slugs);
 
-        $pages = $site->pages()->whereKey(array_keys($slugs))->with('media')->get()->keyBy(static fn (Page $page): int => (int) $page->getKey());
+        $pages = $site->pages()->whereKey(array_keys($slugs))->with(['media', 'image'])->get()->keyBy(static fn (Page $page): int => (int) $page->getKey());
 
         foreach ($slugs as $pageId => $slug) {
             $page = $pages->get($pageId);
-            $candidates[] = ['slug' => $slug, 'media' => $page?->getFirstMedia(MediaCollectionEnum::Image->value)];
+            $shown = $page?->image;
+            $candidates[] = ['slug' => $slug, 'media' => $shown instanceof Media ? $shown : $page?->getFirstMedia(MediaCollectionEnum::Image->value)];
         }
 
         foreach ($candidates as $candidate) {

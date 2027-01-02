@@ -20,9 +20,7 @@ use Capell\Admin\Support\Workspace\AdminWorkspacePreferenceStore;
 use Capell\Core\Actions\FirstRun\ResolveGuidedSetupStateAction;
 use Capell\Core\Actions\FirstRun\ResolveGuidedSetupTryItStateAction;
 use Capell\Core\Actions\GetEditPageResourceUrlAction;
-use Capell\Core\Enums\MediaCollectionEnum;
 use Capell\Core\EventSourcing\Enums\PageVersionSource;
-use Capell\Core\Models\Media;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageRevision;
 use Capell\Core\Models\Site;
@@ -101,11 +99,7 @@ final class ResolveFirstRunStateAction
         $builtIn = [
             $this->task('site', $site instanceof Site && ResolveGuidedSetupStateAction::isSetUp($site) && $site->name !== InstallSiteName::STAND_IN, $siteUrl),
             $this->task('homepage', $isEdited || $this->editedByPerson($access, $home), $homeUrl === null ? null : $editors->editorUrl($home) ?? $homeUrl),
-            $this->task('logo', $access->query(Media::class)
-                ->where('model_type', (new Site)->getMorphClass())
-                ->where('model_id', $siteId)
-                ->where('collection_name', MediaCollectionEnum::Logo->value)
-                ->exists(), $siteUrl),
+            $this->task('logo', $site?->logo !== null, $siteUrl),
             ...$this->teamTasks($actor),
         ];
         // Someone who cannot change the site or edit its home page, a reviewer for example,

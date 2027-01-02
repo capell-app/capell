@@ -52,7 +52,7 @@ final class CapellSiteSpecConstraints
      *
      * @var list<string>
      */
-    public const array RESERVED_PAGE_META_KEYS = ['robots', 'noindex', 'visibility', 'image_id'];
+    public const array RESERVED_PAGE_META_KEYS = ['robots', 'noindex', 'visibility', 'image_id', 'image_media_id'];
 
     public const int MAX_TOTAL_CONTENT_LENGTH = 200000;
 

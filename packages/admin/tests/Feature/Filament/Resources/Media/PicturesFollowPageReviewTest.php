@@ -32,6 +32,7 @@ use Capell\Core\Models\Site;
 use Capell\Core\Models\Translation;
 use Capell\Core\Support\Media\MediaLinkedInText;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Capell\Tests\Support\FilamentNotificationSnapshots;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -327,6 +328,20 @@ it('says why a selected file was left as it is', function (): void {
 
     expect(collect($result->skipped)->firstWhere('id', $onLivePage->getKey())['reason'])->toBe('needs_review')
         ->and(collect($result->skipped)->firstWhere('id', $onDraft->getKey())['reason'])->not->toBe('needs_review');
+});
+
+it('says where a picture is used to somebody who may delete files and not publish', function (): void {
+    $onLivePage = pictureOn(picturePage(true));
+    signInToMedia($this->author);
+    $this->author->givePermissionTo(Permission::findOrCreate(ResourceEnum::Media->permission('delete'), 'web'));
+    signInToMedia($this->author);
+
+    Livewire::test(ListMedia::class)->callTableBulkAction('delete-unused-media', [$onLivePage]);
+
+    expect((string) FilamentNotificationSnapshots::pull()->first()?->getBody())
+        ->toContain($onLivePage->name)
+        ->toContain('Used on 1 page')
+        ->and($onLivePage->refresh()->trashed())->toBeFalse();
 });
 
 it('asks who may change each file once, however many buttons the list draws', function (RolePreset $role): void {

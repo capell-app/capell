@@ -555,6 +555,7 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
     {
         $field = ImageSourcePicker::make('image')
             ->sourceStatePath('meta.image_source')
+            ->choosesFromMedia($schema instanceof Schema && is_a((string) $schema->getModel(), Page::class, true))
             ->compact();
 
         if ($schema instanceof Schema) {
@@ -576,9 +577,7 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
                     ...SettingsSchema::make(
                         $schema,
                         [
-                            ImageSourcePicker::make('image')
-                                ->sourceStatePath('meta.image_source')
-                                ->imageSourcePolicy(blueprintSources: $this->blueprintImageSourcePolicy($schema, 'image')),
+                            $this->featuredImageField($schema),
                         ],
                         pageGroup: $this->context->resourceName ?? 'page',
                     ),

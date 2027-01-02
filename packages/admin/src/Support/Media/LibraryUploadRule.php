@@ -9,7 +9,6 @@ use Capell\Core\Support\Media\UploadContentPolicy;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Number;
 use Override;
 
 /**
@@ -53,7 +52,13 @@ final readonly class LibraryUploadRule implements ValidationRule
 
     public static function maximumSize(): string
     {
-        return Number::fileSize(self::maximumKilobytes() * 1024, maxPrecision: 1);
+        return self::megabytes(self::maximumKilobytes()) . ' MB';
+    }
+
+    /** In the megabytes a phone or computer shows, rounded down so it never promises too much. */
+    public static function megabytes(int $kilobytes): string
+    {
+        return (string) max(floor($kilobytes * 1024 / 100_000) / 10, 0.1);
     }
 
     public static function refusal(UploadedFile $upload): ?string

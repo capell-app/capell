@@ -126,6 +126,7 @@ use Capell\Core\Support\TableName;
 use Capell\Core\Support\Themes\LayoutViewRegistry;
 use Capell\Core\Support\Themes\ThemeChromeRegistry;
 use Capell\Core\Support\Themes\ThemeInstallDefaultsRegistry;
+use Capell\Core\Support\Upgrade\UpgradeProcessProof;
 use Capell\Core\ThemeStudio\Assets\ThemeTokenStore;
 use Capell\Core\ThemeStudio\Discovery\LocalAppThemeDefinitionRepository;
 use Capell\Core\ThemeStudio\Preview\ThemePreviewContext;
@@ -353,6 +354,7 @@ final class SingletonLifetimeInventory
             VoltRouteComponent::class => 'Caches the class name of a Volt route component by its source path, so a process stops redeclaring the same anonymous class. An entry is reused only while the source file modification time is unchanged; the name depends on that file alone, never on a request, tenant or user, so it carries no operation data.',
             SiteSpecWrites::class => 'A flag raised only around one apply or plan inside overChanges(), which restores the previous value in finally. It names no request, person, site or record.',
             TableName::class => 'Holds the config repository of the current container only, behind a weak reference; a different container, or a rebind of config on that container, replaces it before the next read, and every value is still read live from it, so nothing from one request answers for another.',
+            UpgradeProcessProof::class => 'The open lock files of upgrades that this process runs, by the random token of each lock. An entry must outlive the object that took it, as the file tells other processes that the upgrade still works; the end of the upgrade closes it and takes it out. It names no request, person, site or record.',
             PageUrlRedirectHitRecorder::class => 'The daily-table-exists flag is set only after the table is seen and a missing table is checked again on the next hit; it holds no operation data and only skips a repeated schema lookup for the process lifetime.',
             ExtensionQuarantine::class => 'The missing-table flag only suppresses repeated warnings for the process lifetime and carries no operation data.',
             ExtensibleModel::class => 'Extension fillable and cast declarations are deliberate model boot registries.',

@@ -65,7 +65,7 @@ final class KeepsUnshownValues extends Component
 
         $kept = $this->storedValues($record, $submitted);
 
-        foreach ($schema->getFlatFields() as $field) {
+        foreach ([...$schema->getFlatFields(), ...$this->partsOfPictureFields($schema)] as $field) {
             if ($this->decidesItsValue($field)) {
                 Arr::forget($kept, substr((string) $field->getStatePath(), strlen($prefix)));
             }
@@ -99,6 +99,24 @@ final class KeepsUnshownValues extends Component
         }
 
         return $stored;
+    }
+
+    /**
+     * A picture field hides its parts once the picture is taken off. They still decide, or it would get the picture back.
+     *
+     * @return array<string, Field>
+     */
+    private function partsOfPictureFields(Schema $schema): array
+    {
+        $parts = [];
+
+        foreach ($schema->getFlatComponents() as $component) {
+            if ($component instanceof ImageSourcePicker) {
+                $parts = [...$parts, ...($component->getChildSchema()?->getFlatFields(withHidden: true) ?? [])];
+            }
+        }
+
+        return $parts;
     }
 
     /**

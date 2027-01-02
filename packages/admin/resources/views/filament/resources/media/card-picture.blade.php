@@ -5,7 +5,7 @@
 
     /** @var Media $media */
     $media = $getRecord();
-    $picture = $getState();
+    $picture = filled($getState()) ? MediaDisplay::pictureUrl($media, (string) $getState()) : null;
     $length = $media->isVideo() ? MediaDisplay::length($media) : null;
 @endphp
 

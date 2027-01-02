@@ -52,6 +52,17 @@ final class MediaDisplay
         return $name !== '' ? $name : self::fileName($media);
     }
 
+    /**
+     * The address of its picture on a screen of Media. A replaced file keeps its address, so a browser would go on showing
+     * the one it has. An address with a signature is new each time, and may not be added to.
+     */
+    public static function pictureUrl(Media $media, string $url): string
+    {
+        $replaced = $media->getCustomProperty('replaced_at');
+
+        return ! is_string($replaced) || $url === '' || str_contains($url, '?') ? $url : $url . '?v=' . rawurlencode($replaced);
+    }
+
     /** YouTube and Vimeo items store a bookkeeping file name; show the video id instead. */
     public static function fileName(Media $media): string
     {

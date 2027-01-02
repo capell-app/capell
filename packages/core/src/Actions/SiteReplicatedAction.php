@@ -5,19 +5,23 @@ declare(strict_types=1);
 namespace Capell\Core\Actions;
 
 use Aimeos\Nestedset\Collection as NestedsetCollection;
+use Capell\Core\Actions\Media\BringPictureToSiteAction;
 use Capell\Core\Actions\SiteDomains\NormalizeSiteDomainInputAction;
 use Capell\Core\Contracts\Pageable;
 use Capell\Core\Events\SiteReplicated;
 use Capell\Core\Models\Language;
+use Capell\Core\Models\Media;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Translation;
+use Capell\Core\Support\Media\PictureInMedia;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
@@ -31,11 +35,15 @@ class SiteReplicatedAction
     use AsFake;
     use AsObject;
 
+    /** @var array<int, int> the new site's copy of each picture that it and its pages use from Media, by the number of the original */
+    private array $broughtPictures = [];
+
     /**
      * @param  array<string, mixed>  $formData
      */
     public function handle(Site $source, array $formData = []): Site
     {
+        $this->broughtPictures = [];
         $sourceSite = Site::query()->findOrFail((int) $source->getKey());
 
         $sourceAttributes = $sourceSite->getAttributes();
@@ -62,12 +70,79 @@ class SiteReplicatedAction
         }
 
         $replica->save();
+        $this->copyOwnFiles($sourceSite, $replica);
+        $this->bringPictures($sourceSite, $replica);
 
         $replacementPages = $this->replicateRelations($sourceSite, $replica, $formData);
 
         event(new SiteReplicated($sourceSite, $replica, $formData, $replacementPages));
 
         return $replica;
+    }
+
+    /**
+     * What was uploaded to the site itself, such as an older logo, with its file and its words. The pictures in its
+     * Media stay behind: those that the site and its pages use are brought along one by one.
+     */
+    private function copyOwnFiles(Site $source, Site $replica): void
+    {
+        $uploads = Media::query()
+            ->with('translations')
+            ->whereMorphedTo('model', $source)
+            ->where('collection_name', '!=', PictureInMedia::COLLECTION)
+            ->get();
+
+        foreach ($uploads as $upload) {
+            $copy = $this->copyOwnFile($upload, $replica);
+
+            if (! $copy instanceof Media) {
+                continue;
+            }
+
+            foreach ($upload->translations as $words) {
+                $copy->translations()->save($words->replicate());
+            }
+        }
+
+        $replica->unsetRelation('media');
+    }
+
+    private function copyOwnFile(Media $upload, Site $replica): ?Media
+    {
+        // A film on another service has no file here.
+        if ($upload->isExternalVideo()) {
+            $copy = $upload->replicate();
+            $copy->setAttribute('model_id', $replica->getKey());
+            $copy->setAttribute('uuid', (string) Str::uuid());
+            $copy->save();
+
+            return $copy;
+        }
+
+        // An upload that has lost its file has nothing to copy, and must not stop the site.
+        if (! Storage::disk($upload->disk)->exists($upload->getPathRelativeToRoot())) {
+            return null;
+        }
+
+        $copy = $upload->copy($replica, $upload->collection_name, $upload->disk);
+
+        return $copy instanceof Media ? $copy : null;
+    }
+
+    /** The logo and the share picture that the source has chosen from its Media. The copy was stored without them. */
+    private function bringPictures(Site $source, Site $replica): void
+    {
+        foreach (PictureInMedia::PLACES_OF_A_SITE as $place) {
+            $pictureId = PictureInMedia::namedBy($source, $place);
+
+            if ($pictureId !== null) {
+                $this->broughtPictures = BringPictureToSiteAction::run($replica, $pictureId, (int) $source->getKey(), $this->broughtPictures, $place);
+            }
+        }
+
+        if ($replica->isDirty()) {
+            $replica->save();
+        }
     }
 
     /**
@@ -218,6 +293,12 @@ class SiteReplicatedAction
         $languages->each(function (Language $language) use ($page, $replica, $fallbackLanguageId): void {
             $this->replicatePageUrl($page, $replica, $language, $fallbackLanguageId);
         });
+
+        $pictureId = PictureInMedia::namedBy($page);
+
+        if ($pictureId !== null && $page->site_id !== null) {
+            $this->broughtPictures = BringPictureToSiteAction::run($replica, $pictureId, (int) $page->site_id, $this->broughtPictures);
+        }
 
         $replica->save();
 

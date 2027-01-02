@@ -4,14 +4,19 @@ declare(strict_types=1);
 
 namespace Capell\Core\Support\Upgrade;
 
+use Capell\Core\Enums\Database\DatabaseFamily;
+use Capell\Core\Enums\Upgrade\UpgradeLockState;
+use Capell\Core\Support\Database\DatabasePlatformRegistry;
+use Capell\Core\Support\Database\QueryDialects\SessionActivityStatements;
 use Capell\Core\Support\TableName;
-use Carbon\CarbonInterface;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use stdClass;
 use Throwable;
 
 /**
@@ -26,6 +31,12 @@ use Throwable;
  * row carries its own expiry because a hard-killed process never gets to release
  * it, and an upgrade lock stranded forever is its own kind of outage.
  *
+ * The expiry is the last resort. The row also says which process took the lock, so
+ * the next upgrade on the same server sees that this process is gone and starts at
+ * once. Where that cannot be seen, the expiry decides. Where the process is seen to
+ * work, it keeps the lock past its expiry, because two upgrades at once are worse
+ * than a long wait.
+ *
  * The lock table is itself created by a migration, so an installation upgrading
  * from before it existed has nowhere to put the row. In that case this falls back
  * to the cache lock, which is exactly the previous behaviour — no worse than
@@ -37,12 +48,19 @@ final class DatabaseUpgradeLock
 
     private const string CACHE_TOKEN_PREFIX = 'cache:';
 
+    private readonly UpgradeProcessProof $proof;
+
+    public function __construct(?UpgradeProcessProof $proof = null)
+    {
+        $this->proof = $proof ?? new UpgradeProcessProof;
+    }
+
     /**
      * Take the lock, or return null when somebody else holds it.
      *
      * @return string|null the token required to release it
      */
-    public function acquire(string $name, int $ttlSeconds, ?string $owner = null): ?string
+    public function acquire(string $name, int $ttlSeconds): ?string
     {
         $ttlSeconds = max(1, $ttlSeconds);
 
@@ -62,13 +80,16 @@ final class DatabaseUpgradeLock
         $now = Date::now();
         $token = (string) Str::uuid();
 
-        $this->releaseExpired($name, $now);
+        $this->clearStopped($name);
+
+        // Locked before the row can be seen, so nobody finds a holder that looks gone.
+        $owner = [...$this->proof->take($token), 'session' => $this->databaseSession()];
 
         try {
             DB::table(TableName::resolve(self::TABLE))->insert([
                 'name' => $name,
                 'token' => $token,
-                'owner' => $owner,
+                'owner' => json_encode($owner, JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE),
                 'acquired_at' => $now,
                 'expires_at' => $now->copy()->addSeconds($ttlSeconds),
                 'created_at' => $now,
@@ -76,6 +97,8 @@ final class DatabaseUpgradeLock
             ]);
         } catch (QueryException) {
             // The unique index rejected us: another process got there first.
+            $this->proof->letGo($token);
+
             return null;
         }
 
@@ -95,13 +118,62 @@ final class DatabaseUpgradeLock
         }
 
         try {
-            DB::table(TableName::resolve(self::TABLE))
-                ->where('name', $name)
-                ->where('token', $token)
-                ->delete();
+            $this->delete($name, $token);
         } catch (Throwable) {
-            // Losing the release is survivable: the expiry still frees the lock.
+            // Losing the release is survivable: the file stays, unlocked, so the next upgrade here sees that nobody
+            // works. Elsewhere the expiry frees it.
+            $this->proof->unlock($token);
+
+            return;
         }
+
+        $this->proof->letGo($token);
+    }
+
+    /**
+     * Who holds the lock, or held it last without letting go. Null when nobody does, and when only the cache lock of an
+     * installation without the lock table could know.
+     */
+    public function holder(string $name): ?UpgradeLockHolder
+    {
+        try {
+            if (! $this->tableExists()) {
+                return null;
+            }
+
+            $row = DB::table(TableName::resolve(self::TABLE))->where('name', $name)->first();
+        } catch (Throwable) {
+            return null;
+        }
+
+        return $row === null ? null : $this->describe($row);
+    }
+
+    /**
+     * Takes away a lock whose upgrade is gone, and says whose it was. Null when there was nothing to take away.
+     *
+     * It deletes exactly the lock it judged. Of two upgrades that find the same one, the unique index lets one start.
+     */
+    public function clearStopped(string $name): ?UpgradeLockHolder
+    {
+        $holder = $this->holder($name);
+
+        return $holder instanceof UpgradeLockHolder && ! $holder->isHolding() && $this->takeAway($name, $holder) ? $holder : null;
+    }
+
+    /**
+     * Takes away the lock with this id because a person says that its upgrade is gone. One that is seen to work stays.
+     */
+    public function free(string $name, string $id): ?UpgradeLockHolder
+    {
+        $holder = $this->holder($name);
+
+        if (! $holder instanceof UpgradeLockHolder || $holder->id() !== $id
+            || in_array($holder->state, [UpgradeLockState::Running, UpgradeLockState::DatabaseBusy], true)) {
+            return null;
+        }
+
+        return $this->takeAway($name, $holder) ? $holder : null;
     }
 
     /**
@@ -117,10 +189,9 @@ final class DatabaseUpgradeLock
                 return $this->isHeldThroughCache($name);
             }
 
-            return DB::table(TableName::resolve(self::TABLE))
-                ->where('name', $name)
-                ->where('expires_at', '>', Date::now())
-                ->exists();
+            $row = DB::table(TableName::resolve(self::TABLE))->where('name', $name)->first();
+
+            return $row !== null && $this->describe($row)->isHolding();
         } catch (Throwable) {
             // If lock state cannot be established, readiness must fail closed.
             // Treating an unavailable coordination backend as "not held" would
@@ -189,23 +260,97 @@ final class DatabaseUpgradeLock
         return Schema::hasTable(TableName::resolve(self::TABLE));
     }
 
-    /**
-     * Accepts CarbonInterface rather than Illuminate\Support\Carbon because
-     * Date::now() returns whichever class the host application registered with
-     * Date::use(). Applications that opt into immutable dates hand back a
-     * Carbon\CarbonImmutable, which is not a subclass of the mutable facade
-     * class, so a narrower hint fails at runtime during capell:upgrade. The
-     * value is only ever read here, never mutated.
-     */
-    private function releaseExpired(string $name, CarbonInterface $now): void
+    private function takeAway(string $name, UpgradeLockHolder $holder): bool
     {
         try {
-            DB::table(TableName::resolve(self::TABLE))
-                ->where('name', $name)
-                ->where('expires_at', '<=', $now)
-                ->delete();
+            if (! $this->delete($name, $holder->token)) {
+                return false;
+            }
         } catch (Throwable) {
-            // If this fails the insert below simply reports the lock as held.
+            // The lock stays, and whoever asks next is told that it is held.
+            return false;
         }
+
+        $this->proof->forget($holder->token);
+
+        return true;
+    }
+
+    private function delete(string $name, string $token): bool
+    {
+        return DB::table(TableName::resolve(self::TABLE))
+            ->where('name', $name)
+            ->where('token', $token)
+            ->delete() === 1;
+    }
+
+    private function describe(stdClass $row): UpgradeLockHolder
+    {
+        $token = (string) $row->token;
+        $owner = is_string($row->owner) ? $row->owner : null;
+        $facts = $owner === null ? null : json_decode($owner, true);
+
+        // Earlier releases wrote the name of the server and nothing else.
+        if (! is_array($facts)) {
+            $facts = ['host' => $owner];
+        }
+
+        return new UpgradeLockHolder(
+            token: $token,
+            host: is_string($facts['host'] ?? null) ? $facts['host'] : null,
+            process: is_int($facts['pid'] ?? null) ? $facts['pid'] : null,
+            since: CarbonImmutable::parse((string) $row->acquired_at),
+            until: CarbonImmutable::parse((string) $row->expires_at),
+            state: match ($this->proof->stillWorks($token, $facts)) {
+                true => UpgradeLockState::Running,
+                false => $this->stateWithoutProcess($facts['session'] ?? null),
+                null => UpgradeLockState::Unknown,
+            },
+        );
+    }
+
+    private function stateWithoutProcess(mixed $session): UpgradeLockState
+    {
+        try {
+            $working = match ($this->databaseFamily()) {
+                DatabaseFamily::MySql, DatabaseFamily::MariaDb => SessionActivityStatements::MYSQL_WORKING,
+                DatabaseFamily::PostgreSql => SessionActivityStatements::POSTGRES_WORKING,
+                DatabaseFamily::Sqlite => null,
+            };
+
+            if ($working === null) {
+                return UpgradeLockState::Stopped;
+            }
+
+            if (! is_int($session)) {
+                return UpgradeLockState::Unknown;
+            }
+
+            $count = data_get(DB::selectOne($working, [$session], useReadPdo: false), 'working');
+
+            return (int) $count === 0 ? UpgradeLockState::Stopped : UpgradeLockState::DatabaseBusy;
+        } catch (Throwable) {
+            return UpgradeLockState::Unknown;
+        }
+    }
+
+    private function databaseSession(): ?int
+    {
+        try {
+            $statement = match ($this->databaseFamily()) {
+                DatabaseFamily::MySql, DatabaseFamily::MariaDb => SessionActivityStatements::MYSQL_SESSION_ID,
+                DatabaseFamily::PostgreSql => SessionActivityStatements::POSTGRES_SESSION_ID,
+                DatabaseFamily::Sqlite => null,
+            };
+
+            return $statement === null ? null : (int) data_get(DB::selectOne($statement, useReadPdo: false), 'id');
+        } catch (Throwable) {
+            return null;
+        }
+    }
+
+    private function databaseFamily(): DatabaseFamily
+    {
+        return resolve(DatabasePlatformRegistry::class)->for(DB::connection())->family();
     }
 }

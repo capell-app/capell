@@ -19,6 +19,7 @@ use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Translation;
 use Capell\Core\Support\Creator\PageCreator;
+use Capell\Core\Support\Media\PictureInMedia;
 use Capell\Core\Support\Publishing\PublishSentinel;
 use Capell\Core\Support\SiteSpec\SiteSpecApplierRegistry;
 use Capell\Core\Support\SiteSpec\SiteSpecAttachedMedia;
@@ -164,6 +165,11 @@ final class ApplySiteSpecToSiteAction
             $owner = $download->pageSlug === null ? $site : ($pagesBySlug[$download->pageSlug] ?? null);
 
             if ($owner === null) {
+                return false;
+            }
+
+            // The page uses a picture straight from Media, which an upload of its own would lie behind, unseen.
+            if (PictureInMedia::namedBy($owner, $download->collection) !== null) {
                 return false;
             }
 

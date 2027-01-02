@@ -284,6 +284,19 @@ it('stores the error pages again when a picture that the site takes from the lib
     'removed' => static fn (LibraryPicture $picture): ?bool => $picture->delete(),
 ]);
 
+it('stores the error pages again when the logo that the site chose from Media is replaced', function (string $setting): void {
+    config()->set('filesystems.disks.public.visibility', 'public');
+    ['site' => $site] = makeErrorPageSite();
+    $inMedia = ['collection_name' => 'uploads', 'disk' => 'public', 'conversions_disk' => 'public', 'mime_type' => 'image/png'];
+    $chosen = Media::factory()->model($site)->createOne($inMedia);
+    $other = Media::factory()->model($site)->createOne($inMedia);
+    $site->update(['meta' => [...($site->meta ?? []), $setting => $chosen->id]]);
+
+    // A replaced picture keeps its address.
+    expect(errorPagesStoredAgainBy(fn (): bool => $chosen->update(['size' => 4321])))->toBe(storedErrorPagesOf($site))
+        ->and(errorPagesStoredAgainBy(fn (): bool => $other->update(['size' => 4321])))->toBe([]);
+})->with(['logo' => 'logo_media_id', 'logo for dark backgrounds' => 'logo_inverted_media_id', 'picture for shared links' => 'image_media_id']);
+
 it('saves the change and says so in the log when the error pages cannot be looked at', function (): void {
     ['site' => $site] = makeErrorPageSite();
     app()->bind(ErrorPageRegenerationScope::class, static fn (): never => throw new RuntimeException('Out of order.'));

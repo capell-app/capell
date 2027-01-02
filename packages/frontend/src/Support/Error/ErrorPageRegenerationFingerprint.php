@@ -42,7 +42,7 @@ use Illuminate\Database\Eloquent\Model;
  */
 final readonly class ErrorPageRegenerationFingerprint
 {
-    /** What an error page shows of its site that may come from the library of a package. */
+    /** What an error page shows of its site that may be chosen from Media or from the library of a package. */
     public const array CHOSEN_PICTURES = [MediaCollectionEnum::Logo, MediaCollectionEnum::LogoInverted, MediaCollectionEnum::Image];
 
     public function __construct(private ErrorPageManifestStore $manifestStore) {}
@@ -110,8 +110,8 @@ final readonly class ErrorPageRegenerationFingerprint
     }
 
     /**
-     * The pictures as visitors get them from the library of a package: none when they may not see one, and another
-     * address when its file is renamed.
+     * The chosen pictures as visitors get them: none when they may not see one, and another address when its file is
+     * renamed. One that is replaced in Media keeps its address, so its size counts too.
      *
      * @return array<string, string>
      */
@@ -120,7 +120,11 @@ final readonly class ErrorPageRegenerationFingerprint
         $site = Site::query()->select(['id', 'meta'])->find($siteId);
 
         return $site instanceof Site ? array_map(
-            static fn (Model $picture): string => $picture instanceof MediaContract ? $picture->getUrl() : '',
+            static fn (Model $picture): string => match (true) {
+                $picture instanceof Media => $picture->getUrl() . '|' . $picture->size . '|' . $picture->getCustomProperty('replaced_at'),
+                $picture instanceof MediaContract => $picture->getUrl(),
+                default => '',
+            },
             PagePicture::fromLibrary([$site], self::CHOSEN_PICTURES)[0] ?? [],
         ) : [];
     }

@@ -14,7 +14,6 @@ use Capell\Admin\Enums\SchemaExtenderEnum;
 use Capell\Admin\Enums\SiteCreateWizardHookEnum;
 use Capell\Admin\Filament\Components\Forms\FixedWidthSidebar;
 use Capell\Admin\Filament\Components\Forms\ImageIconUpload;
-use Capell\Admin\Filament\Components\Forms\MediaLibraryFileUpload;
 use Capell\Admin\Filament\Components\Forms\PageSelect;
 use Capell\Admin\Filament\Components\Forms\Site\DefaultPagesCheckboxList;
 use Capell\Admin\Filament\Components\Forms\Site\DomainsRepeater;
@@ -23,6 +22,7 @@ use Capell\Admin\Filament\Components\Forms\Site\FooterLineInput;
 use Capell\Admin\Filament\Components\Forms\Site\LanguageSelect;
 use Capell\Admin\Filament\Components\Forms\Site\LanguagesSchema;
 use Capell\Admin\Filament\Components\Forms\Site\SettingsSchema;
+use Capell\Admin\Filament\Components\Forms\Site\SitePicture;
 use Capell\Admin\Filament\Components\Forms\Site\SiteTranslationsRepeater;
 use Capell\Admin\Filament\Components\Forms\Site\StandardVideoSchema;
 use Capell\Admin\Filament\Components\Forms\Site\Wizard\DetailsStep;
@@ -31,6 +31,7 @@ use Capell\Admin\Filament\Components\Forms\SocialIcons;
 use Capell\Admin\Filament\Components\Forms\TranslationLanguageSelect;
 use Capell\Admin\Filament\Concerns\HasConfigurator;
 use Capell\Admin\Support\Schemas\AdminSchemaExtensionPipeline;
+use Capell\Core\Enums\MediaCollectionEnum;
 use Capell\Core\Enums\PackageRole;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Site;
@@ -353,11 +354,8 @@ class DefaultSiteConfigurator implements ConfiguratorInterface
         return Tab::make(__('capell-admin::generic.brand'))
             ->key('site-brand', isInheritable: false)
             ->schema([$this->metaGroup([
-                MediaLibraryFileUpload::make('logo')
-                    ->label(__('capell-admin::form.logo')),
-                MediaLibraryFileUpload::make('logo_inverted')
-                    ->label(__('capell-admin::form.logo_inverted'))
-                    ->hint(__('capell-admin::generic.logo_inverted_hint')),
+                SitePicture::make(MediaCollectionEnum::Logo, (string) __('capell-admin::form.logo')),
+                SitePicture::make(MediaCollectionEnum::LogoInverted, (string) __('capell-admin::form.logo_inverted'), (string) __('capell-admin::generic.logo_inverted_hint')),
                 ImageIconUpload::make('icon')
                     ->label(__('capell-admin::form.icon'))
                     ->disk('public')
@@ -377,9 +375,7 @@ class DefaultSiteConfigurator implements ConfiguratorInterface
                     // A site that never chose has its logo in its emails, and saving the form is no choice.
                     ->formatStateUsing(static fn (?Site $record = null): bool => (bool) data_get($record?->meta, 'mail.use_site_logo', true))
                     ->columnSpanFull(),
-                MediaLibraryFileUpload::make('image')
-                    ->label(__('capell-admin::form.site_share_image'))
-                    ->helperText(__('capell-admin::generic.site_share_image_help')),
+                SitePicture::make(MediaCollectionEnum::Image, (string) __('capell-admin::form.site_share_image'), (string) __('capell-admin::generic.site_share_image_help')),
                 ColorPicker::make('brand_color')
                     ->label(__('capell-admin::form.brand_color'))
                     ->helperText(__('capell-admin::generic.brand_color_info'))

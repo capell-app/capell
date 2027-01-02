@@ -97,12 +97,9 @@ final class ImageBox
         return blank($arguments['src'] ?? null);
     }
 
-    /** In the megabytes a phone or computer shows, rounded down so it never promises too much. */
     private static function limit(RichEditor $component): string
     {
-        $bytes = (int) $component->getFileAttachmentsMaxSize() * 1024;
-
-        return (string) max(floor($bytes / 100_000) / 10, 0.1);
+        return LibraryUploadRule::megabytes((int) $component->getFileAttachmentsMaxSize());
     }
 
     /** @param  array<string>  $types */

@@ -6,8 +6,11 @@ namespace Capell\Admin\Filament\Resources\Media\Actions;
 
 use Capell\Admin\Actions\Media\RepairMediaHealthAction;
 use Capell\Admin\Enums\MediaHealthRepairEnum;
+use Capell\Admin\Enums\ResourceEnum;
+use Capell\Admin\Support\Media\MediaDisplay;
 use Capell\Admin\Support\Media\MediaUseFinder;
 use Capell\Admin\Support\Notifications\DeletedRecordsMessage;
+use Capell\Admin\Support\Permissions\CapellAbility;
 use Capell\Core\Models\Media;
 use Filament\Actions\BulkAction;
 use Filament\Notifications\Notification;
@@ -42,7 +45,7 @@ final class RepairMediaHealthBulkAction
             description: __('capell-admin::bulk_actions.media_delete_unused_description'),
             icon: Heroicon::OutlinedTrash,
             color: 'danger',
-        );
+        )->visible(static fn (): bool => CapellAbility::allows(ResourceEnum::Media->permission('delete')));
     }
 
     private static function make(
@@ -84,7 +87,7 @@ final class RepairMediaHealthBulkAction
                 if ($result->skipped !== []) {
                     $unreadable = $result->unreadableTable === null ? '' : __('capell-admin::bulk_actions.media_repair_unreadable_table', ['table' => e($result->unreadableTable)]) . "\n";
                     $notification->body($unreadable . implode("\n", array_map(
-                        fn (array $row): string => self::skippedLine($row['id'], $row['reason'], $records->find($row['id'])),
+                        fn (array $row): string => self::skippedLine($repair, $row['reason'], $records->find($row['id'])),
                         $result->skipped,
                     )));
                 }
@@ -99,21 +102,27 @@ final class RepairMediaHealthBulkAction
             ->deselectRecordsAfterCompletion();
     }
 
-    /** Which file stayed, by name where this person may have it, and why. */
-    private static function skippedLine(int $id, string $reason, mixed $record): string
+    /** Which file stayed, by name, and why. The list this person chose it from shows the name as well. */
+    private static function skippedLine(MediaHealthRepairEnum $repair, string $reason, mixed $record): string
     {
-        if ($reason !== 'in_use' || ! $record instanceof Media) {
-            return sprintf('• #%d — %s', $id, self::repairReasonLabel($reason));
+        $label = self::repairReasonLabel($reason);
+
+        if (! $record instanceof Media) {
+            return '• ' . e($label);
         }
 
-        $use = resolve(MediaUseFinder::class)->for($record);
+        // A file in use stays for that reason, whoever may publish the page it is on.
+        $use = $repair === MediaHealthRepairEnum::DeleteUnused && $reason !== 'inaccessible'
+            ? resolve(MediaUseFinder::class)->for($record)
+            : null;
 
         return '• ' . e(__('capell-admin::media_usage.kept_in_use', [
-            'name' => $record->name,
+            'name' => MediaDisplay::name($record),
             'reason' => match (true) {
+                $use === null => $label,
                 ! $use->certain => __('capell-admin::media_usage.cannot_tell'),
                 $use->total() > 0 => $use->summary(),
-                default => self::repairReasonLabel($reason),
+                default => $label,
             },
         ]));
     }

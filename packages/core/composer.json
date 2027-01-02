@@ -56,6 +56,8 @@
         "capell-app/admin": "<1.0.101",
         "capell-app/installer": "*",
         "capell-app/marketplace": "<1.0.100",
+        "capell-app/media-library": "<=1.0.64",
+        "capell-app/migration-assistant": "<=1.0.63",
         "capell-app/navigation": "<=1.0.64",
         "capell-app/password-policy": "<=1.1.19",
         "capell-app/theme-foundation": "<=1.0.66",

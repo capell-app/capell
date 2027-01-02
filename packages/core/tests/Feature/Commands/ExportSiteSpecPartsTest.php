@@ -139,6 +139,26 @@ it('exports media as downloadable addresses and applying the export back keeps t
         ->and($images->first()?->getKey())->toBe($original->getKey());
 });
 
+it('exports the picture a page uses straight from Media, and applying the export back leaves it alone', function (): void {
+    $site = partsSite();
+    $picture = $site->addMediaFromString(partsPng())->usingFileName('shop.png')->toMediaCollection('uploads');
+    $about = partsPage($site, 'about');
+    $about->update(['meta' => [...($about->meta ?? []), 'image_media_id' => $picture->getKey()]]);
+    Http::fake(['https://93.184.216.34/*' => Http::response(partsPng(), 200, ['Content-Type' => 'image/png'])]);
+
+    $export = ExportSiteSpecAction::run($site, true);
+    expect($export->spec->media->images)->toBe(['about' => $picture->refresh()->getFullUrl()]);
+
+    $payload = $export->spec->toArray();
+    $payload['pages'][1]['sections'][0]['content'] = '<p>About, reworded.</p>';
+    ApplySiteSpecToSiteAction::run(CapellSiteSpecData::validateAndCreate($payload), $site->refresh());
+
+    $after = partsPage($site, 'about')->load('image');
+
+    expect($after->media()->count())->toBe(0)
+        ->and($after->image?->getKey())->toBe($picture->getKey());
+});
+
 it('leaves out an image an import could not download and says why', function (): void {
     Storage::fake('public', ['url' => 'http://garage.test/storage']);
     $site = partsSite();

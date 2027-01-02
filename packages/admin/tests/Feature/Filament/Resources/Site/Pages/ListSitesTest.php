@@ -97,6 +97,18 @@ it('can sort sites', function (): void {
         ->assertCanSeeTableRecords($sites->sortBy('name'), inOrder: true);
 });
 
+it('says before a site is copied what the copy shares and what stays behind', function (string $locale, array $shared, array $behind): void {
+    app()->setLocale($locale);
+    $site = Site::factory()->createOne();
+
+    Livewire::test(ListSites::class)
+        ->mountAction(TestAction::make(ReplicateSiteAction::class)->table($site))
+        ->assertMountedActionModalSee([...$shared, ...$behind]);
+})->with([
+    'English' => ['en', ['ayouts', 'ections'], ['rticles']],
+    'German' => ['de', ['ayouts', 'bschnitte'], ['rtikel']],
+]);
+
 it('can replicate site', function (): void {
     $site = Site::factory()->createOne();
 

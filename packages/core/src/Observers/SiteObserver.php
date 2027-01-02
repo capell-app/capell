@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Core\Observers;
 
+use Capell\Core\Actions\Media\KeepPictureOnItsSiteAction;
 use Capell\Core\Actions\Media\SyncStandardVideoUsageAction;
 use Capell\Core\Actions\SiteDomains\LoadSiteRoutingCandidatesAction;
 use Capell\Core\Actions\Sites\FindRetainedSiteRecordsAction;
@@ -20,6 +21,7 @@ use Capell\Core\Models\SiteDomain;
 use Capell\Core\Models\Translation;
 use Capell\Core\Support\Cache\AfterSave;
 use Capell\Core\Support\CapellCoreHelper;
+use Capell\Core\Support\Media\PictureInMedia;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
@@ -37,6 +39,7 @@ class SiteObserver
             $site->unsetRelation('theme');
         }
 
+        KeepPictureOnItsSiteAction::run($site, PictureInMedia::PLACES_OF_A_SITE);
         ValidateStoredViewSelectorsAction::run($site);
     }
 

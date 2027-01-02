@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Capell\Core\Actions\Upgrade\RunCapellUpgradeAction;
+use Capell\Core\Console\Commands\UpgradeCommand;
 use Capell\Core\Enums\CacheEnum;
 use Capell\Core\Enums\Upgrade\UpgradeRunEventLevel;
 use Capell\Core\Enums\Upgrade\UpgradeRunStatus;
@@ -506,6 +507,16 @@ it('never puts old code on a database that has changed', function (): void {
         ->and($this->site->restores)->toBe(0)
         ->and($this->site->run()->command)->toBe('php artisan capell:update-everything --continue')
         ->and(app()->isDownForMaintenance())->toBeTrue();
+});
+
+it('is the only one to say what comes next, and asks the upgrade to leave that out', function (): void {
+    queuedUpdate($this->site);
+
+    RunUpdateEverythingAction::run('the-run');
+
+    $upgrades = array_filter($this->site->processes->environments, static fn (string $line): bool => str_contains($line, 'capell:upgrade'), ARRAY_FILTER_USE_KEY);
+
+    expect($upgrades)->not->toBeEmpty()->each->toHaveKey(UpgradeCommand::STEP_OF_ANOTHER_PROGRAM);
 });
 
 it('goes back when the upgrade refused before it touched the database', function (): void {

@@ -25,6 +25,9 @@ use Throwable;
 /** What a stored value says to a person: text without tags, the name of a record instead of its number, a date. */
 final class ChangedValue
 {
+    /** @var list<string> numbers of Core's own Media, also where a package brings a library that counts from 1 as well */
+    private const array PICTURES_IN_MEDIA = ['meta.image_media_id', 'meta.logo_media_id', 'meta.logo_inverted_media_id'];
+
     /** @var array<string, class-string<Model>> the record a field points to */
     private const array RECORDS = [
         'layout_id' => Layout::class,
@@ -100,6 +103,10 @@ final class ChangedValue
             return (string) ($value ? __('capell-admin::generic.yes') : __('capell-admin::generic.no'));
         }
 
+        if (in_array($path, self::PICTURES_IN_MEDIA, true) && is_numeric($value)) {
+            return $this->recordNames[$path . ':' . $value] ??= $this->nameOf($this->records(Media::class)->whereKey((int) $value)->first());
+        }
+
         if (isset(self::RECORDS[$path]) && is_numeric($value)) {
             return $this->recordName(self::RECORDS[$path], (int) $value);
         }
@@ -128,8 +135,11 @@ final class ChangedValue
     /** @param  class-string<Model>  $model */
     private function findRecordName(string $model, int $key): string
     {
-        $record = $model === Media::class ? $this->picture($key) : $this->records($model)->whereKey($key)->first();
+        return $this->nameOf($model === Media::class ? $this->picture($key) : $this->records($model)->whereKey($key)->first());
+    }
 
+    private function nameOf(?Model $record): string
+    {
         foreach (['name', 'title', 'file_name'] as $attribute) {
             $name = $record?->getAttribute($attribute);
 

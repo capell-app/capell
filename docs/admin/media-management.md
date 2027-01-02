@@ -17,6 +17,25 @@ Manage images and files for your sites from **Media** in the admin sidebar.
 
 Uploaded files are served from your site's own address, so Capell refuses types a browser would run as a page: HTML, XML and script files, and any file type not on the allowed list. An SVG is stored only when it is a plain drawing. If an SVG is refused, export it again from your design tool without scripts, embedded HTML or interactivity. To allow another file type, a developer adds its extension to [`capell.media.uploads.allowed_extensions`](../development/configuration.md#core-config).
 
+## Use a picture on a page or a site
+
+_Not in Capell 1.0.100: it comes with the release after it._
+
+1. Open the page and choose **Add image**. For a site, open it under **Sites** and go to its logo, its logo for dark backgrounds or its share picture.
+2. Press **Choose a picture**. The window shows the pictures of this site, newest first. Type part of a name to find one.
+3. Choose a card, or add a file under **Upload a new picture**, and press **Use picture**.
+4. Save.
+
+**Use picture** adds your upload to **Media**, and it stays there also if you then leave the page without saving. To choose from **Media** after all, take the upload away again in the window. **Change** opens the same window. **Remove** takes the picture off this page or site only; it stays in **Media**.
+
+What you see is that one picture, not a copy, with the description and caption it has in **Media**. Several pages can use it. When you replace the file in **Media**, all of them show the new one. A picture that is used somewhere cannot be deleted there.
+
+- Each site has its own pictures. The window never shows those of another site, and not a private file.
+- You need the right to see **Media** to choose, and the right to add to **Media** to upload in the window. Without the first one you can still upload a picture for the page itself.
+- A picture that was uploaded straight to a page or a site earlier stays there and still shows. It is not in the window. If you choose one from **Media** instead, the earlier one is kept, and shows again when you remove the one from **Media**.
+- A new site has no pictures yet. Save it first, then choose its logo.
+- With an extension that brings its own library, its picker stands below, under **Pictures in the library of the extension**. A picture chosen from **Media** comes first.
+
 ## Add alt text and captions (per language)
 
 1. Open a media item using **Manage media**.
@@ -87,7 +106,7 @@ live. Do not replace it again: an administrator should remove the retained priva
 workspace after checking the failure report. Cleanup errors never replace the
 original exception from a failed replacement.
 
-- Deleting media removes it from the library. Check where an image is used before deleting, because pages referencing it will lose the image.
+- A file in use cannot be deleted: **Media** lists the pages that use it. Earlier versions of pages are not checked, so one that shows the file would lose the picture.
 
 ## Limits
 
@@ -100,5 +119,9 @@ original exception from a failed replacement.
 ## How it works (developers)
 
 Media AI actions come from the optional Media AI package. Admin only supplies the extension surface, so the default media surface works without the package. Package documentation should show an action only after its capture contract opens or waits for that action explicitly.
+
+A page names a picture of Media in `meta.image_media_id`, a key of Core's `media` table. `meta.image_id` is a key in the library of a package that brings its own media model. Both count from 1, so never look one up in the other table. A site does the same with `meta.logo_media_id`, `meta.logo_inverted_media_id` and `meta.image_media_id`. Read `$page->image`, `$site->logo`, `$site->logoInverted` or `$site->image`: it takes the picture of Media first, then the package's, then the record's own upload, and only one that a visitor may see.
+
+A form offers the window with `ImageSourcePicker::make('image')->sourceStatePath('meta.image_source')->choosesFromMedia()`. Use it for a site, or for a record that belongs to a site, and run `KeepPictureOnItsSiteAction` when the record is saved, so that a number of another site is never stored.
 
 Localized media metadata (alt text, captions, credits, decorative flag) is stored on the shared polymorphic `translations` table in the translation `meta` JSON column. The active backend is resolved from `capell.media.backend` (`CAPELL_MEDIA_BACKEND`, default `spatie`). Render media in Blade with `<x-capell::media>` so output stays on the public-safety contract.

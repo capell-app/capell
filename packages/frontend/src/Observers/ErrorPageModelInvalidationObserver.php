@@ -12,6 +12,7 @@ use Capell\Core\Models\SiteDomain;
 use Capell\Core\Models\Translation;
 use Capell\Core\Support\Install\InstallRunState;
 use Capell\Core\Support\Media\MediaModel;
+use Capell\Core\Support\Media\PictureInMedia;
 use Capell\Frontend\Actions\RegenerateSiteErrorPagesAction;
 use Capell\Frontend\Support\Error\ErrorPageRegenerationFingerprint;
 use Capell\Frontend\Support\Error\ErrorPageRegenerationQueue;
@@ -170,7 +171,7 @@ final class ErrorPageModelInvalidationObserver
         if (! in_array($media->collection_name, [
             MediaCollectionEnum::Logo->value,
             MediaCollectionEnum::LogoInverted->value,
-        ], true)) {
+        ], true) && ! PictureInMedia::isNamedByItsSite($media)) {
             return null;
         }
 

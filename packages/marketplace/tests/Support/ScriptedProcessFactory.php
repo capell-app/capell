@@ -15,6 +15,9 @@ final class ScriptedProcessFactory implements ProcessFactoryInterface
     /** @var list<string> */
     public array $commands = [];
 
+    /** @var array<string, array<string, string|false>> What each command was given to read, by its line. */
+    public array $environments = [];
+
     /** @param  array<string, array{0: int, 1?: string, 2?: Closure(): void}>  $answers  Exit code, words on the error stream, and what happens meanwhile. */
     public function __construct(public array $answers = []) {}
 
@@ -24,6 +27,7 @@ final class ScriptedProcessFactory implements ProcessFactoryInterface
     {
         $line = is_array($command) ? implode(' ', $command) : $command;
         $this->commands[] = $line;
+        $this->environments[$line] = $environment ?? [];
 
         foreach ($this->answers as $part => $answer) {
             if (! str_contains($line, $part)) {

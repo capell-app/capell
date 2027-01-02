@@ -34,8 +34,8 @@ it('takes no picture larger than the site can store, and says how large one can 
     $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->assertDontSee('Up to 1 MB.')
         ->set('data.meta.image_source_choosing', true);
 
-    // Once under a picture from Media and once under one uploaded for this page alone.
-    expect(substr_count($editor->html(), 'Up to 1 MB.'))->toBe(2);
+    // Under a picture uploaded for this page alone. One for Media says it in the window that adds it.
+    $editor->assertSee('Up to 1 MB.');
 });
 
 it('refuses a phone photo in HEIC in every picture box, and names what it takes', function (string $box): void {

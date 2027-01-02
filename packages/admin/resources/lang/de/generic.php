@@ -140,7 +140,7 @@ return [
     'parent_page_info' => 'Ordnen Sie diese Seite unter einer anderen ein, um die öffentliche URL und die Navigationshierarchie zu bilden.',
     'publish_option_setup_description' => 'Wählen Sie das Layout und ab wann diese Seite sichtbar ist.',
     'publish_setup_description' => 'Wählen Sie das Layout und wann diese Seite online geht.',
-    'copy_pages_helper' => 'Kopiert alle Seiten der ursprünglichen Website in die neue Website.',
+    'copy_pages_helper' => 'Die Seiten kommen mit, samt eigenen Kopien der Bilder, die aus „Medien“ gewählt sind; Layouts, Abschnitte und Bilder in Texten bleiben mit der ursprünglichen Website geteilt; Artikel und Bilder, die direkt auf einer Seite hochgeladen wurden, bleiben zurück.',
     'core' => 'Core',
     'css' => 'CSS',
     'core_pages_all' => 'Alle Seiten anzeigen',
