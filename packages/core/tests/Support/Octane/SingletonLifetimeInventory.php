@@ -14,6 +14,7 @@ use Capell\Admin\Support\AdminSurfaceContributionRegistry;
 use Capell\Admin\Support\AdminZoneRegistry;
 use Capell\Admin\Support\Agent\AgentAdminToolInvocationService;
 use Capell\Admin\Support\Agent\AgentAdminToolRegistry;
+use Capell\Admin\Support\Bin\Bin;
 use Capell\Admin\Support\Bridges\AdminBridgeRegistrar;
 use Capell\Admin\Support\Bridges\AdminBridgeRegistry;
 use Capell\Admin\Support\CapellAdminManager;
@@ -259,6 +260,7 @@ final class SingletonLifetimeInventory
             LatePanelRegistry::class => self::boot('The panels are made once for each application and hold no request state.'),
             AgentAdminToolRegistry::class => self::boot('Admin agent tools are package boot registrations and resolve actor scope per invocation.'),
             AgentAdminToolInvocationService::class => self::stateless('The invocation service retains only readonly registries and cache-backed confirmation collaborators.'),
+            Bin::class => self::boot('Which kinds of record the bin keeps, and what holds one back, are package boot registrations; records are read per call, never cached.'),
             ExtensionPageRegistry::class => self::boot('Extension pages are package boot registrations.'),
             AdminNotificationGroupRegistry::class => self::boot('Notification groups are package boot registrations.'),
             NotificationChannelRegistry::class => self::boot('Notification channels are package boot registrations; whether one is connected is asked each time.'),
