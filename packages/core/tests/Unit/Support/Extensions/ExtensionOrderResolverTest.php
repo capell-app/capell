@@ -61,3 +61,39 @@ it('rejects duplicate and empty keys', function (): void {
     expect(fn (): ExtensionPosition => ExtensionPosition::before(' '))
         ->toThrow(InvalidArgumentException::class);
 });
+
+it('asks an item for its place no more often when there are more items', function (): void {
+    $timesPerItem = static function (int $count): float {
+        $asked = 0;
+        (new ExtensionOrderResolver)->resolve(
+            range(1, $count),
+            static fn (int $item): string => 'item-' . $item,
+            static function (int $item) use (&$asked): ExtensionPosition {
+                $asked++;
+
+                return ExtensionPosition::priority($item % 7);
+            },
+        );
+
+        return $asked / $count;
+    };
+
+    expect($timesPerItem(200))->toBeLessThanOrEqual($timesPerItem(10));
+});
+
+it('puts an item that waited for another back at its own place among the rest', function (): void {
+    $positions = [
+        'late' => ExtensionPosition::priority(50),
+        'child' => ExtensionPosition::after('first'),
+        'first' => ExtensionPosition::priority(-10),
+        'early' => ExtensionPosition::priority(-5),
+        'plain' => ExtensionPosition::priority(0),
+        'grandchild' => ExtensionPosition::after('child'),
+    ];
+
+    expect((new ExtensionOrderResolver)->resolve(
+        array_keys($positions),
+        static fn (string $item): string => $item,
+        static fn (string $item): ExtensionPosition => $positions[$item],
+    ))->toBe(['first', 'early', 'child', 'plain', 'grandchild', 'late']);
+});
