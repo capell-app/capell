@@ -141,7 +141,7 @@ return [
     'parent_page_info' => 'Place this page under another page to build the public URL and navigation hierarchy.',
     'publish_option_setup_description' => 'Choose the layout and when this page becomes visible.',
     'publish_setup_description' => 'Choose the layout and when this page goes live.',
-    'copy_pages_helper' => 'Copy all pages from the original site to the new site.',
+    'copy_pages_helper' => 'Pages come along, with their own copies of the pictures chosen from Media; layouts, sections and the pictures inside texts stay shared with the original site; articles, and pictures uploaded straight to a page, stay behind.',
     'core' => 'Core',
     'css' => 'CSS',
     'core_pages_all' => 'Show all pages',
