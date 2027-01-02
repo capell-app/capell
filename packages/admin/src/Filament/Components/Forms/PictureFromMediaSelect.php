@@ -149,7 +149,10 @@ final class PictureFromMediaSelect extends ModalTableSelect
 
         foreach ($this->isDisabled() ? [] : ['select', 'takeOff'] as $name) {
             $action = $this->getAction($name);
-            $buttons .= $action instanceof Action && $action->isVisible() ? $action->toHtml() : '';
+
+            if ($action instanceof Action && $action->isVisible()) {
+                $buttons .= ($name === 'select' ? $this->dressWindowButton($action) : $action)->toHtml();
+            }
         }
 
         return $this->wrapEmbeddedHtml(
@@ -214,16 +217,9 @@ final class PictureFromMediaSelect extends ModalTableSelect
 
     private function window(Action $action): Action
     {
-        $isChange = filled($this->getState()) || (bool) $this->evaluate($this->replacesAPicture);
-        $label = (string) ($isChange ? __('capell-admin::button.change') : __('capell-admin::media_usage.from_media_placeholder'));
-
-        $action
-            ->label($label)
-            ->icon($isChange ? null : Heroicon::OutlinedPhoto)
+        return $action
             ->iconPosition(IconPosition::Before)
-            ->color($isChange ? 'primary' : 'gray')
             ->size('sm')
-            ->extraAttributes(['aria-label' => $this->nameForReading($label)], merge: true)
             ->visible(fn (): bool => self::isOffered($this->makeGetUtility(), $this->ownerOfPicture()))
             ->slideOver(false)
             ->modalHeading($this->nameForReading((string) __('capell-admin::media_usage.from_media_placeholder')))
@@ -244,6 +240,19 @@ final class PictureFromMediaSelect extends ModalTableSelect
                 $this->getTableSelect(),
             ])
             ->action(static fn (PictureFromMediaSelect $component, array $data) => $component->use($data));
+    }
+
+    /** The button as the field stands now. It is made once in a request, and the window it opens changes the field. */
+    private function dressWindowButton(Action $action): Action
+    {
+        $isChange = filled($this->getState()) || (bool) $this->evaluate($this->replacesAPicture);
+        $label = (string) ($isChange ? __('capell-admin::button.change') : __('capell-admin::media_usage.from_media_placeholder'));
+
+        $action
+            ->label($label)
+            ->icon($isChange ? null : Heroicon::OutlinedPhoto)
+            ->color($isChange ? 'primary' : 'gray')
+            ->extraAttributes(['aria-label' => $this->nameForReading($label)], merge: true);
 
         return $isChange ? $action->link() : $action->button();
     }

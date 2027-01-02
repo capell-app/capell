@@ -102,6 +102,18 @@ it('puts a picture of Media on a page without a copy, and keeps it when the page
         ->and(Media::query()->count())->toBe($files);
 });
 
+it('offers to change a picture as soon as it is chosen, and to choose one as soon as it is taken off', function (): void {
+    $button = fn (Testable $screen): string => strip_tags(Str::after($screen->html(), 'class="capell-picture-from-media-actions"'));
+    $change = (string) __('capell-admin::button.change');
+
+    $screen = useInWindow(openPage()->set('data.meta.image_source_choosing', true), ['selection' => $this->picture->getKey()]);
+    expect(Str::before($button($screen), (string) __('capell-admin::button.remove')))->toContain($change);
+
+    $screen->callAction(TestAction::make('takeOff')->schemaComponent(pictureField($screen)->getKey(isAbsolute: false)))
+        ->set('data.meta.image_source_choosing', true);
+    expect(Str::before($button($screen), '</div>'))->toContain((string) __('capell-admin::media_usage.from_media_placeholder'));
+});
+
 it('offers the pictures of the page’s own site only, and finds them by name', function (): void {
     keepInMedia($this->site, 'Market');
     keepInMedia(Site::factory()->createOne(), 'Theirs');
