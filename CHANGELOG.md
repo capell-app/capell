@@ -7,6 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- **A command or seeder of your own that calls `capell:install` and goes on knows the packages it has just added.** Since 1.0.101 it did not know Blog, Campaign Studio and Email Studio: an article had no model there, and their listeners did not run. `capell:cloud-bootstrap` was one of these commands.
 - On SQLite, a button that saves, publishes, moves, copies or deletes waits by itself while something else writes, such as the scheduler. Before, one person alone could read “Someone else is adding, moving or deleting something”. If it takes longer than ten seconds, the message says so, what you typed stays, and one more click does it.
 - **A photo straight from your phone goes in, also where the server takes only 2 MB.** A photo that is too large is made smaller in your browser before it is sent, and turned the right way up: in a text, as the picture of a page or an article, and on **Media**. Pictures that fit already, drawings, GIFs and pictures one can see through stay as they are. What still does not fit is refused with a message that says what to do and can be read whole on a phone.
 - On a scheduled page or article the main button is **Save** (**Speichern**). It keeps the date and says so, for example “Saved. Goes live 5 January, 09:00.” **Publish now** stands under the arrow. Before, the main button published at once.

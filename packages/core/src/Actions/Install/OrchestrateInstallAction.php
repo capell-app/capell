@@ -10,6 +10,7 @@ use Capell\Core\Contracts\ProgressReporter;
 use Capell\Core\Data\Install\InstallOrchestrationData;
 use Capell\Core\Data\Install\InstallRunResultData;
 use Capell\Core\Data\InstallInputData;
+use Capell\Core\Facades\CapellCore;
 use Capell\Core\Support\Install\InProcessInstallStepRunner;
 use Capell\Core\Support\Install\InstallClosingWork;
 use Capell\Core\Support\Install\InstallPlan;
@@ -40,6 +41,8 @@ final class OrchestrateInstallAction
         }
 
         $host->prepareApplication($inputData, $reporter);
+        /** @var list<string> $startedWith */
+        $startedWith = CapellCore::getInstalledPackages()->keys()->all();
 
         $result = $orchestration->resumeCommand === null
             ? $this->runInstall->runWithResult($inputData, $reporter)
@@ -72,8 +75,13 @@ final class OrchestrateInstallAction
 
         if ($this->stepRunner->close(InstallClosingWork::CACHES, $inputData, $reporter, ['caches' => $cachesToClear]) === null) {
             $this->clearCaches->handle($cachesToClear, $reporter);
-        } elseif (ClearCachesAction::includePackages($cachesToClear)) {
-            $this->stepRunner->close(InstallClosingWork::PACKAGE_LIST, $inputData, $reporter);
+        } else {
+            if (ClearCachesAction::includePackages($cachesToClear)) {
+                $this->stepRunner->close(InstallClosingWork::PACKAGE_LIST, $inputData, $reporter);
+            }
+
+            // The steps ran in processes of their own, so this one has not met the packages they added.
+            StartPackagesInstalledElsewhereAction::run($startedWith);
         }
 
         $host->reportManualChanges();
