@@ -7,6 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- The list of layouts opens with far fewer questions of the database, however many layouts it shows. This is felt most by people who look after one site or several. Who may see, change or delete a layout stays the same.
 - The command palette still reads afresh who may do what each time a screen opens, now with one record for each role instead of one for each permission a role holds.
 - The media library reads a file again for its duplicate check only when the file has changed.
 - On SQLite, a button that saves, publishes, moves, copies or deletes waits by itself while something else writes, such as the scheduler. Before, one person alone could read “Someone else is adding, moving or deleting something”. If it takes longer than ten seconds, the message says so, what you typed stays, and one more click does it.

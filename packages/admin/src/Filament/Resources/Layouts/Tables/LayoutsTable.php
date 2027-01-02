@@ -29,11 +29,13 @@ use Capell\Admin\Filament\Resources\Themes\ThemeResource;
 use Capell\Admin\Support\Media\RestoredPhotosMessage;
 use Capell\Admin\Support\Notifications\DeletedRecordsMessage;
 use Capell\Admin\Support\Permissions\CapellAbility;
+use Capell\Admin\Support\Users\AccountQuestionMemo;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\Layout;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Theme;
 use Capell\Core\Support\Permissions\AskedTogether;
+use Capell\Core\Support\Permissions\PermissionTeamContext;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Capell\Core\Support\TableName;
 use Filament\Actions\Action;
@@ -55,6 +57,7 @@ use Illuminate\Contracts\Database\Query\Expression as ExpressionContract;
 use Illuminate\Contracts\View\Factory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -153,6 +156,8 @@ class LayoutsTable implements TableConfigurator
             'creator',
             'editor',
             'image',
+            // Each card looks for its picture in all the media of its layout.
+            'media',
             'site',
             'theme',
         ])
@@ -216,8 +221,22 @@ class LayoutsTable implements TableConfigurator
 
     protected static function getSiteRecordUrl(Layout $record): ?string
     {
-        return $record->site instanceof Site && auth()->user()?->can('update', $record->site) === true
-            ? SiteResource::getUrl('edit', ['record' => $record->site])
+        $site = $record->site;
+        $user = auth()->user();
+
+        if (! $site instanceof Site || $user === null) {
+            return null;
+        }
+
+        $mayChange = static fn (): bool => $user->can('update', $site);
+
+        // Many rows are of the same site, and the answer takes the roles of this person on that site.
+        $allowed = $user instanceof Model
+            ? AccountQuestionMemo::remember('may change site', [$user], [$site->getKey(), PermissionTeamContext::activeTeamId()], $mayChange)
+            : $mayChange();
+
+        return $allowed
+            ? SiteResource::getUrl('edit', ['record' => $site])
             : null;
     }
 
