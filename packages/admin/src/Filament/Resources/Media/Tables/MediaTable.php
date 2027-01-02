@@ -450,6 +450,9 @@ class MediaTable implements TableConfigurator
                     return;
                 }
 
+                // The screen goes on with this record, and has to show the new file and size.
+                $record->refresh();
+
                 $notification = Notification::make()->title(__('capell-admin::media.replace_file_success'));
 
                 if ($result->cleanupWarning !== null) {

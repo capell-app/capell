@@ -1,4 +1,5 @@
 @php
+    use Capell\Admin\Support\Media\MediaDisplay;
     use Capell\Core\Models\Media;
     use Capell\Core\Support\Media\MediaCropPresetRepository;
 
@@ -6,7 +7,7 @@
     $isImage = $record instanceof Media && $record->isImage();
     $x = max(0, min(100, (int) ($get('focal_point_x') ?? 50)));
     $y = max(0, min(100, (int) ($get('focal_point_y') ?? 50)));
-    $imageUrl = $isImage ? $record->getFullUrl() : null;
+    $imageUrl = $isImage ? MediaDisplay::pictureUrl($record, $record->getFullUrl()) : null;
     $objectPosition = "{$x}% {$y}%";
     $presets = app(MediaCropPresetRepository::class)->all();
 @endphp
