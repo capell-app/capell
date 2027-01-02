@@ -224,6 +224,8 @@ final class PictureFromMediaSelect extends ModalTableSelect
             ->slideOver(false)
             ->modalHeading($this->nameForReading((string) __('capell-admin::media_usage.from_media_placeholder')))
             ->modalWidth(Width::FiveExtraLarge)
+            // A page of pictures is longer than the screen, and the button to use one stays in sight.
+            ->stickyModalFooter()
             ->modalSubmitActionLabel(__('capell-admin::media_usage.picker_use'))
             // The upload writes its file once the picture is stored for good, so nothing may hold that back.
             ->databaseTransaction(false)
