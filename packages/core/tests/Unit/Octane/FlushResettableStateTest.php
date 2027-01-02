@@ -41,6 +41,9 @@ use Illuminate\Support\Facades\File;
 use Laravel\Octane\Contracts\OperationTerminated;
 use Laravel\Octane\Events\WorkerStarting;
 use Livewire\Mechanisms\DataStore;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
 
 it('flushes tagged resettable services', function (): void {
     $resettable = new class implements Resettable
@@ -59,6 +62,28 @@ it('flushes tagged resettable services', function (): void {
     new FlushResettableState(app())->handle();
 
     expect($resettable->flushes)->toBe(1);
+});
+
+it('sees in the next operation that another process took a permission from a role', function (): void {
+    $registrar = resolve(PermissionRegistrar::class);
+    $role = Role::findOrCreate('octane-role', 'web');
+    $taken = Permission::findOrCreate('View:Octane', 'web');
+    $role->givePermissionTo($taken);
+    $roleHolds = static function () use ($registrar, $role): bool {
+        $permission = $registrar->getPermissions(['name' => 'View:Octane'])->first();
+
+        return $permission instanceof Permission && in_array($role->getKey(), $permission->roles->modelKeys(), true);
+    };
+
+    expect($roleHolds())->toBeTrue();
+
+    // The other process changes the database and empties the shared cache. It cannot reach the memory of this one.
+    $role->permissions()->detach($taken);
+    $registrar->getCacheRepository()->forget($registrar->cacheKey);
+
+    new FlushResettableState(app())->handle();
+
+    expect($roleHolds())->toBeFalse();
 });
 
 it('starts the next operation with fresh core runtime state and preserved boot registrations', function (): void {

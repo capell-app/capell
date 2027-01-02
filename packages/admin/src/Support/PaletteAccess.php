@@ -14,6 +14,7 @@ use Capell\Core\Support\Permissions\PermissionTeamContext;
 use Closure;
 use Filament\Facades\Filament;
 use Filament\Resources\Pages\Page as ResourcePage;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -110,19 +111,37 @@ final class PaletteAccess
     /**
      * Gives every permission the roles that hold it now, as the database has them.
      *
-     * Each role is read once and shared by its permissions, as Spatie shares them
-     * in its own cache. Eager loading would build one role model for every link.
+     * Where that is not what the cache said, the cache is dropped. It lasts a day, and a request that read the roles
+     * while they were being saved can put the old ones back after the save had emptied it.
      */
     private function readRoleLinksAfresh(): void
     {
         $registrar = resolve(PermissionRegistrar::class);
         $permissions = $registrar->getPermissions();
+        $remembered = $this->roleKeysOfEach($permissions);
+        $everyLinkIsKnown = $this->loadRoles($registrar, $permissions);
+
+        if (! $everyLinkIsKnown || $remembered !== $this->roleKeysOfEach($permissions)) {
+            // What this request holds is fresh already, so only the copy for later requests goes.
+            $registrar->getCacheRepository()->forget($registrar->cacheKey);
+        }
+    }
+
+    /**
+     * Each role is read once and shared by its permissions, as Spatie shares them
+     * in its own cache. Eager loading would build one role model for every link.
+     *
+     * @param  Collection<int, Model>  $permissions
+     * @return bool Whether the cache knows every permission that a role holds
+     */
+    private function loadRoles(PermissionRegistrar $registrar, Collection $permissions): bool
+    {
         $first = $permissions->first();
-        if (! $first instanceof Permission || $registrar->getRoleClass() !== Role::class) {
+        if (! $first instanceof Permission || $registrar->getPermissionClass() !== Permission::class || $registrar->getRoleClass() !== Role::class) {
             // Models of the site's own may choose or keep their roles differently.
             $permissions->load('roles');
 
-            return;
+            return true;
         }
 
         $relation = $first->roles();
@@ -144,6 +163,32 @@ final class PaletteAccess
                     ->all(),
             ));
         }
+
+        $unknown = $links->keys()->diff($permissions->modelKeys());
+        // A link can outlive its permission where the tables have no foreign keys; that one is nothing new.
+        if ($unknown->isEmpty()) {
+            return true;
+        }
+
+        return ! Permission::query()->whereKey($unknown->all())->exists();
+    }
+
+    /**
+     * @param  Collection<int, Model>  $permissions
+     * @return list<list<int|string>> In the order of the permissions
+     */
+    private function roleKeysOfEach(Collection $permissions): array
+    {
+        $keys = [];
+
+        foreach ($permissions as $permission) {
+            $roles = $permission->getRelationValue('roles');
+            $held = $roles instanceof Collection ? $roles->modelKeys() : [];
+            sort($held);
+            $keys[] = $held;
+        }
+
+        return $keys;
     }
 
     private function canAccessDestination(PaletteCommandData $command): bool
