@@ -7,6 +7,7 @@ use Capell\Admin\Enums\EditorEnum;
 use Capell\Admin\Filament\Components\Forms\ContentEditor;
 use Capell\Admin\Filament\Components\Forms\Editor\RichEditor;
 use Capell\Admin\Filament\Components\Forms\Editor\TinyEditor;
+use Capell\Admin\Support\Media\LibraryUploadRule;
 use Capell\Admin\Tests\Fixtures\Livewire;
 use Filament\Forms\Components\RichEditor as FilamentRichEditor;
 use Filament\Forms\Components\RichEditor\ToolbarButtonGroup;
@@ -77,6 +78,19 @@ it('tells the script for pasted photos the limit that really applies', function 
         ->and($told['messages']['size'])->toBe('This photo is :size MB. Your site accepts photos up to 2 MB. Save it as a JPG, or choose a smaller one.')
         ->and($told['messages']['type'])->toContain('PNG, JPG, GIF, WebP')
         ->and($told['messages']['lost'])->toContain(':count');
+});
+
+it('takes and names the same size in a text as anywhere else in the site', function (): void {
+    config()->set('media-library.max_file_size', 1024 * 1024);
+    $schema = Schema::make(Livewire::make())->statePath('data')->components([RichEditor::make('content')]);
+    $editor = $schema->getComponents()[0] ?? null;
+
+    throw_unless($editor instanceof RichEditor, RuntimeException::class, 'The editor was not registered.');
+
+    $told = json_decode(html_entity_decode((string) $editor->getExtraAttributes()['data-text-images']), true, flags: JSON_THROW_ON_ERROR);
+
+    expect($editor->getFileAttachmentsMaxSize())->toBe(LibraryUploadRule::maximumKilobytes())
+        ->and($told['messages']['size'])->toContain(LibraryUploadRule::maximumSize());
 });
 
 it('shows a short toolbar and keeps every other tool under More', function (): void {

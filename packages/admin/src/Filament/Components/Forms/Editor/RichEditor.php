@@ -9,6 +9,7 @@ use Capell\Admin\Filament\Components\Forms\Editor\Concerns\PublishesDraftImages;
 use Capell\Admin\Support\Editor\StoredHtml\StoredHtmlDocument;
 use Capell\Admin\Support\Editor\StoredHtml\StoredHtmlPlugin;
 use Capell\Admin\Support\Editor\StoredHtml\StoredHtmlStateCast;
+use Capell\Admin\Support\Media\LibraryUploadRule;
 use Filament\Actions\Action;
 use Filament\Forms;
 use Filament\Forms\Components\RichEditor\StateCasts\RichEditorStateCast;
@@ -64,11 +65,11 @@ class RichEditor extends Forms\Components\RichEditor
         return $this;
     }
 
-    /** The largest photo that would really arrive, whichever of the site's limits is the smallest. */
+    /** The same as for any other picture of the site: whichever of its limits is the smallest. */
     #[Override]
     public function getFileAttachmentsMaxSize(): int
     {
-        return GetTextImageLimitAction::run(parent::getFileAttachmentsMaxSize());
+        return min(LibraryUploadRule::maximumKilobytes(), GetTextImageLimitAction::run(parent::getFileAttachmentsMaxSize()));
     }
 
     /**
