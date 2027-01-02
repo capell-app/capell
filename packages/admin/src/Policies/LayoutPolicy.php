@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Capell\Admin\Policies;
 
 use Capell\Admin\Policies\Concerns\ResolvesShieldPermission;
+use Capell\Admin\Support\Users\AccountQuestionMemo;
 use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Models\Layout;
+use Capell\Core\Support\Permissions\PermissionTeamContext;
 use Capell\Core\Support\Permissions\SharedLayoutUse;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Illuminate\Foundation\Auth\User;
@@ -137,7 +139,19 @@ class LayoutPolicy
 
     private function canUseLayoutSite(User $user, Layout $layout): bool
     {
-        return SiteAccess::forActor($user)->canUseLayout($layout);
+        if ($layout->site_id === null) {
+            return true;
+        }
+
+        // The sites of a person are the same for every row of a list. Null is somebody with all sites.
+        $siteIds = AccountQuestionMemo::remember(
+            'sites for layouts',
+            [$user],
+            [PermissionTeamContext::activeTeamId()],
+            static fn (): ?array => SiteAccess::forActor($user)->allowedSiteIds(),
+        );
+
+        return $siteIds === null || in_array($layout->site_id, $siteIds, true);
     }
 
     private function canChangeLayout(User $user, Layout $layout, string $affix): bool
