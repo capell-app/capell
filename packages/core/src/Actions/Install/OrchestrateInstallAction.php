@@ -81,7 +81,7 @@ final class OrchestrateInstallAction
             }
 
             // The steps ran in processes of their own, so this one has not met the packages they added.
-            StartPackagesInstalledElsewhereAction::run($startedWith);
+            StartPackagesInstalledElsewhereAction::run($startedWith, $reporter);
         }
 
         $host->reportManualChanges();

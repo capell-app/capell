@@ -85,6 +85,7 @@ return [
         'package_list' => 'Paketliste erstellen',
     ],
     'step_stopped' => 'Der Schritt „:step“ wurde abgebrochen (Exit-Code :code).',
+    'not_started_here' => 'Installiert, aber in diesem Befehl nicht gestartet: :packages. Was hier noch folgt, läuft ohne diese Pakete. Der Grund steht im Protokoll der Anwendung. Machen Sie danach in einem neuen Befehl weiter.',
     'step_not_for_people' => 'php artisan capell:install führt diesen Befehl selbst aus, einmal für jeden Schritt. Führen Sie stattdessen diesen aus.',
     'recovery' => [
         'goes_on' => 'Weiter, wo die Installation angehalten hat: :count abgeschlossene Paketschritte werden nicht wiederholt.',
