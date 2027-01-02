@@ -177,6 +177,12 @@ final class InstalledRuntimeLifecycle
         $this->installerHasInstalled = true;
     }
 
+    /** Whether this process is capell:install, and not one that called it and goes on with work of its own. */
+    public function isTheInstallerItself(): bool
+    {
+        return $this->running('capell:install');
+    }
+
     public function invalidate(): void
     {
         $this->unavailable = true;
@@ -517,7 +523,7 @@ final class InstalledRuntimeLifecycle
     {
         return ! $this->installerHasInstalled
             && ! TrustedCorePackages::contains($package)
-            && $this->running('capell:install');
+            && $this->isTheInstallerItself();
     }
 
     private function discovering(): bool

@@ -85,6 +85,7 @@ return [
         'package_list' => 'Make the package list',
     ],
     'step_stopped' => 'The step ":step" was cut off (exit code :code).',
+    'not_started_here' => 'Installed, but this command could not start: :packages. What follows here runs without them. Look in the application log for the reason, then go on in a new command.',
     'step_not_for_people' => 'php artisan capell:install runs this command itself, once for each step. Run that one instead.',
     'recovery' => [
         'goes_on' => 'Going on where the installation stopped: :count finished package steps are not repeated.',

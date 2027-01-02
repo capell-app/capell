@@ -7,6 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- **A command or seeder of your own that calls `capell:install` and goes on knows the packages it has just added.** Since 1.0.101 it did not know Blog, Campaign Studio and Email Studio: an article had no model there, and their listeners did not run. `capell:cloud-bootstrap` was one of these commands. A package that cannot start there is named, and the installation still counts as finished. A package that the installation downloads with Composer is known from the next command on.
 - The command palette still reads afresh who may do what each time a screen opens, now with one record for each role instead of one for each permission a role holds.
 - The media library reads a file again for its duplicate check only when the file has changed.
 - On SQLite, a button that saves, publishes, moves, copies or deletes waits by itself while something else writes, such as the scheduler. Before, one person alone could read “Someone else is adding, moving or deleting something”. If it takes longer than ten seconds, the message says so, what you typed stays, and one more click does it.
