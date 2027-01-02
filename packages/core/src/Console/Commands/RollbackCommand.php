@@ -65,10 +65,10 @@ class RollbackCommand extends Command
         // assumed a shorter lifetime than the upgrade holding it could start while
         // that upgrade was still mid-migration.
         $lock = resolve(DatabaseUpgradeLock::class);
-        $token = $lock->acquire(CacheEnum::UpgradeLock->value, RunCapellUpgradeAction::UPGRADE_LOCK_SECONDS, owner: gethostname() ?: null);
+        $token = $lock->acquire(CacheEnum::UpgradeLock->value, RunCapellUpgradeAction::UPGRADE_LOCK_SECONDS);
 
         if ($token === null) {
-            $this->error('Another upgrade is running. Aborting.');
+            $this->error($lock->holder(CacheEnum::UpgradeLock->value)?->message() ?? (string) __('capell-core::upgrade.lock.nameless'));
 
             return Command::FAILURE;
         }

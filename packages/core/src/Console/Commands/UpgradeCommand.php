@@ -5,18 +5,22 @@ declare(strict_types=1);
 namespace Capell\Core\Console\Commands;
 
 use Capell\Core\Actions\Upgrade\BuildUpgradeReadinessReportAction;
+use Capell\Core\Actions\Upgrade\ClearStoppedUpgradeAction;
 use Capell\Core\Actions\Upgrade\CreateUpgradeRunAction;
 use Capell\Core\Actions\Upgrade\MarkUpgradeRunFinishedAction;
 use Capell\Core\Actions\Upgrade\ReportCapellUpgradeDryRunAction;
 use Capell\Core\Actions\Upgrade\RunCapellUpgradeAction;
 use Capell\Core\Console\Commands\Concerns\DescribesCommandOptions;
 use Capell\Core\Data\UpgradeRunOptions;
+use Capell\Core\Enums\CacheEnum;
 use Capell\Core\Enums\Upgrade\UpgradeRunStatus;
 use Capell\Core\Models\UpgradeRun;
 use Capell\Core\Support\TableName;
 use Capell\Core\Support\Upgrade\AggregateUpgradeReporter;
 use Capell\Core\Support\Upgrade\ConsoleUpgradeReporter;
+use Capell\Core\Support\Upgrade\DatabaseUpgradeLock;
 use Capell\Core\Support\Upgrade\DatabaseUpgradeReporter;
+use Capell\Core\Support\Upgrade\UpgradeLockHolder;
 use Illuminate\Console\Command;
 use Illuminate\Console\ConfirmableTrait;
 use Illuminate\Support\Facades\Schema;
@@ -26,6 +30,9 @@ class UpgradeCommand extends Command
 {
     use ConfirmableTrait;
     use DescribesCommandOptions;
+
+    /** Set by a program that runs this command as one of its steps, and opens the site and says what comes next itself. */
+    public const string STEP_OF_ANOTHER_PROGRAM = 'CAPELL_UPGRADE_IS_ONE_STEP';
 
     protected $description = 'Upgrade Capell: publish+run migrations, execute pending steps, record versions.';
 
@@ -40,10 +47,17 @@ class UpgradeCommand extends Command
         {--skip-steps : Do not run upgrade steps}
         {--only-migrations : Run migration phase only}
         {--only-steps : Run upgrade steps phase only}
-        {--force-step=* : Re-run a specific step id even if already applied}';
+        {--force-step=* : Re-run a specific step id even if already applied}
+        {--free-lock= : Only let go of the lock of an upgrade that was stopped on another server; the refusal names the id}';
 
     public function handle(): int
     {
+        $lockToFree = $this->option('free-lock');
+
+        if (is_string($lockToFree) && $lockToFree !== '') {
+            return $this->freeLock($lockToFree);
+        }
+
         $this->writeCommandIntro('upgrade Capell', $this->upgradeIntroDetails());
 
         $options = $this->upgradeRunOptions();
@@ -69,7 +83,7 @@ class UpgradeCommand extends Command
             : $consoleReporter;
 
         try {
-            $exitCode = RunCapellUpgradeAction::run($options, $reporter);
+            $exitCode = RunCapellUpgradeAction::run($options, $reporter, $run instanceof UpgradeRun ? (int) $run->getKey() : null);
         } catch (Throwable $throwable) {
             if ($run instanceof UpgradeRun) {
                 MarkUpgradeRunFinishedAction::run(
@@ -78,6 +92,8 @@ class UpgradeCommand extends Command
                     message: $throwable->getMessage(),
                 );
             }
+
+            $this->sayWhetherTheSiteIsClosed(self::FAILURE);
 
             throw $throwable;
         }
@@ -92,7 +108,49 @@ class UpgradeCommand extends Command
             );
         }
 
+        $this->sayWhetherTheSiteIsClosed($exitCode);
+
         return $exitCode;
+    }
+
+    private function freeLock(string $id): int
+    {
+        $freed = ClearStoppedUpgradeAction::run($id);
+
+        if ($freed instanceof UpgradeLockHolder) {
+            $this->info($freed->freedMessage());
+
+            return self::SUCCESS;
+        }
+
+        $holder = resolve(DatabaseUpgradeLock::class)->holder(CacheEnum::UpgradeLock->value);
+
+        if (! $holder instanceof UpgradeLockHolder) {
+            $this->info((string) __('capell-core::upgrade.lock.free_nothing'));
+
+            return self::SUCCESS;
+        }
+
+        if ($holder->id() !== $id) {
+            $this->error((string) __('capell-core::upgrade.lock.free_other'));
+        }
+
+        $this->error($holder->message());
+
+        return self::FAILURE;
+    }
+
+    /** This command did not close the site, so it does not open it either. Steps of the update can still be missing. */
+    private function sayWhetherTheSiteIsClosed(int $exitCode): void
+    {
+        if (! app()->isDownForMaintenance() || getenv(self::STEP_OF_ANOTHER_PROGRAM) !== false) {
+            return;
+        }
+
+        $this->newLine();
+        $this->warn($exitCode === self::SUCCESS
+            ? (string) __('capell-core::upgrade.site.still_closed')
+            : (string) __('capell-core::upgrade.site.stays_closed'));
     }
 
     /**

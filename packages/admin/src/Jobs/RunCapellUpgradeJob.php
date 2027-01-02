@@ -77,6 +77,7 @@ final class RunCapellUpgradeJob implements ShouldBeUnique, ShouldQueue
             $exitCode = RunCapellUpgradeAction::run(
                 $options,
                 new DatabaseUpgradeReporter($run),
+                $this->upgradeRunId,
             );
         } catch (Throwable $throwable) {
             MarkUpgradeRunFinishedAction::run(

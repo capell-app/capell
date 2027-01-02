@@ -65,16 +65,16 @@ it('ignores a release from a holder that no longer owns the lock', function (): 
         ->and($token)->not->toBeNull();
 });
 
-it('takes over a lock whose expiry has passed', function (): void {
-    // A hard-killed upgrade never releases, so the lock must free itself rather
-    // than blocking every future upgrade.
+it('takes over a lock of another server whose expiry has passed', function (): void {
+    // A hard-killed upgrade never releases, and nobody here can see that it is gone,
+    // so the lock must free itself rather than blocking every future upgrade.
     $lock = new DatabaseUpgradeLock;
 
     $lock->acquire('capell:upgrade', 60);
 
     DB::table(DatabaseUpgradeLock::TABLE)
         ->where('name', 'capell:upgrade')
-        ->update(['expires_at' => Date::now()->subMinute()]);
+        ->update(['owner' => 'web-2', 'expires_at' => Date::now()->subMinute()]);
 
     expect($lock->acquire('capell:upgrade', 60))->not->toBeNull();
 });
