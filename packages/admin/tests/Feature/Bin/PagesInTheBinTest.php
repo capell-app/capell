@@ -64,7 +64,7 @@ function buttonsOfTheLastMessage(): array
         ->mapWithKeys(static fn (Action $action): array => [(string) $action->getName() => (string) $action->getUrl()])->all();
 }
 
-function pageAt(Site $site, Language $language, string $slug, ?Page $parent = null): Page
+function binPageAt(Site $site, Language $language, string $slug, ?Page $parent = null): Page
 {
     $page = $parent instanceof Page ? Page::factory()->parent($parent)->createOne(['site_id' => $site->id, 'name' => $slug]) : Page::factory()->site($site)->createOne(['name' => $slug]);
     Translation::factory()->createOne(['translatable_type' => $page->getMorphClass(), 'translatable_id' => $page->id, 'language_id' => $language->id, 'title' => $slug, 'meta' => ['slug' => $slug]]);
@@ -167,11 +167,11 @@ it('does not offer an address that another page in the bin has', function (): vo
     Date::setTestNow('2026-05-01 12:00:00');
     $site = Site::factory()->createOne();
     $language = Language::factory()->english()->createOne();
-    $about = pageAt($site, $language, 'about');
-    $second = pageAt($site, $language, 'about-2');
+    $about = binPageAt($site, $language, 'about');
+    $second = binPageAt($site, $language, 'about-2');
     $about->delete();
     $second->delete();
-    pageAt($site, $language, 'about');
+    binPageAt($site, $language, 'about');
 
     pagesInTheBin()
         ->mountAction(TestAction::make('restore')->table($about))
@@ -185,11 +185,11 @@ it('does not offer an address that another page in the bin has', function (): vo
 it('offers another address when a page has taken the old one, and overwrites nothing', function (): void {
     $site = Site::factory()->createOne();
     $language = Language::factory()->english()->createOne();
-    $about = pageAt($site, $language, 'about');
-    $team = pageAt($site, $language, 'team', $about);
+    $about = binPageAt($site, $language, 'about');
+    $team = binPageAt($site, $language, 'team', $about);
     $about->delete();
-    $newAbout = pageAt($site, $language, 'about');
-    $second = pageAt($site, $language, 'about-2');
+    $newAbout = binPageAt($site, $language, 'about');
+    $second = binPageAt($site, $language, 'about-2');
 
     pagesInTheBin()
         ->mountAction(TestAction::make('restore')->table($about))
