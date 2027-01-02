@@ -6,6 +6,7 @@ namespace Capell\Core\Support\Extensions;
 
 use Capell\Core\Data\Extensions\ExtensionOrderDiagnosticData;
 use LogicException;
+use SplMinHeap;
 
 /** @experimental */
 final class ExtensionOrderResolver
@@ -45,8 +46,14 @@ final class ExtensionOrderResolver
 
         $edges = array_fill(0, count($values), []);
         $in = array_fill(0, count($values), 0);
+        $weights = [];
         foreach ($values as $i => $item) {
             $pos = $position === null ? null : $position($item);
+            $weights[$i] = match ($pos?->kind) {
+                'first' => PHP_INT_MIN,
+                'last' => PHP_INT_MAX,
+                default => $pos === null ? 0 : $pos->priority,
+            };
             if ($pos === null || $pos->anchor === null || ! isset($index[$pos->anchor])) {
                 if ($pos?->anchor !== null) {
                     $this->diagnostics[] = new ExtensionOrderDiagnosticData('missing-anchor', $keys[$i], $pos->anchor);
@@ -62,29 +69,22 @@ final class ExtensionOrderResolver
             $in[$to]++;
         }
 
-        $ready = array_keys(array_filter($in, static fn (int $count): bool => $count === 0));
+        // Always hands out the lightest item that waits for nothing, and of equals the one that came first.
+        /** @var SplMinHeap<array{int, int}> $ready */
+        $ready = new SplMinHeap;
+        foreach ($in as $i => $count) {
+            if ($count === 0) {
+                $ready->insert([$weights[$i], $i]);
+            }
+        }
+
         $ordered = [];
-        while ($ready !== []) {
-            usort($ready, function (int $a, int $b) use ($values, $position): int {
-                $weight = static function (int $i) use ($values, $position): int {
-                    $p = $position === null ? null : $position($values[$i]);
-
-                    return match ($p?->kind) {
-                        'first' => PHP_INT_MIN,
-                        'last' => PHP_INT_MAX,
-                        default => $p === null ? 0 : $p->priority,
-                    };
-                };
-
-                return [$weight($a), $a] <=> [$weight($b), $b];
-            });
-            $i = array_shift($ready);
-            throw_unless(is_int($i), LogicException::class, 'Extension ordering queue contained an invalid item index.');
-
+        while (! $ready->isEmpty()) {
+            [, $i] = $ready->extract();
             $ordered[] = $values[$i];
             foreach ($edges[$i] as $to) {
                 if (--$in[$to] === 0) {
-                    $ready[] = $to;
+                    $ready->insert([$weights[$to], $to]);
                 }
             }
         }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Core\Octane;
 
 use Illuminate\Contracts\Foundation\Application;
+use Spatie\Permission\PermissionRegistrar;
 
 final readonly class FlushResettableState
 {
@@ -22,6 +23,12 @@ final readonly class FlushResettableState
             }
 
             $service->flushOctaneState();
+        }
+
+        // A worker keeps what each role may do in memory for as long as it runs. Another process may have changed that
+        // since and emptied the shared cache, which this one would not read again.
+        if ($application->resolved(PermissionRegistrar::class)) {
+            $application->make(PermissionRegistrar::class)->clearPermissionsCollection();
         }
     }
 }

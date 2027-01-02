@@ -48,6 +48,7 @@ use Capell\Admin\Filament\Resources\Pages\Actions\ExportPagesBulkAction;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Support\AdminSurfaceLookup;
 use Capell\Admin\Support\AdminZoneRegistry;
+use Capell\Admin\Support\Bin\Bin;
 use Capell\Admin\Support\Blueprints\BlueprintFormHeading;
 use Capell\Admin\Support\DatabaseUrlExpression;
 use Capell\Admin\Support\Loader\SiteLoader;
@@ -109,7 +110,7 @@ class PagesTable implements TableConfigurator
     #[Override]
     public static function configure(Table $table): Table
     {
-        return ListKit::collapsibleFilters($table)
+        return ListKit::collapsibleFilters(Bin::on($table))
             ->modifyQueryUsing(self::getTableQuery(...))
             ->defaultSort('updated_at', 'desc')
             ->columns(static::getTableColumns())
@@ -471,9 +472,7 @@ class PagesTable implements TableConfigurator
     /** Every row then says "Deleted", so the date it was deleted and its Restore button get the room, on a phone above all. */
     protected static function showsOnlyDeleted(HasTable $livewire): bool
     {
-        $value = $livewire->getTableFilterState('trashed')['value'] ?? null;
-
-        return filled($value) && ! (bool) $value;
+        return Bin::isOpen($livewire);
     }
 
     /**

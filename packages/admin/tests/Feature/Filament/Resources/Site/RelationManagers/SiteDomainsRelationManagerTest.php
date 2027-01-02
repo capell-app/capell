@@ -68,7 +68,7 @@ it('can search domains', function (): void {
         'pageClass' => EditSite::class,
     ])
         ->assertSuccessful()
-        ->searchTable($siteDomain->getKey())
+        ->searchTable($siteDomain->domain)
         ->assertCountTableRecords(1)
         ->assertCanSeeTableRecords([$siteDomain]);
 });

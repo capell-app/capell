@@ -28,7 +28,6 @@ use Capell\Core\Actions\RestoreSiteAction;
 use Capell\Core\Contracts\Permissions\RoleTemplatePermissions;
 use Capell\Core\Enums\Permissions\RoleTemplate;
 use Capell\Core\Models\Blueprint;
-use Capell\Core\Models\DeletionBatchRecord;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Layout;
 use Capell\Core\Models\Media as CapellMedia;
@@ -261,7 +260,7 @@ it('tells the second of two people that nothing was left to restore', function (
     expect($action->record($stale)->process(null, ['record' => $stale]))->toBeFalse();
 })->with(['page', 'media', 'layout']);
 
-it('names the address in the way when another page took it, and restores nothing', function (): void {
+it('brings a page beneath back at another address when its own was taken', function (): void {
     $parent = Page::factory()->createOne();
     $child = Page::factory()->parent($parent)->createOne();
     $language = Language::factory()->english()->createOne();
@@ -273,11 +272,11 @@ it('names the address in the way when another page took it, and restores nothing
     restoreInList($parent);
     $message = FilamentNotificationSnapshots::pull()->firstOrFail();
 
-    expect($message->getTitle())->toBe('Not restored: another page uses this address now')
-        ->and($message->getBody())->toContain('/child-collision')
-        ->and($parent->fresh()->trashed())->toBeTrue()
-        ->and($child->fresh()->trashed())->toBeTrue()
-        ->and(DeletionBatchRecord::query()->where('model_type', Page::class)->whereIn('model_id', [$parent->id, $child->id])->count())->toBe(2)
+    expect($message->getBody())->toContain('/child-collision-2')
+        ->and($parent->fresh()->trashed())->toBeFalse()
+        ->and($child->fresh()->trashed())->toBeFalse()
+        ->and($child->fresh()->pageUrls()->pluck('url')->all())->toBe(['/child-collision-2'])
+        ->and($replacement->fresh()->pageUrls()->pluck('url')->all())->toContain('/child-collision')
         ->and(Page::isBroken())->toBeFalse();
 })->group('restore-review');
 
@@ -291,10 +290,10 @@ it('links to the deleted records in the message after a delete', function (strin
 
     $delete($record);
     $message = FilamentNotificationSnapshots::pull()->firstOrFail(fn (Notification $message): bool => $message->getActions() !== []);
-    $link = collect($message->getActions())->whereInstanceOf(Action::class)->sole();
+    $link = collect($message->getActions())->whereInstanceOf(Action::class)->sole(static fn (Action $action): bool => $action->getName() === 'show-deleted');
 
     expect($record->fresh()->trashed())->toBeTrue()
-        ->and($message->getBody())->toContain('You can bring it back.')
+        ->and($message->getBody())->toContain($kind === 'page' ? 'In the bin for 30 days.' : 'You can bring it back.')
         ->and($link->getUrl())->toBe($resource::getUrl('index', ['filters' => ['trashed' => ['value' => '0']]]));
 })->with([
     'a page, in the list' => ['page', fn (Page $page) => Livewire::test(ListPages::class)->callAction(TestAction::make('delete')->table($page)), PageResource::class],
@@ -316,7 +315,7 @@ it('finds a deleted system page through the message, and restores it', function 
 
     Livewire::test(ListPages::class)->filterTable('system_pages', true)->callAction(TestAction::make('delete')->table($page));
     $message = FilamentNotificationSnapshots::pull()->firstOrFail(fn (Notification $message): bool => $message->getActions() !== []);
-    $link = (string) collect($message->getActions())->whereInstanceOf(Action::class)->sole()->getUrl();
+    $link = (string) collect($message->getActions())->whereInstanceOf(Action::class)->sole(static fn (Action $action): bool => $action->getName() === 'show-deleted')->getUrl();
     parse_str((string) parse_url($link, PHP_URL_QUERY), $query);
 
     Livewire::withQueryParams($query)->test(ListPages::class)
@@ -518,7 +517,7 @@ it('promises a way back only when the list can show deleted records', function (
     $message = DeletedRecordsMessage::afterOne(Notification::make()->title('Deleted'), $promised ? new EditPage : new EditFlatPage, $page);
 
     expect($message->getActions() !== [])->toBe($promised)
-        ->and(str_contains((string) $message->getBody(), 'bring it back'))->toBe($promised);
+        ->and(str_contains((string) $message->getBody(), 'In the bin'))->toBe($promised);
 })->with(['pages' => true, 'a list without the filter' => false]);
 
 it('does not send somebody to deleted records they may not bring back', function (): void {

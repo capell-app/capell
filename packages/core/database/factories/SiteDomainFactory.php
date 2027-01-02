@@ -19,10 +19,16 @@ class SiteDomainFactory extends Factory
 
     protected $model = SiteDomain::class;
 
+    /**
+     * The database refuses the same address twice. The random generator forgets in each test what it gave out, and a
+     * test on a real server can leave its sites behind, so every domain has a number of its own in this process.
+     */
+    private static int $sequence = 0;
+
     public function definition(): array
     {
         return [
-            'domain' => $this->faker->unique()->domainName(),
+            'domain' => 'site' . ++self::$sequence . '-' . $this->faker->domainName(),
             'scheme' => $this->faker->randomElement(['http', 'https']),
             'path' => $this->faker->optional()->domainWord(),
             'port' => null,
