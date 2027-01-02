@@ -31,7 +31,7 @@ const CHANGING_A_LAYOUT = ['update', 'editLayout', 'delete', 'restore', 'forceDe
 
 beforeEach(function (): void {
     config(['auth.providers.users.model' => TeamScopedPanelUser::class]);
-    rolesPerSite(true);
+    listRolesPerSite(true);
     AssignPermissionsToRole::run(resources: ResourceEnum::cases(), pages: PageEnum::cases());
     EnsureCapellPermissionsAction::run();
     SeedDefaultRolesAction::run();
@@ -46,10 +46,10 @@ beforeEach(function (): void {
 
 afterEach(function (): void {
     auth()->logout();
-    rolesPerSite(false);
+    listRolesPerSite(false);
 });
 
-function rolesPerSite(bool $perSite): void
+function listRolesPerSite(bool $perSite): void
 {
     config(['permission.teams' => $perSite]);
     $registrar = resolve(PermissionRegistrar::class);
@@ -68,7 +68,7 @@ function roleHolding(string $name, array $permissions): void
 }
 
 /** @param  array<string, string>  $roles  the role held on each site, or on "every site" */
-function personHolding(array $roles, ?string $open): TeamScopedPanelUser
+function personWithLayoutRoles(array $roles, ?string $open): TeamScopedPanelUser
 {
     $person = TeamScopedPanelUser::query()->create(['name' => 'Sam', 'email' => fake()->unique()->safeEmail(), 'password' => 'not-used']);
 
@@ -158,9 +158,9 @@ dataset('people', [
 ]);
 
 it('gives each person their own rights on each layout of a list', function (bool $perSite, array $roles, ?string $open, array $rights, ?array $links): void {
-    rolesPerSite($perSite);
+    listRolesPerSite($perSite);
     $layouts = oneLayoutOfEachKind();
-    $person = personHolding($roles, $open);
+    $person = personWithLayoutRoles($roles, $open);
 
     expect(duringOneRequest($layouts, static fn (array $rows): array => [
         array_map(static fn (Layout $layout): string => rightsOn($person, $layout), $rows),
@@ -173,9 +173,9 @@ it('gives each person their own rights on each layout of a list', function (bool
 })->with('people');
 
 it('offers the site of a layout only to somebody who may change that site', function (bool $perSite, array $roles, ?string $open, array $rights, ?array $links): void {
-    rolesPerSite($perSite);
+    listRolesPerSite($perSite);
     $layouts = oneLayoutOfEachKind();
-    personHolding($roles, $open);
+    personWithLayoutRoles($roles, $open);
     $list = Livewire::test(ListLayouts::class);
 
     if ($links === null) {
@@ -198,8 +198,8 @@ it('offers the site of a layout only to somebody who may change that site', func
 
 it('answers for the person and the open site it is asked about, within one request', function (): void {
     $layouts = oneLayoutOfEachKind();
-    $reader = personHolding(['beta' => 'reader'], 'beta');
-    $manager = personHolding(['alpha' => 'manager', 'beta' => 'reader'], 'alpha');
+    $reader = personWithLayoutRoles(['beta' => 'reader'], 'beta');
+    $manager = personWithLayoutRoles(['alpha' => 'manager', 'beta' => 'reader'], 'alpha');
 
     expect(duringOneRequest($layouts, static fn (array $rows): array => [
         rightsOn($manager, $rows['of alpha']),
@@ -213,9 +213,9 @@ it('answers for the person and the open site it is asked about, within one reque
 });
 
 it('takes a right away at once, in the same request and in the next', function (bool $perSite, Closure $takeAway): void {
-    rolesPerSite($perSite);
+    listRolesPerSite($perSite);
     $layouts = oneLayoutOfEachKind();
-    $person = personHolding(['alpha' => 'manager'], $perSite ? 'alpha' : null);
+    $person = personWithLayoutRoles(['alpha' => 'manager'], $perSite ? 'alpha' : null);
     $ask = static fn (array $rows): string => rightsOn($person, $rows['of alpha']);
 
     expect(duringOneRequest($layouts, static function (array $rows) use ($ask, $person, $takeAway): array {
@@ -232,7 +232,7 @@ it('takes a right away at once, in the same request and in the next', function (
 
 it('takes back a right that was given in a change that did not go through', function (): void {
     $layouts = oneLayoutOfEachKind();
-    $person = personHolding(['beta' => 'reader'], 'alpha');
+    $person = personWithLayoutRoles(['beta' => 'reader'], 'alpha');
 
     expect(duringOneRequest($layouts, static function (array $rows) use ($person): array {
         $answers = [rightsOn($person, $rows['of alpha'])];
@@ -247,8 +247,8 @@ it('takes back a right that was given in a change that did not go through', func
 });
 
 it('asks the database as often for fifty layouts as for ten', function (bool $perSite, array $roles, array $sites): void {
-    rolesPerSite($perSite);
-    $person = personHolding($roles, $perSite && ! array_key_exists('every site', $roles) ? 'alpha' : null);
+    listRolesPerSite($perSite);
+    $person = personWithLayoutRoles($roles, $perSite && ! array_key_exists('every site', $roles) ? 'alpha' : null);
     $asked = [];
 
     foreach ([10, 50] as $count) {
