@@ -18,6 +18,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
 use Throwable;
 
@@ -93,7 +95,7 @@ final class PaletteAccess
         return PermissionTeamContext::run($teamId, function () use ($resolve): mixed {
             // Direct role-permission pivot writes do not invalidate Spatie's
             // cached permission-to-role links. Refresh them once for this render.
-            resolve(PermissionRegistrar::class)->getPermissions()->load('roles');
+            $this->readRoleLinksAfresh();
 
             return $resolve();
         }, $user instanceof Model ? $user : null);
@@ -103,6 +105,45 @@ final class PaletteAccess
     public function isCoreCommand(string $id): bool
     {
         return in_array($id, array_map(static fn (string $target): string => 'capell.' . $target, self::CORE_TARGETS), true);
+    }
+
+    /**
+     * Gives every permission the roles that hold it now, as the database has them.
+     *
+     * Each role is read once and shared by its permissions, as Spatie shares them
+     * in its own cache. Eager loading would build one role model for every link.
+     */
+    private function readRoleLinksAfresh(): void
+    {
+        $registrar = resolve(PermissionRegistrar::class);
+        $permissions = $registrar->getPermissions();
+        $first = $permissions->first();
+        if (! $first instanceof Permission || $registrar->getRoleClass() !== Role::class) {
+            // Models of the site's own may choose or keep their roles differently.
+            $permissions->load('roles');
+
+            return;
+        }
+
+        $relation = $first->roles();
+        $role = $relation->getRelated();
+        $permissionKey = $relation->getForeignPivotKeyName();
+        $roleKey = $relation->getRelatedPivotKeyName();
+
+        $roles = Role::query()->get()->keyBy($role->getKeyName());
+        $links = $role->getConnection()->table($relation->getTable())
+            ->get([$permissionKey, $roleKey])
+            ->groupBy($permissionKey);
+
+        foreach ($permissions as $permission) {
+            $permission->setRelation('roles', $role->newCollection(
+                $links->get($permission->getKey(), collect())
+                    ->map(static fn (object $link): ?Model => $roles->get($link->{$roleKey}))
+                    ->filter()
+                    ->values()
+                    ->all(),
+            ));
+        }
     }
 
     private function canAccessDestination(PaletteCommandData $command): bool
