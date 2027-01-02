@@ -48,6 +48,12 @@ function theWindow(Testable $screen): TestAction
     return TestAction::make('select')->schemaComponent(Str::after((string) $field->getKey(), 'form.'));
 }
 
+/** @return list<string> what there is to choose with in the open window */
+function offeredInWindow(Testable $screen): array
+{
+    return array_map(strval(...), array_keys($screen->instance()->getSchema('mountedActionSchema0')?->getFlatFields() ?? []));
+}
+
 /** @param  list<string>  $mediaRights */
 function actingAsEditorOf(Site $site, array $mediaRights): void
 {
@@ -100,6 +106,49 @@ it('asks for a picture when neither a card nor a file is chosen', function (): v
     $screen = pageChoosing();
 
     $screen->callAction(theWindow($screen), ['selection' => null])->assertHasActionErrors(['selection']);
+});
+
+it('shows a new upload as the one that is chosen, and says that it is not in Media yet', function (): void {
+    $this->site->addMedia(UploadedFile::fake()->image('file.jpg', 90, 60))->usingName('Lighthouse')->toMediaCollection('uploads', 'public');
+    $screen = pageChoosing();
+    $screen->mountAction(theWindow($screen))->assertMountedActionModalDontSee('at once');
+    expect(offeredInWindow($screen))->toContain('file', 'selection');
+
+    $screen->setActionData(['file' => UploadedFile::fake()->image('harbour.jpg', 800, 600)]);
+    expect(offeredInWindow($screen))->toContain('file')->not->toContain('selection')
+        ->and($this->site->getMedia('uploads'))->toHaveCount(1);
+
+    // Taken away again, the pictures of Media are back.
+    $screen->setActionData(['file' => null]);
+    expect(offeredInWindow($screen))->toContain('selection');
+});
+
+it('draws the window anew when the cross on an upload is pressed, so that the pictures of Media are back in sight', function (): void {
+    $screen = pageChoosing();
+    $screen->mountAction(theWindow($screen))->setActionData(['file' => UploadedFile::fake()->image('harbour.jpg', 800, 600)]);
+    $chosen = (string) __('capell-admin::media_usage.picker_new_chosen');
+    expect(implode('', $screen->effects['partials'] ?? []))->toContain($chosen);
+
+    $file = array_key_first((array) $screen->get('mountedActions.0.data.file'));
+    $screen->call('callSchemaComponentMethod', 'mountedActionSchema0.file', 'removeUploadedFile', ['fileKey' => $file]);
+
+    expect(offeredInWindow($screen))->toContain('selection')
+        ->and(implode('', $screen->effects['partials'] ?? []))->not->toBeEmpty()->not->toContain($chosen);
+});
+
+it('uploads to the record itself as soon as no site is chosen in the form, whatever is stored still', function (): void {
+    pageChoosing()->assertFormFieldVisible('meta.image_media_id')
+        ->set('data.site_id', null)
+        ->assertFormFieldHidden('meta.image_media_id')
+        ->assertFormFieldVisible('image');
+});
+
+it('takes the red line away once a picture is chosen', function (): void {
+    $picture = $this->site->addMedia(UploadedFile::fake()->image('file.jpg', 90, 60))->toMediaCollection('uploads', 'public');
+    $screen = pageChoosing();
+    $screen->callAction(theWindow($screen), ['selection' => null])->assertHasActionErrors(['selection']);
+
+    $screen->setActionData(['selection' => $picture->getKey()])->assertHasNoActionErrors();
 });
 
 it('offers the window to who may see Media, and the upload in it to who may add to Media', function (): void {

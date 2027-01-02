@@ -18,15 +18,19 @@ use Capell\Core\Support\Permissions\SiteAccess;
 use Closure;
 use Filament\Actions\Action;
 use Filament\Actions\Contracts\HasActions;
+use Filament\Forms\Components\Field;
 use Filament\Forms\Components\ModalTableSelect;
+use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Support\Enums\IconPosition;
 use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
+use Filament\Support\Livewire\Partials\PartialsComponentHook;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\HtmlString;
 use Illuminate\Validation\ValidationException;
+use Livewire\Component;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Override;
 use Throwable;
@@ -73,6 +77,8 @@ final class PictureFromMediaSelect extends ModalTableSelect
 
         return match (true) {
             is_numeric($chosen) => (int) $chosen,
+            // Emptied in the form, so the record is about to be for every site, whatever is stored still.
+            self::asksForSite($get) => null,
             $record instanceof Model => PictureInMedia::siteOf($record),
             default => null,
         };
@@ -164,9 +170,37 @@ final class PictureFromMediaSelect extends ModalTableSelect
         );
     }
 
+    /** Whether the form holds a site at all, chosen or not. A short form may leave it out. */
+    private static function asksForSite(Get $get): bool
+    {
+        return array_any(['', '../'], static function (string $level) use ($get): bool {
+            $values = $get($level);
+
+            return is_array($values) && array_key_exists('site_id', $values);
+        });
+    }
+
     private static function find(mixed $state): ?Media
     {
         return is_numeric($state) ? SiteAccess::current()->query(Media::class)->find((int) $state) : null;
+    }
+
+    /** What the window asked for is there now, so the red line goes, under whichever of the two it stood. */
+    private function clearTheReason(Field $component, Component $livewire): void
+    {
+        $livewire->resetErrorBag([$component->resolveRelativeStatePath('file'), $component->resolveRelativeStatePath('selection')]);
+    }
+
+    /** Taking an upload away asks Filament to draw nothing, so the window asks for itself: the list is back then. */
+    private function showWhatIsChosen(Field $component, Component $livewire): void
+    {
+        $this->clearTheReason($component, $livewire);
+
+        resolve(PartialsComponentHook::class)->renderPartial($livewire, static function () use ($livewire): array {
+            $window = method_exists($livewire, 'getMountedAction') ? $livewire->getMountedAction() : null;
+
+            return $window instanceof Action ? ['action-modals.' . $window->getNestingIndex() => $window->renderModal()] : [];
+        });
     }
 
     private function ownerOfPicture(): ?Model
@@ -238,8 +272,16 @@ final class PictureFromMediaSelect extends ModalTableSelect
                     ->rule(new LibraryUploadRule)
                     ->maxSize(LibraryUploadRule::maximumKilobytes())
                     ->storeFiles(false)
+                    ->live()
+                    ->afterStateUpdated($this->showWhatIsChosen(...))
                     ->visible(static fn (): bool => Gate::allows('create', Media::class)),
-                $this->getTableSelect(),
+                // The new file is the one that is used, so no other stands beside it with a tick.
+                Text::make(__('capell-admin::media_usage.picker_new_chosen'))
+                    ->visible(static fn (Get $get): bool => filled($get('file'))),
+                $this->getTableSelect()
+                    ->live()
+                    ->afterStateUpdated($this->clearTheReason(...))
+                    ->visible(static fn (Get $get): bool => blank($get('file'))),
             ])
             ->action(static fn (PictureFromMediaSelect $component, array $data) => $component->use($data));
     }

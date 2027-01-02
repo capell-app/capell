@@ -420,7 +420,6 @@ class ImageSourcePicker extends Group
             ->place($place)
             ->pictureName($this->pictureLabel)
             ->hiddenLabel()
-            ->helperText(static fn (Get $get): ?string => blank($get($path)) ? (string) __('capell-admin::media_usage.from_media_help') : null)
             ->visibleJs($this->sourceVisibilityJs($typePath, ImageSourceType::Media, $defaultSource))
             ->dehydrateStateUsing(static fn (Get $get, mixed $state): ?int => $isShown($get, $state) ? (int) $state : null)
             ->dehydrated(static fn (mixed $state, ?Model $record): bool => filled($state)
