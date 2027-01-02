@@ -53,7 +53,7 @@ function openPage(?Page $page = null): Testable
     return Livewire::test(EditPage::class, ['record' => ($page ?? test()->page)->getRouteKey()]);
 }
 
-function choosePageFromMedia(Media $picture, ?Page $page = null): Testable
+function choosePagePicture(Media $picture, ?Page $page = null): Testable
 {
     return openPage($page)
         ->fillForm(['meta.image_source.type' => 'media', 'meta.image_source_choosing' => true])
@@ -94,7 +94,7 @@ function pictureWindow(?Site $site = null, string $search = ''): Testable
 it('puts a picture of Media on a page without a copy, and keeps it when the page is saved again', function (): void {
     $files = Media::query()->count();
 
-    choosePageFromMedia($this->picture)->call('save')->assertHasNoFormErrors();
+    choosePagePicture($this->picture)->call('save')->assertHasNoFormErrors();
     expect(pictureOf($this->page))->toBe($this->picture->id);
 
     openPage()->assertSee($this->picture->refresh()->getAvailableUrl(['small']))->call('save')->assertHasNoFormErrors();
@@ -129,7 +129,7 @@ it('offers the pictures of the page’s own site only, and finds them by name', 
 it('refuses the number of another site’s picture, also when the field is not shown', function (): void {
     $theirs = keepInMedia(Site::factory()->createOne(), 'Theirs');
 
-    choosePageFromMedia($theirs)->call('save');
+    choosePagePicture($theirs)->call('save');
     expect(PictureInMedia::namedBy($this->page->refresh()))->toBeNull();
 
     openPage()->set('data.meta.image_media_id', $theirs->id)->set('data.meta.image_source_choosing', false)->call('save');
@@ -139,8 +139,8 @@ it('refuses the number of another site’s picture, also when the field is not s
 
 it('takes the picture off one page and leaves the other', function (): void {
     $other = Page::factory()->site($this->site)->withTranslations()->createOne();
-    choosePageFromMedia($this->picture)->call('save')->assertHasNoFormErrors();
-    choosePageFromMedia($this->picture, $other)->call('save')->assertHasNoFormErrors();
+    choosePagePicture($this->picture)->call('save')->assertHasNoFormErrors();
+    choosePagePicture($this->picture, $other)->call('save')->assertHasNoFormErrors();
 
     openPage()->fillForm(['meta.image_media_id' => null])->call('save')->assertHasNoFormErrors();
 
@@ -151,7 +151,7 @@ it('takes the picture off one page and leaves the other', function (): void {
 });
 
 it('no longer uses the picture once a link takes its place', function (): void {
-    choosePageFromMedia($this->picture)->call('save')->assertHasNoFormErrors();
+    choosePagePicture($this->picture)->call('save')->assertHasNoFormErrors();
 
     openPage()->fillForm(['meta.image_source.type' => 'url', 'meta.image_source.url' => 'https://images.unsplash.com/example.jpg'])
         ->call('save')->assertHasNoFormErrors();
@@ -164,7 +164,7 @@ it('no longer uses the picture once a link takes its place', function (): void {
 it('keeps the page’s own upload while a picture of Media takes its place', function (): void {
     $added = $this->page->addMedia(UploadedFile::fake()->image('own.jpg', 90, 60))->toMediaCollection('image', 'public');
 
-    choosePageFromMedia($this->picture)->call('save')->assertHasNoFormErrors();
+    choosePagePicture($this->picture)->call('save')->assertHasNoFormErrors();
     expect(pictureOf($this->page))->toBe($this->picture->id)
         ->and(Media::query()->whereKey($added->getKey())->exists())->toBeTrue();
 
@@ -173,7 +173,7 @@ it('keeps the page’s own upload while a picture of Media takes its place', fun
 });
 
 it('says in Media where the picture is used, and refuses to delete it', function (): void {
-    choosePageFromMedia($this->picture)->call('save')->assertHasNoFormErrors();
+    choosePagePicture($this->picture)->call('save')->assertHasNoFormErrors();
     defer()->invoke();
 
     Livewire::test(ListMedia::class)
@@ -190,8 +190,8 @@ it('says in Media where the picture is used, and refuses to delete it', function
 
 it('lets a picture go once the page that showed it is deleted for good, with the pages beneath it', function (): void {
     $beneath = Page::factory()->site($this->site)->parent($this->page)->withTranslations()->createOne();
-    choosePageFromMedia($this->picture)->call('save')->assertHasNoFormErrors();
-    choosePageFromMedia($this->picture, $beneath)->call('save')->assertHasNoFormErrors();
+    choosePagePicture($this->picture)->call('save')->assertHasNoFormErrors();
+    choosePagePicture($this->picture, $beneath)->call('save')->assertHasNoFormErrors();
     defer()->invoke();
     expect(DeleteMediaAction::run($this->picture)?->preventsDeletion())->toBeTrue();
 
@@ -204,7 +204,7 @@ it('lets a picture go once the page that showed it is deleted for good, with the
 });
 
 it('keeps the picture of a page that is only in the trash, so that the page comes back with it', function (): void {
-    choosePageFromMedia($this->picture)->call('save')->assertHasNoFormErrors();
+    choosePagePicture($this->picture)->call('save')->assertHasNoFormErrors();
     defer()->invoke();
 
     $this->page->refresh()->delete();
@@ -233,7 +233,7 @@ it('refuses to delete a picture that only a draft of a page names', function ():
 
 it('shows the same picture on a copy of the page, and brings it along to another site', function (): void {
     $other = Site::factory()->withTranslations()->createOne();
-    choosePageFromMedia($this->picture)->call('save')->assertHasNoFormErrors();
+    choosePagePicture($this->picture)->call('save')->assertHasNoFormErrors();
 
     $copy = ReplicatePageAction::run($this->page->refresh());
     $elsewhere = ReplicatePageAction::run($this->page->refresh(), ['site_id' => $other->id, 'parent_id' => null]);
@@ -248,9 +248,9 @@ it('shows the same picture on a copy of the page, and brings it along to another
 
 it('shows the picture an older version had when that version is restored', function (): void {
     $second = keepInMedia($this->site, 'Market');
-    choosePageFromMedia($this->picture)->call('save')->assertHasNoFormErrors();
+    choosePagePicture($this->picture)->call('save')->assertHasNoFormErrors();
     $version = resolve(RollbackService::class)->currentVersion((string) $this->page->refresh()->uuid);
-    choosePageFromMedia($second)->call('save')->assertHasNoFormErrors();
+    choosePagePicture($second)->call('save')->assertHasNoFormErrors();
     expect(pictureOf($this->page))->toBe($second->id);
 
     ApplyRollbackAction::run($this->page->refresh(), $version);
@@ -274,7 +274,7 @@ it('shows each offered picture beside its name, and never runs what somebody put
     $this->picture->update(['name' => 'Harbour <img src=x onerror=alert(1)>']);
 
     pictureWindow()->assertSee($this->picture->refresh()->getAvailableUrl(['small', 'thumbnail']))->assertDontSee('<img src=x', false);
-    choosePageFromMedia($this->picture)->assertSee('Harbour <img src=x onerror=alert(1)>')->assertDontSee('<img src=x', false);
+    choosePagePicture($this->picture)->assertSee('Harbour <img src=x onerror=alert(1)>')->assertDontSee('<img src=x', false);
 });
 
 it('takes a card chosen in the window, and refuses one of another site there', function (): void {
