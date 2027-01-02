@@ -26,6 +26,7 @@ use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
@@ -87,6 +88,61 @@ it('builds combined alt rights duplicate and usage health state', function (): v
         ->and($duplicateState->issues())->toContain('duplicate')
         ->and(BuildMediaHealthIndexAction::run())
         ->toHaveKey($duplicateB->getKey(), 'duplicate');
+});
+
+it('does not read a file again for the duplicate check until the file changes', function (): void {
+    $owner = Page::factory()->createOne();
+    $language = Language::factory()->english()->createOne();
+    $first = mediaHealthTestMedia($owner, $language, ['alt' => 'First'], size: 10);
+    $second = mediaHealthTestMedia($owner, $language, ['alt' => 'Second'], size: 10);
+
+    $fake = Storage::disk('public');
+    $disk = new class($fake->getDriver(), $fake->getAdapter(), $fake->getConfig()) extends FilesystemAdapter
+    {
+        /** @var list<string> */
+        public array $read = [];
+
+        public function readStream($path)
+        {
+            $this->read[] = $path;
+
+            return parent::readStream($path);
+        }
+    };
+    Storage::set('public', $disk);
+
+    $write = static function (Media $media, string $bytes, int $changedAt) use ($disk): void {
+        $disk->put($media->getPathRelativeToRoot(), $bytes);
+        touch($disk->path($media->getPathRelativeToRoot()), $changedAt);
+        clearstatcache();
+    };
+    $isDuplicate = static function () use ($disk, $first): bool {
+        // Every request starts with an index of its own.
+        app()->forgetScopedInstances();
+        $disk->read = [];
+
+        return in_array('duplicate', BuildMediaHealthStateAction::run($first)->issues(), true);
+    };
+
+    $write($first, 'same bytes', now()->subDays(2)->getTimestamp());
+    $write($second, 'same bytes', now()->subDays(2)->getTimestamp());
+
+    expect($isDuplicate())->toBeTrue()
+        ->and($disk->read)->toHaveCount(2)
+        ->and($isDuplicate())->toBeTrue()
+        ->and($disk->read)->toBe([]);
+
+    $write($second, 'other byte', now()->subDay()->getTimestamp());
+
+    expect($isDuplicate())->toBeFalse()
+        ->and($disk->read)->toBe([$second->getPathRelativeToRoot()]);
+
+    // A file written this very moment can be written again within the same second.
+    $write($second, 'same bytes', now()->getTimestamp());
+    expect($isDuplicate())->toBeTrue();
+
+    $write($second, 'third byte', now()->getTimestamp());
+    expect($isDuplicate())->toBeFalse();
 });
 
 it('repairs only safe selected records and rechecks unused media before trashing', function (): void {
