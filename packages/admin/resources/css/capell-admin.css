@@ -602,7 +602,8 @@
     inset: 0;
     width: 100%;
     height: 100%;
-    object-fit: cover;
+    /* Whole, because a wide logo or a tall photo cut to the card is hard to tell from another. */
+    object-fit: contain;
 }
 
 .capell-media-card-file {
@@ -648,13 +649,19 @@
     cursor: pointer;
 }
 
-.capell-picture-picker .capell-media-card.fi-selected {
-    outline: 3px solid var(--primary-600);
-    outline-offset: -3px;
+/* Over the picture too, which would hide a ring of the card itself. */
+.capell-picture-picker .capell-media-card.fi-selected::after {
+    position: absolute;
+    z-index: 2;
+    inset: 0;
+    border: 3px solid var(--primary-600);
+    border-radius: inherit;
+    content: '';
+    pointer-events: none;
 }
 
-.dark .capell-picture-picker .capell-media-card.fi-selected {
-    outline-color: var(--primary-400);
+.dark .capell-picture-picker .capell-media-card.fi-selected::after {
+    border-color: var(--primary-400);
 }
 
 .capell-picture-picker

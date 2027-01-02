@@ -82,3 +82,63 @@ test('a film shows its play sign and length on the picture, and the picture open
     )
     expect(await page.evaluate(() => location.hash)).toBe('#open')
 })
+
+/** The colours of a few points of the page, as a person sees them. */
+const coloursAt = async (page, points) => {
+    const png = (await page.screenshot()).toString('base64')
+
+    return page.evaluate(
+        async ({ png, points }) => {
+            const picture = new Image()
+            picture.src = `data:image/png;base64,${png}`
+            await picture.decode()
+            const brush = document.createElement('canvas').getContext('2d')
+            brush.canvas.width = picture.width
+            brush.canvas.height = picture.height
+            brush.drawImage(picture, 0, 0)
+
+            return points.map(([x, y]) =>
+                [...brush.getImageData(x, y, 1, 1).data.slice(0, 3)].join(),
+            )
+        },
+        { png, points },
+    )
+}
+
+// A logo five times as wide as it is high: red where it starts, blue where it ends.
+const logo = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="200"><path fill="#0f0" d="M0 0h1000v200H0z"/><path fill="#f00" d="M0 0h100v200H0z"/><path fill="#00f" d="M900 0h100v200H900z"/></svg>')}`
+
+test('a wide logo is whole on its card, and the ring of a chosen card goes round its picture too', async ({
+    page,
+}) => {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await page.setContent(screen)
+    await page.evaluate(async (logo) => {
+        document
+            .querySelector('.capell-media-cards')
+            .classList.add('capell-picture-picker')
+        document.documentElement.style.setProperty('--primary-600', '#ff00ff')
+        const card = document.querySelector('.fi-ta-record')
+        card.classList.add('fi-selected')
+        const picture = card.querySelector('[data-media-card-picture]')
+        picture.innerHTML = `<img alt="" src="${logo}">`
+        await picture.querySelector('img').decode()
+    }, logo)
+
+    const card = page.locator('.fi-ta-record').first()
+    const edge = await card.boundingBox()
+    const picture = await card
+        .locator('[data-media-card-picture]')
+        .boundingBox()
+    const middle = Math.round(picture.y + picture.height / 2)
+    const [start, end, top, left, right] = await coloursAt(page, [
+        [Math.round(picture.x + picture.width * 0.05), middle],
+        [Math.round(picture.x + picture.width * 0.95), middle],
+        [Math.round(edge.x + edge.width / 2), Math.round(edge.y + 1)],
+        [Math.round(edge.x + 1), middle],
+        [Math.round(edge.x + edge.width - 2), middle],
+    ])
+
+    expect([start, end]).toEqual(['255,0,0', '0,0,255'])
+    expect([top, left, right]).toEqual(Array(3).fill('255,0,255'))
+})
