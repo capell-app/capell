@@ -177,15 +177,6 @@ class Site extends Model implements Blueprintable, Defaultable, HasMedia, HasMed
     ];
 
     /**
-     * Relations on this model that should be cloned
-     *
-     * @var list<string>
-     */
-    protected array $cloneable_relations = [
-        'media',
-    ];
-
-    /**
      * @return Collection<array-key, mixed>
      */
     public static function getOptions(string $key = 'id', string $value = 'name'): Collection

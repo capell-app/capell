@@ -278,6 +278,22 @@ it('gives a copied site its own copy of its logo and share picture, one for each
     expect(Site::query()->findOrFail($copy->id)->logo?->id)->toBe($copy->logo?->id);
 });
 
+it('copies what was uploaded to a site with its file, and leaves the rest of its Media behind', function (): void {
+    $uploaded = pictureKeptIn($this->site, 'own-logo.png', 'logo');
+
+    $copy = Site::query()->findOrFail(SiteReplicatedAction::run($this->site->refresh())->id);
+    $files = $copy->media()->get();
+
+    // The harbour picture is in Media of the source and used by nothing.
+    expect($files->pluck('collection_name')->all())->toBe(['logo'])
+        ->and($copy->logo?->id)->not->toBe($uploaded->id)
+        ->and(Site::query()->findOrFail($this->site->id)->logo?->id)->toBe($uploaded->id);
+
+    foreach ($files as $file) {
+        expect(Storage::disk('public')->exists($file->getPathRelativeToRoot()))->toBeTrue();
+    }
+});
+
 it('lets a picture go once it is no logo any more, also after the content graph was built again', function (): void {
     $site = siteNaming($this->site, ['logo_media_id' => $this->picture->id]);
     RebuildContentGraphForModelAction::run($site);
