@@ -28,7 +28,7 @@
         "@playwright/test": "^1.66.1",
         "@tailwindcss/cli": "^4.3.5",
         "eslint": "^8.56.0",
-        "eslint-config-prettier": "^9.1.0",
+        "eslint-config-prettier": "^10.2.0",
         "playwright": "^1.60.0",
         "prettier": "^3.10.3",
         "prettier-plugin-blade": "^3.3.3",
