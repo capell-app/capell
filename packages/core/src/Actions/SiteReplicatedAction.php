@@ -33,7 +33,7 @@ class SiteReplicatedAction
     use AsFake;
     use AsObject;
 
-    /** @var array<int, int> the new site's copy of each picture its pages use from Media, by the number of the original */
+    /** @var array<int, int> the new site's copy of each picture that it and its pages use from Media, by the number of the original */
     private array $broughtPictures = [];
 
     /**
@@ -68,12 +68,29 @@ class SiteReplicatedAction
         }
 
         $replica->save();
+        $this->bringPictures($sourceSite, $replica);
 
         $replacementPages = $this->replicateRelations($sourceSite, $replica, $formData);
 
         event(new SiteReplicated($sourceSite, $replica, $formData, $replacementPages));
 
         return $replica;
+    }
+
+    /** The logo and the share picture that the source has chosen from its Media. The copy was stored without them. */
+    private function bringPictures(Site $source, Site $replica): void
+    {
+        foreach (PictureInMedia::PLACES_OF_A_SITE as $place) {
+            $pictureId = PictureInMedia::namedBy($source, $place);
+
+            if ($pictureId !== null) {
+                $this->broughtPictures = BringPictureToSiteAction::run($replica, $pictureId, (int) $source->getKey(), $this->broughtPictures, $place);
+            }
+        }
+
+        if ($replica->isDirty()) {
+            $replica->save();
+        }
     }
 
     /**

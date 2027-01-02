@@ -37,6 +37,8 @@ final class ChangedFieldNames
         'meta.image' => 'capell-admin::form.image',
         'meta.image_id' => 'capell-admin::form.image',
         'meta.image_media_id' => 'capell-admin::form.image',
+        'meta.logo_media_id' => 'capell-admin::form.logo',
+        'meta.logo_inverted_media_id' => 'capell-admin::form.logo_inverted',
         'meta.logo_id' => 'capell-admin::form.logo',
         'meta.logo_inverted_id' => 'capell-admin::form.logo_inverted',
         'admin.image' => 'capell-admin::form.preview_image',

@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * A picture that a page uses straight from Media, without a copy. The page names it in its settings, under the name of
+ * A picture that a page, or a site for its logo, uses straight from Media, without a copy. It names it in its settings, under the name of
  * the place with `_media_id` behind it (`meta.image_media_id`): always a number of Core's own media table.
  *
  * `meta.image_id` is another thing: a number in the library of a package that brings its own media model. Both
@@ -24,6 +24,9 @@ final class PictureInMedia
 {
     /** The collection of a site's files in Media. */
     public const string COLLECTION = 'uploads';
+
+    /** @var list<MediaCollectionEnum> The pictures a site has of its own. */
+    public const array PLACES_OF_A_SITE = [MediaCollectionEnum::Image, MediaCollectionEnum::Logo, MediaCollectionEnum::LogoInverted];
 
     private const string KEY_ENDING = '_media_id';
 
@@ -58,6 +61,23 @@ final class PictureInMedia
     public static function mayBeShownOn(Media $picture, ?int $siteId): bool
     {
         return self::belongsTo($picture, $siteId) && $picture->isImage() && VisitorMedia::mayBeShown($picture);
+    }
+
+    /** Whether every page of its site can show the file, because the site itself names it, such as for its logo. */
+    public static function isNamedByItsSite(Media $picture): bool
+    {
+        $siteId = self::number($picture->getAttribute('model_id'));
+
+        if (! self::belongsTo($picture, $siteId)) {
+            return false;
+        }
+
+        $site = Site::query()->withoutGlobalScopes()->find($siteId, ['id', 'meta']);
+
+        return $site instanceof Site && array_any(
+            self::PLACES_OF_A_SITE,
+            static fn (MediaCollectionEnum $place): bool => self::namedBy($site, $place) === (int) $picture->getKey(),
+        );
     }
 
     /**

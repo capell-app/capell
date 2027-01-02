@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Capell\Core\Actions\ContentGraph\RebuildContentGraphForModelAction;
+use Capell\Core\Actions\ExportSiteSpecMediaAction;
 use Capell\Core\Actions\SiteReplicatedAction;
 use Capell\Core\Enums\MediaConversionEnum;
 use Capell\Core\Models\Language;
@@ -225,4 +227,74 @@ it('does not show a later upload on a page that was stored with a number Media d
     DB::table($this->picture->getTable())->where('id', $this->picture->id)->update(['id' => $unknown]);
 
     expect(pictureShownOn($page))->toBe([null, null]);
+});
+
+/** @param  array<string, int>  $numbers */
+function siteNaming(Site $site, array $numbers): Site
+{
+    $site->update(['meta' => [...($site->meta ?? []), ...$numbers]]);
+
+    return Site::query()->findOrFail($site->id);
+}
+
+it('shows the logo, the dark logo and the share picture that a site chose from its Media', function (): void {
+    $dark = pictureKeptIn($this->site, 'dark.png');
+    $share = pictureKeptIn($this->site, 'share.jpg');
+
+    $site = siteNaming($this->site, ['logo_media_id' => $this->picture->id, 'logo_inverted_media_id' => $dark->id, 'image_media_id' => $share->id]);
+
+    expect([$site->logo?->id, $site->logoInverted?->id, $site->image?->id])->toBe([$this->picture->id, $dark->id, $share->id]);
+});
+
+it('neither stores nor shows another site’s picture as a logo', function (string $place, string $relation): void {
+    $theirs = pictureKeptIn(Site::factory()->createOne(), 'theirs.png');
+
+    $site = siteNaming($this->site, [$place => $theirs->id]);
+    expect(data_get($site->meta, $place))->toBeNull();
+
+    DB::table($site->getTable())->where('id', $site->id)->update(['meta' => json_encode([$place => $theirs->id])]);
+    expect(Site::query()->findOrFail($site->id)->getRelationValue($relation))->toBeNull();
+})->with([
+    'logo' => ['logo_media_id', 'logo'],
+    'logo for dark backgrounds' => ['logo_inverted_media_id', 'logoInverted'],
+    'share picture' => ['image_media_id', 'image'],
+]);
+
+it('gives a copied site its own copy of its logo and share picture, one for each picture', function (): void {
+    $logo = pictureKeptIn($this->site, 'logo.png');
+    siteNaming($this->site, ['logo_media_id' => $logo->id, 'logo_inverted_media_id' => $logo->id, 'image_media_id' => $this->picture->id]);
+    pageUsing($this->picture);
+
+    $copy = Site::query()->findOrFail(SiteReplicatedAction::run($this->site->refresh(), ['copy_pages' => true])->id);
+
+    expect($copy->logo instanceof Media && PictureInMedia::belongsTo($copy->logo, $copy->id))->toBeTrue()
+        ->and($copy->logoInverted?->id)->toBe($copy->logo?->id)
+        ->and($copy->image instanceof Media && PictureInMedia::belongsTo($copy->image, $copy->id))->toBeTrue()
+        ->and($copy->pages()->firstOrFail()->image?->id)->toBe($copy->image?->id)
+        ->and(Storage::disk('public')->exists((string) $copy->logo?->getPathRelativeToRoot()))->toBeTrue()
+        ->and(Site::query()->findOrFail($this->site->id)->logo?->id)->toBe($logo->id);
+
+    $copy->update(['name' => 'Renamed']);
+    expect(Site::query()->findOrFail($copy->id)->logo?->id)->toBe($copy->logo?->id);
+});
+
+it('lets a picture go once it is no logo any more, also after the content graph was built again', function (): void {
+    $site = siteNaming($this->site, ['logo_media_id' => $this->picture->id]);
+    RebuildContentGraphForModelAction::run($site);
+    expect(MediaLinkedInText::keysAmong([$this->picture]))->toBe([$this->picture->id]);
+
+    $site->update(['meta' => []]);
+
+    expect(MediaLinkedInText::keysAmong([$this->picture]))->toBe([])
+        ->and(MediaUse::isUsed($this->picture))->toBeFalse();
+});
+
+it('puts the logo that visitors see into the description of a site', function (): void {
+    Storage::fake('public', ['url' => 'https://example.test/storage']);
+    $this->site->addMedia(UploadedFile::fake()->image('older.png', 90, 60))->toMediaCollection('logo', 'public');
+    $site = siteNaming($this->site, ['logo_media_id' => $this->picture->id]);
+
+    $described = json_encode(ExportSiteSpecMediaAction::run($site, []), JSON_THROW_ON_ERROR);
+
+    expect($described)->toContain('harbour')->not->toContain('older');
 });

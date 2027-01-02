@@ -9,6 +9,7 @@ use Capell\Core\Models\Media;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Frontend\Actions\ResolveHeadImageUrlAction;
+use Capell\Frontend\Support\Cache\CacheInvalidationRegistry;
 use Capell\Frontend\Support\Cache\PageModelCache;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Blade;
@@ -103,4 +104,13 @@ it('shows the picture before its smaller sizes are made, and those once the queu
 
     expect(storedVisit($page)->image?->hasConversion('small'))->toBeTrue()
         ->and(storedVisit($page)->image?->getAvailableUrl(['small']))->toContain('small');
+});
+
+it('shows a replaced logo on the stored pages of the site, and leaves them alone for a picture nobody uses', function (): void {
+    $logo = keepForVisitors($this->site);
+    $unused = keepForVisitors($this->site);
+    $this->site->update(['meta' => ['logo_media_id' => $logo->id]]);
+    $clearedBy = static fn (Media $picture): array => resolve(CacheInvalidationRegistry::class)->planForChangedModel($picture->refresh())->rules;
+
+    expect($clearedBy($logo))->not->toBe([])->and($clearedBy($unused))->toBe([]);
 });

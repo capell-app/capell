@@ -11,6 +11,7 @@ use Capell\Core\Models\Media;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Translation;
+use Capell\Core\Support\Media\PictureInMedia;
 use Capell\Frontend\Data\CacheInvalidationPlanData;
 use Capell\Frontend\Data\CacheInvalidationRule;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -73,13 +74,18 @@ final readonly class ChangedModelPlanner
         ]));
     }
 
+    /** Whether every page of a site can show the file: its logo, or a picture that the site names from its Media. */
     private function isSiteLogoMedia(Media $media): bool
     {
-        return $media->model_type === resolve(Site::class)->getMorphClass()
+        if ($media->model_type === resolve(Site::class)->getMorphClass()
             && in_array($media->collection_name, [
                 MediaCollectionEnum::Logo->value,
                 MediaCollectionEnum::LogoInverted->value,
-            ], true);
+            ], true)) {
+            return true;
+        }
+
+        return PictureInMedia::isNamedByItsSite($media);
     }
 
     private function planForTranslation(Translation $translation, CacheInvalidationRegistry $registry): CacheInvalidationPlanData

@@ -108,6 +108,18 @@ it('ticks tasks itself as they are done', function (): void {
     ]);
 });
 
+it('ticks the logo when the site has chosen it from Media', function (): void {
+    $this->actingAsAdmin();
+    config()->set('filesystems.disks.public.visibility', 'public');
+    [$site] = firstRunSite();
+    $picture = Media::factory()->model($site)->createOne(['collection_name' => 'uploads', 'disk' => 'public', 'conversions_disk' => 'public', 'mime_type' => 'image/png']);
+    expect(firstRunTaskStates()['logo'])->toBeFalse();
+
+    $site->update(['meta' => [...($site->meta ?? []), 'logo_media_id' => $picture->id]]);
+
+    expect(firstRunTaskStates()['logo'])->toBeTrue();
+});
+
 function firstRunPageEditor(?string $url, bool $edited): void
 {
     app()->instance('tests.page-editor', new readonly class($url, $edited) implements PageEditorProvider

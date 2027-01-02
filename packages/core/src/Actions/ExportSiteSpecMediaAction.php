@@ -45,7 +45,8 @@ final class ExportSiteSpecMediaAction
         $images = [];
         $totalBytes = 0;
 
-        $candidates = [['slug' => null, 'media' => $site->getFirstMedia(MediaCollectionEnum::Logo->value)]];
+        $shownLogo = $site->logo;
+        $candidates = [['slug' => null, 'media' => $shownLogo instanceof Media ? $shownLogo : $site->getFirstMedia(MediaCollectionEnum::Logo->value)]];
 
         $slugs = $pageSlugsById;
         asort($slugs);

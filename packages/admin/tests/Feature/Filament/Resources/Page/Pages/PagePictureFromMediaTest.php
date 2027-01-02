@@ -5,10 +5,14 @@ declare(strict_types=1);
 use Capell\Admin\Actions\Media\DeleteMediaAction;
 use Capell\Admin\Actions\ReplicatePageAction;
 use Capell\Admin\Filament\Components\Forms\PictureFromMediaSelect;
+use Capell\Admin\Filament\Configurators\Pages\DefaultPageConfigurator;
+use Capell\Admin\Filament\Configurators\Pages\LandingPageConfigurator;
 use Capell\Admin\Filament\Resources\Media\Pages\EditMedia;
 use Capell\Admin\Filament\Resources\Media\Pages\ListMedia;
+use Capell\Admin\Filament\Resources\Media\Tables\PicturePickerTable;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Support\Activity\Readable\ChangedValue;
+use Capell\Admin\Tests\Fixtures\QuickPageForm;
 use Capell\Core\EventSourcing\Rollback\Actions\ApplyRollbackAction;
 use Capell\Core\EventSourcing\Rollback\RollbackService;
 use Capell\Core\Models\Media;
@@ -18,6 +22,8 @@ use Capell\Core\Models\Site;
 use Capell\Core\Support\Media\PictureInMedia;
 use Capell\Core\Tests\Support\Media\LibraryPicture;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Filament\Actions\Testing\TestAction;
+use Filament\Forms\Components\TableSelect\Livewire\TableSelectLivewireComponent;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -59,20 +65,30 @@ function pictureOf(Page $page): ?int
     return Page::query()->findOrFail($page->getKey())->image?->getKey();
 }
 
-/** @return list<string> the pictures offered on the page */
-function offeredPictures(string $search = ''): array
+/** Where the window for the page's picture is opened from. */
+function pictureField(Testable $screen, string $name = 'meta.image_media_id'): PictureFromMediaSelect
 {
-    $field = openPage()->fillForm(['meta.image_source.type' => 'media', 'meta.image_source_choosing' => true])
-        ->instance()->getSchema('form')?->getFlatFields(withHidden: true)['meta.image_media_id'] ?? null;
-    throw_unless($field instanceof PictureFromMediaSelect, RuntimeException::class, 'The page offers no picture from Media.');
+    $field = $screen->instance()->getSchema('form')?->getFlatFields(withHidden: true)[$name] ?? null;
+    throw_unless($field instanceof PictureFromMediaSelect, RuntimeException::class, 'This form offers no picture from Media.');
 
-    return array_values(array_filter($search === '' ? $field->getOptions() : $field->getSearchResults($search), is_string(...)));
+    return $field;
 }
 
-/** @return list<string> */
-function namesOffered(string $search = ''): array
+/** @param  array<string, mixed>  $choice */
+function useInWindow(Testable $screen, array $choice): Testable
 {
-    return array_map(static fn (string $entry): string => trim(html_entity_decode(strip_tags($entry))), offeredPictures($search));
+    return $screen->callAction(TestAction::make('select')->schemaComponent(pictureField($screen)->getKey(isAbsolute: false)), $choice);
+}
+
+/** The list in the window, for a page of the site. */
+function pictureWindow(?Site $site = null, string $search = ''): Testable
+{
+    $window = Livewire::test(TableSelectLivewireComponent::class, [
+        'tableConfiguration' => base64_encode(PicturePickerTable::class),
+        'tableArguments' => ['siteId' => ($site ?? test()->site)->getKey()],
+    ]);
+
+    return $search === '' ? $window : $window->searchTable($search);
 }
 
 it('puts a picture of Media on a page without a copy, and keeps it when the page is saved again', function (): void {
@@ -92,10 +108,10 @@ it('offers the pictures of the page’s own site only, and finds them by name', 
     config()->set('filesystems.disks.closed', ['driver' => 'local', 'root' => storage_path('app/closed')]);
     keepInMedia($this->site, 'Private')->forceFill(['disk' => 'closed'])->saveQuietly();
 
-    expect(namesOffered())->toEqualCanonicalizing(['Harbour', 'Market'])
-        ->and(namesOffered('ark'))->toBe(['Market'])
-        ->and(namesOffered('Theirs'))->toBe([])
-        ->and(namesOffered('%'))->toBe([]);
+    pictureWindow()->assertSee(['Harbour', 'Market'])->assertDontSee(['Theirs', 'Private']);
+    pictureWindow(search: 'ark')->assertSee('Market')->assertDontSee('Harbour');
+    pictureWindow(search: 'Theirs')->assertDontSee(['Harbour', 'Market'])->assertCountTableRecords(0);
+    pictureWindow(search: '%')->assertDontSee(['Harbour', 'Market']);
 });
 
 it('refuses the number of another site’s picture, also when the field is not shown', function (): void {
@@ -237,15 +253,40 @@ it('names the picture of Media in the history, never one of a package with the s
         LibraryPicture::query()->create(['path' => 'of-the-package.jpg', 'name' => 'Of the package']);
     }
 
-    expect(resolve(ChangedValue::class)->text('meta.image_media_id', $this->picture->id))->toBe('Harbour');
+    foreach (['meta.image_media_id', 'meta.logo_media_id', 'meta.logo_inverted_media_id'] as $setting) {
+        expect(resolve(ChangedValue::class)->text($setting, $this->picture->id))->toBe('Harbour');
+    }
 });
 
 it('shows each offered picture beside its name, and never runs what somebody put in a name', function (): void {
     $this->picture->update(['name' => 'Harbour <img src=x onerror=alert(1)>']);
 
-    [$entry] = offeredPictures();
-
-    expect($entry)->toContain($this->picture->refresh()->getAvailableUrl(['small', 'thumbnail']))
-        ->and($entry)->not->toContain('<img src=x')
-        ->and($entry)->toContain(e('<img src=x onerror=alert(1)>'));
+    pictureWindow()->assertSee($this->picture->refresh()->getAvailableUrl(['small', 'thumbnail']))->assertDontSee('<img src=x', false);
+    choosePicture($this->picture)->assertSee('Harbour <img src=x onerror=alert(1)>')->assertDontSee('<img src=x', false);
 });
+
+it('takes a card chosen in the window, and refuses one of another site there', function (): void {
+    $theirs = keepInMedia(Site::factory()->createOne(), 'Theirs');
+    $screen = openPage()->fillForm(['meta.image_source.type' => 'media', 'meta.image_source_choosing' => true]);
+
+    useInWindow($screen, ['selection' => $theirs->id])->assertHasActionErrors(['selection']);
+    expect(pictureOf($this->page))->toBeNull();
+
+    $screen = openPage()->fillForm(['meta.image_source.type' => 'media', 'meta.image_source_choosing' => true]);
+    useInWindow($screen, ['selection' => $this->picture->id])->assertHasNoActionErrors()->call('save')->assertHasNoFormErrors();
+
+    expect(pictureOf($this->page))->toBe($this->picture->id);
+});
+
+it('chooses in the short form of a page too, keeps what that form does not show, and takes the picture off again', function (string $configurator): void {
+    $this->page->update(['meta' => ['hide_from_menu' => true]]);
+    $form = fn (): Testable => Livewire::test(QuickPageForm::class, ['record' => $this->page->refresh(), 'configurator' => $configurator]);
+
+    useInWindow($form()->set('data.meta.image_source_choosing', true), ['selection' => $this->picture->id])
+        ->assertHasNoActionErrors()->call('save')->assertHasNoErrors();
+    expect(pictureOf($this->page))->toBe($this->picture->id)->and(data_get($this->page->refresh()->meta, 'hide_from_menu'))->toBeTrue();
+
+    $screen = $form();
+    $screen->callAction(TestAction::make('takeOff')->schemaComponent(pictureField($screen)->getKey(isAbsolute: false)))->call('save')->assertHasNoErrors();
+    expect(pictureOf($this->page))->toBeNull()->and(data_get($this->page->refresh()->meta, 'hide_from_menu'))->toBeTrue();
+})->with(['a page' => [DefaultPageConfigurator::class], 'a landing page' => [LandingPageConfigurator::class]]);

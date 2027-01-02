@@ -25,6 +25,9 @@ use Throwable;
 /** What a stored value says to a person: text without tags, the name of a record instead of its number, a date. */
 final class ChangedValue
 {
+    /** @var list<string> numbers of Core's own Media, also where a package brings a library that counts from 1 as well */
+    private const array PICTURES_IN_MEDIA = ['meta.image_media_id', 'meta.logo_media_id', 'meta.logo_inverted_media_id'];
+
     /** @var array<string, class-string<Model>> the record a field points to */
     private const array RECORDS = [
         'layout_id' => Layout::class,
@@ -100,8 +103,7 @@ final class ChangedValue
             return (string) ($value ? __('capell-admin::generic.yes') : __('capell-admin::generic.no'));
         }
 
-        // A number of Core's own Media, also where a package brings a library that counts from 1 as well.
-        if ($path === 'meta.image_media_id' && is_numeric($value)) {
+        if (in_array($path, self::PICTURES_IN_MEDIA, true) && is_numeric($value)) {
             return $this->recordNames[$path . ':' . $value] ??= $this->nameOf($this->records(Media::class)->whereKey((int) $value)->first());
         }
 

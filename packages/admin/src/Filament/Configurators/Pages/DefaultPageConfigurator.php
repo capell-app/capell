@@ -577,10 +577,7 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
                     ...SettingsSchema::make(
                         $schema,
                         [
-                            ImageSourcePicker::make('image')
-                                ->sourceStatePath('meta.image_source')
-                                ->choosesFromMedia(is_a((string) $schema->getModel(), Page::class, true))
-                                ->imageSourcePolicy(blueprintSources: $this->blueprintImageSourcePolicy($schema, 'image')),
+                            $this->featuredImageField($schema),
                         ],
                         pageGroup: $this->context->resourceName ?? 'page',
                     ),

@@ -6,7 +6,6 @@ namespace Capell\Admin\Filament\Configurators\Pages;
 
 use Capell\Admin\Enums\PageTranslationSchemaHookEnum;
 use Capell\Admin\Filament\Components\Forms\KeepsUnshownValues;
-use Capell\Admin\Filament\Components\Forms\MediaLibraryFileUpload;
 use Capell\Admin\Filament\Components\Forms\Page\CreatePageSchema;
 use Capell\Admin\Filament\Components\Forms\Page\LayoutSelect;
 use Capell\Admin\Filament\Components\Forms\Page\SettingsSchema;
@@ -64,7 +63,7 @@ class LandingPageConfigurator extends DefaultPageConfigurator
                     ...SettingsSchema::make(
                         $schema,
                         [
-                            MediaLibraryFileUpload::makeOnRecord('image'),
+                            $this->featuredImageField($schema),
                         ],
                         pageGroup: $this->context->resourceName ?? 'page',
                     ),
