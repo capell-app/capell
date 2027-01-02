@@ -26,7 +26,7 @@ _Not in Capell 1.0.100: it comes with the release after it._
 3. Choose a card, or add a file under **Upload a new picture**, and press **Use picture**.
 4. Save.
 
-A picture that you upload in the window is in **Media** at once, also if you then leave without saving. **Change** opens the same window. **Remove** takes the picture off this page or site only; it stays in **Media**.
+**Use picture** adds your upload to **Media**, and it stays there also if you then leave the page without saving. To choose from **Media** after all, take the upload away again in the window. **Change** opens the same window. **Remove** takes the picture off this page or site only; it stays in **Media**.
 
 What you see is that one picture, not a copy, with the description and caption it has in **Media**. Several pages can use it. When you replace the file in **Media**, all of them show the new one. A picture that is used somewhere cannot be deleted there.
 
