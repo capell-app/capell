@@ -14,6 +14,7 @@ use Capell\Admin\Actions\SlowPages\SendSlowPagesEmailAction;
 use Capell\Admin\Actions\Users\ListAdminTranslationLocalesAction;
 use Capell\Admin\Console\Commands\CacheConfiguratorsCommand;
 use Capell\Admin\Console\Commands\CacheWidgetsCommand;
+use Capell\Admin\Console\Commands\ClearBinCommand;
 use Capell\Admin\Console\Commands\ClearCacheCommand;
 use Capell\Admin\Console\Commands\ClearConfiguratorsCacheCommand;
 use Capell\Admin\Console\Commands\ClearWidgetsCacheCommand;
@@ -215,6 +216,7 @@ use Capell\Admin\Support\Agent\AgentAdminToolInvocationService;
 use Capell\Admin\Support\Agent\AgentAdminToolRegistry;
 use Capell\Admin\Support\Agent\AgentPageReadinessWidget;
 use Capell\Admin\Support\Backup\NullPageExporter;
+use Capell\Admin\Support\Bin\Bin;
 use Capell\Admin\Support\Bridges\AdminBridgeRegistrar;
 use Capell\Admin\Support\Bridges\AdminBridgeRegistry;
 use Capell\Admin\Support\Bridges\AdminNotificationPreferencesUserResourceBridge;
@@ -543,6 +545,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
                 ClearConfiguratorsCacheCommand::class,
                 InstallCommand::class,
                 PublishResourcesCommand::class,
+                ClearBinCommand::class,
                 PruneAdminUploadGrantsCommand::class,
                 PublishDuePageDraftsCommand::class,
                 RefreshReportFindingsCommand::class,
@@ -659,6 +662,8 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         $events->listen(TransactionCommitted::class, [AdminUploadGrantTransactionListener::class, 'committed']);
         $events->listen(TransactionRolledBack::class, [AdminUploadGrantTransactionListener::class, 'rolledBack']);
 
+        $this->app->singleton(Bin::class);
+        Bin::keeps(Page::class);
         $this->app->singleton(AgentAdminAuthorization::class);
         $this->app->singleton(AgentAdminConfirmationStore::class);
         $this->app->singleton(AgentAdminPropertyValuePresenter::class);
@@ -2226,6 +2231,11 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
             })
                 ->name('capell:slow-pages-email')
                 ->weeklyOn(1, '08:00')
+                ->onOneServer();
+
+            $schedule->command('capell:clear-bin')
+                ->dailyAt('03:15')
+                ->withoutOverlapping()
                 ->onOneServer();
 
             $schedule->command('capell:purge-soft-deleted-media')
