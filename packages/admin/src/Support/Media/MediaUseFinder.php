@@ -133,6 +133,20 @@ final class MediaUseFinder
         return $this->found[$key];
     }
 
+    /** Whether anything but the record it belongs to uses the file. What cannot be read counts as a use. */
+    public function isUsedBeside(Media $media, Model $owner): bool
+    {
+        $this->primeAll();
+
+        if (! ($this->read[(int) $media->getKey()] ?? false)) {
+            return true;
+        }
+
+        [$holders] = $this->pastApart($this->holders($media));
+
+        return array_any($holders, static fn (?Model $holder): bool => ! $holder instanceof Model || ! $holder->is($owner));
+    }
+
     /**
      * @param  iterable<Media>  $media
      * @param  array<int, array<string, list<int|string|null>>>  $links

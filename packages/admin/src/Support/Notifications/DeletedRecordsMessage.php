@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Capell\Admin\Support\Notifications;
 
 use Capell\Admin\Filament\ListKit\ListKit;
+use Capell\Admin\Support\Bin\Bin;
+use Capell\Admin\Support\Bin\UndoTicket;
 use Capell\Core\Support\Content\RecordTypeName;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
@@ -58,14 +60,36 @@ final class DeletedRecordsMessage
         }
 
         $deleted = self::readDeleted($records);
-        $restorable = collect($deleted)->contains(static fn (Model $record): bool => Gate::allows('restore', $record));
+        $body = (string) $notification->getBody();
+        $kept = $deleted !== [] && collect($deleted)->every(Bin::isKept(...)) ? Bin::keptFor() : null;
 
-        if (! $restorable || ! $resource::canViewAny()) {
+        if ($kept !== null) {
+            $notification->body($body === '' ? $kept : $body . "\n" . $kept);
+        }
+
+        $restorable = array_values(array_filter($deleted, static fn (Model $record): bool => Gate::allows('restore', $record)));
+
+        if ($restorable === [] || ! $resource::canViewAny()) {
             return $notification;
         }
 
+        if ($kept !== null) {
+            $undo = UndoTicket::addressFor($restorable);
+
+            return $notification->actions([
+                ...($undo === null ? [] : [Action::make('undo')
+                    ->label(__('capell-admin::bin.undo'))
+                    ->button()
+                    ->url($undo)
+                    ->postToUrl()]),
+                Action::make('show-deleted')
+                    ->label(__('capell-admin::bin.open'))
+                    ->link()
+                    ->url(self::url($resource)),
+            ]);
+        }
+
         $label = RecordTypeName::inSentence($resource::getPluralModelLabel());
-        $body = (string) $notification->getBody();
         // Beneath the name of a record that was kept, "it" would mean that one.
         $line = $body === ''
             ? trans_choice('capell-admin::message.deleted_bring_back', count($deleted))

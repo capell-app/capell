@@ -956,6 +956,7 @@
         "indexes": [
             "dbp_pages_blueprint_id_lookup",
             "dbp_pages_created_at_lookup",
+            "dbp_pages_deleted_at_lookup",
             "dbp_pages_layout_id_lookup",
             "dbp_pages_name_lookup",
             "dbp_pages_updated_at_lookup",

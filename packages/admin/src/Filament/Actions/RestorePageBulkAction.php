@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Filament\Actions;
 
 use Capell\Admin\Actions\RestorePageCascadeAction;
+use Capell\Admin\Support\Bin\Bin;
 use Capell\Admin\Support\Media\RestoredPhotosMessage;
 use Capell\Admin\Support\Notifications\SelectionOutcome;
 use Capell\Core\Exceptions\PageRestoreCancelledException;
@@ -24,6 +25,8 @@ final class RestorePageBulkAction extends RestoreBulkAction
     protected function setUp(): void
     {
         parent::setUp();
+
+        Bin::bringsBack($this);
         $this->successNotification(RestoredPhotosMessage::addTo(...))
             ->failureNotification(RestoredPhotosMessage::addTo(...));
 

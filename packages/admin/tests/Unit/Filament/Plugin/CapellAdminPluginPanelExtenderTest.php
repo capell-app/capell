@@ -241,7 +241,7 @@ it("keeps rules for Filament's own elements out of the stylesheet an application
         static fn (string $selector): bool => $selector !== '' && ! str_starts_with($selector, '@'),
     );
 
-    expect($selectors)->not->toBeEmpty()->each->toMatch('/^(\.dark )?\.capell-/');
+    expect($selectors)->not->toBeEmpty()->each->toMatch('/^(\.dark\s+)?\.capell-/');
 });
 
 it('registers the shared Tailwind layer order as a request-loaded Filament asset', function (): void {

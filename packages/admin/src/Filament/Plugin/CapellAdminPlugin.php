@@ -34,6 +34,7 @@ use Capell\Admin\Filament\Resources\Roles\RoleResource;
 use Capell\Admin\Filament\Resources\Users\UserResource;
 use Capell\Admin\Http\Controllers\RedirectToDeletedPagesController;
 use Capell\Admin\Http\Controllers\SignedInAgainController;
+use Capell\Admin\Http\Controllers\UndoDeleteController;
 use Capell\Admin\Http\Middleware\ApplyAdminHeaderSettings;
 use Capell\Admin\Http\Middleware\EnforceLockdownAdminAccess;
 use Capell\Admin\Http\Middleware\ProfileAdminRequest;
@@ -297,6 +298,8 @@ class CapellAdminPlugin implements Plugin
         $panel->routes(ConfirmAddress::registerRoute(...));
         // A bookmark to the old page of deleted records opens the deleted pages.
         $panel->authenticatedRoutes(RedirectToDeletedPagesController::registerRoute(...));
+        // The Undo button under the message after a delete.
+        $panel->authenticatedRoutes(UndoDeleteController::registerRoute(...));
         // Someone who signed in with a temporary password chooses their own here before anything else.
         $panel->authenticatedRoutes(ChangeTemporaryPassword::registerRoute(...));
         $panel->renderHook(

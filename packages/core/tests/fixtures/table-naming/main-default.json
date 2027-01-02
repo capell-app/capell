@@ -958,6 +958,7 @@
             "pages__rgt_index",
             "pages_blueprint_id_lookup",
             "pages_created_at_lookup",
+            "pages_deleted_at_lookup",
             "pages_layout_id_lookup",
             "pages_name_lookup",
             "pages_parent_id__lft_index",

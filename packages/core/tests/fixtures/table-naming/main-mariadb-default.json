@@ -920,6 +920,7 @@
             "pages_blueprint_id_foreign",
             "pages_created_at_lookup",
             "pages_created_by_foreign",
+            "pages_deleted_at_lookup",
             "pages_deleted_by_foreign",
             "pages_layout_id_foreign",
             "pages_name_lookup",
