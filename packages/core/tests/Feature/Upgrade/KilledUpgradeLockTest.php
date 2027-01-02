@@ -106,7 +106,8 @@ it('keeps the time limit for what it cannot see, and says who, since when and ho
 })->with([
     'another server' => [['host' => 'web-2', 'boot' => '00000000-0000-4000-8000-000000000002']],
     'another container on this server' => [['host' => 'a1b2c3d4e5f6']],
-    'another server with the same name' => [['boot' => '00000000-0000-4000-8000-000000000002']],
+    'another server with the same name' => [['boot' => '00000000-0000-4000-8000-000000000002', 'machine' => 'another-one']],
+    'a server with the same name that gives no number of its own' => [['boot' => '00000000-0000-4000-8000-000000000002', 'machine' => null]],
     'the same folder mounted a second time' => [['device' => -1]],
     'a folder that keeps no locks' => [['device' => null]],
 ]);
