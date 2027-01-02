@@ -52,7 +52,7 @@ function recordWith(string $record, array $meta): Model
     return $model->refresh();
 }
 
-function editorFor(Model $record): Testable
+function editorBesideAnotherLibrary(Model $record): Testable
 {
     return Livewire::test($record instanceof Page ? EditPage::class : EditSite::class, ['record' => $record->getRouteKey()]);
 }
@@ -74,13 +74,13 @@ function pictureShownBy(Model $record, string $place): ?Model
 it('offers both libraries, keeps an older choice, and shows the picture of Media once one is chosen', function (string $record, string $place): void {
     $model = recordWith($record, [$place . '_id' => $this->older->id]);
 
-    editorFor($model)
+    editorBesideAnotherLibrary($model)
         ->assertSeeHtml('data-other-library="' . $place . '"')
         ->assertFormFieldVisible('meta.' . $place . '_media_id')
         ->call('save')->assertHasNoFormErrors();
     expect(pictureShownBy($model, $place))->toBeInstanceOf(LibraryPicture::class);
 
-    $screen = pressOn(editorFor($model), $place, 'select', ['selection' => $this->picture->id])
+    $screen = pressOn(editorBesideAnotherLibrary($model), $place, 'select', ['selection' => $this->picture->id])
         ->assertHasNoActionErrors()
         ->assertDontSeeHtml('data-other-library="' . $place . '"');
     $screen->call('save')->assertHasNoFormErrors();
@@ -88,10 +88,10 @@ it('offers both libraries, keeps an older choice, and shows the picture of Media
         ->and(data_get($model->refresh()->getAttribute('meta'), $place . '_id'))->toEqual($this->older->id);
 
     // The older one was out of sight, so it is not taken off with it.
-    pressOn(editorFor($model), $place, 'takeOff')->call('save')->assertHasNoFormErrors();
+    pressOn(editorBesideAnotherLibrary($model), $place, 'takeOff')->call('save')->assertHasNoFormErrors();
     expect(pictureShownBy($model, $place))->toBeInstanceOf(LibraryPicture::class);
 
-    pressOn(editorFor($model), $place, 'takeOff')->call('save')->assertHasNoFormErrors();
+    pressOn(editorBesideAnotherLibrary($model), $place, 'takeOff')->call('save')->assertHasNoFormErrors();
     expect(pictureShownBy($model, $place))->toBeNull()
         ->and(Media::query()->whereKey($this->picture->id)->exists())->toBeTrue()
         ->and(LibraryPicture::query()->whereKey($this->older->id)->exists())->toBeTrue();
@@ -104,7 +104,7 @@ it('still shows a picture that the record uploaded before there was another libr
     $model = $record === 'page' ? $this->page : $this->site;
     $upload = $model->addMedia(UploadedFile::fake()->image('own.png', 90, 60))->toMediaCollection($place, 'public');
 
-    editorFor($model)
+    editorBesideAnotherLibrary($model)
         ->assertFormFieldVisible(($record === 'page' ? '' : 'meta.') . $place)
         ->call('save')->assertHasNoFormErrors();
 
